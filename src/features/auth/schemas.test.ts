@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import {
+  authenticationDestination,
+  loginSchema,
+  passwordSchema,
+  registerSchema,
+  resetSchema,
+  safeReturnTo,
+} from './schemas';
+describe('authentication frontend validation', () => {
+  it('requires login identifier and password', () => {
+    expect(loginSchema.safeParse({ identifier: '', password: '', remember: false }).success).toBe(
+      false,
+    );
+  });
+  it('requires password complexity and confirmation', () => {
+    expect(passwordSchema.safeParse('password').success).toBe(false);
+    expect(
+      resetSchema.safeParse({ password: 'ValidPass123', confirmPassword: 'Wrong123' }).success,
+    ).toBe(false);
+  });
+  it('requires registration consent and valid email', () => {
+    expect(
+      registerSchema.safeParse({
+        fullName: 'Người thử',
+        email: 'invalid',
+        password: 'ValidPass123',
+        confirmPassword: 'ValidPass123',
+        terms: false,
+      }).success,
+    ).toBe(false);
+  });
+  it('allows valid registration', () => {
+    expect(
+      registerSchema.safeParse({
+        fullName: 'Người thử',
+        email: 'test@example.test',
+        password: 'ValidPass123',
+        confirmPassword: 'ValidPass123',
+        terms: true,
+      }).success,
+    ).toBe(true);
+  });
+  it('prevents external and ambiguous redirect targets', () => {
+    for (const target of ['https://evil.test', '//evil.test', '/\\evil.test', '/\n/evil.test'])
+      expect(safeReturnTo(target)).toBe('/dashboard');
+    expect(safeReturnTo('/events/new')).toBe('/events/new');
+  });
+  it('preserves a public clan join intent but sends new accounts away from private workspace routes', () => {
+    const user = {
+      id: 'new',
+      fullName: 'New Member',
+      email: 'new@example.test',
+      role: 'member' as const,
+    };
+    expect(authenticationDestination(user, '/events/new')).toBe('/join');
+    expect(authenticationDestination(user, '/families/nguyen-dinh/join')).toBe(
+      '/families/nguyen-dinh/join',
+    );
+    expect(authenticationDestination(user, '//evil.example.test')).toBe('/join');
+    expect(authenticationDestination({ ...user, clanId: 'nguyen-dinh' }, '/events')).toBe(
+      '/events',
+    );
+  });
+});

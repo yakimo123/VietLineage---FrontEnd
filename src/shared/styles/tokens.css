@@ -1,0 +1,47 @@
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  src: url('/assets/be-vietnam-pro-400.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  src: url('/assets/be-vietnam-pro-500.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  src: url('/assets/be-vietnam-pro-600.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  src: url('/assets/be-vietnam-pro-700.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+:root {
+  font-family: 'Be Vietnam Pro', Arial, sans-serif;
+  color: #24231f;
+  background: #f5f0e6;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --ink: #24231f;
+  --green: #012d1d;
+  --green-dark: #012d1d;
+  --green-soft: #edf2e9;
+  --gold: #9a6a2f;
+  --paper: #f5f0e6;
+  --surface: #fbf8f1;
+  --border: #d8cebc;
+  --muted: #667067;
+  --shadow: 0 1px 2px rgba(1, 45, 29, 0.06);
+  --radius: 12px;
+}

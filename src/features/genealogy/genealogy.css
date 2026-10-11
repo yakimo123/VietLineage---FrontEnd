@@ -1,0 +1,1312 @@
+.genealogy-page,
+.relationship-page {
+  min-width: 0;
+}
+.genealogy-page-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+.genealogy-page-heading h1 {
+  font-size: 32px;
+  color: #012d1d;
+  line-height: 1.3;
+  letter-spacing: -0.035em;
+  margin: 0 0 5px;
+}
+.genealogy-page-heading p {
+  font-size: 13px;
+  color: #667067;
+  margin: 0;
+}
+.genealogy-workspace {
+  overflow: hidden;
+  background: #fbf8f1;
+}
+.genealogy-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #d8cebc;
+}
+.genealogy-search {
+  position: relative;
+  min-width: 0;
+  width: 300px;
+}
+.genealogy-search > svg {
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  transform: translateY(-50%);
+  color: #667067;
+  pointer-events: none;
+}
+.genealogy-search .select {
+  padding-left: 36px;
+  background: white;
+  font-size: 12px;
+  min-height: 38px;
+}
+.genealogy-clan-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #012d1d;
+}
+.genealogy-canvas-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.genealogy-zoom {
+  display: flex;
+  align-items: center;
+  border: 1px solid #d8cebc;
+  border-radius: 5px;
+  background: white;
+  height: 34px;
+}
+.genealogy-zoom > button {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 30px;
+  background: transparent;
+  border: 0;
+  color: #012d1d;
+}
+.genealogy-zoom > span {
+  font-size: 11px;
+  font-weight: 600;
+  min-width: 40px;
+  text-align: center;
+}
+.genealogy-fit,
+.genealogy-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  background: white;
+  border: 1px solid #d8cebc;
+  border-radius: 5px;
+  color: #012d1d;
+  font-size: 11px;
+  padding: 6px 9px;
+  white-space: nowrap;
+}
+.genealogy-context-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid #d8cebc;
+  padding: 12px 20px;
+  font-size: 11px;
+  background: #f9f6ef;
+}
+.genealogy-context-bar > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #012d1d;
+}
+.genealogy-context-bar > p {
+  margin: 0;
+  color: #667067;
+  margin-left: auto;
+}
+.genealogy-context-bar details {
+  position: relative;
+  color: #9a6a2f;
+}
+.genealogy-context-bar summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  font-weight: 500;
+  list-style: none;
+}
+.genealogy-context-bar details > p {
+  position: absolute;
+  top: 26px;
+  right: 0;
+  width: 260px;
+  z-index: 10;
+  border: 1px solid #d8cebc;
+  background: #fbf8f1;
+  padding: 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #667067;
+  box-shadow: 0 8px 20px #012d1d15;
+}
+.genealogy-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  min-height: 610px;
+}
+.genealogy-canvas-area {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #f5f0e6;
+}
+.genealogy-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  font-size: 10px;
+  color: #667067;
+  border-bottom: 1px solid #e5ddce;
+}
+.genealogy-legend > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.genealogy-legend i {
+  width: 24px;
+  border-top: 2px solid #012d1d;
+}
+.genealogy-legend > span:nth-child(2) > i {
+  border-top: 3px double #9a6a2f;
+}
+.genealogy-legend b {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #012d1d;
+}
+.genealogy-legend > span:nth-child(4) > b {
+  background: #a5a49a;
+}
+.genealogy-scroll {
+  overflow: auto;
+  max-width: 100%;
+  padding: 50px 28px;
+  flex: 1;
+  scrollbar-color: #b6b9aa transparent;
+  min-height: 500px;
+}
+.genealogy-tree-scale {
+  min-width: 1000px;
+  min-height: 400px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  transition: zoom 0.15s;
+}
+.family-forest,
+.family-children {
+  list-style: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  min-width: max-content;
+}
+.family-forest {
+  gap: 36px;
+}
+.family-branch {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 20px;
+}
+.tree-household {
+  display: flex;
+  align-items: center;
+  position: relative;
+  z-index: 1;
+}
+.tree-person {
+  width: 204px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 15px 13px;
+  border: 1px solid #d8cebc;
+  border-radius: 8px;
+  background: #fbf8f1;
+  text-align: left;
+  color: #012d1d;
+  min-height: 94px;
+  box-shadow: 0 2px 3px #012d1d06;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.tree-person:hover {
+  background: #eef3ec;
+  border-color: #012d1d;
+}
+.tree-person--focus {
+  background: #eef3ec;
+  border: 2px solid #012d1d;
+  padding: 14px 12px;
+  box-shadow: 0 0 0 3px #012d1d0b;
+}
+.tree-person > .avatar {
+  width: 42px;
+  height: 42px;
+  font-size: 13px;
+  background: #dde6d9;
+  color: #012d1d;
+}
+.tree-person-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 4px;
+  line-height: 1.45;
+}
+.tree-person-copy strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: #012d1d;
+}
+.tree-person-copy > span {
+  font-size: 10px;
+  color: #667067;
+}
+.tree-person-copy small {
+  font-size: 10px;
+  font-weight: 600;
+  color: #9a6a2f;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.tree-person-copy i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #012d1d;
+}
+.tree-person-copy i.tree-status-deceased {
+  background: #a5a49a;
+}
+.tree-spouse-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  color: #9a6a2f;
+  position: relative;
+}
+.tree-spouse-divider::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 3px double #9a6a2f;
+  z-index: -1;
+}
+.tree-spouse-divider > svg {
+  background: #f5f0e6;
+  padding: 1px;
+}
+.family-children {
+  position: relative;
+  padding-top: 80px;
+}
+.family-children::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 40px;
+  border-left: 2px solid #45644e;
+}
+.family-children > .family-branch::before,
+.family-children > .family-branch::after {
+  content: '';
+  position: absolute;
+  top: -40px;
+  width: 50%;
+  height: 40px;
+  border-top: 2px solid #45644e;
+}
+.family-children > .family-branch::before {
+  right: 50%;
+  border-right: 2px solid #45644e;
+}
+.family-children > .family-branch::after {
+  left: 50%;
+  border-left: 2px solid #45644e;
+}
+.family-children > .family-branch:first-child::before,
+.family-children > .family-branch:last-child::after {
+  border-top-color: transparent;
+}
+.family-children > .family-branch:only-child::before,
+.family-children > .family-branch:only-child::after {
+  border-top-color: transparent;
+}
+.genealogy-canvas-hint {
+  padding: 10px 20px;
+  margin: 0;
+  font-size: 10px;
+  color: #667067;
+  border-top: 1px solid #ded5c6;
+  text-align: center;
+}
+.genealogy-member-panel {
+  padding: 24px 20px;
+  border-left: 1px solid #d8cebc;
+  background: #fbf8f1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.genealogy-selected-avatar {
+  text-align: center;
+  border-bottom: 1px solid #d8cebc;
+  padding-bottom: 20px;
+  margin-bottom: 3px;
+}
+.genealogy-selected-avatar > .avatar {
+  width: 78px;
+  height: 78px;
+  font-size: 24px;
+  margin-bottom: 15px;
+  background: #dde6d9;
+  color: #012d1d;
+  border: 3px solid #fbf8f1;
+  outline: 1px solid #9a6a2f;
+}
+.genealogy-selected-avatar h2 {
+  font-size: 18px;
+  color: #012d1d;
+  line-height: 1.4;
+  margin: 0 0 6px;
+}
+.genealogy-selected-avatar > p {
+  font-size: 12px;
+  color: #667067;
+  margin-bottom: 12px;
+}
+.genealogy-selected-avatar .inline-actions {
+  justify-content: center;
+}
+.genealogy-panel-facts h3 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #012d1d;
+  margin: 0 0 15px;
+}
+.genealogy-panel-facts dl {
+  margin: 0 0 10px;
+}
+.genealogy-panel-facts dl > div {
+  display: grid;
+  gap: 4px;
+  padding: 0 0 13px;
+}
+.genealogy-panel-facts dt {
+  font-size: 10px;
+  color: #667067;
+}
+.genealogy-panel-facts dd {
+  font-size: 12px;
+  color: #012d1d;
+  font-weight: 500;
+  margin: 0;
+}
+.genealogy-member-panel > .button {
+  width: 100%;
+  font-size: 12px;
+}
+.genealogy-panel-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+  gap: 16px;
+  min-height: 400px;
+  font-size: 13px;
+  color: #667067;
+}
+.genealogy-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid #d8cebc;
+  margin: 0;
+  color: #667067;
+  font-size: 10px;
+  line-height: 1.7;
+  background: #fbf8f1;
+}
+.genealogy-note svg {
+  flex: none;
+}
+.relationship-page .page-heading {
+  align-items: start;
+  margin-bottom: 0;
+}
+.relationship-page .page-heading h1 {
+  font-size: 32px;
+}
+.relationship-page .page-heading .muted {
+  font-size: 13px;
+  max-width: 660px;
+}
+.relationship-view-tabs {
+  display: flex;
+  padding: 4px;
+  background: #eae4d7;
+  border: 1px solid #d8cebc;
+  border-radius: 8px;
+  gap: 3px;
+}
+.relationship-view-tabs > button {
+  border: 0;
+  background: transparent;
+  font-size: 10px;
+  padding: 8px 10px;
+  border-radius: 5px;
+  color: #667067;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.relationship-view-tabs > button[aria-pressed='true'] {
+  background: #012d1d;
+  color: white;
+  font-weight: 600;
+}
+.relationship-scope {
+  display: inline-block;
+  border: 1px solid #d8cebc;
+  background: #ebe5d8;
+  color: #667067;
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 4px 12px;
+  border-radius: 99px;
+  margin: 12px 0 24px;
+}
+.relationship-form {
+  padding: 24px;
+  margin-bottom: 24px;
+  background: #fbf8f1;
+}
+.relationship-form h2 {
+  margin: 0 0 22px;
+  font-size: 18px;
+  font-weight: 600;
+  color: #012d1d;
+}
+.relationship-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 42px minmax(0, 1fr);
+  gap: 14px;
+  align-items: end;
+}
+.relationship-member-field > span:first-child {
+  font-size: 11px;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  color: #667067;
+}
+.relationship-select-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 78px;
+  border: 1px solid #b6c1b4;
+  border-radius: 8px;
+  background: #f4f1ea;
+  padding: 13px 35px 13px 14px;
+}
+.relationship-select-box select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.relationship-select-box:focus-within {
+  outline: 2px solid #9a6a2f;
+  outline-offset: 2px;
+}
+.relationship-select-copy {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.relationship-select-copy strong {
+  font-size: 15px;
+  color: #012d1d;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.relationship-select-copy small {
+  font-size: 11px;
+  font-weight: 400;
+  color: #667067;
+}
+.relationship-select-chevron {
+  position: absolute;
+  right: 15px;
+  top: 20px;
+  color: #667067;
+  font-size: 22px;
+  font-weight: 400;
+}
+.relationship-select-box > .avatar {
+  width: 42px;
+  height: 42px;
+  font-size: 14px;
+}
+.relationship-swap {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  background: #fbf8f1;
+  border: 1px solid #d8cebc;
+  border-radius: 50%;
+  color: #667067;
+  margin-bottom: 18px;
+}
+.relationship-swap:hover:not(:disabled) {
+  background: #eef3ec;
+}
+.relationship-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid #e1d8c9;
+}
+.relationship-form-actions > .muted {
+  font-size: 13px;
+}
+.relationship-form-actions > .muted strong {
+  font-weight: 400;
+  color: #414844;
+  margin-left: 8px;
+}
+.relationship-form-actions > div {
+  display: flex;
+  gap: 8px;
+}
+.relationship-form-actions .button {
+  font-size: 12px;
+}
+.relationship-result {
+  padding: 24px;
+  background: #fbf8f1;
+}
+.relationship-result-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.relationship-result-head h2 {
+  font-size: 20px;
+  color: #012d1d;
+  margin: 0;
+  font-weight: 600;
+}
+.relationship-result-head > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: #667067;
+}
+.relationship-result-head i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #00966a;
+}
+.relationship-conclusion {
+  border-left: 4px solid #012d1d;
+  border-radius: 0 10px 10px 0;
+  background: #f0ebe0;
+  padding: 18px;
+  margin: 18px 0 26px;
+}
+.relationship-conclusion h3 {
+  font-size: 20px;
+  color: #012d1d;
+  font-weight: 600;
+  margin: 0 0 5px;
+}
+.relationship-conclusion > p {
+  font-size: 13px;
+  color: #667067;
+  line-height: 1.7;
+  margin: 0 0 13px;
+}
+.relationship-conclusion .badge {
+  font-size: 10px;
+}
+.relationship-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #012d1d;
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 600;
+  margin: 26px 0 15px;
+}
+.relationship-path-scroll {
+  overflow-x: auto;
+  background: #f7f4ed;
+  border: 1px solid #e1d8c9;
+  border-radius: 10px;
+  padding: 26px 20px;
+}
+.relationship-path {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: max-content;
+}
+.relationship-path li {
+  display: flex;
+  align-items: center;
+}
+.relationship-step-label {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 5px;
+  color: #012d1d;
+  font-size: 10px;
+  font-weight: 600;
+  width: 66px;
+  padding: 0 5px;
+}
+.relationship-step-label > span {
+  width: 44px;
+  height: 2px;
+  background: #012d1d;
+}
+.relationship-person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 132px;
+  min-height: 134px;
+  text-align: center;
+  padding: 15px 12px;
+  border: 1px solid #d8cebc;
+  border-radius: 8px;
+  background: #fbf8f1;
+  text-decoration: none;
+}
+.relationship-person:hover {
+  background: #eef3ec;
+}
+.relationship-person-end {
+  border: 2px solid #315c47;
+}
+.relationship-person strong {
+  font-size: 13px;
+  color: #012d1d;
+  line-height: 1.45;
+}
+.relationship-person code {
+  font-size: 9px;
+  color: #667067;
+  background: #eae4d7;
+  border-radius: 3px;
+  padding: 3px 5px;
+}
+.relationship-person small {
+  font-size: 10px;
+  color: #667067;
+}
+.relationship-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.relationship-comparison-person {
+  padding: 18px;
+  background: #f7f4ed;
+  border: 1px solid #e1d8c9;
+  border-radius: 8px;
+}
+.relationship-comparison-person h4 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  color: #012d1d;
+  margin: 0 0 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e1d8c9;
+}
+.relationship-comparison-person dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.relationship-comparison-person dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 11px;
+}
+.relationship-comparison-person dt {
+  color: #667067;
+}
+.relationship-comparison-person dd {
+  color: #012d1d;
+  font-weight: 500;
+  text-align: right;
+  margin: 0;
+}
+.relationship-explanation {
+  padding: 17px;
+  background: #f7f4ed;
+  border: 1px solid #e1d8c9;
+  border-radius: 8px;
+  font-size: 11px;
+  color: #667067;
+  margin: 24px 0 18px;
+}
+.relationship-explanation h4 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #012d1d;
+  margin: 0 0 10px;
+  font-size: 12px;
+}
+.relationship-explanation ul {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 5px;
+}
+.relationship-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 12px;
+  padding-top: 18px;
+  border-top: 1px solid #e1d8c9;
+}
+.relationship-prompt {
+  min-height: 230px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 25px;
+  color: #667067;
+  background: #fbf8f1;
+}
+.relationship-prompt svg {
+  color: #9a6a2f;
+}
+.relationship-prompt h2 {
+  font-size: 22px;
+  color: #012d1d;
+  margin: 13px 0 7px;
+}
+.relationship-prompt p {
+  font-size: 13px;
+  max-width: 400px;
+  margin: 0;
+}
+.generation-search {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: end;
+}
+.generation-search .field {
+  min-width: 0;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: #667067;
+}
+.generation-search .input,
+.generation-search .select {
+  min-width: 0;
+  width: 100%;
+  text-transform: none;
+  font-size: 13px;
+}
+.generation-search .input[readonly] {
+  background: #f4f1ea;
+  color: #012d1d;
+}
+.generation-search > div {
+  min-height: 78px;
+  display: grid;
+  gap: 8px;
+  align-content: center;
+}
+.generation-search > div > strong {
+  font-size: 18px;
+  color: #012d1d;
+}
+.generation-profile {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 24px;
+  margin-bottom: 24px;
+  background: #fbf8f1;
+}
+.generation-profile > div {
+  flex: 1;
+  min-width: 0;
+}
+.generation-profile > .generation-profile-actions {
+  display: grid;
+  flex: none;
+  gap: 8px;
+}
+.generation-profile-actions .button {
+  font-size: 11px;
+  min-height: 38px;
+}
+.generation-profile code {
+  font-size: 10px;
+  background: #eae4d7;
+  border-radius: 4px;
+  color: #667067;
+  padding: 4px 6px;
+}
+.generation-profile .inline-actions {
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.generation-profile .inline-actions h2 {
+  margin: 0;
+}
+.generation-profile p {
+  line-height: 1.8;
+}
+.generation-side-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.generation-side-tabs button {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  padding: 5px 8px 10px;
+  text-align: left;
+  color: #667067;
+  font-size: 13px;
+  font-weight: 600;
+}
+.generation-side-tabs button[aria-pressed='true'] {
+  color: #012d1d;
+  border-bottom-color: #012d1d;
+}
+.generation-side-tabs small {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 400;
+}
+.generation-lineage-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(230px, 1fr);
+  gap: 24px;
+  margin-bottom: 24px;
+}
+.generation-lineage-layout > * {
+  min-width: 0;
+}
+.generation-lineage-layout .relationship-section-title {
+  margin-top: 0;
+}
+.generation-lineage-layout .relationship-path {
+  justify-content: start;
+}
+.generation-explanation {
+  margin: 0;
+  line-height: 1.8;
+}
+.generation-explanation h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 16px;
+  color: #012d1d;
+  font-size: 14px;
+}
+.relationship-person-anchor {
+  border: 2px solid #bd9139;
+  background: #fffbf0;
+}
+.generation-node-label {
+  border-radius: 99px;
+  padding: 3px 7px;
+  font-size: 9px;
+  color: white;
+  background: #012d1d;
+}
+.relationship-person-anchor .generation-node-label {
+  background: #9a6a2f;
+}
+.generation-cohort {
+  padding: 22px;
+  min-width: 0;
+  background: #fbf8f1;
+}
+.generation-cohort-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.generation-cohort h2 {
+  font-size: 17px;
+  color: #012d1d;
+  margin: 0 0 6px;
+}
+.generation-cohort p {
+  font-size: 11px;
+  color: #667067;
+  line-height: 1.7;
+  margin: 0;
+}
+.generation-cohort .field {
+  font-size: 10px;
+  min-width: 130px;
+}
+.generation-cohort select {
+  font-size: 11px;
+}
+.generation-cohort table {
+  width: 100%;
+  min-width: 780px;
+  text-align: left;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.generation-cohort th {
+  color: #667067;
+  font-size: 10px;
+  text-transform: uppercase;
+  background: #f4f1ea;
+}
+.generation-cohort td,
+.generation-cohort th {
+  padding: 13px 10px;
+  border-bottom: 1px solid #e1d8c9;
+}
+.generation-cohort a {
+  color: #012d1d;
+  font-weight: 600;
+  text-decoration: none;
+}
+.generation-cohort a:hover {
+  text-decoration: underline;
+}
+.generation-cohort code {
+  font-size: 10px;
+}
+.generation-cohort .generation-cohort-empty {
+  color: #667067;
+  padding: 24px 12px;
+  text-align: center;
+}
+.generation-profile h2 {
+  font-size: 22px;
+  color: #012d1d;
+  margin: 0 0 8px;
+}
+.generation-profile p {
+  font-size: 12px;
+  color: #667067;
+  margin: 0;
+}
+.generation-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 24px;
+}
+.generation-stat-grid > .card {
+  padding: 22px;
+  background: #fbf8f1;
+}
+.generation-stat-grid span {
+  color: #667067;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+}
+.generation-stat-grid h2 {
+  font-size: 23px;
+  color: #012d1d;
+  margin: 10px 0 13px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e1d8c9;
+}
+.generation-stat-grid p {
+  font-size: 11px;
+  color: #667067;
+  margin: 0;
+  line-height: 1.7;
+}
+@media (max-width: 1200px) {
+  .generation-lineage-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .genealogy-clan-label {
+    display: none;
+  }
+  .genealogy-body {
+    grid-template-columns: minmax(0, 1fr) 250px;
+  }
+  .genealogy-member-panel {
+    padding: 22px 16px;
+  }
+  .relationship-page .page-heading {
+    flex-wrap: wrap;
+  }
+  .relationship-view-tabs {
+    margin-top: 5px;
+  }
+  .relationship-person {
+    width: 120px;
+  }
+  .relationship-step-label {
+    width: 55px;
+  }
+}
+@media (max-width: 780px) {
+  .generation-cohort-heading {
+    flex-direction: column;
+  }
+  .generation-cohort {
+    padding: 18px;
+  }
+  .generation-profile > .generation-profile-actions {
+    flex-basis: 100%;
+  }
+  .genealogy-page-heading {
+    align-items: start;
+    gap: 15px;
+  }
+  .genealogy-page-heading h1 {
+    font-size: 28px;
+  }
+  .genealogy-page-heading > .button {
+    font-size: 11px;
+    padding: 9px 12px;
+  }
+  .genealogy-page-heading p {
+    font-size: 11px;
+  }
+  .genealogy-toolbar {
+    flex-wrap: wrap;
+    padding: 14px;
+    gap: 12px;
+  }
+  .genealogy-search {
+    width: 100%;
+  }
+  .genealogy-canvas-actions {
+    margin: 0;
+  }
+  .genealogy-context-bar {
+    padding: 12px 14px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .genealogy-context-bar > p {
+    display: none;
+  }
+  .genealogy-context-bar details {
+    margin-left: auto;
+  }
+  .genealogy-body {
+    grid-template-columns: 1fr;
+  }
+  .genealogy-scroll {
+    min-height: 480px;
+  }
+  .genealogy-member-panel {
+    border-left: 0;
+    border-top: 1px solid #d8cebc;
+    padding: 22px;
+  }
+  .genealogy-selected-avatar {
+    display: grid;
+    grid-template-columns: 65px 1fr;
+    text-align: left;
+    gap: 0 15px;
+    padding-bottom: 18px;
+  }
+  .genealogy-selected-avatar > .avatar {
+    grid-row: span 3;
+    width: 58px;
+    height: 58px;
+    font-size: 18px;
+    margin: 3px 0;
+  }
+  .genealogy-selected-avatar h2 {
+    font-size: 17px;
+    margin: 0 0 5px;
+  }
+  .genealogy-selected-avatar > p {
+    margin-bottom: 8px;
+  }
+  .genealogy-selected-avatar .inline-actions {
+    justify-content: start;
+  }
+  .genealogy-panel-facts dl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 20px;
+  }
+  .genealogy-panel-facts dl > div {
+    min-width: 0;
+  }
+  .genealogy-legend {
+    gap: 12px;
+    padding: 12px 14px;
+  }
+  .relationship-page .page-heading h1 {
+    font-size: 28px;
+  }
+  .relationship-page .page-heading .inline-actions {
+    width: 100%;
+  }
+  .relationship-view-tabs {
+    width: 100%;
+    justify-content: center;
+  }
+  .relationship-view-tabs > button {
+    font-size: 10px;
+    padding: 9px 8px;
+    flex: 1;
+  }
+  .relationship-form {
+    padding: 20px;
+  }
+  .relationship-form h2 {
+    font-size: 17px;
+  }
+  .relationship-fields {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .relationship-swap {
+    justify-self: center;
+    margin: 0;
+    transform: rotate(90deg);
+  }
+  .relationship-form-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .relationship-form-actions > .muted {
+    font-size: 11px;
+  }
+  .relationship-form-actions > div {
+    justify-content: end;
+  }
+  .relationship-result {
+    padding: 20px;
+  }
+  .relationship-result-head {
+    align-items: start;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .relationship-result-head h2 {
+    font-size: 19px;
+  }
+  .relationship-conclusion h3 {
+    font-size: 19px;
+  }
+  .relationship-conclusion > p {
+    font-size: 12px;
+  }
+  .relationship-comparison {
+    grid-template-columns: 1fr;
+  }
+  .relationship-path-scroll {
+    padding: 22px 16px;
+  }
+  .relationship-path {
+    justify-content: start;
+  }
+  .relationship-result-actions {
+    justify-content: stretch;
+  }
+  .relationship-result-actions > .button {
+    flex: 1;
+  }
+  .generation-search {
+    grid-template-columns: 1fr;
+  }
+  .generation-search > div {
+    display: none;
+  }
+  .generation-profile {
+    flex-wrap: wrap;
+    padding: 20px;
+  }
+  .generation-profile > .button {
+    width: 100%;
+  }
+  .generation-profile h2 {
+    font-size: 18px;
+  }
+  .generation-stat-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .generation-stat-grid > .card {
+    padding: 20px;
+  }
+  .generation-stat-grid h2 {
+    font-size: 22px;
+  }
+}

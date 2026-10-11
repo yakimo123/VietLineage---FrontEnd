@@ -1,0 +1,58 @@
+import { z } from 'zod';
+
+export const passwordSchema = z
+  .string()
+  .min(8, 'Mật khẩu cần ít nhất 8 ký tự.')
+  .max(128, 'Mật khẩu quá dài.')
+  .regex(/[A-Z]/, 'Cần ít nhất một chữ in hoa.')
+  .regex(/[a-z]/, 'Cần ít nhất một chữ thường.')
+  .regex(/[0-9]/, 'Cần ít nhất một chữ số.');
+export const loginSchema = z.object({
+  identifier: z.string().trim().pipe(z.email('Nhập địa chỉ email hợp lệ.')),
+  password: z.string().min(1, 'Nhập mật khẩu.').max(128, 'Mật khẩu quá dài.'),
+  remember: z.boolean(),
+});
+export const registerSchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'Nhập họ và tên.').max(100),
+    email: z.string().trim().toLowerCase().pipe(z.email('Địa chỉ email không hợp lệ.')),
+    password: passwordSchema,
+    confirmPassword: z.string(),
+    terms: z.boolean().refine(Boolean, 'Bạn cần đọc và đồng ý điều khoản.'),
+  })
+  .refine((values) => values.password === values.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Mật khẩu xác nhận chưa trùng khớp.',
+  });
+export const resetSchema = z
+  .object({ password: passwordSchema, confirmPassword: z.string() })
+  .refine((values) => values.password === values.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Mật khẩu xác nhận chưa trùng khớp.',
+  });
+export const authUserSchema = z.object({
+  id: z.string(),
+  fullName: z.string(),
+  email: z.string(),
+  role: z.enum(['member', 'contributor', 'manager', 'clan-admin', 'platform-admin']),
+  memberId: z.string().optional(),
+  clanId: z.string().optional(),
+});
+export type AuthUser = z.infer<typeof authUserSchema>;
+export type LoginInput = z.infer<typeof loginSchema>;
+export type RegisterInput = z.infer<typeof registerSchema>;
+export type OAuthProvider = 'google' | 'facebook';
+export function safeReturnTo(value: string | null, fallback = '/dashboard') {
+  if (!value) return fallback;
+  const isInternalPath = value?.startsWith('/') && !value.startsWith('//') && !value.includes('\\');
+  const hasControlCharacters = value
+    ? Array.from(value).some((character) => character.charCodeAt(0) < 32)
+    : false;
+  return isInternalPath && !hasControlCharacters ? value : fallback;
+}
+
+export function authenticationDestination(user: AuthUser, returnTo: string | null) {
+  const destination = safeReturnTo(returnTo);
+  if (user.clanId) return destination;
+  return /^\/families\/[a-z0-9-]+\/join(?:\?|$)/.test(destination) ? destination : '/join';
+}

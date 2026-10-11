@@ -1,0 +1,114 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createLocalNotificationRepository, localNotificationRepository } from './api/mock-adapter';
+import { filterNotifications, notificationGroup } from './notification-utils';
+import type { ClanNotification } from './types';
+
+const example: ClanNotification[] = [
+  {
+    id: '1',
+    title: 'Sự kiện dòng họ',
+    description: 'Lễ giỗ Tổ',
+    category: 'event',
+    familyId: 'nguyen-dinh',
+    createdAt: '2026-10-10T03:00:00Z',
+    read: false,
+    needsAction: true,
+    target: '/events',
+    actionLabel: 'Xem',
+  },
+  {
+    id: '2',
+    title: 'Cập nhật hệ thống',
+    description: 'Cài đặt',
+    category: 'system',
+    familyId: 'system',
+    createdAt: '2026-10-09T03:00:00Z',
+    read: true,
+    needsAction: false,
+    target: '/settings/privacy',
+    actionLabel: 'Xem',
+  },
+];
+describe('trung tâm thông báo', () => {
+  it('lọc đọc, cần xử lý, dòng họ và nội dung', () => {
+    expect(filterNotifications(example, 'unread', 'all', '')).toHaveLength(1);
+    expect(filterNotifications(example, 'action', 'all', '')).toHaveLength(1);
+    expect(filterNotifications(example, 'all', 'system', '')[0]?.id).toBe('2');
+    expect(filterNotifications(example, 'event', 'all', 'GIỖ')[0]?.id).toBe('1');
+    expect(filterNotifications(example, 'event', 'all', 'su kien dong ho')[0]?.id).toBe('1');
+    expect(filterNotifications(example, 'event', 'all', 'le gio to')[0]?.id).toBe('1');
+  });
+  it('sắp xếp mà không thay đổi dữ liệu đầu vào', () => {
+    expect(filterNotifications(example, 'all', 'all', '', true)[0]?.id).toBe('2');
+    expect(example[0]?.id).toBe('1');
+  });
+  it('nhóm theo ngày địa phương', () => {
+    const now = new Date(2026, 9, 10, 12);
+    expect(notificationGroup(new Date(2026, 9, 10).toISOString(), now)).toBe('Hôm nay');
+    expect(notificationGroup(new Date(2026, 9, 9).toISOString(), now)).toBe('Hôm qua');
+    expect(notificationGroup(new Date(2026, 8, 10).toISOString(), now)).toBe('Trước đó');
+  });
+  it('lưu trạng thái đọc và tùy chọn tách riêng trong local adapter', async () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        storage.set(key, value);
+      },
+    });
+    try {
+      const items = await localNotificationRepository.list();
+      await localNotificationRepository.markRead(
+        items.map((item) => item.id),
+        true,
+      );
+      expect((await localNotificationRepository.list()).every((item) => item.read)).toBe(true);
+      const preferences = await localNotificationRepository.preferences();
+      await localNotificationRepository.savePreferences({ ...preferences, email: true });
+      expect((await localNotificationRepository.preferences()).email).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it('không trộn trạng thái đọc, cài đặt hoặc việc quản trị giữa hai tài khoản', async () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    });
+    try {
+      const identity = {
+        fullName: 'Tài khoản thử',
+        email: 'local@example.test',
+        clanId: 'nguyen-dinh',
+      };
+      const admin = createLocalNotificationRepository({
+        ...identity,
+        id: 'admin',
+        role: 'clan-admin',
+        memberId: 'an',
+      });
+      const member = createLocalNotificationRepository({
+        ...identity,
+        id: 'member',
+        role: 'member',
+        memberId: 'ha',
+      });
+      await admin.markRead(
+        (await admin.list()).map((item) => item.id),
+        true,
+      );
+      await admin.savePreferences({ ...(await admin.preferences()), email: true });
+      expect((await member.list()).some((item) => !item.read)).toBe(true);
+      expect((await member.preferences()).email).toBe(false);
+      expect((await member.list()).some((item) => item.target.startsWith('/administration'))).toBe(
+        false,
+      );
+      expect((await member.list()).find((item) => item.id === 'public-profile-qr')?.target).toBe(
+        '/members/ha/qr',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

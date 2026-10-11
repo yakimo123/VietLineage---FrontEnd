@@ -1,0 +1,116 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { isMockMode } from '@/shared/config/env';
+import { authApi } from './api/auth-api';
+import {
+  getActiveLocalUser,
+  offlineAccounts,
+  OFFLINE_ACCOUNTS_KEY,
+  OFFLINE_AUTH_EVENT,
+  OFFLINE_SESSION_KEY,
+} from './api/offline-accounts';
+import type { AuthUser } from './schemas';
+
+type Session = { name: string; mode: 'local' | 'api'; user: AuthUser };
+type SessionContext = {
+  session: Session | null;
+  isLoading: boolean;
+  signOut: () => Promise<void>;
+  refreshSession: () => Promise<void>;
+  signIn: (user: AuthUser, remember?: boolean) => void;
+};
+const Context = createContext<SessionContext | null>(null);
+function sessionFor(user: AuthUser | null): Session | null {
+  return user ? { name: user.fullName, mode: isMockMode ? 'local' : 'api', user } : null;
+}
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const [session, setSession] = useState(() => sessionFor(getActiveLocalUser()));
+  const identity = useRef(session?.user);
+  const version = useRef(0);
+  const [isLoading, setIsLoading] = useState(!isMockMode);
+  const updateSession = useCallback(
+    (user: AuthUser | null) => {
+      const previous = identity.current;
+      if (
+        previous?.id !== user?.id ||
+        previous?.clanId !== user?.clanId ||
+        previous?.role !== user?.role ||
+        previous?.memberId !== user?.memberId
+      )
+        queryClient.clear();
+      identity.current = user ?? undefined;
+      version.current += 1;
+      setSession(sessionFor(user));
+    },
+    [queryClient],
+  );
+  const signIn = useCallback(
+    (user: AuthUser, remember = false) => {
+      const identity = isMockMode ? offlineAccounts.startSession(user, remember) : user;
+      queryClient.clear();
+      updateSession(identity);
+    },
+    [queryClient, updateSession],
+  );
+  const refreshSession = useCallback(async () => {
+    try {
+      updateSession(await authApi.me());
+    } catch {
+      updateSession(null);
+    }
+  }, [updateSession]);
+  useEffect(() => {
+    if (isMockMode) return;
+    let cancelled = false;
+    const startingVersion = version.current;
+    void authApi
+      .me()
+      .then((user) => {
+        if (!cancelled && startingVersion === version.current) updateSession(user);
+      })
+      .catch(() => {
+        if (!cancelled && startingVersion === version.current) updateSession(null);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [updateSession]);
+  useEffect(() => {
+    if (!isMockMode) return;
+    const check = () => updateSession(getActiveLocalUser());
+    const onStorage = (event: StorageEvent) => {
+      if (!event.key || event.key === OFFLINE_SESSION_KEY || event.key === OFFLINE_ACCOUNTS_KEY)
+        check();
+    };
+    const timer = window.setInterval(check, 30_000);
+    window.addEventListener('focus', check);
+    window.addEventListener('storage', onStorage);
+    window.addEventListener(OFFLINE_AUTH_EVENT, check);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', check);
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(OFFLINE_AUTH_EVENT, check);
+    };
+  }, [updateSession]);
+  const signOut = useCallback(async () => {
+    await authApi.logout();
+    queryClient.clear();
+    updateSession(null);
+  }, [queryClient, updateSession]);
+  return (
+    <Context.Provider value={{ session, isLoading, signIn, signOut, refreshSession }}>
+      {children}
+    </Context.Provider>
+  );
+}
+export function useSession() {
+  const value = useContext(Context);
+  if (!value) throw new Error('SessionProvider is required');
+  return value;
+}

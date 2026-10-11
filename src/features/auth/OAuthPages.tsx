@@ -1,0 +1,159 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { ArrowLeft, ExternalLink, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { Brand } from '@/shared/ui';
+import { isMockMode } from '@/shared/config/env';
+import { GoogleMark } from './components/AuthPanel';
+import { authApi } from './api/auth-api';
+import { getOAuthConfigurationIssue } from './api/oauth-config';
+import { authenticationDestination } from './schemas';
+import { useSession } from './session';
+import './auth.css';
+
+export function OAuthPage({ intent }: { intent: 'login' | 'register' }) {
+  const { provider } = useParams();
+  const [params] = useSearchParams();
+  const name = provider === 'facebook' ? 'Facebook' : 'Google';
+  const back = intent === 'login' ? '/login' : '/register';
+  const action = intent === 'login' ? 'Đăng nhập' : 'Đăng ký';
+  const mutation = useMutation({
+    mutationFn: async () => {
+      if (provider !== 'google' && provider !== 'facebook')
+        throw new Error('Nhà cung cấp không được hỗ trợ.');
+      const url = await authApi.startOAuth(provider, intent, params.get('returnTo'));
+      window.location.assign(url);
+    },
+  });
+  if (provider !== 'google' && provider !== 'facebook')
+    return (
+      <main className="oauth-page">
+        <Brand />
+        <h1>Nhà cung cấp không được hỗ trợ</h1>
+        <Link to={back}>Quay lại</Link>
+      </main>
+    );
+  const configurationIssue = getOAuthConfigurationIssue(provider);
+  return (
+    <div className="oauth-page">
+      <header className="oauth-header">
+        <Brand />
+        <Link className="button button-secondary" to={back}>
+          <ArrowLeft size={18} />
+          Quay lại {action.toLocaleLowerCase('vi-VN')}
+        </Link>
+      </header>
+      <main className="oauth-content">
+        <section className="oauth-copy">
+          <span className="badge badge-gold">
+            <ShieldCheck size={16} />
+            Xác thực an toàn
+          </span>
+          <h1>{action} vào VietLineage</h1>
+          <p>Tiếp tục bằng tài khoản {name} để kết nối với gia phả và dòng họ của bạn.</p>
+          <ul className="card oauth-checklist">
+            <li>✓ Không chia sẻ mật khẩu {name} với VietLineage</li>
+            <li>✓ Chỉ sử dụng thông tin được bạn cho phép</li>
+            <li>✓ Quyền truy cập dữ liệu gia phả được quản lý riêng</li>
+          </ul>
+          <p className="small muted">
+            Tài khoản chưa liên kết với dòng họ sẽ tiếp tục đến bước tham gia dòng họ.{' '}
+            {intent === 'register' &&
+              'Bạn cần đọc điều khoản và chính sách trước khi tạo tài khoản.'}
+          </p>
+        </section>
+        <section className="card oauth-handoff">
+          <div className="oauth-provider-mark">
+            {provider === 'google' ? <GoogleMark /> : <span className="facebook-mark">f</span>}
+          </div>
+          <h2>Tiếp tục với {name}</h2>
+          <p className="muted">để {action.toLocaleLowerCase('vi-VN')} vào VietLineage</p>
+          <div className="notice">
+            <LockKeyhole size={21} />
+            <p>
+              Bạn sẽ được chuyển đến trang xác thực chính thức của {name}. VietLineage không yêu cầu
+              mật khẩu {name} trên trang này.
+            </p>
+          </div>
+          {params.get('error') && (
+            <p role="alert" className="field-error">
+              Xác thực chưa hoàn tất. Vui lòng thử lại hoặc chọn phương thức khác.
+            </p>
+          )}
+          {configurationIssue && (
+            <p className="oauth-unavailable" role="status">
+              {configurationIssue}
+            </p>
+          )}
+          {mutation.error && (
+            <p role="alert" className="field-error">
+              {mutation.error.message}
+            </p>
+          )}
+          <button
+            className={`button full-width ${provider === 'facebook' ? 'facebook-button' : 'button-primary'}`}
+            disabled={mutation.isPending || !!configurationIssue}
+            onClick={() => mutation.mutate()}
+          >
+            {mutation.isPending ? 'Đang chuyển hướng…' : `Tiếp tục với ${name}`}
+            <ExternalLink size={17} />
+          </button>
+          <Link className="text-link" to={back}>
+            Hủy
+          </Link>
+          <p className="small muted">Màn chọn tài khoản và cấp quyền do nhà cung cấp quản lý.</p>
+        </section>
+      </main>
+      <footer className="oauth-footer">
+        <Link to="/legal/privacy">Chính sách quyền riêng tư</Link>
+        <Link to="/legal/terms">Điều khoản sử dụng</Link>
+      </footer>
+    </div>
+  );
+}
+
+export function OAuthCallbackPage() {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const { signIn } = useSession();
+  const query = useQuery({
+    queryKey: ['auth', 'callback'],
+    queryFn: authApi.me,
+    enabled: !isMockMode && !params.has('error'),
+    retry: false,
+  });
+  const [completed, setCompleted] = useState(false);
+  useEffect(() => {
+    if (query.data && !completed) {
+      signIn(query.data);
+      setCompleted(true);
+      navigate(authenticationDestination(query.data, params.get('returnTo')), {
+        replace: true,
+      });
+    }
+  }, [query.data, completed, signIn, navigate, params]);
+  return (
+    <main className="oauth-callback">
+      <Brand />
+      <section className="card">
+        <h1>Kết quả xác thực</h1>
+        {isMockMode ? (
+          <p>Chưa kết nối dịch vụ OAuth. Không có tài khoản nào được xác thực.</p>
+        ) : params.has('error') ? (
+          <p role="alert">
+            Bạn đã hủy hoặc nhà cung cấp không cho phép xác thực. Không có thay đổi tài khoản.
+          </p>
+        ) : query.isPending ? (
+          <p role="status">Đang kiểm tra phiên đăng nhập với máy chủ…</p>
+        ) : query.error ? (
+          <p role="alert">Không thể xác minh phiên đăng nhập. Vui lòng đăng nhập lại.</p>
+        ) : (
+          <p role="status">Đang hoàn tất…</p>
+        )}
+        <Link className="button button-secondary" to="/login">
+          Quay lại đăng nhập
+        </Link>
+      </section>
+    </main>
+  );
+}

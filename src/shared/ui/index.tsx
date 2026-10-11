@@ -1,0 +1,90 @@
+import type { ReactNode } from 'react';
+import { SearchX, LoaderCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+
+export function Brand() {
+  return (
+    <Link className="brand" to="/" aria-label="VietLineage — Trang chủ">
+      <img src="/assets/stitch-logo.png" alt="" width="44" height="44" />
+      <span>
+        <strong>VietLineage</strong>
+        <small>Gìn giữ cội nguồn</small>
+      </span>
+    </Link>
+  );
+}
+
+export function PageHeading({
+  eyebrow,
+  title,
+  description,
+  actions,
+}: {
+  eyebrow?: string;
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+}) {
+  return (
+    <header className="page-heading">
+      <div>
+        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+        <h1>{title}</h1>
+        {description && <p className="muted">{description}</p>}
+      </div>
+      {actions && <div className="inline-actions">{actions}</div>}
+    </header>
+  );
+}
+
+export function Badge({
+  children,
+  tone = 'green',
+}: {
+  children: ReactNode;
+  tone?: 'green' | 'gold' | 'neutral';
+}) {
+  return <span className={`badge badge-${tone}`}>{children}</span>;
+}
+
+export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(-2)
+    .map((part) => part[0])
+    .join('');
+  return (
+    <span className={`avatar avatar-${size}`} aria-hidden="true">
+      {initials}
+    </span>
+  );
+}
+
+export function EmptyState({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="empty-state">
+      <SearchX size={32} aria-hidden="true" />
+      <h2>{title}</h2>
+      {description && <p className="muted">{description}</p>}
+      {action}
+    </div>
+  );
+}
+
+export function PageLoading() {
+  return (
+    <div className="page-loading" role="status">
+      <LoaderCircle className="spin" size={28} />
+      <p>Đang mở trang…</p>
+    </div>
+  );
+}

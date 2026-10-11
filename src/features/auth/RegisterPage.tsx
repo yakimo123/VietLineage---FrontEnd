@@ -1,0 +1,167 @@
+import { useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { CheckCircle2, Mail, UserRound } from 'lucide-react';
+import { useMutation } from '@tanstack/react-query';
+import { AuthPanel, PasswordField, ProviderLinks } from './components/AuthPanel';
+import { authenticationDestination, registerSchema } from './schemas';
+import { authApi } from './api/auth-api';
+import { isMockMode } from '@/shared/config/env';
+import { useSession } from './session';
+
+export function RegisterPage() {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const { signIn } = useSession();
+  const [values, setValues] = useState({
+    fullName: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+    terms: false,
+  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const mutation = useMutation({
+    mutationFn: authApi.register,
+    onSuccess: (result) => {
+      if (!result.verificationRequired && result.user) {
+        signIn(result.user);
+        navigate(authenticationDestination(result.user, params.get('returnTo')), { replace: true });
+      }
+    },
+  });
+  const change = (key: keyof typeof values, value: string | boolean) =>
+    setValues((previous) => ({ ...previous, [key]: value }));
+  return (
+    <AuthPanel>
+      {mutation.isSuccess ? (
+        <section className="auth-success" role="status">
+          <CheckCircle2 size={42} />
+          <h1>Kiểm tra hộp thư của bạn</h1>
+          <p>Vui lòng mở liên kết xác minh được gửi đến địa chỉ email đăng ký để tiếp tục.</p>
+          <Link className="button button-primary full-width" to="/verify-email">
+            Tiếp tục xác minh email
+          </Link>
+          <Link className="text-link" to="/login">
+            Quay lại đăng nhập
+          </Link>
+        </section>
+      ) : (
+        <>
+          <p className="eyebrow centered">Bắt đầu hành trình</p>
+          <h1 className="auth-title">Tạo tài khoản</h1>
+          <p className="login-subtitle">
+            Đăng ký để xây dựng, khám phá và gìn giữ gia phả của gia đình bạn.
+          </p>
+          <form
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              const parsed = registerSchema.safeParse(values);
+              if (!parsed.success) {
+                setErrors(
+                  Object.fromEntries(
+                    parsed.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
+                  ),
+                );
+                return;
+              }
+              setErrors({});
+              mutation.mutate(parsed.data);
+            }}
+          >
+            <div className="field">
+              <label htmlFor="register-full-name">Họ và tên</label>
+              <div className="login-input">
+                <UserRound size={18} aria-hidden="true" />
+                <input
+                  id="register-full-name"
+                  className="input"
+                  autoComplete="name"
+                  value={values.fullName}
+                  onChange={(event) => change('fullName', event.target.value)}
+                  maxLength={100}
+                  aria-invalid={!!errors.fullName}
+                  aria-describedby={errors.fullName ? 'register-full-name-error' : undefined}
+                  placeholder="Nhập họ và tên đầy đủ"
+                />
+              </div>
+              {errors.fullName && (
+                <span id="register-full-name-error" className="field-error" role="alert">
+                  {errors.fullName}
+                </span>
+              )}
+            </div>
+            <div className="field">
+              <label htmlFor="register-email">Địa chỉ email</label>
+              <div className="login-input">
+                <Mail size={18} aria-hidden="true" />
+                <input
+                  id="register-email"
+                  className="input"
+                  type="email"
+                  autoComplete="email"
+                  value={values.email}
+                  onChange={(event) => change('email', event.target.value)}
+                  maxLength={254}
+                  aria-invalid={!!errors.email}
+                  aria-describedby={errors.email ? 'register-email-error' : undefined}
+                  placeholder="tenban@example.com"
+                />
+              </div>
+              {errors.email && (
+                <span id="register-email-error" className="field-error" role="alert">
+                  {errors.email}
+                </span>
+              )}
+            </div>
+            <PasswordField
+              label="Mật khẩu"
+              name="register-password"
+              error={errors.password}
+              value={values.password}
+              onChange={(value) => change('password', value)}
+            />
+            <p className="auth-help">Ít nhất 8 ký tự, gồm chữ hoa, chữ thường và chữ số.</p>
+            <PasswordField
+              label="Xác nhận mật khẩu"
+              name="register-confirm"
+              error={errors.confirmPassword}
+              value={values.confirmPassword}
+              onChange={(value) => change('confirmPassword', value)}
+            />
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={values.terms}
+                onChange={(event) => change('terms', event.target.checked)}
+              />
+              <span>
+                Tôi đồng ý với <Link to="/legal/terms">Điều khoản sử dụng</Link> và{' '}
+                <Link to="/legal/privacy">Chính sách quyền riêng tư</Link>.
+              </span>
+            </label>
+            {errors.terms && <span className="field-error">{errors.terms}</span>}
+            {mutation.error && (
+              <p role="alert" className="field-error">
+                {mutation.error.message}
+              </p>
+            )}
+            <button className="button button-primary full-width" disabled={mutation.isPending}>
+              {mutation.isPending ? 'Đang xử lý…' : 'Tạo tài khoản'}
+            </button>
+            {isMockMode && (
+              <p className="login-demo-note">
+                Tài khoản dùng thử được lưu riêng trên trình duyệt này, chưa đồng bộ máy chủ. Hãy
+                dùng email và mật khẩu thử, không dùng thông tin quan trọng.
+              </p>
+            )}
+          </form>
+          <ProviderLinks intent="register" />
+          <p className="login-register">
+            Đã có tài khoản? <Link to="/login">Đăng nhập</Link>
+          </p>
+        </>
+      )}
+    </AuthPanel>
+  );
+}

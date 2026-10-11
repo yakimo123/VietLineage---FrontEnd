@@ -1,0 +1,139 @@
+import { useState } from 'react';
+import { ArrowLeft, Mail } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useMutation } from '@tanstack/react-query';
+import { Brand } from '@/shared/ui';
+import { useSession } from './session';
+import { PasswordField, ProviderLinks } from './components/AuthPanel';
+import { authApi } from './api/auth-api';
+import { authenticationDestination, loginSchema } from './schemas';
+import './auth.css';
+
+export function LoginPage() {
+  const { signIn } = useSession();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [values, setValues] = useState({ identifier: '', password: '', remember: false });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const mutation = useMutation({
+    mutationFn: authApi.login,
+    onSuccess: (user) => {
+      signIn(user, values.remember);
+      navigate(authenticationDestination(user, params.get('returnTo')), { replace: true });
+    },
+  });
+  return (
+    <main className="login-page">
+      <Link className="login-back text-link" to="/">
+        <ArrowLeft size={17} />
+        Về trang chủ
+      </Link>
+      <div className="login-panel">
+        <section className="login-photo">
+          <img
+            src="/assets/stitch-login-house.jpg"
+            alt="Ngôi nhà gỗ truyền thống giữa không gian xanh"
+          />
+          <div>
+            <h1>
+              Gìn giữ
+              <br />
+              cội nguồn.
+            </h1>
+            <p>Kết nối các thế hệ, lưu giữ câu chuyện và những giá trị gia đình qua thời gian.</p>
+          </div>
+        </section>
+        <section className="login-form-panel">
+          <div className="login-brand">
+            <Brand />
+          </div>
+          <h2>Chào mừng trở về</h2>
+          <p className="login-subtitle">Đăng nhập để tiếp nối câu chuyện dòng họ.</p>
+          <form
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              const parsed = loginSchema.safeParse(values);
+              if (!parsed.success) {
+                setErrors(
+                  Object.fromEntries(
+                    parsed.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
+                  ),
+                );
+                return;
+              }
+              setErrors({});
+              mutation.mutate(parsed.data);
+            }}
+          >
+            <div className="field">
+              <label htmlFor="login-identifier">Địa chỉ email</label>
+              <div className="login-input">
+                <Mail size={18} aria-hidden="true" />
+                <input
+                  id="login-identifier"
+                  className="input"
+                  type="email"
+                  autoComplete="username"
+                  placeholder="Nhập email đã đăng ký"
+                  value={values.identifier}
+                  onChange={(event) => setValues({ ...values, identifier: event.target.value })}
+                  aria-invalid={!!errors.identifier}
+                  aria-describedby={errors.identifier ? 'login-identifier-error' : undefined}
+                />
+              </div>
+              {errors.identifier && (
+                <span id="login-identifier-error" className="field-error">
+                  {errors.identifier}
+                </span>
+              )}
+            </div>
+            <PasswordField
+              label="Mật khẩu"
+              name="login-password"
+              value={values.password}
+              onChange={(password) => setValues({ ...values, password })}
+              error={errors.password}
+              autoComplete="current-password"
+            />
+            <div className="login-options">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={values.remember}
+                  onChange={(event) => setValues({ ...values, remember: event.target.checked })}
+                />
+                Ghi nhớ đăng nhập
+              </label>
+              <Link className="login-link" to="/forgot-password">
+                Quên mật khẩu?
+              </Link>
+            </div>
+            {mutation.error && (
+              <p className="field-error" role="alert">
+                {mutation.error.message}
+              </p>
+            )}
+            <button className="button button-primary full-width" disabled={mutation.isPending}>
+              {mutation.isPending ? 'Đang đăng nhập…' : 'Đăng nhập'}
+            </button>
+          </form>
+          <ProviderLinks intent="login" />
+          <p className="login-register">
+            Chưa có tài khoản?{' '}
+            <Link
+              to={
+                params.get('returnTo')
+                  ? `/register?returnTo=${encodeURIComponent(params.get('returnTo')!)}`
+                  : '/register'
+              }
+            >
+              Tạo tài khoản
+            </Link>
+          </p>
+        </section>
+      </div>
+      <p className="login-copyright">© 2026 VietLineage · Gìn giữ cội nguồn</p>
+    </main>
+  );
+}
