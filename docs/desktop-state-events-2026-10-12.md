@@ -19,8 +19,14 @@ The app-builder feature workflow guided targeted fixes and proportional tests. R
 - TypeScript check: passed.
 - Scoped ESLint for events, heritage and the new test: passed.
 - Scoped unit tests: **47 tests / 9 files passed**, including 4 new participant-conflict regressions. An initial sandbox run hit temporary-cache `ENOENT` infrastructure failures; the approved rerun passed.
-- Dedicated Chromium state tests: pending root fresh build and focused run.
+- Dedicated Chromium state tests: **4 / 4 passed** against root's fresh built preview on port 5176 (`test-results/desktop-state-focused-ready`). The run signs in through the product form; it does not inject a session.
 - Root owns full-project final build, tests and screenshot integration.
+
+Full-page 1440px screenshots were directly inspected from that run:
+
+- `desktop-event-state-deskto-f1822-tly-reloads-newer-responses-chromium/participants-refreshed-1440.png`: refreshed two-row participant table, disabled clean save state, feedback and add-member controls fit without overlap.
+- `desktop-event-state-deskto-316de-ges-without-broken-previews-chromium/restoration-invalid-image-1440.png`: corrupted-image alert is readable above controls; original/result placeholders remain intact and no broken image is displayed.
+- `desktop-event-state-deskto-dfd04-nd-show-a-recoverable-error-chromium/event-material-read-failure-1440.png`: complete event detail layout remains stable; attachment read-failure guidance is visible in its section, without an endless loading label or fake download action.
 
 Dedicated browser coverage in `tests/e2e/desktop-event-state.spec.ts`:
 

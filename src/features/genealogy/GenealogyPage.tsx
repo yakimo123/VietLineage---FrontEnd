@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Crosshair,
   GitFork,
-  Heart,
   Info,
   Maximize,
   Minus,
@@ -16,10 +15,10 @@ import { formatLifeYears } from '@/features/members/data';
 import { useSession } from '@/features/auth/session';
 import { canCreateMember } from '@/features/members/access';
 import { useMembers } from '@/features/members/repository';
-import type { Member } from '@/features/members/types';
 import { Avatar, Badge, EmptyState } from '@/shared/ui';
 import { preferredScrollBehavior as scrollBehavior } from '@/shared/lib/motion';
-import { buildFamilyForest, fitTreeZoom, type FamilyNode } from './family-tree';
+import { buildFamilyForest, fitTreeZoom } from './family-tree';
+import { FamilyTree } from './FamilyTree';
 
 function centerSelected(viewport: HTMLDivElement | null, focusId: string) {
   const node = document.getElementById(`tree-member-${focusId}`);
@@ -47,93 +46,26 @@ function centerSelected(viewport: HTMLDivElement | null, focusId: string) {
   });
 }
 
-function TreePerson({
-  member,
-  focused,
-  onSelect,
-}: {
-  member: Member;
-  focused: boolean;
-  onSelect: (id: string) => void;
-}) {
-  return (
-    <button
-      id={`tree-member-${member.id}`}
-      type="button"
-      className={`tree-person${focused ? ' tree-person--focus' : ''}`}
-      onClick={() => onSelect(member.id)}
-      aria-pressed={focused}
-    >
-      <Avatar name={member.fullName} />
-      <span className="tree-person-copy">
-        <strong>{member.fullName}</strong>
-        <span>{formatLifeYears(member)}</span>
-        <small>
-          <i className={member.deathDate ? 'tree-status-deceased' : ''} />
-          Đời thứ {member.generation}
-        </small>
-      </span>
-    </button>
-  );
-}
-
-function FamilyBranch({
-  node,
-  focusId,
-  onSelect,
-}: {
-  node: FamilyNode;
-  focusId: string;
-  onSelect: (id: string) => void;
-}) {
-  return (
-    <li className="family-branch">
-      <div className="tree-household">
-        <TreePerson member={node.member} focused={node.member.id === focusId} onSelect={onSelect} />
-        {node.spouse && (
-          <>
-            <div className="tree-spouse-divider" aria-label="Quan hệ hôn phối">
-              <Heart size={13} />
-            </div>
-            <TreePerson
-              member={node.spouse}
-              focused={node.spouse.id === focusId}
-              onSelect={onSelect}
-            />
-          </>
-        )}
-      </div>
-      {node.children.length > 0 && (
-        <ul className="family-children">
-          {node.children.map((child) => (
-            <FamilyBranch
-              key={child.member.id}
-              node={child}
-              focusId={focusId}
-              onSelect={onSelect}
-            />
-          ))}
-        </ul>
-      )}
-    </li>
-  );
-}
-
 export function GenealogyPage() {
   const { session } = useSession();
   const [searchParams, setSearchParams] = useSearchParams();
   const focusId = searchParams.get('focus') ?? 'hung';
   const [zoom, setZoom] = useState(1);
   const canvas = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const [isPanning, setIsPanning] = useState(false);
   const { data: members = [], isPending, isError, refetch } = useMembers();
   const forest = useMemo(() => buildFamilyForest(members), [members]);
   const selected = members.find((member) => member.id === focusId);
   const generationCount = new Set(members.map((member) => member.generation)).size;
   const select = (id: string) => setSearchParams(id ? { focus: id } : {});
   const relative = (id?: string) => members.find((member) => member.id === id);
-  const children = members.filter(
-    (member) => member.fatherId === selected?.id || member.motherId === selected?.id,
-  );
+  const children = selected
+    ? members.filter((member) => member.fatherId === selected.id || member.motherId === selected.id)
+    : [];
+  const spouse =
+    selected &&
+    (relative(selected.spouseId) ?? members.find((member) => member.spouseId === selected.id));
   useEffect(() => {
     centerSelected(canvas.current, focusId);
   }, [focusId, members]);
@@ -206,7 +138,9 @@ export function GenealogyPage() {
                   type="button"
                   aria-label="Thu nhỏ cây"
                   disabled={zoom <= 0.1}
-                  onClick={() => setZoom((value) => Math.max(0.1, value - 0.1))}
+                  onClick={() =>
+                    setZoom((value) => Math.max(0.1, Math.round((value - 0.1) * 10) / 10))
+                  }
                 >
                   <Minus size={15} />
                 </button>
@@ -215,7 +149,9 @@ export function GenealogyPage() {
                   type="button"
                   aria-label="Phóng to cây"
                   disabled={zoom >= 1.5}
-                  onClick={() => setZoom((value) => Math.min(1.5, value + 0.1))}
+                  onClick={() =>
+                    setZoom((value) => Math.min(1.5, Math.round((value + 0.1) * 10) / 10))
+                  }
                 >
                   <Plus size={15} />
                 </button>
@@ -295,24 +231,71 @@ export function GenealogyPage() {
               </div>
               <div
                 ref={canvas}
-                className="genealogy-scroll"
-                aria-label="Sơ đồ gia phả, cuộn ngang để xem thêm"
+                className={`genealogy-scroll${isPanning ? ' genealogy-scroll--panning' : ''}`}
+                role="region"
+                tabIndex={0}
+                aria-label="Sơ đồ gia phả"
+                aria-describedby="tree-canvas-hint"
+                onPointerDown={(event) => {
+                  if (
+                    event.button !== 0 ||
+                    event.pointerType === 'touch' ||
+                    (event.target as Element).closest('button, a')
+                  )
+                    return;
+                  drag.current = {
+                    x: event.clientX,
+                    y: event.clientY,
+                    left: event.currentTarget.scrollLeft,
+                    top: event.currentTarget.scrollTop,
+                  };
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  setIsPanning(true);
+                }}
+                onPointerMove={(event) => {
+                  if (!drag.current) return;
+                  event.currentTarget.scrollLeft =
+                    drag.current.left + drag.current.x - event.clientX;
+                  event.currentTarget.scrollTop = drag.current.top + drag.current.y - event.clientY;
+                }}
+                onPointerUp={(event) => {
+                  drag.current = null;
+                  if (event.currentTarget.hasPointerCapture(event.pointerId))
+                    event.currentTarget.releasePointerCapture(event.pointerId);
+                  setIsPanning(false);
+                }}
+                onLostPointerCapture={() => {
+                  drag.current = null;
+                  setIsPanning(false);
+                }}
+                onKeyDown={(event) => {
+                  if (event.target !== event.currentTarget) return;
+                  const directions: Record<string, [number, number]> = {
+                    ArrowLeft: [-80, 0],
+                    ArrowRight: [80, 0],
+                    ArrowUp: [0, -80],
+                    ArrowDown: [0, 80],
+                  };
+                  const direction = directions[event.key];
+                  if (!direction) return;
+                  event.preventDefault();
+                  event.currentTarget.scrollBy({
+                    left: direction[0],
+                    top: direction[1],
+                    behavior: scrollBehavior(),
+                  });
+                }}
               >
-                <div className="genealogy-tree-scale" style={{ zoom }}>
-                  <ul className="family-forest">
-                    {forest.map((node) => (
-                      <FamilyBranch
-                        key={node.member.id}
-                        node={node}
-                        focusId={focusId}
-                        onSelect={select}
-                      />
-                    ))}
-                  </ul>
-                </div>
+                <FamilyTree
+                  forest={forest}
+                  members={members}
+                  focusId={focusId}
+                  onSelect={select}
+                  zoom={zoom}
+                />
               </div>
-              <p className="genealogy-canvas-hint">
-                Chọn một thành viên để xem thông tin · Cuộn ngang để khám phá cây
+              <p className="genealogy-canvas-hint" id="tree-canvas-hint">
+                Chọn thành viên để xem hồ sơ · Kéo nền hoặc dùng phím mũi tên để di chuyển cây
               </p>
             </div>
             <aside className="genealogy-member-panel">
@@ -342,7 +325,7 @@ export function GenealogyPage() {
                       </div>
                       <div>
                         <dt>Vợ / chồng</dt>
-                        <dd>{relative(selected.spouseId)?.fullName ?? 'Chưa ghi nhận'}</dd>
+                        <dd>{spouse?.fullName ?? 'Chưa ghi nhận'}</dd>
                       </div>
                       <div>
                         <dt>Con</dt>

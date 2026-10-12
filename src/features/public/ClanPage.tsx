@@ -19,6 +19,8 @@ import { readPublicPage } from '@/features/administration/repository';
 import { ClanLayout } from './ClanLayout';
 import { copyPublicLink, QrImage } from './QrImage';
 import { familySlug, publicMemberFixtures } from './public-repository';
+import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { PublicTreeExcerpt } from './PublicTreeExcerpt';
 
 const stories = [
   {
@@ -442,36 +444,7 @@ export function ClanPage() {
               <h2>Gia phả công khai</h2>
               <p>{content('tree')}</p>
             </div>
-            <div className="clan-tree-level">
-              <Link to="/public/members/vl-minh">
-                <Avatar name="Nguyễn Đình Minh" />
-                <strong>Nguyễn Đình Minh</strong>
-                <small>Đời 1 · 1937 – 2021</small>
-              </Link>
-              <Link to="/public/members/vl-lan">
-                <Avatar name="Trần Thị Lan" />
-                <strong>Trần Thị Lan</strong>
-                <small>Đời thứ 1 · Hôn phối</small>
-              </Link>
-            </div>
-            <div className="clan-tree-connector" />
-            <div className="clan-tree-level">
-              <Link to="/public/members/vl-hung">
-                <strong>Nguyễn Đình Hùng</strong>
-                <small>Đời thứ 2</small>
-              </Link>
-              <Link to="/public/members/vl-ha">
-                <strong>Nguyễn Đình Hà</strong>
-                <small>Đời thứ 2</small>
-              </Link>
-            </div>
-            <div className="clan-tree-connector" />
-            <div className="clan-tree-level">
-              <Link to="/public/members/vl-an">
-                <strong>Nguyễn Đình An</strong>
-                <small>Đời thứ 3 · trích lục đã chọn</small>
-              </Link>
-            </div>
+            <PublicTreeExcerpt />
             <p className="clan-tree-privacy">
               <LockKeyhole size={18} />
               Thông tin người còn sống đã được giới hạn. Các hồ sơ khác không tự xuất hiện trong sơ
@@ -641,6 +614,7 @@ export function ClanPage() {
         ref={storyDialog}
         className="clan-story-modal card"
         aria-labelledby="clan-story-title"
+        onKeyDown={cycleDialogFocus}
         onCancel={() => {
           setArticle(null);
           setEvent(null);
@@ -668,7 +642,7 @@ export function ClanPage() {
             <p className="eyebrow">{article?.category ?? 'SỰ KIỆN MẪU'}</p>
             <h2 id="clan-story-title">{article?.title ?? event?.title}</h2>
             {event && (
-              <p>
+              <p className="clan-story-date">
                 <CalendarDays size={17} />
                 {event.date} · {event.time}
               </p>

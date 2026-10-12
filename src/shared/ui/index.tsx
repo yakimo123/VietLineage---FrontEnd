@@ -80,11 +80,25 @@ export function EmptyState({
   );
 }
 
-export function PageLoading() {
+export function PageLoading({ embedded = false }: { embedded?: boolean }) {
   return (
-    <div className="page-loading" role="status">
-      <LoaderCircle className="spin" size={28} aria-hidden="true" />
-      <p>Đang mở trang…</p>
+    <div className={`page-loading${embedded ? ' page-loading--workspace' : ''}`} role="status">
+      {embedded && (
+        <div className="page-loading-placeholder" aria-hidden="true">
+          <div className="page-loading-title" />
+          <div className="page-loading-description" />
+          <div className="page-loading-cards">
+            <div />
+            <div />
+            <div />
+          </div>
+          <div className="page-loading-panel" />
+        </div>
+      )}
+      <div className="page-loading-message">
+        <LoaderCircle className="spin" size={28} aria-hidden="true" />
+        <p>Đang mở trang…</p>
+      </div>
     </div>
   );
 }

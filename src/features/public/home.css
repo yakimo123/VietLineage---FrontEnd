@@ -85,7 +85,6 @@
 }
 .home-button:hover {
   background: #1b4332;
-  transform: translateY(-1px);
 }
 .home-button-outline {
   color: #012d1d;
@@ -1611,4 +1610,13 @@
 .home-support-note p {
   max-width: 760px;
   margin-block: 8px 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home-button:hover {
+    transform: translateY(-1px);
+  }
+  .home-nav-links > a,
+  .home-footer-column > a {
+    transition: color 160ms ease;
+  }
 }

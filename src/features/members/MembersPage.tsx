@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { ArrowUpRight, LayoutGrid, List, MapPin, Plus, Search, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Avatar, Badge, EmptyState, PageHeading } from '@/shared/ui';
+import { Badge, EmptyState, PageHeading } from '@/shared/ui';
+import { MemberPortrait } from './MemberPortrait';
 import { formatLifeYears, matchesMemberSearch } from './data';
 import { useMembers } from './repository';
 import { useSession } from '@/features/auth/session';
@@ -217,7 +218,7 @@ export function MembersPage() {
                       <tr key={member.id}>
                         <td>
                           <Link className="members-table-person" to={`/members/${member.id}`}>
-                            <Avatar name={member.fullName} />
+                            <MemberPortrait member={member} />
                             <span>
                               <strong>{member.fullName}</strong>
                               <small>{member.occupation || 'Chưa bổ sung nghề nghiệp'}</small>
@@ -256,7 +257,7 @@ export function MembersPage() {
               {filtered.map((member) => (
                 <Link to={`/members/${member.id}`} className="member-card card" key={member.id}>
                   <div className="member-card-top">
-                    <Avatar name={member.fullName} size="lg" />
+                    <MemberPortrait member={member} size="lg" />
                     <Badge tone={member.deathDate ? 'neutral' : 'green'}>
                       {member.deathDate ? 'Đã mất' : 'Đang sống'}
                     </Badge>

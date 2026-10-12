@@ -90,8 +90,21 @@ export function AdminDialog({
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
+    const opener = document.activeElement;
     dialog?.showModal();
-    return () => dialog?.close();
+    return () => {
+      dialog?.close();
+      // Conditional dialogs unmount before the browser can restore its saved
+      // focus target. Restore after teardown unless another modal has opened.
+      queueMicrotask(() => {
+        if (
+          opener instanceof HTMLElement &&
+          opener.isConnected &&
+          !document.querySelector('dialog[open]')
+        )
+          opener.focus({ preventScroll: true });
+      });
+    };
   }, []);
   return (
     <dialog

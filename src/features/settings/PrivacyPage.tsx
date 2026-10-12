@@ -13,6 +13,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useSession } from '@/features/auth/session';
+import { isMockMode } from '@/shared/config/env';
 import { notificationPreferencesKey } from '@/features/notifications/repository';
 import {
   defaultPrivacyPreferences as defaults,
@@ -84,10 +85,12 @@ export function PrivacyPage() {
     }
     setSaved(next);
     setPreferences(next);
-    client.setQueryData(
-      notificationPreferencesKey(accountId),
-      readNotificationPreferences(accountId),
-    );
+    if (isMockMode) {
+      client.setQueryData(
+        notificationPreferencesKey(accountId),
+        readNotificationPreferences(accountId),
+      );
+    }
     setFeedback({ message: 'Đã lưu tùy chọn riêng tư trên trình duyệt này.' });
   }
 

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { Suspense, useState, useEffect, useRef } from 'react';
 import { NavLink, Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -22,7 +22,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from '@/features/auth/session';
 import { canManageClan, canManageContent } from '@/features/auth/access';
 import { canCreateMember } from '@/features/members/access';
-import { Brand } from '@/shared/ui';
+import { Brand, PageLoading } from '@/shared/ui';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
 import { resolveAppNavigation } from '../routes/navigation-context';
 
@@ -250,7 +250,9 @@ export function AppLayout() {
           className={`main-content ${pathname === '/dashboard' ? 'dashboard-main' : ''}`}
           tabIndex={-1}
         >
-          <Outlet key={session?.user.id} />
+          <Suspense fallback={<PageLoading embedded />}>
+            <Outlet key={session?.user.id} />
+          </Suspense>
         </main>
       </div>
       <dialog

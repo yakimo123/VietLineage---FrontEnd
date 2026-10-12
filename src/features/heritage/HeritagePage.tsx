@@ -26,6 +26,7 @@ import type { HeritageMetadata } from './repository';
 import { isMockMode } from '@/shared/config/env';
 import { useSession } from '@/features/auth/session';
 import { canManageContent } from '@/features/auth/access';
+import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
 import {
   loadUploadedHeritage,
   saveUploadedHeritage,
@@ -82,6 +83,7 @@ export function HeritagePage() {
   const deleteDialogRef = useRef<HTMLDialogElement>(null);
   const previewUrls = useRef<string[]>([]);
   const active = useRef(true);
+  const metadataTitleInvalid = Boolean(metadataError) && metadataValues.title.trim().length < 2;
 
   useEffect(() => {
     if (!accountId || !isMockMode) return;
@@ -269,6 +271,7 @@ export function HeritagePage() {
       setAlbumDialogOpen(false);
     } catch (failure) {
       setAlbumError(failure instanceof Error ? failure.message : 'Không tạo được album.');
+      window.requestAnimationFrame(() => document.getElementById('heritage-album-name')?.focus());
     }
   }
   function editMetadata(item: HeritageItem) {
@@ -288,6 +291,10 @@ export function HeritagePage() {
     const parsed = heritageMetadataSchema.safeParse(metadataValues);
     if (!parsed.success) {
       setMetadataError(parsed.error.issues[0].message);
+      if (parsed.error.issues[0].path[0] === 'title')
+        window.requestAnimationFrame(() =>
+          document.getElementById('heritage-metadata-name')?.focus(),
+        );
       return;
     }
     try {
@@ -578,6 +585,7 @@ export function HeritagePage() {
 
       <dialog
         className="heritage-dialog"
+        onKeyDown={cycleDialogFocus}
         ref={dialogRef}
         aria-label={
           selected
@@ -641,6 +649,7 @@ export function HeritagePage() {
       </dialog>
       <dialog
         className="heritage-album-dialog"
+        onKeyDown={cycleDialogFocus}
         ref={albumDialogRef}
         aria-labelledby="heritage-album-title"
         onClose={() => setAlbumDialogOpen(false)}
@@ -669,6 +678,8 @@ export function HeritagePage() {
           <input
             className="input"
             id="heritage-album-name"
+            aria-invalid={Boolean(albumError)}
+            aria-describedby={albumError ? 'heritage-album-error' : undefined}
             value={albumName}
             onChange={(event) => {
               setAlbumName(event.target.value);
@@ -679,7 +690,7 @@ export function HeritagePage() {
             required
           />
           {albumError && (
-            <p className="field-error" role="alert">
+            <p className="field-error" role="alert" id="heritage-album-error">
               {albumError}
             </p>
           )}
@@ -699,11 +710,13 @@ export function HeritagePage() {
       </dialog>
       <dialog
         className="heritage-album-dialog"
+        onKeyDown={cycleDialogFocus}
         ref={metadataDialogRef}
         aria-labelledby="heritage-metadata-title"
         onClose={() => setEditing(null)}
       >
         <form
+          noValidate
           onSubmit={(event) => {
             event.preventDefault();
             saveMetadata();
@@ -724,11 +737,15 @@ export function HeritagePage() {
             Tiêu đề *
             <input
               className="input"
+              id="heritage-metadata-name"
               value={metadataValues.title}
               maxLength={120}
-              onChange={(event) =>
-                setMetadataValues((current) => ({ ...current, title: event.target.value }))
-              }
+              aria-invalid={metadataTitleInvalid}
+              aria-describedby={metadataTitleInvalid ? 'heritage-metadata-error' : undefined}
+              onChange={(event) => {
+                setMetadataValues((current) => ({ ...current, title: event.target.value }));
+                setMetadataError('');
+              }}
               required
             />
           </label>
@@ -795,7 +812,7 @@ export function HeritagePage() {
             Chỉ lưu cấu hình trên thiết bị. Không công bố ảnh hoặc thay đổi quyền truy cập thực tế.
           </p>
           {metadataError && (
-            <p className="field-error" role="alert">
+            <p className="field-error" role="alert" id="heritage-metadata-error">
               {metadataError}
             </p>
           )}
@@ -815,6 +832,7 @@ export function HeritagePage() {
       </dialog>
       <dialog
         className="heritage-album-dialog"
+        onKeyDown={cycleDialogFocus}
         ref={deleteDialogRef}
         aria-labelledby="heritage-delete-title"
         onClose={() => setDeleteTarget(null)}

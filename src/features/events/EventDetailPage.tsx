@@ -43,6 +43,7 @@ import {
   type RsvpFormValues,
 } from './event-utils';
 import type { FamilyEvent } from './types';
+import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
 
 function EventPhotoDialog({
   image,
@@ -53,12 +54,19 @@ function EventPhotoDialog({
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    dialogRef.current?.showModal();
+    const dialog = dialogRef.current;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialog?.showModal();
+    return () => {
+      if (dialog?.open) dialog.close();
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
   }, []);
   return (
     <dialog
       ref={dialogRef}
       onClose={onClose}
+      onKeyDown={cycleDialogFocus}
       className="event-photo-dialog"
       aria-label={image.title}
     >
@@ -67,7 +75,7 @@ function EventPhotoDialog({
         <button
           className="icon-button"
           type="button"
-          onClick={onClose}
+          onClick={() => dialogRef.current?.close()}
           aria-label="Đóng ảnh sự kiện"
         >
           <X size={22} />

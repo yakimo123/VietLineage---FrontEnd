@@ -260,6 +260,50 @@
   min-width: 0;
   background: #fbf8f1;
 }
+.member-collection-portrait {
+  display: block;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid #d8cebc;
+  background: #eef3ec;
+}
+.member-collection-portrait--lg {
+  width: 64px;
+  height: 64px;
+}
+.member-card-main,
+.member-profile-meta > span,
+.member-profile-meta > span svg {
+  min-width: 0;
+}
+.member-card h2,
+.member-card-main p,
+.member-card-footer > span,
+.member-profile-title h1,
+.member-profile-title > p,
+.member-profile-meta > span,
+.member-biography,
+.member-relative strong {
+  overflow-wrap: anywhere;
+}
+.member-profile-meta > span svg {
+  flex: none;
+}
+.member-biography {
+  white-space: pre-line;
+}
+.members-table-person > span:not(.avatar) {
+  min-width: 0;
+  max-width: 240px;
+  overflow-wrap: anywhere;
+}
+.members-table td:nth-child(5) {
+  max-width: 240px;
+  overflow-wrap: anywhere;
+}
 .member-card:hover {
   border-color: #8eaa97;
 }

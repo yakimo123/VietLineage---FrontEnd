@@ -2,6 +2,7 @@
   background: var(--color-page, #f5f0e6);
   color: #24231f;
   min-height: 100vh;
+  overflow-wrap: anywhere;
 }
 .clan-public-shell * {
   box-sizing: border-box;
@@ -57,6 +58,8 @@
   display: grid;
   gap: 5px;
   min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
 }
 .clan-identity strong {
   font-size: 14px;
@@ -115,6 +118,8 @@
 }
 .clan-hero-inner {
   max-width: 890px;
+  min-width: 0;
+  overflow-wrap: anywhere;
   text-align: center;
 }
 .clan-hero-inner > img {
@@ -181,6 +186,8 @@
   text-align: center;
   padding: 5px 24px;
   border-right: 1px solid #d8cebc;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .clan-stat-strip > div:last-child {
   border: 0;
@@ -466,41 +473,107 @@
 .clan-public-tree {
   text-align: center;
 }
-.clan-tree-level {
-  display: flex;
-  justify-content: center;
-  gap: 24px;
-  flex-wrap: wrap;
+.clan-tree-excerpt {
+  --public-tree-gap: 56px;
+  --public-tree-left-port: calc((100% - var(--public-tree-gap)) / 4);
+  --public-tree-right-port: calc(75% + var(--public-tree-gap) / 4);
+  width: min(620px, 100%);
+  margin-inline: auto;
+  position: relative;
 }
-.clan-tree-level > a {
+.clan-tree-pair,
+.clan-tree-children,
+.clan-tree-descendant {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--public-tree-gap);
+  position: relative;
+}
+.clan-tree-card {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 12px;
-  min-width: 230px;
+  min-width: 0;
+  position: relative;
+  z-index: 1;
   border: 1px solid #c4af80;
   background: #fbf8f1;
-  padding: 20px 28px;
+  padding: 20px;
+  overflow-wrap: anywhere;
   border-radius: var(--clan-radius, 8px);
   text-decoration: none;
   color: var(--clan-primary);
 }
-.clan-tree-level strong {
+.clan-tree-card strong {
   font-size: 14px;
 }
-.clan-tree-level small {
+.clan-tree-card small {
   font-size: 11px;
   color: #667067;
 }
-.clan-tree-level .avatar {
+.clan-tree-card .avatar {
   width: 48px;
   height: 48px;
 }
-.clan-tree-connector {
-  height: 33px;
-  width: 1px;
-  background: #bba478;
-  margin: 0 auto;
+.clan-tree-marriage {
+  position: absolute;
+  left: calc(50% - var(--public-tree-gap) / 2);
+  top: 50%;
+  width: var(--public-tree-gap);
+  border-top: 2px solid var(--clan-accent);
+  color: #66543b;
+}
+.clan-tree-marriage > span {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 9px;
+}
+.clan-tree-parent-rail {
+  position: relative;
+  height: 56px;
+}
+.clan-tree-parent-source,
+.clan-tree-child-port,
+.clan-tree-descendant-connector {
+  position: absolute;
+  left: calc(var(--public-tree-left-port) - 1px);
+  width: 2px;
+  background: var(--clan-primary);
+}
+.clan-tree-parent-source {
+  height: 28px;
+  top: 0;
+}
+.clan-tree-sibling-rail {
+  position: absolute;
+  top: 27px;
+  left: var(--public-tree-left-port);
+  width: calc(50% + var(--public-tree-gap) / 2);
+  height: 2px;
+  background: var(--clan-primary);
+}
+.clan-tree-child-port {
+  top: 28px;
+  height: 28px;
+}
+.clan-tree-child-port-right {
+  left: calc(var(--public-tree-right-port) - 1px);
+}
+.clan-tree-descendant-connector {
+  display: block;
+  position: relative;
+  height: 38px;
+}
+.clan-tree-explanation {
+  margin: 22px 0 0;
+  color: #667067;
+  font-size: 11px;
+  line-height: 1.8;
 }
 .clan-tree-privacy {
   display: flex;
@@ -728,6 +801,15 @@
 .clan-story-modal p {
   font-size: 13px;
   line-height: 1.9;
+}
+.clan-story-date {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.clan-story-date > svg {
+  flex: none;
 }
 .clan-story-modal > .eyebrow {
   margin-top: 24px;
@@ -1825,24 +1907,21 @@
   .clan-honour h3 {
     font-size: 22px;
   }
-  .clan-tree-level {
-    gap: 15px;
+  .clan-tree-excerpt {
+    --public-tree-gap: 36px;
   }
-  .clan-tree-level > a {
-    min-width: 0;
-    flex: 1;
-    max-width: 100%;
+  .clan-tree-card {
     padding: 18px 12px;
   }
-  .clan-tree-level strong {
+  .clan-tree-card strong {
     font-size: 12px;
     line-height: 1.6;
   }
-  .clan-tree-level small {
+  .clan-tree-card small {
     font-size: 10px;
     line-height: 1.6;
   }
-  .clan-tree-level .avatar {
+  .clan-tree-card .avatar {
     width: 40px;
     height: 40px;
   }

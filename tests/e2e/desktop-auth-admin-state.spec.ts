@@ -48,7 +48,9 @@ test('join invalidates changed lookup results and requires fresh invitation cons
   await page.getByLabel('Tỉnh hoặc thành phố (tùy chọn)', { exact: true }).fill('Hà Nội');
   await expect(result).toHaveCount(0);
   await page.getByRole('button', { name: 'Tìm kiếm dòng họ', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Không tìm thấy dòng họ phù hợp');
+  await expect(page.locator('.join-search-form').getByRole('status')).toContainText(
+    'Không tìm thấy dòng họ phù hợp',
+  );
 });
 
 test('remembered account changes do not reveal the previous account pending requests', async ({
@@ -180,6 +182,7 @@ test('clan join accepts the local current birth date just after midnight UTC+7',
   page,
 }) => {
   await page.clock.install({ time: new Date('2026-10-12T17:30:00Z') });
+  await registerAccount(page, 'join-local-date@example.test');
   await page.goto('/families/nguyen-dinh/join');
   const birthDate = page.locator('input[name="birthDate"]');
   await expect(birthDate).toHaveAttribute('max', '2026-10-13');

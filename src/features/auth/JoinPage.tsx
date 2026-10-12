@@ -31,13 +31,6 @@ import './join.css';
 type DialogMode = 'invite' | 'clan' | 'info' | null;
 
 export function JoinPage() {
-  const { session } = useSession();
-  // A storage event can switch accounts without changing this route. Never retain
-  // the previous account's pending requests, invitation consent or form values.
-  return <JoinAccountPage key={session?.user.id ?? 'signed-out'} />;
-}
-
-function JoinAccountPage() {
   const { session, signOut, refreshSession } = useSession();
   const navigate = useNavigate();
   const client = useQueryClient();

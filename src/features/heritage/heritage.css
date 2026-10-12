@@ -234,6 +234,8 @@
   font-size: 23px;
   font-weight: 700;
   line-height: 1.4;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .heritage-total {
   color: #667067;
@@ -251,6 +253,11 @@
   margin: 0;
   color: #667067;
   font-size: 13px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.heritage-results-heading .button {
+  flex: none;
 }
 .heritage-results-heading .button {
   min-height: 30px;
@@ -414,6 +421,8 @@
 .heritage-dialog-body {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
 }
 .heritage-dialog-close {
   position: absolute;
@@ -435,6 +444,7 @@
 .heritage-dialog-image {
   display: grid;
   place-items: center;
+  min-width: 0;
   min-height: 220px;
   max-height: 65dvh;
   background: #102219;
@@ -448,6 +458,11 @@
 }
 .heritage-dialog-caption {
   padding: 20px 24px 23px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.heritage-dialog-caption p {
+  white-space: pre-line;
 }
 .heritage-dialog-caption span {
   color: #966b35;

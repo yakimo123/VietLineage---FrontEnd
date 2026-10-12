@@ -1456,6 +1456,7 @@
   background: var(--preview-bg);
   color: var(--preview-primary);
   font-size: 11px;
+  overflow-wrap: anywhere;
 }
 .public-editor-preview-tablet {
   max-width: 360px;
@@ -1476,6 +1477,7 @@
 .public-editor-preview > header > span:first-child {
   font-weight: 700;
   font-size: 10px;
+  min-width: 0;
 }
 .public-preview-hero {
   padding: 24px 16px 20px;

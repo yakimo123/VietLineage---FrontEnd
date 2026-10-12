@@ -94,6 +94,7 @@ test('restoring a member draft invalidates pending portrait reads and edit error
     );
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.screenshot({
     path: testInfo.outputPath('member-edit-validation-1440.png'),
     fullPage: true,

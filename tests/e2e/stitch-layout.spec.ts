@@ -74,7 +74,9 @@ test('đổi qua lại tra cứu đời và quan hệ, lưu tùy chọn cục b�
   await page.goto('/settings/privacy');
   await page.getByRole('radio', { name: /^Chia sẻ bằng mã truy cập/ }).check();
   await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText('Đã lưu tùy chọn riêng tư');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Đã lưu tùy chọn riêng tư' }),
+  ).toBeVisible();
   await page.reload();
   await expect(page.getByRole('radio', { name: /^Chia sẻ bằng mã truy cập/ })).toBeChecked();
 });

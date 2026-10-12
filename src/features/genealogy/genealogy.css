@@ -197,14 +197,58 @@
   flex: 1;
   scrollbar-color: #b6b9aa transparent;
   min-height: 500px;
+  flex-basis: 0;
+  cursor: grab;
+  background-image: radial-gradient(#b8bda94d 0.8px, transparent 0.8px);
+  background-size: 20px 20px;
+}
+.genealogy-scroll:focus-visible {
+  outline: 2px solid #9a6a2f;
+  outline-offset: -3px;
+}
+.genealogy-scroll--panning {
+  cursor: grabbing;
+  user-select: none;
 }
 .genealogy-tree-scale {
-  min-width: 1000px;
-  min-height: 400px;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  transition: zoom 0.15s;
+  position: relative;
+  width: max-content;
+  min-width: 100%;
+  min-height: 1px;
+}
+.tree-connectors {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+}
+.tree-lineage {
+  stroke: #567360;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.tree-lineage--selected {
+  stroke: #012d1d;
+  stroke-width: 2.3;
+}
+.tree-marriage-line {
+  stroke: #9a6a2f;
+  stroke-width: 1.3;
+}
+.tree-layout-notice {
+  margin: 18px 20px 0;
+  padding: 12px;
+  max-width: 520px;
+  color: #667067;
+  font-size: 11px;
+  line-height: 1.7;
+  background: #fbf8f1;
+  border: 1px solid #d8cebc;
+  border-radius: 8px;
 }
 .family-forest,
 .family-children {
@@ -218,6 +262,8 @@
 }
 .family-forest {
   gap: 36px;
+  width: max-content;
+  margin-inline: auto;
 }
 .family-branch {
   position: relative;
@@ -249,6 +295,7 @@
   transition:
     background 0.15s,
     border-color 0.15s;
+  cursor: pointer;
 }
 .tree-person:hover {
   background: #eef3ec;
@@ -278,6 +325,7 @@
   font-size: 12px;
   font-weight: 600;
   color: #012d1d;
+  overflow-wrap: anywhere;
 }
 .tree-person-copy > span {
   font-size: 10px;
@@ -309,14 +357,6 @@
   color: #9a6a2f;
   position: relative;
 }
-.tree-spouse-divider::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  border-top: 3px double #9a6a2f;
-  z-index: -1;
-}
 .tree-spouse-divider > svg {
   background: #f5f0e6;
   padding: 1px;
@@ -324,39 +364,6 @@
 .family-children {
   position: relative;
   padding-top: 80px;
-}
-.family-children::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 50%;
-  height: 40px;
-  border-left: 2px solid #45644e;
-}
-.family-children > .family-branch::before,
-.family-children > .family-branch::after {
-  content: '';
-  position: absolute;
-  top: -40px;
-  width: 50%;
-  height: 40px;
-  border-top: 2px solid #45644e;
-}
-.family-children > .family-branch::before {
-  right: 50%;
-  border-right: 2px solid #45644e;
-}
-.family-children > .family-branch::after {
-  left: 50%;
-  border-left: 2px solid #45644e;
-}
-.family-children > .family-branch:first-child::before,
-.family-children > .family-branch:last-child::after {
-  border-top-color: transparent;
-}
-.family-children > .family-branch:only-child::before,
-.family-children > .family-branch:only-child::after {
-  border-top-color: transparent;
 }
 .genealogy-canvas-hint {
   padding: 10px 20px;

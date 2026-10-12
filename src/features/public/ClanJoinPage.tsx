@@ -30,14 +30,6 @@ import {
 export function ClanJoinPage() {
   const { session } = useSession();
   const { familySlug: slug } = useParams();
-  // Keep personal form values and the request acknowledgement scoped to one
-  // account and clan even when browser storage updates the session in place.
-  return <ClanJoinForm key={`${session?.user.id ?? 'guest'}:${slug ?? ''}`} />;
-}
-
-function ClanJoinForm() {
-  const { session } = useSession();
-  const { familySlug: slug } = useParams();
   const config = useQuery({
     queryKey: ['administration', 'development', 'public'],
     queryFn: readPublicPage,
