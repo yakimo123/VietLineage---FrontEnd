@@ -25,7 +25,7 @@ import { heritageRepository, heritageMetadataSchema } from './repository';
 import type { HeritageMetadata } from './repository';
 import { isMockMode } from '@/shared/config/env';
 import { useSession } from '@/features/auth/session';
-import { canManageClan } from '@/features/auth/access';
+import { canManageContent } from '@/features/auth/access';
 import {
   loadUploadedHeritage,
   saveUploadedHeritage,
@@ -46,7 +46,9 @@ const categories: { value: HeritageFilter; label: string }[] = [
 export function HeritagePage() {
   const { session } = useSession();
   const accountId = session?.user.id;
-  const canEditShared = canManageClan(session?.user) || session?.user.role === 'contributor';
+  const canEditShared =
+    canManageContent(session?.user) ||
+    Boolean(session?.user.clanId && session.user.role === 'contributor');
   const [loadingFiles, setLoadingFiles] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [category, setCategory] = useState<HeritageFilter>('all');
@@ -79,6 +81,7 @@ export function HeritagePage() {
   const metadataDialogRef = useRef<HTMLDialogElement>(null);
   const deleteDialogRef = useRef<HTMLDialogElement>(null);
   const previewUrls = useRef<string[]>([]);
+  const active = useRef(true);
 
   useEffect(() => {
     if (!accountId || !isMockMode) return;
@@ -106,12 +109,13 @@ export function HeritagePage() {
     };
   }, [accountId]);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
       previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
-    },
-    [],
-  );
+    };
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -166,6 +170,7 @@ export function HeritagePage() {
     let skipped = 0;
 
     for (const file of files) {
+      if (!active.current) return;
       if (
         !IMAGE_TYPES.has(file.type) ||
         file.size === 0 ||
@@ -198,9 +203,14 @@ export function HeritagePage() {
       };
       try {
         await saveUploadedHeritage(accountId, item, file);
+        if (!active.current) {
+          URL.revokeObjectURL(url);
+          return;
+        }
         accepted.push(item);
       } catch (error) {
         URL.revokeObjectURL(url);
+        if (!active.current) return;
         setUploadError(error instanceof Error ? error.message : 'Không lưu được tư liệu.');
         setPreviewItems((current) => [...accepted, ...current]);
         setUploading(false);

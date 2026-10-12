@@ -644,6 +644,13 @@
   text-align: center;
   margin: 14px 0 0;
 }
+.member-portrait-input > small,
+.member-portrait-input > .field-error {
+  max-width: 100%;
+  text-align: center;
+  line-height: 1.6;
+  margin-top: 8px;
+}
 .member-create-form .field {
   font-size: 13px;
   color: #24231f;
@@ -1078,6 +1085,86 @@
 }
 .member-edit-bio {
   margin-top: 23px;
+}
+.member-spouse-selector {
+  position: relative;
+}
+.member-spouse-selector > small {
+  overflow-wrap: anywhere;
+}
+.member-spouse-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 10px;
+  min-height: 44px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.member-spouse-trigger:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.member-spouse-trigger .input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  padding-inline: 0;
+  box-shadow: none;
+  outline: none;
+}
+.member-spouse-trigger .button {
+  min-width: 32px;
+  padding: 4px;
+}
+.member-spouse-options {
+  position: absolute;
+  z-index: 10;
+  left: 0;
+  right: 0;
+  max-height: 300px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+  padding: 6px;
+  box-shadow: 0 8px 24px #012d1d1a;
+}
+.member-spouse-options button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.member-spouse-options button.active,
+.member-spouse-options button:not(:disabled):hover,
+.member-spouse-options button[aria-selected='true'] {
+  background: var(--green-soft);
+}
+.member-spouse-options button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+.member-spouse-option-copy {
+  flex: 1;
+  min-width: 0;
+}
+.member-spouse-options strong,
+.member-spouse-options small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.member-spouse-options p {
+  padding: 10px;
+  margin: 0;
 }
 .member-edit-privacy {
   display: flex;

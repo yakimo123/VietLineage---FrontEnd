@@ -224,4 +224,12 @@ describe('public page config boundary', () => {
     expect(csvValue('=SUM(A1)')).toBe('"\'=SUM(A1)"');
     expect(csvValue('Nội dung "trích dẫn"')).toBe('"Nội dung ""trích dẫn"""');
   });
+  it.each([' =SUM(A1)', '\t+cmd', '\r\n@SUM(A1)', '\uFEFF-CMD', '\u00a0=HYPERLINK("x")'])(
+    'neutralizes formula prefixes hidden after leading whitespace: %s',
+    (value) => expect(csvValue(value)).toBe(`"'${value.replace(/"/g, '""')}"`),
+  );
+  it('preserves benign whitespace, multiline text and internal operators', () => {
+    expect(csvValue('  Nguyễn Đình An')).toBe('"  Nguyễn Đình An"');
+    expect(csvValue('Đời 2 + 3\nGhi chú')).toBe('"Đời 2 + 3\nGhi chú"');
+  });
 });

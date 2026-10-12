@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import {
   ArrowDown,
@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { Link, useBeforeUnload } from 'react-router-dom';
 import { Badge } from '@/shared/ui';
+import { preferredScrollBehavior } from '@/shared/lib/motion';
 import { QrImage, copyPublicLink } from '@/features/public/QrImage';
 import {
   AdministrationFeedback,
@@ -33,6 +34,7 @@ import {
 import { defaultPublicPage, publicStylePresets } from './data';
 import { publicPageSchema, useAdministration, useAdministrationMutation } from './repository';
 import type { PublicPageConfig, PublicSection, PublicStyle } from './types';
+import { readPublicImage } from './public-image';
 import './administration.css';
 
 const coverLibrary = [
@@ -185,12 +187,29 @@ function PublicEditorForm({
   const [aiOpen, setAiOpen] = useState(false);
   const [prompt, setPrompt] = useState<string>(aiPrompts['Từ đường truyền thống']);
   const [editSection, setEditSection] = useState<PublicSection | null>(null);
+  const imageSequence = useRef({ logo: 0, cover: 0 });
+  const [pendingImages, setPendingImages] = useState({ logo: false, cover: false });
+  const readingImage = pendingImages.logo || pendingImages.cover;
   const dirty = JSON.stringify(config) !== JSON.stringify(saved);
   const unpublished = JSON.stringify(config) !== JSON.stringify(published);
-  const publicUrl = `${window.location.origin}/families/${config.slug || 'nguyen-dinh'}`;
+  // Sharing actions must target the applied page, not an unsaved/unapplied slug.
+  const publicUrl = `${window.location.origin}/families/${published.slug}`;
+  const draftUrl = `${window.location.origin}/families/${config.slug}`;
   useBeforeUnload((event) => {
-    if (dirty) event.preventDefault();
+    if (dirty || readingImage) event.preventDefault();
   });
+  useEffect(() => {
+    const sequence = imageSequence.current;
+    return () => {
+      sequence.logo += 1;
+      sequence.cover += 1;
+    };
+  }, []);
+
+  function cancelImage(field: 'logo' | 'cover') {
+    imageSequence.current[field] += 1;
+    setPendingImages((current) => ({ ...current, [field]: false }));
+  }
 
   function update<K extends keyof PublicPageConfig>(key: K, value: PublicPageConfig[K]) {
     setConfig((current) => ({ ...current, [key]: value }));
@@ -207,11 +226,12 @@ function PublicEditorForm({
     }));
   }
   async function save(publish: boolean) {
+    if (readingImage) return;
     const parsed = publicPageSchema.safeParse(config);
     if (!parsed.success) {
       setErrors(parsed.error.issues.map((issue) => issue.message));
       setPublishOpen(false);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: preferredScrollBehavior() });
       return;
     }
     setErrors([]);
@@ -231,6 +251,8 @@ function PublicEditorForm({
     }
   }
   async function resetDefault() {
+    cancelImage('logo');
+    cancelImage('cover');
     try {
       const state = await mutation.mutateAsync({ action: 'reset-public' });
       setConfig(structuredClone(state.draft));
@@ -244,29 +266,24 @@ function PublicEditorForm({
   }
   async function chooseImage(file: File | undefined, field: 'logo' | 'cover') {
     if (!file) return;
-    if (
-      !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
-      file.size > 2 * 1024 * 1024
-    ) {
-      onFeedback(
-        'Chọn ảnh PNG, JPG hoặc WebP không quá 2 MB. SVG không được nhận để tránh nội dung nhúng không an toàn.',
-        true,
-      );
-      return;
-    }
+    const sequence = ++imageSequence.current[field];
+    setPendingImages((current) => ({ ...current, [field]: true }));
     try {
-      const value = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error('Chưa đọc được ảnh.'));
-        reader.readAsDataURL(file);
-      });
+      const value = await readPublicImage(file);
+      if (imageSequence.current[field] !== sequence) return;
       update(field, value);
       onFeedback(
         'Đã chọn ảnh cho bản nháp. Nhấn Lưu bản nháp hoặc Áp dụng xem trước để lưu trên máy này.',
       );
-    } catch {
-      onFeedback('Không đọc được ảnh. Vui lòng chọn lại.', true);
+    } catch (error) {
+      if (imageSequence.current[field] !== sequence) return;
+      onFeedback(
+        error instanceof Error ? error.message : 'Không đọc được ảnh. Vui lòng chọn lại.',
+        true,
+      );
+    } finally {
+      if (imageSequence.current[field] === sequence)
+        setPendingImages((current) => ({ ...current, [field]: false }));
     }
   }
   function moveSection(index: number, direction: -1 | 1) {
@@ -325,13 +342,21 @@ function PublicEditorForm({
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
+                      aria-label="Chọn ảnh gia huy"
+                      disabled={mutation.isPending}
                       onChange={(event) => {
                         void chooseImage(event.target.files?.[0], 'logo');
                         event.target.value = '';
                       }}
                     />
                   </label>
-                  <button className="button button-ghost" onClick={() => update('logo', '')}>
+                  <button
+                    className="button button-ghost"
+                    onClick={() => {
+                      cancelImage('logo');
+                      update('logo', '');
+                    }}
+                  >
                     Gỡ ảnh
                   </button>
                 </div>
@@ -424,6 +449,8 @@ function PublicEditorForm({
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
+                  aria-label="Chọn ảnh bìa"
+                  disabled={mutation.isPending}
                   onChange={(event) => {
                     void chooseImage(event.target.files?.[0], 'cover');
                     event.target.value = '';
@@ -734,6 +761,12 @@ function PublicEditorForm({
               </div>
             </label>
             <p className="public-editor-url">{publicUrl}</p>
+            {config.slug !== published.slug && (
+              <p className="muted small">
+                Đường dẫn bản nháp chưa áp dụng: {draftUrl}. Sao chép và QR vẫn dùng đường dẫn đã áp
+                dụng ở trên.
+              </p>
+            )}
             <div className="inline-actions">
               <button
                 className="button button-secondary"
@@ -798,23 +831,31 @@ function PublicEditorForm({
         </aside>
       </div>
       <div className="public-editor-savebar">
-        <span>
+        <span role="status" aria-live="polite">
           <i className={dirty ? 'pending' : ''} />
-          {dirty
-            ? 'Có thay đổi chưa lưu'
-            : unpublished
-              ? 'Bản nháp chưa áp dụng'
-              : 'Đã đồng bộ bản xem trước'}
+          {readingImage
+            ? 'Đang kiểm tra ảnh đã chọn…'
+            : dirty
+              ? 'Có thay đổi chưa lưu'
+              : unpublished
+                ? 'Bản nháp chưa áp dụng'
+                : 'Đã đồng bộ bản xem trước'}
         </span>
         <div className="inline-actions">
-          <button className="button button-ghost" onClick={() => setResetOpen(true)}>
+          <button
+            className="button button-ghost"
+            disabled={mutation.isPending || readingImage}
+            onClick={() => setResetOpen(true)}
+          >
             <RotateCcw size={15} />
             Khôi phục mặc định
           </button>
           <button
             className="button button-secondary"
-            disabled={!dirty || mutation.isPending}
+            disabled={(!dirty && !readingImage) || mutation.isPending}
             onClick={() => {
+              cancelImage('logo');
+              cancelImage('cover');
               setConfig(structuredClone(saved));
               setErrors([]);
               mutation.reset();
@@ -824,7 +865,7 @@ function PublicEditorForm({
           </button>
           <button
             className="button button-secondary"
-            disabled={mutation.isPending}
+            disabled={mutation.isPending || readingImage}
             onClick={() => void save(false)}
           >
             <Save size={16} />
@@ -832,7 +873,7 @@ function PublicEditorForm({
           </button>
           <button
             className="button button-primary"
-            disabled={mutation.isPending || !unpublished}
+            disabled={mutation.isPending || readingImage || !unpublished}
             onClick={() => setPublishOpen(true)}
           >
             <Check size={16} />
@@ -848,6 +889,7 @@ function PublicEditorForm({
               <button
                 key={image.src}
                 onClick={() => {
+                  cancelImage('cover');
                   update('cover', image.src);
                   setLibraryOpen(false);
                 }}

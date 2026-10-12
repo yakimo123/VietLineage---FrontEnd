@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { readDemo, writeDemo } from '@/shared/lib/demo-storage';
 import { isMockMode } from '@/shared/config/env';
 import { useSession } from '@/features/auth/session';
-import { canManageClan } from '@/features/auth/access';
+import { canMutateAdministration } from './access';
 import { administrationFixture, defaultPublicPage } from './data';
 import { committeeRoleLabels, permissionGroups } from './types';
 import { isOwnChangeProposal, selfReviewMessage } from './review-policy';
@@ -396,7 +396,8 @@ export function useAdministrationMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: MutationInput) => {
-      if (!canManageClan(session?.user)) throw new Error('Bạn không có quyền quản trị dòng họ.');
+      if (!canMutateAdministration(session?.user, input.action))
+        throw new Error('Bạn không có quyền thực hiện thao tác quản trị này.');
       const accountRepository = createAdministrationRepository(
         localStore,
         isMockMode,

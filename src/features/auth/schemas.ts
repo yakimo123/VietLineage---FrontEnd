@@ -51,6 +51,20 @@ export function safeReturnTo(value: string | null, fallback = '/dashboard') {
   return isInternalPath && !hasControlCharacters ? value : fallback;
 }
 
+type AuthenticationPath =
+  | '/login'
+  | '/register'
+  | '/forgot-password'
+  | '/verify-email'
+  | `/login/${OAuthProvider}`
+  | `/register/${OAuthProvider}`;
+
+/** Switching authentication methods must retain only a safe, local destination. */
+export function authenticationPath(path: AuthenticationPath, returnTo: string | null) {
+  const destination = safeReturnTo(returnTo, '');
+  return destination ? `${path}?returnTo=${encodeURIComponent(destination)}` : path;
+}
+
 export function authenticationDestination(user: AuthUser, returnTo: string | null) {
   const destination = safeReturnTo(returnTo);
   if (user.clanId) return destination;

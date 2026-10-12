@@ -1,4 +1,4 @@
-import { canManageClan } from '@/features/auth/access';
+import { canManageContent } from '@/features/auth/access';
 import type { AuthUser } from '@/features/auth/schemas';
 import type { FamilyEvent } from './types';
 
@@ -9,7 +9,7 @@ export function eventParticipantId(user: AuthUser | null | undefined): string | 
 
 export function canViewEvent(event: FamilyEvent, user: AuthUser | null | undefined): boolean {
   if (!user?.clanId) return false;
-  if (canManageClan(user)) return true;
+  if (canManageContent(user)) return true;
   if (event.publication === 'draft') return false;
   if (event.visibility !== 'private') return true;
   const identity = eventParticipantId(user);

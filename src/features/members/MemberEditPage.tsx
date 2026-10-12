@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useMemo, useRef, useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   ArrowLeft,
@@ -21,11 +21,19 @@ import {
   useSubmitMemberProposal,
   useUpdateMember,
 } from './repository';
-import { createMemberSchema, memberDraftSchema, type MemberFormValues } from './schema';
+import {
+  createMemberSchema,
+  memberDraftSchema,
+  restoreDraftSpouseId,
+  type MemberFormValues,
+} from './schema';
 import type { Member, NewMember } from './types';
 import { useSession } from '@/features/auth/session';
-import { canEditMember } from './access';
+import { canEditMember, requiresMemberReview } from './access';
 import { canManageClan } from '@/features/auth/access';
+import { SpouseSelector } from './SpouseSelector';
+import { useMemberPortrait } from './use-member-portrait';
+import { localCalendarDate } from '@/shared/lib/calendar-date';
 
 export function MemberEditPage() {
   const { session } = useSession();
@@ -75,12 +83,15 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
   const navigate = useNavigate();
   const update = useUpdateMember();
   const proposal = useSubmitMemberProposal();
-  const [portrait, setPortrait] = useState(member.portraitDataUrl ?? '');
+  const { portrait, portraitError, portraitPending, selectPortrait, replacePortrait } =
+    useMemberPortrait(member.portraitDataUrl);
   const [visibility, setVisibility] = useState(member.familyVisibility ?? 'family');
   const [reason, setReason] = useState('');
   const [evidence, setEvidence] = useState('');
   const [feedback, setFeedback] = useState('');
   const [localError, setLocalError] = useState('');
+  const [reasonError, setReasonError] = useState('');
+  const reasonInput = useRef<HTMLTextAreaElement>(null);
   const schema = useMemo(() => createMemberSchema(members, member.id), [members, member.id]);
   const initial: MemberFormValues = {
     ...member,
@@ -88,32 +99,41 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
     generation: String(member.generation),
     fatherId: member.fatherId ?? '',
     motherId: member.motherId ?? '',
+    spouseId: member.spouseId ?? '',
   };
   const {
     register,
     handleSubmit,
     getValues,
+    setValue,
+    control,
     reset,
     formState: { errors, isDirty },
   } = useForm<MemberFormValues>({ resolver: zodResolver(schema), defaultValues: initial });
-  const today = new Date().toISOString().slice(0, 10);
+  const spouseId = useWatch({ control, name: 'spouseId' }) ?? '';
+  const requiresReview = requiresMemberReview(session?.user, member, spouseId);
+  const today = localCalendarDate();
   const error = (name: keyof MemberFormValues) =>
     errors[name] && (
-      <span className="field-error" role="alert">
+      <span className="field-error" id={`edit-${name}-error`} role="alert">
         {errors[name]?.message}
       </span>
     );
   const inputProps = (name: keyof MemberFormValues) => ({
     ...register(name),
     'aria-invalid': Boolean(errors[name]),
+    'aria-describedby': errors[name] ? `edit-${name}-error` : undefined,
   });
   const submit = async (values: MemberFormValues) => {
+    if (portraitPending) return;
     setFeedback('');
     setLocalError('');
-    if (!member.isDemoAddition && reason.trim().length < 10) {
-      setLocalError(
+    setReasonError('');
+    if (requiresReview && reason.trim().length < 10) {
+      setReasonError(
         'Vui lòng mô tả lý do chỉnh sửa ít nhất 10 ký tự; chọn tệp minh chứng không thay thế lý do.',
       );
+      reasonInput.current?.focus();
       return;
     }
     const input: NewMember = {
@@ -127,12 +147,12 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
       biography: values.biography,
       ...(values.fatherId ? { fatherId: values.fatherId } : {}),
       ...(values.motherId ? { motherId: values.motherId } : {}),
-      ...(member.spouseId ? { spouseId: member.spouseId } : {}),
+      ...(values.spouseId ? { spouseId: values.spouseId } : {}),
       ...(portrait ? { portraitDataUrl: portrait } : {}),
       familyVisibility: visibility,
     };
     try {
-      if (member.isDemoAddition) {
+      if (!requiresReview) {
         await update.mutateAsync({ memberId: member.id, input });
         void navigate(`/members/${member.id}?updated=1`);
       } else {
@@ -155,11 +175,13 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
       setLocalError('Chưa có bản nháp hợp lệ cho hồ sơ này.');
       return;
     }
-    reset(result.data);
-    setPortrait(result.data.portraitDataUrl ?? member.portraitDataUrl ?? '');
+    reset({ ...result.data, spouseId: restoreDraftSpouseId(result.data, member) });
+    replacePortrait(result.data.portraitDataUrl ?? member.portraitDataUrl ?? '');
     setVisibility(result.data.familyVisibility ?? member.familyVisibility ?? 'family');
     setReason(result.data.reason ?? '');
     setEvidence(result.data.evidenceName ?? '');
+    setReasonError('');
+    setLocalError('');
     setFeedback('Đã khôi phục bản nháp đã lưu trên trình duyệt.');
   };
   return (
@@ -178,7 +200,7 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
         }
       />
       <p className="muted">
-        {member.isDemoAddition
+        {!requiresReview
           ? 'Thay đổi hồ sơ mới được lưu trên thiết bị này, chưa đồng bộ lên máy chủ.'
           : 'Thay đổi hồ sơ gia phả sẽ được gửi để một quản trị viên khác xét duyệt.'}
       </p>
@@ -210,24 +232,16 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
                 <input
                   type="file"
                   id="edit-portrait"
+                  aria-label="Chọn ảnh đại diện hồ sơ"
                   accept="image/png,image/jpeg,image/webp"
+                  disabled={update.isPending || proposal.isPending}
+                  aria-describedby={portraitError ? 'edit-portrait-error' : undefined}
+                  aria-invalid={Boolean(portraitError)}
                   onChange={(event) => {
                     const file = event.target.files?.[0];
+                    event.target.value = '';
                     if (!file) return;
-                    if (
-                      !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
-                      file.size > 1024 * 1024
-                    ) {
-                      setLocalError('Chọn ảnh PNG, JPG hoặc WebP tối đa 1 MB để lưu cục bộ.');
-                      return;
-                    }
-                    const reader = new FileReader();
-                    reader.onerror = () => setLocalError('Không đọc được ảnh.');
-                    reader.onload = () => {
-                      setPortrait(String(reader.result));
-                      setLocalError('');
-                    };
-                    reader.readAsDataURL(file);
+                    void selectPortrait(file);
                   }}
                 />
               </label>
@@ -236,6 +250,12 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
                 <br />
                 Lưu cục bộ cùng đề xuất.
               </p>
+              {portraitError && (
+                <span className="field-error" id="edit-portrait-error" role="alert">
+                  {portraitError}
+                </span>
+              )}
+              {portraitPending && <small role="status">Đang kiểm tra ảnh đại diện…</small>}
             </div>
             <div className="form-grid">
               <label className="field">
@@ -328,10 +348,24 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
                 {error(field)}
               </label>
             ))}
+            <div>
+              <input type="hidden" {...register('spouseId')} />
+              <SpouseSelector
+                members={members}
+                memberId={member.id}
+                value={spouseId}
+                onChange={(value) =>
+                  setValue('spouseId', value, { shouldDirty: true, shouldValidate: true })
+                }
+                invalid={!!errors.spouseId}
+                errorId={errors.spouseId ? 'edit-spouseId-error' : undefined}
+              />
+              {error('spouseId')}
+            </div>
           </div>
           <p className="member-form-helper muted">
-            Hôn phối và con cái hiện được đối chiếu từ các hồ sơ liên kết, không thay đổi ngầm khi
-            cập nhật cá nhân.
+            Đề xuất hôn phối không thay đổi Đời hoặc Thế hệ huyết thống. Con cái được đối chiếu từ
+            quan hệ cha/mẹ trên hồ sơ; không thay đổi ngầm khi cập nhật hôn phối.
           </p>
         </section>
         <section>
@@ -389,16 +423,27 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
             {evidence && <small>Tên minh chứng đã lưu: {evidence}</small>}
           </label>
           <label className="field member-edit-bio">
-            Lý do chỉnh sửa {!member.isDemoAddition && '*'}
+            Lý do chỉnh sửa {requiresReview && '*'}
             <textarea
+              ref={reasonInput}
               className="textarea"
               rows={3}
               maxLength={1000}
-              aria-required={!member.isDemoAddition}
+              aria-required={requiresReview}
+              aria-invalid={Boolean(reasonError)}
+              aria-describedby={reasonError ? 'edit-reason-error' : undefined}
               value={reason}
-              onChange={(event) => setReason(event.target.value)}
+              onChange={(event) => {
+                setReason(event.target.value);
+                if (event.target.value.trim().length >= 10) setReasonError('');
+              }}
               placeholder="Mô tả thông tin cần sửa và nguồn đối chiếu (ít nhất 10 ký tự)."
             />
+            {reasonError && (
+              <span className="field-error" id="edit-reason-error" role="alert">
+                {reasonError}
+              </span>
+            )}
           </label>
         </section>
         {feedback && (
@@ -423,6 +468,7 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
           <button
             className="button button-secondary"
             type="button"
+            disabled={portraitPending || update.isPending || proposal.isPending}
             onClick={() => {
               void memberRepository
                 .saveDraft(member.id, {
@@ -447,12 +493,12 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
           <button
             className="button button-primary"
             type="submit"
-            disabled={update.isPending || proposal.isPending}
+            disabled={update.isPending || proposal.isPending || portraitPending}
           >
             <Send size={17} />
             {update.isPending || proposal.isPending
               ? 'Đang lưu…'
-              : member.isDemoAddition
+              : !requiresReview
                 ? 'Lưu thay đổi'
                 : 'Gửi đề xuất chỉnh sửa'}
           </button>

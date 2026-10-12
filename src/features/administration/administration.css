@@ -783,7 +783,10 @@
   gap: 14px;
 }
 .admin-date-filters .field {
-  min-width: 160px;
+  min-width: 180px;
+}
+.admin-date-filters .input {
+  min-width: 0;
 }
 .admin-date-filters > .badge {
   margin-bottom: 10px;
@@ -1915,7 +1918,8 @@
   }
   .admin-date-filters .field {
     min-width: 0;
-    width: calc(50% - 8px);
+    flex: 1 1 180px;
+    width: auto;
   }
   .admin-table-footer .inline-actions {
     width: 100%;

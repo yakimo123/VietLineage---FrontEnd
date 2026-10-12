@@ -18,6 +18,7 @@ import {
 import { PageHeading } from '@/shared/ui';
 import { useSession } from '@/features/auth/session';
 import { readLocalFile } from '@/shared/lib/file-store';
+import { readImageFile } from '@/shared/lib/image-file';
 import { heritageItems } from './heritage-data';
 import type { HeritageItem } from './heritage-data';
 import { loadUploadedHeritage } from './uploaded-files';
@@ -45,6 +46,8 @@ export function RestorationPage() {
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [personalImages, setPersonalImages] = useState<HeritageItem[]>([]);
   const [libraryError, setLibraryError] = useState('');
+  const [checkingImage, setCheckingImage] = useState(false);
+  const imageSelectionVersion = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const libraryDialog = useRef<HTMLDialogElement>(null);
   const temporaryUrl = useRef<string | null>(null);
@@ -72,6 +75,7 @@ export function RestorationPage() {
   }, [session?.user.id]);
   useEffect(
     () => () => {
+      imageSelectionVersion.current += 1;
       if (temporaryUrl.current) URL.revokeObjectURL(temporaryUrl.current);
     },
     [],
@@ -82,6 +86,8 @@ export function RestorationPage() {
   }, [libraryOpen]);
 
   function choose(image: SelectedImage) {
+    imageSelectionVersion.current += 1;
+    setCheckingImage(false);
     if (temporaryUrl.current) URL.revokeObjectURL(temporaryUrl.current);
     temporaryUrl.current = image.file ? image.src : null;
     setSelected(image);
@@ -91,17 +97,32 @@ export function RestorationPage() {
     setRightsConsent(false);
     setProcessingConsent(false);
   }
-  function acceptFile(file?: File) {
-    if (!file) return;
+  async function acceptFile(file?: File) {
+    if (!file) return false;
+    const version = ++imageSelectionVersion.current;
     const problem = restorationFileError(file);
     if (problem) {
       setError(problem);
-      return;
+      setCheckingImage(false);
+      return false;
     }
-    choose({ src: URL.createObjectURL(file), name: file.name, file });
+    setCheckingImage(true);
+    setError('');
+    try {
+      await readImageFile(file);
+      if (version !== imageSelectionVersion.current) return false;
+      choose({ src: URL.createObjectURL(file), name: file.name, file });
+      return true;
+    } catch (failure) {
+      if (version === imageSelectionVersion.current)
+        setError(failure instanceof Error ? failure.message : 'Không đọc được ảnh.');
+      return false;
+    } finally {
+      if (version === imageSelectionVersion.current) setCheckingImage(false);
+    }
   }
   function selectFile(event: ChangeEvent<HTMLInputElement>) {
-    acceptFile(event.currentTarget.files?.[0]);
+    void acceptFile(event.currentTarget.files?.[0]);
     event.currentTarget.value = '';
   }
   function change<K extends keyof RestorationSettings>(key: K, value: RestorationSettings[K]) {
@@ -160,18 +181,29 @@ export function RestorationPage() {
   }
 
   async function chooseLibraryItem(item: HeritageItem) {
+    const version = ++imageSelectionVersion.current;
+    setCheckingImage(true);
+    setLibraryError('');
     try {
       if (item.preview && session?.user.id) {
         const stored = await readLocalFile(`heritage:${session.user.id}`, item.id);
+        if (version !== imageSelectionVersion.current) return;
         if (!stored) throw new Error('Ảnh không còn trên thiết bị. Vui lòng chọn lại từ thư viện.');
         const file = new File([stored.blob], item.fileName ?? `${item.id}.jpg`, {
           type: item.mimeType ?? stored.blob.type,
         });
-        acceptFile(file);
+        const problem = restorationFileError(file);
+        if (problem) throw new Error(problem);
+        await readImageFile(file);
+        if (version !== imageSelectionVersion.current) return;
+        choose({ src: URL.createObjectURL(file), name: file.name, file });
       } else choose({ src: item.image, name: item.title, file: null, libraryAssetId: item.id });
       setLibraryOpen(false);
     } catch (failure) {
-      setLibraryError(failure instanceof Error ? failure.message : 'Không đọc được ảnh đã chọn.');
+      if (version === imageSelectionVersion.current)
+        setLibraryError(failure instanceof Error ? failure.message : 'Không đọc được ảnh đã chọn.');
+    } finally {
+      if (version === imageSelectionVersion.current) setCheckingImage(false);
     }
   }
 
@@ -241,6 +273,8 @@ export function RestorationPage() {
                   type="button"
                   aria-label="Bỏ ảnh đã chọn"
                   onClick={() => {
+                    imageSelectionVersion.current += 1;
+                    setCheckingImage(false);
                     if (temporaryUrl.current) URL.revokeObjectURL(temporaryUrl.current);
                     temporaryUrl.current = null;
                     setSelected(null);
@@ -258,7 +292,7 @@ export function RestorationPage() {
                 onDragOver={(drag) => drag.preventDefault()}
                 onDrop={(drop) => {
                   drop.preventDefault();
-                  acceptFile(drop.dataTransfer.files[0]);
+                  void acceptFile(drop.dataTransfer.files[0]);
                 }}
               >
                 <Upload size={30} />
@@ -291,6 +325,7 @@ export function RestorationPage() {
                 Tải ảnh lên
               </button>
             </div>
+            {checkingImage && <p role="status">Đang kiểm tra ảnh trên thiết bị…</p>}
           </section>
           <section className="card restoration-section">
             <h2>
@@ -347,7 +382,7 @@ export function RestorationPage() {
             <button
               className="button button-primary full-width"
               type="button"
-              disabled={process.isPending}
+              disabled={process.isPending || checkingImage}
               onClick={() => void restore()}
             >
               <Sparkles size={17} />
@@ -479,7 +514,11 @@ export function RestorationPage() {
       <dialog
         ref={libraryDialog}
         className="restoration-library-dialog"
-        onClose={() => setLibraryOpen(false)}
+        onClose={() => {
+          imageSelectionVersion.current += 1;
+          setCheckingImage(false);
+          setLibraryOpen(false);
+        }}
         aria-labelledby="restoration-library-title"
       >
         <div className="restoration-review-heading">

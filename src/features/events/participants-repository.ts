@@ -1,27 +1,21 @@
 import { z } from 'zod';
-import { readDemo, writeDemo } from '@/shared/lib/demo-storage';
 import { isMockMode } from '@/shared/config/env';
-
-const participantSchema = z.object({
-  memberId: z.string(),
-  displayName: z.string().max(150).optional(),
-  response: z.enum(['pending', 'attending', 'declining']),
-  companions: z.number().int().min(0).max(10),
-  updatedAt: z.iso.datetime().nullable(),
-});
-export type EventParticipant = z.infer<typeof participantSchema>;
+import {
+  participantSchema,
+  readStoredEvents,
+  readStoredParticipants,
+  reconcileInvitations,
+  writeLocalEventState,
+} from './local-state';
+import type { EventParticipant } from './local-state';
+export type { EventParticipant } from './local-state';
 export interface ParticipantRepository {
   list(eventId: string, invitedIds: string[]): EventParticipant[];
-  save(eventId: string, participants: EventParticipant[]): void;
+  save(eventId: string, participants: EventParticipant[], baseline?: EventParticipant[]): void;
   syncInvitations(eventId: string, invitedIds: string[]): void;
 }
 export function readSavedParticipants(eventId: string) {
-  return readDemo<EventParticipant[] | null>(
-    `event-participants:${eventId}`,
-    null,
-    (value): value is EventParticipant[] | null =>
-      value === null || z.array(participantSchema).safeParse(value).success,
-  );
+  return readStoredParticipants(eventId);
 }
 export function readParticipantResponse(eventId: string, identity: string | null) {
   if (!identity) return null;
@@ -48,29 +42,42 @@ export const participantRepository: ParticipantRepository = {
       }))
     );
   },
-  save(eventId, participants) {
+  save(eventId, participants, baseline) {
     if (!isMockMode)
       throw new Error('API người tham dự chưa được cấu hình. Chưa có dữ liệu nào được gửi.');
     const records = z.array(participantSchema).parse(participants);
-    if (!writeDemo(`event-participants:${eventId}`, records))
-      throw new Error('Không lưu được danh sách tham dự trên thiết bị. Vui lòng thử lại.');
+    if (baseline) {
+      // A manager may keep this form open while another tab records an RSVP or edits invitations.
+      const latest = readSavedParticipants(eventId) ?? baseline;
+      const canonical = (items: EventParticipant[]) =>
+        JSON.stringify(
+          [...items]
+            .sort((left, right) => left.memberId.localeCompare(right.memberId))
+            .map(({ memberId, displayName, response, companions, updatedAt }) => ({
+              memberId,
+              displayName,
+              response,
+              companions,
+              updatedAt,
+            })),
+        );
+      if (canonical(latest) !== canonical(baseline)) throw new ParticipantConflictError();
+    }
+    writeLocalEventState(readStoredEvents(), eventId, records);
   },
   syncInvitations(eventId, invitedIds) {
     const saved = readSavedParticipants(eventId) ?? [];
-    this.save(
-      eventId,
-      [...new Set(invitedIds)].map(
-        (memberId) =>
-          saved.find((item) => item.memberId === memberId) ?? {
-            memberId,
-            response: 'pending',
-            companions: 0,
-            updatedAt: null,
-          },
-      ),
-    );
+    this.save(eventId, reconcileInvitations(saved, invitedIds));
   },
 };
+export class ParticipantConflictError extends Error {
+  constructor() {
+    super(
+      'Danh sách mời hoặc phản hồi đã thay đổi ở phiên khác. Chưa ghi đè dữ liệu. Tải danh sách mới để kiểm tra rồi chỉnh sửa lại.',
+    );
+    this.name = 'ParticipantConflictError';
+  }
+}
 export function summarizeParticipants(participants: EventParticipant[]) {
   return {
     invited: participants.length,

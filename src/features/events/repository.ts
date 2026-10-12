@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { appConfig } from '@/shared/config/env';
 import { useSession } from '@/features/auth/session';
-import { canManageClan } from '@/features/auth/access';
+import { canManageContent } from '@/features/auth/access';
 import { canViewEvent } from './access';
 import { saveLocalFile, readLocalFile, removeLocalFile } from '@/shared/lib/file-store';
+import { readImageFile } from '@/shared/lib/image-file';
 import { localEventRepository } from './api/mock-adapter';
 import type { EventFormValues } from './schema';
 import type { FamilyEvent } from './types';
@@ -51,7 +52,7 @@ export function useSaveEvent() {
       publication: 'draft' | 'published';
       id?: string;
     }) => {
-      if (!canManageClan(session?.user)) throw new Error('Bạn không có quyền quản lý sự kiện.');
+      if (!canManageContent(session?.user)) throw new Error('Bạn không có quyền quản lý sự kiện.');
       return eventRepository.save(input, publication, id);
     },
     onSuccess: () => {
@@ -63,6 +64,7 @@ export function useSaveEvent() {
 // Binaries remain on this browser and are restored from IndexedDB after reload.
 const materialUrls = new Map<string, string>();
 export async function keepLocalMaterial(id: string, file: File) {
+  if (file.type.startsWith('image/')) await readImageFile(file);
   await saveLocalFile('event-materials', id, file, null);
   materialUrls.set(id, URL.createObjectURL(file));
 }

@@ -16,6 +16,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Brand } from '@/shared/ui';
 import { isMockMode } from '@/shared/config/env';
+import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
 import { useSession } from './session';
 import { updateOfflineUser } from './api/offline-accounts';
 import {
@@ -30,6 +31,13 @@ import './join.css';
 type DialogMode = 'invite' | 'clan' | 'info' | null;
 
 export function JoinPage() {
+  const { session } = useSession();
+  // A storage event can switch accounts without changing this route. Never retain
+  // the previous account's pending requests, invitation consent or form values.
+  return <JoinAccountPage key={session?.user.id ?? 'signed-out'} />;
+}
+
+function JoinAccountPage() {
   const { session, signOut, refreshSession } = useSession();
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -60,6 +68,7 @@ export function JoinPage() {
 
   function openDialog(mode: Exclude<DialogMode, null>) {
     setError('');
+    if (mode === 'invite') setInviteConsent(false);
     setDialogMode(mode);
   }
   function showInfo(title: string, body: string) {
@@ -262,7 +271,12 @@ export function JoinPage() {
                     className="input"
                     id="join-invite-code"
                     value={inviteCode}
-                    onChange={(event) => setInviteCode(event.target.value)}
+                    onChange={(event) => {
+                      setInviteCode(event.target.value);
+                      setInviteMessage('');
+                      setInviteConsent(false);
+                      if (result === 'invite') setResult(null);
+                    }}
                     placeholder="Nhập mã mời dòng họ"
                     autoCapitalize="characters"
                     maxLength={80}
@@ -303,7 +317,11 @@ export function JoinPage() {
                       className="input"
                       id="join-search-name"
                       value={searchName}
-                      onChange={(event) => setSearchName(event.target.value)}
+                      onChange={(event) => {
+                        setSearchName(event.target.value);
+                        setSearchMessage('');
+                        if (result === 'search') setResult(null);
+                      }}
                       placeholder="Nhập tên dòng họ"
                       maxLength={100}
                       required
@@ -315,7 +333,11 @@ export function JoinPage() {
                       className="input"
                       id="join-search-province"
                       value={province}
-                      onChange={(event) => setProvince(event.target.value)}
+                      onChange={(event) => {
+                        setProvince(event.target.value);
+                        setSearchMessage('');
+                        if (result === 'search') setResult(null);
+                      }}
                       placeholder="Ví dụ: Quảng Nam, Nam Định…"
                       maxLength={100}
                     />
@@ -402,6 +424,7 @@ export function JoinPage() {
       <dialog
         className="join-dialog"
         ref={dialogRef}
+        onKeyDown={cycleDialogFocus}
         onClose={() => setDialogMode(null)}
         aria-labelledby="join-dialog-title"
       >

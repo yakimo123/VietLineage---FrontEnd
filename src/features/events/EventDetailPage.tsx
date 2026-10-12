@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from '@/features/auth/session';
-import { canManageClan } from '@/features/auth/access';
+import { canManageContent } from '@/features/auth/access';
 import { useMembers } from '@/features/members';
 import { eventParticipantId } from './access';
 import { Link, useLocation, useParams } from 'react-router-dom';
@@ -162,7 +162,7 @@ function EventDetail({ event }: { event: FamilyEvent }) {
   const { session } = useSession();
   const queryClient = useQueryClient();
   const memberId = eventParticipantId(session?.user);
-  const manager = canManageClan(session?.user);
+  const manager = canManageContent(session?.user);
   const [saved, setSaved] = useState<Rsvp | null>(() =>
     readParticipantResponse(event.id, memberId),
   );
@@ -213,14 +213,20 @@ function EventDetail({ event }: { event: FamilyEvent }) {
 
   useEffect(() => {
     let cancelled = false;
-    void Promise.all((event.materials ?? []).map((material) => restoreLocalMaterial(material.id)))
-      .then(() => {
-        if (!cancelled) setMaterialsReady(true);
-      })
-      .catch((error: unknown) => {
-        if (!cancelled)
-          setMaterialError(error instanceof Error ? error.message : 'Không đọc được tệp đã lưu.');
-      });
+    void Promise.allSettled(
+      (event.materials ?? []).map((material) => restoreLocalMaterial(material.id)),
+    ).then((results) => {
+      if (cancelled) return;
+      const failure = results.find((result) => result.status === 'rejected');
+      setMaterialError(
+        failure?.status === 'rejected'
+          ? failure.reason instanceof Error
+            ? failure.reason.message
+            : 'Không đọc được tệp đã lưu.'
+          : '',
+      );
+      setMaterialsReady(true);
+    });
     return () => {
       cancelled = true;
     };
@@ -566,7 +572,9 @@ function EventDetail({ event }: { event: FamilyEvent }) {
                           {url
                             ? 'Đã lưu trên thiết bị'
                             : materialsReady
-                              ? 'Tệp không còn trên thiết bị; chọn lại ở trang chỉnh sửa'
+                              ? materialError
+                                ? 'Không đọc được tệp; thử tải lại trang hoặc chọn lại ở trang chỉnh sửa'
+                                : 'Tệp không còn trên thiết bị; chọn lại ở trang chỉnh sửa'
                               : 'Đang đọc tệp…'}
                         </small>
                       </span>

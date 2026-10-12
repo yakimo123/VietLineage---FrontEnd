@@ -42,4 +42,16 @@ export const offlineSeedAccounts: Array<{
     salt: 'ba7788f11283585ff50eb4fd5953d8ae',
     hash: '648e7065bc8a1e4d4d13f4f3da9907acb91e0895fcda1770b51334b849b7a00c',
   },
+  {
+    user: {
+      id: 'local-manager',
+      fullName: 'Nguyễn Đình Linh',
+      email: 'manager@example.test',
+      role: 'manager',
+      memberId: 'linh',
+      clanId: 'nguyen-dinh',
+    },
+    salt: 'aa1fc0a3507c95fa62acba3f676a3351',
+    hash: '71fbb1bf2ccf5882beec634b2f04a58f0c8448d4310bc49db8d0a155655e9cc5',
+  },
 ];

@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { Badge, EmptyState, PageLoading } from '@/shared/ui';
 import { useSession } from '@/features/auth/session';
-import { canManageClan } from '@/features/auth/access';
+import { canManageContent } from '@/features/auth/access';
 import { eventParticipantId } from './access';
 import { readParticipantResponse } from './participants-repository';
 import { useEvents } from './repository';
@@ -217,7 +217,7 @@ function MonthCalendar({
 
 export function EventsPage() {
   const { session } = useSession();
-  const manager = canManageClan(session?.user);
+  const manager = canManageContent(session?.user);
   const participantId = eventParticipantId(session?.user);
   const query = useEvents();
   const events = query.data ?? [];

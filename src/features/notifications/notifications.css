@@ -94,7 +94,7 @@
 .notification-group-heading span {
   font-size: 10px;
   font-weight: 500;
-  color: var(--gold);
+  color: var(--gold-text);
   background: var(--surface);
   border: 1px solid var(--border);
   padding: 2px 7px;
@@ -156,7 +156,7 @@
 .notification-meta time {
   margin-left: auto;
   white-space: nowrap;
-  color: var(--gold);
+  color: var(--gold-text);
 }
 .notification-body h3 {
   font-size: 15px;
@@ -229,7 +229,18 @@
   font-size: 11px;
 }
 .notification-summary-row:nth-child(3) strong {
-  background: var(--gold);
+  background: var(--gold-text);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .notification-item {
+    transition: background-color 0.16s ease;
+  }
+  .notification-tabs button {
+    transition:
+      background-color 0.16s ease,
+      color 0.16s ease,
+      border-color 0.16s ease;
+  }
 }
 .notification-preference {
   display: flex;

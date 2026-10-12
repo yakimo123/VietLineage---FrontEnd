@@ -2,7 +2,11 @@ import { z } from 'zod';
 import { readDemo, writeDemo } from '@/shared/lib/demo-storage';
 import type { AuthUser } from '@/features/auth/schemas';
 import { canManageClan } from '@/features/auth/access';
-import type { ClanNotification, NotificationPreferences, NotificationRepository } from '../types';
+import {
+  readNotificationPreferences,
+  saveNotificationPreferences,
+} from '@/features/settings/preferences-storage';
+import type { ClanNotification, NotificationRepository } from '../types';
 
 const fixtures: ClanNotification[] = [
   {
@@ -93,29 +97,15 @@ const fixtures: ClanNotification[] = [
     actionLabel: 'Xem cài đặt',
   },
 ];
-const preferencesSchema = z.object({
-  inApp: z.boolean(),
-  email: z.boolean(),
-  events: z.boolean(),
-  approvals: z.boolean(),
-  contributions: z.boolean(),
-});
-const defaults: NotificationPreferences = {
-  inApp: true,
-  email: false,
-  events: true,
-  approvals: true,
-  contributions: true,
-};
 export function createLocalNotificationRepository(user?: AuthUser): NotificationRepository {
   const scope = `account:${user?.id ?? 'anonymous'}:notifications`;
   const available = fixtures
     .filter(
       (item) =>
-        !user ||
-        ((item.familyId === 'system' || item.familyId === user.clanId) &&
-          (item.id !== 'proposal-an' || canManageClan(user)) &&
-          (item.id !== 'public-profile-qr' || !!user.memberId)),
+        !!user &&
+        (item.familyId === 'system' || item.familyId === user.clanId) &&
+        (item.id !== 'proposal-an' || canManageClan(user)) &&
+        (item.id !== 'public-profile-qr' || !!user.memberId),
     )
     .map((item) =>
       item.id === 'public-profile-qr' && user?.memberId
@@ -136,6 +126,7 @@ export function createLocalNotificationRepository(user?: AuthUser): Notification
       return available.map((item) => ({ ...item, read: flags[item.id] ?? item.read }));
     },
     async markRead(ids, read) {
+      if (!user) throw new Error('Bạn cần đăng nhập để cập nhật thông báo.');
       const flags = readFlags();
       ids.forEach((id) => {
         if (available.some((item) => item.id === id)) flags[id] = read;
@@ -144,14 +135,10 @@ export function createLocalNotificationRepository(user?: AuthUser): Notification
         throw new Error('Không lưu được trạng thái thông báo. Vui lòng thử lại.');
     },
     async preferences() {
-      return readDemo(
-        `${scope}.preferences`,
-        defaults,
-        (value): value is NotificationPreferences => preferencesSchema.safeParse(value).success,
-      );
+      return readNotificationPreferences(user?.id ?? '');
     },
     async savePreferences(value) {
-      if (!writeDemo(`${scope}.preferences`, preferencesSchema.parse(value)))
+      if (!user || !saveNotificationPreferences(user.id, value))
         throw new Error('Không lưu được cài đặt thông báo. Vui lòng thử lại.');
     },
   };

@@ -1,14 +1,19 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Download, Plus, Save, Users } from 'lucide-react';
+import { ArrowLeft, Download, Plus, RefreshCw, Save, Users } from 'lucide-react';
 import { useMembers } from '@/features/members';
 import { useSession } from '@/features/auth/session';
-import { canManageClan } from '@/features/auth/access';
+import { canManageContent } from '@/features/auth/access';
 import { EventPermissionNotice } from './EventFormPage';
 import { EmptyState, PageHeading, PageLoading } from '@/shared/ui';
 import { useEvents } from './repository';
-import { participantRepository, summarizeParticipants, csvCell } from './participants-repository';
+import {
+  participantRepository,
+  ParticipantConflictError,
+  summarizeParticipants,
+  csvCell,
+} from './participants-repository';
 import type { EventParticipant } from './participants-repository';
 import type { FamilyEvent } from './types';
 import './event-form.css';
@@ -24,6 +29,8 @@ function ParticipantManager({ event }: { event: FamilyEvent }) {
   const [participants, setParticipants] = useState(() =>
     participantRepository.list(event.id, event.invitedMemberIds ?? []),
   );
+  const [baseline, setBaseline] = useState(participants);
+  const [conflict, setConflict] = useState(false);
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [addMember, setAddMember] = useState('');
@@ -56,14 +63,27 @@ function ParticipantManager({ event }: { event: FamilyEvent }) {
   }
   function save() {
     try {
-      participantRepository.save(event.id, participants);
+      participantRepository.save(event.id, participants, baseline);
       void queryClient.invalidateQueries({ queryKey: ['events'] });
       setDirty(false);
+      setBaseline(participants);
+      setConflict(false);
       setFeedback('Đã lưu danh sách tham dự.');
       setError('');
     } catch (failure) {
+      setConflict(failure instanceof ParticipantConflictError);
       setError(failure instanceof Error ? failure.message : 'Chưa lưu được danh sách.');
     }
+  }
+  function refreshParticipants() {
+    const latest = participantRepository.list(event.id, event.invitedMemberIds ?? []);
+    setParticipants(latest);
+    setBaseline(latest);
+    setDirty(false);
+    setConflict(false);
+    setError('');
+    setFeedback('Đã tải danh sách mới. Các thay đổi chưa lưu trong biểu mẫu đã được bỏ.');
+    void queryClient.invalidateQueries({ queryKey: ['events'] });
   }
   function exportList() {
     const rows = [
@@ -289,6 +309,12 @@ function ParticipantManager({ event }: { event: FamilyEvent }) {
             {error}
           </p>
         )}
+        {conflict && (
+          <button className="button button-secondary" type="button" onClick={refreshParticipants}>
+            <RefreshCw size={16} aria-hidden="true" />
+            Tải danh sách mới và bỏ thay đổi chưa lưu
+          </button>
+        )}
       </section>
     </div>
   );
@@ -297,7 +323,7 @@ export function EventParticipantsPage() {
   const { session } = useSession();
   const { eventId } = useParams<{ eventId: string }>();
   const query = useEvents();
-  if (!canManageClan(session?.user)) return <EventPermissionNotice />;
+  if (!canManageContent(session?.user)) return <EventPermissionNotice />;
   if (query.isPending) return <PageLoading />;
   if (query.isError)
     return (

@@ -32,17 +32,20 @@ Pull request chạy `typecheck`, `lint`, `format:check`, `test` và `build` qua 
 
 1. Mở `/` để vào Home. Đăng ký tài khoản mới hoặc đăng nhập bằng tài khoản thử bên dưới; đăng nhập kiểm tra mật khẩu, không còn nút bỏ qua để vào thẳng quản trị.
 2. Tài khoản mới đi đến `/join`. Mã mời `NGUYENDINH-2026` cho phép tham gia dòng họ hư cấu với vai trò **thành viên**, không tự mượn hồ sơ gia phả hay được cấp quyền quản trị. Yêu cầu tìm dòng họ hoặc khởi tạo dòng họ mới được lưu chờ xử lý, không giả tạo một workspace hoàn chỉnh.
-3. Theo quyền tài khoản, thử thêm thành viên, sửa hồ sơ và gửi đề xuất; tài khoản quản trị mở `/administration/approvals` để duyệt đề xuất trong dữ liệu cục bộ. Có thể tạo/sửa sự kiện ở `/events/new` và `/events/:eventId/edit`, xem người tham dự, RSVP, thư viện và thông báo.
+3. Theo quyền tài khoản, thử thêm thành viên, sửa hồ sơ và gửi đề xuất; tài khoản quản trị khác mở `/administration/approvals` để duyệt đề xuất trong dữ liệu cục bộ. Form chỉnh sửa có chọn/tìm vợ hoặc chồng; thay đổi hôn phối luôn qua đề xuất, chưa sửa ngay gia phả khi gửi. Có thể tạo/sửa sự kiện ở `/events/new` và `/events/:eventId/edit`, xem người tham dự, RSVP, thư viện và thông báo.
 4. Xem trang dòng họ công khai `/families/nguyen-dinh`, mẫu tham gia theo dòng họ và hồ sơ công khai từ QR. Trang công khai dùng dữ liệu chọn riêng, không chiếu toàn bộ hồ sơ riêng tư.
 5. Google/Facebook, xác minh/khôi phục mật khẩu qua email và phục hồi ảnh AI chưa có dịch vụ thật. Luồng FE và điểm tích hợp được chuẩn bị; giao diện không giả báo email đã gửi, OAuth đã thành công hoặc ảnh đã phục hồi.
 
-| Email thử                  | Mật khẩu thử       | Vai trò / hồ sơ liên kết      |
-| -------------------------- | ------------------ | ----------------------------- |
-| `admin@example.test`       | `VietLineage2026!` | Quản trị / Nguyễn Đình An     |
-| `member@example.test`      | `VietLineage2026!` | Thành viên / Nguyễn Đình Hùng |
-| `contributor@example.test` | `VietLineage2026!` | Cộng tác viên / Nguyễn Thị Hà |
+| Email thử                  | Mật khẩu thử       | Vai trò / hồ sơ liên kết            |
+| -------------------------- | ------------------ | ----------------------------------- |
+| `admin@example.test`       | `VietLineage2026!` | Quản trị / Nguyễn Đình An           |
+| `manager@example.test`     | `VietLineage2026!` | Quản lý nội dung / Nguyễn Đình Linh |
+| `member@example.test`      | `VietLineage2026!` | Thành viên / Nguyễn Đình Hùng       |
+| `contributor@example.test` | `VietLineage2026!` | Cộng tác viên / Nguyễn Thị Hà       |
 
 Đây là tài khoản hư cấu công khai dành cho kiểm thử FE. **Không sử dụng mật khẩu thật hoặc thông tin cá nhân.** Mật khẩu tài khoản tự đăng ký được băm kèm salt bằng Web Crypto, không lưu plaintext. Dữ liệu vẫn chỉ ở trình duyệt và có thể bị sửa bởi người dùng máy; đây không phải cơ chế bảo mật production.
+
+`manager` là quản lý nội dung/sự kiện và tùy chỉnh trang dòng họ công khai, không phải quản trị gia phả. Duyệt đề xuất, ban liên lạc/phân quyền và nhật ký quản trị dành cho `clan-admin`/`platform-admin`. Cộng tác viên có thể thêm hồ sơ/gửi đề xuất theo quyền; thành viên chỉ đề xuất sửa hồ sơ được liên kết với chính tài khoản. Người gửi không được tự duyệt đề xuất của mình. Các kiểm tra này có ở điều hướng và lớp ghi dữ liệu cục bộ; BE vẫn phải kiểm tra độc lập.
 
 Phiên thông thường lưu trong `sessionStorage` trong 12 giờ; chọn ghi nhớ đăng nhập dùng `localStorage` trong 30 ngày. Hồ sơ và sự kiện cùng chia sẻ dữ liệu của một dòng họ hư cấu; bản nháp cá nhân, phản hồi và tùy chọn được gắn với tài khoản. Ảnh/tài liệu cá nhân và tư liệu đính kèm sự kiện được lưu bằng IndexedDB, mở lại được sau khi tải lại trang. Album và tư liệu cá nhân tách riêng từng tài khoản. Xóa dữ liệu trang sẽ xóa thay đổi cục bộ. Không có đồng bộ giữa thiết bị hay tải tệp lên máy chủ.
 
@@ -77,29 +80,36 @@ Mỗi tính năng sở hữu trang, kiểu dữ liệu, kiểm tra đầu vào v
 
 ### Đường dẫn hiện tại
 
-| Đường dẫn                                                                                                                                | Ý nghĩa                                         | Truy cập                            |
-| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------- |
-| `/`                                                                                                                                      | Giới thiệu công khai                            | Mọi người                           |
-| `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`                                                            | Tài khoản và khôi phục                          | Mọi người; dịch vụ thật cần BE      |
-| `/login/:provider`, `/register/:provider`, `/auth/callback`                                                                              | Luồng chuyển tiếp Google/Facebook               | Mọi người; OAuth thật cần BE        |
-| `/families/:familySlug`, `/public/members/:publicId`                                                                                     | Dữ liệu công khai mẫu                           | Mọi người                           |
-| `/join`, `/families/:familySlug/join`                                                                                                    | Tham gia dòng họ                                | Tài khoản đang đăng nhập            |
-| `/legal/privacy`, `/legal/terms`                                                                                                         | Thông tin pháp lý của bản frontend              | Mọi người                           |
-| `/screens`                                                                                                                               | Công cụ đối chiếu 36 màn hình nguồn             | Chỉ dev và bật cờ riêng             |
-| `/dashboard`                                                                                                                             | Tổng quan                                       | Đăng nhập và tham gia dòng họ       |
-| `/members`, `/members/new`, `/members/:memberId`, `/members/:memberId/edit`, `/members/:memberId/qr`                                     | Hồ sơ, đề xuất chỉnh sửa và QR                  | Theo quyền và hồ sơ liên kết        |
-| `/tree`, `/relationships`                                                                                                                | Cây gia phả và tra cứu quan hệ hai người        | Đăng nhập và tham gia dòng họ       |
-| `/relationships?view=generations`                                                                                                        | Tra cứu đời/thế hệ và tuyến cha mẹ từ hồ sơ mẫu | Đăng nhập và tham gia dòng họ       |
-| `/events`, `/events/new`, `/events/:eventId`, `/events/:eventId/edit`, `/events/:eventId/participants`                                   | Danh sách, tạo/sửa, chi tiết và người tham dự   | Theo quyền tài khoản                |
-| `/heritage`, `/heritage/restore`                                                                                                         | Thư viện và giao diện yêu cầu phục hồi ảnh      | Đăng nhập và tham gia dòng họ       |
-| `/notifications`, `/settings/privacy`                                                                                                    | Thông báo và tùy chọn riêng tư                  | Tài khoản đang đăng nhập            |
-| `/administration`, `/administration/permissions`, `/administration/approvals`, `/administration/activity`, `/administration/public-page` | Quản trị và công bố cục bộ                      | Vai trò quản trị; quyền thật cần BE |
+| Đường dẫn                                                                                                 | Ý nghĩa                                        | Truy cập                                           |
+| --------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------- |
+| `/`                                                                                                       | Giới thiệu công khai                           | Mọi người                                          |
+| `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`                             | Tài khoản và khôi phục                         | Mọi người; dịch vụ thật cần BE                     |
+| `/login/:provider`, `/register/:provider`, `/auth/callback`                                               | Luồng chuyển tiếp Google/Facebook              | Mọi người; OAuth thật cần BE                       |
+| `/families/:familySlug`, `/public/members/:publicId`                                                      | Dữ liệu công khai mẫu                          | Mọi người                                          |
+| `/join`, `/families/:familySlug/join`                                                                     | Tham gia dòng họ                               | Tài khoản đang đăng nhập                           |
+| `/legal/privacy`, `/legal/terms`                                                                          | Thông tin pháp lý của bản frontend             | Mọi người                                          |
+| `/screens`                                                                                                | Công cụ đối chiếu 36 màn hình nguồn            | Chỉ dev và bật cờ riêng                            |
+| `/dashboard`                                                                                              | Tổng quan                                      | Đăng nhập và tham gia dòng họ                      |
+| `/members`, `/members/new`, `/members/:memberId`, `/members/:memberId/edit`, `/members/:memberId/qr`      | Hồ sơ, đề xuất chỉnh sửa và QR                 | Theo quyền và hồ sơ liên kết                       |
+| `/tree`, `/relationships`                                                                                 | Cây gia phả và tra cứu quan hệ hai người       | Đăng nhập và tham gia dòng họ                      |
+| `/relationships?view=generations`                                                                         | Tìm tên/mã, lọc Đời và Thế hệ theo mốc đã chọn | Đăng nhập và tham gia dòng họ                      |
+| `/events`, `/events/new`, `/events/:eventId`, `/events/:eventId/edit`, `/events/:eventId/participants`    | Danh sách, tạo/sửa, chi tiết và người tham dự  | Theo quyền tài khoản                               |
+| `/heritage`, `/heritage/restore`                                                                          | Thư viện và giao diện yêu cầu phục hồi ảnh     | Đăng nhập và tham gia dòng họ                      |
+| `/notifications`, `/settings/privacy`                                                                     | Thông báo và tùy chọn riêng tư                 | Tài khoản đang đăng nhập                           |
+| `/administration`, `/administration/permissions`, `/administration/approvals`, `/administration/activity` | Quản trị, duyệt và nhật ký cục bộ              | `clan-admin` / `platform-admin`; quyền thật cần BE |
+| `/administration/public-page`                                                                             | Tùy chỉnh và áp dụng trang công khai cục bộ    | `manager` / `clan-admin` / `platform-admin`        |
 
 Đường dẫn không tồn tại hiển thị trang thông báo. `:memberId` và `:eventId` là định danh bản ghi. [Bản đồ Stitch](docs/stitch-screen-map.md) đối chiếu từng nguồn với route hoặc trạng thái cụ thể; các URL đó không phải hợp đồng API.
 
 ## Kiểm tra giao diện
 
-Các bài kiểm tra bao gồm route tương ứng với 36 ID nguồn trên desktop/mobile, ảnh, tràn ngang và các luồng tương tác quan trọng. [Biên bản kiểm tra luồng website 11/10/2026](docs/product-flow-verification-2026-10-11.md) ghi kết quả hiện tại: 110 unit tests và 61 browser tests đạt, một bài menu mobile được bỏ qua có chủ đích trên desktop. [Biên bản trước đó](docs/verification-2026-10-11.md) được giữ làm lịch sử. Chạy lại `npm run check`, `npm run format:check`, `npm run build` và `npm run test:e2e` sau khi sửa mã. Kiểm tra route và bố cục không chứng minh độ khớp từng pixel hoặc dịch vụ backend.
+Đợt rà soát sâu đọc cả 36 HTML nguồn, khôi phục bố cục hồ sơ cá nhân/tưởng niệm, tra cứu Đời & Thế hệ, các phần sự kiện, phân quyền và trang công khai. Kết quả tích hợp mới nhất và giới hạn đối chiếu nằm ở [biên bản rà soát sâu 11/10/2026](docs/deep-ui-verification-2026-10-11.md); các [biên bản luồng website](docs/product-flow-verification-2026-10-11.md) và [kiểm tra trước đó](docs/verification-2026-10-11.md) được giữ làm lịch sử, không phải số liệu hiện tại.
+
+Ưu tiên hiện tại là chốt giao diện desktop; tối ưu mobile ở bước sau. Các bài mobile/tablet đã chạy được giữ làm bằng chứng hồi quy, không phải xác nhận nghiệm thu mobile.
+
+Đợt desktop tiếp nối đã bổ sung breadcrumb/tiêu đề theo đúng màn và chế độ tra cứu, căn cùng lề với form ở laptop/full HD, giữ trang đích khi đổi đăng nhập/đăng ký/OAuth/khôi phục và mở tài liệu pháp lý ở tab riêng để không mất form. Tra cứu Đời & Thế hệ có bộ lọc nhập nháp rồi áp dụng, mốc huyết thống rõ ràng, danh sách kết quả, chọn xem và trạng thái không tìm thấy. Quan hệ vợ/chồng trong form sửa có kiểm tra liên kết và cập nhật đối ứng khi người có quyền khác duyệt; dropdown giữ avatar tròn và tự mở lên/xuống trong viewport. Kiểm chứng bản tích hợp đạt **199 unit tests / 33 files** và **52 E2E đạt + 1 skip có chủ đích / 53 selected** ở project Chromium; build/typecheck, lint và định dạng đạt. Đây là kết quả đợt FE cục bộ, không phải nghiệm thu production, mobile hoặc đối chiếu live Stitch từng pixel.
+
+Kiểm tra tự động gồm route, ảnh/phông chữ cục bộ, tràn ngang, luồng tương tác và kiểm tra riêng vùng ngày/giờ sự kiện để bắt lỗi chồng nội dung bên trong thẻ. Menu ứng dụng trên mobile dùng dialog, hỗ trợ bàn phím/Escape và trả lại focus; hiệu ứng tôn trọng giảm chuyển động. Đây không phải chứng nhận WCAG đầy đủ hoặc khớp từng pixel. Chạy lại `npm run check`, `npm run format:check`, `npm run build` và `npm run test:e2e` sau khi sửa mã.
 
 ## Giới hạn và tích hợp
 

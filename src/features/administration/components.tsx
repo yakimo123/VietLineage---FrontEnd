@@ -3,6 +3,9 @@ import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 import { Badge, EmptyState, PageHeading } from '@/shared/ui';
+import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { useSession } from '@/features/auth/session';
+import { canManageClan, canManageContent } from '@/features/auth/access';
 import type { ReviewStatus } from './types';
 
 export function AdministrationHeader({
@@ -16,6 +19,8 @@ export function AdministrationHeader({
   actions?: ReactNode;
   overview?: boolean;
 }) {
+  const { session } = useSession();
+  const administrator = canManageClan(session?.user);
   return (
     <>
       <PageHeading
@@ -25,13 +30,19 @@ export function AdministrationHeader({
         actions={actions}
       />
       <nav className="admin-navigation" aria-label="Chức năng quản trị">
-        <NavLink end to="/administration">
-          Tổng quan
-        </NavLink>
-        <NavLink to="/administration/permissions">Ban liên lạc & phân quyền</NavLink>
-        <NavLink to="/administration/approvals">Phê duyệt thay đổi</NavLink>
-        <NavLink to="/administration/activity">Lịch sử hoạt động</NavLink>
-        <NavLink to="/administration/public-page">Trang công khai</NavLink>
+        {administrator && (
+          <>
+            <NavLink end to="/administration">
+              Tổng quan
+            </NavLink>
+            <NavLink to="/administration/permissions">Ban liên lạc & phân quyền</NavLink>
+            <NavLink to="/administration/approvals">Phê duyệt thay đổi</NavLink>
+            <NavLink to="/administration/activity">Lịch sử hoạt động</NavLink>
+          </>
+        )}
+        {canManageContent(session?.user) && (
+          <NavLink to="/administration/public-page">Trang công khai</NavLink>
+        )}
       </nav>
     </>
   );
@@ -86,6 +97,7 @@ export function AdminDialog({
     <dialog
       ref={ref}
       className={`admin-dialog ${wide ? 'admin-dialog-wide' : ''} ${drawer ? 'admin-dialog-drawer' : ''}`}
+      onKeyDown={cycleDialogFocus}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -156,5 +168,6 @@ export function downloadAdministrationText(
 }
 /** CSV formula prefixes are neutralized before exporting user-controlled text. */
 export function csvValue(value: string) {
-  return `"${value.replace(/^[=+@-]/, (prefix) => `'${prefix}`).replace(/"/g, '""')}"`;
+  const safeValue = /^[\s\uFEFF]*[=+@-]/.test(value) ? `'${value}` : value;
+  return `"${safeValue.replace(/"/g, '""')}"`;
 }

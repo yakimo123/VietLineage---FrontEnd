@@ -18,11 +18,8 @@ import { canCreateMember } from '@/features/members/access';
 import { useMembers } from '@/features/members/repository';
 import type { Member } from '@/features/members/types';
 import { Avatar, Badge, EmptyState } from '@/shared/ui';
+import { preferredScrollBehavior as scrollBehavior } from '@/shared/lib/motion';
 import { buildFamilyForest, fitTreeZoom, type FamilyNode } from './family-tree';
-
-function scrollBehavior(): ScrollBehavior {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-}
 
 function centerSelected(viewport: HTMLDivElement | null, focusId: string) {
   const node = document.getElementById(`tree-member-${focusId}`);
@@ -165,11 +162,9 @@ export function GenealogyPage() {
         <EmptyState
           title="Chưa tải được cây gia phả"
           action={
-            canCreateMember(session?.user) && (
-              <button className="button button-secondary" onClick={() => void refetch()}>
-                Thử lại
-              </button>
-            )
+            <button className="button button-secondary" onClick={() => void refetch()}>
+              Thử lại
+            </button>
           }
         />
       ) : members.length === 0 ? (
@@ -177,9 +172,11 @@ export function GenealogyPage() {
           title="Chưa có thành viên"
           description="Thêm một thành viên để bắt đầu cây gia phả."
           action={
-            <Link className="button button-primary" to="/members/new">
-              Thêm thành viên
-            </Link>
+            canCreateMember(session?.user) && (
+              <Link className="button button-primary" to="/members/new">
+                Thêm thành viên
+              </Link>
+            )
           }
         />
       ) : (

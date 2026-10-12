@@ -481,7 +481,8 @@
 .relationship-view-tabs > button {
   border: 0;
   background: transparent;
-  font-size: 10px;
+  font-size: 12px;
+  min-height: 40px;
   padding: 8px 10px;
   border-radius: 5px;
   color: #667067;
@@ -850,7 +851,7 @@
 }
 .generation-search {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.7fr) repeat(2, minmax(0, 1fr)) minmax(0, 1.4fr);
   gap: 20px;
   align-items: end;
 }
@@ -867,9 +868,25 @@
   text-transform: none;
   font-size: 13px;
 }
-.generation-search .input[readonly] {
-  background: #f4f1ea;
-  color: #012d1d;
+.generation-search-help {
+  margin: 12px 0 0;
+  font-size: 11px;
+  color: #667067;
+  line-height: 1.8;
+}
+.generation-search-results {
+  margin-bottom: 24px;
+}
+.generation-search-results table {
+  min-width: 630px;
+}
+.generation-search-results tr[aria-selected='true'] {
+  background: #eef3ec;
+}
+.generation-search-results .button {
+  min-height: 36px;
+  font-size: 11px;
+  white-space: nowrap;
 }
 .generation-search > div {
   min-height: 78px;

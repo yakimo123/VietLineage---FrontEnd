@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AuthUser } from '@/features/auth/schemas';
-import { canCreateMember, canEditMember, canManageMemberQr } from './access';
+import { canCreateMember, canEditMember, canManageMemberQr, requiresMemberReview } from './access';
 
 const member: AuthUser = {
   id: 'test-member',
@@ -24,9 +24,30 @@ describe('member product permissions', () => {
     expect(canEditMember(contributor, 'an')).toBe(true);
     expect(canManageMemberQr(contributor, 'an')).toBe(false);
   });
-  it('requires clan membership and allows managers to manage sharing', () => {
+  it('content managers only edit their own linked profile and manage their own QR', () => {
+    const manager = { ...member, role: 'manager' as const };
+    expect(canCreateMember(manager)).toBe(false);
+    expect(canEditMember(manager, 'hung')).toBe(true);
+    expect(canEditMember(manager, 'an')).toBe(false);
+    expect(canManageMemberQr(manager, 'hung')).toBe(true);
+    expect(canManageMemberQr(manager, 'an')).toBe(false);
+    expect(canEditMember({ ...manager, memberId: undefined }, 'hung')).toBe(false);
+  });
+  it('requires clan membership and allows clan administrators to manage sharing', () => {
     expect(canCreateMember({ ...member, clanId: undefined, role: 'clan-admin' })).toBe(false);
     expect(canEditMember(null, 'hung')).toBe(false);
     expect(canManageMemberQr({ ...member, role: 'clan-admin' }, 'an')).toBe(true);
+    expect(canManageMemberQr({ ...member, clanId: undefined, role: 'manager' }, 'hung')).toBe(
+      false,
+    );
+  });
+
+  it('requires ordinary members and content managers to propose even for newly added profiles', () => {
+    const localRecord = { isDemoAddition: true };
+    expect(requiresMemberReview(member, localRecord, '')).toBe(true);
+    expect(requiresMemberReview({ ...member, role: 'manager' }, localRecord, '')).toBe(true);
+    expect(requiresMemberReview({ ...member, role: 'contributor' }, localRecord, '')).toBe(false);
+    expect(requiresMemberReview({ ...member, role: 'clan-admin' }, localRecord, 'an')).toBe(true);
+    expect(requiresMemberReview({ ...member, role: 'clan-admin' }, {}, '')).toBe(true);
   });
 });

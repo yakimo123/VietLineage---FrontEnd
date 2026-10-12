@@ -20,9 +20,11 @@ import {
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from '@/features/auth/session';
-import { canManageClan } from '@/features/auth/access';
+import { canManageClan, canManageContent } from '@/features/auth/access';
 import { canCreateMember } from '@/features/members/access';
 import { Brand } from '@/shared/ui';
+import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { resolveAppNavigation } from '../routes/navigation-context';
 
 const navigation = [
   { to: '/dashboard', label: 'Bảng điều khiển', icon: LayoutDashboard },
@@ -49,7 +51,7 @@ export function AppLayout() {
   const { signOut, session } = useSession();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const personalPath = session?.user.memberId
     ? `/members/${encodeURIComponent(session.user.memberId)}`
     : null;
@@ -64,27 +66,21 @@ export function AppLayout() {
     .map((item) =>
       item.to === '/members/an' && personalPath ? { ...item, to: personalPath } : item,
     );
-  const routeTitles: Record<string, string> = {
-    '/events/new': 'Tạo sự kiện',
-    '/heritage/restore': 'Phục hồi ảnh AI',
-    '/administration': 'Quản trị dòng họ',
-    '/administration/permissions': 'Ban liên lạc & phân quyền',
-    '/administration/approvals': 'Phê duyệt thay đổi',
-    '/administration/activity': 'Lịch sử hoạt động',
-    '/administration/public-page': 'Tùy chỉnh trang dòng họ',
-  };
-  const title =
-    routeTitles[pathname] ??
-    (pathname.endsWith('/edit')
-      ? 'Cập nhật thông tin'
-      : pathname.endsWith('/qr')
-        ? 'Mã QR cá nhân'
-        : pathname.endsWith('/participants')
-          ? 'Quản lý người tham dự'
-          : isPersonalPage
-            ? 'Hồ sơ cá nhân'
-            : (visibleNavigation.find((item) => pathname.startsWith(item.to))?.label ??
-              'VietLineage'));
+  if (canManageContent(session?.user) && !canManageClan(session?.user)) {
+    visibleNavigation.splice(7, 0, {
+      to: '/administration/public-page',
+      label: 'Tùy chỉnh trang dòng họ',
+      icon: Settings,
+    });
+  }
+  const { title, parents } = resolveAppNavigation(
+    pathname,
+    search,
+    personalPath,
+    canManageClan(session?.user),
+  );
+  // A mode change is a new page, while changing a filter or focused tree node is not.
+  const pageIdentity = pathname === '/relationships' ? `${pathname}:${title}` : pathname;
 
   async function logout() {
     setLogoutError('');
@@ -103,13 +99,13 @@ export function AppLayout() {
   useEffect(() => {
     document.title = `${title} · VietLineage`;
     window.scrollTo(0, 0);
-    const changed = previousPath.current !== null && previousPath.current !== pathname;
-    previousPath.current = pathname;
+    const changed = previousPath.current !== null && previousPath.current !== pageIdentity;
+    previousPath.current = pageIdentity;
     if (!changed) return;
     // Let a closing native dialog restore focus before moving it to the new page.
     const frame = requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(frame);
-  }, [pathname, title]);
+  }, [pageIdentity, title]);
   useEffect(() => {
     const menu = menuRef.current;
     if (!menuOpen) {
@@ -153,6 +149,7 @@ export function AppLayout() {
         {visibleNavigation.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
+            aria-current={to === '/members' && isPersonalPage ? false : 'page'}
             className={({ isActive }) =>
               `nav-item ${isActive && !(to === '/members' && isPersonalPage) ? 'active' : ''}`
             }
@@ -235,11 +232,17 @@ export function AppLayout() {
           </button>
         </header>
         {pathname !== '/dashboard' && (
-          <div className="page-breadcrumb">
+          <nav className="page-breadcrumb" aria-label="Đường dẫn trang">
             <Link to="/dashboard">Bảng điều khiển</Link>
-            <ChevronRight size={15} />
-            <span>{title}</span>
-          </div>
+            {parents.map((parent) => (
+              <span className="breadcrumb-parent" key={parent.to}>
+                <ChevronRight size={15} aria-hidden="true" />
+                <Link to={parent.to}>{parent.label}</Link>
+              </span>
+            ))}
+            <ChevronRight size={15} aria-hidden="true" />
+            <span aria-current="page">{title}</span>
+          </nav>
         )}
         <main
           id="main-content"
@@ -254,6 +257,7 @@ export function AppLayout() {
         ref={dialogRef}
         className="info-dialog"
         aria-labelledby="support-title"
+        onKeyDown={cycleDialogFocus}
         onCancel={() => setShowInfo(false)}
         onClick={(event) => {
           if (event.target === event.currentTarget) setShowInfo(false);

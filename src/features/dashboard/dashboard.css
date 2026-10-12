@@ -29,7 +29,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  color: var(--gold);
+  color: var(--gold-text);
 }
 .dashboard-stat > div > span {
   font-size: 12px;
@@ -90,15 +90,20 @@
 }
 .dashboard-attention {
   display: grid;
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
 .dashboard-attention > div {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 14px;
   padding: 16px;
-  background: #f0eee3;
+  background: var(--paper);
+  border: 1px solid var(--border);
   border-radius: 8px;
+}
+.dashboard-attention > div:last-child {
+  grid-column: 1 / -1;
 }
 .dashboard-attention-icon {
   display: grid;
@@ -131,6 +136,7 @@
 .dashboard-attention .text-link {
   flex: none;
   font-size: 12px;
+  margin-top: 8px;
 }
 .dashboard-activity {
   display: grid;
@@ -180,7 +186,7 @@
 }
 .dashboard-activity small {
   font-size: 11px;
-  color: #848879;
+  color: var(--muted);
 }
 .dashboard-activity img {
   width: 72px;
@@ -218,7 +224,7 @@
   padding: 3px 0;
   font-size: 9px;
   font-weight: 700;
-  color: var(--gold);
+  color: var(--gold-text);
 }
 .dashboard-event-date strong {
   display: block;
@@ -237,7 +243,7 @@
   margin: 0 0 5px;
 }
 .dashboard-events small {
-  color: var(--gold);
+  color: var(--gold-text);
   font-size: 11px;
 }
 .dashboard-events > a:hover h3 {
@@ -281,6 +287,70 @@
   color: var(--muted);
   margin: 0;
 }
+.dashboard-recent-activity {
+  list-style: none;
+  padding: 0;
+  margin: 20px 0;
+}
+.dashboard-recent-activity > li {
+  display: flex;
+  gap: 14px;
+  position: relative;
+  padding: 0 0 20px;
+}
+.dashboard-recent-activity > li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  width: 1px;
+  left: 8px;
+  top: 24px;
+  bottom: 4px;
+  background: var(--border);
+}
+.dashboard-recent-activity > li > svg {
+  flex: none;
+  margin-top: 5px;
+  color: var(--green);
+}
+.dashboard-recent-activity p {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+.dashboard-recent-activity time {
+  font-size: 11px;
+  color: var(--gold-text);
+}
+.dashboard-memory-preview {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.dashboard-memory-preview > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+.dashboard-memory-preview img {
+  display: block;
+  width: 72px;
+  height: 64px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-attention > div {
+    transition:
+      border-color 160ms ease,
+      background 160ms ease;
+  }
+  .dashboard-attention > div:focus-within {
+    border-color: #658a69;
+    background: var(--green-soft);
+  }
+}
 @media (max-width: 1300px) {
   .dashboard-page .page-heading {
     align-items: start;
@@ -297,12 +367,6 @@
   }
   .dashboard-panel {
     padding: 20px;
-  }
-  .dashboard-attention > div {
-    flex-wrap: wrap;
-  }
-  .dashboard-attention .text-link {
-    margin-left: 54px;
   }
 }
 @media (max-width: 1050px) {
@@ -368,6 +432,9 @@
   }
   .dashboard-attention > div {
     padding: 12px;
+  }
+  .dashboard-attention {
+    grid-template-columns: 1fr;
   }
   .dashboard-attention > div > div {
     min-width: 170px;

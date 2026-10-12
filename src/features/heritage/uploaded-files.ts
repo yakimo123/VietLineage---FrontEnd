@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { listLocalFiles, saveLocalFile, removeLocalFile } from '@/shared/lib/file-store';
+import { readImageFile } from '@/shared/lib/image-file';
 import type { HeritageItem } from './heritage-data';
 
 const uploadSchema = z.object({
@@ -27,6 +28,7 @@ export async function loadUploadedHeritage(accountId: string): Promise<HeritageI
 }
 export async function saveUploadedHeritage(accountId: string, item: HeritageItem, file: File) {
   const metadata = uploadSchema.parse(item);
+  if (metadata.kind === 'image') await readImageFile(file);
   await saveLocalFile(scope(accountId), item.id, file, metadata);
 }
 export async function removeUploadedHeritage(accountId: string, id: string) {

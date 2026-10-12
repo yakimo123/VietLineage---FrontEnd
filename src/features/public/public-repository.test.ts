@@ -119,4 +119,23 @@ describe('privacy-safe public projection and QR state', () => {
     await expect(publicClanRepository.requestJoin(joinInput)).rejects.toThrow('Chưa lưu được');
     expect(readOnboardingRequests(activeAccount.id)).toEqual([]);
   });
+
+  it('retains the selected relationship type and public relative without storing personal contact fields', async () => {
+    activeAccount.clanId = undefined;
+    const request = await publicClanRepository.requestJoin({
+      ...joinInput,
+      relationType: 'maternal',
+      phone: '0912345678',
+      email: 'private-contact@example.test',
+      residence: 'Địa chỉ riêng tư',
+    });
+    expect(request.relation).toContain('Loại quan hệ: Huyết thống bên ngoại.');
+    expect(request.relation).toContain(`Người thân được chọn: ${joinInput.relative}.`);
+    expect(request.relation).toContain(joinInput.evidence);
+    const stored = JSON.stringify(readOnboardingRequests(activeAccount.id));
+    expect(stored).not.toContain('0912345678');
+    expect(stored).not.toContain('private-contact@example.test');
+    expect(stored).not.toContain('Địa chỉ riêng tư');
+    expect(stored).not.toContain(joinInput.birthDate);
+  });
 });

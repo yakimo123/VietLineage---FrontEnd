@@ -25,6 +25,8 @@ const apiRepository: NotificationRepository = {
 };
 const listKey = ['notifications', appConfig.dataMode] as const;
 const preferencesKey = ['notification-preferences', appConfig.dataMode] as const;
+export const notificationPreferencesKey = (accountId: string | undefined) =>
+  [...preferencesKey, accountId] as const;
 function useAccountRepository() {
   const { session } = useSession();
   return {
@@ -46,7 +48,7 @@ export function useNotifications() {
 export function useNotificationPreferences() {
   const { repository, accountId } = useAccountRepository();
   return useQuery({
-    queryKey: [...preferencesKey, accountId],
+    queryKey: notificationPreferencesKey(accountId),
     queryFn: repository.preferences,
     enabled: !!accountId,
   });
@@ -68,7 +70,7 @@ export function useSaveNotificationPreferences() {
     mutationFn: (value: NotificationPreferences) => repository.savePreferences(value),
     onSuccess: (unused, value) => {
       void unused;
-      client.setQueryData([...preferencesKey, accountId], value);
+      client.setQueryData(notificationPreferencesKey(accountId), value);
     },
   });
 }

@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, Link, useLocation } from 'react-router-dom';
 import { useSession } from '@/features/auth/session';
-import { canManageClan } from '@/features/auth/access';
+import { canManageClan, canManageContent } from '@/features/auth/access';
 import { isMockMode } from '@/shared/config/env';
 import { PageLoading, EmptyState } from '@/shared/ui';
 import { AppLayout } from '../layouts/AppLayout';
+import { resolveStandalonePageTitle } from './navigation-context';
 
 const HomePage = lazy(() =>
   import('@/features/public/HomePage').then((m) => ({ default: m.HomePage })),
@@ -171,21 +172,27 @@ function ClanManagementGate() {
   );
 }
 
+function ContentManagementGate() {
+  const { session } = useSession();
+  return canManageContent(session?.user) ? (
+    <Outlet />
+  ) : (
+    <EmptyState
+      title="Không có quyền quản lý nội dung"
+      description="Chỉ người quản lý nội dung hoặc quản trị viên được tùy chỉnh trang dòng họ. Quyền thực tế phải được máy chủ kiểm tra."
+      action={
+        <Link className="button button-primary" to="/dashboard">
+          Về bảng điều khiển
+        </Link>
+      }
+    />
+  );
+}
+
 function RouteEffects() {
   const { pathname } = useLocation();
   useEffect(() => {
-    const title = (
-      {
-        '/': 'Gìn giữ cội nguồn',
-        '/login': 'Đăng nhập',
-        '/register': 'Tạo tài khoản',
-        '/join': 'Tham gia dòng họ',
-        '/forgot-password': 'Quên mật khẩu',
-        '/reset-password': 'Đặt lại mật khẩu',
-        '/verify-email': 'Xác minh email',
-        '/screens': 'Danh mục màn hình',
-      } as Record<string, string>
-    )[pathname];
+    const title = resolveStandalonePageTitle(pathname);
     if (title) document.title = `${title} · VietLineage`;
     window.scrollTo(0, 0);
   }, [pathname]);
@@ -241,6 +248,8 @@ export function AppRoutes() {
                   <Route path="/administration/permissions" element={<PermissionsPage />} />
                   <Route path="/administration/approvals" element={<ApprovalsPage />} />
                   <Route path="/administration/activity" element={<ActivityPage />} />
+                </Route>
+                <Route element={<ContentManagementGate />}>
                   <Route path="/administration/public-page" element={<PublicPageEditorPage />} />
                 </Route>
               </Route>

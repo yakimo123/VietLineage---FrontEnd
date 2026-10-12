@@ -7,6 +7,7 @@ import { useSession } from '@/features/auth/session';
 import { useSubmitMemberProposal } from './repository';
 import { createMemberSchema, type MemberFormValues } from './schema';
 import type { Member, NewMember } from './types';
+import { localCalendarDate } from '@/shared/lib/calendar-date';
 
 /** Self-profile composition follows Stitch; genealogy changes still use the review workflow. */
 export function PersonalProfileDetails({ member, members }: { member: Member; members: Member[] }) {
@@ -164,7 +165,7 @@ export function PersonalProfileDetails({ member, members }: { member: Member; me
             <input
               className="input"
               type="date"
-              max={new Date().toISOString().slice(0, 10)}
+              max={localCalendarDate()}
               {...props('birthDate')}
             />
             {error('birthDate')}

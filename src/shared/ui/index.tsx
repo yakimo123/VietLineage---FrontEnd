@@ -83,7 +83,7 @@ export function EmptyState({
 export function PageLoading() {
   return (
     <div className="page-loading" role="status">
-      <LoaderCircle className="spin" size={28} />
+      <LoaderCircle className="spin" size={28} aria-hidden="true" />
       <p>Đang mở trang…</p>
     </div>
   );

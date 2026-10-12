@@ -72,12 +72,16 @@
   font-size: 14px;
   font-weight: 500;
 }
-.join-identity a {
+.join-identity .text-link {
+  justify-self: end;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: #8a641b;
   font-size: 12px;
   text-decoration: none;
 }
-.join-identity a:hover {
+.join-identity .text-link:hover:not(:disabled) {
   color: #012d1d;
   text-decoration: underline;
 }

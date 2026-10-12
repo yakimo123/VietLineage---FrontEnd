@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   Bell,
@@ -11,47 +12,23 @@ import {
   RotateCcw,
   ShieldCheck,
 } from 'lucide-react';
-import { readDemo, writeDemo } from '@/shared/lib/demo-storage';
 import { useSession } from '@/features/auth/session';
+import { notificationPreferencesKey } from '@/features/notifications/repository';
+import {
+  defaultPrivacyPreferences as defaults,
+  readNotificationPreferences,
+  readPrivacyPreferences,
+  savePrivacyPreferences as persistPrivacyPreferences,
+  type PrivacyPreferences,
+} from './preferences-storage';
 import './settings.css';
 
 type Visibility = 'members' | 'code' | 'public';
-interface PrivacyPreferences {
-  contentVisibility: Visibility;
-  eventVisibility: 'members' | 'public';
-  hideLivingDetails: boolean;
-  notifyEvents: boolean;
-  notifyContent: boolean;
-  updatedAt: string | null;
-}
-
-const defaults: PrivacyPreferences = {
-  contentVisibility: 'members',
-  eventVisibility: 'members',
-  hideLivingDetails: true,
-  notifyEvents: true,
-  notifyContent: true,
-  updatedAt: null,
-};
 const visibilityLabels: Record<Visibility, string> = {
   members: 'Chỉ thành viên',
   code: 'Mã truy cập',
   public: 'Công khai',
 };
-
-function isPrivacyPreferences(value: unknown): value is PrivacyPreferences {
-  if (typeof value !== 'object' || value === null) return false;
-  const item = value as Partial<PrivacyPreferences>;
-  return (
-    ['members', 'code', 'public'].includes(String(item.contentVisibility)) &&
-    ['members', 'public'].includes(String(item.eventVisibility)) &&
-    typeof item.hideLivingDetails === 'boolean' &&
-    typeof item.notifyEvents === 'boolean' &&
-    typeof item.notifyContent === 'boolean' &&
-    (item.updatedAt === null ||
-      (typeof item.updatedAt === 'string' && !Number.isNaN(Date.parse(item.updatedAt))))
-  );
-}
 
 function PreferenceToggle({
   label,
@@ -84,10 +61,9 @@ function PreferenceToggle({
 
 export function PrivacyPage() {
   const { session } = useSession();
-  const storageKey = `privacy-preferences:${session?.user.id ?? 'guest'}`;
-  const [saved, setSaved] = useState(() =>
-    readDemo<PrivacyPreferences>(storageKey, defaults, isPrivacyPreferences),
-  );
+  const client = useQueryClient();
+  const accountId = session?.user.id ?? '';
+  const [saved, setSaved] = useState(() => readPrivacyPreferences(accountId));
   const [preferences, setPreferences] = useState(saved);
   const [feedback, setFeedback] = useState<{ message: string; error?: boolean } | null>(null);
   const dirty = JSON.stringify(saved) !== JSON.stringify(preferences);
@@ -99,7 +75,7 @@ export function PrivacyPage() {
 
   function savePreferences() {
     const next = { ...preferences, updatedAt: new Date().toISOString() };
-    if (!writeDemo(storageKey, next)) {
+    if (!persistPrivacyPreferences(accountId, next)) {
       setFeedback({
         error: true,
         message: 'Trình duyệt chưa lưu được tùy chọn. Vui lòng thử lại.',
@@ -108,6 +84,10 @@ export function PrivacyPage() {
     }
     setSaved(next);
     setPreferences(next);
+    client.setQueryData(
+      notificationPreferencesKey(accountId),
+      readNotificationPreferences(accountId),
+    );
     setFeedback({ message: 'Đã lưu tùy chọn riêng tư trên trình duyệt này.' });
   }
 
@@ -124,7 +104,10 @@ export function PrivacyPage() {
           <p>Tùy chỉnh phạm vi hiển thị và thông báo cho trải nghiệm dòng họ.</p>
         </div>
         <div className="privacy-header-actions">
-          <span className={`privacy-save-badge ${dirty ? 'privacy-save-pending' : ''}`}>
+          <span
+            className={`privacy-save-badge ${dirty ? 'privacy-save-pending' : ''}`}
+            role="status"
+          >
             <i aria-hidden="true" />
             {dirty ? 'Chưa lưu' : saved.updatedAt ? 'Đã lưu' : 'Mặc định'}
           </span>

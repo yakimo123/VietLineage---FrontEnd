@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { Brand, EmptyState } from '@/shared/ui';
+import { localCalendarDate } from '@/shared/lib/calendar-date';
 import { ClanLayout } from './ClanLayout';
 import { useSession } from '@/features/auth/session';
 import { readPublicPage } from '@/features/administration/repository';
@@ -27,6 +28,14 @@ import {
 } from './public-repository';
 
 export function ClanJoinPage() {
+  const { session } = useSession();
+  const { familySlug: slug } = useParams();
+  // Keep personal form values and the request acknowledgement scoped to one
+  // account and clan even when browser storage updates the session in place.
+  return <ClanJoinForm key={`${session?.user.id ?? 'guest'}:${slug ?? ''}`} />;
+}
+
+function ClanJoinForm() {
   const { session } = useSession();
   const { familySlug: slug } = useParams();
   const config = useQuery({
@@ -60,13 +69,14 @@ export function ClanJoinPage() {
   });
   const fieldError = (name: keyof ClanJoinValues) =>
     errors[name] && (
-      <span className="field-error" role="alert">
+      <span id={`clan-join-${name}-error`} className="field-error" role="alert">
         {errors[name]?.message}
       </span>
     );
   const field = (name: keyof ClanJoinValues) => ({
     ...register(name),
     'aria-invalid': Boolean(errors[name]),
+    'aria-describedby': errors[name] ? `clan-join-${name}-error` : undefined,
   });
   const submit = async (values: ClanJoinValues) => {
     setSubmitError('');
@@ -200,7 +210,7 @@ export function ClanJoinPage() {
                     <input
                       className="input"
                       type="date"
-                      max={new Date().toISOString().slice(0, 10)}
+                      max={localCalendarDate()}
                       {...field('birthDate')}
                     />
                     {fieldError('birthDate')}
@@ -345,6 +355,8 @@ export function ClanJoinPage() {
                     type="file"
                     accept="application/pdf,image/jpeg,image/png"
                     multiple
+                    aria-invalid={Boolean(fileError)}
+                    aria-describedby={fileError ? 'clan-join-files-error' : undefined}
                     onChange={(event) => {
                       const files = Array.from(event.target.files ?? []);
                       if (
@@ -378,7 +390,7 @@ export function ClanJoinPage() {
                   </ul>
                 )}
                 {fileError && (
-                  <p className="field-error" role="alert">
+                  <p id="clan-join-files-error" className="field-error" role="alert">
                     {fileError}
                   </p>
                 )}

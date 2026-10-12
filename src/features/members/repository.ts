@@ -4,7 +4,7 @@ import { readDemo, writeDemo } from '@/shared/lib/demo-storage';
 import { isMockMode } from '@/shared/config/env';
 import { getActiveLocalUser } from '@/features/auth/api/offline-accounts';
 import { canManageClan } from '@/features/auth/access';
-import { canCreateMember, canEditMember } from './access';
+import { canCreateMember, canEditMember, requiresMemberReview } from './access';
 import { membersFixture } from './data';
 import type { Member, NewMember, MemberProposal } from './types';
 import { createMemberSchema } from './schema';
@@ -173,10 +173,14 @@ export const memberRepository = {
     return readDemo<unknown>(draftKey(memberId), null);
   },
   async update(memberId: string, input: NewMember): Promise<Member> {
-    if (!canEditMember(getActiveLocalUser(), memberId))
-      throw new Error('Bạn không có quyền chỉnh sửa hồ sơ này.');
+    const actor = getActiveLocalUser();
+    if (!canEditMember(actor, memberId)) throw new Error('Bạn không có quyền chỉnh sửa hồ sơ này.');
     const member = validateChange(memberId, input);
-    if (!member.isDemoAddition) throw new Error('Hồ sơ gia phả cần gửi đề xuất để được xét duyệt.');
+    const previous = currentMembers().find((record) => record.id === memberId)!;
+    if ((previous.spouseId ?? '') !== (member.spouseId ?? ''))
+      throw new Error('Thay đổi hôn phối cần gửi đề xuất để được xét duyệt.');
+    if (requiresMemberReview(actor, previous, member.spouseId))
+      throw new Error('Hồ sơ gia phả cần gửi đề xuất để được xét duyệt.');
     saveUpdate(member);
     return member;
   },
@@ -242,6 +246,44 @@ export const memberRepository = {
       throw new Error('Cần nêu lý do từ chối ít nhất 5 ký tự.');
     const member =
       decision === 'approved' ? validateChange(proposal.memberId, proposal.input) : null;
+    const updates = new Map(state.updates.map((record) => [record.id, record]));
+    if (member) {
+      const liveMembers = currentMembers();
+      const previous = liveMembers.find((record) => record.id === member.id)!;
+      // Even a personal-information proposal must not silently restore an outdated spouse link.
+      if (
+        (proposal.before && (proposal.before.spouseId ?? '') !== (previous.spouseId ?? '')) ||
+        (!proposal.before && (member.spouseId ?? '') !== (previous.spouseId ?? ''))
+      )
+        throw new Error(
+          'Quan hệ hôn phối đã thay đổi từ khi gửi đề xuất. Cần đối chiếu và gửi lại.',
+        );
+      if (proposal.before) {
+        const snapshot = memberSchema.omit({ id: true, isDemoAddition: true });
+        const fields = Object.keys(snapshot.shape) as (keyof NewMember)[];
+        if (fields.some((field) => proposal.before![field] !== previous[field]))
+          throw new Error(
+            'Hồ sơ đã thay đổi từ khi gửi đề xuất. Cần đối chiếu và gửi lại để không ghi đè dữ liệu mới.',
+          );
+      }
+      if (previous.spouseId) {
+        const oldSpouse = liveMembers.find((record) => record.id === previous.spouseId);
+        if (!oldSpouse || oldSpouse.spouseId !== member.id)
+          throw new Error(
+            'Liên kết hôn phối hiện tại không còn nhất quán. Cần đối chiếu trước khi duyệt.',
+          );
+        if (previous.spouseId !== member.spouseId) {
+          const unlinked = { ...oldSpouse };
+          delete unlinked.spouseId;
+          updates.set(unlinked.id, unlinked);
+        }
+      }
+      if (member.spouseId) {
+        const spouse = liveMembers.find((record) => record.id === member.spouseId)!;
+        updates.set(spouse.id, { ...spouse, spouseId: member.id });
+      }
+      updates.set(member.id, member);
+    }
     const reviewed = {
       ...proposal,
       status: decision,
@@ -250,9 +292,7 @@ export const memberRepository = {
       reviewNote: note.trim(),
     };
     persist('member-state', {
-      updates: member
-        ? [...state.updates.filter((record) => record.id !== member.id), member]
-        : state.updates,
+      updates: [...updates.values()],
       proposals: records.map((record) => (record.id === id ? reviewed : record)),
     });
     return reviewed;

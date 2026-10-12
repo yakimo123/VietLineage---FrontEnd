@@ -57,15 +57,23 @@ describe('trung tâm thông báo', () => {
       },
     });
     try {
-      const items = await localNotificationRepository.list();
-      await localNotificationRepository.markRead(
+      const repository = createLocalNotificationRepository({
+        id: 'local',
+        fullName: 'Local',
+        email: 'local@example.test',
+        role: 'clan-admin',
+        clanId: 'nguyen-dinh',
+        memberId: 'an',
+      });
+      const items = await repository.list();
+      await repository.markRead(
         items.map((item) => item.id),
         true,
       );
-      expect((await localNotificationRepository.list()).every((item) => item.read)).toBe(true);
-      const preferences = await localNotificationRepository.preferences();
-      await localNotificationRepository.savePreferences({ ...preferences, email: true });
-      expect((await localNotificationRepository.preferences()).email).toBe(true);
+      expect((await repository.list()).every((item) => item.read)).toBe(true);
+      const preferences = await repository.preferences();
+      await repository.savePreferences({ ...preferences, email: true });
+      expect((await repository.preferences()).email).toBe(true);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -110,5 +118,27 @@ describe('trung tâm thông báo', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+  it('không gửi yêu cầu duyệt gia phả cho người quản lý nội dung', async () => {
+    const manager = createLocalNotificationRepository({
+      id: 'manager',
+      fullName: 'Người quản lý nội dung',
+      email: 'manager@example.test',
+      clanId: 'nguyen-dinh',
+      memberId: 'linh',
+      role: 'manager',
+    });
+    const items = await manager.list();
+    expect(items.some((item) => item.target.startsWith('/administration'))).toBe(false);
+    expect(items.some((item) => item.category === 'event')).toBe(true);
+  });
+  it('không trả thông báo riêng hoặc nhận cập nhật khi không có danh tính', async () => {
+    expect(await localNotificationRepository.list()).toEqual([]);
+    await expect(localNotificationRepository.markRead(['proposal-an'], true)).rejects.toThrow(
+      'đăng nhập',
+    );
+    await expect(
+      localNotificationRepository.savePreferences(await localNotificationRepository.preferences()),
+    ).rejects.toThrow('Không lưu');
   });
 });

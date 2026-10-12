@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { Member } from './types';
+import { spouseRelationshipError } from './spouse-relationship';
+import { localCalendarDate } from '@/shared/lib/calendar-date';
 
 /** A draft can be incomplete; submission validation remains createMemberSchema's responsibility. */
 export const memberDraftSchema = z.object({
@@ -13,6 +15,7 @@ export const memberDraftSchema = z.object({
   biography: z.string().max(2000),
   fatherId: z.string(),
   motherId: z.string(),
+  spouseId: z.string().optional(),
   portraitDataUrl: z
     .union([
       z.literal(''),
@@ -27,6 +30,14 @@ export const memberDraftSchema = z.object({
   evidenceName: z.string().max(255).optional(),
 });
 
+/** Missing means a pre-spouse-field draft; explicit empty means an intentional unlink. */
+export function restoreDraftSpouseId(
+  draft: { spouseId?: string },
+  member: Pick<Member, 'spouseId'>,
+) {
+  return draft.spouseId ?? member.spouseId ?? '';
+}
+
 export function createMemberSchema(members: Member[], editingId?: string) {
   return z
     .object({
@@ -38,10 +49,7 @@ export function createMemberSchema(members: Member[], editingId?: string) {
       gender: z.enum(['male', 'female', 'other']),
       birthDate: z.iso
         .date('Nhập ngày sinh hợp lệ.')
-        .refine(
-          (date) => date <= new Date().toISOString().slice(0, 10),
-          'Ngày sinh không thể ở tương lai.',
-        ),
+        .refine((date) => date <= localCalendarDate(), 'Ngày sinh không thể ở tương lai.'),
       deathDate: z.union([z.literal(''), z.iso.date('Nhập ngày mất hợp lệ.')]),
       generation: z
         .string()
@@ -51,15 +59,23 @@ export function createMemberSchema(members: Member[], editingId?: string) {
       biography: z.string().trim().max(2000, 'Câu chuyện tối đa 2.000 ký tự.'),
       fatherId: z.string(),
       motherId: z.string(),
+      spouseId: z.string().optional(),
     })
     .superRefine((value, context) => {
+      const spouseError = editingId
+        ? spouseRelationshipError(members, editingId, value.spouseId, value)
+        : value.spouseId
+          ? 'Thêm hồ sơ trước, sau đó gửi đề xuất liên kết hôn phối để xét duyệt.'
+          : undefined;
+      if (spouseError)
+        context.addIssue({ code: 'custom', path: ['spouseId'], message: spouseError });
       if (value.deathDate && value.deathDate < value.birthDate)
         context.addIssue({
           code: 'custom',
           path: ['deathDate'],
           message: 'Ngày mất phải từ ngày sinh trở đi.',
         });
-      if (value.deathDate && value.deathDate > new Date().toISOString().slice(0, 10))
+      if (value.deathDate && value.deathDate > localCalendarDate())
         context.addIssue({
           code: 'custom',
           path: ['deathDate'],
@@ -90,6 +106,12 @@ export function createMemberSchema(members: Member[], editingId?: string) {
           });
           continue;
         }
+        if (parent.gender !== (field === 'fatherId' ? 'male' : 'female'))
+          context.addIssue({
+            code: 'custom',
+            path: [field],
+            message: `Hồ sơ được chọn không phù hợp với thông tin ${field === 'fatherId' ? 'cha' : 'mẹ'}. Cần đối chiếu giới tính trên hồ sơ.`,
+          });
         if (parent.birthDate >= value.birthDate)
           context.addIssue({
             code: 'custom',
@@ -129,6 +151,15 @@ export function createMemberSchema(members: Member[], editingId?: string) {
         members
           .filter((member) => member.fatherId === editingId || member.motherId === editingId)
           .forEach((child) => {
+            if (
+              (child.fatherId === editingId && value.gender !== 'male') ||
+              (child.motherId === editingId && value.gender !== 'female')
+            )
+              context.addIssue({
+                code: 'custom',
+                path: ['gender'],
+                message: `Giới tính cần phù hợp với quan hệ cha/mẹ đã ghi nhận của ${child.fullName}. Cần đối chiếu quan hệ trước khi thay đổi.`,
+              });
             if (child.generation !== Number(value.generation) + 1)
               context.addIssue({
                 code: 'custom',

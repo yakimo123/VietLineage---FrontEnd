@@ -19,8 +19,10 @@ import { useMembers } from '@/features/members/repository';
 import { Avatar, EmptyState, PageHeading, PageLoading } from '@/shared/ui';
 import { isMockMode } from '@/shared/config/env';
 import { useSession } from '@/features/auth/session';
+import { canManageClan } from '@/features/auth/access';
 import { canCreateMember } from '@/features/members/access';
 import { upcomingPublishedEvents } from './dashboard-model';
+import { DashboardPendingAttention, DashboardRecentActivity } from './DashboardReviewPanels';
 import './dashboard.css';
 
 export function DashboardPage() {
@@ -63,6 +65,7 @@ export function DashboardPage() {
   const generations = new Set(members.map((member) => member.generation)).size;
   const upcomingEvents = upcomingPublishedEvents(events, now);
   const personalMember = members.find((member) => member.id === session?.user.memberId);
+  const showAdministration = canManageClan(session?.user);
   const lineage = [];
   const visited = new Set<string>();
   let ancestor = personalMember;
@@ -166,58 +169,65 @@ export function DashboardPage() {
               <ShieldCheck size={20} />
             </div>
             <div className="dashboard-attention">
-              {attention.map(({ icon: Icon, title, description, to, action }) => (
-                <div key={to}>
-                  <span className="dashboard-attention-icon">
-                    <Icon size={20} />
-                  </span>
-                  <div>
-                    <h3>{title}</h3>
-                    <p>{description}</p>
+              {showAdministration && <DashboardPendingAttention />}
+              {attention
+                .filter((item) => !showAdministration || item.to !== '/tree')
+                .map(({ icon: Icon, title, description, to, action }) => (
+                  <div key={to}>
+                    <span className="dashboard-attention-icon">
+                      <Icon size={20} />
+                    </span>
+                    <div>
+                      <h3>{title}</h3>
+                      <p>{description}</p>
+                      <Link to={to} className="text-link">
+                        {action}
+                        <ArrowRight size={15} />
+                      </Link>
+                    </div>
                   </div>
-                  <Link to={to} className="text-link">
-                    {action}
-                    <ArrowRight size={15} />
-                  </Link>
-                </div>
-              ))}
+                ))}
             </div>
           </section>
-          <section className="card dashboard-panel">
-            <div className="dashboard-section-heading">
-              <h2>Ký ức và câu chuyện dòng họ</h2>
-              <Link to="/heritage" className="text-link">
-                Xem tất cả
-                <ArrowRight size={15} />
-              </Link>
-            </div>
-            <div className="dashboard-activity">
-              {heritageItems.map((item) => (
-                <Link to="/heritage" key={item.id}>
-                  <div className="dashboard-activity-marker">
-                    <Images size={16} />
-                  </div>
-                  <div>
-                    <h3>{item.title}</h3>
-                    <p>{item.description}</p>
-                    <small>{item.category} · Tư liệu minh họa</small>
-                  </div>
-                  <img src={item.image} alt={item.alt} width="72" height="64" />
+          {showAdministration ? (
+            <DashboardRecentActivity />
+          ) : (
+            <section className="card dashboard-panel">
+              <div className="dashboard-section-heading">
+                <h2>Ký ức và câu chuyện dòng họ</h2>
+                <Link to="/heritage" className="text-link">
+                  Xem tất cả
+                  <ArrowRight size={15} />
                 </Link>
-              ))}
-              <Link to="/members">
-                <div className="dashboard-activity-marker">
-                  <ScrollText size={16} />
-                </div>
-                <div>
-                  <h3>Mỗi thành viên là một câu chuyện</h3>
-                  <p>Tìm hiểu cuộc đời, ký ức và những mối liên hệ của các thế hệ.</p>
-                  <small>Hồ sơ lịch sử dòng họ</small>
-                </div>
-                <ArrowRight size={18} />
-              </Link>
-            </div>
-          </section>
+              </div>
+              <div className="dashboard-activity">
+                {heritageItems.map((item) => (
+                  <Link to="/heritage" key={item.id}>
+                    <div className="dashboard-activity-marker">
+                      <Images size={16} />
+                    </div>
+                    <div>
+                      <h3>{item.title}</h3>
+                      <p>{item.description}</p>
+                      <small>{item.category} · Tư liệu minh họa</small>
+                    </div>
+                    <img src={item.image} alt={item.alt} width="72" height="64" />
+                  </Link>
+                ))}
+                <Link to="/members">
+                  <div className="dashboard-activity-marker">
+                    <ScrollText size={16} />
+                  </div>
+                  <div>
+                    <h3>Mỗi thành viên là một câu chuyện</h3>
+                    <p>Tìm hiểu cuộc đời, ký ức và những mối liên hệ của các thế hệ.</p>
+                    <small>Hồ sơ lịch sử dòng họ</small>
+                  </div>
+                  <ArrowRight size={18} />
+                </Link>
+              </div>
+            </section>
+          )}
         </div>
         <aside className="dashboard-secondary-column">
           <section className="card dashboard-panel">

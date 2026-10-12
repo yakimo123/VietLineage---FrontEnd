@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeftRight, Download, GitFork, Info, Search } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formatLifeYears } from '@/features/members/data';
@@ -69,6 +69,11 @@ export function RelationshipPage() {
   const knownIds = new Set(members.map((member) => member.id));
   const requestedFrom = searchParams.get('from') ?? 'an';
   const requestedTo = searchParams.get('to') ?? 'nam';
+  useEffect(() => {
+    // A browser history entry is also a selection change, not only a URL change.
+    setFromId(requestedFrom);
+    setToId(requestedTo);
+  }, [requestedFrom, requestedTo]);
   const submitted = Boolean(
     fromId &&
     toId &&
@@ -84,7 +89,7 @@ export function RelationshipPage() {
   const reset = () => {
     setFromId('');
     setToId('');
-    setSearchParams(generationsView ? { view: 'generations' } : {});
+    setSearchParams({ ...(generationsView ? { view: 'generations' } : {}), from: '', to: '' });
   };
   const compare = (person: Member) => (
     <section className="relationship-comparison-person" key={person.id}>
@@ -135,16 +140,14 @@ export function RelationshipPage() {
             <button
               type="button"
               aria-pressed={!generationsView}
-              onClick={() => setSearchParams(fromId && toId ? { from: fromId, to: toId } : {})}
+              onClick={() => setSearchParams({ from: fromId, to: toId })}
             >
               Quan hệ giữa hai người
             </button>
             <button
               type="button"
               aria-pressed={generationsView}
-              onClick={() =>
-                setSearchParams({ view: 'generations', ...(fromId ? { from: fromId } : {}) })
-              }
+              onClick={() => setSearchParams({ view: 'generations', from: fromId, to: toId })}
             >
               Tra cứu Đời & Thế hệ
             </button>
@@ -182,7 +185,7 @@ export function RelationshipPage() {
           selectedId={fromId}
           onSelect={(id) => {
             setFromId(id);
-            setSearchParams({ view: 'generations', ...(id ? { from: id } : {}) });
+            setSearchParams({ view: 'generations', from: id, to: toId });
           }}
         />
       ) : (

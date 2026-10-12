@@ -19,12 +19,13 @@ import {
 import { Badge, EmptyState, PageHeading, PageLoading } from '@/shared/ui';
 import { useMembers } from '@/features/members';
 import { useSession } from '@/features/auth/session';
-import { canManageClan } from '@/features/auth/access';
+import { canManageContent } from '@/features/auth/access';
 import { useEvents, useSaveEvent, keepLocalMaterial, releaseLocalMaterial } from './repository';
 import { eventFormSchema } from './schema';
 import type { EventFormValues } from './schema';
 import { eventCategories } from './types';
 import type { FamilyEvent } from './types';
+import { clearEventFieldErrors, eventFieldErrorId } from './form-errors';
 import './event-form.css';
 
 function defaults(event?: FamilyEvent): EventFormValues {
@@ -77,11 +78,13 @@ function EventForm({ event }: { event?: FamilyEvent }) {
 
   function change<K extends keyof EventFormValues>(key: K, value: EventFormValues[K]) {
     setValues((current) => ({ ...current, [key]: value }));
-    setErrors((current) => {
-      const next = { ...current };
-      delete next[key];
-      return next;
-    });
+    setErrors((current) => clearEventFieldErrors(current, key));
+    setFeedback('');
+  }
+  function appendMaterials(additions: EventFormValues['materials']) {
+    // Keep edits made while IndexedDB/image decoding is pending; do not restore a removed file.
+    setValues((current) => ({ ...current, materials: [...current.materials, ...additions] }));
+    setErrors((current) => clearEventFieldErrors(current, 'materials'));
     setFeedback('');
   }
   async function acceptFiles(files: File[]) {
@@ -108,7 +111,7 @@ function EventForm({ event }: { event?: FamilyEvent }) {
         }
       } catch (error) {
         if (!active.current) return;
-        if (additions.length) change('materials', [...values.materials, ...additions]);
+        if (additions.length) appendMaterials(additions);
         setErrors((current) => ({
           ...current,
           materials: error instanceof Error ? error.message : 'Không lưu được tệp.',
@@ -119,7 +122,7 @@ function EventForm({ event }: { event?: FamilyEvent }) {
       temporaryMaterials.current.add(id);
       additions.push({ id, name: file.name, type: file.type, size: file.size });
     }
-    change('materials', [...values.materials, ...additions]);
+    appendMaterials(additions);
     setUploading(false);
     if (skipped)
       setErrors((current) => ({
@@ -169,7 +172,7 @@ function EventForm({ event }: { event?: FamilyEvent }) {
   }
   const fieldError = (name: string) =>
     errors[name] ? (
-      <span className="field-error" role="alert">
+      <span className="field-error" id={eventFieldErrorId(name)} role="alert">
         {errors[name]}
       </span>
     ) : null;
@@ -209,6 +212,7 @@ function EventForm({ event }: { event?: FamilyEvent }) {
                     onChange={(input) => change('title', input.target.value)}
                     maxLength={120}
                     aria-invalid={Boolean(errors.title)}
+                    aria-describedby={errors.title ? eventFieldErrorId('title') : undefined}
                     placeholder="Ví dụ: Lễ giỗ Tổ năm 2026"
                   />
                   {fieldError('title')}
@@ -235,6 +239,7 @@ function EventForm({ event }: { event?: FamilyEvent }) {
                     onChange={(input) => change('organizer', input.target.value)}
                     maxLength={150}
                     aria-invalid={Boolean(errors.organizer)}
+                    aria-describedby={errors.organizer ? eventFieldErrorId('organizer') : undefined}
                   />
                   {fieldError('organizer')}
                 </label>
@@ -254,6 +259,7 @@ function EventForm({ event }: { event?: FamilyEvent }) {
                     value={values.date}
                     onChange={(input) => change('date', input.target.value)}
                     aria-invalid={Boolean(errors.date)}
+                    aria-describedby={errors.date ? eventFieldErrorId('date') : undefined}
                   />
                   {fieldError('date')}
                 </label>
@@ -266,6 +272,7 @@ function EventForm({ event }: { event?: FamilyEvent }) {
                     value={values.startTime}
                     onChange={(input) => change('startTime', input.target.value)}
                     aria-invalid={Boolean(errors.startTime)}
+                    aria-describedby={errors.startTime ? eventFieldErrorId('startTime') : undefined}
                   />
                   {fieldError('startTime')}
                 </label>
@@ -278,6 +285,7 @@ function EventForm({ event }: { event?: FamilyEvent }) {
                     value={values.endDate}
                     onChange={(input) => change('endDate', input.target.value)}
                     aria-invalid={Boolean(errors.endDate)}
+                    aria-describedby={errors.endDate ? eventFieldErrorId('endDate') : undefined}
                   />
                   {fieldError('endDate')}
                 </label>
@@ -290,6 +298,7 @@ function EventForm({ event }: { event?: FamilyEvent }) {
                     value={values.endTime}
                     onChange={(input) => change('endTime', input.target.value)}
                     aria-invalid={Boolean(errors.endTime)}
+                    aria-describedby={errors.endTime ? eventFieldErrorId('endTime') : undefined}
                   />
                   {fieldError('endTime')}
                 </label>
@@ -312,6 +321,7 @@ function EventForm({ event }: { event?: FamilyEvent }) {
                     placeholder="Ví dụ: Nhà thờ họ"
                     maxLength={200}
                     aria-invalid={Boolean(errors.location)}
+                    aria-describedby={errors.location ? eventFieldErrorId('location') : undefined}
                   />
                   {fieldError('location')}
                 </label>
@@ -361,6 +371,8 @@ function EventForm({ event }: { event?: FamilyEvent }) {
                   accept="image/jpeg,image/png,image/webp,application/pdf"
                   multiple
                   disabled={uploading || save.isPending}
+                  aria-invalid={Boolean(errors.materials)}
+                  aria-describedby={errors.materials ? eventFieldErrorId('materials') : undefined}
                   onChange={filesChanged}
                 />
               </label>
@@ -433,6 +445,11 @@ function EventForm({ event }: { event?: FamilyEvent }) {
                       type="time"
                       value={item.time}
                       aria-invalid={Boolean(errors[`agenda.${index}.time`])}
+                      aria-describedby={
+                        errors[`agenda.${index}.time`]
+                          ? eventFieldErrorId(`agenda.${index}.time`)
+                          : undefined
+                      }
                       onChange={(input) =>
                         change(
                           'agenda',
@@ -451,6 +468,11 @@ function EventForm({ event }: { event?: FamilyEvent }) {
                       value={item.title}
                       maxLength={150}
                       aria-invalid={Boolean(errors[`agenda.${index}.title`])}
+                      aria-describedby={
+                        errors[`agenda.${index}.title`]
+                          ? eventFieldErrorId(`agenda.${index}.title`)
+                          : undefined
+                      }
                       onChange={(input) =>
                         change(
                           'agenda',
@@ -550,6 +572,9 @@ function EventForm({ event }: { event?: FamilyEvent }) {
                 className="event-invite-list"
                 tabIndex={-1}
                 aria-invalid={Boolean(errors.invitedMemberIds)}
+                aria-describedby={
+                  errors.invitedMemberIds ? eventFieldErrorId('invitedMemberIds') : undefined
+                }
               >
                 {candidateMembers.map((member) => (
                   <label key={member.id}>
@@ -652,7 +677,7 @@ function EventForm({ event }: { event?: FamilyEvent }) {
 
 export function EventCreatePage() {
   const { session } = useSession();
-  if (!canManageClan(session?.user)) return <EventPermissionNotice />;
+  if (!canManageContent(session?.user)) return <EventPermissionNotice />;
   return <EventForm />;
 }
 export function EventPermissionNotice() {
@@ -672,7 +697,7 @@ export function EventEditPage() {
   const { session } = useSession();
   const { eventId } = useParams<{ eventId: string }>();
   const query = useEvents();
-  if (!canManageClan(session?.user)) return <EventPermissionNotice />;
+  if (!canManageContent(session?.user)) return <EventPermissionNotice />;
   if (query.isPending) return <PageLoading />;
   if (query.isError)
     return (

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { readDemo, writeDemo } from '@/shared/lib/demo-storage';
+import { localCalendarDate } from '@/shared/lib/calendar-date';
 import { isMockMode } from '@/shared/config/env';
 import { getActiveLocalUser } from '@/features/auth/api/offline-accounts';
 import { useSession } from '@/features/auth/session';
@@ -159,10 +160,7 @@ export const clanJoinSchema = z.object({
   name: z.string().trim().min(2, 'Nhập họ tên từ 2 ký tự.').max(100),
   birthDate: z.iso
     .date('Nhập ngày sinh hợp lệ.')
-    .refine(
-      (value) => value <= new Date().toISOString().slice(0, 10),
-      'Ngày sinh không thể ở tương lai.',
-    ),
+    .refine((value) => value <= localCalendarDate(), 'Ngày sinh không thể ở tương lai.'),
   gender: z.enum(['male', 'female', 'other']),
   phone: z
     .string()
@@ -182,6 +180,12 @@ export const clanJoinSchema = z.object({
   consent: z.boolean().refine(Boolean, 'Cần đồng ý sử dụng thông tin để xác minh.'),
 });
 export type ClanJoinValues = z.infer<typeof clanJoinSchema>;
+const relationTypeLabels: Record<ClanJoinValues['relationType'], string> = {
+  paternal: 'Huyết thống bên nội',
+  maternal: 'Huyết thống bên ngoại',
+  marriage: 'Hôn phối',
+  unknown: 'Chưa xác định',
+};
 export const publicClanRepository = {
   async requestJoin(input: ClanJoinValues) {
     requirePublicAdapter();
@@ -195,7 +199,14 @@ export const publicClanRepository = {
       kind: 'join',
       clanName: page.name,
       location: page.hometown,
-      relation: `${values.relation}. ${values.evidence}`,
+      relation: [
+        `Loại quan hệ: ${relationTypeLabels[values.relationType]}.`,
+        `Quan hệ: ${values.relation}.`,
+        values.relative ? `Người thân được chọn: ${values.relative}.` : '',
+        `Thông tin đối chiếu: ${values.evidence}`,
+      ]
+        .filter(Boolean)
+        .join(' '),
     });
   },
 };

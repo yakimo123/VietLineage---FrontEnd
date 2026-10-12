@@ -7,7 +7,7 @@ import { isMockMode } from '@/shared/config/env';
 import { GoogleMark } from './components/AuthPanel';
 import { authApi } from './api/auth-api';
 import { getOAuthConfigurationIssue } from './api/oauth-config';
-import { authenticationDestination } from './schemas';
+import { authenticationDestination, authenticationPath } from './schemas';
 import { useSession } from './session';
 import './auth.css';
 
@@ -15,7 +15,10 @@ export function OAuthPage({ intent }: { intent: 'login' | 'register' }) {
   const { provider } = useParams();
   const [params] = useSearchParams();
   const name = provider === 'facebook' ? 'Facebook' : 'Google';
-  const back = intent === 'login' ? '/login' : '/register';
+  const back = authenticationPath(
+    intent === 'login' ? '/login' : '/register',
+    params.get('returnTo'),
+  );
   const action = intent === 'login' ? 'Đăng nhập' : 'Đăng ký';
   const mutation = useMutation({
     mutationFn: async () => {
@@ -105,8 +108,12 @@ export function OAuthPage({ intent }: { intent: 'login' | 'register' }) {
         </section>
       </main>
       <footer className="oauth-footer">
-        <Link to="/legal/privacy">Chính sách quyền riêng tư</Link>
-        <Link to="/legal/terms">Điều khoản sử dụng</Link>
+        <Link to="/legal/privacy" target="_blank" rel="noopener noreferrer">
+          Chính sách quyền riêng tư<span className="sr-only"> (mở trong tab mới)</span>
+        </Link>
+        <Link to="/legal/terms" target="_blank" rel="noopener noreferrer">
+          Điều khoản sử dụng<span className="sr-only"> (mở trong tab mới)</span>
+        </Link>
       </footer>
     </div>
   );
@@ -150,7 +157,10 @@ export function OAuthCallbackPage() {
         ) : (
           <p role="status">Đang hoàn tất…</p>
         )}
-        <Link className="button button-secondary" to="/login">
+        <Link
+          className="button button-secondary"
+          to={authenticationPath('/login', params.get('returnTo'))}
+        >
           Quay lại đăng nhập
         </Link>
       </section>

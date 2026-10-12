@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   authenticationDestination,
+  authenticationPath,
   loginSchema,
   passwordSchema,
   registerSchema,
@@ -45,6 +46,19 @@ describe('authentication frontend validation', () => {
     for (const target of ['https://evil.test', '//evil.test', '/\\evil.test', '/\n/evil.test'])
       expect(safeReturnTo(target)).toBe('/dashboard');
     expect(safeReturnTo('/events/new')).toBe('/events/new');
+  });
+  it('retains a local destination when switching authentication methods', () => {
+    expect(authenticationPath('/login/google', '/events?status=upcoming')).toBe(
+      '/login/google?returnTo=%2Fevents%3Fstatus%3Dupcoming',
+    );
+    expect(authenticationPath('/login', '/families/nguyen-dinh/join')).toBe(
+      '/login?returnTo=%2Ffamilies%2Fnguyen-dinh%2Fjoin',
+    );
+    expect(authenticationPath('/register', null)).toBe('/register');
+  });
+  it('does not propagate an unsafe return destination through authentication links', () => {
+    for (const target of ['https://evil.test', '//evil.test', '/\\evil.test', '/\n/evil.test'])
+      expect(authenticationPath('/login/facebook', target)).toBe('/login/facebook');
   });
   it('preserves a public clan join intent but sends new accounts away from private workspace routes', () => {
     const user = {

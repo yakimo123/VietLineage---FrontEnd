@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Mail, UserRound } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { AuthPanel, PasswordField, ProviderLinks } from './components/AuthPanel';
-import { authenticationDestination, registerSchema } from './schemas';
+import { authenticationDestination, authenticationPath, registerSchema } from './schemas';
 import { authApi } from './api/auth-api';
 import { isMockMode } from '@/shared/config/env';
 import { useSession } from './session';
@@ -38,10 +38,13 @@ export function RegisterPage() {
           <CheckCircle2 size={42} />
           <h1>Kiểm tra hộp thư của bạn</h1>
           <p>Vui lòng mở liên kết xác minh được gửi đến địa chỉ email đăng ký để tiếp tục.</p>
-          <Link className="button button-primary full-width" to="/verify-email">
+          <Link
+            className="button button-primary full-width"
+            to={authenticationPath('/verify-email', params.get('returnTo'))}
+          >
             Tiếp tục xác minh email
           </Link>
-          <Link className="text-link" to="/login">
+          <Link className="text-link" to={authenticationPath('/login', params.get('returnTo'))}>
             Quay lại đăng nhập
           </Link>
         </section>
@@ -136,8 +139,15 @@ export function RegisterPage() {
                 onChange={(event) => change('terms', event.target.checked)}
               />
               <span>
-                Tôi đồng ý với <Link to="/legal/terms">Điều khoản sử dụng</Link> và{' '}
-                <Link to="/legal/privacy">Chính sách quyền riêng tư</Link>.
+                Tôi đồng ý với{' '}
+                <Link to="/legal/terms" target="_blank" rel="noopener noreferrer">
+                  Điều khoản sử dụng<span className="sr-only"> (mở trong tab mới)</span>
+                </Link>{' '}
+                và{' '}
+                <Link to="/legal/privacy" target="_blank" rel="noopener noreferrer">
+                  Chính sách quyền riêng tư<span className="sr-only"> (mở trong tab mới)</span>
+                </Link>
+                .
               </span>
             </label>
             {errors.terms && <span className="field-error">{errors.terms}</span>}
@@ -158,7 +168,8 @@ export function RegisterPage() {
           </form>
           <ProviderLinks intent="register" />
           <p className="login-register">
-            Đã có tài khoản? <Link to="/login">Đăng nhập</Link>
+            Đã có tài khoản?{' '}
+            <Link to={authenticationPath('/login', params.get('returnTo'))}>Đăng nhập</Link>
           </p>
         </>
       )}

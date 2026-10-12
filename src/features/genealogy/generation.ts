@@ -1,4 +1,5 @@
 import type { Member } from '@/features/members/types';
+import { normalizeSearch } from '@/features/members/data';
 
 export type LineageSide = 'paternal' | 'maternal';
 
@@ -58,4 +59,48 @@ export function descendantLevels(members: Member[], rootId: string): Map<string,
 
 export function formatRelativeGeneration(level: number | undefined) {
   return level === undefined ? 'Chưa xác định' : level === 0 ? 'Thế hệ gốc' : `Thế hệ +${level}`;
+}
+
+export interface GenerationFilters {
+  query: string;
+  ordinal: string;
+  relativeLevel: string;
+  anchorId: string;
+}
+
+/** Stored clan ordinals and relative blood-line levels are deliberately independent filters. */
+export function filterGenerationMembers(members: Member[], filters: GenerationFilters) {
+  const query = normalizeSearch(filters.query);
+  const levels = descendantLevels(members, filters.anchorId);
+  return members.filter(
+    (person) =>
+      (!query || normalizeSearch(`${person.fullName} VL-${person.id}`).includes(query)) &&
+      (!filters.ordinal || person.generation === Number(filters.ordinal)) &&
+      (!filters.relativeLevel || levels.get(person.id) === Number(filters.relativeLevel)),
+  );
+}
+
+/** Find a recorded parent-to-child path from the explicit search anchor, never through spouses. */
+export function traceDescendantPath(members: Member[], anchorId: string, memberId: string) {
+  const levels = descendantLevels(members, anchorId);
+  const anchor = members.find((person) => person.id === anchorId);
+  if (!anchor || !levels.has(memberId)) return [];
+  const queue: Member[][] = [[anchor]];
+  const visited = new Set([anchor.id]);
+  for (let index = 0; index < queue.length; index += 1) {
+    const path = queue[index];
+    const parent = path[path.length - 1];
+    if (parent.id === memberId) return path;
+    for (const child of members) {
+      if (
+        (child.fatherId === parent.id || child.motherId === parent.id) &&
+        levels.get(child.id) === levels.get(parent.id)! + 1 &&
+        !visited.has(child.id)
+      ) {
+        visited.add(child.id);
+        queue.push([...path, child]);
+      }
+    }
+  }
+  return [];
 }

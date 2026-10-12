@@ -5,6 +5,7 @@ import {
   OFFLINE_SESSION_KEY,
 } from './offline-accounts';
 import type { AuthUser, RegisterInput } from '../schemas';
+import { offlineSeedAccounts } from './offline-seeds';
 
 function storage() {
   const values = new Map<string, string>();
@@ -53,6 +54,7 @@ describe('offline account repository', () => {
       ['admin@example.test', 'clan-admin', 'an'],
       ['member@example.test', 'member', 'hung'],
       ['contributor@example.test', 'contributor', 'ha'],
+      ['manager@example.test', 'manager', 'linh'],
     ];
     for (const [email, role, memberId] of identities) {
       const user = await login(email);
@@ -110,10 +112,12 @@ describe('offline account repository', () => {
     await repository.register(signup);
     await repository.register({ ...signup, email: 'second@example.test' });
     const database = JSON.parse(local.getItem(OFFLINE_ACCOUNTS_KEY)!) as {
-      accounts: Array<{ credential: { salt: string; hash: string } }>;
+      accounts: Array<{ user: AuthUser; credential: { salt: string; hash: string } }>;
     };
-    expect(database.accounts[3].credential.salt).not.toBe(database.accounts[4].credential.salt);
-    expect(database.accounts[3].credential.hash).not.toBe(database.accounts[4].credential.hash);
+    const first = database.accounts.find(({ user }) => user.email === signup.email)!;
+    const second = database.accounts.find(({ user }) => user.email === 'second@example.test')!;
+    expect(first.credential.salt).not.toBe(second.credential.salt);
+    expect(first.credential.hash).not.toBe(second.credential.hash);
   });
 
   it('normalizes email and rejects duplicate accounts without overwriting the original', async () => {
@@ -121,7 +125,83 @@ describe('offline account repository', () => {
     await expect(repository.register({ ...signup, email: ' NEW@EXAMPLE.TEST ' })).rejects.toThrow(
       'đã được đăng ký',
     );
-    expect(JSON.parse(local.getItem(OFFLINE_ACCOUNTS_KEY)!).accounts).toHaveLength(4);
+    expect(JSON.parse(local.getItem(OFFLINE_ACCOUNTS_KEY)!).accounts).toHaveLength(
+      offlineSeedAccounts.length + 1,
+    );
+  });
+
+  it('adds a new fictional seed to older local databases without replacing existing accounts', async () => {
+    await repository.register(signup);
+    const database = JSON.parse(local.getItem(OFFLINE_ACCOUNTS_KEY)!);
+    database.accounts = database.accounts.filter(
+      ({ user }: { user: AuthUser }) => user.id !== 'local-manager',
+    );
+    database.accounts.find(
+      ({ user }: { user: AuthUser }) => user.id === 'local-admin',
+    ).user.fullName = 'Tên quản trị đã được cập nhật';
+    local.setItem(OFFLINE_ACCOUNTS_KEY, JSON.stringify(database));
+
+    const manager = await login('manager@example.test');
+    expect(manager).toMatchObject({ role: 'manager', memberId: 'linh' });
+    expect((await login()).fullName).toBe('Tên quản trị đã được cập nhật');
+    expect(await login(signup.email, signup.password)).toMatchObject({
+      id: expect.stringMatching(/^local-/),
+      email: signup.email,
+      role: 'member',
+    });
+    expect(JSON.parse(local.getItem(OFFLINE_ACCOUNTS_KEY)!).accounts).toHaveLength(
+      offlineSeedAccounts.length + 1,
+    );
+  });
+
+  it('does not overwrite a registered account using a newly introduced seed email', async () => {
+    await login();
+    const database = JSON.parse(local.getItem(OFFLINE_ACCOUNTS_KEY)!);
+    database.accounts = database.accounts.filter(
+      ({ user }: { user: AuthUser }) => user.id !== 'local-manager',
+    );
+    database.accounts.push({
+      user: {
+        id: 'existing-manager-email',
+        fullName: 'Tài khoản đã tồn tại',
+        email: 'manager@example.test',
+        role: 'member',
+      },
+      credential: database.accounts[0].credential,
+    });
+    local.setItem(OFFLINE_ACCOUNTS_KEY, JSON.stringify(database));
+    expect(await login('manager@example.test')).toMatchObject({
+      id: 'existing-manager-email',
+      role: 'member',
+    });
+    expect(local.getItem(OFFLINE_ACCOUNTS_KEY)).not.toContain('local-manager');
+  });
+
+  it('preserves a valid older database and reports storage failure honestly during seed updates', async () => {
+    await login();
+    const database = JSON.parse(local.getItem(OFFLINE_ACCOUNTS_KEY)!);
+    database.accounts = database.accounts.filter(
+      ({ user }: { user: AuthUser }) => user.id !== 'local-manager',
+    );
+    const previous = JSON.stringify(database);
+    local.setItem(OFFLINE_ACCOUNTS_KEY, previous);
+    const blocked = createOfflineAccountRepository(() => ({
+      local: {
+        ...local,
+        setItem: () => {
+          throw new Error('QuotaExceededError');
+        },
+      },
+      session,
+    }));
+    await expect(
+      blocked.login({
+        identifier: 'manager@example.test',
+        password: 'VietLineage2026!',
+        remember: false,
+      }),
+    ).rejects.toThrow('Không thể lưu tài khoản');
+    expect(local.getItem(OFFLINE_ACCOUNTS_KEY)).toBe(previous);
   });
 
   it('keeps an unchecked remember session in tab storage and expires it after 12 hours', async () => {

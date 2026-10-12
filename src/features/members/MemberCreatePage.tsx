@@ -1,18 +1,29 @@
 import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft, BookOpen, GitFork, ImagePlus, Info, Save, UserRound } from 'lucide-react';
+import {
+  ArrowLeft,
+  BookOpen,
+  GitFork,
+  ImagePlus,
+  Info,
+  LockKeyhole,
+  Save,
+  UserRound,
+} from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { EmptyState, PageHeading } from '@/shared/ui';
 import { useCreateMember, useMembers } from './repository';
 import { createMemberSchema, type MemberFormValues } from './schema';
 import { useSession } from '@/features/auth/session';
 import { canCreateMember } from './access';
+import { useMemberPortrait } from './use-member-portrait';
+import { localCalendarDate } from '@/shared/lib/calendar-date';
 
 export function MemberCreatePage() {
   const { session } = useSession();
-  const [portrait, setPortrait] = useState('');
-  const [portraitError, setPortraitError] = useState('');
+  const { portrait, portraitError, portraitPending, selectPortrait } = useMemberPortrait();
+  const [visibility, setVisibility] = useState<'family' | 'private'>('family');
   const navigate = useNavigate();
   const { data: members = [], isPending, isError, refetch } = useMembers();
   const create = useCreateMember();
@@ -36,8 +47,9 @@ export function MemberCreatePage() {
       motherId: '',
     },
   });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localCalendarDate();
   const submit = async (values: MemberFormValues) => {
+    if (portraitPending) return;
     try {
       const member = await create.mutateAsync({
         fullName: values.fullName,
@@ -51,6 +63,7 @@ export function MemberCreatePage() {
         ...(values.fatherId ? { fatherId: values.fatherId } : {}),
         ...(values.motherId ? { motherId: values.motherId } : {}),
         ...(portrait ? { portraitDataUrl: portrait } : {}),
+        familyVisibility: visibility,
       });
       void navigate(`/members/${member.id}?created=1`);
     } catch {
@@ -129,25 +142,16 @@ export function MemberCreatePage() {
                   <input
                     id="member-portrait"
                     type="file"
+                    aria-label="Chọn ảnh đại diện thành viên"
                     accept="image/png,image/jpeg,image/webp"
+                    disabled={create.isPending}
+                    aria-describedby={portraitError ? 'member-portrait-error' : undefined}
+                    aria-invalid={Boolean(portraitError)}
                     onChange={(event) => {
                       const file = event.target.files?.[0];
+                      event.target.value = '';
                       if (!file) return;
-                      if (
-                        !['image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
-                        file.size > 1024 * 1024
-                      ) {
-                        setPortraitError(
-                          'Chọn ảnh PNG, JPEG hoặc WebP không quá 1 MB để lưu cục bộ.',
-                        );
-                        return;
-                      }
-                      setPortraitError('');
-                      const reader = new FileReader();
-                      reader.onerror = () =>
-                        setPortraitError('Không đọc được ảnh, vui lòng chọn lại.');
-                      reader.onload = () => setPortrait(String(reader.result));
-                      reader.readAsDataURL(file);
+                      void selectPortrait(file);
                     }}
                   />
                 </label>
@@ -157,10 +161,11 @@ export function MemberCreatePage() {
                   Ảnh lưu cùng hồ sơ trên trình duyệt, chưa tải lên BE.
                 </p>
                 {portraitError && (
-                  <span className="field-error" role="alert">
+                  <span className="field-error" id="member-portrait-error" role="alert">
                     {portraitError}
                   </span>
                 )}
+                {portraitPending && <small role="status">Đang kiểm tra ảnh đại diện…</small>}
               </div>
               <div className="form-grid">
                 <label className="field" htmlFor="fullName">
@@ -329,6 +334,27 @@ export function MemberCreatePage() {
               {error('biography')}
             </label>
           </section>
+          <section>
+            <h2>
+              <LockKeyhole size={21} />
+              Cài đặt riêng tư
+            </h2>
+            <label className="member-edit-privacy">
+              <span>
+                <strong>Hiển thị với thành viên dòng họ</strong>
+                <small>
+                  Không đồng nghĩa với công khai trên Internet. Bản FE chỉ lưu lựa chọn để tích hợp
+                  BE.
+                </small>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                checked={visibility === 'family'}
+                onChange={(event) => setVisibility(event.target.checked ? 'family' : 'private')}
+              />
+            </label>
+          </section>
           {create.isError && (
             <div className="field-error" role="alert">
               {create.error.message}
@@ -338,7 +364,11 @@ export function MemberCreatePage() {
             <Link className="button button-secondary" to="/members">
               Hủy
             </Link>
-            <button className="button button-primary" type="submit" disabled={create.isPending}>
+            <button
+              className="button button-primary"
+              type="submit"
+              disabled={create.isPending || portraitPending}
+            >
               <Save size={17} />
               {create.isPending ? 'Đang lưu…' : 'Lưu thành viên'}
             </button>

@@ -158,6 +158,56 @@ describe('member repository development adapter', () => {
     expect(await memberRepository.list()).toHaveLength(membersFixture.length);
   });
 
+  it('never lets a member directly update a newly added linked profile', async () => {
+    const member = await memberRepository.create(input);
+    activeAccount.role = 'member';
+    activeAccount.memberId = member.id;
+    await expect(
+      memberRepository.update(member.id, { ...input, occupation: 'Không ghi đè trực tiếp' }),
+    ).rejects.toThrow('cần gửi đề xuất');
+    expect(
+      (await memberRepository.list()).find((record) => record.id === member.id)?.occupation,
+    ).toBe('');
+    await expect(
+      memberRepository.submitProposal(
+        member.id,
+        { ...input, occupation: 'Nghề nghiệp cần đối chiếu' },
+        'Đối chiếu nghề nghiệp trên hồ sơ liên kết.',
+      ),
+    ).resolves.toMatchObject({ status: 'pending' });
+    expect(
+      (await memberRepository.list()).find((record) => record.id === member.id)?.occupation,
+    ).toBe('');
+  });
+
+  it('does not approve an old proposal over newer direct edits to a local record', async () => {
+    const member = await memberRepository.create(input);
+    const proposal = await memberRepository.submitProposal(
+      member.id,
+      { ...input, biography: 'Câu chuyện đang chờ đối chiếu.' },
+      'Bổ sung câu chuyện theo tài liệu gia đình.',
+    );
+    await memberRepository.update(member.id, { ...input, occupation: 'Nghề nghiệp mới đã lưu' });
+    activeAccount.id = 'account-b';
+    await expect(
+      memberRepository.reviewProposal({ id: proposal.id, decision: 'approved', note: '' }),
+    ).rejects.toThrow('Hồ sơ đã thay đổi');
+    expect((await memberRepository.list()).find((record) => record.id === member.id)).toMatchObject(
+      {
+        occupation: 'Nghề nghiệp mới đã lưu',
+        biography: '',
+      },
+    );
+    expect((await memberRepository.listProposals())[0].status).toBe('pending');
+    await expect(
+      memberRepository.reviewProposal({
+        id: proposal.id,
+        decision: 'rejected',
+        note: 'Cần lập đề xuất từ hồ sơ mới nhất.',
+      }),
+    ).resolves.toMatchObject({ status: 'rejected' });
+  });
+
   it('keeps personal drafts separate across accounts without reading old shared drafts', async () => {
     await memberRepository.saveDraft('an', { biography: 'Only account A' });
     expect(memberRepository.readDraft('an')).toEqual({ biography: 'Only account A' });

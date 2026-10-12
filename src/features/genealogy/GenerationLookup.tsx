@@ -6,8 +6,11 @@ import type { Member } from '@/features/members/types';
 import { Avatar, Badge } from '@/shared/ui';
 import {
   descendantLevels,
+  filterGenerationMembers,
   formatRelativeGeneration,
+  traceDescendantPath,
   traceLineage,
+  type GenerationFilters,
   type LineageSide,
 } from './generation';
 import { findRelationship } from './relationship';
@@ -21,14 +24,43 @@ export function GenerationLookup({
   selectedId: string;
   onSelect: (id: string) => void;
 }) {
-  const [side, setSide] = useState<LineageSide>('paternal');
+  const [defaultAnchorId] = useState(
+    () =>
+      traceLineage(members, selectedId || members[0]?.id || '', 'paternal').people[0]?.id ??
+      members[0]?.id ??
+      '',
+  );
+  const [draft, setDraft] = useState<GenerationFilters>(() => ({
+    query: members.find((person) => person.id === selectedId)?.fullName ?? '',
+    ordinal: '',
+    relativeLevel: '',
+    anchorId: defaultAnchorId,
+  }));
+  const [applied, setApplied] = useState<GenerationFilters | null>(null);
+  const [side, setSide] = useState<LineageSide | 'search'>('paternal');
   const [status, setStatus] = useState('all');
   const member = members.find((person) => person.id === selectedId);
-  const lineage = traceLineage(members, selectedId, side);
-  const anchor = lineage.people[0];
+  const lineage =
+    side === 'search' && applied
+      ? { people: traceDescendantPath(members, applied.anchorId, selectedId), cyclic: false }
+      : traceLineage(members, selectedId, side === 'maternal' ? 'maternal' : 'paternal');
+  const anchor =
+    side === 'search' && applied
+      ? members.find((person) => person.id === applied.anchorId)
+      : lineage.people[0];
   const levels =
     anchor && !lineage.cyclic ? descendantLevels(members, anchor.id) : new Map<string, number>();
   const level = levels.get(selectedId);
+  const ordinalOptions = [...new Set(members.map((person) => person.generation))].sort(
+    (a, b) => a - b,
+  );
+  const relativeOptions = [...new Set(descendantLevels(members, draft.anchorId).values())].sort(
+    (a, b) => a - b,
+  );
+  const results = applied ? filterGenerationMembers(members, applied) : [];
+  const resultLevels = applied
+    ? descendantLevels(members, applied.anchorId)
+    : new Map<string, number>();
   const cohort = members.filter(
     (person) =>
       person.id !== selectedId &&
@@ -39,59 +71,178 @@ export function GenerationLookup({
 
   return (
     <>
-      <section className="relationship-form card generation-lookup-form">
+      <form
+        className="relationship-form card generation-lookup-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const filters = { ...draft, query: draft.query.trim() };
+          const matches = filterGenerationMembers(members, filters);
+          setApplied(filters);
+          setSide('search');
+          setStatus('all');
+          onSelect(
+            matches.some((person) => person.id === selectedId)
+              ? selectedId
+              : (matches[0]?.id ?? ''),
+          );
+        }}
+      >
         <h2>Tra cứu thành viên trong gia phả</h2>
         <div className="generation-search">
           <label className="field">
             Tên hoặc mã thành viên
+            <input
+              className="input"
+              type="search"
+              placeholder="Nhập tên hoặc mã VL-…"
+              value={draft.query}
+              onChange={(event) => setDraft({ ...draft, query: event.target.value })}
+            />
+          </label>
+          <label className="field">
+            Đời thứ
             <select
               className="select"
-              aria-label="Tên hoặc mã thành viên"
-              value={member?.id ?? ''}
-              onChange={(event) => onSelect(event.target.value)}
+              value={draft.ordinal}
+              onChange={(event) => setDraft({ ...draft, ordinal: event.target.value })}
             >
-              <option value="">Chọn thành viên</option>
-              {members.map((person) => (
-                <option value={person.id} key={person.id}>
-                  {person.fullName} · VL-{person.id.toUpperCase()}
+              <option value="">Tất cả các Đời</option>
+              {ordinalOptions.map((ordinal) => (
+                <option value={ordinal} key={ordinal}>
+                  Đời thứ {ordinal}
                 </option>
               ))}
             </select>
           </label>
           <label className="field">
-            Đời thứ
-            <input
-              className="input"
-              readOnly
-              value={member ? `Đời thứ ${member.generation}` : 'Chưa chọn'}
-            />
+            Thế hệ
+            <select
+              className="select"
+              value={draft.relativeLevel}
+              onChange={(event) => setDraft({ ...draft, relativeLevel: event.target.value })}
+            >
+              <option value="">Tất cả thế hệ</option>
+              {relativeOptions.map((relative) => (
+                <option value={relative} key={relative}>
+                  {formatRelativeGeneration(relative)}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="field">
-            Thế hệ
-            <input className="input" readOnly value={formatRelativeGeneration(level)} />
+            Mốc tính thế hệ
+            <select
+              className="select"
+              value={draft.anchorId}
+              onChange={(event) =>
+                setDraft({ ...draft, anchorId: event.target.value, relativeLevel: '' })
+              }
+            >
+              {members.map((person) => (
+                <option value={person.id} key={person.id}>
+                  {person.fullName}
+                </option>
+              ))}
+            </select>
           </label>
         </div>
+        <p className="generation-search-help">
+          Đời thứ theo hồ sơ đã lưu. Thế hệ tính theo liên kết cha/mẹ từ mốc đã chọn; không suy ra
+          từ tuổi hay quan hệ hôn phối.
+        </p>
         <div className="relationship-form-actions">
           <button
             className="button button-ghost"
             type="button"
             onClick={() => {
               onSelect('');
+              setDraft({ query: '', ordinal: '', relativeLevel: '', anchorId: defaultAnchorId });
+              setApplied(null);
               setStatus('all');
               setSide('paternal');
             }}
           >
             Đặt lại bộ lọc
           </button>
-          <Link
-            className="button button-primary"
-            to={member ? `/tree?focus=${member.id}` : '/tree'}
-          >
+          <button className="button button-primary" type="submit">
             <Search size={17} />
-            Xem trên cây gia phả
-          </Link>
+            Tra cứu
+          </button>
         </div>
-      </section>
+      </form>
+      {applied && (
+        <section
+          className="card generation-cohort generation-search-results"
+          aria-labelledby="generation-results-title"
+        >
+          <div className="generation-cohort-heading">
+            <div>
+              <h2 id="generation-results-title">Kết quả tra cứu</h2>
+              <p role="status">
+                Tìm thấy {results.length} thành viên · Mốc:{' '}
+                {members.find((person) => person.id === applied.anchorId)?.fullName ??
+                  'Chưa xác định'}
+              </p>
+            </div>
+          </div>
+          {results.length > 0 ? (
+            <div className="table-wrap">
+              <table aria-label="Kết quả tra cứu thành viên">
+                <thead>
+                  <tr>
+                    <th>Thành viên</th>
+                    <th>Mã định danh</th>
+                    <th>Đời thứ</th>
+                    <th>Thế hệ theo mốc</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {results.map((person) => (
+                    <tr key={person.id} aria-selected={person.id === selectedId}>
+                      <td>
+                        <Link to={`/members/${person.id}`}>{person.fullName}</Link>
+                      </td>
+                      <td>
+                        <code>VL-{person.id.toUpperCase()}</code>
+                      </td>
+                      <td>Đời thứ {person.generation}</td>
+                      <td>{formatRelativeGeneration(resultLevels.get(person.id))}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="button button-secondary"
+                          aria-label={`Xem kết quả của ${person.fullName}`}
+                          onClick={() => {
+                            onSelect(person.id);
+                            setSide('search');
+                            setStatus('all');
+                          }}
+                          aria-pressed={person.id === selectedId}
+                        >
+                          {person.id === selectedId ? 'Đang xem' : 'Xem kết quả'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="generation-cohort-empty">
+              Không có thành viên phù hợp. Hãy thử tên hoặc mã khác, thay đổi Đời/Thế hệ hoặc đặt
+              lại bộ lọc.
+            </p>
+          )}
+        </section>
+      )}
+      {!member && !applied && (
+        <div className="relationship-prompt card">
+          <Search size={29} aria-hidden="true" />
+          <h2>Tìm thành viên trong gia phả</h2>
+          <p>Nhập tên, mã hoặc chọn Đời/Thế hệ rồi nhấn “Tra cứu” để xem kết quả.</p>
+        </div>
+      )}
       {member && (
         <>
           <section className="generation-profile card">
@@ -125,6 +276,21 @@ export function GenerationLookup({
             </div>
           </section>
           <div className="generation-side-tabs" aria-label="Tuyến huyết thống đang xem">
+            {applied && (
+              <button
+                type="button"
+                aria-pressed={side === 'search'}
+                onClick={() => setSide('search')}
+              >
+                <Search size={17} />
+                <span>
+                  Theo mốc tra cứu
+                  <small>
+                    {members.find((person) => person.id === applied.anchorId)?.fullName}
+                  </small>
+                </span>
+              </button>
+            )}
             <button
               type="button"
               aria-pressed={side === 'paternal'}
@@ -163,7 +329,9 @@ export function GenerationLookup({
               <p>
                 {lineage.cyclic
                   ? 'Tuyến cha mẹ có vòng lặp; chưa thể xác định thế hệ.'
-                  : `Đời thứ ${anchor?.generation} · Người đầu tiên có hồ sơ trên tuyến này.`}
+                  : anchor
+                    ? `Đời thứ ${anchor.generation} · ${side === 'search' ? 'Mốc đã chọn khi tra cứu.' : 'Người đầu tiên có hồ sơ trên tuyến này.'}`
+                    : 'Chưa ghi nhận mốc phù hợp.'}
               </p>
             </section>
           </div>
@@ -171,9 +339,17 @@ export function GenerationLookup({
             <section className="relationship-result card">
               <h2 className="relationship-section-title">
                 <GitFork size={20} />
-                Tuyến huyết thống {side === 'paternal' ? 'bên nội' : 'bên ngoại'}
+                {side === 'search'
+                  ? 'Tuyến huyết thống theo mốc tra cứu'
+                  : `Tuyến huyết thống ${side === 'paternal' ? 'bên nội' : 'bên ngoại'}`}
               </h2>
               <div className="relationship-path-scroll">
+                {lineage.people.length === 0 && (
+                  <p className="generation-search-help">
+                    Chưa có tuyến huyết thống xác định từ mốc {anchor?.fullName} đến thành viên này
+                    trong hồ sơ hiện tại.
+                  </p>
+                )}
                 <ol className="relationship-path">
                   {lineage.people.map((person, index) => (
                     <li key={person.id}>
@@ -231,9 +407,13 @@ export function GenerationLookup({
           <section className="card generation-cohort">
             <div className="generation-cohort-heading">
               <div>
-                <h2>Thành viên cùng {formatRelativeGeneration(level)}</h2>
+                <h2>
+                  Thành viên cùng {level === undefined ? 'thế hệ' : formatRelativeGeneration(level)}
+                </h2>
                 <p>
-                  Cùng cấp huyết thống so với {anchor?.fullName}; không gộp người chỉ trùng số Đời.
+                  {level === undefined
+                    ? 'Chưa xác định được thế hệ theo mốc này nên chưa thể lập danh sách cùng thế hệ.'
+                    : `Cùng cấp huyết thống so với ${anchor?.fullName}; không gộp người chỉ trùng số Đời.`}
                 </p>
               </div>
               <label className="field">

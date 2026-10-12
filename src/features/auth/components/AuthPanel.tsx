@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Brand } from '@/shared/ui';
 import '../auth.css';
-import { safeReturnTo } from '../schemas';
+import { authenticationPath } from '../schemas';
 
 export function AuthPanel({
   children,
@@ -15,9 +15,13 @@ export function AuthPanel({
   photoTitle?: string;
   photoText?: string;
 }) {
+  const [params] = useSearchParams();
   return (
     <main className="login-page auth-page">
-      <Link className="login-back text-link" to="/login">
+      <Link
+        className="login-back text-link"
+        to={authenticationPath('/login', params.get('returnTo'))}
+      >
         <ArrowLeft size={17} />
         Quay lại đăng nhập
       </Link>
@@ -117,18 +121,23 @@ export function GoogleMark() {
 export function ProviderLinks({ intent }: { intent: 'login' | 'register' }) {
   const [params] = useSearchParams();
   const returnTo = params.get('returnTo');
-  const suffix = returnTo ? `?returnTo=${encodeURIComponent(safeReturnTo(returnTo))}` : '';
   return (
     <>
       <div className="login-divider">
         <span>Hoặc {intent === 'login' ? 'đăng nhập' : 'đăng ký'} bằng</span>
       </div>
       <div className="login-providers">
-        <Link className="button button-secondary" to={`/${intent}/google${suffix}`}>
+        <Link
+          className="button button-secondary"
+          to={authenticationPath(`/${intent}/google`, returnTo)}
+        >
           <GoogleMark />
           Google
         </Link>
-        <Link className="button button-secondary" to={`/${intent}/facebook${suffix}`}>
+        <Link
+          className="button button-secondary"
+          to={authenticationPath(`/${intent}/facebook`, returnTo)}
+        >
           <span className="facebook-mark" aria-hidden="true">
             f
           </span>

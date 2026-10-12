@@ -100,18 +100,41 @@ export function createOfflineAccountRepository(
       writeDatabase(database);
       return database;
     }
+    let database: AccountDatabase;
     try {
-      const database = databaseSchema.parse(JSON.parse(raw));
+      database = databaseSchema.parse(JSON.parse(raw));
       const ids = new Set(database.accounts.map(({ user }) => user.id));
       const emails = new Set(database.accounts.map(({ user }) => user.email.toLowerCase()));
       if (ids.size !== database.accounts.length || emails.size !== database.accounts.length)
         throw new Error();
-      return database;
     } catch {
       throw new Error(
         'Dữ liệu tài khoản trên thiết bị không hợp lệ. Hãy khôi phục bản lưu hoặc dùng trình duyệt khác; dữ liệu chưa bị ghi đè.',
       );
     }
+    // Add newly shipped fictional test accounts without replacing locally registered users,
+    // edited seed profiles or credentials. Email/ID collisions always preserve existing data.
+    const ids = new Set(database.accounts.map(({ user }) => user.id));
+    const emails = new Set(database.accounts.map(({ user }) => user.email.toLowerCase()));
+    const missingSeeds = offlineSeedAccounts.filter(
+      ({ user }) => !ids.has(user.id) && !emails.has(user.email.toLowerCase()),
+    );
+    const availableSlots = Math.max(0, 500 - database.accounts.length);
+    if (missingSeeds.length && availableSlots) {
+      database.accounts.push(
+        ...missingSeeds.slice(0, availableSlots).map(({ user, salt, hash }) => ({
+          user: { ...user },
+          credential: {
+            algorithm: 'PBKDF2-SHA256' as const,
+            iterations: 600_000 as const,
+            salt,
+            hash,
+          },
+        })),
+      );
+      writeDatabase(database);
+    }
+    return database;
   }
 
   function writeDatabase(database: AccountDatabase) {

@@ -6,7 +6,7 @@ import { Brand } from '@/shared/ui';
 import { useSession } from './session';
 import { PasswordField, ProviderLinks } from './components/AuthPanel';
 import { authApi } from './api/auth-api';
-import { authenticationDestination, loginSchema } from './schemas';
+import { authenticationDestination, authenticationPath, loginSchema } from './schemas';
 import './auth.css';
 
 export function LoginPage() {
@@ -105,7 +105,10 @@ export function LoginPage() {
                 />
                 Ghi nhớ đăng nhập
               </label>
-              <Link className="login-link" to="/forgot-password">
+              <Link
+                className="login-link"
+                to={authenticationPath('/forgot-password', params.get('returnTo'))}
+              >
                 Quên mật khẩu?
               </Link>
             </div>
@@ -121,15 +124,7 @@ export function LoginPage() {
           <ProviderLinks intent="login" />
           <p className="login-register">
             Chưa có tài khoản?{' '}
-            <Link
-              to={
-                params.get('returnTo')
-                  ? `/register?returnTo=${encodeURIComponent(params.get('returnTo')!)}`
-                  : '/register'
-              }
-            >
-              Tạo tài khoản
-            </Link>
+            <Link to={authenticationPath('/register', params.get('returnTo'))}>Tạo tài khoản</Link>
           </p>
         </section>
       </div>

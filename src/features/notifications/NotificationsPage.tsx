@@ -27,7 +27,7 @@ import './notifications.css';
 
 function Preferences({ initial }: { initial: NotificationPreferences }) {
   const [values, setValues] = useState(initial);
-  const [dirty, setDirty] = useState(false);
+  const dirty = JSON.stringify(values) !== JSON.stringify(initial);
   const save = useSaveNotificationPreferences();
   return (
     <section className="card notification-side-card">
@@ -50,9 +50,9 @@ function Preferences({ initial }: { initial: NotificationPreferences }) {
             type="checkbox"
             role="switch"
             checked={values[key]}
+            disabled={save.isPending}
             onChange={(event) => {
               setValues((current) => ({ ...current, [key]: event.target.checked }));
-              setDirty(true);
               save.reset();
             }}
           />
@@ -65,7 +65,6 @@ function Preferences({ initial }: { initial: NotificationPreferences }) {
         onClick={async () => {
           try {
             await save.mutateAsync(values);
-            setDirty(false);
           } catch {
             /* Display mutation error below. */
           }

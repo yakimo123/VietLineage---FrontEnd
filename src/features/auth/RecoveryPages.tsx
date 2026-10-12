@@ -5,7 +5,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { AuthPanel, PasswordField } from './components/AuthPanel';
 import { authApi } from './api/auth-api';
-import { resetSchema } from './schemas';
+import { authenticationDestination, authenticationPath, resetSchema } from './schemas';
+import { useSession } from './session';
 import { isMockMode } from '@/shared/config/env';
 
 export function ForgotPasswordPage() {
@@ -111,7 +112,11 @@ export function ResetPasswordPage() {
       {!token ? (
         <div className="notice" role="alert">
           <p>
-            Thiếu liên kết khôi phục. <Link to="/forgot-password">Yêu cầu liên kết mới</Link>.
+            Thiếu liên kết khôi phục.{' '}
+            <Link to={authenticationPath('/forgot-password', params.get('returnTo'))}>
+              Yêu cầu liên kết mới
+            </Link>
+            .
           </p>
         </div>
       ) : mutation.isSuccess ? (
@@ -119,7 +124,10 @@ export function ResetPasswordPage() {
           <CheckCircle2 size={40} />
           <h2>Đã cập nhật mật khẩu</h2>
           <p>Bạn có thể đăng nhập lại bằng mật khẩu mới.</p>
-          <Link className="button button-primary" to="/login">
+          <Link
+            className="button button-primary"
+            to={authenticationPath('/login', params.get('returnTo'))}
+          >
             Quay lại đăng nhập
           </Link>
         </div>
@@ -184,6 +192,9 @@ export function ResetPasswordPage() {
 }
 
 export function VerifyEmailPage() {
+  const [params] = useSearchParams();
+  const { session } = useSession();
+  const returnTo = params.get('returnTo');
   return (
     <AuthPanel>
       <div className="auth-success">
@@ -195,11 +206,14 @@ export function VerifyEmailPage() {
             : 'Mở liên kết xác minh được gửi đến hộp thư của bạn. Việc xác minh tài khoản do backend xử lý.'}
         </p>
         {isMockMode && (
-          <Link className="button button-primary full-width" to="/join">
+          <Link
+            className="button button-primary full-width"
+            to={session ? authenticationDestination(session.user, returnTo) : '/join'}
+          >
             Tiếp tục tham gia dòng họ
           </Link>
         )}
-        <Link className="text-link" to="/login">
+        <Link className="text-link" to={authenticationPath('/login', returnTo)}>
           Quay lại đăng nhập
         </Link>
       </div>
