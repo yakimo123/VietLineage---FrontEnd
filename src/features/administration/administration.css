@@ -48,7 +48,10 @@
   margin-top: 3px;
 }
 .admin-loading {
-  padding: 40px 0;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
   color: var(--muted);
 }
 .admin-feedback {
@@ -60,6 +63,21 @@
   margin-bottom: 20px;
   font-size: 13px;
   overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.admin-inline-recovery,
+.admin-candidate-error {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.admin-inline-recovery .admin-feedback,
+.admin-candidate-error .admin-feedback {
+  margin: 0;
+}
+.admin-inline-recovery > .button,
+.admin-candidate-error > .button {
+  justify-self: start;
 }
 .admin-feedback-error {
   color: #93352a;
@@ -182,7 +200,7 @@
   padding: 16px;
 }
 .admin-committee-grid > article:first-child {
-  border-top: 3px solid var(--gold);
+  border-top: 3px solid var(--gold-accent);
 }
 .admin-committee-grid > article > div {
   display: flex;
@@ -487,7 +505,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  font-size: 10px;
+  font-size: var(--text-meta);
   margin: 20px 0;
   color: var(--muted);
 }
@@ -515,12 +533,12 @@
   justify-content: space-between;
   gap: 15px;
   padding: 10px 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 .admin-permission-row small {
   display: block;
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   margin-top: 4px;
 }
 .admin-permission-row input,
@@ -535,7 +553,7 @@
   align-items: center;
   gap: 5px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   white-space: nowrap;
 }
 .admin-footer-actions {
@@ -793,10 +811,11 @@
 }
 .admin-activity-table {
   overflow: hidden;
+  box-shadow: var(--shadow-panel);
 }
 .admin-activity-table .data-table {
   min-width: 800px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .admin-activity-table td {
   vertical-align: top;
@@ -807,11 +826,11 @@
 .admin-activity-table td > small {
   display: block;
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--text-meta);
   margin: 6px 0;
 }
 .admin-activity-table td .badge {
-  font-size: 10px;
+  font-size: 11px;
 }
 .admin-activity-table time {
   white-space: nowrap;
@@ -821,11 +840,11 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  min-height: 36px;
+  min-height: 40px;
   padding: 6px 0;
   border: 0;
   background: transparent;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--green);
   white-space: nowrap;
 }
@@ -862,7 +881,7 @@
   background: var(--surface);
   color: var(--ink);
   overflow-y: auto;
-  box-shadow: 0 24px 80px #152e244a;
+  box-shadow: var(--shadow-dialog);
 }
 .admin-dialog-wide {
   width: min(840px, calc(100vw - 32px));
@@ -879,16 +898,15 @@
   border-bottom: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .admin-dialog-drawer[open] {
-    animation: admin-drawer-enter 180ms ease-out;
+  .admin-dialog[open],
+  .admin-feedback {
+    animation: admin-fade-in 180ms ease-out;
   }
-  @keyframes admin-drawer-enter {
+  @keyframes admin-fade-in {
     from {
-      transform: translateX(24px);
       opacity: 0;
     }
     to {
-      transform: translateX(0);
       opacity: 1;
     }
   }
@@ -902,6 +920,8 @@
   gap: 12px;
   justify-content: space-between;
   margin-bottom: 22px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
 }
 .admin-dialog-heading h2 {
   color: var(--green);
@@ -910,7 +930,7 @@
   line-height: 1.5;
 }
 .admin-dialog p {
-  font-size: 13px;
+  font-size: 14px;
 }
 .admin-dialog .full-width + .full-width {
   margin-top: 10px;
@@ -2005,4 +2025,28 @@
   .public-editor-library {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+.admin-dependency-state {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 6px;
+  min-height: 74px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.admin-dependency-state--error {
+  color: var(--danger);
+}
+.admin-dependency-state .button {
+  min-height: 36px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.admin-dependency-refresh {
+  display: block;
+  margin-top: 8px;
+  color: var(--gold-text);
 }

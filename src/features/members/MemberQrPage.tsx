@@ -12,7 +12,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
-import { Avatar, Badge, EmptyState, PageHeading } from '@/shared/ui';
+import { Avatar, Badge, EmptyState, PageHeading, PageLoading } from '@/shared/ui';
 import { useMembers } from './repository';
 import {
   getQrState,
@@ -23,6 +23,9 @@ import {
 import { copyPublicLink, useQrImage } from '@/features/public/QrImage';
 import { useSession } from '@/features/auth/session';
 import { canManageMemberQr } from './access';
+import { isDialogBackdropClick } from '@/shared/lib/dialog-backdrop';
+import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 
 export function MemberQrPage() {
   const { session } = useSession();
@@ -38,6 +41,14 @@ export function MemberQrPage() {
   const manage = useManageQr();
   const [feedback, setFeedback] = useState('');
   const [confirm, setConfirm] = useState<'disable' | 'regenerate' | null>(null);
+  const submittingRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  const pending = submitting || manage.isPending;
+  const { markClean } = useUnsavedChanges({
+    dirty: false,
+    pending,
+    description: 'Thao tác mã QR đang chờ hoàn tất; không phải đã được hủy.',
+  });
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (confirm) dialogRef.current?.showModal();
@@ -48,7 +59,7 @@ export function MemberQrPage() {
   const qr = useQrImage(url);
   const member = members.find((person) => person.id === memberId);
   const canManage = canManageMemberQr(session?.user, memberId);
-  if (isPending || profilePending) return <p role="status">Đang mở thẻ QR…</p>;
+  if (isPending || profilePending) return <PageLoading embedded />;
   if (isError || profileError)
     return (
       <EmptyState
@@ -84,21 +95,39 @@ export function MemberQrPage() {
         setFeedback(error instanceof Error ? error.message : 'Không sao chép được liên kết.'),
       );
   };
-  const update = (action: 'disable' | 'enable' | 'regenerate') => {
-    if (!canManage) return;
-    void manage
-      .mutateAsync({ publicId, action })
-      .then(() => {
-        setFeedback(
-          action === 'disable'
-            ? 'Đã vô hiệu hóa QR trong dữ liệu cục bộ của trình duyệt này.'
-            : action === 'regenerate'
-              ? 'Đã tạo phiên bản QR mới. Liên kết phiên bản cũ không mở được trên trình duyệt này.'
-              : 'Đã bật lại QR cục bộ.',
-        );
-        setConfirm(null);
-      })
-      .catch(() => {});
+  const closeConfirmation = () => {
+    if (submittingRef.current || pending) return;
+    setConfirm(null);
+    manage.reset();
+  };
+  const openConfirmation = (action: 'disable' | 'regenerate') => {
+    if (submittingRef.current || pending || !canManage) return;
+    manage.reset();
+    setFeedback('');
+    setConfirm(action);
+  };
+  const update = async (action: 'disable' | 'enable' | 'regenerate') => {
+    if (!canManage || submittingRef.current || pending) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setFeedback('');
+    try {
+      await manage.mutateAsync({ publicId, action });
+      setFeedback(
+        action === 'disable'
+          ? 'Đã vô hiệu hóa QR trong dữ liệu cục bộ của trình duyệt này.'
+          : action === 'regenerate'
+            ? 'Đã tạo phiên bản QR mới. Liên kết phiên bản cũ không mở được trên trình duyệt này.'
+            : 'Đã bật lại QR cục bộ.',
+      );
+      markClean();
+      setConfirm(null);
+    } catch {
+      // The error remains visible. Closing a failed attempt is safe; retry is explicit.
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
   };
   return (
     <div className="member-qr-page">
@@ -270,8 +299,8 @@ export function MemberQrPage() {
               <div className="member-qr-management">
                 <button
                   className="button button-secondary"
-                  onClick={() => setConfirm('regenerate')}
-                  disabled={manage.isPending || !canManage}
+                  onClick={() => openConfirmation('regenerate')}
+                  disabled={pending || !canManage}
                 >
                   <RefreshCw size={16} />
                   Tạo lại mã QR
@@ -279,8 +308,8 @@ export function MemberQrPage() {
                 {state.active ? (
                   <button
                     className="button button-secondary"
-                    onClick={() => setConfirm('disable')}
-                    disabled={manage.isPending || !canManage}
+                    onClick={() => openConfirmation('disable')}
+                    disabled={pending || !canManage}
                   >
                     <LockKeyhole size={16} />
                     Vô hiệu hóa mã QR
@@ -288,8 +317,8 @@ export function MemberQrPage() {
                 ) : (
                   <button
                     className="button button-primary"
-                    onClick={() => update('enable')}
-                    disabled={manage.isPending || !canManage}
+                    onClick={() => void update('enable')}
+                    disabled={pending || !canManage}
                   >
                     Bật lại mã QR
                   </button>
@@ -304,7 +333,12 @@ export function MemberQrPage() {
           {feedback}
         </p>
       )}
-      {manage.error && (
+      {manage.isPaused && !confirm && (
+        <p className="members-notice" role="status">
+          Thao tác mã QR đang chờ kết nối. Giữ trang mở để hoàn tất; thay đổi chưa được lưu.
+        </p>
+      )}
+      {manage.error && !confirm && (
         <p className="field-error" role="alert">
           {manage.error.message}
         </p>
@@ -313,9 +347,14 @@ export function MemberQrPage() {
         ref={dialogRef}
         aria-labelledby="qr-confirm-title"
         className="card member-confirm-dialog"
-        onCancel={() => setConfirm(null)}
+        aria-busy={pending}
+        onKeyDown={cycleDialogFocus}
+        onCancel={(event) => {
+          event.preventDefault();
+          closeConfirmation();
+        }}
         onClick={(event) => {
-          if (event.target === event.currentTarget) setConfirm(null);
+          if (isDialogBackdropClick(event)) closeConfirmation();
         }}
       >
         <h2 id="qr-confirm-title">
@@ -326,18 +365,34 @@ export function MemberQrPage() {
             ? 'Liên kết hiện tại sẽ hiển thị trạng thái không khả dụng trong trình duyệt này.'
             : 'Phiên bản QR tăng lên; bạn cần tải lại và chia sẻ mã mới.'}
         </p>
+        {manage.isPaused && (
+          <p className="members-notice" role="status">
+            Thao tác đang chờ kết nối. Giữ hộp thoại mở để hoàn tất; thay đổi chưa được lưu và chưa
+            được hủy.
+          </p>
+        )}
+        {manage.error && (
+          <p className="field-error" role="alert">
+            {manage.error.message}
+          </p>
+        )}
         <div className="inline-actions">
-          <button className="button button-secondary" onClick={() => setConfirm(null)} autoFocus>
+          <button
+            className="button button-secondary"
+            onClick={closeConfirmation}
+            disabled={pending}
+            autoFocus
+          >
             Hủy
           </button>
           <button
             className="button button-primary"
             onClick={() => {
-              if (confirm) update(confirm);
+              if (confirm) void update(confirm);
             }}
-            disabled={manage.isPending}
+            disabled={pending}
           >
-            {manage.isPending ? 'Đang cập nhật…' : 'Xác nhận'}
+            {pending ? 'Đang cập nhật…' : 'Xác nhận'}
           </button>
         </div>
       </dialog>

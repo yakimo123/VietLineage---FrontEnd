@@ -56,7 +56,7 @@ test('desktop content and dialog use brief non-looping motion without moving tre
   });
   expect(contentStyle).toEqual({
     name: 'workspace-content-enter',
-    duration: '0.18s',
+    duration: '0.22s',
     iterations: '1',
     transform: 'none',
   });

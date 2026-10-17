@@ -16,7 +16,7 @@ test('Home là trang mở đầu, không có nút bỏ qua đăng nhập hay ch�
   await expect(page.getByRole('button', { name: /Vào không gian demo/ })).toHaveCount(0);
   await page.goto('/screens');
   await expect(
-    page.getByRole('heading', { name: 'Không tìm thấy trang', exact: true }),
+    page.getByRole('heading', { name: 'Chưa tìm thấy trang bạn cần', exact: true }),
   ).toBeVisible();
 });
 

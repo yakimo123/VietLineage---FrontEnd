@@ -14,7 +14,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Avatar, EmptyState, PageHeading } from '@/shared/ui';
+import { Avatar, EmptyState, PageHeading, PageLoading } from '@/shared/ui';
 import {
   memberRepository,
   useMembers,
@@ -34,6 +34,8 @@ import { canManageClan } from '@/features/auth/access';
 import { SpouseSelector } from './SpouseSelector';
 import { useMemberPortrait } from './use-member-portrait';
 import { localCalendarDate } from '@/shared/lib/calendar-date';
+import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
+import { memberDraftChanged, memberDraftSnapshot } from './member-draft-state';
 
 export function MemberEditPage() {
   const { session } = useSession();
@@ -51,7 +53,7 @@ export function MemberEditPage() {
         }
       />
     );
-  if (isPending) return <p role="status">Đang mở hồ sơ chỉnh sửa…</p>;
+  if (isPending) return <PageLoading embedded />;
   if (isError)
     return (
       <EmptyState
@@ -83,6 +85,10 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
   const navigate = useNavigate();
   const update = useUpdateMember();
   const proposal = useSubmitMemberProposal();
+  const submitting = useRef(false);
+  // Background query refreshes must not silently advance the revision of the
+  // still-open form. Compare against what the editor originally displayed.
+  const revisionBaseline = useRef(structuredClone(member));
   const { portrait, portraitError, portraitPending, selectPortrait, replacePortrait } =
     useMemberPortrait(member.portraitDataUrl);
   const [visibility, setVisibility] = useState(member.familyVisibility ?? 'family');
@@ -108,9 +114,30 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
     setValue,
     control,
     reset,
-    formState: { errors, isDirty },
+    formState: { errors },
   } = useForm<MemberFormValues>({ resolver: zodResolver(schema), defaultValues: initial });
+  const watched = useWatch({ control });
   const spouseId = useWatch({ control, name: 'spouseId' }) ?? '';
+  const draft = memberDraftSnapshot(watched, {
+    portraitDataUrl: portrait,
+    familyVisibility: visibility,
+    reason,
+    evidenceName: evidence,
+  });
+  const [savedDraft, setSavedDraft] = useState(() =>
+    memberDraftSnapshot(initial, {
+      portraitDataUrl: member.portraitDataUrl,
+      familyVisibility: member.familyVisibility,
+    }),
+  );
+  const dirty = memberDraftChanged(draft, savedDraft);
+  const saving = update.isPending || proposal.isPending;
+  const { markClean, confirmDiscard } = useUnsavedChanges({
+    dirty: dirty || portraitPending,
+    pending: saving,
+    description:
+      'Thông tin, ảnh đại diện hoặc lý do chỉnh sửa chưa được lưu nháp hay gửi xét duyệt.',
+  });
   const requiresReview = requiresMemberReview(session?.user, member, spouseId);
   const today = localCalendarDate();
   const error = (name: keyof MemberFormValues) =>
@@ -121,11 +148,12 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
     );
   const inputProps = (name: keyof MemberFormValues) => ({
     ...register(name),
+    disabled: saving,
     'aria-invalid': Boolean(errors[name]),
     'aria-describedby': errors[name] ? `edit-${name}-error` : undefined,
   });
   const submit = async (values: MemberFormValues) => {
-    if (portraitPending) return;
+    if (submitting.current || saving || portraitPending) return;
     setFeedback('');
     setLocalError('');
     setReasonError('');
@@ -136,6 +164,13 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
       reasonInput.current?.focus();
       return;
     }
+    submitting.current = true;
+    const submittedDraft = memberDraftSnapshot(values, {
+      portraitDataUrl: portrait,
+      familyVisibility: visibility,
+      reason,
+      evidenceName: evidence,
+    });
     const input: NewMember = {
       fullName: values.fullName.trim(),
       gender: values.gender,
@@ -153,7 +188,9 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
     };
     try {
       if (!requiresReview) {
-        await update.mutateAsync({ memberId: member.id, input });
+        await update.mutateAsync({ memberId: member.id, input, before: revisionBaseline.current });
+        setSavedDraft(submittedDraft);
+        markClean();
         void navigate(`/members/${member.id}?updated=1`);
       } else {
         await proposal.mutateAsync({
@@ -163,10 +200,15 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
             ? `${reason}\nMinh chứng đã chọn: ${evidence} (chưa tải lên máy chủ).`
             : reason,
         });
+        reset(values);
+        setSavedDraft(submittedDraft);
+        markClean();
         setFeedback('Đã gửi đề xuất vào danh sách chờ duyệt cục bộ. Hồ sơ hiện tại chưa thay đổi.');
       }
     } catch {
       /* Error is displayed from the mutation below. */
+    } finally {
+      submitting.current = false;
     }
   };
   const restoreDraft = () => {
@@ -175,11 +217,21 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
       setLocalError('Chưa có bản nháp hợp lệ cho hồ sơ này.');
       return;
     }
-    reset({ ...result.data, spouseId: restoreDraftSpouseId(result.data, member) });
+    const restored = { ...result.data, spouseId: restoreDraftSpouseId(result.data, member) };
+    reset(restored);
     replacePortrait(result.data.portraitDataUrl ?? member.portraitDataUrl ?? '');
     setVisibility(result.data.familyVisibility ?? member.familyVisibility ?? 'family');
     setReason(result.data.reason ?? '');
     setEvidence(result.data.evidenceName ?? '');
+    setSavedDraft(
+      memberDraftSnapshot(restored, {
+        portraitDataUrl: result.data.portraitDataUrl ?? member.portraitDataUrl,
+        familyVisibility: result.data.familyVisibility ?? member.familyVisibility,
+        reason: result.data.reason,
+        evidenceName: result.data.evidenceName,
+      }),
+    );
+    markClean();
     setReasonError('');
     setLocalError('');
     setFeedback('Đã khôi phục bản nháp đã lưu trên trình duyệt.');
@@ -194,7 +246,11 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
         title="Cập nhật thành viên"
         description="Chỉnh sửa thông tin hồ sơ và gửi thay đổi để xét duyệt."
         actions={
-          <button className="button button-secondary" onClick={restoreDraft}>
+          <button
+            className="button button-secondary"
+            disabled={saving}
+            onClick={() => (dirty ? confirmDiscard(restoreDraft) : restoreDraft())}
+          >
             Khôi phục bản nháp
           </button>
         }
@@ -206,6 +262,7 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
       </p>
       <form
         className="card member-create-form"
+        aria-busy={saving}
         noValidate
         onSubmit={(event) => void handleSubmit(submit)(event)}
       >
@@ -348,20 +405,22 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
                 {error(field)}
               </label>
             ))}
-            <div>
-              <input type="hidden" {...register('spouseId')} />
-              <SpouseSelector
-                members={members}
-                memberId={member.id}
-                value={spouseId}
-                onChange={(value) =>
-                  setValue('spouseId', value, { shouldDirty: true, shouldValidate: true })
-                }
-                invalid={!!errors.spouseId}
-                errorId={errors.spouseId ? 'edit-spouseId-error' : undefined}
-              />
-              {error('spouseId')}
-            </div>
+            <fieldset disabled={saving} style={{ display: 'contents' }}>
+              <div>
+                <input type="hidden" {...register('spouseId')} />
+                <SpouseSelector
+                  members={members}
+                  memberId={member.id}
+                  value={spouseId}
+                  onChange={(value) =>
+                    setValue('spouseId', value, { shouldDirty: true, shouldValidate: true })
+                  }
+                  invalid={!!errors.spouseId}
+                  errorId={errors.spouseId ? 'edit-spouseId-error' : undefined}
+                />
+                {error('spouseId')}
+              </div>
+            </fieldset>
           </div>
           <p className="member-form-helper muted">
             Đề xuất hôn phối không thay đổi Đời hoặc Thế hệ huyết thống. Con cái được đối chiếu từ
@@ -384,6 +443,7 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
             <input
               type="checkbox"
               role="switch"
+              disabled={saving}
               checked={visibility === 'family'}
               onChange={(event) => setVisibility(event.target.checked ? 'family' : 'private')}
             />
@@ -399,6 +459,7 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
             <input
               className="input"
               type="file"
+              disabled={saving}
               accept="application/pdf,image/png,image/jpeg"
               onChange={(event) => {
                 const file = event.target.files?.[0];
@@ -426,6 +487,7 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
             Lý do chỉnh sửa {requiresReview && '*'}
             <textarea
               ref={reasonInput}
+              disabled={saving}
               className="textarea"
               rows={3}
               maxLength={1000}
@@ -470,15 +532,18 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
             type="button"
             disabled={portraitPending || update.isPending || proposal.isPending}
             onClick={() => {
+              const values = {
+                ...getValues(),
+                portraitDataUrl: portrait,
+                familyVisibility: visibility,
+                reason,
+                evidenceName: evidence,
+              };
               void memberRepository
-                .saveDraft(member.id, {
-                  ...getValues(),
-                  portraitDataUrl: portrait,
-                  familyVisibility: visibility,
-                  reason,
-                  evidenceName: evidence,
-                })
+                .saveDraft(member.id, values)
                 .then(() => {
+                  setSavedDraft(memberDraftSnapshot(values, values));
+                  markClean();
                   setFeedback('Đã lưu nháp cục bộ; chưa gửi xét duyệt.');
                   setLocalError('');
                 })
@@ -503,7 +568,7 @@ function MemberEditForm({ member, members }: { member: Member; members: Member[]
                 : 'Gửi đề xuất chỉnh sửa'}
           </button>
         </div>
-        {isDirty && <p className="muted member-edit-dirty">Có thay đổi chưa được lưu.</p>}
+        {dirty && <p className="muted member-edit-dirty">Có thay đổi chưa được lưu.</p>}
       </form>
     </div>
   );

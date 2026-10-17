@@ -102,7 +102,7 @@ for (const width of [320, 768, 1024, 1440, 1920]) {
         ).toBeVisible();
         await expect(
           page.getByRole('heading', {
-            name: /^(Không tìm thấy trang|Không thể mở nội dung|Không có quyền quản trị dòng họ|Bạn không có quyền quản lý sự kiện)$/,
+            name: /^(Không tìm thấy trang|Chưa tìm thấy trang bạn cần|Không thể mở nội dung|Không có quyền quản trị dòng họ|Bạn không có quyền quản lý sự kiện)$/,
           }),
         ).toHaveCount(0);
         await expect(page.getByText('Đã có lỗi xảy ra', { exact: true })).toHaveCount(0);

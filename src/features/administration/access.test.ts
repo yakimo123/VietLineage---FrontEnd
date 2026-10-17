@@ -26,8 +26,10 @@ describe('administration action boundaries', () => {
       );
   });
   it('allows clan administrators to review genealogy and maintain committee permissions', () => {
-    for (const role of ['clan-admin', 'platform-admin'] as const)
-      for (const action of actions) expect(canMutateAdministration(user(role), action)).toBe(true);
+    for (const action of actions) {
+      expect(canMutateAdministration(user('clan-admin'), action)).toBe(true);
+      expect(canMutateAdministration(user('platform-admin'), action)).toBe(false);
+    }
   });
   it('does not grant administration mutations to members, contributors or absent sessions', () => {
     for (const action of actions) {

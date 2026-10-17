@@ -27,6 +27,7 @@ import { isMockMode } from '@/shared/config/env';
 import { useSession } from '@/features/auth/session';
 import { canManageContent } from '@/features/auth/access';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { isDialogBackdropClick } from '@/shared/lib/dialog-backdrop';
 import {
   loadUploadedHeritage,
   saveUploadedHeritage,
@@ -75,6 +76,7 @@ export function HeritagePage() {
   const [albumError, setAlbumError] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<HeritageItem | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [activeAlbum, setActiveAlbum] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -215,6 +217,11 @@ export function HeritagePage() {
         if (!active.current) return;
         setUploadError(error instanceof Error ? error.message : 'Không lưu được tư liệu.');
         setPreviewItems((current) => [...accepted, ...current]);
+        if (accepted.length) {
+          setCategory('all');
+          setKind('all');
+          setSearch('');
+        }
         setUploading(false);
         return;
       }
@@ -223,6 +230,7 @@ export function HeritagePage() {
     if (accepted.length) {
       setPreviewItems((current) => [...accepted, ...current]);
       setCategory('all');
+      setKind('all');
       setSearch('');
     }
     setUploadError(
@@ -236,12 +244,12 @@ export function HeritagePage() {
   async function removePreview(item: HeritageItem) {
     if (!item.preview || !accountId) return;
     setDeleting(true);
+    setDeleteError('');
     try {
       await removeUploadedHeritage(accountId, item.id);
     } catch (error) {
-      setUploadError(error instanceof Error ? error.message : 'Không xóa được tư liệu.');
+      setDeleteError(error instanceof Error ? error.message : 'Không xóa được tư liệu. Thử lại.');
       setDeleting(false);
-      setDeleteTarget(null);
       return;
     }
     if (selected?.id === item.id) setSelected(null);
@@ -536,9 +544,12 @@ export function HeritagePage() {
                       )}
                       {item.preview && (
                         <button
-                          className="heritage-remove-button"
+                          className="heritage-remove-button heritage-delete-button"
                           type="button"
-                          onClick={() => setDeleteTarget(item)}
+                          onClick={() => {
+                            setDeleteError('');
+                            setDeleteTarget(item);
+                          }}
                           aria-label={`Xóa tư liệu ${item.title}`}
                           title="Xóa tư liệu"
                         >
@@ -572,6 +583,7 @@ export function HeritagePage() {
                   <button
                     className="button button-secondary"
                     type="button"
+                    disabled={Boolean(activeAlbum) && (uploading || loadingFiles)}
                     onClick={activeAlbum ? () => fileInputRef.current?.click() : clearFilters}
                   >
                     {activeAlbum ? 'Chọn ảnh từ thiết bị' : 'Xem tất cả tư liệu'}
@@ -594,7 +606,7 @@ export function HeritagePage() {
         }
         onClose={() => setSelected(null)}
         onClick={(event) => {
-          if (event.target === event.currentTarget) dialogRef.current?.close();
+          if (isDialogBackdropClick(event)) dialogRef.current?.close();
         }}
       >
         {selected && (
@@ -835,15 +847,25 @@ export function HeritagePage() {
         onKeyDown={cycleDialogFocus}
         ref={deleteDialogRef}
         aria-labelledby="heritage-delete-title"
+        aria-describedby="heritage-delete-description"
+        aria-busy={deleting}
+        onCancel={(event) => {
+          if (deleting) event.preventDefault();
+        }}
         onClose={() => setDeleteTarget(null)}
       >
         <div className="heritage-album-heading">
           <h2 id="heritage-delete-title">Xóa tư liệu cá nhân?</h2>
         </div>
-        <p>
+        <p id="heritage-delete-description">
           “{deleteTarget?.title}” sẽ bị xóa khỏi thư viện trên thiết bị này. Tệp gốc trên máy tính
           không bị xóa. Thao tác này không thể hoàn tác.
         </p>
+        {deleteError && (
+          <p className="field-error" role="alert">
+            {deleteError}
+          </p>
+        )}
         <div className="heritage-album-actions">
           <button
             className="button button-secondary"

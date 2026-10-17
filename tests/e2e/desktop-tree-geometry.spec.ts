@@ -123,6 +123,9 @@ test('bloodline drops meet individual cards and marriage unions remain separate 
     await page.setViewportSize({ width, height: 1000 });
     await page.getByRole('button', { name: 'Vừa màn hình', exact: true }).click();
     await expectPortsAttached(page);
+    const fittedZoom = await page.locator('.genealogy-zoom > span').textContent();
+    await page.getByRole('button', { name: 'Vừa màn hình', exact: true }).click();
+    await expect(page.locator('.genealogy-zoom > span')).toHaveText(fittedZoom!);
     await expect
       .poll(
         () =>
@@ -205,6 +208,13 @@ test('zoom limits, selection, Back/Forward and reduced motion do not detach conn
     }),
   );
   expect(movement).toBe(false);
+  await page.getByRole('combobox', { name: 'Tìm thành viên trên cây' }).selectOption('');
+  await expect(page).toHaveURL(/\/tree\?focus=$/);
+  await expect(page.locator('.tree-person[aria-pressed="true"]')).toHaveCount(0);
+  await expect(page.locator('.genealogy-context-bar')).toContainText('Chưa chọn thành viên');
+  await expect(page.locator('.genealogy-panel-empty')).toBeVisible();
+  await expect(page.locator('.genealogy-selected-avatar')).toHaveCount(0);
+  await expectPortsAttached(page);
 });
 
 test('long names, unequal subtrees, single-parent records and disconnected members retain accurate geometry', async ({

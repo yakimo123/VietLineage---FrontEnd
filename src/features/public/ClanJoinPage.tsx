@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,6 +16,9 @@ import {
 import { Link, useParams } from 'react-router-dom';
 import { Brand, EmptyState } from '@/shared/ui';
 import { localCalendarDate } from '@/shared/lib/calendar-date';
+import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
+import { requireJoinAccount } from '@/features/auth/join-transaction';
+import { focusJoinResult } from '@/features/auth/join-result-focus';
 import { ClanLayout } from './ClanLayout';
 import { useSession } from '@/features/auth/session';
 import { readPublicPage } from '@/features/administration/repository';
@@ -38,10 +41,20 @@ export function ClanJoinPage() {
   const [fileError, setFileError] = useState('');
   const [submitError, setSubmitError] = useState('');
   const [requestId, setRequestId] = useState('');
+  const successRef = useRef<HTMLElement>(null);
+  const submitting = useRef(false);
+  const mounted = useRef(true);
+  const mutation = useMutation({
+    mutationFn: (input: { values: ClanJoinValues; userId: string }) => {
+      if (!mounted.current) throw new Error('Yêu cầu trước đã kết thúc.');
+      return publicClanRepository.requestJoin(input.values, input.userId);
+    },
+  });
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    reset,
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<ClanJoinValues>({
     resolver: zodResolver(clanJoinSchema),
     defaultValues: {
@@ -59,6 +72,22 @@ export function ClanJoinPage() {
       consent: false,
     },
   });
+  const pending = isSubmitting || mutation.isPending;
+  const { markClean } = useUnsavedChanges({
+    dirty: !requestId && (isDirty || fileNames.length > 0 || Boolean(fileError)),
+    pending,
+    description:
+      'Thông tin quan hệ, xác nhận hoặc nguồn minh chứng của yêu cầu tham gia chưa được gửi.',
+  });
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (requestId) return focusJoinResult(successRef.current);
+  }, [requestId]);
   const fieldError = (name: keyof ClanJoinValues) =>
     errors[name] && (
       <span id={`clan-join-${name}-error`} className="field-error" role="alert">
@@ -67,17 +96,29 @@ export function ClanJoinPage() {
     );
   const field = (name: keyof ClanJoinValues) => ({
     ...register(name),
+    disabled: pending,
     'aria-invalid': Boolean(errors[name]),
     'aria-describedby': errors[name] ? `clan-join-${name}-error` : undefined,
   });
   const submit = async (values: ClanJoinValues) => {
+    if (submitting.current || mutation.isPending || !session) return;
     setSubmitError('');
     if (fileError) return;
+    submitting.current = true;
+    // Resolver output and account identity are fixed for this transaction, even offline.
+    const input = { values: structuredClone(values), userId: session.user.id };
     try {
-      const request = await publicClanRepository.requestJoin(values);
+      const request = await mutation.mutateAsync(input);
+      if (!mounted.current) return;
+      requireJoinAccount(input.userId);
+      reset(input.values);
+      markClean();
       setRequestId(request.id);
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : 'Không lưu được yêu cầu.');
+      if (mounted.current)
+        setSubmitError(error instanceof Error ? error.message : 'Không lưu được yêu cầu.');
+    } finally {
+      submitting.current = false;
     }
   };
   if (config.isPending)
@@ -156,7 +197,7 @@ export function ClanJoinPage() {
           </p>
         </div>
         {requestId ? (
-          <section className="card clan-join-success" role="status">
+          <section className="card clan-join-success" role="status" ref={successRef} tabIndex={-1}>
             <CheckCircle2 size={56} />
             <h2>Yêu cầu đang chờ xác minh</h2>
             <p>
@@ -176,6 +217,7 @@ export function ClanJoinPage() {
             <form
               className="card clan-join-form"
               noValidate
+              aria-busy={pending}
               onSubmit={(event) => void handleSubmit(submit)(event)}
             >
               <header>
@@ -258,7 +300,7 @@ export function ClanJoinPage() {
                 <h3>
                   <span>2</span>Mối liên hệ với dòng họ
                 </h3>
-                <fieldset className="clan-relation-fieldset">
+                <fieldset className="clan-relation-fieldset" disabled={pending}>
                   <legend>Loại quan hệ *</legend>
                   <div className="clan-relation-options">
                     {(
@@ -347,9 +389,11 @@ export function ClanJoinPage() {
                     type="file"
                     accept="application/pdf,image/jpeg,image/png"
                     multiple
+                    disabled={pending}
                     aria-invalid={Boolean(fileError)}
                     aria-describedby={fileError ? 'clan-join-files-error' : undefined}
                     onChange={(event) => {
+                      if (pending || submitting.current) return;
                       const files = Array.from(event.target.files ?? []);
                       if (
                         files.length > 3 ||
@@ -416,12 +460,12 @@ export function ClanJoinPage() {
                 </p>
               )}
               <div className="clan-join-actions">
-                <Link className="button button-secondary" to={base}>
+                <Link className="button button-secondary" to={base} aria-disabled={pending}>
                   Hủy
                 </Link>
-                <button className="button button-primary" type="submit" disabled={isSubmitting}>
+                <button className="button button-primary" type="submit" disabled={pending}>
                   <Send size={17} />
-                  {isSubmitting ? 'Đang lưu…' : 'Gửi yêu cầu tham gia'}
+                  {pending ? 'Đang lưu…' : 'Gửi yêu cầu tham gia'}
                 </button>
               </div>
             </form>

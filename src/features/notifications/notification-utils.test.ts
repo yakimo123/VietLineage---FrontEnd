@@ -42,6 +42,20 @@ describe('trung tâm thông báo', () => {
     expect(filterNotifications(example, 'all', 'all', '', true)[0]?.id).toBe('2');
     expect(example[0]?.id).toBe('1');
   });
+  it('sắp xếp theo thời điểm thực khi ngày giờ có múi giờ khác nhau', () => {
+    const items = [
+      { ...example[0], id: 'later', createdAt: '2026-10-10T02:00:00Z' },
+      { ...example[1], id: 'earlier', createdAt: '2026-10-10T08:00:00+07:00' },
+    ];
+    expect(filterNotifications(items, 'all', 'all', '').map((item) => item.id)).toEqual([
+      'later',
+      'earlier',
+    ]);
+    expect(filterNotifications(items, 'all', 'all', '', true).map((item) => item.id)).toEqual([
+      'earlier',
+      'later',
+    ]);
+  });
   it('nhóm theo ngày địa phương', () => {
     const now = new Date(2026, 9, 10, 12);
     expect(notificationGroup(new Date(2026, 9, 10).toISOString(), now)).toBe('Hôm nay');

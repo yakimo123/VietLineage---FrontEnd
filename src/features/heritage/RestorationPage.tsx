@@ -19,12 +19,14 @@ import { PageHeading } from '@/shared/ui';
 import { useSession } from '@/features/auth/session';
 import { readLocalFile } from '@/shared/lib/file-store';
 import { readImageFile } from '@/shared/lib/image-file';
+import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
 import { heritageItems } from './heritage-data';
 import type { HeritageItem } from './heritage-data';
 import { loadUploadedHeritage } from './uploaded-files';
 import { restorationRepository } from './restoration-repository';
 import { restorationFileError, restorationSettingsSchema } from './restoration-schema';
 import type { RestorationSettings } from './restoration-schema';
+import { RestorationResultPreview } from './RestorationResultPreview';
 import './restoration.css';
 
 interface SelectedImage {
@@ -42,6 +44,7 @@ export function RestorationPage() {
   const [rightsConsent, setRightsConsent] = useState(false);
   const [processingConsent, setProcessingConsent] = useState(false);
   const [error, setError] = useState('');
+  const [errorTarget, setErrorTarget] = useState<'source' | 'request' | 'settings'>('source');
   const [notice, setNotice] = useState('');
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [personalImages, setPersonalImages] = useState<HeritageItem[]>([]);
@@ -99,6 +102,9 @@ export function RestorationPage() {
   }
   async function acceptFile(file?: File) {
     if (!file) return false;
+    setErrorTarget('source');
+    process.reset();
+    setNotice('');
     const version = ++imageSelectionVersion.current;
     const problem = restorationFileError(file);
     if (problem) {
@@ -133,8 +139,11 @@ export function RestorationPage() {
     }));
     setNotice('');
     setError('');
+    process.reset();
   }
   function saveSettings() {
+    setErrorTarget('settings');
+    setNotice('');
     const parsed = restorationSettingsSchema.safeParse(settings);
     if (!parsed.success) {
       setError(parsed.error.issues[0].message);
@@ -151,11 +160,11 @@ export function RestorationPage() {
     }
   }
   async function restore() {
+    setErrorTarget('request');
     setError('');
     setNotice('');
     if (!selected) {
       setError('Chọn một ảnh từ thư viện hoặc thiết bị trước.');
-      fileInput.current?.focus();
       return;
     }
     const parsed = restorationSettingsSchema.safeParse(settings);
@@ -226,27 +235,17 @@ export function RestorationPage() {
           tùy chọn. Không có ảnh nào được gửi ra ngoài từ phiên bản này.
         </p>
       </div>
+      <RestorationResultPreview />
       <div className="restoration-steps" aria-label="Quy trình phục hồi">
         <span className={selected ? 'complete' : 'active'}>1. Chọn ảnh</span>
         <span className={selected ? 'active' : ''}>2. Tùy chọn</span>
         <span>3. Xem đối chiếu</span>
         <span>4. Lưu bản phục hồi</span>
       </div>
-      {(error || process.isError) && (
-        <p className="restoration-error" role="alert">
-          {error || process.error?.message}
-        </p>
-      )}
-      {notice && (
-        <p className="restoration-success" role="status">
-          <CheckCircle2 size={18} />
-          {notice}
-        </p>
-      )}
       <div className="restoration-layout">
         <div className="restoration-controls">
-          <section className="card restoration-section">
-            <h2>
+          <section className="card restoration-section" aria-labelledby="restoration-source-title">
+            <h2 id="restoration-source-title">
               <ImagePlus size={20} />
               Ảnh cần phục hồi
             </h2>
@@ -279,6 +278,10 @@ export function RestorationPage() {
                     temporaryUrl.current = null;
                     setSelected(null);
                     process.reset();
+                    setError('');
+                    setNotice('');
+                    setRightsConsent(false);
+                    setProcessingConsent(false);
                   }}
                 >
                   <X size={17} />
@@ -305,6 +308,7 @@ export function RestorationPage() {
               ref={fileInput}
               type="file"
               accept="image/jpeg,image/png,image/webp"
+              tabIndex={-1}
               onChange={selectFile}
               aria-label="Tải ảnh cần phục hồi"
             />
@@ -326,9 +330,14 @@ export function RestorationPage() {
               </button>
             </div>
             {checkingImage && <p role="status">Đang kiểm tra ảnh trên thiết bị…</p>}
+            {error && errorTarget === 'source' && (
+              <p className="restoration-error" role="alert">
+                {error}
+              </p>
+            )}
           </section>
-          <section className="card restoration-section">
-            <h2>
+          <section className="card restoration-section" aria-labelledby="restoration-options-title">
+            <h2 id="restoration-options-title">
               <Sparkles size={20} />
               Tùy chọn phục hồi
             </h2>
@@ -356,8 +365,8 @@ export function RestorationPage() {
               thay thế bản gốc.
             </p>
           </section>
-          <section className="card restoration-section">
-            <h2>
+          <section className="card restoration-section" aria-labelledby="restoration-rights-title">
+            <h2 id="restoration-rights-title">
               <ShieldCheck size={20} />
               Quyền sử dụng và xử lý
             </h2>
@@ -383,18 +392,29 @@ export function RestorationPage() {
               className="button button-primary full-width"
               type="button"
               disabled={process.isPending || checkingImage}
+              aria-busy={process.isPending}
+              aria-describedby={
+                (error && errorTarget === 'request') || process.isError
+                  ? 'restoration-request-error'
+                  : 'restoration-request-note'
+              }
               onClick={() => void restore()}
             >
               <Sparkles size={17} />
               {process.isPending ? 'Đang gửi yêu cầu…' : 'Bắt đầu phục hồi'}
             </button>
-            <p className="restoration-fine-print">
+            <p className="restoration-fine-print" id="restoration-request-note">
               Hiện chưa có máy chủ AI. Nhấn bắt đầu sẽ kiểm tra cấu hình; không tạo ảnh phục hồi
               giả.
             </p>
+            {((error && errorTarget === 'request') || process.isError) && (
+              <p className="restoration-error" role="alert" id="restoration-request-error">
+                {errorTarget === 'request' && error ? error : process.error?.message}
+              </p>
+            )}
           </section>
-          <section className="card restoration-section">
-            <h2>
+          <section className="card restoration-section" aria-labelledby="restoration-privacy-title">
+            <h2 id="restoration-privacy-title">
               <LockKeyhole size={20} />
               Quyền riêng tư bản phục hồi
             </h2>
@@ -431,11 +451,25 @@ export function RestorationPage() {
             <button
               className="button button-secondary full-width"
               type="button"
+              aria-describedby={
+                error && errorTarget === 'settings' ? 'restoration-settings-error' : undefined
+              }
               onClick={saveSettings}
             >
               <Save size={17} />
               Lưu tùy chọn
             </button>
+            {error && errorTarget === 'settings' && (
+              <p className="restoration-error" role="alert" id="restoration-settings-error">
+                {error}
+              </p>
+            )}
+            {notice && (
+              <p className="restoration-success" role="status">
+                <CheckCircle2 size={18} aria-hidden="true" />
+                {notice}
+              </p>
+            )}
           </section>
         </div>
         <div className="restoration-review">
@@ -497,8 +531,8 @@ export function RestorationPage() {
               <button
                 className="button button-primary"
                 type="button"
-                disabled={!process.data}
-                title="Cần có kết quả thật từ dịch vụ AI trước khi lưu"
+                disabled
+                title="Cần kết nối API kết quả thật và thư viện trước khi lưu; dùng mục mẫu giao diện riêng để thử lưu trên thiết bị"
               >
                 <Save size={17} />
                 Lưu vào thư viện
@@ -514,6 +548,7 @@ export function RestorationPage() {
       <dialog
         ref={libraryDialog}
         className="restoration-library-dialog"
+        onKeyDown={cycleDialogFocus}
         onClose={() => {
           imageSelectionVersion.current += 1;
           setCheckingImage(false);
@@ -541,14 +576,20 @@ export function RestorationPage() {
             {libraryError}
           </p>
         )}
-        <div>
+        <div className="restoration-library-grid">
           {[...personalImages, ...heritageItems].map((item) => (
-            <button type="button" key={item.id} onClick={() => void chooseLibraryItem(item)}>
+            <button
+              type="button"
+              key={item.id}
+              disabled={checkingImage}
+              onClick={() => void chooseLibraryItem(item)}
+            >
               <img src={item.image} alt={item.alt} />
               <strong>{item.title}</strong>
             </button>
           ))}
         </div>
+        {checkingImage && <p role="status">Đang kiểm tra ảnh đã chọn…</p>}
       </dialog>
     </div>
   );

@@ -1,10 +1,16 @@
 name: Frontend checks
 
 on:
+  push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
+
+concurrency:
+  group: frontend-checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   checks:
@@ -21,3 +27,31 @@ jobs:
       - run: npm run format:check
       - run: npm run test
       - run: npm run build
+  desktop-browser:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PLAYWRIGHT_BASE_URL: http://127.0.0.1:5173
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chrome
+      - run: npm run build
+      - run: npm run test:e2e:desktop -- --output=test-results/desktop
+      - name: API session regressions with intercepted responses
+        run: npm run test:e2e:desktop -- tests/e2e/desktop-auth-api-session-safety.spec.ts --output=test-results/api-session
+        env:
+          PLAYWRIGHT_AUTH_API_AUDIT: 'true'
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: desktop-browser-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

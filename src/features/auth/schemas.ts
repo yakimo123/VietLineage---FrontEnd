@@ -67,6 +67,10 @@ export function authenticationPath(path: AuthenticationPath, returnTo: string | 
 
 export function authenticationDestination(user: AuthUser, returnTo: string | null) {
   const destination = safeReturnTo(returnTo);
+  if (user.role === 'platform-admin')
+    return destination.startsWith('/platform') && /^\/platform(?:[/?]|$)/.test(destination)
+      ? destination
+      : '/platform';
   if (user.clanId) return destination;
   return /^\/families\/[a-z0-9-]+\/join(?:\?|$)/.test(destination) ? destination : '/join';
 }

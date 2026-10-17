@@ -98,6 +98,33 @@
   display: grid;
   gap: 20px;
 }
+.login-form-panel .input[aria-invalid='true'] {
+  border-color: #a03d31;
+  background: #fffaf8;
+}
+.auth-feedback {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #e5c9bc;
+  border-radius: 8px;
+  background: #fff3ed;
+  line-height: 1.7;
+  animation: auth-feedback-in 160ms ease-out both;
+}
+.auth-success > svg {
+  padding: 8px;
+  box-sizing: content-box;
+  background: var(--green-soft);
+  border-radius: 50%;
+}
+@keyframes auth-feedback-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 .login-input {
   position: relative;
   display: flex;
@@ -260,6 +287,9 @@
   top: 50%;
   transform: translateY(-50%);
 }
+.password-control .icon-button:disabled {
+  opacity: 0.5;
+}
 .auth-success {
   display: grid;
   justify-items: center;
@@ -405,6 +435,11 @@
 .legal-page h2 {
   font-size: 20px;
   margin-top: 24px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-feedback {
+    animation: none;
+  }
 }
 @media (max-width: 900px) {
   .oauth-content {

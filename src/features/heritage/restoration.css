@@ -292,6 +292,7 @@
   color: #9a3025;
   font-size: 13px;
   margin-top: 20px;
+  line-height: 1.8;
 }
 .restoration-success {
   display: flex;
@@ -302,6 +303,17 @@
   font-size: 13px;
   margin-top: 20px;
   color: var(--green);
+  line-height: 1.8;
+}
+.restoration-section .restoration-error,
+.restoration-section .restoration-success {
+  margin: 14px 0 0;
+  padding: 12px;
+  font-size: 12px;
+}
+.restoration-error,
+.restoration-success {
+  animation: restoration-feedback-reveal 160ms ease-out both;
 }
 .restoration-success svg {
   flex: none;
@@ -326,18 +338,34 @@
   font-size: 13px;
   margin-top: 12px;
 }
-.restoration-library-dialog > div:last-child {
+.restoration-library-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
 }
-.restoration-library-dialog > div:last-child > button {
+.restoration-library-grid > button {
   background: var(--paper);
   color: var(--green);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 0;
   overflow: hidden;
+  cursor: pointer;
+}
+.restoration-library-grid > button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+.restoration-library-dialog[open] {
+  animation: restoration-feedback-reveal 160ms ease-out both;
+}
+@keyframes restoration-feedback-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 .restoration-library-dialog img {
   width: 100%;
@@ -410,10 +438,17 @@
   .restoration-review-actions .button {
     width: 100%;
   }
-  .restoration-library-dialog > div:last-child {
+  .restoration-library-grid {
     grid-template-columns: 1fr;
   }
   .restoration-library-dialog img {
     height: 170px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .restoration-error,
+  .restoration-success,
+  .restoration-library-dialog[open] {
+    animation: none;
   }
 }

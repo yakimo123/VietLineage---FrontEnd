@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeftRight, Download, GitFork, Info, Search } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, Download, GitFork, Info, Search } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formatLifeYears } from '@/features/members/data';
 import { useMembers } from '@/features/members/repository';
@@ -53,7 +53,7 @@ function MemberSelector({
           ))}
         </select>
         <span className="relationship-select-chevron" aria-hidden="true">
-          ⌄
+          <ChevronDown size={18} />
         </span>
       </span>
     </label>

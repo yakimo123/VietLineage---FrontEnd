@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { SearchX, LoaderCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
+export { PageSkeleton } from './PageSkeleton';
+
 export function Brand() {
   return (
     <Link className="brand" to="/" aria-label="VietLineage — Trang chủ">

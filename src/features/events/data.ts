@@ -41,6 +41,23 @@ export const events: FamilyEvent[] = [
       'Một dịp để các thế hệ cùng trở về, dâng hương tưởng nhớ tổ tiên và kể lại những câu chuyện về cội nguồn. Sau phần nghi lễ, gia đình cùng dùng bữa và gặp gỡ con cháu xa quê.',
     attendeeCount: 42,
     image: '/assets/ceremony-01.jpg',
+    photos: [
+      {
+        src: '/assets/ceremony-01.jpg',
+        title: 'Nghi thức dâng lễ',
+        caption: 'Ảnh tư liệu minh họa',
+      },
+      {
+        src: '/assets/ceremony-02.jpg',
+        title: 'Không gian thờ tự',
+        caption: 'Ảnh tư liệu minh họa',
+      },
+      {
+        src: '/assets/ceremony-03.jpg',
+        title: 'Trang phục tế lễ truyền thống',
+        caption: 'Ảnh tư liệu minh họa',
+      },
+    ],
     agenda: [
       {
         time: '08:00',

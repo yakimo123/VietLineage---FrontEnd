@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowUpRight, LayoutGrid, List, MapPin, Plus, Search, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Badge, EmptyState, PageHeading } from '@/shared/ui';
+import { Badge, EmptyState, PageHeading, PageLoading } from '@/shared/ui';
 import { MemberPortrait } from './MemberPortrait';
 import { formatLifeYears, matchesMemberSearch } from './data';
 import { useMembers } from './repository';
@@ -37,6 +37,26 @@ export function MembersPage() {
     setStatus('all');
     setGender('all');
   };
+  const activeFilters = [
+    search.trim(),
+    generation !== 'all',
+    status !== 'all',
+    gender !== 'all',
+  ].filter(Boolean).length;
+
+  if (isPending) return <PageLoading embedded />;
+  if (isError)
+    return (
+      <EmptyState
+        title="Chưa tải được thành viên"
+        description="Dữ liệu chưa được tải đầy đủ. Thử tải lại để xem danh sách và thống kê."
+        action={
+          <button className="button button-secondary" onClick={() => void refetch()}>
+            Thử lại
+          </button>
+        }
+      />
+    );
 
   return (
     <div className="members-page">
@@ -94,7 +114,12 @@ export function MembersPage() {
               onChange={(event) => setSearch(event.target.value)}
             />
           </label>
-          <button type="button" className="button button-ghost" onClick={reset}>
+          <button
+            type="button"
+            className="button button-ghost"
+            onClick={reset}
+            disabled={!activeFilters}
+          >
             Đặt lại bộ lọc
           </button>
         </div>
@@ -150,139 +175,152 @@ export function MembersPage() {
           </div>
         </div>
       </section>
-      {isPending ? (
-        <p role="status" className="muted">
-          Đang tải thành viên…
-        </p>
-      ) : isError ? (
-        <EmptyState
-          title="Chưa tải được thành viên"
-          action={
-            <button className="button button-secondary" onClick={() => void refetch()}>
-              Thử lại
-            </button>
-          }
-        />
-      ) : (
-        <>
-          <div className="members-results-header">
-            <p className="members-result-count" role="status">
+      <>
+        <div className="members-results-header">
+          <div className="members-result-context">
+            <p className="members-result-count" role="status" aria-live="polite">
               Hiển thị <strong>{filtered.length}</strong> trong {members.length} thành viên
             </p>
-            <div className="members-view-toggle" aria-label="Kiểu hiển thị">
-              <button
-                type="button"
-                aria-label="Hiển thị dạng danh sách"
-                aria-pressed={view === 'list'}
-                onClick={() => setView('list')}
-              >
-                <List size={20} />
-              </button>
-              <button
-                type="button"
-                aria-label="Hiển thị dạng lưới"
-                aria-pressed={view === 'grid'}
-                onClick={() => setView('grid')}
-              >
-                <LayoutGrid size={19} />
-              </button>
-            </div>
+            <span className="members-filter-status">
+              {activeFilters
+                ? `${activeFilters} điều kiện đang áp dụng`
+                : 'Tra cứu theo thông tin đã ghi nhận trong hồ sơ'}
+            </span>
           </div>
-          {filtered.length === 0 ? (
-            <EmptyState
-              title="Chưa tìm thấy thành viên"
-              description="Thử một tên khác hoặc bỏ bộ lọc đời."
-              action={
-                <button className="button button-secondary" onClick={reset}>
-                  Xóa bộ lọc
-                </button>
-              }
-            />
-          ) : view === 'list' ? (
-            <section className="card members-table-card">
-              <div className="table-wrap">
-                <table className="members-table">
-                  <thead>
-                    <tr>
-                      <th>Thành viên</th>
-                      <th>Mã định danh</th>
-                      <th>Đời thứ</th>
-                      <th>Năm sinh – mất</th>
-                      <th>Quê quán</th>
-                      <th>Tình trạng</th>
-                      <th>Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filtered.map((member) => (
-                      <tr key={member.id}>
-                        <td>
-                          <Link className="members-table-person" to={`/members/${member.id}`}>
-                            <MemberPortrait member={member} />
-                            <span>
-                              <strong>{member.fullName}</strong>
-                              <small>{member.occupation || 'Chưa bổ sung nghề nghiệp'}</small>
-                            </span>
-                          </Link>
-                        </td>
-                        <td>
-                          <code>VL-{member.id.toUpperCase()}</code>
-                        </td>
-                        <td>Đời thứ {member.generation}</td>
-                        <td>{formatLifeYears(member)}</td>
-                        <td>{member.hometown || 'Chưa bổ sung'}</td>
-                        <td>
-                          <Badge tone={member.deathDate ? 'neutral' : 'green'}>
-                            {member.deathDate ? 'Đã mất' : 'Đang sống'}
-                          </Badge>
-                        </td>
-                        <td>
-                          <Link className="members-table-action" to={`/members/${member.id}`}>
-                            Xem hồ sơ
-                            <ArrowUpRight size={15} />
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="members-table-footer">
-                <span>{filtered.length} hồ sơ trong danh sách</span>
-                <span>Dữ liệu gia đình hư cấu</span>
-              </div>
-            </section>
-          ) : (
-            <div className="members-collection members-collection--grid">
-              {filtered.map((member) => (
-                <Link to={`/members/${member.id}`} className="member-card card" key={member.id}>
-                  <div className="member-card-top">
-                    <MemberPortrait member={member} size="lg" />
-                    <Badge tone={member.deathDate ? 'neutral' : 'green'}>
-                      {member.deathDate ? 'Đã mất' : 'Đang sống'}
-                    </Badge>
-                  </div>
-                  <div className="member-card-main">
-                    <span className="eyebrow">ĐỜI THỨ {member.generation}</span>
-                    <h2>{member.fullName}</h2>
-                    <p>
-                      {formatLifeYears(member)} <span>·</span>{' '}
-                      {member.occupation || 'Chưa bổ sung nghề nghiệp'}
-                    </p>
-                  </div>
-                  <div className="member-card-footer">
-                    <span>
-                      <MapPin size={15} />
-                      {member.hometown || 'Chưa bổ sung quê quán'}
-                    </span>
-                    <ArrowUpRight size={19} aria-hidden="true" />
-                  </div>
+          <div className="members-view-toggle" aria-label="Kiểu hiển thị">
+            <button
+              type="button"
+              aria-label="Hiển thị dạng danh sách"
+              aria-pressed={view === 'list'}
+              onClick={() => setView('list')}
+            >
+              <List size={20} />
+            </button>
+            <button
+              type="button"
+              aria-label="Hiển thị dạng lưới"
+              aria-pressed={view === 'grid'}
+              onClick={() => setView('grid')}
+            >
+              <LayoutGrid size={19} />
+            </button>
+          </div>
+        </div>
+        {members.length === 0 ? (
+          <EmptyState
+            title="Gia phả chưa có thành viên"
+            description="Bổ sung hồ sơ đầu tiên để bắt đầu kết nối các thế hệ."
+            action={
+              canCreateMember(session?.user) ? (
+                <Link className="button button-primary" to="/members/new">
+                  <Plus size={17} />
+                  Thêm thành viên
                 </Link>
-              ))}
+              ) : (
+                <Link className="button button-secondary" to="/dashboard">
+                  Về tổng quan dòng họ
+                </Link>
+              )
+            }
+          />
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            title="Chưa tìm thấy thành viên"
+            description="Thử một tên khác hoặc bỏ bộ lọc đời."
+            action={
+              <button className="button button-secondary" onClick={reset}>
+                Xóa bộ lọc
+              </button>
+            }
+          />
+        ) : view === 'list' ? (
+          <section className="card members-table-card">
+            <div className="table-wrap">
+              <table className="members-table" aria-label="Danh sách thành viên gia phả">
+                <thead>
+                  <tr>
+                    <th scope="col">Thành viên</th>
+                    <th scope="col">Mã định danh</th>
+                    <th scope="col">Đời thứ</th>
+                    <th scope="col">Năm sinh – mất</th>
+                    <th scope="col">Quê quán</th>
+                    <th scope="col">Tình trạng</th>
+                    <th scope="col">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((member) => (
+                    <tr key={member.id}>
+                      <td>
+                        <Link className="members-table-person" to={`/members/${member.id}`}>
+                          <MemberPortrait member={member} />
+                          <span>
+                            <strong>{member.fullName}</strong>
+                            <small>{member.occupation || 'Chưa bổ sung nghề nghiệp'}</small>
+                          </span>
+                        </Link>
+                      </td>
+                      <td>
+                        <code>VL-{member.id.toUpperCase()}</code>
+                      </td>
+                      <td>Đời thứ {member.generation}</td>
+                      <td>{formatLifeYears(member)}</td>
+                      <td>{member.hometown || 'Chưa bổ sung'}</td>
+                      <td>
+                        <Badge tone={member.deathDate ? 'neutral' : 'green'}>
+                          {member.deathDate ? 'Đã mất' : 'Đang sống'}
+                        </Badge>
+                      </td>
+                      <td>
+                        <Link
+                          className="members-table-action"
+                          to={`/members/${member.id}`}
+                          aria-label={`Xem hồ sơ ${member.fullName}`}
+                        >
+                          Xem hồ sơ
+                          <ArrowUpRight size={15} />
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          )}
-        </>
-      )}
+            <div className="members-table-footer">
+              <span>{filtered.length} hồ sơ trong danh sách</span>
+              <span>Dữ liệu gia đình hư cấu</span>
+            </div>
+          </section>
+        ) : (
+          <div className="members-collection members-collection--grid">
+            {filtered.map((member) => (
+              <Link to={`/members/${member.id}`} className="member-card card" key={member.id}>
+                <div className="member-card-top">
+                  <MemberPortrait member={member} size="lg" />
+                  <Badge tone={member.deathDate ? 'neutral' : 'green'}>
+                    {member.deathDate ? 'Đã mất' : 'Đang sống'}
+                  </Badge>
+                </div>
+                <div className="member-card-main">
+                  <span className="eyebrow">ĐỜI THỨ {member.generation}</span>
+                  <h2>{member.fullName}</h2>
+                  <p>
+                    {formatLifeYears(member)} <span>·</span>{' '}
+                    {member.occupation || 'Chưa bổ sung nghề nghiệp'}
+                  </p>
+                </div>
+                <div className="member-card-footer">
+                  <span>
+                    <MapPin size={15} />
+                    {member.hometown || 'Chưa bổ sung quê quán'}
+                  </span>
+                  <ArrowUpRight size={19} aria-hidden="true" />
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </>
     </div>
   );
 }

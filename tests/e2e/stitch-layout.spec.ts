@@ -32,6 +32,8 @@ test('các trang Stitch không tràn ngang và tải đủ ảnh', async ({ page
     );
     const images = page.locator('img');
     for (const image of await images.all()) {
+      // Native lazy images are intentionally not requested until they approach the viewport.
+      if (await image.isVisible()) await image.scrollIntoViewIfNeeded();
       await expect(image).toHaveJSProperty('complete', true);
       expect(
         await image.evaluate((element) => (element as HTMLImageElement).naturalWidth),
@@ -39,6 +41,7 @@ test('các trang Stitch không tràn ngang và tải đủ ảnh', async ({ page
       ).toBeGreaterThan(0);
     }
     if (['/', '/dashboard', '/events', '/heritage'].includes(route)) {
+      await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({
         path: test.info().outputPath(`${route === '/' ? 'home' : route.slice(1)}.png`),
         fullPage: false,

@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Download, Plus, RefreshCw, Save, Users } from 'lucide-react';
 import { useMembers } from '@/features/members';
 import { useSession } from '@/features/auth/session';
 import { canManageContent } from '@/features/auth/access';
+import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { EventPermissionNotice } from './EventFormPage';
 import { EmptyState, PageHeading, PageLoading } from '@/shared/ui';
 import { useEvents } from './repository';
@@ -37,6 +38,11 @@ function ParticipantManager({ event }: { event: FamilyEvent }) {
   const [dirty, setDirty] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
+  const { markClean, confirmDiscard } = useUnsavedChanges({
+    dirty,
+    description: 'Danh sách người tham dự có thay đổi chưa lưu.',
+  });
+  const addMemberRef = useRef<HTMLSelectElement>(null);
   const memberMap = new Map((members.data ?? []).map((member) => [member.id, member]));
   const availableMembers = (members.data ?? []).filter(
     (member) => !participants.some((item) => item.memberId === member.id),
@@ -64,6 +70,7 @@ function ParticipantManager({ event }: { event: FamilyEvent }) {
   function save() {
     try {
       participantRepository.save(event.id, participants, baseline);
+      markClean();
       void queryClient.invalidateQueries({ queryKey: ['events'] });
       setDirty(false);
       setBaseline(participants);
@@ -76,14 +83,17 @@ function ParticipantManager({ event }: { event: FamilyEvent }) {
     }
   }
   function refreshParticipants() {
-    const latest = participantRepository.list(event.id, event.invitedMemberIds ?? []);
-    setParticipants(latest);
-    setBaseline(latest);
-    setDirty(false);
-    setConflict(false);
-    setError('');
-    setFeedback('Đã tải danh sách mới. Các thay đổi chưa lưu trong biểu mẫu đã được bỏ.');
-    void queryClient.invalidateQueries({ queryKey: ['events'] });
+    confirmDiscard(() => {
+      const latest = participantRepository.list(event.id, event.invitedMemberIds ?? []);
+      setParticipants(latest);
+      setBaseline(latest);
+      setDirty(false);
+      markClean();
+      setConflict(false);
+      setError('');
+      setFeedback('Đã tải danh sách mới. Các thay đổi chưa lưu trong biểu mẫu đã được bỏ.');
+      void queryClient.invalidateQueries({ queryKey: ['events'] });
+    });
   }
   function exportList() {
     const rows = [
@@ -121,13 +131,13 @@ function ParticipantManager({ event }: { event: FamilyEvent }) {
       <div className="event-participants-summary">
         {(
           [
-            [summary.invited, 'Thành viên được mời'],
-            [summary.attending, 'Đã xác nhận'],
-            [summary.pending, 'Chưa phản hồi'],
-            [summary.people, 'Tổng số người dự kiến'],
+            [summary.invited, 'Thành viên được mời', 'total'],
+            [summary.attending, 'Đã xác nhận', 'attending'],
+            [summary.pending, 'Chưa phản hồi', 'pending'],
+            [summary.people, 'Tổng số người dự kiến', 'total'],
           ] as const
-        ).map(([count, label]) => (
-          <div className="card" key={label}>
+        ).map(([count, label, tone]) => (
+          <div className="card" key={label} data-stat-tone={tone}>
             <strong>{count}</strong>
             <span>{label}</span>
           </div>
@@ -138,6 +148,10 @@ function ParticipantManager({ event }: { event: FamilyEvent }) {
           <Users size={22} />
           Danh sách tham dự
         </h2>
+        <p className="event-participants-note">
+          Danh sách được lưu trên trình duyệt này. Thêm người được mời không gửi thông báo hay lời
+          mời ra ngoài.
+        </p>
         <div className="event-participants-filters">
           <input
             className="input"
@@ -160,13 +174,19 @@ function ParticipantManager({ event }: { event: FamilyEvent }) {
           <button
             className="button button-secondary"
             type="button"
-            disabled={!visible.length}
+            disabled={!visible.length || members.isPending || members.isError}
             onClick={exportList}
           >
             <Download size={16} />
             Xuất CSV
           </button>
         </div>
+        {!members.isPending && !members.isError && participants.length > 0 && (
+          <p className="event-participants-count" aria-live="polite">
+            Hiển thị {visible.length} / {participants.length} người trong danh sách
+            {dirty ? ' · Có thay đổi chưa lưu' : ''}
+          </p>
+        )}
         {members.isPending ? (
           <p role="status">Đang tải thành viên…</p>
         ) : members.isError ? (
@@ -255,14 +275,31 @@ function ParticipantManager({ event }: { event: FamilyEvent }) {
                 ? 'Đổi bộ lọc hoặc tìm theo tên khác.'
                 : 'Chọn thành viên bên dưới để lập danh sách mời.'
             }
+            action={
+              <button
+                className="button button-secondary"
+                type="button"
+                disabled={!participants.length && !availableMembers.length}
+                onClick={() => {
+                  if (participants.length) {
+                    setSearch('');
+                    setFilter('all');
+                  } else addMemberRef.current?.focus();
+                }}
+              >
+                {participants.length ? 'Xóa bộ lọc' : 'Chọn thành viên để mời'}
+              </button>
+            }
           />
         )}
         <div className="event-participants-filters">
           <select
             className="select"
+            ref={addMemberRef}
             style={{ flex: 1, width: 'auto' }}
             value={addMember}
             aria-label="Thành viên cần mời"
+            disabled={members.isPending || members.isError || !availableMembers.length}
             onChange={(input) => setAddMember(input.target.value)}
           >
             <option value="">Chọn thành viên để thêm vào danh sách</option>
@@ -275,7 +312,7 @@ function ParticipantManager({ event }: { event: FamilyEvent }) {
           <button
             className="button button-secondary"
             type="button"
-            disabled={!addMember}
+            disabled={!addMember || members.isPending || members.isError}
             onClick={() => {
               setParticipants((current) => [
                 ...current,

@@ -71,25 +71,38 @@ function draftKey(memberId: string) {
   if (!user) throw new Error('Vui lòng đăng nhập để lưu hoặc mở bản nháp cá nhân.');
   return `member-draft:${user.id}:${memberId}`;
 }
+
+/** Unlike optional UI preferences, an unreadable genealogy snapshot must never become empty data. */
+function readMemberSnapshot<T>(key: string, schema: z.ZodType<T>): T | undefined {
+  let raw: string | null;
+  try {
+    raw = localStorage.getItem(`vietlineage.demo.v1.${key}`);
+  } catch {
+    throw new Error(
+      `Không đọc được dữ liệu thành viên trên thiết bị (${key}). Dữ liệu chưa bị ghi đè.`,
+    );
+  }
+  // Only a missing key permits a migration/default; empty text and JSON null are invalid snapshots.
+  if (raw === null) return undefined;
+  try {
+    return schema.parse(JSON.parse(raw));
+  } catch {
+    throw new Error(
+      `Bản lưu dữ liệu thành viên không hợp lệ (${key}). Dữ liệu được giữ nguyên, chưa bị ghi đè.`,
+    );
+  }
+}
+
 function readMemberState(): MemberState {
   requireDevelopmentAdapter();
-  const previous = {
-    updates: readDemo<Member[]>(
-      'member-updates',
-      [],
-      (value): value is Member[] => z.array(memberSchema).safeParse(value).success,
-    ),
-    proposals: readDemo<MemberProposal[]>(
-      'member-proposals',
-      [],
-      (value): value is MemberProposal[] => z.array(proposalSchema).safeParse(value).success,
-    ),
+  const canonical = readMemberSnapshot('member-state', memberStateSchema);
+  if (canonical !== undefined) return canonical;
+  // Obsolete legacy values cannot block a valid canonical state. If migration is needed,
+  // however, preserve an invalid legacy snapshot and require deliberate recovery before writing.
+  return {
+    updates: readMemberSnapshot('member-updates', z.array(memberSchema)) ?? [],
+    proposals: readMemberSnapshot('member-proposals', z.array(proposalSchema)) ?? [],
   };
-  return readDemo<MemberState>(
-    'member-state',
-    previous,
-    (value): value is MemberState => memberStateSchema.safeParse(value).success,
-  );
 }
 function readUpdates() {
   return readMemberState().updates;
@@ -124,11 +137,7 @@ function saveUpdate(member: Member) {
 }
 
 function readAdditions(): Member[] {
-  const additions = readDemo<Member[]>(
-    storageKey,
-    [],
-    (value): value is Member[] => z.array(memberSchema).safeParse(value).success,
-  );
+  const additions = readMemberSnapshot(storageKey, z.array(memberSchema)) ?? [];
   const ids = new Set(membersFixture.map((member) => member.id));
   return additions.filter((member) => {
     if (ids.has(member.id)) return false;
@@ -172,11 +181,20 @@ export const memberRepository = {
     requireDevelopmentAdapter();
     return readDemo<unknown>(draftKey(memberId), null);
   },
-  async update(memberId: string, input: NewMember): Promise<Member> {
+  async update(memberId: string, input: NewMember, before?: NewMember): Promise<Member> {
     const actor = getActiveLocalUser();
     if (!canEditMember(actor, memberId)) throw new Error('Bạn không có quyền chỉnh sửa hồ sơ này.');
     const member = validateChange(memberId, input);
     const previous = currentMembers().find((record) => record.id === memberId)!;
+    if (before) {
+      const fields = Object.keys(
+        memberSchema.omit({ id: true, isDemoAddition: true }).shape,
+      ) as (keyof NewMember)[];
+      if (fields.some((field) => before[field] !== previous[field]))
+        throw new Error(
+          'Hồ sơ đã thay đổi từ khi mở chỉnh sửa. Bản nhập đang được giữ; hãy lưu nháp và mở lại hồ sơ mới nhất để đối chiếu trước khi lưu.',
+        );
+    }
     if ((previous.spouseId ?? '') !== (member.spouseId ?? ''))
       throw new Error('Thay đổi hôn phối cần gửi đề xuất để được xét duyệt.');
     if (requiresMemberReview(actor, previous, member.spouseId))
@@ -319,8 +337,15 @@ export function useReviewMemberProposal() {
 export function useUpdateMember() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ memberId, input }: { memberId: string; input: NewMember }) =>
-      memberRepository.update(memberId, input),
+    mutationFn: ({
+      memberId,
+      input,
+      before,
+    }: {
+      memberId: string;
+      input: NewMember;
+      before: NewMember;
+    }) => memberRepository.update(memberId, input, before),
     onSuccess: () => void client.invalidateQueries({ queryKey: membersQueryKey }),
   });
 }

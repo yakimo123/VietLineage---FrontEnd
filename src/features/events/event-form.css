@@ -259,6 +259,25 @@
   display: block;
   font-size: 27px;
   color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+.event-participants-summary [data-stat-tone='pending'] strong,
+.event-participants-summary [data-stat-tone='total'] strong {
+  color: var(--gold-text);
+}
+.event-participants-note {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+  margin: -8px 0 18px;
+  max-width: 720px;
+  text-wrap: pretty;
+}
+.event-participants-count {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin: -10px 18px 16px;
 }
 .event-participants-summary span {
   font-size: 12px;
@@ -276,6 +295,9 @@
   font-size: 12px;
   min-height: 38px;
   padding: 8px;
+}
+.event-participants-table .input {
+  font-variant-numeric: tabular-nums;
 }
 .event-participants-footer {
   display: flex;

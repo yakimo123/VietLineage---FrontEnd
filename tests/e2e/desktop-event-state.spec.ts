@@ -35,6 +35,17 @@ test('desktop participant form rejects a stale save and explicitly reloads newer
   await page
     .getByRole('button', { name: 'Tải danh sách mới và bỏ thay đổi chưa lưu', exact: true })
     .click();
+  const discard = page.getByRole('dialog', { name: 'Bỏ thay đổi chưa lưu?', exact: true });
+  await expect(discard).toBeVisible();
+  await discard.getByRole('button', { name: 'Tiếp tục chỉnh sửa', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: /^Phản hồi của / })).toHaveCount(1);
+  await expect(page.getByRole('combobox', { name: /^Phản hồi của / }).first()).toHaveValue(
+    'attending',
+  );
+  await page
+    .getByRole('button', { name: 'Tải danh sách mới và bỏ thay đổi chưa lưu', exact: true })
+    .click();
+  await discard.getByRole('button', { name: 'Bỏ thay đổi', exact: true }).click();
   await expect(page.getByRole('combobox', { name: /^Phản hồi của / })).toHaveCount(2);
   await expect(page.getByRole('combobox', { name: /^Phản hồi của / }).first()).toHaveValue(
     'pending',

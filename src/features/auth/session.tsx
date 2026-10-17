@@ -55,11 +55,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [queryClient, updateSession],
   );
   const refreshSession = useCallback(async () => {
+    // Starting a session operation also invalidates an older bootstrap/refresh result.
+    const startingVersion = ++version.current;
+    let user: AuthUser;
     try {
-      updateSession(await authApi.me());
+      user = await authApi.me();
     } catch {
+      if (startingVersion !== version.current)
+        throw new Error(
+          'Phiên tài khoản đã thay đổi. Kết quả kiểm tra phiên trước không được áp dụng.',
+        );
       updateSession(null);
+      return;
     }
+    if (startingVersion !== version.current)
+      throw new Error(
+        'Phiên tài khoản đã thay đổi. Kết quả kiểm tra phiên trước không được áp dụng.',
+      );
+    updateSession(user);
   }, [updateSession]);
   useEffect(() => {
     if (isMockMode) return;
@@ -99,7 +112,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [updateSession]);
   const signOut = useCallback(async () => {
+    const startingVersion = ++version.current;
     await authApi.logout();
+    // A late logout must not clear the cache or let its caller navigate a newer identity away.
+    // This guards FE state only; BE must bind session invalidation/cookies to the proper session.
+    if (startingVersion !== version.current)
+      throw new Error('Phiên tài khoản đã thay đổi. Yêu cầu đăng xuất trước không được áp dụng.');
     queryClient.clear();
     updateSession(null);
   }, [queryClient, updateSession]);

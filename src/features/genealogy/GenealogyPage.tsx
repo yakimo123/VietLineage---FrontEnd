@@ -15,7 +15,7 @@ import { formatLifeYears } from '@/features/members/data';
 import { useSession } from '@/features/auth/session';
 import { canCreateMember } from '@/features/members/access';
 import { useMembers } from '@/features/members/repository';
-import { Avatar, Badge, EmptyState } from '@/shared/ui';
+import { Avatar, Badge, EmptyState, PageSkeleton } from '@/shared/ui';
 import { preferredScrollBehavior as scrollBehavior } from '@/shared/lib/motion';
 import { buildFamilyForest, fitTreeZoom } from './family-tree';
 import { FamilyTree } from './FamilyTree';
@@ -58,7 +58,7 @@ export function GenealogyPage() {
   const forest = useMemo(() => buildFamilyForest(members), [members]);
   const selected = members.find((member) => member.id === focusId);
   const generationCount = new Set(members.map((member) => member.generation)).size;
-  const select = (id: string) => setSearchParams(id ? { focus: id } : {});
+  const select = (id: string) => setSearchParams({ focus: id });
   const relative = (id?: string) => members.find((member) => member.id === id);
   const children = selected
     ? members.filter((member) => member.fatherId === selected.id || member.motherId === selected.id)
@@ -76,7 +76,12 @@ export function GenealogyPage() {
         <div>
           <h1>Cây gia phả</h1>
           <p>
-            Dòng họ Nguyễn Đình · {members.length} thành viên · {generationCount} đời
+            Dòng họ Nguyễn Đình ·{' '}
+            {isPending
+              ? 'Đang tải dữ liệu gia phả…'
+              : isError
+                ? 'Chưa tải được dữ liệu gia phả'
+                : `${members.length} thành viên · ${generationCount} đời`}
           </p>
         </div>
         {canCreateMember(session?.user) && (
@@ -87,9 +92,7 @@ export function GenealogyPage() {
         )}
       </header>
       {isPending ? (
-        <p role="status" className="muted">
-          Đang tải cây gia phả…
-        </p>
+        <PageSkeleton variant="tree" label="Đang tải cây gia phả…" heading={false} />
       ) : isError ? (
         <EmptyState
           title="Chưa tải được cây gia phả"
@@ -161,13 +164,18 @@ export function GenealogyPage() {
                 type="button"
                 onClick={() => {
                   const viewport = canvas.current;
-                  const tree = viewport?.querySelector('.genealogy-tree-scale');
+                  const tree = viewport?.querySelector('.family-forest');
                   if (!viewport || !tree) return;
                   const rect = tree.getBoundingClientRect();
+                  const padding = getComputedStyle(viewport);
                   setZoom(
                     fitTreeZoom(
-                      viewport.clientWidth,
-                      viewport.clientHeight,
+                      viewport.clientWidth -
+                        parseFloat(padding.paddingLeft) -
+                        parseFloat(padding.paddingRight),
+                      viewport.clientHeight -
+                        parseFloat(padding.paddingTop) -
+                        parseFloat(padding.paddingBottom),
                       rect.width / zoom,
                       rect.height / zoom,
                     ),
@@ -195,7 +203,7 @@ export function GenealogyPage() {
               <GitFork size={18} />
               <strong>Gia phả dòng họ</strong>
             </span>
-            <p>
+            <p role="status" aria-atomic="true">
               Đang chọn: <strong>{selected?.fullName ?? 'Chưa chọn thành viên'}</strong>
             </p>
             <details>

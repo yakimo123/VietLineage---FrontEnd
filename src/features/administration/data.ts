@@ -6,7 +6,7 @@ export const publicStylePresets = {
     label: 'Vàng son truyền thống',
     description: 'Sơn son, màu vàng trầm và di sản',
     primaryColor: '#012d1d',
-    accentColor: '#9a6a2f',
+    accentColor: '#c6922e',
     backgroundColor: '#f5f0e6',
   },
   museum: {
@@ -48,7 +48,7 @@ export const defaultPublicPage: PublicPageConfig = {
   overlay: 40,
   style: 'traditional',
   primaryColor: '#012d1d',
-  accentColor: '#9a6a2f',
+  accentColor: '#c6922e',
   backgroundColor: '#f5f0e6',
   pattern: 'paper',
   patternOpacity: 10,

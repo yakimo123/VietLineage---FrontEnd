@@ -353,8 +353,10 @@
   white-space: nowrap;
   font-weight: 500;
 }
-.event-calendar-link:hover {
+.event-calendar-link:hover,
+.event-calendar-link:focus-visible {
   background: #24513d;
+  color: #fff;
 }
 .event-calendar-link-past {
   background: #eef3ec;
@@ -463,7 +465,7 @@
 }
 .event-category-gold {
   background: #f7eedc;
-  color: #9a6a2f;
+  color: var(--gold-text);
   border-color: #e3ceaa;
 }
 .event-card-labels > .badge {
@@ -880,6 +882,13 @@
   color: #012d1d;
   line-height: 1.3;
 }
+.event-participation-stats [data-stat-tone='pending'] strong,
+.event-participation-stats [data-stat-tone='total'] strong {
+  color: var(--gold-text);
+}
+.event-participation-stats [data-stat-tone='declining'] strong {
+  color: var(--muted);
+}
 .event-participation-stats span {
   font-size: 11px;
   line-height: 1.6;
@@ -1032,7 +1041,8 @@
 .event-material-caption {
   font-size: 9px;
   background: #e9dbc5;
-  color: #9a6a2f;
+  /* This darker cream fill needs a slightly deeper gold than the general text token. */
+  color: #805520;
   border-radius: 4px;
   padding: 2px 5px;
 }

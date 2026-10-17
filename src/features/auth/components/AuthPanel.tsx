@@ -55,6 +55,7 @@ export function PasswordField({
   value,
   onChange,
   autoComplete = 'new-password',
+  disabled = false,
 }: {
   label: string;
   name: string;
@@ -62,6 +63,7 @@ export function PasswordField({
   value: string;
   onChange: (value: string) => void;
   autoComplete?: string;
+  disabled?: boolean;
 }) {
   const [visible, setVisible] = useState(false);
   return (
@@ -77,6 +79,7 @@ export function PasswordField({
           onChange={(event) => onChange(event.target.value)}
           autoComplete={autoComplete}
           maxLength={128}
+          disabled={disabled}
           aria-invalid={!!error}
           aria-describedby={error ? `${name}-error` : undefined}
         />
@@ -84,6 +87,9 @@ export function PasswordField({
           type="button"
           className="icon-button"
           aria-label={`${visible ? 'Ẩn' : 'Hiện'} ${label.toLocaleLowerCase('vi-VN')}`}
+          aria-pressed={visible}
+          aria-controls={name}
+          disabled={disabled}
           onClick={() => setVisible(!visible)}
         >
           {visible ? <EyeOff size={18} /> : <Eye size={18} />}

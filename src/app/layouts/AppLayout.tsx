@@ -17,13 +17,21 @@ import {
   UserRound,
   ShieldCheck,
   Bell,
+  HeartHandshake,
+  CreditCard,
+  BookOpen,
+  ClipboardList,
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from '@/features/auth/session';
 import { canManageClan, canManageContent } from '@/features/auth/access';
+import { accountRoleLabels } from '@/features/auth/role-labels';
 import { canCreateMember } from '@/features/members/access';
-import { Brand, PageLoading } from '@/shared/ui';
+import { NotificationsReadFeedback } from '@/features/notifications/NotificationReadFeedback';
+import { Avatar, Brand, PageLoading } from '@/shared/ui';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { isDialogBackdropClick } from '@/shared/lib/dialog-backdrop';
+import { useConfirmNavigation } from '@/shared/lib/use-unsaved-changes';
 import { resolveAppNavigation } from '../routes/navigation-context';
 
 const navigation = [
@@ -31,9 +39,13 @@ const navigation = [
   { to: '/tree', label: 'Cây gia phả', icon: GitFork },
   { to: '/members', label: 'Hồ sơ lịch sử', icon: ScrollText },
   { to: '/relationships', label: 'Tìm kiếm quan hệ', icon: Search },
+  { to: '/family-records', label: 'Hồ sơ gia phả mở rộng', icon: BookOpen },
   { to: '/events', label: 'Sự kiện dòng họ', icon: CalendarDays },
   { to: '/heritage', label: 'Thư viện di sản', icon: Images },
   { to: '/notifications', label: 'Thông báo', icon: Bell },
+  { to: '/requests', label: 'Yêu cầu & phản ánh', icon: ClipboardList },
+  { to: '/donations', label: 'Đóng góp dòng họ', icon: HeartHandshake },
+  { to: '/subscription', label: 'Gói dịch vụ', icon: CreditCard },
   { to: '/administration', label: 'Quản trị dòng họ', icon: ShieldCheck },
   { to: '/settings/privacy', label: 'Cài đặt tộc hệ', icon: Settings },
   { to: '/members/an', label: 'Hồ sơ cá nhân', icon: UserRound },
@@ -51,6 +63,7 @@ export function AppLayout() {
   const { signOut, session } = useSession();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const confirmNavigation = useConfirmNavigation();
   const { pathname, search } = useLocation();
   const personalPath = session?.user.memberId
     ? `/members/${encodeURIComponent(session.user.memberId)}`
@@ -67,11 +80,15 @@ export function AppLayout() {
       item.to === '/members/an' && personalPath ? { ...item, to: personalPath } : item,
     );
   if (canManageContent(session?.user) && !canManageClan(session?.user)) {
-    visibleNavigation.splice(7, 0, {
-      to: '/administration/public-page',
-      label: 'Tùy chỉnh trang dòng họ',
-      icon: Settings,
-    });
+    visibleNavigation.splice(
+      visibleNavigation.findIndex((item) => item.to === '/settings/privacy'),
+      0,
+      {
+        to: '/administration/public-page',
+        label: 'Tùy chỉnh trang dòng họ',
+        icon: Settings,
+      },
+    );
   }
   const { title, parents } = resolveAppNavigation(
     pathname,
@@ -83,6 +100,7 @@ export function AppLayout() {
   const pageIdentity = pathname === '/relationships' ? `${pathname}:${title}` : pathname;
 
   async function logout() {
+    if (isLoggingOut) return;
     setLogoutError('');
     setIsLoggingOut(true);
     try {
@@ -162,6 +180,17 @@ export function AppLayout() {
         ))}
       </nav>
       <div className="sidebar-bottom">
+        {session && (
+          <div className="sidebar-account" role="group" aria-label="Tài khoản đang đăng nhập">
+            <Avatar name={session.user.fullName} size="sm" />
+            <div className="sidebar-account-copy">
+              <strong className="sidebar-account-name" title={session.user.fullName}>
+                {session.user.fullName}
+              </strong>
+              <span className="sidebar-account-role">{accountRoleLabels[session.user.role]}</span>
+            </div>
+          </div>
+        )}
         {canCreateMember(session?.user) && (
           <Link
             className="button button-primary full-width sidebar-add"
@@ -185,7 +214,7 @@ export function AppLayout() {
         <button
           className="nav-item sidebar-logout"
           disabled={isLoggingOut}
-          onClick={() => void logout()}
+          onClick={() => confirmNavigation(() => void logout())}
         >
           <LogOut size={21} />
           {isLoggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
@@ -210,10 +239,11 @@ export function AppLayout() {
         ref={menuRef}
         className="navigation-dialog"
         aria-label="Điều hướng VietLineage"
+        onKeyDown={cycleDialogFocus}
         onCancel={() => setMenuOpen(false)}
         onClose={() => setMenuOpen(false)}
         onClick={(event) => {
-          if (event.target === event.currentTarget) setMenuOpen(false);
+          if (isDialogBackdropClick(event)) setMenuOpen(false);
         }}
       >
         <aside className="sidebar">{sidebarContent}</aside>
@@ -244,13 +274,14 @@ export function AppLayout() {
             <span aria-current="page">{title}</span>
           </nav>
         )}
+        <NotificationsReadFeedback key={session?.user.id} />
         <main
           id="main-content"
           ref={mainRef}
           className={`main-content ${pathname === '/dashboard' ? 'dashboard-main' : ''}`}
           tabIndex={-1}
         >
-          <Suspense fallback={<PageLoading embedded />}>
+          <Suspense key={pathname} fallback={<PageLoading embedded />}>
             <Outlet key={session?.user.id} />
           </Suspense>
         </main>
@@ -262,7 +293,7 @@ export function AppLayout() {
         onKeyDown={cycleDialogFocus}
         onCancel={() => setShowInfo(false)}
         onClick={(event) => {
-          if (event.target === event.currentTarget) setShowInfo(false);
+          if (isDialogBackdropClick(event)) setShowInfo(false);
         }}
       >
         <div className="card-header">

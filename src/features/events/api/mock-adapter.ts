@@ -5,6 +5,7 @@ import { readStoredEvents, reconcileInvitations, writeLocalEventState } from '..
 import type { EventFormValues } from '../schema';
 import type { EventRepository } from '../repository';
 import type { FamilyEvent } from '../types';
+import { assertEventSaveBaseline } from '../event-save-conflict';
 
 export function readLocalEvents(): FamilyEvent[] {
   const changes = readStoredEvents();
@@ -26,11 +27,12 @@ export const localEventRepository: EventRepository = {
   async list() {
     return readLocalEvents();
   },
-  async save(input: EventFormValues, publication, id) {
+  async save(input: EventFormValues, publication, id, baseline) {
     input = eventFormSchema.parse(input);
     const existing = id ? readLocalEvents().find((event) => event.id === id) : undefined;
     if (id && !existing)
       throw new Error('Sự kiện không còn tồn tại. Vui lòng quay lại lịch và thử lại.');
+    if (existing && baseline) assertEventSaveBaseline(existing, baseline);
     const eventId = id ?? `event-${crypto.randomUUID()}`;
     const participants = reconcileInvitations(
       readSavedParticipants(eventId) ?? [],

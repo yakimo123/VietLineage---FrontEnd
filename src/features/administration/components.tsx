@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 import { Badge, EmptyState, PageHeading } from '@/shared/ui';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { isDialogBackdropClick } from '@/shared/lib/dialog-backdrop';
 import { useSession } from '@/features/auth/session';
 import { canManageClan, canManageContent } from '@/features/auth/access';
 import type { ReviewStatus } from './types';
@@ -80,14 +81,17 @@ export function AdminDialog({
   onClose,
   wide = false,
   drawer = false,
+  busy = false,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
   wide?: boolean;
   drawer?: boolean;
+  busy?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const dialog = ref.current;
     const opener = document.activeElement;
@@ -111,15 +115,25 @@ export function AdminDialog({
       ref={ref}
       className={`admin-dialog ${wide ? 'admin-dialog-wide' : ''} ${drawer ? 'admin-dialog-drawer' : ''}`}
       onKeyDown={cycleDialogFocus}
+      onClick={(event) => {
+        if (!busy && isDialogBackdropClick(event)) onClose();
+      }}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        if (!busy) onClose();
       }}
-      aria-label={title}
+      aria-labelledby={titleId}
+      aria-busy={busy}
     >
       <div className="admin-dialog-heading">
-        <h2>{title}</h2>
-        <button type="button" className="icon-button" onClick={onClose} aria-label="Đóng hộp thoại">
+        <h2 id={titleId}>{title}</h2>
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onClose}
+          disabled={busy}
+          aria-label="Đóng hộp thoại"
+        >
           <X size={20} />
         </button>
       </div>

@@ -43,6 +43,8 @@ import {
   type RsvpFormValues,
 } from './event-utils';
 import type { FamilyEvent } from './types';
+import { resolveEventPhotos } from './event-photos';
+import { EventRsvpUnavailableError, saveEventRsvp } from './rsvp-repository';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
 
 function EventPhotoDialog({
@@ -65,7 +67,10 @@ function EventPhotoDialog({
   return (
     <dialog
       ref={dialogRef}
-      onClose={onClose}
+      onClose={() => {
+        // Ignore a queued cleanup close if React has already reopened this dialog.
+        if (!dialogRef.current?.open) onClose();
+      }}
       onKeyDown={cycleDialogFocus}
       className="event-photo-dialog"
       aria-label={image.title}
@@ -98,13 +103,13 @@ function AttendancePreview({ event }: { event: FamilyEvent }) {
       <div className="event-participation-stats event-participation-stats-manager">
         {(
           [
-            [summary.attending, 'Đã xác nhận'],
-            [summary.pending, 'Chưa phản hồi'],
-            [summary.declining, 'Không tham dự'],
-            [summary.invited, 'Trong danh sách mời'],
+            [summary.attending, 'Đã xác nhận', 'attending'],
+            [summary.pending, 'Chưa phản hồi', 'pending'],
+            [summary.declining, 'Không tham dự', 'declining'],
+            [summary.invited, 'Trong danh sách mời', 'total'],
           ] as const
-        ).map(([count, label]) => (
-          <div key={label}>
+        ).map(([count, label, tone]) => (
+          <div key={label} data-stat-tone={tone}>
             <strong>{count}</strong>
             <span>{label}</span>
           </div>
@@ -211,13 +216,7 @@ function EventDetail({ event }: { event: FamilyEvent }) {
       ? `Đến ${new Date(`${event.endDate}T12:00:00`).toLocaleDateString('vi-VN')}`
       : '';
   const eventDate = new Date(`${event.date}T12:00:00`);
-  const photos = event.image
-    ? [
-        { src: event.image, title: 'Nghi thức dâng lễ' },
-        { src: '/assets/ceremony-02.jpg', title: 'Không gian thờ tự' },
-        { src: '/assets/ceremony-03.jpg', title: 'Trang phục tế lễ truyền thống' },
-      ]
-    : [];
+  const photos = resolveEventPhotos(event);
 
   useEffect(() => {
     let cancelled = false;
@@ -277,26 +276,18 @@ function EventDetail({ event }: { event: FamilyEvent }) {
       }
       return;
     }
-    const record: Rsvp = { ...result.data, updatedAt: new Date().toISOString() };
-    if (memberId) {
-      try {
-        const participants = participantRepository.list(event.id, event.invitedMemberIds ?? []);
-        const existing = participants.find((item) => item.memberId === memberId);
-        const participant = { memberId, displayName: session?.user.fullName, ...record };
-        participantRepository.save(
-          event.id,
-          existing
-            ? participants.map((item) => (item.memberId === memberId ? participant : item))
-            : [...participants, participant],
-        );
+    let record: Rsvp;
+    try {
+      record = saveEventRsvp(event.id, session?.user.id, result.data);
+      void queryClient.invalidateQueries({ queryKey: ['events'] });
+    } catch (failure) {
+      setFeedback({
+        tone: 'error',
+        message: failure instanceof Error ? failure.message : 'Chưa lưu được phản hồi.',
+      });
+      if (failure instanceof EventRsvpUnavailableError)
         void queryClient.invalidateQueries({ queryKey: ['events'] });
-      } catch (failure) {
-        setFeedback({
-          tone: 'error',
-          message: failure instanceof Error ? failure.message : 'Chưa lưu được phản hồi.',
-        });
-        return;
-      }
+      return;
     }
     setSaved(record);
     setFeedback({
@@ -534,7 +525,9 @@ function EventDetail({ event }: { event: FamilyEvent }) {
                     </button>
                     <div>
                       <h3>{photo.title}</h3>
-                      <span className="event-material-caption">Ảnh tư liệu minh họa</span>
+                      <span className="event-material-caption">
+                        {photo.caption || 'Ảnh tư liệu sự kiện'}
+                      </span>
                       <button
                         className="button button-secondary"
                         type="button"

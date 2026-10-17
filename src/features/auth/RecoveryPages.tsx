@@ -8,6 +8,7 @@ import { authApi } from './api/auth-api';
 import { authenticationDestination, authenticationPath, resetSchema } from './schemas';
 import { useSession } from './session';
 import { isMockMode } from '@/shared/config/env';
+import { focusFirstInvalidControl } from './form-focus';
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -45,30 +46,39 @@ export function ForgotPasswordPage() {
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            if (!z.email().safeParse(email).success) {
+            if (!z.email().safeParse(email.trim()).success) {
               setError('Nhập địa chỉ email hợp lệ.');
+              focusFirstInvalidControl(event.currentTarget);
               return;
             }
             setError('');
-            mutation.mutate(email);
+            mutation.mutate(email.trim());
           }}
           noValidate
+          aria-busy={mutation.isPending}
         >
-          <label className="field">
-            Địa chỉ email
+          <div className="field">
+            <label htmlFor="recovery-email">Địa chỉ email</label>
             <input
+              id="recovery-email"
               className="input"
               type="email"
               autoComplete="email"
               value={email}
+              disabled={mutation.isPending}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="tenban@example.com"
               aria-invalid={!!error}
+              aria-describedby={error ? 'recovery-email-error' : undefined}
             />
-            {error && <span className="field-error">{error}</span>}
-          </label>
+            {error && (
+              <span id="recovery-email-error" className="field-error">
+                {error}
+              </span>
+            )}
+          </div>
           {mutation.error && (
-            <p role="alert" className="field-error">
+            <p role="alert" className="field-error auth-feedback">
               {mutation.error.message}
             </p>
           )}
@@ -134,6 +144,7 @@ export function ResetPasswordPage() {
       ) : (
         <form
           noValidate
+          aria-busy={mutation.isPending}
           onSubmit={(event) => {
             event.preventDefault();
             const parsed = resetSchema.safeParse({ password, confirmPassword: confirmation });
@@ -143,6 +154,7 @@ export function ResetPasswordPage() {
                   parsed.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
                 ),
               );
+              focusFirstInvalidControl(event.currentTarget);
               return;
             }
             setErrors({});
@@ -155,6 +167,7 @@ export function ResetPasswordPage() {
             value={password}
             onChange={setPassword}
             error={errors.password}
+            disabled={mutation.isPending}
           />
           <ul className="password-rules">
             {rules.map(([ok, label]) => (
@@ -169,9 +182,10 @@ export function ResetPasswordPage() {
             value={confirmation}
             onChange={setConfirmation}
             error={errors.confirmPassword}
+            disabled={mutation.isPending}
           />
           {mutation.error && (
-            <p role="alert" className="field-error">
+            <p role="alert" className="field-error auth-feedback">
               {mutation.error.message}
             </p>
           )}

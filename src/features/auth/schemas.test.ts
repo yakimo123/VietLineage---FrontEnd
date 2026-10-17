@@ -9,6 +9,20 @@ import {
   safeReturnTo,
 } from './schemas';
 describe('authentication frontend validation', () => {
+  it('routes platform accounts to their own workspace rather than clan onboarding', () => {
+    const platform = {
+      id: 'platform',
+      fullName: 'Platform',
+      email: 'platform@example.test',
+      role: 'platform-admin' as const,
+    };
+    expect(authenticationDestination(platform, null)).toBe('/platform');
+    expect(authenticationDestination(platform, '/administration')).toBe('/platform');
+    expect(authenticationDestination(platform, '/platform?view=services')).toBe(
+      '/platform?view=services',
+    );
+    expect(authenticationDestination(platform, '/platform-fake')).toBe('/platform');
+  });
   it('requires login identifier and password', () => {
     expect(loginSchema.safeParse({ identifier: '', password: '', remember: false }).success).toBe(
       false,

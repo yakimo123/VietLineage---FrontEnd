@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
   BookOpen,
@@ -12,14 +13,21 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Avatar, Badge, EmptyState } from '@/shared/ui';
+import { Avatar, Badge, EmptyState, PageLoading } from '@/shared/ui';
+import { readPublicPage } from '@/features/administration/repository';
 import { writeDemo } from '@/shared/lib/demo-storage';
+import { useSession } from '@/features/auth/session';
 import { ClanLayout } from './ClanLayout';
 import { copyPublicLink } from './QrImage';
 import { familySlug, usePublicMember } from './public-repository';
 
 export function PublicMemberPage() {
   const { publicId = '' } = useParams();
+  return <PublicMemberContent key={publicId} publicId={publicId} />;
+}
+
+function PublicMemberContent({ publicId }: { publicId: string }) {
+  const { session } = useSession();
   const [searchParams] = useSearchParams();
   const version = searchParams.has('v') ? Number(searchParams.get('v')) : undefined;
   const { data: member, isPending, isError, refetch } = usePublicMember(publicId, version);
@@ -27,8 +35,37 @@ export function PublicMemberPage() {
   const [report, setReport] = useState(false);
   const [reportText, setReportText] = useState('');
   const [reportError, setReportError] = useState('');
+  const reportButton = useRef<HTMLButtonElement>(null);
+  const reportInput = useRef<HTMLTextAreaElement>(null);
+  const config = useQuery({
+    queryKey: ['administration', 'development', 'public'],
+    queryFn: readPublicPage,
+  });
+  if (config.isPending) return <PageLoading />;
+  if (config.isError)
+    return (
+      <main className="public-profile-main">
+        <EmptyState
+          title="Chưa tải được trang dòng họ"
+          description="Chưa thể xác định đúng không gian dòng họ của trích lục này. Vui lòng thử lại."
+          action={
+            <button className="button button-secondary" onClick={() => void config.refetch()}>
+              Thử lại
+            </button>
+          }
+        />
+      </main>
+    );
+  const page = config.data;
+  const clanBase = `/families/${page.slug || familySlug}`;
+  const treeVisible = page.sections.find((section) => section.id === 'tree')?.visible ?? true;
+  const closeReport = () => {
+    setReport(false);
+    setReportError('');
+    reportButton.current?.focus();
+  };
   return (
-    <ClanLayout>
+    <ClanLayout page={page}>
       <main className="public-profile-main">
         {isPending ? (
           <p role="status">Đang mở hồ sơ công khai…</p>
@@ -46,7 +83,7 @@ export function PublicMemberPage() {
             title="Hồ sơ công khai không khả dụng"
             description="Mã QR có thể đã thay đổi phiên bản, bị tắt trong dữ liệu cục bộ hoặc hồ sơ chưa được chọn công khai. Trang này không mở bản hồ sơ riêng tư thay thế."
             action={
-              <Link className="button button-primary" to={`/families/${familySlug}`}>
+              <Link className="button button-primary" to={clanBase}>
                 Về trang dòng họ
               </Link>
             }
@@ -58,8 +95,7 @@ export function PublicMemberPage() {
               <div>
                 <strong>Bạn đang xem trích lục hồ sơ phả hệ công khai</strong>
                 <p>
-                  Mã công khai: {member.publicId.toUpperCase()} · Dòng họ Nguyễn Đình · Dữ liệu hư
-                  cấu
+                  Mã công khai: {member.publicId.toUpperCase()} · {page.name} · Dữ liệu hư cấu
                 </p>
               </div>
               <Badge>Chỉ dữ liệu được chọn</Badge>
@@ -85,12 +121,24 @@ export function PublicMemberPage() {
                 </button>
                 <button
                   className="button button-secondary"
-                  onClick={() => setReport(!report)}
+                  ref={reportButton}
+                  onClick={() => {
+                    setReport(!report);
+                    setReportError('');
+                  }}
                   aria-expanded={report}
+                  aria-controls="public-profile-report"
                 >
                   <Flag size={16} />
                   Báo sai sót
                 </button>
+                {session?.user.clanId === 'nguyen-dinh' &&
+                  session.user.role !== 'platform-admin' && (
+                    <Link className="button button-secondary" to="/requests">
+                      <Flag size={16} />
+                      Phản ánh có theo dõi
+                    </Link>
+                  )}
               </div>
             </div>
             {feedback && (
@@ -101,10 +149,12 @@ export function PublicMemberPage() {
             {report && (
               <form
                 className="card clan-report-form"
+                id="public-profile-report"
                 onSubmit={(event) => {
                   event.preventDefault();
                   if (reportText.trim().length < 10) {
                     setReportError('Mô tả sai sót ít nhất 10 ký tự.');
+                    reportInput.current?.focus();
                     return;
                   }
                   if (
@@ -117,7 +167,8 @@ export function PublicMemberPage() {
                     setReportError('Không lưu được phản ánh.');
                     return;
                   }
-                  setReport(false);
+                  closeReport();
+                  setReportText('');
                   setFeedback('Đã lưu phản ánh trên trình duyệt, chưa gửi tới Ban liên lạc.');
                 }}
               >
@@ -125,24 +176,26 @@ export function PublicMemberPage() {
                   Thông tin cần đối chiếu
                   <textarea
                     className="textarea"
+                    ref={reportInput}
                     rows={3}
                     maxLength={2000}
                     value={reportText}
-                    onChange={(event) => setReportText(event.target.value)}
+                    onChange={(event) => {
+                      setReportText(event.target.value);
+                      setReportError('');
+                    }}
+                    aria-invalid={!!reportError}
+                    aria-describedby={reportError ? 'public-profile-report-error' : undefined}
                     autoFocus
                   />
                 </label>
                 {reportError && (
-                  <p className="field-error" role="alert">
+                  <p className="field-error" id="public-profile-report-error" role="alert">
                     {reportError}
                   </p>
                 )}
                 <div className="inline-actions">
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    onClick={() => setReport(false)}
-                  >
+                  <button className="button button-secondary" type="button" onClick={closeReport}>
                     Hủy
                   </button>
                   <button className="button button-primary" type="submit">
@@ -172,7 +225,7 @@ export function PublicMemberPage() {
                   <p>Ngày sinh và thông tin liên hệ không công khai.</p>
                 )}
                 <p>
-                  Thuộc dòng tộc: <strong>{member.familyName}</strong>
+                  Thuộc dòng tộc: <strong>{page.name}</strong>
                 </p>
                 <p className="muted">
                   Trích lục phả hệ mẫu · không phải xác minh danh tính của người thật
@@ -193,7 +246,7 @@ export function PublicMemberPage() {
                     </div>
                     <div>
                       <dt>Dòng họ</dt>
-                      <dd>{member.familyName}</dd>
+                      <dd>{page.name}</dd>
                     </div>
                     <div>
                       <dt>Đời thứ</dt>
@@ -278,16 +331,18 @@ export function PublicMemberPage() {
                   </ul>
                 </section>
                 <section className="clan-discover-card">
-                  <h2>Khám phá Dòng họ Nguyễn Đình</h2>
+                  <h2>Khám phá {page.name}</h2>
                   <p>Tìm hiểu lịch sử, những câu chuyện và tư liệu được dòng họ chọn chia sẻ.</p>
-                  <Link className="button button-primary" to={`/families/${familySlug}`}>
+                  <Link className="button button-primary" to={clanBase}>
                     Xem trang dòng họ
                     <ArrowRight size={16} />
                   </Link>
-                  <a className="button button-secondary" href={`/families/${familySlug}#pha-he`}>
-                    Gia phả công khai
-                  </a>
-                  <Link className="button button-secondary" to={`/families/${familySlug}/join`}>
+                  {treeVisible && (
+                    <Link className="button button-secondary" to={`${clanBase}#pha-he`}>
+                      Gia phả công khai
+                    </Link>
+                  )}
+                  <Link className="button button-secondary" to={`${clanBase}/join`}>
                     Gửi yêu cầu kết nối
                   </Link>
                   <small>

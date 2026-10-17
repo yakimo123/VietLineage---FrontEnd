@@ -16,6 +16,11 @@ src/
     dashboard/
     members/                # List/detail/create/edit/proposals/QR
     genealogy/              # Family graph and relationship logic
+    family-records/         # Extended unions, precise parentage, flexible dates, local review
+    requests/               # Member reports/outcomes and correction review queue
+    subscription/           # Proposed plans and local simulated order lifecycle
+    donations/              # Fictional pledges, reconciliation states and history
+    platform/               # Separate platform-service administration console
     public/                 # Public clan, contextual join, public projection
     administration/         # Committee, approvals, activity, page editor
     events/                 # Calendar, forms, detail, participants

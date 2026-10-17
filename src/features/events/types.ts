@@ -15,6 +15,12 @@ export interface EventMaterial {
   size: number;
 }
 
+export interface EventPhoto {
+  src: string;
+  title: string;
+  caption?: string;
+}
+
 export interface FamilyEvent {
   id: string;
   title: string;
@@ -29,6 +35,7 @@ export interface FamilyEvent {
   description: string;
   attendeeCount: number;
   image?: string;
+  photos?: EventPhoto[];
   agenda: { time: string; title: string; description: string }[];
   organizer?: string;
   visibility?: 'members' | 'public' | 'private';

@@ -94,6 +94,15 @@ export const storedEventSchema = z.object({
   description: z.string(),
   attendeeCount: z.number().int().nonnegative(),
   image: z.string().optional(),
+  photos: z
+    .array(
+      z.object({
+        src: z.string().trim().min(1),
+        title: z.string().trim().min(1).max(255),
+        caption: z.string().trim().max(500).optional(),
+      }),
+    )
+    .optional(),
   agenda: z.array(z.object({ time: z.string(), title: z.string(), description: z.string() })),
   organizer: z.string().optional(),
   visibility: z.enum(['members', 'public', 'private']).optional(),

@@ -13,12 +13,16 @@ import {
   X,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Brand } from '@/shared/ui';
 import { isMockMode } from '@/shared/config/env';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { isDialogBackdropClick } from '@/shared/lib/dialog-backdrop';
+import { useConfirmNavigation, useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useSession } from './session';
 import { updateOfflineUser } from './api/offline-accounts';
+import { requireInvitationAccount, requireJoinAccount } from './join-transaction';
+import { focusJoinResult } from './join-result-focus';
 import {
   availableClan,
   findAvailableClan,
@@ -34,7 +38,7 @@ export function JoinPage() {
   const { session, signOut, refreshSession } = useSession();
   const navigate = useNavigate();
   const client = useQueryClient();
-  const [busy, setBusy] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState('');
   const [inviteCode, setInviteCode] = useState('');
   const [searchName, setSearchName] = useState('');
@@ -42,6 +46,7 @@ export function JoinPage() {
   const [inviteMessage, setInviteMessage] = useState('');
   const [searchMessage, setSearchMessage] = useState('');
   const [result, setResult] = useState<'invite' | 'search' | null>(null);
+  const [lookupVersion, setLookupVersion] = useState(0);
   const [dialogMode, setDialogMode] = useState<DialogMode>(null);
   const [info, setInfo] = useState({ title: '', body: '' });
   const [clanName, setClanName] = useState('');
@@ -52,14 +57,84 @@ export function JoinPage() {
     session ? readOnboardingRequests(session.user.id) : [],
   );
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogOpener = useRef<HTMLElement | null>(null);
+  const resultRef = useRef<HTMLElement>(null);
+  const requestsRef = useRef<HTMLElement>(null);
+  const focusRequests = useRef(false);
+  const submitting = useRef(false);
+  const mounted = useRef(true);
+  const confirmNavigation = useConfirmNavigation();
+  const transaction = useMutation({
+    mutationFn: async (
+      input:
+        | { kind: 'invite'; userId: string; code: string }
+        | { kind: 'create'; userId: string; name: string; location: string },
+    ) => {
+      if (!mounted.current) throw new Error('Yêu cầu trước đã kết thúc.');
+      const user = requireJoinAccount(input.userId);
+      if (input.kind === 'invite') {
+        const membership = invitedMembership(user, input.code);
+        updateOfflineUser(user.id, membership);
+        return { kind: 'invite' as const, membership };
+      }
+      saveOnboardingRequest(user, {
+        kind: 'create',
+        clanName: input.name,
+        location: input.location,
+      });
+      return { kind: 'create' as const };
+    },
+  });
+  const busy = loggingOut || transaction.isPending;
+  const dialogDirty =
+    dialogMode === 'clan'
+      ? Boolean(clanName || clanLocation || clanConsent)
+      : dialogMode === 'invite' && inviteConsent;
+  const { markClean, confirmDiscard } = useUnsavedChanges({
+    dirty: dialogDirty,
+    pending: transaction.isPending,
+    description: 'Thông tin đề nghị khởi tạo hoặc xác nhận tham gia dòng họ chưa được gửi.',
+  });
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialogMode && !dialog?.open) dialog?.showModal();
-    if (!dialogMode && dialog?.open) dialog.close();
+    if (!dialogMode && dialog?.open) {
+      dialog.close();
+      if (focusRequests.current) {
+        focusRequests.current = false;
+        return focusJoinResult(requestsRef.current);
+      } else dialogOpener.current?.focus({ preventScroll: true });
+    }
   }, [dialogMode]);
+  useEffect(() => {
+    if (result) resultRef.current?.focus();
+  }, [result, lookupVersion]);
+
+  function clearDialog() {
+    setClanName('');
+    setClanLocation('');
+    setClanConsent(false);
+    setInviteConsent(false);
+    setError('');
+    markClean();
+    setDialogMode(null);
+  }
+  function closeDialog() {
+    confirmDiscard(clearDialog);
+  }
 
   function openDialog(mode: Exclude<DialogMode, null>) {
+    if (busy) return;
+    dialogOpener.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setError('');
     if (mode === 'invite') setInviteConsent(false);
     setDialogMode(mode);
@@ -75,6 +150,7 @@ export function JoinPage() {
       invitedMembership(session.user, inviteCode);
       setInviteMessage('Mã mời hợp lệ. Xác nhận dòng họ trước khi tham gia.');
       setResult('invite');
+      setLookupVersion((value) => value + 1);
     } catch (failure) {
       setInviteMessage(failure instanceof Error ? failure.message : 'Không kiểm tra được mã mời.');
     }
@@ -91,36 +167,64 @@ export function JoinPage() {
         ? 'Tìm thấy 1 dòng họ.'
         : 'Không tìm thấy dòng họ phù hợp. Thử thay đổi tên hoặc tỉnh thành.',
     );
-    if (found) setResult('search');
+    if (found) {
+      setResult('search');
+      setLookupVersion((value) => value + 1);
+    }
   }
   async function acceptInvitation() {
-    if (!session || !inviteConsent) return;
-    setBusy(true);
+    if (!session || !inviteConsent || submitting.current || busy) return;
+    submitting.current = true;
+    const userId = session.user.id;
+    const code = inviteCode;
     setError('');
     try {
-      const membership = invitedMembership(session.user, inviteCode);
-      updateOfflineUser(session.user.id, membership);
+      const completion = await transaction.mutateAsync({ kind: 'invite', userId, code });
+      if (completion.kind !== 'invite') return;
+      // The committed clan change deliberately remounts the account-scoped guard.
+      // Continue only this successful membership transition, never another account's request.
+      requireInvitationAccount(userId, completion.membership);
+      if (!/^\/join\/?$/.test(window.location.pathname)) return;
+      if (mounted.current) clearDialog();
+      // Refresh projects the stored membership and intentionally remounts the guard scope.
       await refreshSession();
+      requireInvitationAccount(userId, completion.membership);
+      if (!/^\/join\/?$/.test(window.location.pathname)) return;
       client.clear();
       navigate('/dashboard', { replace: true });
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Chưa tham gia được dòng họ.');
+      if (mounted.current)
+        setError(failure instanceof Error ? failure.message : 'Chưa tham gia được dòng họ.');
     } finally {
-      setBusy(false);
+      submitting.current = false;
     }
   }
-  function requestClanCreation() {
-    if (!session || !clanConsent) return;
+  async function requestClanCreation() {
+    if (!session || !clanConsent || submitting.current || busy) return;
+    submitting.current = true;
+    const input = {
+      kind: 'create' as const,
+      userId: session.user.id,
+      name: clanName,
+      location: clanLocation,
+    };
+    setError('');
     try {
-      saveOnboardingRequest(session.user, { kind: 'create', clanName, location: clanLocation });
-      setRequests(readOnboardingRequests(session.user.id));
-      setDialogMode(null);
+      await transaction.mutateAsync(input);
+      if (!mounted.current) return;
+      requireJoinAccount(input.userId);
+      setRequests(readOnboardingRequests(input.userId));
+      focusRequests.current = true;
+      clearDialog();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Chưa lưu được yêu cầu.');
+      if (mounted.current)
+        setError(failure instanceof Error ? failure.message : 'Chưa lưu được yêu cầu.');
+    } finally {
+      submitting.current = false;
     }
   }
   async function logout() {
-    setBusy(true);
+    setLoggingOut(true);
     setError('');
     try {
       await signOut();
@@ -129,7 +233,7 @@ export function JoinPage() {
     } catch {
       setError('Chưa đăng xuất được. Vui lòng thử lại.');
     } finally {
-      setBusy(false);
+      setLoggingOut(false);
     }
   }
 
@@ -145,7 +249,12 @@ export function JoinPage() {
                 type="button"
                 className="text-link"
                 disabled={busy}
-                onClick={() => void logout()}
+                onClick={() =>
+                  confirmNavigation(() => {
+                    clearDialog();
+                    void logout();
+                  })
+                }
               >
                 Đăng xuất
               </button>
@@ -215,7 +324,12 @@ export function JoinPage() {
         ) : (
           <>
             {requests.length > 0 && (
-              <section className="join-requests" aria-label="Yêu cầu của bạn">
+              <section
+                className="join-requests"
+                aria-label="Yêu cầu của bạn"
+                ref={requestsRef}
+                tabIndex={-1}
+              >
                 <h2>
                   <Clock3 size={21} />
                   Yêu cầu đang chờ xử lý
@@ -348,7 +462,12 @@ export function JoinPage() {
               </section>
             </div>
             {result && (
-              <section className="join-clan-result" aria-label="Dòng họ tìm thấy">
+              <section
+                className="join-clan-result"
+                aria-label="Dòng họ tìm thấy"
+                ref={resultRef}
+                tabIndex={-1}
+              >
                 <span className="join-result-icon">
                   <Users size={25} />
                 </span>
@@ -418,8 +537,21 @@ export function JoinPage() {
         className="join-dialog"
         ref={dialogRef}
         onKeyDown={cycleDialogFocus}
-        onClose={() => setDialogMode(null)}
+        onClose={() => {
+          // Browser/native close must obey the same guard as X and Escape.
+          if (!dialogMode) return;
+          if (dialogDirty || busy) dialogRef.current?.showModal();
+          closeDialog();
+        }}
+        onCancel={(event) => {
+          event.preventDefault();
+          closeDialog();
+        }}
+        onClick={(event) => {
+          if (isDialogBackdropClick(event)) closeDialog();
+        }}
         aria-labelledby="join-dialog-title"
+        aria-busy={busy}
       >
         <div className="join-dialog-header">
           <h2 id="join-dialog-title">
@@ -429,22 +561,14 @@ export function JoinPage() {
                 ? 'Đề nghị khởi tạo dòng họ'
                 : info.title}
           </h2>
-          <button
-            type="button"
-            aria-label="Đóng hộp thoại"
-            disabled={busy}
-            onClick={() => setDialogMode(null)}
-          >
+          <button type="button" aria-label="Đóng hộp thoại" disabled={busy} onClick={closeDialog}>
             <X size={20} />
           </button>
         </div>
         {dialogMode === 'info' ? (
           <>
             <p className="join-dialog-description">{info.body}</p>
-            <button
-              className="button button-primary full-width"
-              onClick={() => setDialogMode(null)}
-            >
+            <button className="button button-primary full-width" onClick={closeDialog}>
               Đã hiểu
             </button>
           </>
@@ -465,6 +589,7 @@ export function JoinPage() {
                 type="checkbox"
                 required
                 checked={inviteConsent}
+                disabled={busy}
                 onChange={(event) => setInviteConsent(event.target.checked)}
               />
               Tôi xác nhận đây là dòng họ muốn tham gia và đồng ý quy định của dòng họ.
@@ -483,7 +608,7 @@ export function JoinPage() {
             className="join-dialog-form"
             onSubmit={(event) => {
               event.preventDefault();
-              requestClanCreation();
+              void requestClanCreation();
             }}
           >
             <p className="join-dialog-description">
@@ -496,6 +621,7 @@ export function JoinPage() {
                 className="input"
                 id="new-clan-name"
                 value={clanName}
+                disabled={busy}
                 onChange={(event) => setClanName(event.target.value)}
                 required
                 minLength={2}
@@ -509,6 +635,7 @@ export function JoinPage() {
                 className="input"
                 id="new-clan-location"
                 value={clanLocation}
+                disabled={busy}
                 onChange={(event) => setClanLocation(event.target.value)}
                 maxLength={120}
               />
@@ -518,6 +645,7 @@ export function JoinPage() {
                 type="checkbox"
                 required
                 checked={clanConsent}
+                disabled={busy}
                 onChange={(event) => setClanConsent(event.target.checked)}
               />
               Tôi đồng ý lưu thông tin để chuẩn bị khởi tạo dòng họ.
@@ -527,8 +655,8 @@ export function JoinPage() {
                 {error}
               </p>
             )}
-            <button className="button button-primary full-width" type="submit">
-              Lưu đề nghị khởi tạo
+            <button className="button button-primary full-width" type="submit" disabled={busy}>
+              {busy ? 'Đang lưu…' : 'Lưu đề nghị khởi tạo'}
             </button>
           </form>
         ) : null}

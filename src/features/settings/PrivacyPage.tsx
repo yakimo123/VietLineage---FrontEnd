@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useSession } from '@/features/auth/session';
 import { isMockMode } from '@/shared/config/env';
+import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { notificationPreferencesKey } from '@/features/notifications/repository';
 import {
   defaultPrivacyPreferences as defaults,
@@ -42,15 +43,19 @@ function PreferenceToggle({
   checked: boolean;
   onChange: (value: boolean) => void;
 }) {
+  const controlId = useId();
   return (
-    <label className="privacy-toggle-row">
+    <label className="privacy-toggle-row" htmlFor={controlId}>
       <span>
-        <strong>{label}</strong>
-        <small>{description}</small>
+        <strong id={`${controlId}-label`}>{label}</strong>
+        <small id={`${controlId}-description`}>{description}</small>
       </span>
       <span className="privacy-toggle">
         <input
           type="checkbox"
+          id={controlId}
+          aria-labelledby={`${controlId}-label`}
+          aria-describedby={`${controlId}-description`}
           checked={checked}
           onChange={(event) => onChange(event.target.checked)}
         />
@@ -68,6 +73,7 @@ export function PrivacyPage() {
   const [preferences, setPreferences] = useState(saved);
   const [feedback, setFeedback] = useState<{ message: string; error?: boolean } | null>(null);
   const dirty = JSON.stringify(saved) !== JSON.stringify(preferences);
+  const { markClean } = useUnsavedChanges({ dirty, description: 'Tùy chọn riêng tư của bạn.' });
 
   function update<K extends keyof PrivacyPreferences>(key: K, value: PrivacyPreferences[K]) {
     setPreferences((current) => ({ ...current, [key]: value }));
@@ -85,6 +91,7 @@ export function PrivacyPage() {
     }
     setSaved(next);
     setPreferences(next);
+    markClean();
     if (isMockMode) {
       client.setQueryData(
         notificationPreferencesKey(accountId),

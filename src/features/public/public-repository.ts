@@ -7,6 +7,7 @@ import { getActiveLocalUser } from '@/features/auth/api/offline-accounts';
 import { useSession } from '@/features/auth/session';
 import { canManageMemberQr } from '@/features/members/access';
 import { saveOnboardingRequest } from '@/features/auth/onboarding';
+import { requireJoinAccount } from '@/features/auth/join-transaction';
 import { readPublicPage } from '@/features/administration/repository';
 
 export const familySlug = 'nguyen-dinh';
@@ -187,12 +188,14 @@ const relationTypeLabels: Record<ClanJoinValues['relationType'], string> = {
   unknown: 'Chưa xác định',
 };
 export const publicClanRepository = {
-  async requestJoin(input: ClanJoinValues) {
+  async requestJoin(input: ClanJoinValues, expectedUserId?: string) {
     requirePublicAdapter();
     const user = getActiveLocalUser();
     if (!user) throw new Error('Vui lòng đăng nhập trước khi gửi yêu cầu.');
+    if (expectedUserId) requireJoinAccount(expectedUserId);
     const values = clanJoinSchema.parse(input);
     const page = await readPublicPage();
+    requireJoinAccount(expectedUserId ?? user.id);
     // One canonical write: a second details write could fail after creating a pending request.
     // Contact data and selected documents are not duplicated in browser storage.
     return saveOnboardingRequest(user, {

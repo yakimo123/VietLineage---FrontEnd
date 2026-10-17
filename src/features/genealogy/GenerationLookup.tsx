@@ -199,7 +199,7 @@ export function GenerationLookup({
                 </thead>
                 <tbody>
                   {results.map((person) => (
-                    <tr key={person.id} aria-selected={person.id === selectedId}>
+                    <tr key={person.id} data-selected={person.id === selectedId}>
                       <td>
                         <Link to={`/members/${person.id}`}>{person.fullName}</Link>
                       </td>

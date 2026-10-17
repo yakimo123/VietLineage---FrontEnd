@@ -3,8 +3,6 @@ import {
   ArrowLeftRight,
   ArrowRight,
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   FolderHeart,
   GitFork,
   HeartHandshake,
@@ -17,6 +15,7 @@ import {
 import { Link } from 'react-router-dom';
 import { Brand } from '@/shared/ui';
 import { useSession } from '@/features/auth/session';
+import { useScrollReveal } from '@/shared/lib/use-scroll-reveal';
 import './home.css';
 
 function FamilyIllustration({ compact = false }: { compact?: boolean }) {
@@ -41,6 +40,7 @@ function FamilyIllustration({ compact = false }: { compact?: boolean }) {
 }
 
 export function HomePage() {
+  const revealRef = useScrollReveal<HTMLDivElement>();
   const { session } = useSession();
   const startPath = session ? (session.user.clanId ? '/dashboard' : '/join') : '/register';
   const accountPath = session ? startPath : '/login';
@@ -49,6 +49,21 @@ export function HomePage() {
   const menuButton = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
   const closeMenu = () => setMenuOpen(false);
+  useEffect(() => {
+    // Cold fragment links arrive before the lazy page/font layout is ready.
+    const target = document.getElementById(window.location.hash.slice(1));
+    if (!target || !revealRef.current?.contains(target)) return;
+    let cancelled = false;
+    let frame = 0;
+    void document.fonts.ready.then(() => {
+      if (cancelled) return;
+      frame = requestAnimationFrame(() => target.scrollIntoView({ behavior: 'instant' }));
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [revealRef]);
   useEffect(() => {
     if (!menuOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -69,7 +84,10 @@ export function HomePage() {
     };
   }, [menuOpen]);
   return (
-    <div className="home-page">
+    <div className="home-page" ref={revealRef}>
+      <a className="home-skip-link" href="#home-content">
+        Đến nội dung chính
+      </a>
       <header className="home-nav" ref={header}>
         <Brand />
         <nav
@@ -110,9 +128,9 @@ export function HomePage() {
           {menuOpen ? <X size={25} /> : <Menu size={25} />}
         </button>
       </header>
-      <main>
+      <main id="home-content" tabIndex={-1}>
         <section className="home-hero home-container">
-          <div className="home-hero-copy">
+          <div className="home-hero-copy" data-reveal="">
             <p className="home-heritage-badge">DI SẢN GIA ĐÌNH · ĐƯỢC LƯU GIỮ QUA THẾ HỆ</p>
             <h1>
               Mỗi gia đình là một <span>câu chuyện đáng được lưu truyền</span>
@@ -124,24 +142,32 @@ export function HomePage() {
             <div className="home-hero-actions">
               <Link to={startPath} className="home-button">
                 Tạo gia phả đầu tiên
+                <ArrowRight size={17} aria-hidden="true" />
               </Link>
               <a href="#features" className="home-button home-button-outline">
                 Khám phá tính năng
               </a>
             </div>
+            <p className="home-hero-assurance">
+              <ShieldCheck size={17} aria-hidden="true" />
+              Gắn kết thế hệ · Tôn trọng sự riêng tư
+            </p>
           </div>
-          <div className="home-hero-art">
+          <div className="home-hero-art" data-reveal="" data-reveal-delay="100">
             <figure>
               <img
                 src="/assets/stitch-hero-temple.jpg"
                 alt="Không gian kiến trúc truyền thống Việt Nam với mái ngói và sân gạch"
+                width="512"
+                height="279"
+                fetchPriority="high"
               />
               <figcaption>Ký ức số 01 – Không gian kiến trúc truyền thống Việt Nam</figcaption>
             </figure>
             <div className="home-floating-tree">
               <FamilyIllustration compact />
             </div>
-            <div className="home-memory-float">
+            <div className="home-memory-float" aria-hidden="true">
               <span>
                 <Users size={25} />
               </span>
@@ -152,7 +178,11 @@ export function HomePage() {
             </div>
           </div>
         </section>
-        <section className="home-timeline home-container" aria-label="Hành trình qua các thế hệ">
+        <section
+          className="home-timeline home-container"
+          aria-label="Hành trình qua các thế hệ"
+          data-reveal=""
+        >
           <span>
             <i />
             Đời thứ 1 — Khởi nguồn
@@ -173,12 +203,18 @@ export function HomePage() {
             Hôm nay — Lưu truyền
           </span>
         </section>
-        <section className="home-features home-container" id="features">
-          <div className="home-section-heading">
-            <h2>Bảo tồn di sản gia đình</h2>
+        <section
+          className="home-features home-container"
+          id="features"
+          tabIndex={-1}
+          aria-labelledby="home-features-title"
+        >
+          <div className="home-section-heading" data-reveal="">
+            <p className="home-section-kicker">MỘT KHÔNG GIAN · NHIỀU THẾ HỆ</p>
+            <h2 id="home-features-title">Bảo tồn di sản gia đình</h2>
             <p>Các công cụ được thiết kế riêng để ghi lại và truyền đạt câu chuyện dòng họ.</p>
           </div>
-          <article className="home-chapter">
+          <article className="home-chapter" data-reveal="">
             <div className="home-chapter-copy">
               <span>CHƯƠNG 1</span>
               <h3>Cây gia phả trực quan</h3>
@@ -192,10 +228,15 @@ export function HomePage() {
               </Link>
             </div>
             <div className="home-chapter-art home-tree-art">
+              <span className="home-art-label">
+                <GitFork size={14} aria-hidden="true" />
+                Kết nối qua từng thế hệ
+              </span>
               <FamilyIllustration />
+              <span className="home-art-footnote">Sơ đồ quan hệ minh họa</span>
             </div>
           </article>
-          <article className="home-chapter home-chapter-reverse">
+          <article className="home-chapter home-chapter-reverse" data-reveal="">
             <div className="home-chapter-copy">
               <span>CHƯƠNG 2</span>
               <h3>Thư viện di sản</h3>
@@ -218,8 +259,14 @@ export function HomePage() {
                   <small>Tư liệu viết tay</small>
                 </div>
                 <figure className="home-old-photo">
-                  <img src="/assets/stitch-family-memory.jpg" alt="Ảnh tư liệu gia đình Việt Nam" />
-                  <figcaption>Ảnh tư liệu gia đình</figcaption>
+                  <img
+                    src="/assets/ceremony-03.jpg"
+                    alt="Nghi lễ truyền thống tại từ đường"
+                    width="3840"
+                    height="2160"
+                    loading="lazy"
+                  />
+                  <figcaption>Khoảnh khắc nghi lễ</figcaption>
                 </figure>
                 <div className="home-album-card">
                   <FolderHeart size={30} />
@@ -231,7 +278,7 @@ export function HomePage() {
               </div>
             </div>
           </article>
-          <article className="home-chapter">
+          <article className="home-chapter" data-reveal="">
             <div className="home-chapter-copy">
               <span>CHƯƠNG 3</span>
               <h3>Sự kiện dòng họ</h3>
@@ -248,10 +295,7 @@ export function HomePage() {
               <div className="home-mini-calendar">
                 <div>
                   <strong>Tháng 9, 2026</strong>
-                  <span>
-                    <ChevronLeft size={15} />
-                    <ChevronRight size={15} />
-                  </span>
+                  <CalendarDays size={17} aria-hidden="true" />
                 </div>
                 <div className="home-calendar-week">
                   {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((day) => (
@@ -281,7 +325,8 @@ export function HomePage() {
                 </div>
               </div>
               <div className="home-upcoming">
-                <h4>Sắp tới</h4>
+                <p className="home-calendar-caption">Lịch minh họa · Dương lịch</p>
+                <h4>Dịp sum họp</h4>
                 <div>
                   <span>
                     THG 9<strong>20</strong>
@@ -304,23 +349,37 @@ export function HomePage() {
             </div>
           </article>
         </section>
-        <section className="home-ai-section" id="photo-restoration">
+        <section
+          className="home-ai-section"
+          id="photo-restoration"
+          tabIndex={-1}
+          aria-labelledby="home-restoration-title"
+        >
           <div className="home-container">
-            <div className="home-section-heading">
+            <div className="home-section-heading" data-reveal="">
               <p className="home-section-kicker">ĐỂ KÝ ỨC LUÔN VẸN NGUYÊN</p>
-              <h2>Phục hồi ảnh cũ bằng AI</h2>
+              <h2 id="home-restoration-title">Phục hồi ảnh cũ bằng AI</h2>
               <p>Gìn giữ những gương mặt và khoảnh khắc thân thương qua từng thế hệ.</p>
             </div>
-            <div className="home-photo-comparison">
+            <div className="home-photo-comparison" data-reveal="">
               <img
                 src="/assets/stitch-family-memory.jpg"
-                alt="Ảnh tư liệu gia đình minh họa cho tính năng phục hồi ảnh"
+                alt="Ảnh đại gia đình nhiều thế hệ trong bản thiết kế Stitch"
+                width="512"
+                height="279"
+                loading="lazy"
               />
               <div
                 className="home-photo-before"
                 style={{ clipPath: `inset(0 ${100 - comparison}% 0 0)` }}
               >
-                <img src="/assets/stitch-family-memory.jpg" alt="" />
+                <img
+                  src="/assets/stitch-family-memory.jpg"
+                  alt=""
+                  width="512"
+                  height="279"
+                  loading="lazy"
+                />
               </div>
               <span className="home-photo-label home-photo-label-before">Hiệu ứng ảnh cũ</span>
               <span className="home-photo-label home-photo-label-after">Ảnh tư liệu</span>
@@ -329,6 +388,8 @@ export function HomePage() {
               </div>
               <input
                 aria-label="So sánh ảnh minh họa"
+                aria-describedby="home-comparison-note"
+                aria-valuetext={`${comparison}% hiệu ứng ảnh cũ, ${100 - comparison}% ảnh tư liệu`}
                 type="range"
                 min="5"
                 max="95"
@@ -336,14 +397,26 @@ export function HomePage() {
                 onChange={(event) => setComparison(Number(event.target.value))}
               />
             </div>
-            <p className="home-ai-note">
-              Hình so sánh minh họa. Chức năng phục hồi bằng AI đang được phát triển.
+            <p className="home-ai-note" id="home-comparison-note">
+              Kéo thanh hoặc dùng phím mũi tên để so sánh hiệu ứng màu trên cùng một ảnh minh họa.
+              Chức năng phục hồi bằng AI đang được phát triển.
             </p>
+            <div className="home-ai-action">
+              <Link className="home-button home-button-gold" to="/heritage/restore">
+                Khám phá phục hồi ảnh
+                <ArrowRight size={17} aria-hidden="true" />
+              </Link>
+            </div>
           </div>
         </section>
-        <section className="home-how home-container" id="how-it-works">
-          <div className="home-section-heading">
-            <h2>Cách hoạt động</h2>
+        <section
+          className="home-how home-container"
+          id="how-it-works"
+          tabIndex={-1}
+          aria-labelledby="home-how-title"
+        >
+          <div className="home-section-heading" data-reveal="">
+            <h2 id="home-how-title">Cách hoạt động</h2>
             <p>Dễ dàng bắt đầu hành trình tìm về cội nguồn chỉ với vài bước đơn giản.</p>
           </div>
           <div className="home-process">
@@ -361,7 +434,7 @@ export function HomePage() {
                 text: 'Kết nối các thành viên để cùng nhau xây dựng và gìn giữ.',
               },
             ].map((step, index) => (
-              <article key={step.title}>
+              <article key={step.title} data-reveal="" data-reveal-delay={String(index * 80)}>
                 <span>0{index + 1}</span>
                 <div>
                   <h3>{step.title}</h3>
@@ -371,10 +444,15 @@ export function HomePage() {
             ))}
           </div>
         </section>
-        <section className="home-privacy-wrap home-container" id="privacy">
-          <div className="home-privacy">
+        <section
+          className="home-privacy-wrap home-container"
+          id="privacy"
+          tabIndex={-1}
+          aria-labelledby="home-privacy-title"
+        >
+          <div className="home-privacy" data-reveal="">
             <div>
-              <h2>Ký ức gia đình luôn thuộc về gia đình bạn</h2>
+              <h2 id="home-privacy-title">Ký ức gia đình luôn thuộc về gia đình bạn</h2>
               <p>
                 VietLineage được xây dựng với nguyên tắc tôn trọng sự riêng tư và quyền quyết định
                 của gia đình đối với dữ liệu dòng họ.
@@ -407,7 +485,8 @@ export function HomePage() {
             </div>
           </div>
         </section>
-        <section className="home-final-cta home-container">
+        <section className="home-final-cta home-container" data-reveal="">
+          <p className="home-section-kicker">VIẾT TIẾP CÂU CHUYỆN GIA ĐÌNH</p>
           <h2>Bắt đầu từ một cái tên bạn còn nhớ</h2>
           <p>
             Hành trình ngàn dặm bắt đầu từ một bước chân. Hãy viết xuống cái tên đầu tiên để kết nối
@@ -425,7 +504,7 @@ export function HomePage() {
             <Brand />
             <p>Nền tảng gìn giữ và lưu truyền di sản số dành riêng cho các dòng họ Việt Nam.</p>
           </div>
-          <div className="home-footer-column">
+          <nav className="home-footer-column" aria-label="Sản phẩm VietLineage">
             <h3>Sản phẩm</h3>
             <Link to="/tree">
               <GitFork size={15} />
@@ -440,8 +519,8 @@ export function HomePage() {
               <CalendarDays size={15} />
               Sự kiện dòng họ
             </Link>
-          </div>
-          <div className="home-footer-column">
+          </nav>
+          <nav className="home-footer-column" aria-label="Bắt đầu với VietLineage">
             <h3>Bắt đầu</h3>
             <a href="#how-it-works">Hướng dẫn sử dụng</a>
             <Link to={session ? '/join' : '/register'}>
@@ -452,7 +531,7 @@ export function HomePage() {
             <Link to="/families/nguyen-dinh">Khám phá trang dòng họ</Link>
             <Link to="/legal/terms">Điều khoản sử dụng</Link>
             <Link to="/legal/privacy">Chính sách quyền riêng tư</Link>
-          </div>
+          </nav>
         </div>
         <div className="home-footer-bottom home-container">
           <span>© 2026 VietLineage. Gìn giữ bản sắc Việt.</span>

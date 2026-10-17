@@ -15,6 +15,7 @@ export function resolveStandalonePageTitle(pathname: string): string | undefined
     '/legal/privacy': 'Chính sách quyền riêng tư',
     '/legal/terms': 'Điều khoản sử dụng',
     '/screens': 'Danh mục màn hình',
+    '/platform': 'Quản trị nền tảng',
   };
   if (standaloneTitles[pathname]) return standaloneTitles[pathname];
   const oauth = /^\/(login|register)\/(google|facebook)$/.exec(pathname);
@@ -30,6 +31,10 @@ export function resolveStandalonePageTitle(pathname: string): string | undefined
 const titles: Readonly<Record<string, string>> = {
   '/dashboard': 'Bảng điều khiển',
   '/tree': 'Cây gia phả',
+  '/family-records': 'Hồ sơ gia phả mở rộng',
+  '/subscription': 'Gói dịch vụ',
+  '/donations': 'Đóng góp dòng họ',
+  '/requests': 'Yêu cầu & phản ánh',
   '/members': 'Hồ sơ lịch sử',
   '/members/new': 'Thêm thành viên',
   '/events': 'Sự kiện dòng họ',

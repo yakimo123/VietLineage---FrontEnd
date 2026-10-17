@@ -20,9 +20,10 @@ import {
   Tablet,
   Upload,
 } from 'lucide-react';
-import { Link, useBeforeUnload } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Badge } from '@/shared/ui';
 import { preferredScrollBehavior } from '@/shared/lib/motion';
+import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { QrImage, copyPublicLink } from '@/features/public/QrImage';
 import {
   AdministrationFeedback,
@@ -61,6 +62,19 @@ const aiPrompts = {
   'Trang nhã tối giản':
     'Minimal Vietnamese ancestral heritage cover, warm ivory paper, subtle lotus ornament and antique gold border, calm elegant atmosphere, empty central space, no people, no letters, no text, no logo, no watermark. Wide 3:1 composition.',
 };
+const validatedEditorFields = new Set([
+  'name',
+  'slogan',
+  'description',
+  'foundedYear',
+  'hometown',
+  'slug',
+]);
+type EditorError = { field: string; message: string };
+
+function focusEditorField(field: string) {
+  requestAnimationFrame(() => document.getElementById(`public-editor-${field}`)?.focus());
+}
 
 function EditorSection({
   id,
@@ -177,7 +191,7 @@ function PublicEditorForm({
   const [config, setConfig] = useState(() => structuredClone(initialConfig));
   const [saved, setSaved] = useState(() => structuredClone(initialConfig));
   const [published, setPublished] = useState(() => structuredClone(initiallyPublished));
-  const [errors, setErrors] = useState<string[]>([]);
+  const [errors, setErrors] = useState<EditorError[]>([]);
   const [previewMode, setPreviewMode] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [previewExpanded, setPreviewExpanded] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -188,16 +202,25 @@ function PublicEditorForm({
   const [prompt, setPrompt] = useState<string>(aiPrompts['Từ đường truyền thống']);
   const [editSection, setEditSection] = useState<PublicSection | null>(null);
   const imageSequence = useRef({ logo: 0, cover: 0 });
+  // A ref closes the same-tick/double-submit gap before React Query renders
+  // its pending state. Never reset the mutation observer while a save is queued.
+  const savingRef = useRef(false);
   const [pendingImages, setPendingImages] = useState({ logo: false, cover: false });
   const readingImage = pendingImages.logo || pendingImages.cover;
   const dirty = JSON.stringify(config) !== JSON.stringify(saved);
   const unpublished = JSON.stringify(config) !== JSON.stringify(published);
+  const editingSection =
+    editSection !== null &&
+    editSection.content !==
+      config.sections.find((section) => section.id === editSection.id)?.content;
+  const { markClean } = useUnsavedChanges({
+    dirty: dirty || readingImage || editingSection,
+    pending: mutation.isPending,
+    description: 'Bản nháp trang dòng họ có thay đổi chưa lưu trên thiết bị này.',
+  });
   // Sharing actions must target the applied page, not an unsaved/unapplied slug.
   const publicUrl = `${window.location.origin}/families/${published.slug}`;
   const draftUrl = `${window.location.origin}/families/${config.slug}`;
-  useBeforeUnload((event) => {
-    if (dirty || readingImage) event.preventDefault();
-  });
   useEffect(() => {
     const sequence = imageSequence.current;
     return () => {
@@ -207,15 +230,19 @@ function PublicEditorForm({
   }, []);
 
   function cancelImage(field: 'logo' | 'cover') {
+    if (savingRef.current) return;
     imageSequence.current[field] += 1;
     setPendingImages((current) => ({ ...current, [field]: false }));
   }
 
   function update<K extends keyof PublicPageConfig>(key: K, value: PublicPageConfig[K]) {
+    if (savingRef.current) return;
     setConfig((current) => ({ ...current, [key]: value }));
+    setErrors((current) => current.filter((error) => error.field !== key));
     mutation.reset();
   }
   function selectStyle(style: PublicStyle) {
+    if (savingRef.current) return;
     const preset = publicStylePresets[style];
     setConfig((current) => ({
       ...current,
@@ -226,20 +253,28 @@ function PublicEditorForm({
     }));
   }
   async function save(publish: boolean) {
-    if (readingImage) return;
+    if (savingRef.current || mutation.isPending || readingImage) return;
     const parsed = publicPageSchema.safeParse(config);
     if (!parsed.success) {
-      setErrors(parsed.error.issues.map((issue) => issue.message));
+      const issues = parsed.error.issues.map((issue) => ({
+        field: String(issue.path[0] ?? ''),
+        message: issue.message,
+      }));
+      setErrors(issues);
       setPublishOpen(false);
-      window.scrollTo({ top: 0, behavior: preferredScrollBehavior() });
+      const firstField = issues.find((issue) => validatedEditorFields.has(issue.field));
+      if (firstField) focusEditorField(firstField.field);
+      else window.scrollTo({ top: 0, behavior: preferredScrollBehavior() });
       return;
     }
     setErrors([]);
+    savingRef.current = true;
     try {
       const state = await mutation.mutateAsync({ action: 'public', config: parsed.data, publish });
       setSaved(structuredClone(state.draft));
       setConfig(structuredClone(state.draft));
       if (publish) setPublished(structuredClone(state.published));
+      markClean();
       setPublishOpen(false);
       onFeedback(
         publish
@@ -248,24 +283,31 @@ function PublicEditorForm({
       );
     } catch {
       /* Mutation error is rendered inline. */
+    } finally {
+      savingRef.current = false;
     }
   }
   async function resetDefault() {
+    if (savingRef.current || mutation.isPending || readingImage) return;
     cancelImage('logo');
     cancelImage('cover');
+    savingRef.current = true;
     try {
       const state = await mutation.mutateAsync({ action: 'reset-public' });
       setConfig(structuredClone(state.draft));
       setSaved(structuredClone(state.draft));
+      markClean();
       setErrors([]);
       setResetOpen(false);
       onFeedback('Đã khôi phục bản nháp mặc định; bản xem trước đã áp dụng được giữ nguyên.');
     } catch {
       /* Inline mutation error. */
+    } finally {
+      savingRef.current = false;
     }
   }
   async function chooseImage(file: File | undefined, field: 'logo' | 'cover') {
-    if (!file) return;
+    if (!file || savingRef.current) return;
     const sequence = ++imageSequence.current[field];
     setPendingImages((current) => ({ ...current, [field]: true }));
     try {
@@ -287,6 +329,7 @@ function PublicEditorForm({
     }
   }
   function moveSection(index: number, direction: -1 | 1) {
+    if (savingRef.current) return;
     setConfig((current) => {
       const next = [...current.sections];
       const target = index + direction;
@@ -303,6 +346,25 @@ function PublicEditorForm({
       onFeedback(error instanceof Error ? error.message : 'Chưa sao chép được nội dung.', true);
     }
   }
+  function whenEditable(action: () => void) {
+    if (!savingRef.current) action();
+  }
+  function fieldProps(field: string) {
+    const invalid = errors.some((error) => error.field === field);
+    return {
+      id: `public-editor-${field}`,
+      'aria-invalid': invalid,
+      'aria-describedby': invalid ? `public-editor-${field}-error` : undefined,
+    };
+  }
+  function fieldError(field: string) {
+    const error = errors.find((item) => item.field === field);
+    return error ? (
+      <span className="field-error" id={`public-editor-${field}-error`}>
+        {error.message}
+      </span>
+    ) : null;
+  }
 
   return (
     <>
@@ -311,14 +373,34 @@ function PublicEditorForm({
           <strong>Kiểm tra lại thông tin trước khi lưu:</strong>
           <ul>
             {errors.map((error, index) => (
-              <li key={`${error}-${index}`}>{error}</li>
+              <li key={`${error.field}-${index}`}>
+                {validatedEditorFields.has(error.field) ? (
+                  <a
+                    href={`#public-editor-${error.field}`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      focusEditorField(error.field);
+                    }}
+                  >
+                    {error.message}
+                  </a>
+                ) : (
+                  error.message
+                )}
+              </li>
             ))}
           </ul>
         </div>
       )}
       {mutation.error && <AdministrationFeedback error message={mutation.error.message} />}
       <div className="public-editor-layout">
-        <div className="public-editor-fields">
+        <fieldset
+          className="public-editor-fields"
+          aria-label="Tùy chỉnh bản nháp trang dòng họ"
+          aria-busy={mutation.isPending}
+          disabled={mutation.isPending}
+          style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}
+        >
           <EditorSection
             id="public-identity"
             number={1}
@@ -353,6 +435,7 @@ function PublicEditorForm({
                   <button
                     className="button button-ghost"
                     onClick={() => {
+                      if (savingRef.current) return;
                       cancelImage('logo');
                       update('logo', '');
                     }}
@@ -367,35 +450,46 @@ function PublicEditorForm({
               <label className="field">
                 Tên hiển thị dòng họ
                 <input
+                  {...fieldProps('name')}
+                  aria-label="Tên hiển thị dòng họ"
                   className="input"
                   maxLength={100}
                   value={config.name}
                   onChange={(event) => update('name', event.target.value)}
                 />
+                {fieldError('name')}
               </label>
               <label className="field">
                 Slogan / Câu đối dòng họ
                 <input
+                  {...fieldProps('slogan')}
+                  aria-label="Slogan / Câu đối dòng họ"
                   className="input"
                   maxLength={180}
                   value={config.slogan}
                   onChange={(event) => update('slogan', event.target.value)}
                 />
+                {fieldError('slogan')}
               </label>
             </div>
             <label className="field">
               Mô tả ngắn công khai
               <textarea
+                {...fieldProps('description')}
+                aria-label="Mô tả ngắn công khai"
                 className="textarea"
                 maxLength={600}
                 value={config.description}
                 onChange={(event) => update('description', event.target.value)}
               />
+              {fieldError('description')}
             </label>
             <div className="form-grid">
               <label className="field">
                 Năm khởi lập
                 <input
+                  {...fieldProps('foundedYear')}
+                  aria-label="Năm khởi lập"
                   className="input"
                   type="number"
                   min={1}
@@ -403,15 +497,19 @@ function PublicEditorForm({
                   value={config.foundedYear || ''}
                   onChange={(event) => update('foundedYear', Number(event.target.value))}
                 />
+                {fieldError('foundedYear')}
               </label>
               <label className="field">
                 Địa danh gốc / Quê quán
                 <input
+                  {...fieldProps('hometown')}
+                  aria-label="Địa danh gốc / Quê quán"
                   className="input"
                   maxLength={150}
                   value={config.hometown}
                   onChange={(event) => update('hometown', event.target.value)}
                 />
+                {fieldError('hometown')}
               </label>
             </div>
             <label className="admin-check-setting">
@@ -457,11 +555,17 @@ function PublicEditorForm({
                   }}
                 />
               </label>
-              <button className="button button-secondary" onClick={() => setLibraryOpen(true)}>
+              <button
+                className="button button-secondary"
+                onClick={() => whenEditable(() => setLibraryOpen(true))}
+              >
                 <Image size={16} />
                 Chọn từ thư viện
               </button>
-              <button className="button button-secondary" onClick={() => setAiOpen(true)}>
+              <button
+                className="button button-secondary"
+                onClick={() => whenEditable(() => setAiOpen(true))}
+              >
                 <Sparkles size={16} />
                 Gợi ý tạo ảnh AI
               </button>
@@ -719,7 +823,7 @@ function PublicEditorForm({
                   <button
                     type="button"
                     className="button button-ghost"
-                    onClick={() => setEditSection(structuredClone(section))}
+                    onClick={() => whenEditable(() => setEditSection(structuredClone(section)))}
                   >
                     Chỉnh sửa nội dung
                   </button>
@@ -752,6 +856,7 @@ function PublicEditorForm({
               <div className="public-editor-slug">
                 <span>/families/</span>
                 <input
+                  {...fieldProps('slug')}
                   className="input"
                   aria-label="Định danh trang dòng họ"
                   maxLength={80}
@@ -759,6 +864,7 @@ function PublicEditorForm({
                   onChange={(event) => update('slug', event.target.value)}
                 />
               </div>
+              {fieldError('slug')}
             </label>
             <p className="public-editor-url">{publicUrl}</p>
             {config.slug !== published.slug && (
@@ -775,7 +881,10 @@ function PublicEditorForm({
                 <Copy size={16} />
                 Sao chép liên kết
               </button>
-              <button className="button button-secondary" onClick={() => setQrOpen(true)}>
+              <button
+                className="button button-secondary"
+                onClick={() => whenEditable(() => setQrOpen(true))}
+              >
                 <QrCode size={16} />
                 Tạo mã QR
               </button>
@@ -789,7 +898,7 @@ function PublicEditorForm({
               trước; chưa đăng ký tên miền hoặc xuất bản Internet.
             </p>
           </EditorSection>
-        </div>
+        </fieldset>
         <aside className="public-editor-preview-column">
           <div className="public-editor-preview-sticky">
             <div className="public-editor-preview-header">
@@ -833,19 +942,23 @@ function PublicEditorForm({
       <div className="public-editor-savebar">
         <span role="status" aria-live="polite">
           <i className={dirty ? 'pending' : ''} />
-          {readingImage
-            ? 'Đang kiểm tra ảnh đã chọn…'
-            : dirty
-              ? 'Có thay đổi chưa lưu'
-              : unpublished
-                ? 'Bản nháp chưa áp dụng'
-                : 'Đã đồng bộ bản xem trước'}
+          {mutation.isPending
+            ? mutation.isPaused
+              ? 'Đang chờ kết nối để lưu bản nháp…'
+              : 'Đang lưu bản nháp…'
+            : readingImage
+              ? 'Đang kiểm tra ảnh đã chọn…'
+              : dirty
+                ? 'Có thay đổi chưa lưu'
+                : unpublished
+                  ? 'Bản nháp chưa áp dụng'
+                  : 'Đã đồng bộ bản xem trước'}
         </span>
         <div className="inline-actions">
           <button
             className="button button-ghost"
             disabled={mutation.isPending || readingImage}
-            onClick={() => setResetOpen(true)}
+            onClick={() => whenEditable(() => setResetOpen(true))}
           >
             <RotateCcw size={15} />
             Khôi phục mặc định
@@ -854,6 +967,7 @@ function PublicEditorForm({
             className="button button-secondary"
             disabled={(!dirty && !readingImage) || mutation.isPending}
             onClick={() => {
+              if (savingRef.current) return;
               cancelImage('logo');
               cancelImage('cover');
               setConfig(structuredClone(saved));
@@ -874,7 +988,7 @@ function PublicEditorForm({
           <button
             className="button button-primary"
             disabled={mutation.isPending || readingImage || !unpublished}
-            onClick={() => setPublishOpen(true)}
+            onClick={() => whenEditable(() => setPublishOpen(true))}
           >
             <Check size={16} />
             Áp dụng xem trước
@@ -882,13 +996,20 @@ function PublicEditorForm({
         </div>
       </div>
       {libraryOpen && (
-        <AdminDialog wide title="Chọn ảnh từ thư viện di sản" onClose={() => setLibraryOpen(false)}>
+        <AdminDialog
+          wide
+          title="Chọn ảnh từ thư viện di sản"
+          busy={mutation.isPending}
+          onClose={() => whenEditable(() => setLibraryOpen(false))}
+        >
           <p className="muted">Các ảnh nguồn Stitch và tư liệu mẫu đã lưu trong dự án.</p>
           <div className="public-editor-library">
             {coverLibrary.map((image) => (
               <button
                 key={image.src}
+                disabled={mutation.isPending}
                 onClick={() => {
+                  if (savingRef.current) return;
                   cancelImage('cover');
                   update('cover', image.src);
                   setLibraryOpen(false);
@@ -904,7 +1025,8 @@ function PublicEditorForm({
       {publishOpen && (
         <AdminDialog
           title="Áp dụng bản xem trước trang dòng họ?"
-          onClose={() => setPublishOpen(false)}
+          busy={mutation.isPending}
+          onClose={() => whenEditable(() => setPublishOpen(false))}
         >
           <p>
             Nhận diện, màu sắc và các phần nội dung đã chọn sẽ được áp dụng vào trang công khai{' '}
@@ -933,7 +1055,7 @@ function PublicEditorForm({
             <button
               className="button button-secondary"
               disabled={mutation.isPending}
-              onClick={() => setPublishOpen(false)}
+              onClick={() => whenEditable(() => setPublishOpen(false))}
             >
               Quay lại chỉnh sửa
             </button>
@@ -948,13 +1070,21 @@ function PublicEditorForm({
         </AdminDialog>
       )}
       {resetOpen && (
-        <AdminDialog title="Khôi phục bản nháp mặc định?" onClose={() => setResetOpen(false)}>
+        <AdminDialog
+          title="Khôi phục bản nháp mặc định?"
+          busy={mutation.isPending}
+          onClose={() => whenEditable(() => setResetOpen(false))}
+        >
           <p>
             Thao tác sẽ thay thế bản nháp hiện tại, gồm ảnh tự chọn, màu và nội dung. Bản xem trước
             đã áp dụng được giữ nguyên.
           </p>
           <div className="admin-footer-actions">
-            <button className="button button-secondary" onClick={() => setResetOpen(false)}>
+            <button
+              className="button button-secondary"
+              disabled={mutation.isPending}
+              onClick={() => whenEditable(() => setResetOpen(false))}
+            >
               Giữ bản nháp
             </button>
             <button
@@ -968,26 +1098,39 @@ function PublicEditorForm({
         </AdminDialog>
       )}
       {editSection && (
-        <AdminDialog title={`Chỉnh sửa: ${editSection.label}`} onClose={() => setEditSection(null)}>
+        <AdminDialog
+          title={`Chỉnh sửa: ${editSection.label}`}
+          busy={mutation.isPending}
+          onClose={() => whenEditable(() => setEditSection(null))}
+        >
           <label className="field">
             Nội dung công khai
             <textarea
               className="textarea public-editor-content-textarea"
               maxLength={2000}
               value={editSection.content}
-              onChange={(event) => setEditSection({ ...editSection, content: event.target.value })}
+              disabled={mutation.isPending}
+              onChange={(event) =>
+                whenEditable(() => setEditSection({ ...editSection, content: event.target.value }))
+              }
             />
           </label>
           <p className="muted small">
             {editSection.content.length}/2.000 ký tự • Không nhập dữ liệu cá nhân nhạy cảm.
           </p>
           <div className="admin-footer-actions">
-            <button className="button button-secondary" onClick={() => setEditSection(null)}>
+            <button
+              className="button button-secondary"
+              disabled={mutation.isPending}
+              onClick={() => whenEditable(() => setEditSection(null))}
+            >
               Hủy
             </button>
             <button
               className="button button-primary"
+              disabled={mutation.isPending}
               onClick={() => {
+                if (savingRef.current) return;
                 update(
                   'sections',
                   config.sections.map((section) =>

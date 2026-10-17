@@ -5,7 +5,22 @@ dist/
 !.env.example
 test-results/
 playwright-report/
+coverage/
+.nyc_output/
 *.log
 .DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.temp
+*.swp
+*.pem
+*.key
+credentials.json
+serviceAccountKey.json
 .idea/
 *.tsbuildinfo
+
+# Personal account-transfer notes include a chat share link; keep them on this machine.
+/docs/ACCOUNT-HANDOFF-2026-10-13.md
+/docs/TRANSFER-README-2026-10-13.md

@@ -30,6 +30,10 @@ test('join invalidates changed lookup results and requires fresh invitation cons
   const dialog = page.getByRole('dialog', { name: 'Xác nhận tham gia dòng họ' });
   await dialog.getByRole('checkbox').check();
   await page.keyboard.press('Escape');
+  await page
+    .getByRole('dialog', { name: 'Bỏ thay đổi chưa lưu?', exact: true })
+    .getByRole('button', { name: 'Bỏ thay đổi', exact: true })
+    .click();
   await result.getByRole('button', { name: 'Tham gia dòng họ', exact: true }).click();
   await expect(dialog.getByRole('checkbox')).not.toBeChecked();
   const close = dialog.getByRole('button', { name: 'Đóng hộp thoại' });

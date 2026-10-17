@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canManageClan, canManageContent } from './access';
+import { canManageClan, canManageContent, canManagePlatform } from './access';
 import type { AuthUser } from './schemas';
 
 describe('clan management UI guard', () => {
@@ -17,12 +17,13 @@ describe('clan management UI guard', () => {
     expect(canManageClan(user('manager'))).toBe(false);
   });
   it('reserves clan administration for administrators, not content managers', () => {
-    for (const role of ['clan-admin', 'platform-admin'] as const)
-      expect(canManageClan(user(role))).toBe(true);
+    expect(canManageClan(user('clan-admin'))).toBe(true);
+    expect(canManageClan(user('platform-admin'))).toBe(false);
   });
   it('allows managers to maintain content and events but not members or contributors', () => {
-    for (const role of ['manager', 'clan-admin', 'platform-admin'] as const)
+    for (const role of ['manager', 'clan-admin'] as const)
       expect(canManageContent(user(role))).toBe(true);
+    expect(canManageContent(user('platform-admin'))).toBe(false);
     expect(canManageContent(user('member'))).toBe(false);
     expect(canManageContent(user('contributor'))).toBe(false);
     expect(canManageContent(null)).toBe(false);
@@ -39,5 +40,11 @@ describe('clan management UI guard', () => {
       expect(canManageClan(unlinkedUser)).toBe(false);
       expect(canManageContent(unlinkedUser)).toBe(false);
     }
+  });
+  it('separates platform capabilities from clan roles even without a clan', () => {
+    expect(canManagePlatform({ ...user('platform-admin'), clanId: undefined })).toBe(true);
+    for (const role of ['member', 'contributor', 'manager', 'clan-admin'] as const)
+      expect(canManagePlatform(user(role))).toBe(false);
+    expect(canManagePlatform(null)).toBe(false);
   });
 });

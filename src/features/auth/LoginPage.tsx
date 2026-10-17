@@ -7,6 +7,9 @@ import { useSession } from './session';
 import { PasswordField, ProviderLinks } from './components/AuthPanel';
 import { authApi } from './api/auth-api';
 import { authenticationDestination, authenticationPath, loginSchema } from './schemas';
+import { focusFirstInvalidControl } from './form-focus';
+import { useAuthAttempt, type AuthAttempt } from './use-auth-attempt';
+import type { LoginInput } from './schemas';
 import './auth.css';
 
 export function LoginPage() {
@@ -15,11 +18,20 @@ export function LoginPage() {
   const [params] = useSearchParams();
   const [values, setValues] = useState({ identifier: '', password: '', remember: false });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const beginAttempt = useAuthAttempt();
   const mutation = useMutation({
-    mutationFn: authApi.login,
-    onSuccess: (user) => {
-      signIn(user, values.remember);
-      navigate(authenticationDestination(user, params.get('returnTo')), { replace: true });
+    mutationFn: async (input: {
+      values: LoginInput;
+      returnTo: string | null;
+      attempt: AuthAttempt;
+    }) => {
+      if (!input.attempt.isCurrent()) throw new Error('Yêu cầu đăng nhập trước đã kết thúc.');
+      return { user: await authApi.login(input.values), input };
+    },
+    onSuccess: ({ user, input }) => {
+      if (!input.attempt.isCurrent()) return;
+      signIn(user, input.values.remember);
+      navigate(authenticationDestination(user, input.returnTo), { replace: true });
     },
   });
   return (
@@ -51,8 +63,10 @@ export function LoginPage() {
           <p className="login-subtitle">Đăng nhập để tiếp nối câu chuyện dòng họ.</p>
           <form
             noValidate
+            aria-busy={mutation.isPending}
             onSubmit={(event) => {
               event.preventDefault();
+              if (mutation.isPending) return;
               const parsed = loginSchema.safeParse(values);
               if (!parsed.success) {
                 setErrors(
@@ -60,10 +74,15 @@ export function LoginPage() {
                     parsed.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
                   ),
                 );
+                focusFirstInvalidControl(event.currentTarget);
                 return;
               }
               setErrors({});
-              mutation.mutate(parsed.data);
+              mutation.mutate({
+                values: parsed.data,
+                returnTo: params.get('returnTo'),
+                attempt: beginAttempt(),
+              });
             }}
           >
             <div className="field">
@@ -80,6 +99,7 @@ export function LoginPage() {
                   onChange={(event) => setValues({ ...values, identifier: event.target.value })}
                   aria-invalid={!!errors.identifier}
                   aria-describedby={errors.identifier ? 'login-identifier-error' : undefined}
+                  disabled={mutation.isPending}
                 />
               </div>
               {errors.identifier && (
@@ -95,12 +115,14 @@ export function LoginPage() {
               onChange={(password) => setValues({ ...values, password })}
               error={errors.password}
               autoComplete="current-password"
+              disabled={mutation.isPending}
             />
             <div className="login-options">
               <label>
                 <input
                   type="checkbox"
                   checked={values.remember}
+                  disabled={mutation.isPending}
                   onChange={(event) => setValues({ ...values, remember: event.target.checked })}
                 />
                 Ghi nhớ đăng nhập
@@ -113,7 +135,7 @@ export function LoginPage() {
               </Link>
             </div>
             {mutation.error && (
-              <p className="field-error" role="alert">
+              <p className="field-error auth-feedback" role="alert">
                 {mutation.error.message}
               </p>
             )}

@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, Link, useLocation } from 'react-router-dom';
 import { useSession } from '@/features/auth/session';
-import { canManageClan, canManageContent } from '@/features/auth/access';
+import { canManageClan, canManageContent, canManagePlatform } from '@/features/auth/access';
 import { isMockMode } from '@/shared/config/env';
 import { PageLoading, EmptyState } from '@/shared/ui';
 import { AppLayout } from '../layouts/AppLayout';
 import { resolveStandalonePageTitle } from './navigation-context';
+import { NotFoundPage } from './NotFoundPage';
 
 const HomePage = lazy(() =>
   import('@/features/public/HomePage').then((m) => ({ default: m.HomePage })),
@@ -115,6 +116,40 @@ const ActivityPage = lazy(() =>
 const PublicPageEditorPage = lazy(() =>
   import('@/features/administration').then((m) => ({ default: m.PublicPageEditorPage })),
 );
+const PlatformPage = lazy(() =>
+  import('@/features/platform/PlatformPage').then((m) => ({ default: m.PlatformPage })),
+);
+const RequestsPage = lazy(() =>
+  import('@/features/requests/RequestsPage').then((m) => ({ default: m.RequestsPage })),
+);
+const SubscriptionPage = lazy(() =>
+  import('@/features/subscription/SubscriptionPage').then((m) => ({ default: m.SubscriptionPage })),
+);
+const DonationsPage = lazy(() =>
+  import('@/features/donations/DonationsPage').then((m) => ({ default: m.DonationsPage })),
+);
+const FamilyRecordsPage = lazy(() =>
+  import('@/features/family-records').then((m) => ({ default: m.FamilyRecordsPage })),
+);
+
+function PlatformGate() {
+  const { session } = useSession();
+  return canManagePlatform(session?.user) ? (
+    <Outlet />
+  ) : (
+    <main className="main-content">
+      <EmptyState
+        title="Không có quyền quản trị nền tảng"
+        description="Quản trị dòng họ không đồng nghĩa với quản trị toàn hệ thống."
+        action={
+          <Link className="button button-primary" to="/dashboard">
+            Về không gian của bạn
+          </Link>
+        }
+      />
+    </main>
+  );
+}
 
 function SessionGate() {
   const { session, isLoading } = useSession();
@@ -129,6 +164,7 @@ function SessionGate() {
 
 function ClanMembershipGate() {
   const { session } = useSession();
+  if (canManagePlatform(session?.user)) return <Navigate to="/platform" replace />;
   if (!session?.user.clanId) return <Navigate to="/join" replace />;
   if (isMockMode && session.user.clanId !== 'nguyen-dinh')
     return (
@@ -147,11 +183,13 @@ function ClanMembershipGate() {
 
 function AccountJoinPage() {
   const { session } = useSession();
+  if (canManagePlatform(session?.user)) return <Navigate to="/platform" replace />;
   return <JoinPage key={session?.user.id} />;
 }
 
 function AccountClanJoinPage() {
   const { session } = useSession();
+  if (canManagePlatform(session?.user)) return <Navigate to="/platform" replace />;
   return <ClanJoinPage key={session?.user.id} />;
 }
 
@@ -222,6 +260,9 @@ export function AppRoutes() {
             <Route path="/screens" element={<ScreenCatalogPage />} />
           )}
           <Route element={<SessionGate />}>
+            <Route element={<PlatformGate />}>
+              <Route path="/platform" element={<PlatformPage />} />
+            </Route>
             <Route path="/join" element={<AccountJoinPage />} />
             <Route path="/families/:familySlug/join" element={<AccountClanJoinPage />} />
             <Route element={<ClanMembershipGate />}>
@@ -234,6 +275,10 @@ export function AppRoutes() {
                 <Route path="/members/:memberId/qr" element={<MemberQrPage />} />
                 <Route path="/tree" element={<GenealogyPage />} />
                 <Route path="/relationships" element={<RelationshipPage />} />
+                <Route path="/family-records" element={<FamilyRecordsPage />} />
+                <Route path="/subscription" element={<SubscriptionPage />} />
+                <Route path="/donations" element={<DonationsPage />} />
+                <Route path="/requests" element={<RequestsPage />} />
                 <Route path="/events" element={<EventsPage />} />
                 <Route path="/events/new" element={<EventCreatePage />} />
                 <Route path="/events/:eventId" element={<EventDetailPage />} />
@@ -255,20 +300,7 @@ export function AppRoutes() {
               </Route>
             </Route>
           </Route>
-          <Route
-            path="*"
-            element={
-              <EmptyState
-                title="Không tìm thấy trang"
-                description="Đường dẫn không tồn tại hoặc nội dung đã được chuyển."
-                action={
-                  <Link className="button button-primary" to="/">
-                    Về trang chủ
-                  </Link>
-                }
-              />
-            }
-          />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
     </>

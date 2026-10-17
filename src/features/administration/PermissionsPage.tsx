@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { History, LockKeyhole, Plus, Search, ShieldCheck, Users } from 'lucide-react';
 import { Avatar, Badge, EmptyState } from '@/shared/ui';
+import { useConfirmNavigation, useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useMembers } from '@/features/members/repository';
 import {
   AdministrationFeedback,
@@ -36,9 +37,17 @@ function PersonPermissionEditor({
   const [role, setRole] = useState(person.role);
   const [permissions, setPermissions] = useState<Permission[]>(person.permissions);
   const dirty =
-    role !== person.role || JSON.stringify(permissions) !== JSON.stringify(person.permissions);
+    role !== person.role ||
+    permissions.length !== person.permissions.length ||
+    permissions.some((permission) => !person.permissions.includes(permission));
+  const { markClean, confirmDiscard } = useUnsavedChanges({
+    dirty,
+    pending: mutation.isPending,
+    description: `Chức vụ và quyền hạn của ${person.name}.`,
+  });
   const inherited = inheritedByRole[role];
   function togglePermission(permission: Permission) {
+    if (mutation.isPending) return;
     setPermissions((current) =>
       current.includes(permission)
         ? current.filter((item) => item !== permission)
@@ -46,8 +55,10 @@ function PersonPermissionEditor({
     );
   }
   async function save() {
+    if (mutation.isPending || !dirty || person.status !== 'active') return;
     try {
       await mutation.mutateAsync({ action: 'person', id: person.id, role, permissions });
+      markClean();
       onSaved(`Đã lưu chức vụ và quyền của ${person.name} trên trình duyệt này.`);
     } catch {
       /* The mutation error is rendered inline. */
@@ -70,7 +81,7 @@ function PersonPermissionEditor({
           className="select"
           value={role}
           onChange={(event) => setRole(event.target.value as CommitteeRole)}
-          disabled={person.status !== 'active'}
+          disabled={person.status !== 'active' || mutation.isPending}
         >
           {Object.entries(committeeRoleLabels).map(([key, value]) => (
             <option value={key} key={key}>
@@ -109,7 +120,7 @@ function PersonPermissionEditor({
                     aria-label={item.label}
                     type="checkbox"
                     checked={permissions.includes(item.key)}
-                    disabled={person.status !== 'active'}
+                    disabled={person.status !== 'active' || mutation.isPending}
                     onChange={() => togglePermission(item.key)}
                   />
                 )}
@@ -130,11 +141,13 @@ function PersonPermissionEditor({
         <button
           className="button button-secondary"
           disabled={!dirty || mutation.isPending}
-          onClick={() => {
-            setRole(person.role);
-            setPermissions(person.permissions);
-            mutation.reset();
-          }}
+          onClick={() =>
+            confirmDiscard(() => {
+              setRole(person.role);
+              setPermissions(person.permissions);
+              mutation.reset();
+            })
+          }
         >
           Hủy thay đổi
         </button>
@@ -164,6 +177,13 @@ export function PermissionsPage() {
   const [newMemberId, setNewMemberId] = useState('');
   const [newRole, setNewRole] = useState<CommitteeRole>('secretary');
   const [feedback, setFeedback] = useState('');
+  const [editorRevision, setEditorRevision] = useState(0);
+  const confirmNavigation = useConfirmNavigation();
+  const { markClean: markAddClean, confirmDiscard: confirmAddDiscard } = useUnsavedChanges({
+    dirty: addOpen && (newMemberId !== '' || newRole !== 'secretary'),
+    pending: addMutation.isPending,
+    description: 'Thông tin bổ sung nhân sự ban liên lạc.',
+  });
   if (!query.data)
     return (
       <AdminLoading
@@ -185,8 +205,38 @@ export function PermissionsPage() {
   const candidates = (membersQuery.data ?? []).filter(
     (member) => !member.deathDate && !active.some((person) => person.memberId === member.id),
   );
+  function changeFilters(next: {
+    search?: string;
+    term?: string;
+    roleFilter?: string;
+    statusFilter?: string;
+  }) {
+    const nextSearch = next.search ?? search;
+    const nextTerm = next.term ?? term;
+    const nextRole = next.roleFilter ?? roleFilter;
+    const nextStatus = next.statusFilter ?? statusFilter;
+    const remaining = committee.filter(
+      (person) =>
+        person.term === nextTerm &&
+        (nextRole === 'all' || person.role === nextRole) &&
+        (nextStatus === 'all' || person.status === nextStatus) &&
+        normalizeAdministrationSearch(person.name).includes(
+          normalizeAdministrationSearch(nextSearch),
+        ),
+    );
+    const nextSelected = remaining.find((person) => person.id === selectedId) ?? remaining[0];
+    const apply = () => {
+      setSearch(nextSearch);
+      setTerm(nextTerm);
+      setRoleFilter(nextRole);
+      setStatusFilter(nextStatus);
+    };
+    if (nextSelected?.id !== selected?.id) confirmNavigation(apply);
+    else apply();
+  }
   async function addPerson(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (addMutation.isPending) return;
     const member = candidates.find((item) => item.id === newMemberId);
     if (!member) return;
     try {
@@ -197,6 +247,7 @@ export function PermissionsPage() {
         generation: member.generation,
         role: newRole,
       });
+      markAddClean();
       setSelectedId(result.committee.at(-1)?.id ?? '');
       setTerm('2025–2030');
       setRoleFilter('all');
@@ -223,9 +274,13 @@ export function PermissionsPage() {
             <button
               className="button button-primary"
               onClick={() => {
-                setAddOpen(true);
-                setNewMemberId('');
-                addMutation.reset();
+                confirmNavigation(() => {
+                  setEditorRevision((value) => value + 1);
+                  setAddOpen(true);
+                  setNewMemberId('');
+                  setNewRole('secretary');
+                  addMutation.reset();
+                });
               }}
             >
               <Plus size={17} />
@@ -281,7 +336,7 @@ export function PermissionsPage() {
               <input
                 className="input"
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => changeFilters({ search: event.target.value })}
                 placeholder="Tìm nhân sự theo họ tên…"
                 aria-label="Tìm nhân sự"
               />
@@ -289,7 +344,7 @@ export function PermissionsPage() {
             <select
               className="select"
               value={term}
-              onChange={(event) => setTerm(event.target.value)}
+              onChange={(event) => changeFilters({ term: event.target.value })}
               aria-label="Lọc nhiệm kỳ"
             >
               <option>2025–2030</option>
@@ -298,7 +353,7 @@ export function PermissionsPage() {
             <select
               className="select"
               value={roleFilter}
-              onChange={(event) => setRoleFilter(event.target.value)}
+              onChange={(event) => changeFilters({ roleFilter: event.target.value })}
               aria-label="Lọc chức vụ"
             >
               <option value="all">Chức vụ: Tất cả</option>
@@ -311,7 +366,7 @@ export function PermissionsPage() {
             <select
               className="select"
               value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
+              onChange={(event) => changeFilters({ statusFilter: event.target.value })}
               aria-label="Lọc trạng thái nhân sự"
             >
               <option value="all">Trạng thái: Tất cả</option>
@@ -321,10 +376,12 @@ export function PermissionsPage() {
             <button
               className="button button-ghost"
               onClick={() => {
-                setSearch('');
-                setTerm('2025–2030');
-                setRoleFilter('all');
-                setStatusFilter('all');
+                changeFilters({
+                  search: '',
+                  term: '2025–2030',
+                  roleFilter: 'all',
+                  statusFilter: 'all',
+                });
               }}
             >
               Đặt lại
@@ -354,7 +411,10 @@ export function PermissionsPage() {
                         <td>
                           <button
                             className="admin-person admin-person-button"
-                            onClick={() => setSelectedId(person.id)}
+                            onClick={() => {
+                              if (selected?.id !== person.id)
+                                confirmNavigation(() => setSelectedId(person.id));
+                            }}
                             aria-pressed={selected?.id === person.id}
                           >
                             <Avatar name={person.name} />
@@ -396,7 +456,7 @@ export function PermissionsPage() {
         </div>
         {selected ? (
           <PersonPermissionEditor
-            key={`${selected.id}-${selected.role}-${selected.permissions.join('.')}`}
+            key={`${selected.id}-${selected.role}-${selected.permissions.join('.')}-${editorRevision}`}
             person={selected}
             onSaved={setFeedback}
           />
@@ -427,7 +487,7 @@ export function PermissionsPage() {
             className="button button-secondary full-width"
             onClick={() => {
               setHistoryOpen(false);
-              setTerm('2020–2025');
+              changeFilters({ term: '2020–2025' });
             }}
           >
             Xem nhiệm kỳ trước
@@ -435,18 +495,27 @@ export function PermissionsPage() {
         </AdminDialog>
       )}
       {addOpen && (
-        <AdminDialog title="Bổ sung nhân sự ban liên lạc" onClose={() => setAddOpen(false)}>
+        <AdminDialog
+          title="Bổ sung nhân sự ban liên lạc"
+          busy={addMutation.isPending}
+          onClose={() => confirmAddDiscard(() => setAddOpen(false))}
+        >
           <p className="muted">
             Chọn thành viên đang sống chưa có trong ban liên lạc nhiệm kỳ hiện tại. Thao tác chưa
             phải quyết định bổ nhiệm chính thức.
           </p>
-          <form className="admin-form" onSubmit={(event) => void addPerson(event)}>
+          <form
+            className="admin-form"
+            aria-busy={addMutation.isPending}
+            onSubmit={(event) => void addPerson(event)}
+          >
             <label className="field">
               Thành viên
               <select
                 className="select"
                 required
                 value={newMemberId}
+                disabled={membersQuery.isPending || membersQuery.isError || addMutation.isPending}
                 onChange={(event) => setNewMemberId(event.target.value)}
               >
                 <option value="">Chọn thành viên…</option>
@@ -457,7 +526,23 @@ export function PermissionsPage() {
                 ))}
               </select>
             </label>
-            {!candidates.length && (
+            {membersQuery.isPending && <p role="status">Đang tải danh sách thành viên…</p>}
+            {membersQuery.isError && (
+              <div className="admin-candidate-error">
+                <AdministrationFeedback
+                  error
+                  message="Chưa tải được danh sách thành viên. Vui lòng thử lại trước khi bổ sung nhân sự."
+                />
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  onClick={() => void membersQuery.refetch()}
+                >
+                  Tải lại thành viên
+                </button>
+              </div>
+            )}
+            {membersQuery.isSuccess && !candidates.length && (
               <p className="muted">
                 Không còn thành viên phù hợp. Bổ sung hồ sơ tại Danh sách thành viên trước.
               </p>
@@ -467,6 +552,7 @@ export function PermissionsPage() {
               <select
                 className="select"
                 value={newRole}
+                disabled={addMutation.isPending}
                 onChange={(event) => setNewRole(event.target.value as CommitteeRole)}
               >
                 {Object.entries(committeeRoleLabels).map(([key, value]) => (
@@ -483,14 +569,15 @@ export function PermissionsPage() {
               <button
                 type="button"
                 className="button button-secondary"
-                onClick={() => setAddOpen(false)}
+                disabled={addMutation.isPending}
+                onClick={() => confirmAddDiscard(() => setAddOpen(false))}
               >
                 Hủy
               </button>
               <button
                 type="submit"
                 className="button button-primary"
-                disabled={!newMemberId || addMutation.isPending}
+                disabled={!newMemberId || membersQuery.isError || addMutation.isPending}
               >
                 {addMutation.isPending ? 'Đang lưu…' : 'Bổ sung vào danh sách'}
               </button>

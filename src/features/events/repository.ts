@@ -8,6 +8,7 @@ import { readImageFile } from '@/shared/lib/image-file';
 import { localEventRepository } from './api/mock-adapter';
 import type { EventFormValues } from './schema';
 import type { FamilyEvent } from './types';
+import type { EventSaveBaseline } from './event-save-conflict';
 
 export interface EventRepository {
   list(): Promise<FamilyEvent[]>;
@@ -15,6 +16,7 @@ export interface EventRepository {
     input: EventFormValues,
     publication: 'draft' | 'published',
     id?: string,
+    baseline?: EventSaveBaseline,
   ): Promise<FamilyEvent>;
 }
 /** Development adapter. Replace with the team's API adapter after agreeing its contract. */
@@ -47,13 +49,15 @@ export function useSaveEvent() {
       input,
       publication,
       id,
+      baseline,
     }: {
       input: EventFormValues;
       publication: 'draft' | 'published';
       id?: string;
+      baseline?: EventSaveBaseline;
     }) => {
       if (!canManageContent(session?.user)) throw new Error('Bạn không có quyền quản lý sự kiện.');
-      return eventRepository.save(input, publication, id);
+      return eventRepository.save(input, publication, id, baseline);
     },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey });

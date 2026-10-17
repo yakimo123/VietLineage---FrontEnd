@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Avatar, Badge, EmptyState } from '@/shared/ui';
+import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useSession } from '@/features/auth/session';
 import {
   useMemberProposals,
@@ -33,6 +34,8 @@ import { isOwnChangeProposal, selfReviewMessage } from './review-policy';
 import { toReviewProposal } from './proposal-review';
 import './administration.css';
 
+const reviewStatuses: readonly ReviewStatus[] = ['pending', 'approved', 'rejected'];
+
 export function ApprovalsPage() {
   const { session } = useSession();
   const query = useAdministration();
@@ -49,11 +52,20 @@ export function ApprovalsPage() {
   const [selected, setSelected] = useState<{
     proposal: ChangeProposal;
     decision: 'approved' | 'rejected';
+    source: 'member' | 'illustrative';
   } | null>(null);
   const [evidence, setEvidence] = useState<ChangeProposal | null>(null);
   const [reason, setReason] = useState('');
   const [confirmed, setConfirmed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean } | null>(null);
+  const pending = submitting || mutation.isPending || memberMutation.isPending;
+  const reviewGuard = useUnsavedChanges({
+    dirty: selected !== null && (reason.length > 0 || confirmed),
+    pending,
+    description: 'Ghi chú đối chiếu và xác nhận của yêu cầu đang mở sẽ bị bỏ.',
+  });
   const requestedId = params.get('request');
   useEffect(() => {
     if (!requestedId) return;
@@ -93,30 +105,72 @@ export function ApprovalsPage() {
         `${proposal.target} ${proposal.id} ${proposal.description}`,
       ).includes(normalizeAdministrationSearch(search)),
   );
-  const pending = mutation.isPending || memberMutation.isPending;
+  const currentReviewProposal = selected
+    ? selected.source === 'member'
+      ? memberProposals
+          .map(toReviewProposal)
+          .find((proposal) => proposal.id === selected.proposal.id)
+      : query.data.proposals.find((proposal) => proposal.id === selected.proposal.id)
+    : undefined;
+  const reviewUnavailable =
+    selected !== null &&
+    (!currentReviewProposal ||
+      currentReviewProposal.status !== 'pending' ||
+      JSON.stringify(currentReviewProposal) !== JSON.stringify(selected.proposal));
+  const hasFilters =
+    !!search || typeFilter !== 'all' || senderFilter !== 'all' || impactFilter !== 'all';
+  function resetFilters() {
+    setSearch('');
+    setTypeFilter('all');
+    setSenderFilter('all');
+    setImpactFilter('all');
+  }
   function openDecision(proposal: ChangeProposal, decision: 'approved' | 'rejected') {
+    if (submittingRef.current || pending) return;
     if (session && isOwnChangeProposal(proposal, session.user)) {
       setFeedback({ text: selfReviewMessage, error: true });
       return;
     }
-    setSelected({ proposal, decision });
-    setReason('');
-    setConfirmed(false);
-    mutation.reset();
-    memberMutation.reset();
+    reviewGuard.confirmDiscard(() => {
+      setSelected({
+        proposal,
+        decision,
+        source: memberProposals.some((item) => item.id === proposal.id) ? 'member' : 'illustrative',
+      });
+      setReason('');
+      setConfirmed(false);
+      mutation.reset();
+      memberMutation.reset();
+    });
+  }
+  function closeDecision() {
+    if (submittingRef.current || pending) return;
+    reviewGuard.confirmDiscard(() => {
+      setSelected(null);
+      setReason('');
+      setConfirmed(false);
+    });
   }
   async function submitDecision(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selected || !confirmed || (selected.decision === 'rejected' && reason.trim().length < 10))
+    if (
+      submittingRef.current ||
+      pending ||
+      reviewUnavailable ||
+      !selected ||
+      !confirmed ||
+      (selected.decision === 'rejected' && reason.trim().length < 10)
+    )
       return;
     const { proposal, decision } = selected;
     if (session && isOwnChangeProposal(proposal, session.user)) {
-      setSelected(null);
       setFeedback({ text: selfReviewMessage, error: true });
       return;
     }
+    submittingRef.current = true;
+    setSubmitting(true);
     try {
-      if (memberProposals.some((item) => item.id === proposal.id)) {
+      if (selected.source === 'member') {
         await memberMutation.mutateAsync({ id: proposal.id, decision, note: reason.trim() });
         try {
           await mutation.mutateAsync({
@@ -128,6 +182,9 @@ export function ApprovalsPage() {
             fields: proposal.fields,
           });
         } catch {
+          // The decision and note are already committed; an auxiliary log failure
+          // must not invite a second review of the same proposal.
+          reviewGuard.markClean();
           setSelected(null);
           setFeedback({
             error: true,
@@ -153,9 +210,13 @@ export function ApprovalsPage() {
           text: `Đã ${decision === 'approved' ? 'duyệt' : 'từ chối'} yêu cầu mẫu ${proposal.id}. Chỉ lưu quyết định cục bộ; yêu cầu minh họa không tự sửa cây gia phả.`,
         });
       }
+      reviewGuard.markClean();
       setSelected(null);
     } catch {
       /* The mutation error remains in the modal. */
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   }
   return (
@@ -167,19 +228,48 @@ export function ApprovalsPage() {
       />
       {feedback && <AdministrationFeedback error={feedback.error} message={feedback.text} />}
       {memberProposalsQuery.isError && (
-        <AdministrationFeedback
-          error
-          message="Chưa tải được đề xuất hồ sơ. Danh sách bên dưới chỉ gồm yêu cầu minh họa."
-        />
+        <div className="admin-inline-recovery">
+          <AdministrationFeedback
+            error
+            message="Chưa tải được đề xuất hồ sơ. Danh sách bên dưới chỉ gồm yêu cầu minh họa."
+          />
+          <button
+            className="button button-secondary"
+            disabled={memberProposalsQuery.isFetching}
+            onClick={() => void memberProposalsQuery.refetch()}
+          >
+            {memberProposalsQuery.isFetching ? 'Đang tải…' : 'Tải lại đề xuất hồ sơ'}
+          </button>
+        </div>
       )}
       <div className="admin-status-tabs" role="tablist" aria-label="Trạng thái phê duyệt">
-        {(['pending', 'approved', 'rejected'] as const).map((value) => (
+        {reviewStatuses.map((value, index) => (
           <button
             key={value}
+            id={`approval-tab-${value}`}
             role="tab"
             aria-selected={status === value}
+            aria-controls="approval-results"
+            tabIndex={status === value ? 0 : -1}
             className={status === value ? 'active' : ''}
             onClick={() => setStatus(value)}
+            onKeyDown={(event) => {
+              const nextIndex =
+                event.key === 'ArrowRight'
+                  ? (index + 1) % reviewStatuses.length
+                  : event.key === 'ArrowLeft'
+                    ? (index - 1 + reviewStatuses.length) % reviewStatuses.length
+                    : event.key === 'Home'
+                      ? 0
+                      : event.key === 'End'
+                        ? reviewStatuses.length - 1
+                        : null;
+              if (nextIndex === null) return;
+              event.preventDefault();
+              const next = reviewStatuses[nextIndex];
+              setStatus(next);
+              document.getElementById(`approval-tab-${next}`)?.focus();
+            }}
           >
             {value === 'pending' ? 'Chờ duyệt' : value === 'approved' ? 'Đã duyệt' : 'Từ chối'}
             <span>{proposals.filter((proposal) => proposal.status === value).length}</span>
@@ -232,19 +322,17 @@ export function ApprovalsPage() {
           <option value="tree">Ảnh hưởng cây gia phả</option>
           <option value="sensitive">Dữ liệu nhạy cảm</option>
         </select>
-        <button
-          className="button button-ghost"
-          onClick={() => {
-            setSearch('');
-            setTypeFilter('all');
-            setSenderFilter('all');
-            setImpactFilter('all');
-          }}
-        >
+        <button className="button button-ghost" onClick={resetFilters}>
           Đặt lại
         </button>
       </section>
-      <div className="admin-proposal-list">
+      <div
+        className="admin-proposal-list"
+        id="approval-results"
+        role="tabpanel"
+        aria-labelledby={`approval-tab-${status}`}
+        tabIndex={0}
+      >
         {filtered.map((proposal) => {
           const linked = memberProposals.some((item) => item.id === proposal.id);
           const ownProposal = !!session && isOwnChangeProposal(proposal, session.user);
@@ -337,7 +425,7 @@ export function ApprovalsPage() {
                   {proposal.impact === 'tree' && (
                     <Link
                       className="text-link"
-                      to={`/tree${proposal.memberId ? `?member=${proposal.memberId}` : ''}`}
+                      to={`/tree${proposal.memberId ? `?focus=${encodeURIComponent(proposal.memberId)}` : ''}`}
                     >
                       Xem cây gia phả →
                     </Link>
@@ -379,13 +467,27 @@ export function ApprovalsPage() {
           <section className="card">
             <EmptyState
               title={
-                status === 'pending' ? 'Không có yêu cầu đang chờ' : 'Chưa có quyết định phù hợp'
+                hasFilters
+                  ? 'Không có yêu cầu phù hợp'
+                  : status === 'pending'
+                    ? 'Không có yêu cầu đang chờ'
+                    : 'Chưa có quyết định phù hợp'
               }
-              description="Đề xuất cập nhật hồ sơ từ màn thành viên cũng được hiển thị tại đây."
+              description={
+                hasFilters
+                  ? 'Thử từ khóa khác hoặc đặt lại bộ lọc để xem các yêu cầu trong trạng thái này.'
+                  : 'Đề xuất cập nhật hồ sơ từ màn thành viên cũng được hiển thị tại đây.'
+              }
               action={
-                <Link className="button button-secondary" to="/members">
-                  Xem thành viên
-                </Link>
+                hasFilters ? (
+                  <button className="button button-secondary" onClick={resetFilters}>
+                    Xóa bộ lọc
+                  </button>
+                ) : (
+                  <Link className="button button-secondary" to="/members">
+                    Xem thành viên
+                  </Link>
+                )
               }
             />
           </section>
@@ -393,12 +495,11 @@ export function ApprovalsPage() {
       </div>
       {selected && (
         <AdminDialog
+          busy={pending}
           title={
             selected.decision === 'approved' ? 'Xác nhận phê duyệt thay đổi' : 'Từ chối yêu cầu'
           }
-          onClose={() => {
-            if (!pending) setSelected(null);
-          }}
+          onClose={closeDecision}
         >
           <p>
             <strong>{selected.proposal.target}</strong>
@@ -408,11 +509,21 @@ export function ApprovalsPage() {
             </span>
           </p>
           <p className="muted">
-            {memberProposals.some((item) => item.id === selected.proposal.id)
+            {selected.source === 'member'
               ? 'Khi duyệt, bản cập nhật sẽ được áp dụng vào hồ sơ trên trình duyệt này. Không thay đổi dữ liệu máy chủ.'
               : 'Đây là yêu cầu minh họa: quyết định chỉ được ghi lại trên trình duyệt, không áp dụng vào cây gia phả.'}
           </p>
-          <form className="admin-form" onSubmit={(event) => void submitDecision(event)}>
+          <form
+            className="admin-form"
+            aria-busy={pending}
+            onSubmit={(event) => void submitDecision(event)}
+          >
+            {reviewUnavailable && !pending && (
+              <AdministrationFeedback
+                error
+                message="Yêu cầu đã thay đổi, được xử lý hoặc không còn trong danh sách hiện tại. Ghi chú của bạn vẫn được giữ; hãy đóng hộp thoại và đối chiếu lại yêu cầu trước khi quyết định."
+              />
+            )}
             {selected.decision === 'rejected' && (
               <div className="admin-reason-suggestions">
                 {[
@@ -424,6 +535,7 @@ export function ApprovalsPage() {
                   <button
                     type="button"
                     key={suggestion}
+                    disabled={pending}
                     onClick={() =>
                       setReason((current) =>
                         current ? `${current}; ${suggestion.toLowerCase()}` : suggestion,
@@ -445,6 +557,7 @@ export function ApprovalsPage() {
                 minLength={selected.decision === 'rejected' ? 10 : undefined}
                 maxLength={1000}
                 required={selected.decision === 'rejected'}
+                disabled={pending}
                 onChange={(event) => setReason(event.target.value)}
               />
             </label>
@@ -453,6 +566,7 @@ export function ApprovalsPage() {
                 type="checkbox"
                 required
                 checked={confirmed}
+                disabled={pending}
                 onChange={(event) => setConfirmed(event.target.checked)}
               />
               <span>
@@ -472,7 +586,7 @@ export function ApprovalsPage() {
                 type="button"
                 className="button button-secondary"
                 disabled={pending}
-                onClick={() => setSelected(null)}
+                onClick={closeDecision}
               >
                 Hủy bỏ
               </button>
@@ -481,6 +595,7 @@ export function ApprovalsPage() {
                 className={`button ${selected.decision === 'approved' ? 'button-primary' : 'admin-button-reject'}`}
                 disabled={
                   pending ||
+                  reviewUnavailable ||
                   !confirmed ||
                   (selected.decision === 'rejected' && reason.trim().length < 10)
                 }

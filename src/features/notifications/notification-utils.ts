@@ -32,7 +32,7 @@ export function filterNotifications(
               : item.category === filter)) &&
         normalize(`${item.title} ${item.description}`).includes(normalized),
     )
-    .sort((a, b) => (oldest ? 1 : -1) * a.createdAt.localeCompare(b.createdAt));
+    .sort((a, b) => (oldest ? 1 : -1) * (Date.parse(a.createdAt) - Date.parse(b.createdAt)));
 }
 export function notificationGroup(date: string, now = new Date()) {
   const value = new Date(date);

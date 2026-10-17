@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useRef, useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { GitFork, Mail, Send, ShieldCheck, UserRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -8,14 +8,18 @@ import { useSubmitMemberProposal } from './repository';
 import { createMemberSchema, type MemberFormValues } from './schema';
 import type { Member, NewMember } from './types';
 import { localCalendarDate } from '@/shared/lib/calendar-date';
+import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
+import { memberDraftChanged, memberDraftSnapshot } from './member-draft-state';
 
 /** Self-profile composition follows Stitch; genealogy changes still use the review workflow. */
 export function PersonalProfileDetails({ member, members }: { member: Member; members: Member[] }) {
   const { session } = useSession();
   const proposal = useSubmitMemberProposal();
+  const submitting = useRef(false);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState('');
   const [saved, setSaved] = useState(false);
+  const reasonInput = useRef<HTMLTextAreaElement>(null);
   const values: MemberFormValues = {
     ...member,
     deathDate: member.deathDate ?? '',
@@ -27,10 +31,25 @@ export function PersonalProfileDetails({ member, members }: { member: Member; me
     register,
     handleSubmit,
     reset,
-    formState: { errors, isDirty },
+    control,
+    formState: { errors },
   } = useForm<MemberFormValues>({
     resolver: zodResolver(createMemberSchema(members, member.id)),
     defaultValues: values,
+  });
+  const watched = useWatch({ control });
+  const extras = {
+    portraitDataUrl: member.portraitDataUrl,
+    familyVisibility: member.familyVisibility,
+    reason,
+  };
+  const draft = memberDraftSnapshot(watched, extras);
+  const [savedDraft, setSavedDraft] = useState(() => memberDraftSnapshot(values, extras));
+  const dirty = memberDraftChanged(draft, savedDraft);
+  const { markClean, confirmDiscard } = useUnsavedChanges({
+    dirty,
+    pending: proposal.isPending,
+    description: 'Thông tin cá nhân hoặc lý do cập nhật chưa được gửi để xét duyệt.',
   });
   const completionFields = [
     member.fullName,
@@ -46,12 +65,16 @@ export function PersonalProfileDetails({ member, members }: { member: Member; me
     (completionFields.filter(Boolean).length / completionFields.length) * 100,
   );
   const submit = async (form: MemberFormValues) => {
+    if (submitting.current || proposal.isPending) return;
     setReasonError('');
     setSaved(false);
     if (reason.trim().length < 10) {
       setReasonError('Nhập lý do chỉnh sửa ít nhất 10 ký tự.');
+      reasonInput.current?.focus();
       return;
     }
+    submitting.current = true;
+    const submittedDraft = memberDraftSnapshot(form, extras);
     const input: NewMember = {
       ...member,
       fullName: form.fullName,
@@ -67,12 +90,18 @@ export function PersonalProfileDetails({ member, members }: { member: Member; me
       await proposal.mutateAsync({ memberId: member.id, input, reason });
       setSaved(true);
       reset(form);
+      setSavedDraft(submittedDraft);
+      markClean();
     } catch {
       /* Mutation error is displayed below. */
+    } finally {
+      submitting.current = false;
     }
   };
   const props = (name: keyof MemberFormValues) => ({
     ...register(name),
+    disabled: proposal.isPending,
+    'aria-labelledby': `personal-${name}-label`,
     'aria-invalid': Boolean(errors[name]),
     'aria-describedby': errors[name] ? `personal-${name}-error` : undefined,
   });
@@ -140,6 +169,11 @@ export function PersonalProfileDetails({ member, members }: { member: Member; me
       <form
         className="card member-section member-personal-form"
         onSubmit={(event) => void handleSubmit(submit)(event)}
+        onChange={() => {
+          setSaved(false);
+          if (proposal.isError) proposal.reset();
+        }}
+        aria-busy={proposal.isPending}
         noValidate
       >
         <h2>
@@ -148,11 +182,12 @@ export function PersonalProfileDetails({ member, members }: { member: Member; me
         </h2>
         <div className="form-grid">
           <label className="field">
-            Họ và tên *<input className="input" {...props('fullName')} />
+            <span id="personal-fullName-label">Họ và tên *</span>
+            <input className="input" {...props('fullName')} />
             {error('fullName')}
           </label>
           <label className="field">
-            Giới tính
+            <span id="personal-gender-label">Giới tính</span>
             <select className="select" {...props('gender')}>
               <option value="male">Nam</option>
               <option value="female">Nữ</option>
@@ -161,7 +196,7 @@ export function PersonalProfileDetails({ member, members }: { member: Member; me
             {error('gender')}
           </label>
           <label className="field">
-            Ngày sinh (Dương lịch)
+            <span id="personal-birthDate-label">Ngày sinh (Dương lịch)</span>
             <input
               className="input"
               type="date"
@@ -171,17 +206,17 @@ export function PersonalProfileDetails({ member, members }: { member: Member; me
             {error('birthDate')}
           </label>
           <label className="field">
-            Nghề nghiệp
+            <span id="personal-occupation-label">Nghề nghiệp</span>
             <input className="input" {...props('occupation')} />
             {error('occupation')}
           </label>
           <label className="field member-personal-wide">
-            Quê quán
+            <span id="personal-hometown-label">Quê quán</span>
             <input className="input" {...props('hometown')} />
             {error('hometown')}
           </label>
           <label className="field member-personal-wide">
-            Giới thiệu ngắn
+            <span id="personal-biography-label">Giới thiệu ngắn</span>
             <textarea className="textarea" rows={5} {...props('biography')} />
             {error('biography')}
           </label>
@@ -203,14 +238,20 @@ export function PersonalProfileDetails({ member, members }: { member: Member; me
           <p>Thông tin liên hệ không tự đưa vào hồ sơ công khai hoặc mã QR.</p>
         </section>
         <label className="field">
-          Lý do cập nhật *
+          <span id="personal-reason-label">Lý do cập nhật *</span>
           <textarea
+            ref={reasonInput}
+            disabled={proposal.isPending}
             className="textarea"
             rows={3}
             maxLength={1000}
             value={reason}
-            onChange={(event) => setReason(event.target.value)}
+            onChange={(event) => {
+              setReason(event.target.value);
+              if (event.target.value.trim().length >= 10) setReasonError('');
+            }}
             aria-invalid={Boolean(reasonError)}
+            aria-labelledby="personal-reason-label"
             aria-describedby={reasonError ? 'personal-reason-error' : undefined}
             placeholder="Nguồn đối chiếu và thông tin cần cập nhật (ít nhất 10 ký tự)"
           />
@@ -234,12 +275,18 @@ export function PersonalProfileDetails({ member, members }: { member: Member; me
           <button
             className="button button-secondary"
             type="button"
-            onClick={() => {
-              reset(values);
-              setReason('');
-              setReasonError('');
-              setSaved(false);
-            }}
+            disabled={proposal.isPending}
+            onClick={() =>
+              confirmDiscard(() => {
+                reset(values);
+                setReason('');
+                setReasonError('');
+                setSaved(false);
+                proposal.reset();
+                setSavedDraft(memberDraftSnapshot(values, { ...extras, reason: '' }));
+                markClean();
+              })
+            }
           >
             Hủy thay đổi
           </button>
@@ -248,7 +295,7 @@ export function PersonalProfileDetails({ member, members }: { member: Member; me
             {proposal.isPending ? 'Đang gửi…' : 'Gửi đề xuất cập nhật'}
           </button>
         </div>
-        {isDirty && <p className="member-edit-dirty muted">Có thay đổi chưa được gửi xét duyệt.</p>}
+        {dirty && <p className="member-edit-dirty muted">Có thay đổi chưa được gửi xét duyệt.</p>}
       </form>
     </div>
   );

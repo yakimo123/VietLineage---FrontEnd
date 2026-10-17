@@ -22,7 +22,7 @@ test('36 thiết kế Stitch đều mở được, không vỡ ảnh hoặc trà
     await page.goto(screen.path);
     await expect(page.locator('h1').first(), `Screen ${screen.id}: ${screen.path}`).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'Không tìm thấy trang', exact: true }),
+      page.getByRole('heading', { name: /^(Không tìm thấy trang|Chưa tìm thấy trang bạn cần)$/ }),
     ).toHaveCount(0);
     await expect(page.getByText('Đã có lỗi xảy ra', { exact: true })).toHaveCount(0);
     await expect(

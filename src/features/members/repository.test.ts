@@ -59,6 +59,160 @@ describe('member repository development adapter', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  it.each(['{broken', '', 'null', 'false', '{}', '[{}]'])(
+    'preserves unreadable added members instead of replacing them on create: %s',
+    async (raw) => {
+      const key = 'vietlineage.demo.v1.members';
+      storage.setItem(key, raw);
+      storage.setItem.mockClear();
+      await expect(memberRepository.list()).rejects.toThrow('không hợp lệ');
+      await expect(memberRepository.create(input)).rejects.toThrow('không hợp lệ');
+      expect(storage.getItem(key)).toBe(raw);
+      expect(storage.setItem).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not overwrite added members when storage reads are denied', async () => {
+    const originalRead = storage.getItem;
+    vi.spyOn(storage, 'getItem').mockImplementation((key) => {
+      if (key === 'vietlineage.demo.v1.members') throw new Error('Read blocked');
+      return originalRead(key);
+    });
+    await expect(memberRepository.list()).rejects.toThrow('Không đọc được');
+    await expect(memberRepository.create(input)).rejects.toThrow('Không đọc được');
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+
+  it.each(['{broken', '', 'null', 'false', '[]', '{}', '{"updates":[],"proposals":[{}]}'])(
+    'preserves invalid canonical member state rather than returning empty proposals: %s',
+    async (raw) => {
+      const key = 'vietlineage.demo.v1.member-state';
+      storage.setItem(key, raw);
+      storage.setItem.mockClear();
+      await expect(memberRepository.listProposals()).rejects.toThrow('không hợp lệ');
+      await expect(memberRepository.list()).rejects.toThrow('không hợp lệ');
+      await expect(
+        memberRepository.submitProposal(
+          'an',
+          membersFixture.find((member) => member.id === 'an')!,
+          'Đối chiếu lại hồ sơ theo phả ký.',
+        ),
+      ).rejects.toThrow('không hợp lệ');
+      expect(storage.getItem(key)).toBe(raw);
+      expect(storage.setItem).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not treat denied canonical reads as a new installation or overwrite stored state', async () => {
+    const key = 'vietlineage.demo.v1.member-state';
+    const raw = JSON.stringify({ updates: [], proposals: [] });
+    storage.setItem(key, raw);
+    storage.setItem.mockClear();
+    const originalRead = storage.getItem;
+    vi.spyOn(storage, 'getItem').mockImplementation((requestedKey) => {
+      if (requestedKey === key) throw new Error('Access denied');
+      return originalRead(requestedKey);
+    });
+    await expect(memberRepository.listProposals()).rejects.toThrow('Không đọc được');
+    await expect(memberRepository.list()).rejects.toThrow('Không đọc được');
+    expect(originalRead(key)).toBe(raw);
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+
+  it('uses valid canonical data without reading corrupt or blocked obsolete legacy records', async () => {
+    const original = membersFixture.find((member) => member.id === 'an')!;
+    const canonical = {
+      updates: [{ ...original, occupation: 'Thông tin từ bản lưu chuẩn' }],
+      proposals: [],
+    };
+    storage.setItem('vietlineage.demo.v1.member-state', JSON.stringify(canonical));
+    storage.setItem('vietlineage.demo.v1.member-updates', '{broken');
+    storage.setItem('vietlineage.demo.v1.member-proposals', 'null');
+    storage.setItem.mockClear();
+    const originalRead = storage.getItem;
+    const read = vi.spyOn(storage, 'getItem').mockImplementation((key) => {
+      if (key.endsWith('member-updates') || key.endsWith('member-proposals'))
+        throw new Error('Obsolete legacy data must not be read');
+      return originalRead(key);
+    });
+    expect(await memberRepository.listProposals()).toEqual([]);
+    expect((await memberRepository.list()).find((member) => member.id === 'an')?.occupation).toBe(
+      'Thông tin từ bản lưu chuẩn',
+    );
+    expect(
+      read.mock.calls.some(
+        ([key]) => key.endsWith('member-updates') || key.endsWith('member-proposals'),
+      ),
+    ).toBe(false);
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+
+  it('migrates valid legacy values only when canonical state is absent and does not write during reads', async () => {
+    const original = membersFixture.find((member) => member.id === 'an')!;
+    const before = Object.fromEntries(
+      Object.entries(original).filter(([key]) => key !== 'id' && key !== 'isDemoAddition'),
+    );
+    const proposal = {
+      id: 'legacy-proposal',
+      memberId: original.id,
+      memberName: original.fullName,
+      input: { ...before, occupation: 'Đề xuất từ bản lưu cũ' },
+      before,
+      reason: 'Đối chiếu lại thông tin gia đình.',
+      status: 'pending',
+      submittedAt: '2026-10-17T08:00:00.000Z',
+      submittedBy: { id: 'account-a', fullName: 'Người cùng tên' },
+    };
+    storage.setItem(
+      'vietlineage.demo.v1.member-updates',
+      JSON.stringify([{ ...original, occupation: 'Bản lưu cập nhật cũ' }]),
+    );
+    storage.setItem('vietlineage.demo.v1.member-proposals', JSON.stringify([proposal]));
+    storage.setItem.mockClear();
+    expect(await memberRepository.listProposals()).toEqual([proposal]);
+    expect((await memberRepository.list()).find((member) => member.id === 'an')?.occupation).toBe(
+      'Bản lưu cập nhật cũ',
+    );
+    expect(storage.getItem('vietlineage.demo.v1.member-state')).toBeNull();
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+
+  it.each(['member-updates', 'member-proposals'])(
+    'preserves malformed or schema-invalid legacy %s instead of migrating an empty value',
+    async (suffix) => {
+      const key = `vietlineage.demo.v1.${suffix}`;
+      for (const raw of ['{broken', '', 'null', '{}', '[{}]']) {
+        storage.setItem(key, raw);
+        storage.setItem.mockClear();
+        await expect(memberRepository.listProposals()).rejects.toThrow('không hợp lệ');
+        await expect(memberRepository.list()).rejects.toThrow('không hợp lệ');
+        expect(storage.getItem(key)).toBe(raw);
+        expect(storage.getItem('vietlineage.demo.v1.member-state')).toBeNull();
+        expect(storage.setItem).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it.each(['member-updates', 'member-proposals'])(
+    'does not interpret blocked legacy %s migration as an empty array',
+    async (suffix) => {
+      const key = `vietlineage.demo.v1.${suffix}`;
+      const originalRead = storage.getItem;
+      vi.spyOn(storage, 'getItem').mockImplementation((requestedKey) => {
+        if (requestedKey === key) throw new Error('Access denied');
+        return originalRead(requestedKey);
+      });
+      await expect(memberRepository.listProposals()).rejects.toThrow('Không đọc được');
+      expect(storage.setItem).not.toHaveBeenCalled();
+    },
+  );
+
+  it('returns a genuine empty state only when canonical and both legacy keys are absent', async () => {
+    expect(await memberRepository.listProposals()).toEqual([]);
+    expect(await memberRepository.list()).toHaveLength(membersFixture.length);
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+
   it('keeps a submitted proposal pending without changing member records', async () => {
     const original = membersFixture.find((member) => member.id === 'an')!;
     const proposal = await memberRepository.submitProposal(
@@ -151,6 +305,38 @@ describe('member repository development adapter', () => {
         occupation: 'Kỹ sư',
       }),
     ).rejects.toThrow('cần gửi đề xuất');
+  });
+
+  it('rejects a stale direct-edit baseline without overwriting newer member fields', async () => {
+    const original = await memberRepository.create(input);
+    const newest = await memberRepository.update(
+      original.id,
+      { ...input, occupation: 'Nghề nghiệp mới đã lưu' },
+      original,
+    );
+    await expect(
+      memberRepository.update(
+        original.id,
+        { ...input, biography: 'Bản nhập riêng từ phiên chỉnh sửa cũ.' },
+        original,
+      ),
+    ).rejects.toThrow('Hồ sơ đã thay đổi');
+    expect(
+      (await memberRepository.list()).find((record) => record.id === original.id),
+    ).toMatchObject({
+      occupation: 'Nghề nghiệp mới đã lưu',
+      biography: '',
+    });
+    await expect(
+      memberRepository.update(
+        newest.id,
+        { ...newest, biography: 'Đã đối chiếu với bản mới nhất.' },
+        newest,
+      ),
+    ).resolves.toMatchObject({
+      occupation: 'Nghề nghiệp mới đã lưu',
+      biography: 'Đã đối chiếu với bản mới nhất.',
+    });
   });
 
   it('rejects invalid parent generation at the adapter boundary', async () => {

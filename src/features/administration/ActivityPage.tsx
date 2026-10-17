@@ -26,6 +26,7 @@ import {
 import { useAdministration } from './repository';
 import { activityCategoryLabels } from './types';
 import type { AdministrationActivity } from './types';
+import { AdministrationDependency, AdministrationRefreshStatus } from './AdministrationDependency';
 import './administration.css';
 
 const resultLabels = { success: 'Thành công', pending: 'Đang chờ', rejected: 'Từ chối' } as const;
@@ -60,6 +61,7 @@ export function ActivityPage() {
       />
     );
   const activity = query.data.activity;
+  const usingCachedActivity = query.isError || query.fetchStatus !== 'idle';
   const filtered = activity.filter(
     (entry) =>
       (category === 'all' || entry.category === category) &&
@@ -128,7 +130,7 @@ export function ActivityPage() {
     );
     setExportOpen(false);
     setFeedback(
-      `Đã xuất ${filtered.length} hoạt động phù hợp với bộ lọc ra CSV. Tệp chỉ chứa nhật ký cục bộ của trình duyệt này.`,
+      `Đã xuất ${filtered.length} hoạt động phù hợp với bộ lọc ra CSV. Tệp chỉ chứa nhật ký cục bộ của trình duyệt này.${usingCachedActivity ? ' Đây là bản dữ liệu đã tải trước, chưa xác nhận được cập nhật mới nhất.' : ''}`,
     );
   }
   return (
@@ -152,6 +154,7 @@ export function ActivityPage() {
           </>
         }
       />
+      <AdministrationRefreshStatus query={query} />
       {feedback && <AdministrationFeedback message={feedback} />}
       <section className="admin-stat-grid" aria-label="Thống kê hoạt động">
         <article className="card admin-stat">
@@ -178,12 +181,15 @@ export function ActivityPage() {
         </article>
         <article className="card admin-stat">
           <span>Yêu cầu đang chờ</span>
-          <strong>
-            {query.data.proposals.filter((proposal) => proposal.status === 'pending').length +
-              (memberProposalsQuery.data ?? []).filter((proposal) => proposal.status === 'pending')
-                .length}
-          </strong>
-          <small>Đề xuất và yêu cầu chưa xử lý</small>
+          <AdministrationDependency query={memberProposalsQuery} label="đề xuất hồ sơ">
+            <strong>
+              {query.data.proposals.filter((proposal) => proposal.status === 'pending').length +
+                (memberProposalsQuery.data ?? []).filter(
+                  (proposal) => proposal.status === 'pending',
+                ).length}
+            </strong>
+            <small>Đề xuất và yêu cầu chưa xử lý</small>
+          </AdministrationDependency>
         </article>
         <article className="card admin-stat">
           <span>Thao tác phân quyền</span>
@@ -306,7 +312,12 @@ export function ActivityPage() {
         )}
       </section>
       <section className="card admin-activity-table">
-        <div className="table-wrap">
+        <div
+          className="table-wrap"
+          role="region"
+          aria-label="Bảng nhật ký hoạt động, cuộn ngang để xem đầy đủ"
+          tabIndex={0}
+        >
           <table className="data-table">
             <thead>
               <tr>
@@ -487,6 +498,12 @@ export function ActivityPage() {
           <p className="muted">
             Tệp CSV chứa đúng {filtered.length} hoạt động đang phù hợp với bộ lọc.
           </p>
+          {usingCachedActivity && (
+            <p className="notice" role="status">
+              Tệp xuất dùng dữ liệu đã tải trước. Chưa xác nhận được cập nhật mới nhất; thử tải lại
+              trước khi xuất nếu cần bản mới.
+            </p>
+          )}
           <dl className="admin-export-summary">
             <div>
               <dt>Khoảng thời gian</dt>

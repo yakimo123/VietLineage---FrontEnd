@@ -1,10 +1,42 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Menu, X } from 'lucide-react';
 import { Brand } from '@/shared/ui';
 import { familySlug } from './public-repository';
 import type { PublicPageConfig } from '@/features/administration/types';
+import { clanBodyColors, clanHeadingColors } from './clan-theme';
 import './clan.css';
+
+function relativeLuminance(color: string) {
+  const [red, green, blue] = [1, 3, 5].map((start) => {
+    const channel = Number.parseInt(color.slice(start, start + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return red * 0.2126 + green * 0.7152 + blue * 0.0722;
+}
+
+function primaryTextColors(primary: string) {
+  const contrast = (foreground: string, fill = primary) => {
+    const background = relativeLuminance(fill);
+    const text = relativeLuminance(foreground);
+    return (Math.max(background, text) + 0.05) / (Math.min(background, text) + 0.05);
+  };
+  const brandedInk = contrast('#ffffff') >= contrast('#012d1d') ? '#ffffff' : '#012d1d';
+  const ink = contrast(brandedInk) >= 4.5 ? brandedInk : '#000000';
+  const mixedHover = `#${[1, 3, 5]
+    .map((start) =>
+      Math.round(
+        Number.parseInt(primary.slice(start, start + 2), 16) * 0.85 +
+          Number.parseInt('#012d1d'.slice(start, start + 2), 16) * 0.15,
+      )
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+  // Keep one ink color through feedback; a darkened mid-tone must not reduce its contrast.
+  const hover = contrast(ink, mixedHover) >= 4.5 ? mixedHover : primary;
+  return { ink, hover, motto: contrast('#f4d58d') >= 4.5 ? '#f4d58d' : ink };
+}
 
 export function ClanLayout({
   children,
@@ -18,10 +50,43 @@ export function ClanLayout({
   const [menu, setMenu] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
+  const shell = useRef<HTMLDivElement>(null);
   const base = `/families/${page?.slug ?? familySlug}`;
   const clanName = page?.name ?? 'Dòng họ Nguyễn Đình';
+  const primaryText = page ? primaryTextColors(page.primaryColor) : undefined;
+  const headingText = page ? clanHeadingColors(page.primaryColor, page.backgroundColor) : undefined;
+  const bodyText = page ? clanBodyColors(page.backgroundColor) : undefined;
+  const theme = page
+    ? ({
+        '--clan-primary': page.primaryColor,
+        '--clan-accent': page.accentColor,
+        '--clan-background': page.backgroundColor,
+        '--clan-radius': `${page.radius}px`,
+        '--clan-primary-ink': primaryText?.ink,
+        '--clan-primary-hover': primaryText?.hover,
+        '--clan-motto-ink': primaryText?.motto,
+        '--clan-heading-ink-paper': headingText?.paper,
+        '--clan-heading-ink-surface': headingText?.surface,
+        '--clan-body-ink-paper': bodyText?.body,
+        '--clan-muted-ink-paper': bodyText?.muted,
+        '--clan-gold-ink-paper': bodyText?.gold,
+      } as CSSProperties)
+    : undefined;
   const visible = (id: string) =>
     page?.sections.find((section) => section.id === id)?.visible ?? true;
+  useEffect(() => {
+    if (!header.current || !shell.current) return;
+    const measureHeader = () => {
+      shell.current?.style.setProperty(
+        '--clan-header-height',
+        `${header.current?.getBoundingClientRect().height ?? 90}px`,
+      );
+    };
+    measureHeader();
+    const observer = new ResizeObserver(measureHeader);
+    observer.observe(header.current);
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     if (!menu) return;
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -41,7 +106,7 @@ export function ClanLayout({
     };
   }, [menu]);
   return (
-    <div className="clan-public-shell">
+    <div className="clan-public-shell" ref={shell} style={theme}>
       <div className="clan-top-strip">
         <span>
           Nền tảng số hóa phả hệ VietLineage <span className="clan-strip-divider">|</span> Không
@@ -70,24 +135,24 @@ export function ClanLayout({
           aria-label="Trang dòng họ"
         >
           {visible('about') && (
-            <a href={`${base}#gioi-thieu`} onClick={() => setMenu(false)}>
+            <Link to={`${base}#gioi-thieu`} onClick={() => setMenu(false)}>
               Giới thiệu
-            </a>
+            </Link>
           )}
           {visible('history') && (
-            <a href={`${base}#lich-su`} onClick={() => setMenu(false)}>
+            <Link to={`${base}#lich-su`} onClick={() => setMenu(false)}>
               Lịch sử
-            </a>
+            </Link>
           )}
           {visible('events') && (
-            <a href={`${base}#su-kien`} onClick={() => setMenu(false)}>
+            <Link to={`${base}#su-kien`} onClick={() => setMenu(false)}>
               Sự kiện
-            </a>
+            </Link>
           )}
           {visible('tree') && (
-            <a href={`${base}#pha-he`} onClick={() => setMenu(false)}>
+            <Link to={`${base}#pha-he`} onClick={() => setMenu(false)}>
               Gia phả công khai
-            </a>
+            </Link>
           )}
           <Link
             className="button button-primary"
@@ -112,8 +177,8 @@ export function ClanLayout({
           </div>
           <div>
             <h3>Khám phá dòng họ</h3>
-            {visible('history') && <a href={`${base}#lich-su`}>Biên niên sử dòng họ</a>}
-            {visible('heritage') && <a href={`${base}#thu-vien`}>Thư viện di sản</a>}
+            {visible('history') && <Link to={`${base}#lich-su`}>Biên niên sử dòng họ</Link>}
+            {visible('heritage') && <Link to={`${base}#thu-vien`}>Thư viện di sản</Link>}
             <Link to={`${base}/join`}>Gửi yêu cầu kết nối</Link>
           </div>
           <div>
@@ -127,6 +192,9 @@ export function ClanLayout({
         </div>
         <div className="clan-footer-bottom">
           © 2026 VietLineage · {clanName} <Link to="/login">Đăng nhập không gian thành viên</Link>
+          <Link className="clan-back-to-top" to={`${base}#hero`}>
+            Về đầu trang ↑
+          </Link>
         </div>
       </footer>
     </div>

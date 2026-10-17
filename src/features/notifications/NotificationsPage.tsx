@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -15,6 +15,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Badge, EmptyState, PageHeading, PageLoading } from '@/shared/ui';
+import { useConfirmNavigation, useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import {
   useNotifications,
   useNotificationPreferences,
@@ -29,6 +30,12 @@ function Preferences({ initial }: { initial: NotificationPreferences }) {
   const [values, setValues] = useState(initial);
   const dirty = JSON.stringify(values) !== JSON.stringify(initial);
   const save = useSaveNotificationPreferences();
+  const submitting = useRef(false);
+  const guard = useUnsavedChanges({
+    dirty,
+    pending: save.isPending,
+    description: 'Bạn đang chỉnh cài đặt thông báo.',
+  });
   return (
     <section className="card notification-side-card">
       <h2>Cài đặt thông báo</h2>
@@ -52,6 +59,7 @@ function Preferences({ initial }: { initial: NotificationPreferences }) {
             checked={values[key]}
             disabled={save.isPending}
             onChange={(event) => {
+              if (submitting.current) return;
               setValues((current) => ({ ...current, [key]: event.target.checked }));
               save.reset();
             }}
@@ -63,10 +71,15 @@ function Preferences({ initial }: { initial: NotificationPreferences }) {
         type="button"
         disabled={!dirty || save.isPending}
         onClick={async () => {
+          if (submitting.current || !dirty) return;
+          submitting.current = true;
           try {
-            await save.mutateAsync(values);
+            await save.mutateAsync({ ...values });
+            guard.markClean();
           } catch {
             /* Display mutation error below. */
+          } finally {
+            submitting.current = false;
           }
         }}
       >
@@ -105,6 +118,7 @@ export function NotificationsPage() {
   const preferences = useNotificationPreferences();
   const mark = useReadNotifications();
   const navigate = useNavigate();
+  const confirmNavigation = useConfirmNavigation();
   const [filter, setFilter] = useState<NotificationFilter>('all');
   const [family, setFamily] = useState('all');
   const [search, setSearch] = useState('');
@@ -117,17 +131,29 @@ export function NotificationsPage() {
   const filtered = filterNotifications(items, filter, family, search, oldest);
   const visible = filtered.slice(0, limit);
   const groups = [...new Set(visible.map((item) => notificationGroup(item.createdAt)))];
-  async function setRead(ids: string[], read: boolean, target?: string) {
+  const showSummary = (value: NotificationFilter) => {
+    setFilter(value);
+    setFamily('all');
+    setSearch('');
+    setLimit(6);
+  };
+  async function setRead(ids: string[], read: boolean) {
     setNotice('');
     try {
       await mark.mutateAsync({ ids, read });
-      if (target) navigate(target);
-      else setNotice(read ? 'Đã đánh dấu đã đọc trên trình duyệt này.' : 'Đã đánh dấu chưa đọc.');
+      setNotice(read ? 'Đã đánh dấu đã đọc trên trình duyệt này.' : 'Đã đánh dấu chưa đọc.');
     } catch {
       /* Mutation error is visible below. */
     }
   }
-  if (query.isPending) return <PageLoading />;
+  function openNotification(item: ClanNotification) {
+    // Confirm before changing the read flag, not after a blocked route has already written it.
+    confirmNavigation(() => {
+      if (!item.read) mark.mutate({ ids: [item.id], read: true, opening: true });
+      navigate(item.target);
+    });
+  }
+  if (query.isPending) return <PageLoading embedded />;
   if (query.isError)
     return (
       <EmptyState
@@ -239,7 +265,10 @@ export function NotificationsPage() {
               {mark.error.message}
             </p>
           )}
-          <div className="card notification-list">
+          <p className="notification-results" role="status" aria-live="polite">
+            Hiển thị <strong>{visible.length}</strong> trong {filtered.length} thông báo phù hợp
+          </p>
+          <div className="card notification-list" aria-busy={mark.isPending}>
             {visible.length ? (
               groups.map((group) => (
                 <section key={group} aria-label={group}>
@@ -282,6 +311,9 @@ export function NotificationsPage() {
                                 ? 'Hệ thống VietLineage'
                                 : 'Dòng họ Nguyễn Đình'}
                             </span>
+                            {!item.read && (
+                              <span className="notification-read-state">Chưa đọc</span>
+                            )}
                             <time dateTime={item.createdAt}>
                               {new Date(item.createdAt).toLocaleString('vi-VN', {
                                 day: '2-digit',
@@ -297,8 +329,7 @@ export function NotificationsPage() {
                             <button
                               className={`button ${item.needsAction ? 'button-primary' : 'button-secondary'}`}
                               type="button"
-                              disabled={mark.isPending}
-                              onClick={() => void setRead([item.id], true, item.target)}
+                              onClick={() => openNotification(item)}
                             >
                               {item.actionLabel}
                             </button>
@@ -318,19 +349,22 @@ export function NotificationsPage() {
               ))
             ) : (
               <EmptyState
-                title="Không có thông báo phù hợp"
-                description="Thử đổi bộ lọc hoặc tìm bằng từ khóa khác."
+                title={items.length ? 'Không có thông báo phù hợp' : 'Bạn chưa có thông báo'}
+                description={
+                  items.length
+                    ? 'Thử đổi bộ lọc hoặc tìm bằng từ khóa khác.'
+                    : 'Các cập nhật phù hợp với tài khoản sẽ xuất hiện tại đây.'
+                }
                 action={
-                  <button
-                    className="button button-secondary"
-                    onClick={() => {
-                      setFilter('all');
-                      setFamily('all');
-                      setSearch('');
-                    }}
-                  >
-                    Xem tất cả
-                  </button>
+                  items.length ? (
+                    <button className="button button-secondary" onClick={() => showSummary('all')}>
+                      Xem tất cả
+                    </button>
+                  ) : (
+                    <Link className="button button-secondary" to="/dashboard">
+                      Về tổng quan dòng họ
+                    </Link>
+                  )
                 }
               />
             )}
@@ -341,7 +375,7 @@ export function NotificationsPage() {
               type="button"
               onClick={() => setLimit((current) => current + 6)}
             >
-              Xem thêm thông báo cũ ({filtered.length - limit})
+              Xem thêm thông báo ({filtered.length - limit} còn lại)
             </button>
           )}
         </section>
@@ -351,7 +385,9 @@ export function NotificationsPage() {
             <button
               className="notification-summary-row"
               type="button"
-              onClick={() => setFilter('unread')}
+              aria-label={`Chưa đọc: ${unread} thông báo`}
+              aria-pressed={filter === 'unread' && family === 'all' && !search}
+              onClick={() => showSummary('unread')}
             >
               <span>
                 <Mail size={18} />
@@ -362,7 +398,9 @@ export function NotificationsPage() {
             <button
               className="notification-summary-row"
               type="button"
-              onClick={() => setFilter('action')}
+              aria-label={`Cần xử lý: ${actionable} thông báo`}
+              aria-pressed={filter === 'action' && family === 'all' && !search}
+              onClick={() => showSummary('action')}
             >
               <span>
                 <FileCheck2 size={18} />
@@ -373,7 +411,9 @@ export function NotificationsPage() {
             <button
               className="notification-summary-row"
               type="button"
-              onClick={() => setFilter('event')}
+              aria-label={`Cập nhật sự kiện: ${items.filter((item) => item.category === 'event').length} thông báo`}
+              aria-pressed={filter === 'event' && family === 'all' && !search}
+              onClick={() => showSummary('event')}
             >
               <span>
                 <Bell size={18} />

@@ -54,4 +54,14 @@ export const offlineSeedAccounts: Array<{
     salt: 'aa1fc0a3507c95fa62acba3f676a3351',
     hash: '71fbb1bf2ccf5882beec634b2f04a58f0c8448d4310bc49db8d0a155655e9cc5',
   },
+  {
+    user: {
+      id: 'local-platform',
+      fullName: 'Lê Minh Khôi',
+      email: 'platform@example.test',
+      role: 'platform-admin',
+    },
+    salt: 'aa1fc0a3507c95fa62acba3f676a3351',
+    hash: '71fbb1bf2ccf5882beec634b2f04a58f0c8448d4310bc49db8d0a155655e9cc5',
+  },
 ];

@@ -9,6 +9,7 @@ import { authApi } from './api/auth-api';
 import { getOAuthConfigurationIssue } from './api/oauth-config';
 import { authenticationDestination, authenticationPath } from './schemas';
 import { useSession } from './session';
+import { useAuthAttempt, type AuthAttempt } from './use-auth-attempt';
 import './auth.css';
 
 export function OAuthPage({ intent }: { intent: 'login' | 'register' }) {
@@ -20,12 +21,14 @@ export function OAuthPage({ intent }: { intent: 'login' | 'register' }) {
     params.get('returnTo'),
   );
   const action = intent === 'login' ? 'Đăng nhập' : 'Đăng ký';
+  const beginAttempt = useAuthAttempt();
   const mutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (input: { attempt: AuthAttempt; returnTo: string | null }) => {
+      if (!input.attempt.isCurrent()) throw new Error('Yêu cầu xác thực trước đã kết thúc.');
       if (provider !== 'google' && provider !== 'facebook')
         throw new Error('Nhà cung cấp không được hỗ trợ.');
-      const url = await authApi.startOAuth(provider, intent, params.get('returnTo'));
-      window.location.assign(url);
+      const url = await authApi.startOAuth(provider, intent, input.returnTo);
+      if (input.attempt.isCurrent()) window.location.assign(url);
     },
   });
   if (provider !== 'google' && provider !== 'facebook')
@@ -96,7 +99,10 @@ export function OAuthPage({ intent }: { intent: 'login' | 'register' }) {
           <button
             className={`button full-width ${provider === 'facebook' ? 'facebook-button' : 'button-primary'}`}
             disabled={mutation.isPending || !!configurationIssue}
-            onClick={() => mutation.mutate()}
+            onClick={() => {
+              if (mutation.isPending) return;
+              mutation.mutate({ attempt: beginAttempt(), returnTo: params.get('returnTo') });
+            }}
           >
             {mutation.isPending ? 'Đang chuyển hướng…' : `Tiếp tục với ${name}`}
             <ExternalLink size={17} />

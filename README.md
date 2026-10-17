@@ -2,6 +2,19 @@
 
 Giao diện VietLineage viết bằng React, TypeScript và Vite. Cả **36 màn hình nguồn Stitch** đã có route hoặc biến thể/trạng thái tương ứng trong frontend. Đây là bản chạy với dữ liệu mẫu và lưu trữ cục bộ; các dịch vụ tài khoản, phân quyền, thông báo, công bố và AI vẫn cần backend.
 
+## Bản code mới cho team review
+
+Nhánh `dbao3175/feat/frontend-team-review` chứa bản FE đang phát triển ngày 17/10/2026 để nhóm xem giao diện và chạy thử các luồng trước khi nối BE. `main` vẫn giữ bản demo cũ. Có thể tải riêng nhánh này:
+
+```bash
+git clone --branch dbao3175/feat/frontend-team-review https://github.com/cohieu1803-debug/VietLineage---FrontEnd.git VietLineage-FE-Review
+cd VietLineage-FE-Review
+npm ci
+npm run dev
+```
+
+Dùng tài khoản mẫu ở phần bên dưới. Xem [kết quả rà soát trước push](docs/pre-push-verification-2026-10-17.md) và [phần FE còn cần hoàn thiện](docs/fe-completion-plan-2026-10-17.md) khi góp ý. Hồ sơ gia phả mở rộng chưa thay thế cây cũ; các chính sách gói/đóng góp là ví dụ đề xuất và các dịch vụ thật vẫn chờ tích hợp.
+
 ## Chạy trên máy
 
 Yêu cầu Node.js **22.12 trở lên** và npm. Từ thư mục dự án:
@@ -25,10 +38,26 @@ Trên máy Windows hiện tại, lệnh `npm` trong PowerShell đang trỏ tới
 | `npm run build`                           | Kiểm tra TypeScript và tạo bản phát hành trong `dist/`.                       |
 | `npm run preview`                         | Xem thử bản đã build trên máy.                                                |
 | `npm run test:e2e`                        | Chạy Playwright với Chrome đã cài; mở `npm run dev` ở terminal khác trước.    |
+| `npm run test:e2e:desktop`                | Chạy riêng bộ desktop Chrome; dùng `PLAYWRIGHT_BASE_URL` để kiểm bản preview. |
 
-Pull request chạy `typecheck`, `lint`, `format:check`, `test` và `build` qua [CI](.github/workflows/ci.yml). Khi triển khai, máy chủ web cần chuyển các đường dẫn ứng dụng về `index.html` để React Router xử lý khi tải lại trang.
+Push vào `main` và pull request chạy `typecheck`, `lint`, `format:check`, `test` và `build` qua [CI](.github/workflows/ci.yml). Sau khi các kiểm tra này đạt, job desktop cài Chrome trong runner, build bản production, tự mở preview ở `127.0.0.1:5173` và chạy toàn bộ project `chromium`. Bước riêng sau đó chạy 3 regression phiên API với phản hồi mạng giả trên Vite API-mode, không dùng BE hay credentials thật. HTML report/ảnh lỗi/trace của desktop và API-session nằm ở thư mục riêng, lưu 7 ngày để đối chiếu; không tự cập nhật visual baseline. Việc sửa workflow cục bộ chưa xác nhận GitHub Actions đã chạy thành công — cần xem lần chạy sau khi push. Khi triển khai, máy chủ web cần chuyển các đường dẫn ứng dụng về `index.html` để React Router xử lý khi tải lại trang.
 
 ## Chạy thử như một website
+
+### FE-first bổ sung ngày 17/10/2026
+
+Duy phụ trách FE; BE sẽ tích hợp sau. Yêu cầu dài hạn được lưu trong [project context](docs/PROJECT_CONTEXT.md), [kế hoạch hoàn thiện FE](docs/fe-completion-plan-2026-10-17.md) và `AGENTS.md`. Tiếp tục giữ giao diện Stitch kem–xanh đậm–vàng, font/logo dùng chung và desktop-first. Các màn dưới đây bổ sung ngoài danh mục 36 màn nguồn, không phải xác nhận đã hoàn thành mọi yêu cầu Review 1.
+
+| Đường dẫn           | FE chạy thử                                                                                                                                                                             |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/subscription`     | So sánh gói, chu kỳ, tạo/hủy/kích hoạt đơn mô phỏng, gia hạn và lịch sử. Giá/quota là đề xuất, không thanh toán hay tự áp quyền vào cây/AI.                                             |
+| `/donations`        | Chiến dịch hư cấu, đăng ký/đối chiếu, quản trị xác nhận/yêu cầu bổ sung/mở lại; tổng chỉ tính bản ghi đã xác nhận mô phỏng. Không chuyển tiền.                                          |
+| `/family-records`   | Hồ sơ mở rộng với nhiều hôn phối, đúng cha–mẹ của con, ngày chính xác/chỉ năm/chưa rõ, timeline và đề xuất/duyệt có snapshot. Chưa thay dữ liệu/đường nối cây cũ.                       |
+| `/requests`         | Phản ánh hồ sơ, kết quả/lịch sử, rút yêu cầu, đề xuất chỉnh sửa của mình và hàng đợi Clan Admin. Tiếp nhận phản ánh không tự sửa gia phả.                                               |
+| `/platform`         | Console riêng cho Platform Admin: trạng thái không gian và cờ dịch vụ mô phỏng, lý do và nhật ký. Không cấp quyền đọc cây riêng hay thay trạng thái dịch vụ thực.                       |
+| `/heritage/restore` | Giữ request AI thật ở trạng thái chưa kết nối. Nút riêng **Xem mẫu giao diện kết quả** cho phép so sánh/đánh giá/tải/lưu ảnh mẫu có nhãn và quyền riêng tư. Không xử lý ảnh người dùng. |
+
+Tài khoản `platform@example.test`, mật khẩu thử `VietLineage2026!`, đăng nhập vào `/platform` thay vì onboarding dòng họ. Platform Administrator không còn được mặc nhiên quản trị dòng họ. Đây vẫn là phiên hư cấu cục bộ, không phải bảo mật production. Tài khoản Contributor cũ được giữ nguyên để tránh phá dữ liệu; nhóm cần chốt mapping với bộ actor chính thức.
 
 1. Mở `/` để vào Home. Đăng ký tài khoản mới hoặc đăng nhập bằng tài khoản thử bên dưới; đăng nhập kiểm tra mật khẩu, không còn nút bỏ qua để vào thẳng quản trị.
 2. Tài khoản mới đi đến `/join`. Mã mời `NGUYENDINH-2026` cho phép tham gia dòng họ hư cấu với vai trò **thành viên**, không tự mượn hồ sơ gia phả hay được cấp quyền quản trị. Yêu cầu tìm dòng họ hoặc khởi tạo dòng họ mới được lưu chờ xử lý, không giả tạo một workspace hoàn chỉnh.
@@ -42,10 +71,11 @@ Pull request chạy `typecheck`, `lint`, `format:check`, `test` và `build` qua 
 | `manager@example.test`     | `VietLineage2026!` | Quản lý nội dung / Nguyễn Đình Linh |
 | `member@example.test`      | `VietLineage2026!` | Thành viên / Nguyễn Đình Hùng       |
 | `contributor@example.test` | `VietLineage2026!` | Cộng tác viên / Nguyễn Thị Hà       |
+| `platform@example.test`    | `VietLineage2026!` | Quản trị nền tảng / console riêng   |
 
 Đây là tài khoản hư cấu công khai dành cho kiểm thử FE. **Không sử dụng mật khẩu thật hoặc thông tin cá nhân.** Mật khẩu tài khoản tự đăng ký được băm kèm salt bằng Web Crypto, không lưu plaintext. Dữ liệu vẫn chỉ ở trình duyệt và có thể bị sửa bởi người dùng máy; đây không phải cơ chế bảo mật production.
 
-`manager` là quản lý nội dung/sự kiện và tùy chỉnh trang dòng họ công khai, không phải quản trị gia phả. Duyệt đề xuất, ban liên lạc/phân quyền và nhật ký quản trị dành cho `clan-admin`/`platform-admin`. Cộng tác viên có thể thêm hồ sơ/gửi đề xuất theo quyền; thành viên chỉ đề xuất sửa hồ sơ được liên kết với chính tài khoản. Người gửi không được tự duyệt đề xuất của mình. Các kiểm tra này có ở điều hướng và lớp ghi dữ liệu cục bộ; BE vẫn phải kiểm tra độc lập.
+`manager` là quản lý nội dung/sự kiện và tùy chỉnh trang dòng họ công khai, không phải quản trị gia phả. Duyệt đề xuất, ban liên lạc/phân quyền và nhật ký quản trị dòng họ dành cho `clan-admin`; `platform-admin` dùng console nền tảng riêng, không mặc nhiên có quyền Clan Admin. Cộng tác viên có thể thêm hồ sơ/gửi đề xuất theo quyền; thành viên chỉ đề xuất sửa hồ sơ được liên kết với chính tài khoản. Người gửi không được tự duyệt đề xuất của mình. Các kiểm tra này có ở điều hướng và lớp ghi dữ liệu cục bộ; BE vẫn phải kiểm tra độc lập.
 
 Phiên thông thường lưu trong `sessionStorage` trong 12 giờ; chọn ghi nhớ đăng nhập dùng `localStorage` trong 30 ngày. Hồ sơ và sự kiện cùng chia sẻ dữ liệu của một dòng họ hư cấu; bản nháp cá nhân, phản hồi và tùy chọn được gắn với tài khoản. Ảnh/tài liệu cá nhân và tư liệu đính kèm sự kiện được lưu bằng IndexedDB, mở lại được sau khi tải lại trang. Album và tư liệu cá nhân tách riêng từng tài khoản. Xóa dữ liệu trang sẽ xóa thay đổi cục bộ. Không có đồng bộ giữa thiết bị hay tải tệp lên máy chủ.
 
@@ -80,30 +110,40 @@ Mỗi tính năng sở hữu trang, kiểu dữ liệu, kiểm tra đầu vào v
 
 ### Đường dẫn hiện tại
 
-| Đường dẫn                                                                                                 | Ý nghĩa                                        | Truy cập                                           |
-| --------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------- |
-| `/`                                                                                                       | Giới thiệu công khai                           | Mọi người                                          |
-| `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`                             | Tài khoản và khôi phục                         | Mọi người; dịch vụ thật cần BE                     |
-| `/login/:provider`, `/register/:provider`, `/auth/callback`                                               | Luồng chuyển tiếp Google/Facebook              | Mọi người; OAuth thật cần BE                       |
-| `/families/:familySlug`, `/public/members/:publicId`                                                      | Dữ liệu công khai mẫu                          | Mọi người                                          |
-| `/join`, `/families/:familySlug/join`                                                                     | Tham gia dòng họ                               | Tài khoản đang đăng nhập                           |
-| `/legal/privacy`, `/legal/terms`                                                                          | Thông tin pháp lý của bản frontend             | Mọi người                                          |
-| `/screens`                                                                                                | Công cụ đối chiếu 36 màn hình nguồn            | Chỉ dev và bật cờ riêng                            |
-| `/dashboard`                                                                                              | Tổng quan                                      | Đăng nhập và tham gia dòng họ                      |
-| `/members`, `/members/new`, `/members/:memberId`, `/members/:memberId/edit`, `/members/:memberId/qr`      | Hồ sơ, đề xuất chỉnh sửa và QR                 | Theo quyền và hồ sơ liên kết                       |
-| `/tree`, `/relationships`                                                                                 | Cây gia phả và tra cứu quan hệ hai người       | Đăng nhập và tham gia dòng họ                      |
-| `/relationships?view=generations`                                                                         | Tìm tên/mã, lọc Đời và Thế hệ theo mốc đã chọn | Đăng nhập và tham gia dòng họ                      |
-| `/events`, `/events/new`, `/events/:eventId`, `/events/:eventId/edit`, `/events/:eventId/participants`    | Danh sách, tạo/sửa, chi tiết và người tham dự  | Theo quyền tài khoản                               |
-| `/heritage`, `/heritage/restore`                                                                          | Thư viện và giao diện yêu cầu phục hồi ảnh     | Đăng nhập và tham gia dòng họ                      |
-| `/notifications`, `/settings/privacy`                                                                     | Thông báo và tùy chọn riêng tư                 | Tài khoản đang đăng nhập                           |
-| `/administration`, `/administration/permissions`, `/administration/approvals`, `/administration/activity` | Quản trị, duyệt và nhật ký cục bộ              | `clan-admin` / `platform-admin`; quyền thật cần BE |
-| `/administration/public-page`                                                                             | Tùy chỉnh và áp dụng trang công khai cục bộ    | `manager` / `clan-admin` / `platform-admin`        |
+| Đường dẫn                                                                                                 | Ý nghĩa                                        | Truy cập                        |
+| --------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------- |
+| `/`                                                                                                       | Giới thiệu công khai                           | Mọi người                       |
+| `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`                             | Tài khoản và khôi phục                         | Mọi người; dịch vụ thật cần BE  |
+| `/login/:provider`, `/register/:provider`, `/auth/callback`                                               | Luồng chuyển tiếp Google/Facebook              | Mọi người; OAuth thật cần BE    |
+| `/families/:familySlug`, `/public/members/:publicId`                                                      | Dữ liệu công khai mẫu                          | Mọi người                       |
+| `/join`, `/families/:familySlug/join`                                                                     | Tham gia dòng họ                               | Tài khoản đang đăng nhập        |
+| `/legal/privacy`, `/legal/terms`                                                                          | Thông tin pháp lý của bản frontend             | Mọi người                       |
+| `/screens`                                                                                                | Công cụ đối chiếu 36 màn hình nguồn            | Chỉ dev và bật cờ riêng         |
+| `/dashboard`                                                                                              | Tổng quan                                      | Đăng nhập và tham gia dòng họ   |
+| `/members`, `/members/new`, `/members/:memberId`, `/members/:memberId/edit`, `/members/:memberId/qr`      | Hồ sơ, đề xuất chỉnh sửa và QR                 | Theo quyền và hồ sơ liên kết    |
+| `/tree`, `/relationships`                                                                                 | Cây gia phả và tra cứu quan hệ hai người       | Đăng nhập và tham gia dòng họ   |
+| `/relationships?view=generations`                                                                         | Tìm tên/mã, lọc Đời và Thế hệ theo mốc đã chọn | Đăng nhập và tham gia dòng họ   |
+| `/events`, `/events/new`, `/events/:eventId`, `/events/:eventId/edit`, `/events/:eventId/participants`    | Danh sách, tạo/sửa, chi tiết và người tham dự  | Theo quyền tài khoản            |
+| `/heritage`, `/heritage/restore`                                                                          | Thư viện và giao diện yêu cầu phục hồi ảnh     | Đăng nhập và tham gia dòng họ   |
+| `/notifications`, `/settings/privacy`                                                                     | Thông báo và tùy chọn riêng tư                 | Tài khoản đang đăng nhập        |
+| `/administration`, `/administration/permissions`, `/administration/approvals`, `/administration/activity` | Quản trị, duyệt và nhật ký cục bộ              | `clan-admin`; quyền thật cần BE |
+| `/administration/public-page`                                                                             | Tùy chỉnh và áp dụng trang công khai cục bộ    | `manager` / `clan-admin`        |
 
 Đường dẫn không tồn tại hiển thị trang thông báo. `:memberId` và `:eventId` là định danh bản ghi. [Bản đồ Stitch](docs/stitch-screen-map.md) đối chiếu từng nguồn với route hoặc trạng thái cụ thể; các URL đó không phải hợp đồng API.
 
 ## Kiểm tra giao diện
 
-Đợt rà soát sâu đọc cả 36 HTML nguồn, khôi phục bố cục hồ sơ cá nhân/tưởng niệm, tra cứu Đời & Thế hệ, các phần sự kiện, phân quyền và trang công khai. Kết quả tích hợp mới nhất và giới hạn đối chiếu nằm ở [biên bản rà soát sâu 11/10/2026](docs/deep-ui-verification-2026-10-11.md); các [biên bản luồng website](docs/product-flow-verification-2026-10-11.md) và [kiểm tra trước đó](docs/verification-2026-10-11.md) được giữ làm lịch sử, không phải số liệu hiện tại.
+Kiểm chứng mới nhất ngày **17/10/2026**: **470 unit / 65 file đạt**, **309 Chrome production đạt / 4 skip có lý do**, **3/3 API-session với phản hồi giả đạt**. TypeScript, build, lint và định dạng đạt. Xem [biên bản pre-push](docs/pre-push-verification-2026-10-17.md) để biết phạm vi và bằng chứng. Đây không phải nghiệm thu BE hoặc khẳng định khớp live Stitch từng pixel.
+
+Đợt FE-first trước đó cùng ngày: **430 unit / 63 file**, **297 Chrome production đạt / 4 skip có lý do**; các module mới có ảnh kiểm tra 1440/1920px. [Biên bản FE-first](docs/fe-first-verification-2026-10-17.md) phân biệt phần chạy được, dữ liệu giả, chính sách đề xuất và phần FE còn phải tích hợp tiếp. Không cộng hai lượt kiểm thử thành một tổng.
+
+Đợt lịch sử ngày 14/10/2026: [role/readability](docs/role-readability-pilot-verification-2026-10-14.md), **354 unit / 56 file**, **280 Chrome production đạt / 4 skip**. [Ma trận quyền thời điểm đó](docs/role-capability-matrix-2026-10-14.md) chưa có console nền tảng; hành vi mới ngày 17/10 tách Platform Admin khỏi Clan Admin và được mô tả ở phần FE-first phía trên.
+
+Đợt kiểm trước push trước đó: [báo cáo pre-push](docs/pre-push-verification-2026-10-14.md), **351 unit / 55 file**, **256 Chrome production đạt / 4 skip**, **9/9 API-session với response giả không retry**. Không cộng các lượt này vào số mới. Những dịch vụ BE thật vẫn chưa được nghiệm thu.
+
+Đợt mẫu desktop trước đó: [kết quả đợt 1–2](docs/ui-motion-next-pilot-verification-2026-10-14.md), **337 unit / 53 file**, **237 Chromium đạt / 1 mobile-only skip**. Không cộng các số liệu lịch sử vào kết quả mới.
+
+Đợt rà soát sâu trước đó đọc cả 36 HTML nguồn, khôi phục bố cục hồ sơ cá nhân/tưởng niệm, tra cứu Đời & Thế hệ, các phần sự kiện, phân quyền và trang công khai. Chi tiết và giới hạn đối chiếu nằm ở [biên bản rà soát sâu 11/10/2026](docs/deep-ui-verification-2026-10-11.md); các [biên bản luồng website](docs/product-flow-verification-2026-10-11.md) và [kiểm tra trước đó](docs/verification-2026-10-11.md) được giữ làm lịch sử, không phải số liệu hiện tại.
 
 Ưu tiên hiện tại là chốt giao diện desktop; tối ưu mobile ở bước sau. Các bài mobile/tablet đã chạy được giữ làm bằng chứng hồi quy, không phải xác nhận nghiệm thu mobile.
 

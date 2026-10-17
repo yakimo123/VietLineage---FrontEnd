@@ -15,10 +15,12 @@ Do not retry live Stitch access through any workaround; inspect local references
 
 ## Acceptance
 
-- [ ] Reproduce tree connector defects; test parent/spouse/multiple-child layouts, zoom/pan/filter/density and selected state.
-- [ ] Fix verified display/logic defects without inventing business policy.
-- [ ] Add restrained, non-looping, transform/opacity-based motion with reduced-motion support; preserve usability and focus.
-- [ ] Inspect fresh desktop screenshots and test interaction geometry, not only page overflow.
-- [ ] Run build/typecheck, lint, unit, formatting and full Chromium on final code; record exact results and limitations.
+- [x] Reproduce tree connector defects; test parent/spouse/multiple-child layouts, zoom/pan/fit/search and selected state. No filter/density control exists in this tree UI; do not invent one during a connector repair.
+- [x] Fix verified display/logic defects without inventing business policy.
+- [x] Add restrained, non-looping, transform/opacity-based motion with reduced-motion support; preserve usability and focus.
+- [x] Inspect fresh desktop screenshots and test interaction geometry, not only page overflow.
+- [x] Run build/typecheck, lint, unit, formatting and full Chromium on final code; record exact results and limitations.
+
+Final verification: build/typecheck/lint/format/diff checks passed; 264 unit tests across 43 files passed; Chromium 101 passed / 1 intentionally skipped / 0 failed (3.2 minutes). Details and source limitations: `docs/desktop-tree-motion-verification-2026-10-12.md`.
 
 Skills: app-builder provides the plan/delegation workflow; accessibility audit guides keyboard/focus, semantic names, contrast and reduced motion. The Tailwind-specific baseline-ui was inspected but is not applied as a stack migration: this project uses existing plain CSS and native primitives. No new motion library is necessary for CSS-only polish.

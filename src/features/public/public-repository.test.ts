@@ -8,6 +8,7 @@ import {
 import { memberRepository } from '@/features/members/repository';
 import { membersFixture } from '@/features/members/data';
 import { readOnboardingRequests } from '@/features/auth/onboarding';
+import { administrationRepository } from '@/features/administration/repository';
 
 const activeAccount = vi.hoisted(() => ({
   id: 'account-a',
@@ -118,6 +119,34 @@ describe('privacy-safe public projection and QR state', () => {
     });
     await expect(publicClanRepository.requestJoin(joinInput)).rejects.toThrow('Chưa lưu được');
     expect(readOnboardingRequests(activeAccount.id)).toEqual([]);
+  });
+
+  it('rejects a queued join request submitted by another account', async () => {
+    activeAccount.clanId = undefined;
+    await expect(
+      publicClanRepository.requestJoin(joinInput, 'account-before-switch'),
+    ).rejects.toThrow('Phiên tài khoản đã thay đổi');
+    expect(readOnboardingRequests('account-before-switch')).toEqual([]);
+    expect(readOnboardingRequests(activeAccount.id)).toEqual([]);
+  });
+
+  it('rechecks account identity after asynchronously loading the public page', async () => {
+    activeAccount.clanId = undefined;
+    const read = administrationRepository.read.bind(administrationRepository);
+    const spy = vi.spyOn(administrationRepository, 'read').mockImplementationOnce(async () => {
+      const state = await read();
+      activeAccount.id = 'account-after-switch';
+      return state;
+    });
+    try {
+      await expect(publicClanRepository.requestJoin(joinInput, 'account-a')).rejects.toThrow(
+        'Phiên tài khoản đã thay đổi',
+      );
+      expect(readOnboardingRequests('account-a')).toEqual([]);
+      expect(readOnboardingRequests(activeAccount.id)).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('retains the selected relationship type and public relative without storing personal contact fields', async () => {

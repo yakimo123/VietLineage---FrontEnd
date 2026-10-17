@@ -16,17 +16,19 @@ import { useEvents } from '@/features/events/repository';
 import { eventDateTime, formatEventTime } from '@/features/events/event-utils';
 import { heritageItems } from '@/features/heritage/heritage-data';
 import { useMembers } from '@/features/members/repository';
-import { Avatar, EmptyState, PageHeading, PageLoading } from '@/shared/ui';
+import { Avatar, EmptyState, PageHeading, PageSkeleton } from '@/shared/ui';
 import { isMockMode } from '@/shared/config/env';
 import { useSession } from '@/features/auth/session';
 import { canManageClan } from '@/features/auth/access';
 import { canCreateMember } from '@/features/members/access';
 import { upcomingPublishedEvents } from './dashboard-model';
 import { DashboardPendingAttention, DashboardRecentActivity } from './DashboardReviewPanels';
+import { traceLineage, type LineageSide } from '@/features/genealogy/generation';
 import './dashboard.css';
 
 export function DashboardPage() {
   const { session } = useSession();
+  const [lineageSide, setLineageSide] = useState<LineageSide>('paternal');
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
@@ -43,7 +45,8 @@ export function DashboardPage() {
         description="Nhóm FE cần hợp đồng API thành viên, sự kiện và thư viện của BE để hiển thị số liệu thật. Chế độ API không sử dụng số liệu mẫu."
       />
     );
-  if (membersQuery.isPending || eventsQuery.isPending) return <PageLoading />;
+  if (membersQuery.isPending || eventsQuery.isPending)
+    return <PageSkeleton variant="dashboard" label="Đang tải dữ liệu tổng quan…" />;
   if (membersQuery.isError || eventsQuery.isError)
     return (
       <EmptyState
@@ -66,15 +69,7 @@ export function DashboardPage() {
   const upcomingEvents = upcomingPublishedEvents(events, now);
   const personalMember = members.find((member) => member.id === session?.user.memberId);
   const showAdministration = canManageClan(session?.user);
-  const lineage = [];
-  const visited = new Set<string>();
-  let ancestor = personalMember;
-  while (ancestor && !visited.has(ancestor.id)) {
-    lineage.unshift(ancestor);
-    visited.add(ancestor.id);
-    const parentId = ancestor.fatherId ?? ancestor.motherId;
-    ancestor = members.find((member) => member.id === parentId);
-  }
+  const lineage = traceLineage(members, personalMember?.id ?? '', lineageSide);
   const attention = [
     {
       icon: UserRound,
@@ -268,9 +263,38 @@ export function DashboardPage() {
               <h2>Dòng dõi của bạn</h2>
               <GitFork size={20} />
             </div>
+            {personalMember && (
+              <>
+                <div className="dashboard-lineage-options" aria-label="Chọn bên nội hoặc bên ngoại">
+                  {(
+                    [
+                      ['paternal', 'Bên nội'],
+                      ['maternal', 'Bên ngoại'],
+                    ] as const
+                  ).map(([side, label]) => (
+                    <button
+                      key={side}
+                      type="button"
+                      aria-pressed={lineageSide === side}
+                      onClick={() => setLineageSide(side)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <p className="dashboard-lineage-note">
+                  Theo liên kết {lineageSide === 'paternal' ? 'cha' : 'mẹ, rồi cha của mẹ'} đã ghi
+                  nhận; Đời là thứ tự lưu trên từng hồ sơ.
+                </p>
+              </>
+            )}
             <div className="dashboard-lineage">
-              {lineage.map((member) => (
-                <Link key={member.id} to={`/members/${member.id}`}>
+              {lineage.people.map((member) => (
+                <Link
+                  key={member.id}
+                  to={`/members/${member.id}`}
+                  aria-current={member.id === personalMember?.id ? 'true' : undefined}
+                >
                   <Avatar name={member.fullName} />
                   <div>
                     <strong>{member.fullName}</strong>
@@ -285,7 +309,20 @@ export function DashboardPage() {
             {!personalMember && (
               <p className="muted">Chưa có hồ sơ gia phả liên kết với tài khoản này.</p>
             )}
-            <Link className="text-link" to="/tree">
+            {personalMember && lineage.people.length === 1 && (
+              <p className="dashboard-lineage-note">
+                Chưa ghi nhận {lineageSide === 'paternal' ? 'cha' : 'mẹ'} của bạn trong gia phả.
+              </p>
+            )}
+            {lineage.cyclic && (
+              <p className="field-error" role="status">
+                Liên kết cha mẹ có vòng lặp. Cần đối chiếu hồ sơ trước khi xác định dòng dõi.
+              </p>
+            )}
+            <Link
+              className="text-link"
+              to={personalMember ? `/tree?focus=${encodeURIComponent(personalMember.id)}` : '/tree'}
+            >
               Xem trên cây gia phả
               <ArrowRight size={15} />
             </Link>

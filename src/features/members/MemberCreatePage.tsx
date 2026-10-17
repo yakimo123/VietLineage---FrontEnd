@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useMemo, useRef, useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   ArrowLeft,
@@ -12,13 +12,28 @@ import {
   UserRound,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { EmptyState, PageHeading } from '@/shared/ui';
+import { EmptyState, PageHeading, PageLoading } from '@/shared/ui';
 import { useCreateMember, useMembers } from './repository';
 import { createMemberSchema, type MemberFormValues } from './schema';
 import { useSession } from '@/features/auth/session';
 import { canCreateMember } from './access';
 import { useMemberPortrait } from './use-member-portrait';
 import { localCalendarDate } from '@/shared/lib/calendar-date';
+import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
+import { memberDraftChanged, memberDraftSnapshot } from './member-draft-state';
+
+const emptyMember: MemberFormValues = {
+  fullName: '',
+  gender: 'male',
+  birthDate: '',
+  deathDate: '',
+  generation: '3',
+  hometown: '',
+  occupation: '',
+  biography: '',
+  fatherId: '',
+  motherId: '',
+};
 
 export function MemberCreatePage() {
   const { session } = useSession();
@@ -27,29 +42,38 @@ export function MemberCreatePage() {
   const navigate = useNavigate();
   const { data: members = [], isPending, isError, refetch } = useMembers();
   const create = useCreateMember();
+  const submitting = useRef(false);
   const schema = useMemo(() => createMemberSchema(members), [members]);
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors },
   } = useForm<MemberFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: {
-      fullName: '',
-      gender: 'male',
-      birthDate: '',
-      deathDate: '',
-      generation: '3',
-      hometown: '',
-      occupation: '',
-      biography: '',
-      fatherId: '',
-      motherId: '',
-    },
+    defaultValues: emptyMember,
+  });
+  const watched = useWatch({ control });
+  const draft = memberDraftSnapshot(watched, {
+    portraitDataUrl: portrait,
+    familyVisibility: visibility,
+  });
+  const [savedDraft, setSavedDraft] = useState(() => memberDraftSnapshot(emptyMember));
+  const dirty = memberDraftChanged(draft, savedDraft);
+  const { markClean } = useUnsavedChanges({
+    dirty: dirty || portraitPending,
+    pending: create.isPending,
+    description: 'Thông tin thành viên mới chưa được lưu. Rời trang sẽ bỏ các thông tin đã nhập.',
   });
   const today = localCalendarDate();
   const submit = async (values: MemberFormValues) => {
-    if (portraitPending) return;
+    // Mutation state paints on the next render; a ref also guards same-task submit events.
+    if (submitting.current || create.isPending || portraitPending) return;
+    submitting.current = true;
+    const submittedDraft = memberDraftSnapshot(values, {
+      portraitDataUrl: portrait,
+      familyVisibility: visibility,
+    });
     try {
       const member = await create.mutateAsync({
         fullName: values.fullName,
@@ -65,9 +89,13 @@ export function MemberCreatePage() {
         ...(portrait ? { portraitDataUrl: portrait } : {}),
         familyVisibility: visibility,
       });
+      setSavedDraft(submittedDraft);
+      markClean();
       void navigate(`/members/${member.id}?created=1`);
     } catch {
       /* The mutation error is presented below the form. */
+    } finally {
+      submitting.current = false;
     }
   };
   const error = (key: keyof MemberFormValues) =>
@@ -77,6 +105,7 @@ export function MemberCreatePage() {
       </span>
     ) : null;
   const a11y = (key: keyof MemberFormValues) => ({
+    disabled: create.isPending,
     'aria-invalid': Boolean(errors[key]),
     'aria-describedby': errors[key] ? `${key}-error` : undefined,
   });
@@ -106,7 +135,7 @@ export function MemberCreatePage() {
         description="Nhập thông tin và bổ sung hồ sơ vào gia phả của dòng họ."
       />
       {isPending ? (
-        <p role="status">Đang tải danh sách cha mẹ…</p>
+        <PageLoading embedded />
       ) : isError ? (
         <EmptyState
           title="Chưa tải được dữ liệu"
@@ -119,6 +148,7 @@ export function MemberCreatePage() {
       ) : (
         <form
           className="card member-create-form"
+          aria-busy={create.isPending}
           onSubmit={(event) => void handleSubmit(submit)(event)}
           noValidate
         >
@@ -350,6 +380,7 @@ export function MemberCreatePage() {
               <input
                 type="checkbox"
                 role="switch"
+                disabled={create.isPending}
                 checked={visibility === 'family'}
                 onChange={(event) => setVisibility(event.target.checked ? 'family' : 'private')}
               />

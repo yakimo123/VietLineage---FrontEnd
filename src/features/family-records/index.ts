@@ -1,0 +1,1 @@
+export { FamilyRecordsPage } from './FamilyRecordsPage';

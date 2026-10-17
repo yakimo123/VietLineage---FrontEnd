@@ -27,6 +27,7 @@ import {
 } from './components';
 import { useAdministration } from './repository';
 import { committeeRoleLabels, proposalTypeLabels } from './types';
+import { AdministrationDependency, AdministrationRefreshStatus } from './AdministrationDependency';
 import './administration.css';
 
 export function AdministrationPage() {
@@ -64,10 +65,16 @@ export function AdministrationPage() {
     ...proposals.filter((proposal) => proposal.status === 'pending'),
   ];
   const members = membersQuery.data ?? [];
+  const proposalsReady = memberProposalsQuery.isSuccess;
+  const membersExportReady =
+    membersQuery.isSuccess && membersQuery.fetchStatus === 'idle' && members.length > 0;
 
   function exportGedcom() {
-    if (!members.length) {
-      setFeedback({ error: true, text: 'Chưa tải đủ thành viên để xuất.' });
+    if (!membersExportReady) {
+      setFeedback({
+        error: true,
+        text: 'Cần tải và xác nhận đủ dữ liệu thành viên trước khi xuất.',
+      });
       return;
     }
     const pointer = (id: string) => `@I${id.replace(/[^a-zA-Z0-9-]/g, '')}@`;
@@ -165,6 +172,7 @@ export function AdministrationPage() {
           </>
         }
       />
+      <AdministrationRefreshStatus query={query} />
       {feedback && <AdministrationFeedback error={feedback.error} message={feedback.text} />}
       <section className="admin-stat-grid" aria-label="Tổng quan quản trị">
         {[
@@ -173,12 +181,16 @@ export function AdministrationPage() {
             value: members.length,
             sub: `Thuộc ${new Set(members.map((member) => member.generation)).size} đời`,
             icon: Users,
+            dependency: membersQuery,
+            dependencyLabel: 'thành viên',
           },
           {
             label: 'Yêu cầu chờ duyệt',
             value: pending.length,
             sub: 'Hồ sơ và minh chứng trên máy này',
             icon: ClipboardCheck,
+            dependency: memberProposalsQuery,
+            dependencyLabel: 'đề xuất hồ sơ',
           },
           {
             label: 'Ban liên lạc',
@@ -192,14 +204,23 @@ export function AdministrationPage() {
             sub: 'Nhật ký trên máy này',
             icon: FileClock,
           },
-        ].map(({ label, value, sub, icon: Icon }) => (
+        ].map(({ label, value, sub, icon: Icon, dependency, dependencyLabel }) => (
           <article className="card admin-stat" key={label}>
             <span>
               {label}
               <Icon size={20} />
             </span>
-            <strong>{value}</strong>
-            <small>{sub}</small>
+            {dependency ? (
+              <AdministrationDependency query={dependency} label={dependencyLabel!}>
+                <strong>{value}</strong>
+                <small>{sub}</small>
+              </AdministrationDependency>
+            ) : (
+              <>
+                <strong>{value}</strong>
+                <small>{sub}</small>
+              </>
+            )}
           </article>
         ))}
       </section>
@@ -236,7 +257,7 @@ export function AdministrationPage() {
               <ArrowRight size={16} />
             </Link>
           ))}
-          <button type="button" onClick={exportGedcom}>
+          <button type="button" onClick={exportGedcom} disabled={!membersExportReady}>
             <Download size={22} />
             <span>Xuất dữ liệu gia phả</span>
             <ArrowRight size={16} />
@@ -285,13 +306,20 @@ export function AdministrationPage() {
           <div className="admin-section-heading">
             <div>
               <h2>Yêu cầu chờ duyệt gần nhất</h2>
-              <p>{pending.length} yêu cầu mẫu cần đối chiếu</p>
+              <p>
+                {proposalsReady
+                  ? `${pending.length} yêu cầu mẫu cần đối chiếu`
+                  : 'Chưa tải đủ tổng yêu cầu — danh sách dưới đây có thể chưa đầy đủ.'}
+              </p>
             </div>
             <Link className="text-link" to="/administration/approvals">
               Xem tất cả <ArrowRight size={16} />
             </Link>
           </div>
           <div className="admin-request-list">
+            {!proposalsReady && (
+              <AdministrationDependency query={memberProposalsQuery} label="đề xuất hồ sơ" />
+            )}
             {pending.map((proposal) => (
               <article key={proposal.id}>
                 <ClipboardCheck size={22} />
@@ -311,7 +339,9 @@ export function AdministrationPage() {
                 </Link>
               </article>
             ))}
-            {!pending.length && <p className="muted">Đã xử lý tất cả yêu cầu mẫu.</p>}
+            {proposalsReady && !pending.length && (
+              <p className="muted">Đã xử lý tất cả yêu cầu mẫu.</p>
+            )}
           </div>
         </section>
         <section className="card admin-section">
@@ -358,9 +388,18 @@ export function AdministrationPage() {
             <Download size={25} />
             <h3>Xuất GEDCOM</h3>
             <p>Hồ sơ mẫu và quan hệ cha mẹ – con ở định dạng văn bản GEDCOM 5.5.1.</p>
-            <button className="button button-secondary" onClick={exportGedcom}>
+            <button
+              className="button button-secondary"
+              onClick={exportGedcom}
+              disabled={!membersExportReady}
+            >
               Tải tệp .ged
             </button>
+            {!membersExportReady && (
+              <p className="muted">
+                Chỉ xuất khi dữ liệu thành viên đã tải đầy đủ, không lỗi và đã cập nhật xong.
+              </p>
+            )}
           </article>
           <article>
             <Upload size={25} />

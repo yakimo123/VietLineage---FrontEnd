@@ -7,6 +7,15 @@
 .notification-main {
   min-width: 0;
 }
+.notification-results {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.notification-results strong {
+  color: var(--green);
+}
 .notification-filters {
   display: flex;
   justify-content: space-between;
@@ -140,6 +149,7 @@
 .notification-body {
   min-width: 0;
   flex: 1;
+  overflow-wrap: anywhere;
 }
 .notification-meta {
   display: flex;
@@ -148,15 +158,20 @@
   gap: 8px;
   margin-bottom: 8px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 .notification-meta .badge {
-  font-size: 10px;
+  font-size: 11px;
+}
+.notification-read-state {
+  font-weight: 600;
+  color: var(--green);
 }
 .notification-meta time {
   margin-left: auto;
   white-space: nowrap;
   color: var(--gold-text);
+  font-variant-numeric: tabular-nums;
 }
 .notification-body h3 {
   font-size: 15px;
@@ -227,9 +242,15 @@
   background: var(--green);
   color: white;
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.notification-summary-row[aria-pressed='true'] {
+  color: var(--green);
+  font-weight: 600;
 }
 .notification-summary-row:nth-child(3) strong {
-  background: var(--gold-text);
+  background: var(--gold-accent);
+  color: var(--green);
 }
 @media (prefers-reduced-motion: no-preference) {
   .notification-item {
@@ -251,13 +272,13 @@
   cursor: pointer;
 }
 .notification-preference strong {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--green);
   font-weight: 500;
   display: block;
 }
 .notification-preference small {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
   display: block;
   margin-top: 3px;
@@ -291,6 +312,12 @@
 }
 .notification-preference input:checked::after {
   transform: translateX(15px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .notification-preference input,
+  .notification-preference input::after {
+    transition: none;
+  }
 }
 .notification-side-card > .button {
   margin-top: 10px;
