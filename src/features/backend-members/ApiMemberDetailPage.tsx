@@ -1,0 +1,779 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  CalendarDays,
+  GitFork,
+  Heart,
+  MapPin,
+  Pencil,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react';
+import { Badge, EmptyState } from '@/shared/ui';
+import { apiDataRequest } from '@/shared/api/client';
+import { nextTabIndex } from '@/shared/lib/tab-navigation';
+import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import {
+  memberProfileTabs,
+  resolveProfileTab,
+  type MemberProfileTab,
+} from '@/features/members/profile-tabs';
+import { useActiveClan } from '@/features/backend-workspace/clan-context';
+import {
+  problemKind,
+  WorkspaceProblem,
+  WorkspaceSkeleton,
+} from '@/features/backend-workspace/WorkspaceStates';
+import type { BackendEdge, BackendNode } from '@/features/backend-workspace/model';
+import {
+  nameTypeLabels,
+  nativeMemberSchema,
+  serverId,
+  type NativeMember,
+} from '@/features/backend-genealogy/model';
+import { genealogyRepository } from '@/features/backend-genealogy/repository';
+import { familyOf } from '@/features/backend-genealogy/family-layout';
+import { lifeYears } from '@/features/backend-genealogy/lineage';
+import { useMyProfileLink } from '@/features/backend-genealogy/queries';
+import { useMemberEvidence, useTreeFacts } from './queries';
+import { describeAnniversary, describeDate } from './date-draft';
+import { PersonPortrait } from './PersonPortrait';
+import {
+  childWord,
+  genderLabels,
+  lifeStatusText,
+  lifeTone,
+  parentKindTexts,
+  partnerWord,
+  visibilityTexts,
+} from './labels';
+import { sourceTypeLabel } from './sources';
+import '@/features/members/members.css';
+import './api-members.css';
+
+type Relative = { node: BackendNode; edge: BackendEdge; label: string; ended?: boolean };
+
+function relativesOf(facts: ReturnType<typeof familyOf>): Relative[] {
+  const parentLabel = ({ node, edge }: { node: BackendNode; edge: BackendEdge }) => {
+    const base =
+      edge.role === 'FATHER'
+        ? 'Cha'
+        : edge.role === 'MOTHER'
+          ? 'Mẹ'
+          : node.gender === 'MALE'
+            ? 'Cha'
+            : node.gender === 'FEMALE'
+              ? 'Mẹ'
+              : 'Cha/mẹ';
+    return edge.kind && edge.kind !== 'BIOLOGICAL' ? `${base} ${parentKindTexts[edge.kind]}` : base;
+  };
+  return [
+    ...facts.parents.map((item) => ({ ...item, label: parentLabel(item) })),
+    ...facts.partners.map((item) => ({
+      ...item,
+      label: partnerWord(item.node.gender, item.edge.type),
+      ended: ['DIVORCED', 'SEPARATED', 'ANNULLED', 'ENDED'].includes(
+        item.edge.partnershipState ?? '',
+      ),
+    })),
+    ...facts.children.map((item) => ({
+      ...item,
+      label:
+        item.edge.kind && item.edge.kind !== 'BIOLOGICAL'
+          ? `${childWord(item.node.gender)} ${parentKindTexts[item.edge.kind]}`
+          : childWord(item.node.gender),
+    })),
+  ];
+}
+
+type Moment = { key: string; year?: number; when: string; title: string; text: string };
+
+/** A life timeline built only from recorded dates and family links; nothing is guessed. */
+function lifeMoments(member: NativeMember, relatives: Relative[]): Moment[] {
+  const moments: Moment[] = [];
+  const birth = describeDate(member.birthDate, member.dateOfBirth);
+  moments.push({
+    key: 'birth',
+    year:
+      member.birthDate?.year ??
+      (member.dateOfBirth ? Number(member.dateOfBirth.slice(0, 4)) : undefined),
+    when: birth || 'Chưa rõ ngày sinh',
+    title: 'Chào đời',
+    text: member.hometown ? `Quê quán ${member.hometown}` : 'Chưa bổ sung quê quán',
+  });
+  for (const relative of relatives) {
+    if (relative.edge.type === 'SPOUSE' || relative.edge.type === 'PARTNER') {
+      const from = relative.edge.validFrom;
+      const year = from?.earliest ? Number(from.earliest.slice(0, 4)) : undefined;
+      moments.push({
+        key: `partner-${relative.edge.id}`,
+        year,
+        when: year ? `Năm ${year}` : 'Chưa rõ thời gian',
+        title: `Kết duyên cùng ${relative.node.fullName}`,
+        text: relative.ended
+          ? 'Quan hệ hôn nhân đã kết thúc.'
+          : `${relative.label} của ${member.fullName}.`,
+      });
+    }
+    if (relative.label.startsWith('Con')) {
+      const year = relative.node.birthYear ?? undefined;
+      moments.push({
+        key: `child-${relative.node.id}`,
+        year,
+        when: year ? `Năm ${year}` : 'Chưa rõ năm sinh',
+        title: `${relative.label} ${relative.node.fullName} chào đời`,
+        text: lifeYears(relative.node),
+      });
+    }
+  }
+  if (member.lifeStatus === 'DECEASED') {
+    const death = describeDate(member.deathDate, member.dateOfDeath);
+    const anniversary = describeAnniversary(member.deathAnniversary);
+    moments.push({
+      key: 'death',
+      year:
+        member.deathDate?.year ??
+        (member.dateOfDeath ? Number(member.dateOfDeath.slice(0, 4)) : undefined),
+      when: death || 'Chưa rõ ngày mất',
+      title: 'Qua đời',
+      text: anniversary ? `Ngày giỗ ${anniversary}.` : 'Con cháu lưu giữ và tưởng nhớ.',
+    });
+  }
+  const [first, ...rest] = moments;
+  const last = member.lifeStatus === 'DECEASED' ? rest.pop() : undefined;
+  rest.sort((a, b) => (a.year ?? 99999) - (b.year ?? 99999));
+  return [first!, ...rest, ...(last ? [last] : [])];
+}
+
+export function ApiMemberDetailPage() {
+  const { memberId: raw } = useParams();
+  const memberId = /^[1-9]\d{0,15}$/.test(raw ?? '') ? Number(raw) : null;
+  const { tree, trees, setTreeId, userId } = useActiveClan();
+  const profile = useQuery({
+    queryKey: ['api', userId, 'member', memberId],
+    queryFn: ({ signal }) =>
+      apiDataRequest(`/family-members/${serverId.parse(memberId)}`, nativeMemberSchema, { signal }),
+    enabled: memberId !== null,
+    retry: false,
+    staleTime: 10_000,
+  });
+  // A profile from another tree of the same clan opens that tree instead of failing.
+  const otherTree =
+    profile.data && tree && profile.data.familyTreeId !== tree.id
+      ? trees.find((item) => item.id === profile.data!.familyTreeId)
+      : undefined;
+  useEffect(() => {
+    if (otherTree) setTreeId(otherTree.id);
+  }, [otherTree, setTreeId]);
+  if (memberId === null)
+    return (
+      <EmptyState
+        title="Không tìm thấy thành viên"
+        description="Đường dẫn hồ sơ không đúng."
+        action={
+          <Link className="button button-primary" to="/members">
+            Về danh sách thành viên
+          </Link>
+        }
+      />
+    );
+  if (profile.isPending || otherTree) return <WorkspaceSkeleton rows={4} label="Đang tải hồ sơ…" />;
+  if (profile.isError)
+    return (
+      <div className="member-detail-page">
+        <Link className="members-back-link" to="/members">
+          <ArrowLeft size={17} />
+          Tất cả thành viên
+        </Link>
+        <WorkspaceProblem
+          error={profile.error}
+          scope="hồ sơ này"
+          description={
+            problemKind(profile.error) === 'missing'
+              ? 'Hồ sơ có thể đã bị xóa, đang được lưu trữ hoặc chỉ quản trị viên dòng họ được xem.'
+              : undefined
+          }
+          retry={() => void profile.refetch()}
+        />
+      </div>
+    );
+  if (!tree || profile.data.familyTreeId !== tree.id)
+    return (
+      <EmptyState
+        title="Hồ sơ thuộc dòng họ khác"
+        description="Hồ sơ này không nằm trong cây gia phả của dòng họ đang xem."
+        action={
+          <Link className="button button-primary" to="/members">
+            Về danh sách thành viên
+          </Link>
+        }
+      />
+    );
+  return <MemberProfile member={profile.data} treeId={tree.id} />;
+}
+
+function MemberProfile({ member, treeId }: { member: NativeMember; treeId: number }) {
+  const { clan, tree, isOwner, refresh } = useActiveClan();
+  const owner = isOwner === true;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const facts = useTreeFacts(treeId);
+  const myLink = useMyProfileLink(treeId);
+  const evidence = useMemberEvidence(treeId, member.id);
+  const mine = myLink.data?.memberId === member.id;
+  const deceased = member.lifeStatus === 'DECEASED';
+  const tab = resolveProfileTab(searchParams.get('tab'), deceased);
+  const setTab = (value: MemberProfileTab) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', value);
+    setSearchParams(next, { preventScrollReset: true, replace: true });
+  };
+  const relatives = useMemo(
+    () => (facts.facts ? relativesOf(familyOf(facts.facts.graph, member.id)) : []),
+    [facts.facts, member.id],
+  );
+  const derived = facts.facts?.generations.of.get(member.id);
+  const generation = member.generationLevel ?? derived;
+  const parents = relatives.filter(
+    (item) => item.label.startsWith('Cha') || item.label.startsWith('Mẹ'),
+  );
+  const years = (() => {
+    const birth =
+      member.birthDate?.year ??
+      (member.dateOfBirth ? Number(member.dateOfBirth.slice(0, 4)) : null);
+    const death =
+      member.deathDate?.year ??
+      (member.dateOfDeath ? Number(member.dateOfDeath.slice(0, 4)) : null);
+    if (deceased) return `${birth ?? '?'} – ${death ?? '?'}`;
+    return birth ? `Sinh năm ${birth}` : 'Chưa rõ năm sinh';
+  })();
+  const created = searchParams.get('created') === '1';
+  const updated = searchParams.get('updated') === '1';
+  const proposed = searchParams.get('proposed');
+  const relationIssues = Number(searchParams.get('relationIssues') ?? 0);
+  const names = member.names;
+
+  const relativeCards = (compact = false) =>
+    relatives.length ? (
+      <div className="member-relative-grid">
+        {relatives.map((relative) => (
+          <Link
+            className={`member-relative${relative.ended ? ' is-ended' : ''}`}
+            to={`/members/${relative.node.id}`}
+            key={`${relative.edge.id}-${relative.node.id}`}
+          >
+            <PersonPortrait name={relative.node.fullName} />
+            <div>
+              <span>{relative.label}</span>
+              <strong>{relative.node.fullName}</strong>
+              <small>
+                {compact
+                  ? lifeYears(relative.node)
+                  : [
+                      facts.facts?.generations.of.get(relative.node.id)
+                        ? `Đời ${facts.facts.generations.of.get(relative.node.id)}`
+                        : null,
+                      lifeYears(relative.node),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+              </small>
+            </div>
+            <ArrowRight size={16} />
+          </Link>
+        ))}
+      </div>
+    ) : facts.isPending ? (
+      <WorkspaceSkeleton rows={2} label="Đang tải quan hệ gia đình…" />
+    ) : (
+      <p className="muted">Chưa ghi nhận cha mẹ, vợ chồng hoặc con trong cây gia phả.</p>
+    );
+
+  const sources = (
+    <section className="card member-section">
+      <h2>
+        <BookOpen size={21} />
+        Nguồn tư liệu
+      </h2>
+      {evidence.isPending ? (
+        <WorkspaceSkeleton rows={2} label="Đang tải nguồn tư liệu…" />
+      ) : evidence.isError ? (
+        <WorkspaceProblem
+          error={evidence.error}
+          scope="nguồn tư liệu"
+          compact
+          retry={() => void evidence.refetch()}
+        />
+      ) : evidence.data.content.length ? (
+        <ul className="api-evidence-list">
+          {evidence.data.content.map((item) => (
+            <li key={item.id}>
+              <strong>{item.title}</strong>
+              <small>
+                {sourceTypeLabel(item.sourceType)}
+                {item.fileState === 'VERIFIED' ? ' · có tệp đính kèm' : ''}
+                {owner && item.visibility === 'RESTRICTED' ? ' · chỉ quản trị viên xem' : ''}
+              </small>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="members-record-note">Chưa có nguồn tư liệu nào được ghi cho hồ sơ này.</p>
+      )}
+      <Link
+        className="members-table-action"
+        to={`/family-records?member=${member.id}${owner ? '&tab=sources' : ''}`}
+      >
+        {owner ? 'Bổ sung nguồn tư liệu' : 'Xem hồ sơ gia phả mở rộng'}
+        <ArrowRight size={15} />
+      </Link>
+    </section>
+  );
+
+  return (
+    <div className="member-detail-page">
+      <Link className="members-back-link" to="/members">
+        <ArrowLeft size={17} />
+        Tất cả thành viên
+      </Link>
+      {(created || updated || proposed) && (
+        <div className="members-notice" role="status">
+          <ShieldCheck size={18} aria-hidden="true" />
+          <p>
+            {created
+              ? relationIssues
+                ? `Đã lưu hồ sơ. ${relationIssues} quan hệ gia đình chưa nối được — hãy thêm lại ở trang chỉnh sửa.`
+                : 'Đã thêm thành viên vào cây gia phả.'
+              : updated
+                ? relationIssues
+                  ? `Đã lưu hồ sơ. ${relationIssues} quan hệ gia đình chưa nối được — hãy thử lại.`
+                  : 'Đã cập nhật hồ sơ.'
+                : `Đã gửi ${proposed === '1' ? 'đề xuất' : `${proposed} đề xuất`} để quản trị viên dòng họ xét duyệt. Hồ sơ chỉ thay đổi sau khi được duyệt.`}
+          </p>
+        </div>
+      )}
+      <div className="member-detail-heading">
+        <div>
+          <p>HỒ SƠ GIA PHẢ{generation ? ` · ĐỜI THỨ ${generation}` : ''}</p>
+          <h2>{mine ? 'Hồ sơ của bạn' : 'Chi tiết thành viên'}</h2>
+        </div>
+      </div>
+      <div className="inline-actions member-extended-links">
+        <Link className="button button-secondary" to={`/family-records?member=${member.id}`}>
+          <BookOpen size={16} /> Hôn phối & dấu mốc mở rộng
+        </Link>
+        <Link className="button button-secondary" to={`/requests?member=${member.id}`}>
+          <ShieldCheck size={16} /> Gửi phản ánh về hồ sơ
+        </Link>
+      </div>
+      {mine && (
+        <section className="member-self-banner">
+          <ShieldCheck size={22} />
+          <div>
+            <strong>Tài khoản của tôi · Hồ sơ cá nhân</strong>
+            <p>
+              Hồ sơ này đã liên kết với tài khoản của bạn.{' '}
+              {owner
+                ? 'Bạn có thể cập nhật trực tiếp.'
+                : 'Bạn có thể gửi đề xuất cập nhật để quản trị viên dòng họ xét duyệt.'}
+            </p>
+          </div>
+          <Link className="button button-secondary" to={`/members/${member.id}/edit`}>
+            <Pencil size={16} />
+            {owner ? 'Cập nhật hồ sơ' : 'Đề xuất cập nhật'}
+          </Link>
+        </section>
+      )}
+      <section className="member-profile card">
+        <div className="member-profile-body">
+          <PersonPortrait name={member.fullName} url={member.avatarUrl} size="lg" />
+          <div className="member-profile-title">
+            <div className="inline-actions">
+              <Badge tone={lifeTone(member.lifeStatus)}>{lifeStatusText(member.lifeStatus)}</Badge>
+              {generation ? <Badge tone="gold">Đời thứ {generation}</Badge> : null}
+              {member.archived && <Badge tone="neutral">Đã lưu trữ</Badge>}
+              {owner && member.visibility === 'RESTRICTED' && (
+                <Badge tone="neutral">Chỉ quản trị viên xem</Badge>
+              )}
+            </div>
+            <h1>
+              {member.unknownName ? `${member.fullName} (chưa rõ tên thật)` : member.fullName}
+            </h1>
+            <p>
+              {clan.name}
+              {names.length > 0 && (
+                <>
+                  {' '}
+                  <span>·</span> {nameTypeLabels[names[0]!.nameType]}: {names[0]!.value}
+                </>
+              )}
+            </p>
+            <div className="member-profile-meta">
+              <span>
+                <CalendarDays size={16} />
+                {years}
+              </span>
+              <span>
+                <MapPin size={16} />
+                {member.hometown || 'Chưa bổ sung quê quán'}
+              </span>
+            </div>
+          </div>
+          <div className="member-detail-header-actions">
+            <Link className="button button-primary" to={`/tree?focus=${member.id}`}>
+              <GitFork size={17} />
+              Xem trên gia phả
+            </Link>
+            <div className="inline-actions">
+              {!member.archived && (
+                <Link className="button button-secondary" to={`/members/${member.id}/edit`}>
+                  <Pencil size={16} />
+                  {owner ? 'Chỉnh sửa' : 'Đề xuất chỉnh sửa'}
+                </Link>
+              )}
+              <Link className="button button-secondary" to={`/relationships?from=${member.id}`}>
+                <Heart size={16} />
+                Tìm quan hệ
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div className="member-detail-tabs" role="tablist" aria-label="Nội dung hồ sơ">
+        {memberProfileTabs.map((item, index) => (
+          <button
+            key={item.key}
+            type="button"
+            role="tab"
+            id={`member-${member.id}-tab-${item.key}`}
+            aria-selected={tab === item.key}
+            aria-controls={`member-${member.id}-panel-${item.key}`}
+            tabIndex={tab === item.key ? 0 : -1}
+            onKeyDown={(event) => {
+              const next = nextTabIndex(event.key, index, memberProfileTabs.length);
+              if (next === null || event.ctrlKey || event.altKey || event.metaKey) return;
+              event.preventDefault();
+              const target = memberProfileTabs[next]!;
+              setTab(target.key);
+              document.getElementById(`member-${member.id}-tab-${target.key}`)?.focus();
+            }}
+            onClick={() => setTab(item.key)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <div
+        key={`${member.id}-${tab}`}
+        className="member-tab-panel"
+        id={`member-${member.id}-panel-${tab}`}
+        role="tabpanel"
+        aria-labelledby={`member-${member.id}-tab-${tab}`}
+        tabIndex={0}
+      >
+        {tab === 'photos' ? (
+          <section className="card member-section">
+            <h2>Thư viện ảnh của thành viên</h2>
+            {member.avatarUrl ? (
+              <img
+                className="member-gallery-portrait"
+                src={member.avatarUrl}
+                alt={`Ảnh của ${member.fullName}`}
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <EmptyState
+                title="Chưa có ảnh riêng của thành viên"
+                description="Ảnh chân dung được thêm khi cập nhật hồ sơ. Thư viện di sản của dòng họ đang được hoàn thiện."
+                action={
+                  owner && !member.archived ? (
+                    <Link className="button button-secondary" to={`/members/${member.id}/edit`}>
+                      Thêm ảnh chân dung
+                    </Link>
+                  ) : undefined
+                }
+              />
+            )}
+          </section>
+        ) : tab === 'timeline' ? (
+          <section className="card member-section">
+            <h2>
+              <CalendarDays size={21} />
+              Dấu mốc cuộc đời
+            </h2>
+            <ol className="member-life-timeline">
+              {lifeMoments(member, relatives).map((moment) => (
+                <li key={moment.key}>
+                  <time>{moment.when}</time>
+                  <strong>{moment.title}</strong>
+                  <p>{moment.text}</p>
+                </li>
+              ))}
+            </ol>
+            <p className="members-record-note">
+              Dòng thời gian được ghép từ ngày tháng và quan hệ đã ghi trong cây gia phả.
+            </p>
+          </section>
+        ) : tab === 'story' ? (
+          <div className="member-detail-columns">
+            <div className="member-detail-main">
+              <section className="card member-section">
+                <h2>
+                  <BookOpen size={21} />
+                  Tiểu sử chi tiết
+                </h2>
+                <p className="member-biography">
+                  {member.biography || 'Chưa có nội dung tiểu sử.'}
+                </p>
+                {!member.archived && (
+                  <Link className="button button-secondary" to={`/members/${member.id}/edit`}>
+                    {owner ? 'Bổ sung câu chuyện' : 'Đề xuất bổ sung câu chuyện'}
+                  </Link>
+                )}
+              </section>
+              {deceased && (
+                <section className="card member-section">
+                  <h2>
+                    <CalendarDays size={21} />
+                    Dấu mốc cuộc đời
+                  </h2>
+                  <ol className="member-life-timeline">
+                    {lifeMoments(member, relatives)
+                      .filter((moment) => moment.key === 'birth' || moment.key === 'death')
+                      .map((moment) => (
+                        <li key={moment.key}>
+                          <time>{moment.when}</time>
+                          <strong>{moment.title}</strong>
+                          <p>{moment.text}</p>
+                        </li>
+                      ))}
+                  </ol>
+                </section>
+              )}
+            </div>
+            <aside className="member-detail-aside">
+              <section className="card member-section">
+                <h2>
+                  <Heart size={21} />
+                  Quan hệ gia đình
+                </h2>
+                {relativeCards(true)}
+              </section>
+              {sources}
+            </aside>
+          </div>
+        ) : (
+          <div className="member-detail-columns">
+            <div className="member-detail-main">
+              <section className="card member-section member-facts">
+                <h2>
+                  <UserRound size={21} />
+                  Thông tin cá nhân
+                </h2>
+                <dl className="member-personal-grid">
+                  <div>
+                    <dt>Ngày sinh</dt>
+                    <dd>{describeDate(member.birthDate, member.dateOfBirth) || 'Chưa rõ'}</dd>
+                  </div>
+                  {deceased && (
+                    <div>
+                      <dt>Ngày mất</dt>
+                      <dd>{describeDate(member.deathDate, member.dateOfDeath) || 'Chưa rõ'}</dd>
+                    </div>
+                  )}
+                  {(deceased || member.deathAnniversary) && (
+                    <div>
+                      <dt>Ngày giỗ</dt>
+                      <dd>{describeAnniversary(member.deathAnniversary) || 'Chưa ghi nhận'}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>Giới tính</dt>
+                    <dd>{genderLabels[member.gender ?? 'UNKNOWN']}</dd>
+                  </div>
+                  <div>
+                    <dt>Quê quán</dt>
+                    <dd>{member.hometown || 'Chưa bổ sung'}</dd>
+                  </div>
+                  <div>
+                    <dt>Tình trạng</dt>
+                    <dd>{lifeStatusText(member.lifeStatus)}</dd>
+                  </div>
+                </dl>
+                {names.length > 0 && (
+                  <>
+                    <h3 className="member-subheading">Tên gọi khác</h3>
+                    <div className="api-alias-chips">
+                      {names.map((name) => (
+                        <span key={name.id}>
+                          {name.value}
+                          <small>{nameTypeLabels[name.nameType]}</small>
+                        </span>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </section>
+              <section className="card member-section">
+                <h2>
+                  <BookOpen size={21} />
+                  Tiểu sử và câu chuyện cuộc đời
+                </h2>
+                <p className="member-biography">
+                  {member.biography || 'Câu chuyện của thành viên đang chờ được bổ sung.'}
+                </p>
+              </section>
+              <section className="card member-section">
+                <h2>
+                  <Heart size={21} />
+                  Gia đình gần gũi
+                </h2>
+                {relativeCards()}
+              </section>
+            </div>
+            <aside className="member-detail-aside">
+              <section className="card member-section member-facts">
+                <h2>
+                  <GitFork size={21} />
+                  Thông tin gia phả
+                </h2>
+                <dl>
+                  <div>
+                    <dt>Dòng họ</dt>
+                    <dd>{clan.name}</dd>
+                  </div>
+                  {tree && (
+                    <div>
+                      <dt>Cây gia phả</dt>
+                      <dd>{tree.name}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>Thứ tự truyền đời</dt>
+                    <dd>
+                      {generation ? `Đời thứ ${generation}` : 'Chưa xác định'}
+                      {!member.generationLevel && derived ? (
+                        <small className="member-facts-hint">
+                          Tính từ {facts.facts?.generations.founder?.fullName}
+                        </small>
+                      ) : null}
+                    </dd>
+                  </div>
+                  {parents.map((parent) => (
+                    <div key={parent.edge.id}>
+                      <dt>{parent.label}</dt>
+                      <dd>
+                        <Link to={`/members/${parent.node.id}`}>{parent.node.fullName}</Link>
+                      </dd>
+                    </div>
+                  ))}
+                  {owner && (
+                    <div>
+                      <dt>Quyền xem</dt>
+                      <dd>{visibilityTexts[member.visibility]}</dd>
+                    </div>
+                  )}
+                </dl>
+                <Link className="button button-secondary" to={`/relationships?from=${member.id}`}>
+                  Tìm quan hệ gia đình
+                  <ArrowRight size={16} />
+                </Link>
+              </section>
+              {sources}
+              {owner && <OwnerTools member={member} treeId={treeId} onDone={refresh} />}
+            </aside>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Archive hides a profile from members without deleting it; restore brings it back. */
+function OwnerTools({
+  member,
+  treeId,
+  onDone,
+}: {
+  member: NativeMember;
+  treeId: number;
+  onDone: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  const command = member.archived ? 'restore' : 'archive';
+  const mutation = useMutation({
+    mutationFn: () => genealogyRepository.lifecycle(treeId, member.id, member.version, command),
+    onSuccess: () => {
+      setOpen(false);
+      onDone();
+    },
+  });
+  useEffect(() => {
+    if (open && !dialog.current?.open) dialog.current?.showModal();
+    if (!open && dialog.current?.open) dialog.current.close();
+  }, [open]);
+  return (
+    <section className="card member-section api-owner-tools">
+      <h2>
+        <ShieldCheck size={21} />
+        Quản lý hồ sơ
+      </h2>
+      <p>
+        {member.archived
+          ? 'Hồ sơ đang được lưu trữ: thành viên dòng họ không thấy hồ sơ này. Khôi phục để hiển thị lại.'
+          : 'Lưu trữ để ẩn hồ sơ khỏi thành viên mà không xóa dữ liệu. Có thể khôi phục bất cứ lúc nào.'}
+      </p>
+      <button type="button" className="button button-secondary" onClick={() => setOpen(true)}>
+        {member.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
+        {member.archived ? 'Khôi phục hồ sơ' : 'Lưu trữ hồ sơ'}
+      </button>
+      <dialog
+        ref={dialog}
+        className="info-dialog"
+        aria-labelledby={`archive-${member.id}-title`}
+        onKeyDown={cycleDialogFocus}
+        onCancel={(event) => {
+          event.preventDefault();
+          if (!mutation.isPending) setOpen(false);
+        }}
+        onClose={() => setOpen(false)}
+      >
+        <div className="card-header">
+          <h2 id={`archive-${member.id}-title`}>
+            {member.archived ? 'Khôi phục hồ sơ?' : 'Lưu trữ hồ sơ?'}
+          </h2>
+        </div>
+        <p>
+          {member.archived
+            ? `${member.fullName} sẽ hiển thị lại với thành viên dòng họ.`
+            : `${member.fullName} sẽ được ẩn khỏi danh sách và cây gia phả của thành viên. Dữ liệu và quan hệ vẫn được giữ.`}
+        </p>
+        {mutation.isError && <WorkspaceProblem error={mutation.error} scope="hồ sơ" compact />}
+        <div className="inline-actions dialog-actions">
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={mutation.isPending}
+            onClick={() => setOpen(false)}
+          >
+            Để sau
+          </button>
+          <button
+            type="button"
+            className="button button-primary"
+            disabled={mutation.isPending}
+            onClick={() => mutation.mutate()}
+          >
+            {mutation.isPending ? 'Đang xử lý…' : member.archived ? 'Khôi phục' : 'Lưu trữ'}
+          </button>
+        </div>
+      </dialog>
+    </section>
+  );
+}

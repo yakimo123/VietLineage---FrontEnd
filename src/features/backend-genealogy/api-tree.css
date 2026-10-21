@@ -1,0 +1,189 @@
+/* Server family graph drawn with the Stitch tree look (cards, hearts, lineage lines). */
+.api-tree-canvas {
+  position: relative;
+  min-width: 0;
+  margin-inline: auto;
+}
+.api-tree-canvas > .tree-connectors {
+  width: auto;
+  height: auto;
+}
+.api-tree-person {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  min-height: 0;
+  overflow: hidden;
+}
+.api-tree-person .tree-person-copy strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.api-tree-person.is-female > .avatar {
+  background: #f1e2d6;
+  color: #7a3f1d;
+}
+.api-tree-person.is-related:not(.tree-person--focus) {
+  border-color: var(--gold-border);
+  box-shadow: 0 0 0 3px rgb(198 146 46 / 16%);
+}
+.api-tree-heart {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border: 1px solid #e5d3ad;
+  border-radius: 50%;
+  background: #f5f0e6;
+  color: #9a6a2f;
+}
+.api-tree-heart.is-ended {
+  color: #8a8578;
+}
+.tree-lineage {
+  fill: none;
+}
+.tree-lineage--adoptive {
+  stroke-dasharray: 6 5;
+}
+.tree-lineage--cross {
+  stroke: #9a8f7a;
+  stroke-dasharray: 2 5;
+}
+.tree-lineage--cross.tree-lineage--selected {
+  stroke: #012d1d;
+}
+.tree-marriage-line {
+  fill: none;
+}
+.tree-marriage-line.is-ended {
+  stroke-dasharray: 5 4;
+  stroke: #a59f90;
+}
+.api-legend-adoptive > i {
+  border-top-style: dashed !important;
+}
+.api-tree-switch,
+.api-tree-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.api-tree-switch {
+  min-height: 44px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  color: var(--gold-text);
+}
+.api-tree-switch .select {
+  min-height: 40px;
+  border: 0;
+  background-color: transparent;
+  color: var(--green);
+  font-weight: 600;
+}
+.api-tree-scope .select {
+  width: auto;
+  min-width: 150px;
+  max-width: 230px;
+  min-height: 36px;
+  padding-block: 6px;
+  font-size: 12px;
+}
+.genealogy-panel-facts dd button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--green);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--gold-border);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.genealogy-panel-facts dd button:hover {
+  color: var(--gold-text);
+}
+.genealogy-panel-facts dd button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.api-tree-create {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 20px;
+  padding: 28px;
+  border-top: 3px solid var(--gold-accent);
+}
+.api-tree-create-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--gold-border);
+  border-radius: 18px;
+  background: var(--gold-soft);
+  color: var(--green);
+}
+.api-tree-create h2 {
+  margin: 0 0 6px;
+  color: var(--green);
+  font-size: 20px;
+}
+.api-tree-create p {
+  max-width: 720px;
+  margin: 0 0 18px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+.api-tree-create-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  gap: 14px;
+  align-items: end;
+  max-width: 920px;
+  margin-bottom: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .api-tree-person {
+    transition:
+      background-color var(--motion-selection) ease-out,
+      border-color var(--motion-selection) ease-out,
+      box-shadow var(--motion-selection) ease-out;
+  }
+  .tree-lineage,
+  .tree-marriage-line {
+    transition:
+      stroke var(--motion-selection) ease-out,
+      stroke-width var(--motion-selection) ease-out;
+  }
+  .api-tree-canvas {
+    animation: api-tree-enter var(--motion-route) var(--ease-out) both;
+  }
+}
+@keyframes api-tree-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (max-width: 900px) {
+  .api-tree-create {
+    grid-template-columns: 1fr;
+  }
+  .api-tree-create-form {
+    grid-template-columns: 1fr;
+  }
+}

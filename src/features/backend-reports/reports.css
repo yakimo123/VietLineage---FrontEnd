@@ -1,0 +1,84 @@
+.bkr {
+  min-width: 0;
+}
+.bkr fieldset {
+  border: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+.bkr .native-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 14px;
+  margin: 20px 0;
+}
+.bkr button.native-card {
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  color: var(--green);
+  transition:
+    border-color 160ms,
+    box-shadow 160ms;
+}
+.bkr button.native-card:hover,
+.bkr button.native-card[aria-pressed='true'] {
+  border-color: var(--gold);
+  box-shadow: inset 3px 0 var(--gold);
+}
+.bkr button.native-card:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.bkr > .native-section > label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--green);
+  font-size: 13px;
+  margin: 18px 0;
+}
+.bkr select {
+  min-height: 44px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  padding: 10px 12px;
+  max-width: 100%;
+}
+.bkr .native-card strong {
+  font-size: 14px;
+}
+.bkr details {
+  padding: 18px 0;
+  border-top: 1px solid var(--border);
+  margin-top: 20px;
+}
+.bkr summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--green);
+  font-weight: 600;
+}
+.bkr ol {
+  margin: 14px 0;
+  padding-left: 24px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+.bkr li {
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bkr button.native-card {
+    transition: none;
+  }
+}

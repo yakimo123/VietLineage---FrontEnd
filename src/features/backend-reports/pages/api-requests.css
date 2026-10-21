@@ -1,0 +1,205 @@
+/* Real-data additions on top of the Stitch requests layout (requests.css). */
+.api-requests-page .requests-report h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+.api-requests-page .requests-report h3 a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--gold-border);
+  text-underline-offset: 4px;
+}
+.api-requests-page .requests-report-reason.muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+.api-request-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  color: var(--gold-text);
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-border);
+}
+.api-request-waiting {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  border: 1px dashed var(--gold-border);
+  border-radius: 9px;
+  background: #f7eedc80;
+  color: var(--gold-text);
+  font-size: 12px;
+  line-height: 1.75;
+}
+.api-request-waiting > svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.api-request-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  border: 1px solid #b7cbb6;
+  border-radius: var(--radius);
+  background: var(--green-soft);
+  color: var(--green);
+}
+.api-request-notice p {
+  flex: 1;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.api-request-notice .button {
+  padding: 6px;
+  min-height: 32px;
+}
+.api-request-more {
+  justify-self: center;
+}
+.requests-dialog .api-report-fields {
+  display: grid;
+  gap: 16px;
+}
+.requests-dialog .api-report-fields[hidden] {
+  display: none;
+}
+.requests-dialog .api-report-fields:disabled {
+  opacity: 0.62;
+}
+.requests-dialog .api-report-fields > label.field,
+.requests-dialog .api-report-fields > .field {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 600;
+}
+.requests-dialog .api-report-fields > .api-picker > label {
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 600;
+}
+.requests-dialog .api-report-fields > .requests-consent {
+  margin: 2px 0 0;
+}
+.requests-dialog .api-report-fields .select,
+.requests-dialog .api-report-fields .textarea {
+  font-weight: 400;
+}
+.api-report-kinds {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.api-report-kinds > label {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 13px 12px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--green);
+  cursor: pointer;
+  transition:
+    border-color var(--motion-feedback),
+    background-color var(--motion-feedback),
+    transform var(--motion-feedback) var(--ease-out);
+}
+.api-report-kinds > label:hover {
+  border-color: var(--gold-border);
+  transform: translateY(-1px);
+}
+.api-report-kinds > label.is-selected {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+.api-report-kinds > label:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.api-report-kinds input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.api-report-kinds svg {
+  color: var(--gold-text);
+}
+.api-report-kinds strong {
+  font-size: 12px;
+}
+.api-report-kinds small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.api-report-label {
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 600;
+}
+.api-report-relations {
+  display: grid;
+  gap: 8px;
+}
+.api-report-relations > label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  cursor: pointer;
+}
+.api-report-relations > label:has(input:checked) {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+}
+.api-report-relations input {
+  margin-top: 4px;
+  accent-color: var(--green);
+}
+.api-report-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.7;
+}
+.api-report-count {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.requests-dialog .workspace-problem {
+  margin-top: 16px;
+}
+@media (max-width: 760px) {
+  .api-report-kinds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .api-report-kinds > label {
+    transition: none;
+  }
+  .api-report-kinds > label:hover {
+    transform: none;
+  }
+}

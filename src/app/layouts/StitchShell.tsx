@@ -1,0 +1,275 @@
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { ChevronRight, HelpCircle, LogOut, Menu, X, type LucideIcon } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useSession } from '@/features/auth/session';
+import { Avatar, Brand, PageLoading } from '@/shared/ui';
+import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { isDialogBackdropClick } from '@/shared/lib/dialog-backdrop';
+import { useConfirmNavigation } from '@/shared/lib/use-unsaved-changes';
+
+export type ShellNavItem = {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  /** Keeps a matching link unhighlighted (e.g. the member list while on one's own profile). */
+  inactive?: boolean;
+  /** Short marker after the label, e.g. “Đang hoàn thiện”. */
+  note?: string;
+};
+export type ShellBreadcrumb = { label: string; to: string };
+
+/**
+ * The Stitch application frame shared by the local demo and the server-connected app, so both
+ * modes keep the same sidebar, breadcrumb, focus handling and support dialog.
+ */
+export function StitchShell({
+  navigation,
+  title,
+  parents,
+  pageIdentity,
+  accountRole,
+  sidebarLead,
+  sidebarAction,
+  supportText,
+  beforeMain,
+  outletKey,
+  children,
+}: {
+  navigation: ShellNavItem[];
+  title: string;
+  parents: ShellBreadcrumb[];
+  /** Changing it is treated as a new page: scroll to top and move focus to <main>. */
+  pageIdentity: string;
+  accountRole: string;
+  sidebarLead?: ReactNode;
+  sidebarAction?: (close: () => void) => ReactNode;
+  supportText: ReactNode;
+  beforeMain?: ReactNode;
+  /** Remounts the routed page when its data scope changes (account, clan). */
+  outletKey?: string;
+  /** Replaces the routed page, e.g. while a server scope is still being chosen. */
+  children?: ReactNode;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const menuRef = useRef<HTMLDialogElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const previousPath = useRef<string | null>(null);
+  const { signOut, session } = useSession();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const confirmNavigation = useConfirmNavigation();
+  const { pathname } = useLocation();
+
+  async function logout() {
+    if (isLoggingOut) return;
+    setLogoutError('');
+    setIsLoggingOut(true);
+    try {
+      await signOut();
+      queryClient.clear();
+      navigate('/');
+    } catch {
+      setLogoutError('Chưa đăng xuất được. Hãy kiểm tra kết nối rồi thử lại.');
+    } finally {
+      setIsLoggingOut(false);
+    }
+  }
+
+  useEffect(() => {
+    document.title = `${title} · VietLineage`;
+    window.scrollTo(0, 0);
+    const changed = previousPath.current !== null && previousPath.current !== pageIdentity;
+    previousPath.current = pageIdentity;
+    if (!changed) return;
+    // Let a closing native dialog restore focus before moving it to the new page.
+    const frame = requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [pageIdentity, title]);
+  useEffect(() => {
+    const menu = menuRef.current;
+    if (!menuOpen) {
+      menu?.close();
+      return;
+    }
+    menu?.showModal();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      menu?.close();
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [menuOpen]);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 760px)');
+    const closeDesktopMenu = () => {
+      if (!media.matches) setMenuOpen(false);
+    };
+    media.addEventListener('change', closeDesktopMenu);
+    return () => media.removeEventListener('change', closeDesktopMenu);
+  }, []);
+  useEffect(() => {
+    if (showInfo) dialogRef.current?.showModal();
+    else dialogRef.current?.close();
+  }, [showInfo]);
+
+  const close = () => setMenuOpen(false);
+  const sidebarContent = (
+    <>
+      <div className="sidebar-brand">
+        <Brand />
+        <button className="icon-button mobile-only" aria-label="Đóng menu" onClick={close}>
+          <X size={20} />
+        </button>
+      </div>
+      {sidebarLead}
+      <nav aria-label="Điều hướng chính">
+        {navigation.map(({ to, label, icon: Icon, inactive, note }) => (
+          <NavLink
+            key={to}
+            aria-current={inactive ? false : 'page'}
+            className={({ isActive }) => `nav-item ${isActive && !inactive ? 'active' : ''}`}
+            to={to}
+            onClick={close}
+          >
+            <Icon size={21} />
+            <span>{label}</span>
+            {note && <small className="nav-item-note">{note}</small>}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="sidebar-bottom">
+        {session && (
+          <div className="sidebar-account" role="group" aria-label="Tài khoản đang đăng nhập">
+            <Avatar name={session.user.fullName} size="sm" />
+            <div className="sidebar-account-copy">
+              <strong className="sidebar-account-name" title={session.user.fullName}>
+                {session.user.fullName}
+              </strong>
+              <span className="sidebar-account-role">{accountRole}</span>
+            </div>
+          </div>
+        )}
+        {sidebarAction?.(close)}
+        <button
+          className="nav-item"
+          onClick={() => {
+            close();
+            setShowInfo(true);
+          }}
+        >
+          <HelpCircle size={21} />
+          Hỗ trợ
+        </button>
+        <button
+          className="nav-item sidebar-logout"
+          disabled={isLoggingOut}
+          onClick={() => confirmNavigation(() => void logout())}
+        >
+          <LogOut size={21} />
+          {isLoggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
+        </button>
+        {logoutError && (
+          <p className="field-error" role="alert">
+            {logoutError}
+          </p>
+        )}
+      </div>
+    </>
+  );
+
+  return (
+    <div className="app-shell stitch-shell">
+      <a href="#main-content" className="skip-link">
+        Đến nội dung chính
+      </a>
+      <aside className="sidebar desktop-sidebar">{sidebarContent}</aside>
+      <dialog
+        id="mobile-navigation"
+        ref={menuRef}
+        className="navigation-dialog"
+        aria-label="Điều hướng VietLineage"
+        onKeyDown={cycleDialogFocus}
+        onCancel={close}
+        onClose={close}
+        onClick={(event) => {
+          if (isDialogBackdropClick(event)) close();
+        }}
+      >
+        <aside className="sidebar">{sidebarContent}</aside>
+      </dialog>
+      <div className="workspace">
+        <header className="app-topbar">
+          <Brand />
+          <button
+            className="icon-button"
+            aria-label="Mở menu"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-navigation"
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            <Menu size={24} />
+          </button>
+        </header>
+        {pathname !== '/dashboard' && (
+          <nav className="page-breadcrumb" aria-label="Đường dẫn trang">
+            <Link to="/dashboard">Bảng điều khiển</Link>
+            {parents.map((parent) => (
+              <span className="breadcrumb-parent" key={parent.to}>
+                <ChevronRight size={15} aria-hidden="true" />
+                <Link to={parent.to}>{parent.label}</Link>
+              </span>
+            ))}
+            <ChevronRight size={15} aria-hidden="true" />
+            <span aria-current="page">{title}</span>
+          </nav>
+        )}
+        {beforeMain}
+        <main
+          id="main-content"
+          ref={mainRef}
+          className={`main-content ${pathname === '/dashboard' ? 'dashboard-main' : ''}`}
+          tabIndex={-1}
+        >
+          {children ?? (
+            <Suspense key={pathname} fallback={<PageLoading embedded />}>
+              <Outlet key={outletKey ?? session?.user.id} />
+            </Suspense>
+          )}
+        </main>
+      </div>
+      <dialog
+        ref={dialogRef}
+        className="info-dialog"
+        aria-labelledby="support-title"
+        onKeyDown={cycleDialogFocus}
+        onCancel={() => setShowInfo(false)}
+        onClick={(event) => {
+          if (isDialogBackdropClick(event)) setShowInfo(false);
+        }}
+      >
+        <div className="card-header">
+          <h2 id="support-title">Hỗ trợ VietLineage</h2>
+          <button
+            className="icon-button"
+            aria-label="Đóng thông tin"
+            onClick={() => setShowInfo(false)}
+          >
+            <X />
+          </button>
+        </div>
+        {supportText}
+        <Link className="button button-secondary" to="/" onClick={() => setShowInfo(false)}>
+          Về trang chủ
+        </Link>
+        <button className="button button-primary" onClick={() => setShowInfo(false)}>
+          Đã hiểu
+        </button>
+      </dialog>
+    </div>
+  );
+}

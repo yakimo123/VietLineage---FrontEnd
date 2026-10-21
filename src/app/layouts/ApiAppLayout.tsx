@@ -1,0 +1,102 @@
+import { Link, useLocation } from 'react-router-dom';
+import { Plus } from 'lucide-react';
+import { useSession } from '@/features/auth/session';
+import { PageSkeleton } from '@/shared/ui';
+import { ApiClanProvider, useApiClan } from '@/features/backend-workspace/clan-context';
+import {
+  ClanChooserDialog,
+  ClanScopeGate,
+  ClanSwitcher,
+} from '@/features/backend-workspace/ClanChooser';
+import { resolveAppNavigation } from '../routes/navigation-context';
+import { stitchNavigation } from './AppLayout';
+import { StitchShell, type ShellNavItem } from './StitchShell';
+
+/** Screens about the signed-in person rather than one clan. */
+const personalPaths = ['/notifications', '/account'];
+/** Stitch screens whose server features do not exist yet; they stay visible and labelled. */
+const developingPaths = new Set(['/heritage', '/subscription']);
+
+export function apiNavigation(isOwner: boolean): ShellNavItem[] {
+  return stitchNavigation
+    .filter((item) => item.to !== '/administration' || isOwner)
+    .map((item) =>
+      item.to === '/members/an'
+        ? { ...item, to: '/account' }
+        : developingPaths.has(item.to)
+          ? { ...item, note: 'Đang hoàn thiện' }
+          : item,
+    );
+}
+
+/** The server-connected app: same Stitch frame, scoped to one clan chosen by the account. */
+export function ApiAppLayout() {
+  return (
+    <ApiClanProvider>
+      <ScopedLayout />
+    </ApiClanProvider>
+  );
+}
+
+function ScopedLayout() {
+  const { session } = useSession();
+  const { pathname, search } = useLocation();
+  const { clan, state, isOwner, clanId } = useApiClan();
+  const owner = isOwner === true;
+  const resolved = resolveAppNavigation(pathname, search, '/account', owner);
+  const { parents } = resolved;
+  // With the server, this screen holds the clan's conventions (the sidebar calls it so too).
+  const title = pathname === '/settings/privacy' ? 'Cài đặt tộc hệ' : resolved.title;
+  const pageIdentity = pathname === '/relationships' ? `${pathname}:${title}` : pathname;
+  const personal = personalPaths.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  );
+  const scopeContent =
+    personal || state === 'ready' ? undefined : clanId !== null && state === 'loading' ? (
+      <PageSkeleton variant="dashboard" label="Đang mở dòng họ…" />
+    ) : (
+      <ClanScopeGate name={session?.user.fullName ?? ''} />
+    );
+  return (
+    <>
+      <StitchShell
+        navigation={apiNavigation(owner)}
+        title={title}
+        parents={parents}
+        pageIdentity={`${pageIdentity}#${clanId ?? ''}`}
+        outletKey={`${session?.user.id ?? ''}:${personal ? 'personal' : (clanId ?? '')}`}
+        accountRole={
+          owner ? 'Quản trị dòng họ' : clan ? 'Thành viên dòng họ' : 'Tài khoản VietLineage'
+        }
+        sidebarLead={<ClanSwitcher />}
+        sidebarAction={(close) =>
+          owner && (
+            <Link
+              className="button button-primary full-width sidebar-add"
+              to="/members/new"
+              onClick={close}
+            >
+              <Plus size={20} />
+              Thêm thành viên
+            </Link>
+          )
+        }
+        supportText={
+          <>
+            <p>
+              Chọn dòng họ ở đầu thanh bên để xem cây gia phả, sự kiện và hoạt động của dòng họ.
+              Những gì bạn xem và làm được tùy theo tư cách thành viên của bạn trong từng dòng họ.
+            </p>
+            <p>
+              Dữ liệu được lưu trên hệ thống VietLineage. Những mục ghi “Đang hoàn thiện” chưa hoạt
+              động nên chưa ghi nhận thay đổi nào.
+            </p>
+          </>
+        }
+      >
+        {scopeContent}
+      </StitchShell>
+      <ClanChooserDialog />
+    </>
+  );
+}

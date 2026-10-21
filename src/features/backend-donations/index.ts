@@ -1,0 +1,1 @@
+export { BackendDonationsPanel } from './BackendDonationsPanel';

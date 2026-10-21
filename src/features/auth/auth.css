@@ -538,3 +538,19 @@
     font-size: 22px;
   }
 }
+.login-soon {
+  padding: 2px 8px;
+  border: 1px solid #e3cf9f;
+  border-radius: 999px;
+  background: #fbf3e2;
+  color: #8a641b;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.login-notice {
+  margin-bottom: 18px;
+  border-color: #c3d7bc;
+  background: #eaf2e6;
+  color: #235940;
+}

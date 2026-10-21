@@ -11,6 +11,7 @@ import { focusFirstInvalidControl } from './form-focus';
 import { useAuthAttempt, type AuthAttempt } from './use-auth-attempt';
 import type { LoginInput } from './schemas';
 import './auth.css';
+import { isMockMode } from '@/shared/config/env';
 
 export function LoginPage() {
   const { signIn } = useSession();
@@ -61,6 +62,11 @@ export function LoginPage() {
           </div>
           <h2>Chào mừng trở về</h2>
           <p className="login-subtitle">Đăng nhập để tiếp nối câu chuyện dòng họ.</p>
+          {params.get('notice') === 'password' && (
+            <p className="auth-feedback login-notice" role="status">
+              Mật khẩu đã được đổi. Hãy đăng nhập lại bằng mật khẩu mới.
+            </p>
+          )}
           <form
             noValidate
             aria-busy={mutation.isPending}
@@ -122,10 +128,11 @@ export function LoginPage() {
                 <input
                   type="checkbox"
                   checked={values.remember}
-                  disabled={mutation.isPending}
+                  disabled={mutation.isPending || !isMockMode}
                   onChange={(event) => setValues({ ...values, remember: event.target.checked })}
                 />
                 Ghi nhớ đăng nhập
+                {!isMockMode && <span className="login-soon">Đang hoàn thiện</span>}
               </label>
               <Link
                 className="login-link"
@@ -143,6 +150,12 @@ export function LoginPage() {
               {mutation.isPending ? 'Đang đăng nhập…' : 'Đăng nhập'}
             </button>
           </form>
+          {!isMockMode && (
+            <p className="login-demo-note">
+              Để giữ an toàn cho tài khoản, bạn sẽ cần đăng nhập lại sau khi tải lại trang hoặc mở
+              tab mới.
+            </p>
+          )}
           <ProviderLinks intent="login" />
           <p className="login-register">
             Chưa có tài khoản?{' '}

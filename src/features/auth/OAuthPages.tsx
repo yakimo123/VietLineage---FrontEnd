@@ -157,7 +157,7 @@ export function OAuthCallbackPage() {
             Bạn đã hủy hoặc nhà cung cấp không cho phép xác thực. Không có thay đổi tài khoản.
           </p>
         ) : query.isPending ? (
-          <p role="status">Đang kiểm tra phiên đăng nhập với máy chủ…</p>
+          <p role="status">Đang kiểm tra đăng nhập…</p>
         ) : query.error ? (
           <p role="alert">Không thể xác minh phiên đăng nhập. Vui lòng đăng nhập lại.</p>
         ) : (

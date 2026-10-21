@@ -1,0 +1,504 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  LayoutGrid,
+  List,
+  MapPin,
+  Plus,
+  Search,
+  Users,
+} from 'lucide-react';
+import { Badge, EmptyState, PageHeading } from '@/shared/ui';
+import { useActiveClan } from '@/features/backend-workspace/clan-context';
+import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
+import { clanShortName } from '@/features/backend-workspace/ClanChooser';
+import { lifeYears } from '@/features/backend-genealogy/lineage';
+import { familyHint } from './family-hint';
+import { useMemberTotal, type MemberSearchFilters } from '@/features/backend-genealogy/queries';
+import { useMemberSearch, useTreeFacts, MEMBERS_PAGE_SIZE } from './queries';
+import { PersonPortrait } from './PersonPortrait';
+import { TreeMissing } from './TreeMissing';
+import { genderLabels, lifeTone, lifeStatusText } from './labels';
+import '@/features/members/members.css';
+import './api-members.css';
+
+type Gender = NonNullable<MemberSearchFilters['gender']>;
+type Life = NonNullable<MemberSearchFilters['lifeStatus']>;
+
+export function ApiMembersPage() {
+  const { tree } = useActiveClan();
+  if (!tree) return <TreeMissing title="Danh sách thành viên" />;
+  return <MembersDirectory key={tree.id} treeId={tree.id} />;
+}
+
+function MembersDirectory({ treeId }: { treeId: number }) {
+  const { clan, isOwner } = useActiveClan();
+  const owner = isOwner === true;
+  const [params, setParams] = useSearchParams();
+  const q = params.get('q') ?? '';
+  const gender = (params.get('gender') ?? 'all') as Gender | 'all';
+  const status = (params.get('status') ?? 'all') as Life | 'all';
+  const generation = params.get('gen') ?? 'all';
+  const archived = owner && params.get('archived') === '1';
+  const page = Math.max(0, (Number(params.get('page')) || 1) - 1);
+  const view = params.get('view') === 'grid' ? 'grid' : 'list';
+  const [text, setText] = useState(q);
+
+  const update = (patch: Record<string, string | null>, keepPage = false) =>
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        for (const [key, value] of Object.entries(patch))
+          if (value === null || value === '' || value === 'all') next.delete(key);
+          else next.set(key, value);
+        if (!keepPage) next.delete('page');
+        return next;
+      },
+      { replace: true },
+    );
+  useEffect(() => setText(q), [q]);
+  useEffect(() => {
+    if (text.trim() === q) return;
+    const timer = window.setTimeout(() => update({ q: text.trim() || null }), 350);
+    return () => window.clearTimeout(timer);
+  }, [text]);
+
+  const tree = useTreeFacts(treeId);
+  const generations = tree.facts?.generations;
+  const founder = generations?.founder ?? null;
+  const generationNumber = Number(generation);
+  const generationFilter =
+    generation !== 'all' && founder && generationNumber >= 1 && generationNumber <= 41
+      ? { rootMemberId: founder.id, steps: generationNumber - 1 }
+      : undefined;
+  const waitingForTree = generation !== 'all' && !tree.facts && !tree.isError;
+  const filters = useMemo<MemberSearchFilters>(
+    () => ({
+      q: q || undefined,
+      gender: gender === 'all' ? undefined : gender,
+      lifeStatus: status === 'all' ? undefined : status,
+      includeArchived: archived || undefined,
+      generationOf: generationFilter,
+    }),
+    [q, gender, status, archived, generationFilter?.rootMemberId, generationFilter?.steps],
+  );
+  const search = useMemberSearch(waitingForTree ? undefined : treeId, filters, page);
+  const total = useMemberTotal(treeId);
+  const alive = useMemberTotal(treeId, { lifeStatus: 'ALIVE' });
+  const deceased = useMemberTotal(treeId, { lifeStatus: 'DECEASED' });
+  const activeFilters = [
+    q,
+    gender !== 'all',
+    status !== 'all',
+    generation !== 'all',
+    archived,
+  ].filter(Boolean).length;
+  const reset = () => {
+    setText('');
+    update({ q: null, gender: null, status: null, gen: null, archived: null });
+  };
+  const result = search.data;
+  const shownTotal = result ? (result.totalElements ?? result.scopedTotalElements) : undefined;
+  const pageCount = result?.totalPages ?? (result ? page + (result.last === false ? 2 : 1) : 1);
+  const generationOptions = Array.from(
+    { length: Math.min(generations?.count ?? 0, 41) },
+    (_, index) => index + 1,
+  );
+  const clanName = clanShortName(clan.name);
+  const stat = (value: number | undefined, pending: boolean) =>
+    pending ? <span className="members-stat-pending" aria-label="Đang tải" /> : (value ?? '—');
+  const unknownLife =
+    total.data !== undefined && alive.data !== undefined && deceased.data !== undefined
+      ? Math.max(0, total.data - alive.data - deceased.data)
+      : undefined;
+
+  const rows = (result?.content ?? []).map((row) => {
+    const node = tree.facts?.byId.get(row.id);
+    const distance = result?.generationDistances[String(row.id)];
+    const number = distance?.length ? Math.min(...distance) + 1 : generations?.of.get(row.id);
+    return {
+      row,
+      generation: number,
+      years: node
+        ? lifeYears(node)
+        : row.birthYear
+          ? `Sinh năm ${row.birthYear}`
+          : 'Chưa rõ năm sinh',
+      family: tree.facts ? familyHint(tree.facts.graph, row.id, founder?.id) : null,
+    };
+  });
+
+  return (
+    <div className="members-page">
+      <PageHeading
+        title="Danh sách thành viên"
+        description={`Tra cứu hồ sơ ${total.data !== undefined ? `của ${total.data} thành viên ` : ''}thuộc dòng họ ${clanName}.`}
+        actions={
+          owner && (
+            <Link className="button button-primary" to="/members/new">
+              <Plus size={18} />
+              Thêm thành viên
+            </Link>
+          )
+        }
+      />
+      <section className="members-summary card" aria-label="Thống kê thành viên">
+        <div>
+          <span>Tổng thành viên</span>
+          <p>
+            <strong>{stat(total.data, total.isPending)}</strong>
+            <small>
+              {generations?.count ? `Thuộc ${generations.count} đời` : 'Hồ sơ trong cây gia phả'}
+            </small>
+          </p>
+        </div>
+        <div>
+          <span>Đang sống</span>
+          <p>
+            <strong>{stat(alive.data, alive.isPending)}</strong>
+            <small>Thành viên trong gia phả</small>
+          </p>
+        </div>
+        <div>
+          <span>Đã mất</span>
+          <p>
+            <strong>{stat(deceased.data, deceased.isPending)}</strong>
+            <small>Lưu giữ và tưởng nhớ</small>
+          </p>
+        </div>
+        <div>
+          <span>Chưa rõ tình trạng</span>
+          <p>
+            <strong>{stat(unknownLife, unknownLife === undefined && !total.isError)}</strong>
+            <small>Cần bổ sung thông tin</small>
+          </p>
+        </div>
+      </section>
+      <section className="members-toolbar card" aria-label="Tìm kiếm và bộ lọc">
+        <div className="members-search-row">
+          <label className="members-search">
+            <Search size={19} aria-hidden="true" />
+            <input
+              className="input"
+              type="search"
+              aria-label="Tìm thành viên"
+              placeholder="Tìm theo họ tên hoặc tên gọi khác…"
+              value={text}
+              maxLength={255}
+              onChange={(event) => setText(event.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="button button-ghost"
+            onClick={reset}
+            disabled={!activeFilters && !text}
+          >
+            Đặt lại bộ lọc
+          </button>
+        </div>
+        <div className="members-filters">
+          <label className="field">
+            Đời thứ
+            <select
+              className="select"
+              aria-label="Lọc theo đời"
+              value={generation}
+              disabled={!generationOptions.length}
+              onChange={(event) => update({ gen: event.target.value })}
+            >
+              <option value="all">Tất cả các đời</option>
+              {generationOptions.map((value) => (
+                <option value={value} key={value}>
+                  Đời thứ {value}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            Tình trạng
+            <select
+              className="select"
+              aria-label="Lọc tình trạng"
+              value={status}
+              onChange={(event) => update({ status: event.target.value })}
+            >
+              <option value="all">Tất cả tình trạng</option>
+              <option value="ALIVE">Đang sống</option>
+              <option value="DECEASED">Đã mất</option>
+              <option value="MISSING">Mất tích</option>
+              <option value="UNKNOWN">Chưa rõ</option>
+            </select>
+          </label>
+          <label className="field">
+            Giới tính
+            <select
+              className="select"
+              aria-label="Lọc giới tính"
+              value={gender}
+              onChange={(event) => update({ gender: event.target.value })}
+            >
+              <option value="all">Tất cả giới tính</option>
+              <option value="MALE">Nam</option>
+              <option value="FEMALE">Nữ</option>
+              <option value="OTHER">Khác</option>
+              <option value="UNKNOWN">Chưa rõ</option>
+            </select>
+          </label>
+          {owner ? (
+            <label className="api-inline-check">
+              <input
+                type="checkbox"
+                checked={archived}
+                onChange={(event) => update({ archived: event.target.checked ? '1' : null })}
+              />
+              Gồm hồ sơ đã lưu trữ
+            </label>
+          ) : (
+            <div className="members-filter-context">
+              <Users size={20} />
+              <span>
+                Phạm vi gia phả<strong>{clan.name}</strong>
+              </span>
+            </div>
+          )}
+        </div>
+      </section>
+      <div className="members-results-header">
+        <div className="members-result-context">
+          <p className="members-result-count" role="status" aria-live="polite">
+            {shownTotal === undefined ? (
+              'Đang tìm…'
+            ) : (
+              <>
+                Hiển thị <strong>{result?.content.length ?? 0}</strong> trong {shownTotal} thành
+                viên
+              </>
+            )}
+          </p>
+          <span className="members-filter-status">
+            {generationFilter && founder
+              ? `Đời thứ ${generation} tính từ ${founder.fullName}, gồm con cháu trực hệ`
+              : activeFilters
+                ? `${activeFilters} điều kiện đang áp dụng`
+                : 'Tra cứu theo thông tin đã ghi nhận trong hồ sơ'}
+          </span>
+        </div>
+        <div className="members-view-toggle" aria-label="Kiểu hiển thị">
+          <button
+            type="button"
+            aria-label="Hiển thị dạng danh sách"
+            aria-pressed={view === 'list'}
+            onClick={() => update({ view: null }, true)}
+          >
+            <List size={20} />
+          </button>
+          <button
+            type="button"
+            aria-label="Hiển thị dạng lưới"
+            aria-pressed={view === 'grid'}
+            onClick={() => update({ view: 'grid' }, true)}
+          >
+            <LayoutGrid size={19} />
+          </button>
+        </div>
+      </div>
+      {search.isError ? (
+        <WorkspaceProblem
+          error={search.error}
+          scope="danh sách thành viên"
+          retry={() => void search.refetch()}
+        />
+      ) : !result ? (
+        <WorkspaceSkeleton rows={6} label="Đang tải danh sách thành viên…" />
+      ) : total.data === 0 && !activeFilters ? (
+        <EmptyState
+          title="Gia phả chưa có thành viên"
+          description="Bổ sung hồ sơ đầu tiên để bắt đầu kết nối các thế hệ."
+          action={
+            owner ? (
+              <Link className="button button-primary" to="/members/new">
+                <Plus size={17} />
+                Thêm thành viên
+              </Link>
+            ) : (
+              <Link className="button button-secondary" to="/dashboard">
+                Về tổng quan dòng họ
+              </Link>
+            )
+          }
+        />
+      ) : rows.length === 0 ? (
+        <EmptyState
+          title="Chưa tìm thấy thành viên"
+          description="Thử một tên khác, tên gọi khác hoặc bỏ bớt bộ lọc."
+          action={
+            <button className="button button-secondary" onClick={reset}>
+              Xóa bộ lọc
+            </button>
+          }
+        />
+      ) : view === 'list' ? (
+        <section className="card members-table-card" aria-busy={search.isFetching}>
+          <div className="table-wrap">
+            <table className="members-table" aria-label="Danh sách thành viên gia phả">
+              <thead>
+                <tr>
+                  <th scope="col">Thành viên</th>
+                  <th scope="col">Giới tính</th>
+                  <th scope="col">Đời thứ</th>
+                  <th scope="col">Năm sinh – mất</th>
+                  <th scope="col">Quê quán</th>
+                  <th scope="col">Tình trạng</th>
+                  <th scope="col">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ row, generation: number, years, family }) => (
+                  <tr key={row.id} className={row.archived ? 'is-archived' : undefined}>
+                    <td>
+                      <Link className="members-table-person" to={`/members/${row.id}`}>
+                        <PersonPortrait name={row.fullName} url={row.avatarUrl} />
+                        <span>
+                          <strong>{row.fullName}</strong>
+                          <small
+                            className={row.matchedBy === 'ALIAS' ? 'api-match-note' : undefined}
+                          >
+                            {row.matchedBy === 'ALIAS'
+                              ? 'Khớp theo tên gọi khác'
+                              : row.archived
+                                ? 'Hồ sơ đã lưu trữ'
+                                : (family ?? years)}
+                          </small>
+                        </span>
+                      </Link>
+                    </td>
+                    <td>{genderLabels[row.gender ?? 'UNKNOWN'] ?? 'Chưa rõ'}</td>
+                    <td>{number ? `Đời thứ ${number}` : '—'}</td>
+                    <td>{years}</td>
+                    <td>{row.hometown || 'Chưa bổ sung'}</td>
+                    <td>
+                      <Badge tone={lifeTone(row.lifeStatus)}>
+                        {lifeStatusText(row.lifeStatus)}
+                      </Badge>
+                    </td>
+                    <td>
+                      <Link
+                        className="members-table-action"
+                        to={`/members/${row.id}`}
+                        aria-label={`Xem hồ sơ ${row.fullName}`}
+                      >
+                        Xem hồ sơ
+                        <ArrowUpRight size={15} />
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="members-table-footer">
+            <span>{MEMBERS_PAGE_SIZE} hồ sơ mỗi trang · sắp theo thứ tự ghi nhận</span>
+            <Pager
+              page={page}
+              count={pageCount}
+              last={result.last ?? true}
+              busy={search.isFetching}
+              onChange={(next) => update({ page: String(next + 1) }, true)}
+            />
+          </div>
+        </section>
+      ) : (
+        <>
+          <div
+            className="members-collection members-collection--grid"
+            aria-busy={search.isFetching}
+          >
+            {rows.map(({ row, generation: number, years }) => (
+              <Link to={`/members/${row.id}`} className="member-card card" key={row.id}>
+                <div className="member-card-top">
+                  <PersonPortrait name={row.fullName} url={row.avatarUrl} size="lg" />
+                  <Badge tone={lifeTone(row.lifeStatus)}>{lifeStatusText(row.lifeStatus)}</Badge>
+                </div>
+                <div className="member-card-main">
+                  <span className="eyebrow">
+                    {number
+                      ? `ĐỜI THỨ ${number}`
+                      : row.archived
+                        ? 'ĐÃ LƯU TRỮ'
+                        : 'CHƯA XÁC ĐỊNH ĐỜI'}
+                  </span>
+                  <h2>{row.fullName}</h2>
+                  <p>
+                    {years} <span>·</span> {genderLabels[row.gender ?? 'UNKNOWN'] ?? 'Chưa rõ'}
+                  </p>
+                </div>
+                <div className="member-card-footer">
+                  <span>
+                    <MapPin size={15} />
+                    {row.hometown || 'Chưa bổ sung quê quán'}
+                  </span>
+                  <ArrowUpRight size={19} aria-hidden="true" />
+                </div>
+              </Link>
+            ))}
+          </div>
+          <div className="members-table-footer card">
+            <span>{MEMBERS_PAGE_SIZE} hồ sơ mỗi trang</span>
+            <Pager
+              page={page}
+              count={pageCount}
+              last={result.last ?? true}
+              busy={search.isFetching}
+              onChange={(next) => update({ page: String(next + 1) }, true)}
+            />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Pager({
+  page,
+  count,
+  last,
+  busy,
+  onChange,
+}: {
+  page: number;
+  count: number;
+  last: boolean;
+  busy: boolean;
+  onChange: (page: number) => void;
+}) {
+  if (page === 0 && last) return null;
+  return (
+    <nav className="api-pager" aria-label="Phân trang thành viên">
+      <button
+        type="button"
+        className="icon-button"
+        aria-label="Trang trước"
+        disabled={page === 0 || busy}
+        onClick={() => onChange(page - 1)}
+      >
+        <ChevronLeft size={18} aria-hidden="true" />
+      </button>
+      <span aria-live="polite">
+        Trang {page + 1}/{Math.max(count, page + 1)}
+      </span>
+      <button
+        type="button"
+        className="icon-button"
+        aria-label="Trang sau"
+        disabled={last || busy}
+        onClick={() => onChange(page + 1)}
+      >
+        <ChevronRight size={18} aria-hidden="true" />
+      </button>
+    </nav>
+  );
+}

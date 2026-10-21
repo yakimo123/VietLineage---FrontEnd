@@ -6,17 +6,28 @@ test.skip(
 );
 
 const previousUser = {
-  id: 'api-previous',
+  id: 11,
   fullName: 'Phiên API trước',
   email: 'previous@example.test',
-  role: 'member',
+  status: 'ACTIVE',
+  emailVerified: true,
+  phoneVerified: false,
 };
 const newerUser = {
-  id: 'api-newer',
+  id: 12,
   fullName: 'Phiên API mới',
   email: 'newer@example.test',
-  role: 'member',
+  status: 'ACTIVE',
+  emailVerified: true,
+  phoneVerified: false,
 };
+const tokenPair = (user: typeof previousUser) => ({
+  accessToken: `probe-${user.id}-access`,
+  refreshToken: `probe-${user.id}-refresh`,
+  tokenType: 'Bearer',
+  expiresIn: 900,
+});
+const envelope = (data: unknown) => ({ status: 200, message: 'Success', data });
 
 function deferred() {
   let release = () => {};
@@ -36,7 +47,23 @@ async function settleUi(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/auth/me', (route) => route.fulfill({ json: previousUser }));
+  // Block unhandled provider/backend traffic: this suite verifies FE contracts only.
+  await page.route('**/api/v1/**', (route) => route.abort('blockedbyclient'));
+  await page.route('**/api/v1/auth/login', async (route) => {
+    expect(route.request().method()).toBe('POST');
+    const input = route.request().postDataJSON();
+    expect(input).toEqual({
+      email: expect.stringMatching(/^(previous|newer)@example\.test$/),
+      password: 'OnlyTestPass123',
+    });
+    expect(route.request().headers().authorization).toBeUndefined();
+    const user = input.email === previousUser.email ? previousUser : newerUser;
+    await route.fulfill({ json: envelope({ ...tokenPair(user), user }) });
+  });
+  await page.route('**/api/v1/users/me', async (route) => {
+    expect(route.request().headers().authorization).toBe('Bearer probe-11-access');
+    await route.fulfill({ json: envelope(previousUser) });
+  });
   await page.route('**/__session-probe', (route) =>
     route.fulfill({
       contentType: 'text/html',
@@ -59,7 +86,24 @@ async function openProbe(page: Page) {
     return (await import(modulePath)).appConfig.dataMode;
   });
   expect(mode).toBe('api');
-  await expect(page.getByTestId('session-identity')).toHaveText('api-previous');
+  await expect(page.getByTestId('session-identity')).toHaveText('11');
+  await expect(page.getByTestId('session-loading')).toHaveText('false');
+}
+
+async function expectNewerMemorySession(page: Page) {
+  await expect(page.getByTestId('session-identity')).toHaveText('12');
+  await expect(page.getByTestId('login-outcome')).toHaveText('fulfilled');
+  const credentials = await page.evaluate(async () => {
+    const modulePath = '/src/shared/api/token-session.ts';
+    const tokens = await import(modulePath);
+    return {
+      hasNewerToken: tokens.readTokenSession()?.accessToken === 'probe-12-access',
+      storedCredentials: [...Object.values(localStorage), ...Object.values(sessionStorage)].some(
+        (value) => /probe-(?:11|12)-(?:access|refresh)/.test(value),
+      ),
+    };
+  });
+  expect(credentials).toEqual({ hasNewerToken: true, storedCredentials: false });
 }
 
 for (const response of ['previous-user', 'unauthorized'] as const) {
@@ -67,54 +111,55 @@ for (const response of ['previous-user', 'unauthorized'] as const) {
     await openProbe(page);
     const started = deferred();
     const completion = deferred();
-    await page.route('**/api/auth/me', async (route) => {
+    const refreshRequests: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/api/v1/auth/refresh')) refreshRequests.push(request.url());
+    });
+    await page.route('**/api/v1/users/me', async (route) => {
+      expect(route.request().headers().authorization).toBe('Bearer probe-11-access');
       started.release();
       await completion.promise;
-      if (response === 'previous-user') await route.fulfill({ json: previousUser });
-      else await route.fulfill({ status: 401, json: { error: 'expired' } });
+      if (response === 'previous-user') await route.fulfill({ json: envelope(previousUser) });
+      else await route.fulfill({ status: 401, json: { status: 401, message: 'Unauthorized' } });
     });
     await page.getByRole('button', { name: 'Refresh session', exact: true }).click();
     await started.promise;
     await page.getByRole('button', { name: 'Start newer session', exact: true }).click();
-    await expect(page.getByTestId('session-identity')).toHaveText('api-newer');
-    const finished = page.waitForResponse('**/api/auth/me');
+    await expectNewerMemorySession(page);
+    const finished = page.waitForResponse('**/api/v1/users/me');
     completion.release();
     await finished;
     await settleUi(page);
-    await expect(page.getByTestId('session-identity')).toHaveText('api-newer');
+    await expect(page.getByTestId('refresh-outcome')).toHaveText('rejected');
+    await expectNewerMemorySession(page);
+    expect(refreshRequests).toHaveLength(0);
   });
 }
 
-test('logout API cũ không clear hoặc chuyển trang của phiên đăng nhập mới hơn', async ({
+test('logout API cũ không clear phiên JWT đăng nhập mới hơn khi revoke trả về muộn', async ({
   page,
 }) => {
+  await openProbe(page);
   const started = deferred();
   const completion = deferred();
-  await page.route('**/api/auth/logout', async (route) => {
+  await page.route('**/api/v1/auth/logout', async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ refreshToken: 'probe-11-refresh' });
+    expect(route.request().headers().authorization).toBeUndefined();
     started.release();
     await completion.promise;
-    await route.fulfill({ json: { accepted: true } });
+    await route.fulfill({ json: { status: 200, message: 'Logged out' } });
   });
-  await page.route('**/api/auth/login', (route) => route.fulfill({ json: newerUser }));
-  await page.goto('/join');
-  await expect(page.getByText('Phiên API trước', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await started.promise;
-  await page.getByRole('link', { name: 'Điều khoản sử dụng', exact: true }).click();
-  await page.getByRole('link', { name: 'Quay lại tạo tài khoản', exact: true }).click();
-  await page.getByRole('link', { name: 'Đăng nhập', exact: true }).click();
-  // Both auth screens have email/password controls. During a lazy route transition,
-  // generic field locators can still target the departing registration form.
-  await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByRole('heading', { name: 'Chào mừng trở về', exact: true })).toBeVisible();
-  await page.getByLabel('Địa chỉ email', { exact: true }).fill('newer@example.test');
-  await page.getByLabel('Mật khẩu', { exact: true }).fill('OnlyTestPass123');
-  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
-  await expect(page.getByText('Phiên API mới', { exact: true })).toBeVisible();
-  const finished = page.waitForResponse('**/api/auth/logout');
+  await expect(page.getByTestId('session-identity')).toHaveText('guest');
+  await expect(page.getByTestId('logout-outcome')).toHaveText('pending');
+  await page.getByRole('button', { name: 'Start newer session', exact: true }).click();
+  await expectNewerMemorySession(page);
+  const finished = page.waitForResponse('**/api/v1/auth/logout');
   completion.release();
   await finished;
   await settleUi(page);
-  await expect(page).toHaveURL(/\/join$/);
-  await expect(page.getByText('Phiên API mới', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('logout-outcome')).toHaveText('rejected');
+  await expect(page).toHaveURL(/\/__session-probe$/);
+  await expectNewerMemorySession(page);
 });

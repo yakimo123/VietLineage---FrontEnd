@@ -1,0 +1,69 @@
+import type { ReactNode } from 'react';
+import { Link, NavLink } from 'react-router-dom';
+import { ShieldCheck } from 'lucide-react';
+import { EmptyState, PageHeading } from '@/shared/ui';
+import { useActiveClan } from '@/features/backend-workspace/clan-context';
+import { WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
+import '@/features/administration/administration.css';
+import '@/features/backend-members/api-members.css';
+import './api-admin.css';
+
+/** Stitch administration heading with the section tabs; scoped to the open clan. */
+export function ApiAdminHeader({
+  title,
+  description,
+  actions,
+  overview = false,
+}: {
+  title: string;
+  description: string;
+  actions?: ReactNode;
+  overview?: boolean;
+}) {
+  const { clan } = useActiveClan();
+  return (
+    <>
+      <PageHeading
+        eyebrow={overview ? 'KHÔNG GIAN QUẢN TRỊ DÒNG HỌ' : clan.name.toLocaleUpperCase('vi')}
+        title={title}
+        description={description}
+        actions={actions}
+      />
+      <nav className="admin-navigation" aria-label="Chức năng quản trị">
+        <NavLink end to="/administration">
+          Tổng quan
+        </NavLink>
+        <NavLink to="/administration/permissions">Ban liên lạc & phân quyền</NavLink>
+        <NavLink to="/administration/approvals">Phê duyệt thay đổi</NavLink>
+        <NavLink to="/administration/activity">Lịch sử hoạt động</NavLink>
+        <NavLink to="/administration/public-page">Trang dòng họ</NavLink>
+      </nav>
+    </>
+  );
+}
+
+/**
+ * Administration is the clan owner's space: the server answers every write there only for the
+ * owner, so other members are told so instead of seeing forms that would be refused.
+ */
+export function OwnerOnly({ children }: { children: ReactNode }) {
+  const { isOwner } = useActiveClan();
+  if (isOwner === undefined)
+    return <WorkspaceSkeleton rows={4} label="Đang kiểm tra quyền quản trị…" />;
+  if (!isOwner)
+    return (
+      <div className="administration-page">
+        <EmptyState
+          title="Khu vực dành cho quản trị viên dòng họ"
+          description="Tài khoản của bạn đang là thành viên. Bạn vẫn có thể gửi đề xuất chỉnh sửa hồ sơ hoặc phản ánh để quản trị viên xử lý."
+          action={
+            <Link className="button button-primary" to="/dashboard">
+              <ShieldCheck size={17} aria-hidden="true" />
+              Về bảng điều khiển
+            </Link>
+          }
+        />
+      </div>
+    );
+  return <>{children}</>;
+}

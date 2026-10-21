@@ -1,0 +1,996 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  BookOpen,
+  CalendarDays,
+  GitFork,
+  ImagePlus,
+  Info,
+  LockKeyhole,
+  Plus,
+  Save,
+  Send,
+  Trash2,
+  UserRound,
+} from 'lucide-react';
+import { EmptyState, PageHeading } from '@/shared/ui';
+import { apiDataRequest, ApiError, isUnavailableFeature } from '@/shared/api/client';
+import { checkImage, uploadImage } from '@/shared/api/image-upload';
+import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
+import { useActiveClan } from '@/features/backend-workspace/clan-context';
+import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
+import type { BackendNode } from '@/features/backend-workspace/model';
+import {
+  changedFields,
+  nameTypeLabels,
+  nameTypes,
+  nativeMemberSchema,
+  serverId,
+  type MemberCreate,
+  type NativeMember,
+  type RelationshipInput,
+} from '@/features/backend-genealogy/model';
+import { genealogyRepository } from '@/features/backend-genealogy/repository';
+import { familyOf } from '@/features/backend-genealogy/family-layout';
+import { memberDraft } from '@/features/backend-genealogy/MemberEditor';
+import { useTreeFacts } from './queries';
+import { dateToDraft, draftToDate, emptyDateDraft, type DateDraft } from './date-draft';
+import { GenealogyDateField } from './GenealogyDateField';
+import { MemberPicker } from './MemberPicker';
+import { PersonPortrait } from './PersonPortrait';
+import { partnerWord } from './labels';
+import { TreeMissing } from './TreeMissing';
+import '@/features/members/members.css';
+import './api-members.css';
+
+type Gender = NonNullable<MemberCreate['gender']>;
+type Alias = MemberCreate['names'][number];
+type Draft = {
+  fullName: string;
+  gender: Gender;
+  lifeStatus: MemberCreate['lifeStatus'];
+  hometown: string;
+  generationLevel: string;
+  birth: DateDraft;
+  death: DateDraft;
+  anniversary: DateDraft;
+  names: Alias[];
+  unknownName: boolean;
+  biography: string;
+  restricted: boolean;
+  avatarUrl: string | null;
+  fatherId: number | null;
+  motherId: number | null;
+  spouseId: number | null;
+  relationSource: string;
+  reason: string;
+};
+type Mode = 'create' | 'edit' | 'propose';
+
+const DEFAULT_SOURCE = 'Quản trị viên dòng họ ghi nhận';
+
+function initialDraft(member: NativeMember | undefined, prefill: Partial<Draft>): Draft {
+  return {
+    fullName: member?.fullName ?? '',
+    gender: member?.gender ?? 'MALE',
+    lifeStatus: member?.lifeStatus ?? 'ALIVE',
+    hometown: member?.hometown ?? '',
+    generationLevel: member?.generationLevel ? String(member.generationLevel) : '',
+    birth: member?.birthDate
+      ? dateToDraft(member.birthDate)
+      : member?.dateOfBirth
+        ? dateToDraft(memberDraft(member, member.familyTreeId).birthDate)
+        : emptyDateDraft(),
+    death: member?.deathDate
+      ? dateToDraft(member.deathDate)
+      : member?.dateOfDeath
+        ? dateToDraft(memberDraft(member, member.familyTreeId).deathDate)
+        : emptyDateDraft(),
+    anniversary: dateToDraft(member?.deathAnniversary, 'LUNAR'),
+    names:
+      member?.names.map(({ value, nameType, visibility, sourceNote }) => ({
+        value,
+        nameType,
+        visibility,
+        sourceNote: sourceNote ?? null,
+      })) ?? [],
+    unknownName: member?.unknownName ?? false,
+    biography: member?.biography ?? '',
+    restricted: member?.visibility === 'RESTRICTED',
+    avatarUrl: member?.avatarUrl ?? null,
+    fatherId: null,
+    motherId: null,
+    spouseId: null,
+    relationSource: DEFAULT_SOURCE,
+    reason: '',
+    ...prefill,
+  };
+}
+
+/** Server dates rewritten in the form's own shape, so an untouched date never counts as a change. */
+function canonical(member: NativeMember | undefined, treeId: number) {
+  const base = memberDraft(member, treeId);
+  return {
+    ...base,
+    birthDate: draftToDate(dateToDraft(base.birthDate)),
+    deathDate: draftToDate(dateToDraft(base.deathDate)),
+    deathAnniversary: draftToDate(dateToDraft(base.deathAnniversary, 'LUNAR')),
+  };
+}
+
+/** The profile fields as the server expects them, or a plain-language reason they are not ready. */
+function profilePayload(draft: Draft, treeId: number, member?: NativeMember): MemberCreate {
+  const fullName = draft.fullName.trim();
+  if (!fullName) throw new Error('Hãy nhập họ và tên.');
+  const generation = draft.generationLevel.trim();
+  if (generation && !/^\d{1,4}$/.test(generation)) throw new Error('Đời thứ chỉ gồm chữ số.');
+  const generationLevel = generation ? Number(generation) : null;
+  if (generationLevel !== null && (generationLevel < 1 || generationLevel > 1000))
+    throw new Error('Đời thứ cần nằm trong khoảng 1–1000.');
+  const deceased = draft.lifeStatus === 'DECEASED';
+  const names = draft.names.map((name) => ({ ...name, value: name.value.trim() }));
+  if (names.some((name) => !name.value))
+    throw new Error('Hãy nhập hoặc bỏ dòng tên gọi khác đang trống.');
+  return {
+    familyTreeId: treeId,
+    fullName,
+    gender: draft.gender,
+    lifeStatus: draft.lifeStatus,
+    visibility: draft.restricted ? 'RESTRICTED' : 'MEMBERS_ONLY',
+    unknownName: draft.unknownName,
+    names,
+    birthDate: draftToDate(draft.birth, 'Ngày sinh'),
+    // Death facts stay as recorded unless the person is marked deceased here or was before.
+    deathDate: deceased
+      ? draftToDate(draft.death, 'Ngày mất')
+      : member && member.lifeStatus !== 'DECEASED'
+        ? draftToDate(dateToDraft(member.deathDate))
+        : null,
+    deathAnniversary: deceased
+      ? draftToDate(draft.anniversary, 'Ngày giỗ')
+      : member && member.lifeStatus !== 'DECEASED'
+        ? draftToDate(dateToDraft(member.deathAnniversary, 'LUNAR'))
+        : null,
+    biography: draft.biography.trim() || null,
+    hometown: draft.hometown.trim() || null,
+    avatarUrl: draft.avatarUrl,
+    generationLevel,
+  };
+}
+
+type RelationPlan = { key: string; title: string; input: RelationshipInput };
+
+function relationPlans(
+  draft: Draft,
+  memberId: number,
+  name: string,
+  people: Map<number, BackendNode>,
+) {
+  const plans: RelationPlan[] = [];
+  const sourceNote = draft.relationSource.trim();
+  const anyRelation = draft.fatherId || draft.motherId || draft.spouseId;
+  if (anyRelation && !sourceNote) throw new Error('Hãy ghi nguồn thông tin cho quan hệ gia đình.');
+  const parent = (id: number, role: 'FATHER' | 'MOTHER') => ({
+    key: role,
+    title:
+      `Thêm ${role === 'FATHER' ? 'cha' : 'mẹ'} ${people.get(id)?.fullName ?? ''} cho ${name}`.replace(
+        /\s+/g,
+        ' ',
+      ),
+    input: {
+      fromMemberId: id,
+      toMemberId: memberId,
+      relationshipType: 'PARENT_CHILD' as const,
+      parentageKind: 'BIOLOGICAL' as const,
+      parentRole: role,
+      visibility: 'MEMBERS_ONLY' as const,
+      status: 'ACCEPTED' as const,
+      sourceNote,
+    },
+  });
+  if (draft.fatherId) plans.push(parent(draft.fatherId, 'FATHER'));
+  if (draft.motherId) plans.push(parent(draft.motherId, 'MOTHER'));
+  if (draft.spouseId)
+    plans.push({
+      key: 'SPOUSE',
+      title: `Ghi nhận hôn phối của ${name} với ${people.get(draft.spouseId)?.fullName ?? ''}`,
+      input: {
+        fromMemberId: memberId,
+        toMemberId: draft.spouseId,
+        relationshipType: 'SPOUSE',
+        partnershipState: 'ACTIVE',
+        visibility: 'MEMBERS_ONLY',
+        status: 'ACCEPTED',
+        sourceNote,
+      },
+    });
+  return plans;
+}
+
+function friendlySaveError(error: unknown) {
+  if (error instanceof ApiError && error.status === 409 && error.errorCode === 'VERSION_CONFLICT')
+    return 'Hồ sơ vừa được cập nhật ở nơi khác. Hãy tải lại trang để xem bản mới rồi nhập lại thay đổi.';
+  if (error instanceof ApiError && error.errorCode === 'MEMBER_ARCHIVED')
+    return 'Hồ sơ đang được lưu trữ. Hãy khôi phục hồ sơ trước khi chỉnh sửa.';
+  return error instanceof Error ? error.message : 'Chưa lưu được hồ sơ. Vui lòng thử lại.';
+}
+
+export function ApiMemberCreatePage() {
+  const { tree, isOwner } = useActiveClan();
+  if (!tree) return <TreeMissing title="Thêm thành viên" />;
+  if (isOwner === undefined) return <WorkspaceSkeleton rows={4} label="Đang kiểm tra quyền…" />;
+  if (!isOwner)
+    return (
+      <EmptyState
+        title="Chỉ quản trị viên dòng họ được thêm hồ sơ"
+        description="Bạn có thể gửi đề xuất chỉnh sửa trên hồ sơ có sẵn hoặc gửi phản ánh để quản trị viên bổ sung người còn thiếu."
+        action={
+          <Link className="button button-primary" to="/members">
+            Về danh sách thành viên
+          </Link>
+        }
+      />
+    );
+  return <MemberForm key={tree.id} mode="create" treeId={tree.id} />;
+}
+
+export function ApiMemberEditPage() {
+  const { memberId: raw } = useParams();
+  const memberId = /^[1-9]\d{0,15}$/.test(raw ?? '') ? Number(raw) : null;
+  const { tree, isOwner, userId } = useActiveClan();
+  const profile = useQuery({
+    queryKey: ['api', userId, 'member', memberId],
+    queryFn: ({ signal }) =>
+      apiDataRequest(`/family-members/${serverId.parse(memberId)}`, nativeMemberSchema, { signal }),
+    enabled: memberId !== null,
+    retry: false,
+    staleTime: 0,
+  });
+  if (!tree) return <TreeMissing title="Cập nhật thành viên" />;
+  if (memberId === null)
+    return (
+      <EmptyState
+        title="Không tìm thấy hồ sơ"
+        action={
+          <Link className="button button-primary" to="/members">
+            Về danh sách thành viên
+          </Link>
+        }
+      />
+    );
+  if (profile.isPending || isOwner === undefined)
+    return <WorkspaceSkeleton rows={5} label="Đang tải hồ sơ…" />;
+  if (profile.isError)
+    return (
+      <WorkspaceProblem
+        error={profile.error}
+        scope="hồ sơ này"
+        retry={() => void profile.refetch()}
+      />
+    );
+  if (profile.data.familyTreeId !== tree.id)
+    return (
+      <EmptyState
+        title="Hồ sơ thuộc cây gia phả khác"
+        action={
+          <Link className="button button-primary" to={`/members/${memberId}`}>
+            Mở hồ sơ
+          </Link>
+        }
+      />
+    );
+  if (profile.data.archived)
+    return (
+      <EmptyState
+        title="Hồ sơ đang được lưu trữ"
+        description="Khôi phục hồ sơ ở trang chi tiết trước khi chỉnh sửa."
+        action={
+          <Link className="button button-primary" to={`/members/${memberId}`}>
+            Về hồ sơ
+          </Link>
+        }
+      />
+    );
+  return (
+    <MemberForm
+      key={`${profile.data.id}:${profile.data.version}`}
+      mode={isOwner ? 'edit' : 'propose'}
+      treeId={tree.id}
+      member={profile.data}
+    />
+  );
+}
+
+function MemberForm({
+  mode,
+  treeId,
+  member,
+}: {
+  mode: Mode;
+  treeId: number;
+  member?: NativeMember;
+}) {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const { refresh } = useActiveClan();
+  const tree = useTreeFacts(treeId);
+  const people = tree.facts?.graph.nodes ?? [];
+  const byId = tree.facts?.byId ?? new Map<number, BackendNode>();
+  const generations = tree.facts?.generations.of;
+  const current = useMemo(
+    () => (member && tree.facts ? familyOf(tree.facts.graph, member.id) : null),
+    [member, tree.facts],
+  );
+  const hasFather = current?.parents.some(
+    (p) => p.edge.role === 'FATHER' || (p.edge.role !== 'MOTHER' && p.node.gender === 'MALE'),
+  );
+  const hasMother = current?.parents.some(
+    (p) => p.edge.role === 'MOTHER' || (p.edge.role !== 'FATHER' && p.node.gender === 'FEMALE'),
+  );
+  const [initial, setInitial] = useState(() => {
+    const prefill: Partial<Draft> = {};
+    if (mode === 'create') {
+      const parent = Number(params.get('parent'));
+      const spouse = Number(params.get('spouse'));
+      if (parent > 0) prefill[params.get('role') === 'MOTHER' ? 'motherId' : 'fatherId'] = parent;
+      if (spouse > 0) prefill.spouseId = spouse;
+    }
+    return initialDraft(member, prefill);
+  });
+  const [draft, setDraft] = useState(initial);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState<{ state: 'idle' | 'uploading' | 'failed'; message?: string }>({
+    state: 'idle',
+  });
+  const submitting = useRef(false);
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
+    setDraft((previous) => ({ ...previous, [key]: value }));
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  const guard = useUnsavedChanges({
+    dirty: dirty || photo.state === 'uploading',
+    pending: busy,
+    description:
+      mode === 'create'
+        ? 'Thông tin thành viên mới chưa được lưu. Rời trang sẽ bỏ các thông tin đã nhập.'
+        : 'Thay đổi hồ sơ chưa được gửi. Rời trang sẽ bỏ các thay đổi.',
+  });
+  // A parent given in the link (“Thêm con” on the tree) takes its side once the tree is known.
+  const prefillParent = initial.fatherId;
+  const prefillNode = prefillParent ? byId.get(prefillParent) : undefined;
+  useEffect(() => {
+    if (prefillNode?.gender !== 'FEMALE') return;
+    const swap = (previous: Draft) =>
+      previous.fatherId === prefillNode.id && !previous.motherId
+        ? { ...previous, motherId: prefillNode.id, fatherId: null }
+        : previous;
+    setDraft(swap);
+    setInitial(swap);
+  }, [prefillNode]);
+
+  const deceased = draft.lifeStatus === 'DECEASED';
+  const derivedGeneration = (() => {
+    const parents = [draft.fatherId, draft.motherId]
+      .map((id) => (id ? generations?.get(id) : undefined))
+      .filter((value): value is number => value !== undefined);
+    if (parents.length) return Math.min(...parents) + 1;
+    if (draft.spouseId) return generations?.get(draft.spouseId);
+    return member ? generations?.get(member.id) : undefined;
+  })();
+  const exclude = member ? [member.id] : [];
+  const name = draft.fullName.trim() || member?.fullName || 'thành viên mới';
+
+  const selectPhoto = async (file: File) => {
+    const problem = checkImage(file, 'FAMILY_MEMBER_AVATAR');
+    if (problem) {
+      setPhoto({ state: 'failed', message: problem });
+      return;
+    }
+    setPhoto({ state: 'uploading' });
+    try {
+      const url = await uploadImage(file, 'FAMILY_MEMBER_AVATAR');
+      set('avatarUrl', url);
+      setPhoto({ state: 'idle' });
+    } catch (cause) {
+      setPhoto({
+        state: 'failed',
+        message: isUnavailableFeature(cause)
+          ? 'Dịch vụ lưu ảnh đang được hoàn thiện. Hồ sơ vẫn lưu được, ảnh có thể thêm sau.'
+          : cause instanceof Error
+            ? cause.message
+            : 'Chưa tải được ảnh.',
+      });
+    }
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (submitting.current || photo.state === 'uploading') return;
+    setError('');
+    let payload: MemberCreate;
+    try {
+      payload = profilePayload(draft, treeId, member);
+      relationPlans(draft, member?.id ?? 1, name, byId);
+      if (mode === 'propose' && draft.reason.trim().length < 10)
+        throw new Error('Hãy ghi lý do và nguồn đối chiếu (ít nhất 10 ký tự).');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Thông tin chưa hợp lệ.');
+      return;
+    }
+    submitting.current = true;
+    setBusy(true);
+    try {
+      if (mode === 'create') {
+        const created = await genealogyRepository.createMember(payload);
+        const plans = relationPlans(draft, created.id, created.fullName, byId);
+        let failed = 0;
+        for (const plan of plans) {
+          try {
+            await genealogyRepository.saveRelationship(treeId, plan.input);
+          } catch {
+            failed += 1;
+          }
+        }
+        guard.markClean();
+        refresh();
+        void navigate(
+          `/members/${created.id}?created=1${failed ? `&relationIssues=${failed}` : ''}`,
+        );
+        return;
+      }
+      const base = canonical(member, treeId);
+      const fields = changedFields(
+        base as unknown as Record<string, unknown>,
+        payload as unknown as Record<string, unknown>,
+      );
+      delete fields.familyTreeId;
+      const plans = relationPlans(draft, member!.id, member!.fullName, byId);
+      if (!Object.keys(fields).length && !plans.length) {
+        setError('Chưa có thay đổi nào để gửi.');
+        return;
+      }
+      if (mode === 'edit') {
+        if (Object.keys(fields).length)
+          await genealogyRepository.patchMember(treeId, member!.id, {
+            ...fields,
+            expectedVersion: member!.version,
+          });
+        let failed = 0;
+        for (const plan of plans) {
+          try {
+            await genealogyRepository.saveRelationship(treeId, plan.input);
+          } catch {
+            failed += 1;
+          }
+        }
+        guard.markClean();
+        refresh();
+        void navigate(
+          `/members/${member!.id}?updated=1${failed ? `&relationIssues=${failed}` : ''}`,
+        );
+        return;
+      }
+      let sent = 0;
+      const reason = draft.reason.trim();
+      if (Object.keys(fields).length) {
+        await genealogyRepository.propose(treeId, {
+          action: 'PATCH_MEMBER',
+          targetId: member!.id,
+          title: `Cập nhật hồ sơ ${member!.fullName}`,
+          description: reason,
+          payload: { ...fields, expectedVersion: member!.version },
+        });
+        sent += 1;
+      }
+      for (const plan of plans) {
+        const { status: _status, ...input } = plan.input;
+        void _status;
+        await genealogyRepository.propose(treeId, {
+          action: 'CREATE_RELATIONSHIP',
+          title: plan.title,
+          description: reason,
+          payload: input,
+        });
+        sent += 1;
+      }
+      guard.markClean();
+      refresh();
+      void navigate(`/members/${member!.id}?proposed=${sent}`);
+    } catch (cause) {
+      setError(friendlySaveError(cause));
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  };
+
+  const back = member ? `/members/${member.id}` : '/members';
+  const heading =
+    mode === 'create'
+      ? {
+          eyebrow: 'BỔ SUNG THÀNH VIÊN MỚI',
+          title: 'Thêm thành viên',
+          description: 'Nhập thông tin đã biết và nối hồ sơ vào cây gia phả của dòng họ.',
+        }
+      : mode === 'edit'
+        ? {
+            eyebrow: 'CẬP NHẬT HỒ SƠ',
+            title: 'Cập nhật thành viên',
+            description: `Chỉnh sửa hồ sơ ${member!.fullName}. Thay đổi được lưu ngay sau khi bấm lưu.`,
+          }
+        : {
+            eyebrow: 'ĐỀ XUẤT CHỈNH SỬA',
+            title: 'Đề xuất cập nhật hồ sơ',
+            description: `Thay đổi cho hồ sơ ${member!.fullName} sẽ được gửi tới quản trị viên dòng họ xét duyệt trước khi áp dụng.`,
+          };
+
+  return (
+    <div className={`member-create-page${member ? ' member-edit-page' : ''}`}>
+      <Link className="members-back-link" to={back}>
+        <ArrowLeft size={17} />
+        {member ? `Về hồ sơ ${member.fullName}` : 'Tất cả thành viên'}
+      </Link>
+      <PageHeading {...heading} />
+      <form
+        className="card member-create-form"
+        aria-busy={busy}
+        onSubmit={(event) => void submit(event)}
+        noValidate
+      >
+        <fieldset disabled={busy} className="api-form-fieldset">
+          <section>
+            <h2>
+              <UserRound size={21} />
+              Thông tin cơ bản
+            </h2>
+            <p className="muted member-form-helper">
+              Trường có dấu * cần được điền. Những mục khác có thể bổ sung sau.
+            </p>
+            <div className="member-basic-layout">
+              <div className="member-portrait-input">
+                <label className="member-portrait-upload" htmlFor="api-member-portrait">
+                  {draft.avatarUrl ? (
+                    <img
+                      src={draft.avatarUrl}
+                      alt="Ảnh đại diện xem trước"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <>
+                      <ImagePlus size={34} />
+                      <span>
+                        {photo.state === 'uploading' ? 'Đang tải ảnh…' : 'Thêm ảnh đại diện'}
+                      </span>
+                    </>
+                  )}
+                  <input
+                    id="api-member-portrait"
+                    type="file"
+                    aria-label="Chọn ảnh đại diện thành viên"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={photo.state === 'uploading'}
+                    aria-describedby={photo.message ? 'api-member-portrait-error' : undefined}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = '';
+                      if (file) void selectPhoto(file);
+                    }}
+                  />
+                </label>
+                <p>PNG, JPG hoặc WebP · tối đa 5 MB</p>
+                {draft.avatarUrl && (
+                  <button
+                    type="button"
+                    className="button button-ghost"
+                    onClick={() => set('avatarUrl', null)}
+                  >
+                    Bỏ ảnh
+                  </button>
+                )}
+                {photo.message && (
+                  <span className="field-error" id="api-member-portrait-error" role="alert">
+                    {photo.message}
+                  </span>
+                )}
+              </div>
+              <div className="form-grid">
+                <label className="field">
+                  Họ và tên *
+                  <input
+                    className="input"
+                    autoComplete="off"
+                    maxLength={255}
+                    placeholder="Ví dụ: Lê Đình Bình"
+                    value={draft.fullName}
+                    onChange={(event) => set('fullName', event.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  Giới tính
+                  <select
+                    className="select"
+                    value={draft.gender}
+                    onChange={(event) => set('gender', event.target.value as Gender)}
+                  >
+                    <option value="MALE">Nam</option>
+                    <option value="FEMALE">Nữ</option>
+                    <option value="OTHER">Khác</option>
+                    <option value="UNKNOWN">Chưa rõ</option>
+                  </select>
+                </label>
+                <label className="field">
+                  Tình trạng
+                  <select
+                    className="select"
+                    value={draft.lifeStatus}
+                    onChange={(event) =>
+                      set('lifeStatus', event.target.value as Draft['lifeStatus'])
+                    }
+                  >
+                    <option value="ALIVE">Đang sống</option>
+                    <option value="DECEASED">Đã mất</option>
+                    <option value="MISSING">Mất tích</option>
+                    <option value="UNKNOWN">Chưa rõ</option>
+                  </select>
+                </label>
+                <label className="field">
+                  Đời thứ
+                  <input
+                    className="input"
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder={
+                      derivedGeneration ? `Theo cây: Đời ${derivedGeneration}` : 'Ví dụ: 5'
+                    }
+                    value={draft.generationLevel}
+                    onChange={(event) =>
+                      set('generationLevel', event.target.value.replace(/\D/g, ''))
+                    }
+                  />
+                  <small className="muted">Để trống nếu muốn tính theo quan hệ trên cây.</small>
+                </label>
+                <label className="field">
+                  Quê quán
+                  <input
+                    className="input"
+                    maxLength={255}
+                    placeholder="Ví dụ: Tiên Điền, Nghi Xuân, Hà Tĩnh"
+                    value={draft.hometown}
+                    onChange={(event) => set('hometown', event.target.value)}
+                  />
+                </label>
+              </div>
+            </div>
+          </section>
+          <section>
+            <h2>
+              <CalendarDays size={21} />
+              Ngày tháng
+            </h2>
+            <div className="api-form-columns">
+              <GenealogyDateField
+                label="Ngày sinh"
+                value={draft.birth}
+                onChange={(value) => set('birth', value)}
+              />
+              {deceased && (
+                <GenealogyDateField
+                  label="Ngày mất"
+                  value={draft.death}
+                  onChange={(value) => set('death', value)}
+                />
+              )}
+              {deceased && (
+                <GenealogyDateField
+                  label="Ngày giỗ"
+                  kind="anniversary"
+                  value={draft.anniversary}
+                  onChange={(value) => set('anniversary', value)}
+                />
+              )}
+            </div>
+            {!deceased && (
+              <p className="muted member-form-helper">
+                Chọn tình trạng “Đã mất” để ghi ngày mất và ngày giỗ.
+              </p>
+            )}
+          </section>
+          <section>
+            <h2>
+              <BookOpen size={21} />
+              Tên gọi khác
+            </h2>
+            <p className="muted member-form-helper">
+              Tên húy, tên tự, tên thường gọi… giúp con cháu tìm đúng người.
+            </p>
+            <div className="api-alias-list">
+              {draft.names.map((alias, index) => (
+                <div className="api-alias-row" key={index}>
+                  <label className="field">
+                    Tên
+                    <input
+                      className="input"
+                      maxLength={255}
+                      value={alias.value}
+                      onChange={(event) =>
+                        set(
+                          'names',
+                          draft.names.map((item, i) =>
+                            i === index ? { ...item, value: event.target.value } : item,
+                          ),
+                        )
+                      }
+                    />
+                  </label>
+                  <label className="field">
+                    Loại tên
+                    <select
+                      className="select"
+                      value={alias.nameType}
+                      onChange={(event) =>
+                        set(
+                          'names',
+                          draft.names.map((item, i) =>
+                            i === index
+                              ? { ...item, nameType: event.target.value as Alias['nameType'] }
+                              : item,
+                          ),
+                        )
+                      }
+                    >
+                      {nameTypes.map((type) => (
+                        <option key={type} value={type}>
+                          {nameTypeLabels[type]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label={`Bỏ tên ${alias.value || index + 1}`}
+                    onClick={() =>
+                      set(
+                        'names',
+                        draft.names.filter((_, i) => i !== index),
+                      )
+                    }
+                  >
+                    <Trash2 size={17} aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="inline-actions">
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={draft.names.length >= 30}
+                onClick={() =>
+                  set('names', [
+                    ...draft.names,
+                    { value: '', nameType: 'ALIAS', visibility: 'MEMBERS_ONLY', sourceNote: null },
+                  ])
+                }
+              >
+                <Plus size={16} aria-hidden="true" />
+                Thêm tên gọi khác
+              </button>
+              <label className="api-inline-check">
+                <input
+                  type="checkbox"
+                  checked={draft.unknownName}
+                  onChange={(event) => set('unknownName', event.target.checked)}
+                />
+                Chưa rõ tên thật (đang dùng tên tạm)
+              </label>
+            </div>
+          </section>
+          <section>
+            <h2>
+              <GitFork size={21} />
+              Quan hệ gia đình
+            </h2>
+            {current &&
+              (current.parents.length > 0 ||
+                current.partners.length > 0 ||
+                current.children.length > 0) && (
+                <>
+                  <p className="muted member-form-helper">Quan hệ đã ghi nhận trong cây:</p>
+                  <ul className="api-relation-current">
+                    {[...current.parents, ...current.partners, ...current.children].map(
+                      ({ node, edge }) => (
+                        <li key={edge.id}>
+                          <PersonPortrait name={node.fullName} size="sm" />
+                          <span>
+                            <strong>{node.fullName}</strong>
+                            <small>
+                              {edge.type === 'PARENT_CHILD'
+                                ? edge.toMemberId === member!.id
+                                  ? edge.role === 'MOTHER' || node.gender === 'FEMALE'
+                                    ? 'Mẹ'
+                                    : 'Cha'
+                                  : 'Con'
+                                : partnerWord(node.gender, edge.type)}
+                            </small>
+                          </span>
+                        </li>
+                      ),
+                    )}
+                  </ul>
+                </>
+              )}
+            <div className="members-notice">
+              <Info size={18} />
+              <p>
+                {mode === 'propose'
+                  ? 'Quan hệ thêm mới được gửi kèm đề xuất để quản trị viên xét duyệt.'
+                  : 'VietLineage kiểm tra vòng lặp, trùng lặp và ngày tháng trước khi nối quan hệ.'}{' '}
+                {member && (
+                  <Link to={`/family-records?member=${member.id}`}>
+                    Sửa hoặc gỡ quan hệ hiện có
+                  </Link>
+                )}
+              </p>
+            </div>
+            {tree.isPending ? (
+              <WorkspaceSkeleton rows={2} label="Đang tải cây gia phả…" />
+            ) : tree.isError ? (
+              <WorkspaceProblem
+                error={tree.error}
+                scope="cây gia phả"
+                compact
+                retry={() => void tree.refetch()}
+              />
+            ) : (
+              <div className="form-grid">
+                {!hasFather && (
+                  <MemberPicker
+                    label="Cha"
+                    value={draft.fatherId}
+                    onChange={(id) => set('fatherId', id)}
+                    people={people}
+                    generations={generations}
+                    exclude={[...exclude, ...(draft.motherId ? [draft.motherId] : [])]}
+                    prefer={(node) => node.gender === 'MALE'}
+                    helper="Để trống khi chưa có thông tin."
+                  />
+                )}
+                {!hasMother && (
+                  <MemberPicker
+                    label="Mẹ"
+                    value={draft.motherId}
+                    onChange={(id) => set('motherId', id)}
+                    people={people}
+                    generations={generations}
+                    exclude={[...exclude, ...(draft.fatherId ? [draft.fatherId] : [])]}
+                    prefer={(node) => node.gender === 'FEMALE'}
+                    helper="Để trống khi chưa có thông tin."
+                  />
+                )}
+                <MemberPicker
+                  label={current?.partners.length ? 'Thêm vợ/chồng' : 'Vợ/chồng'}
+                  value={draft.spouseId}
+                  onChange={(id) => set('spouseId', id)}
+                  people={people}
+                  generations={generations}
+                  exclude={[
+                    ...exclude,
+                    ...(current?.partners.map((p) => p.node.id) ?? []),
+                    ...(draft.fatherId ? [draft.fatherId] : []),
+                    ...(draft.motherId ? [draft.motherId] : []),
+                  ]}
+                  prefer={(node) => node.gender !== draft.gender}
+                  helper="Người đã có trong cây gia phả."
+                />
+                {(draft.fatherId || draft.motherId || draft.spouseId) && (
+                  <label className="field">
+                    Nguồn thông tin quan hệ *
+                    <input
+                      className="input"
+                      maxLength={2000}
+                      value={draft.relationSource}
+                      onChange={(event) => set('relationSource', event.target.value)}
+                    />
+                    <small className="muted">
+                      Ví dụ: Gia phả bản 1990, lời kể của ông Lê Đình Hòa.
+                    </small>
+                  </label>
+                )}
+              </div>
+            )}
+          </section>
+          <section>
+            <h2>
+              <BookOpen size={21} />
+              Câu chuyện cuộc đời
+            </h2>
+            <label className="field">
+              Đôi nét về thành viên
+              <textarea
+                className="textarea"
+                rows={5}
+                maxLength={5000}
+                placeholder="Một kỷ niệm, một điều đáng nhớ, hay câu chuyện muốn gửi lại cho thế hệ sau…"
+                value={draft.biography}
+                onChange={(event) => set('biography', event.target.value)}
+              />
+            </label>
+          </section>
+          {mode !== 'propose' && (
+            <section>
+              <h2>
+                <LockKeyhole size={21} />
+                Cài đặt riêng tư
+              </h2>
+              <label className="member-edit-privacy">
+                <span>
+                  <strong>Hiển thị với thành viên dòng họ</strong>
+                  <small>
+                    Tắt để chỉ quản trị viên dòng họ xem được hồ sơ này. Không liên quan tới việc
+                    công khai trên Internet.
+                  </small>
+                </span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={!draft.restricted}
+                  onChange={(event) => set('restricted', !event.target.checked)}
+                />
+              </label>
+            </section>
+          )}
+          {mode === 'propose' && (
+            <section>
+              <h2>
+                <Send size={21} />
+                Lý do và nguồn đối chiếu
+              </h2>
+              <label className="field member-edit-bio">
+                Lý do chỉnh sửa *
+                <textarea
+                  className="textarea"
+                  rows={3}
+                  maxLength={4000}
+                  placeholder="Mô tả thông tin cần sửa và nguồn đối chiếu (ít nhất 10 ký tự)."
+                  value={draft.reason}
+                  onChange={(event) => set('reason', event.target.value)}
+                />
+              </label>
+            </section>
+          )}
+          {error && (
+            <p className="field-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="member-form-actions">
+            {dirty && <span className="muted">Có thay đổi chưa được lưu.</span>}
+            <Link className="button button-secondary" to={back}>
+              Hủy
+            </Link>
+            <button
+              className="button button-primary"
+              type="submit"
+              disabled={busy || photo.state === 'uploading'}
+            >
+              {mode === 'propose' ? <Send size={17} /> : <Save size={17} />}
+              {busy
+                ? 'Đang lưu…'
+                : mode === 'create'
+                  ? 'Lưu thành viên'
+                  : mode === 'edit'
+                    ? 'Lưu thay đổi'
+                    : 'Gửi đề xuất'}
+            </button>
+          </div>
+          <p className="sr-only" aria-live="polite">
+            {busy ? `Đang lưu hồ sơ ${name}` : ''}
+          </p>
+        </fieldset>
+      </form>
+    </div>
+  );
+}

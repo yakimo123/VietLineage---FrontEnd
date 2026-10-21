@@ -1,0 +1,255 @@
+/* Cài đặt tộc hệ (server-connected), on top of the Stitch settings look. */
+.api-settings-page .privacy-section {
+  display: grid;
+  gap: 18px;
+}
+.api-settings-page .privacy-section-heading {
+  margin-bottom: 0;
+}
+.api-settings-page fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.api-settings-tree {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.api-settings-tree .select {
+  min-width: 220px;
+}
+.api-settings-clan {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fbf8f1;
+}
+.api-settings-clan > div:last-child {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.api-settings-clan strong {
+  color: var(--green);
+  font-size: 14px;
+}
+.api-settings-clan small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.api-settings-clan .text-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+.api-settings-emblem {
+  position: relative;
+  flex: none;
+  width: 72px;
+  height: 72px;
+}
+.api-settings-emblem > span,
+.api-settings-emblem > img {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  background: var(--green);
+  color: var(--gold-light);
+  font-size: 30px;
+  font-weight: 700;
+  object-fit: cover;
+}
+.api-settings-emblem > button {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--gold-accent);
+  color: var(--green);
+  cursor: pointer;
+}
+.api-settings-form,
+.api-settings-form fieldset {
+  display: grid;
+  gap: 16px;
+}
+.api-settings-form .inline-actions {
+  justify-content: flex-end;
+  align-items: center;
+}
+.api-settings-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--success);
+  font-size: 13px;
+  font-weight: 600;
+}
+.api-settings-tree-form > fieldset {
+  display: grid;
+  gap: 24px;
+}
+.api-settings-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.api-settings-pair .privacy-field {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.api-settings-label {
+  color: #3c3a35;
+  font-size: 13px;
+  font-weight: 600;
+}
+.api-settings-terms {
+  display: grid;
+  gap: 14px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.api-settings-terms-head h3,
+.api-settings-choice-block h3 {
+  margin: 0 0 4px;
+  color: var(--green);
+  font-size: 15px;
+}
+.api-settings-terms-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.api-settings-term-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.api-settings-term-grid h4 {
+  margin: 0 0 8px;
+  color: var(--gold-text);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.api-settings-term {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 0;
+  border-bottom: 1px dashed #e1d9ca;
+}
+.api-settings-term > span {
+  color: var(--ink);
+  font-size: 13px;
+}
+.api-settings-term .input {
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.api-settings-term.is-custom .input {
+  border-color: var(--gold-border);
+  background: #fffaf0;
+  font-weight: 600;
+}
+.api-settings-term small {
+  grid-column: 1 / -1;
+}
+.api-settings-hint {
+  color: var(--gold-text);
+  font-size: 11px;
+}
+.api-settings-choice-block {
+  display: grid;
+  gap: 10px;
+}
+.api-settings-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+.api-settings-choices--pairs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.api-settings-choice {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 12px 14px 12px 38px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f8f5ed;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-feedback, 160ms) ease,
+    background var(--motion-feedback, 160ms) ease;
+}
+.api-settings-choice input {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  margin: 0;
+  accent-color: var(--green);
+}
+.api-settings-choice strong {
+  color: var(--green);
+  font-size: 13px;
+}
+.api-settings-choice small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.api-settings-choice.is-selected {
+  border-color: var(--green);
+  background: #eef3e9;
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+fieldset:disabled .api-settings-choice,
+fieldset:disabled .privacy-visibility-option {
+  cursor: default;
+}
+.api-settings-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+.api-settings-bar > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.api-settings-readonly {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 0;
+}
+@media (max-width: 900px) {
+  .api-settings-pair,
+  .api-settings-term-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,174 @@
+import { useId } from 'react';
+import { RotateCcw } from 'lucide-react';
+import { describeDate, emptyDateDraft, type DateDraft } from './date-draft';
+
+/**
+ * A family-book date: pick dương/âm lịch and fill only what is known. “Ngày giỗ” is a yearly
+ * date, so it asks for day and month only and starts on the lunar calendar.
+ */
+export function GenealogyDateField({
+  label,
+  value,
+  onChange,
+  kind = 'date',
+  disabled,
+  error,
+}: {
+  label: string;
+  value: DateDraft;
+  onChange: (value: DateDraft) => void;
+  kind?: 'date' | 'anniversary';
+  disabled?: boolean;
+  error?: string;
+}) {
+  const id = useId();
+  const set = (patch: Partial<DateDraft>) => onChange({ ...value, ...patch });
+  const errorId = error ? `${id}-error` : undefined;
+  if (value.keep)
+    return (
+      <fieldset className="api-date-field" disabled={disabled}>
+        <legend>{label}</legend>
+        <div className="api-date-kept">
+          <span>{describeDate(value.keep) || 'Đã ghi theo nguồn'}</span>
+          <button
+            type="button"
+            className="button button-ghost"
+            onClick={() => onChange(emptyDateDraft(kind === 'anniversary' ? 'LUNAR' : 'SOLAR'))}
+          >
+            <RotateCcw size={15} aria-hidden="true" />
+            Nhập lại
+          </button>
+        </div>
+        <small>Giữ nguyên cách ghi hiện có nếu không nhập lại.</small>
+      </fieldset>
+    );
+  const digits = (text: string, length: number) => text.replace(/\D/g, '').slice(0, length);
+  return (
+    <fieldset
+      className={`api-date-field${error ? ' has-error' : ''}`}
+      disabled={disabled}
+      aria-describedby={errorId}
+    >
+      <legend>{label}</legend>
+      <div className="api-date-row">
+        <div className="api-segmented" role="radiogroup" aria-label={`${label}: loại lịch`}>
+          {(['SOLAR', 'LUNAR'] as const).map((calendar) => (
+            <button
+              key={calendar}
+              type="button"
+              role="radio"
+              aria-checked={value.calendar === calendar}
+              onClick={() =>
+                set({
+                  calendar,
+                  leapMonth: calendar === 'LUNAR' && value.leapMonth,
+                  qualifier:
+                    calendar === 'LUNAR' &&
+                    (value.qualifier === 'BEFORE' || value.qualifier === 'AFTER')
+                      ? 'EXACT'
+                      : value.qualifier,
+                })
+              }
+            >
+              {calendar === 'SOLAR' ? 'Dương lịch' : 'Âm lịch'}
+            </button>
+          ))}
+        </div>
+        <div className="api-date-parts">
+          <label>
+            <span>Ngày</span>
+            <input
+              className="input"
+              inputMode="numeric"
+              placeholder="dd"
+              aria-label={`${label}: ngày`}
+              value={value.day}
+              onChange={(event) => set({ day: digits(event.target.value, 2) })}
+            />
+          </label>
+          <span aria-hidden="true">/</span>
+          <label>
+            <span>Tháng</span>
+            <input
+              className="input"
+              inputMode="numeric"
+              placeholder="mm"
+              aria-label={`${label}: tháng`}
+              value={value.month}
+              onChange={(event) => set({ month: digits(event.target.value, 2) })}
+            />
+          </label>
+          {kind === 'date' && (
+            <>
+              <span aria-hidden="true">/</span>
+              <label className="is-year">
+                <span>Năm</span>
+                <input
+                  className="input"
+                  inputMode="numeric"
+                  placeholder="yyyy"
+                  aria-label={`${label}: năm`}
+                  value={value.year}
+                  onChange={(event) => set({ year: digits(event.target.value, 4) })}
+                />
+              </label>
+            </>
+          )}
+        </div>
+        {kind === 'date' && (
+          <label className="api-date-qualifier">
+            <span>Mức chắc chắn</span>
+            <select
+              className="select"
+              aria-label={`${label}: mức chắc chắn`}
+              value={value.qualifier}
+              onChange={(event) => set({ qualifier: event.target.value as DateDraft['qualifier'] })}
+            >
+              <option value="EXACT">Chính xác</option>
+              <option value="APPROXIMATE">Khoảng (ước chừng)</option>
+              <option value="BEFORE" disabled={value.calendar !== 'SOLAR'}>
+                Trước năm này
+              </option>
+              <option value="AFTER" disabled={value.calendar !== 'SOLAR'}>
+                Sau năm này
+              </option>
+            </select>
+          </label>
+        )}
+      </div>
+      <div className="api-date-extra">
+        {value.calendar === 'LUNAR' && (
+          <label className="api-inline-check">
+            <input
+              type="checkbox"
+              checked={value.leapMonth}
+              onChange={(event) => set({ leapMonth: event.target.checked })}
+            />
+            Tháng nhuận
+          </label>
+        )}
+        <label className="api-date-note">
+          <span>Ghi theo nguồn</span>
+          <input
+            className="input"
+            maxLength={500}
+            placeholder={kind === 'anniversary' ? 'Ví dụ: Rằm tháng Bảy' : 'Ví dụ: Năm Canh Tý'}
+            value={value.note}
+            onChange={(event) => set({ note: event.target.value })}
+          />
+        </label>
+      </div>
+      {error ? (
+        <span className="field-error" id={errorId} role="alert">
+          {error}
+        </span>
+      ) : (
+        <small>
+          {kind === 'anniversary'
+            ? 'Ngày giỗ chỉ cần ngày và tháng, thường theo âm lịch.'
+            : 'Chỉ điền phần đã biết, ví dụ chỉ năm sinh. Không tự đổi âm – dương lịch.'}
+        </small>
+      )}
+    </fieldset>
+  );
+}

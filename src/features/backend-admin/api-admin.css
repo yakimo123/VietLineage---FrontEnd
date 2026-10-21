@@ -1,0 +1,293 @@
+/* Server-connected administration: small additions on top of the Stitch administration.css. */
+
+/* ---------- account editor (Ban liên lạc & phân quyền) ---------- */
+.api-person-editor {
+  position: sticky;
+  top: 88px;
+  display: grid;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  animation: api-admin-rise var(--motion-feedback, 180ms) var(--ease-out, ease-out);
+}
+.api-person-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 24px;
+  background: linear-gradient(135deg, #f6f1e4 0%, #fbf8f1 100%);
+  border-bottom: 1px solid var(--border);
+}
+.api-person-head h2 {
+  margin: 0;
+  color: var(--green);
+  font-size: 19px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.api-person-head p {
+  margin: 2px 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.api-editor-block {
+  display: grid;
+  gap: 12px;
+  padding: 20px 24px;
+}
+.api-editor-block + .api-editor-block {
+  border-top: 1px solid var(--border);
+}
+.api-editor-block h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+}
+.api-editor-block p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.api-editor-block > .button {
+  justify-self: start;
+}
+.api-link-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--gold-border);
+  border-radius: 8px;
+  background: var(--gold-soft);
+  color: var(--gold-text);
+}
+.api-link-card svg {
+  flex: none;
+}
+.api-link-card span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.api-link-card a {
+  color: var(--green);
+  font-weight: 700;
+  text-decoration: none;
+}
+.api-link-card a:hover {
+  text-decoration: underline;
+}
+.api-link-card small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* list beside the editor: keep the filters on one line */
+.admin-permission-list .admin-filter-bar > .admin-search {
+  min-width: 180px;
+}
+.admin-permission-list .admin-filter-bar > .select {
+  min-width: 132px;
+}
+
+/* ---------- invitations ---------- */
+.api-invitations {
+  margin-top: 24px;
+}
+.api-invitations .data-table {
+  font-size: 13px;
+}
+.api-invitations .admin-section-heading .inline-actions {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.api-invite-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.api-invite-code code {
+  padding: 4px 9px;
+  border: 1px dashed var(--gold-border);
+  border-radius: 6px;
+  background: #fffaf0;
+  color: var(--gold-text);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.api-invite-code .button {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.api-invite-code.is-large {
+  justify-content: center;
+  width: 100%;
+  padding: 18px;
+  border: 1px solid var(--gold-border);
+  border-radius: 10px;
+  background: linear-gradient(135deg, #fff8e8 0%, #fffdf7 100%);
+  color: var(--gold-text);
+}
+.api-invite-code.is-large code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 26px;
+  letter-spacing: 0.18em;
+}
+.api-invite-result {
+  display: grid;
+  gap: 16px;
+}
+.api-invite-result p {
+  margin: 0;
+  line-height: 1.7;
+}
+.api-candidate {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fbf8f1;
+  animation: api-admin-rise var(--motion-feedback, 180ms) var(--ease-out, ease-out);
+}
+.api-candidate > span:not(.avatar) {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.api-candidate small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- approvals ---------- */
+.api-relation-proposal {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 16px;
+  padding: 14px 16px;
+  border-left: 3px solid var(--gold-accent);
+  border-radius: 0 8px 8px 0;
+  background: #fbf6ea;
+}
+.api-relation-proposal strong {
+  color: var(--green);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.api-relation-proposal small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.api-proposal-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--gold-soft);
+  color: var(--gold-text);
+}
+.api-comparison-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.api-stale-warning {
+  border-color: #e5c5ba;
+  background: #fff4ee;
+  color: #93352a;
+}
+.api-decision-summary {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--gold-accent);
+  border-radius: 0 8px 8px 0;
+  background: #fbf6ea;
+}
+.api-decision-summary strong {
+  color: var(--green);
+  font-size: 15px;
+}
+.api-decision-summary span {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ---------- history detail ---------- */
+.api-audit-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.api-audit-columns > div {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fbf8f1;
+}
+.api-audit-columns > div:last-child {
+  border-color: #c3d7bc;
+  background: #f1f6ee;
+}
+.api-audit-columns h4 {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.api-audit-columns p {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.api-audit-columns p > span {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+@keyframes api-admin-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .api-person-editor,
+  .api-candidate {
+    animation: none;
+  }
+}
+@media (max-width: 1100px) {
+  .api-person-editor {
+    position: static;
+  }
+}
+@media (max-width: 720px) {
+  .api-audit-columns {
+    grid-template-columns: 1fr;
+  }
+  .api-invite-code.is-large code {
+    font-size: 21px;
+  }
+}

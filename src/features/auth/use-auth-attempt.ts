@@ -3,11 +3,12 @@ import { useLocation } from 'react-router-dom';
 import { isMockMode } from '@/shared/config/env';
 import { OFFLINE_SESSION_KEY } from './api/offline-accounts';
 import { useSession } from './session';
+import { tokenSessionEpoch } from '@/shared/api/token-session';
 
 export type AuthAttempt = { isCurrent: () => boolean };
 
 function localSessionSnapshot() {
-  if (!isMockMode) return null;
+  if (!isMockMode) return String(tokenSessionEpoch());
   try {
     // Include the nonce/remember location, not only account ID: a newer login wins even for
     // the same account, and storage may change before React receives its storage event.

@@ -1,82 +1,51 @@
 import { z } from 'zod';
-import { apiRequest } from '@/shared/api/client';
-import { appConfig, isMockMode } from '@/shared/config/env';
+import { isMockMode } from '@/shared/config/env';
 import { mockAuthAdapter } from '@/mocks/auth';
-import { authUserSchema, loginSchema, registerSchema, resetSchema, safeReturnTo } from '../schemas';
+import { loginSchema, registerSchema, resetSchema } from '../schemas';
 import type { LoginInput, OAuthProvider, RegisterInput } from '../schemas';
-import { getOAuthConfigurationIssue, validateOAuthHandoff } from './oauth-config';
+import { getOAuthConfigurationIssue } from './oauth-config';
+import { backendAuth } from './backend-auth';
 
-const acceptedSchema = z.object({ accepted: z.boolean() });
-/** Proposed contract only; confirm these paths and response schemas with the BE team. */
+/** Mock and verified Spring adapters stay separate; API errors never fall back to fixtures. */
 export const authApi = {
   async login(input: LoginInput) {
     const values = loginSchema.parse(input);
-    return isMockMode
-      ? mockAuthAdapter.login(values)
-      : apiRequest('/auth/login', authUserSchema, { method: 'POST', body: JSON.stringify(values) });
+    return isMockMode ? mockAuthAdapter.login(values) : backendAuth.login(values);
   },
   async register(input: RegisterInput) {
-    const { confirmPassword: _confirmation, ...values } = registerSchema.parse(input);
-    void _confirmation;
-    return isMockMode
-      ? mockAuthAdapter.register(input)
-      : apiRequest(
-          '/auth/register',
-          z.object({ verificationRequired: z.boolean(), user: authUserSchema.optional() }),
-          {
-            method: 'POST',
-            body: JSON.stringify(values),
-          },
-        );
+    const values = registerSchema.parse(input);
+    return isMockMode ? mockAuthAdapter.register(input) : backendAuth.register(values);
   },
   async forgotPassword(email: string) {
     z.email().parse(email);
-    return isMockMode
-      ? mockAuthAdapter.forgotPassword()
-      : apiRequest('/auth/forgot-password', acceptedSchema, {
-          method: 'POST',
-          body: JSON.stringify({ email }),
-        });
+    return isMockMode ? mockAuthAdapter.forgotPassword() : backendAuth.forgotPassword(email);
   },
   async resetPassword(input: { password: string; confirmPassword: string; token: string }) {
     resetSchema.parse(input);
-    if (!input.token) throw new Error('Thiếu mã khôi phục. Hãy mở liên kết được gửi qua email.');
-    return isMockMode
-      ? mockAuthAdapter.resetPassword()
-      : apiRequest('/auth/reset-password', acceptedSchema, {
-          method: 'POST',
-          body: JSON.stringify({ password: input.password, token: input.token }),
-        });
+    if (!input.token)
+      throw new Error('Thiếu mã khôi phục. Hãy xác minh mã OTP được gửi qua email.');
+    return isMockMode ? mockAuthAdapter.resetPassword() : backendAuth.resetPassword(input);
   },
   async me() {
-    return isMockMode ? mockAuthAdapter.me() : apiRequest('/auth/me', authUserSchema);
+    return isMockMode ? mockAuthAdapter.me() : backendAuth.me();
   },
   async logout() {
-    return isMockMode
-      ? mockAuthAdapter.logout()
-      : apiRequest('/auth/logout', acceptedSchema, { method: 'POST' });
+    return isMockMode ? mockAuthAdapter.logout() : backendAuth.logout();
   },
+  verifyEmail: backendAuth.verifyEmail,
+  resendVerificationOtp: backendAuth.resendVerificationOtp,
+  verifyResetOtp: backendAuth.verifyResetOtp,
   async startOAuth(
     provider: OAuthProvider,
-    intent: 'login' | 'register',
-    returnTo: string | null = null,
+    _intent: 'login' | 'register',
+    _returnTo: string | null = null,
   ) {
+    void _intent;
+    void _returnTo;
     const issue = getOAuthConfigurationIssue(provider);
-    if (issue) throw new Error(issue);
-    const result = await apiRequest(`/auth/oauth/${provider}/start`, z.object({ url: z.url() }), {
-      method: 'POST',
-      body: JSON.stringify({
-        intent,
-        redirectUri: `${window.location.origin}/auth/callback`,
-        returnTo: safeReturnTo(returnTo),
-      }),
-    });
-    const apiOrigin = new URL(appConfig.apiBaseUrl, window.location.origin).origin;
-    return validateOAuthHandoff(
-      result.url,
-      provider,
-      provider === 'google' ? appConfig.googleOAuthClientId : appConfig.facebookAppId,
-      [apiOrigin],
+    // BE accepts Google ID tokens, not the formerly proposed redirect endpoint.
+    throw new Error(
+      issue ?? 'Chưa tích hợp SDK xác thực của nhà cung cấp. Không có phiên nào được tạo.',
     );
   },
 };

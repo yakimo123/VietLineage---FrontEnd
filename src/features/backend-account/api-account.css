@@ -1,0 +1,276 @@
+/* Hồ sơ cá nhân (server-connected), on top of the Stitch settings look. */
+.api-account-page .privacy-section {
+  display: grid;
+  gap: 18px;
+}
+.api-account-page .privacy-section-heading {
+  margin-bottom: 0;
+}
+.api-account-feedback {
+  margin: 0 0 20px;
+}
+.api-account-identity {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fbf8f1;
+}
+.api-account-identity > div:last-child {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.api-account-identity strong {
+  color: var(--green);
+  font-size: 14px;
+}
+.api-account-identity small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.api-account-identity .text-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+.api-account-avatar {
+  position: relative;
+  flex: none;
+}
+.api-account-avatar .avatar-lg,
+.api-account-avatar img {
+  width: 72px;
+  height: 72px;
+  font-size: 22px;
+}
+.api-account-avatar-button {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--green);
+  color: #fff;
+  cursor: pointer;
+  transition: transform var(--motion-feedback, 160ms) ease;
+}
+.api-account-avatar-button:hover:not(:disabled) {
+  transform: scale(1.08);
+}
+.api-account-form {
+  display: grid;
+  gap: 16px;
+}
+.api-account-form .inline-actions {
+  justify-content: flex-end;
+}
+.api-account-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.api-account-label .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.api-account-form input[readonly] {
+  background: #f1eee6;
+  color: var(--muted);
+}
+.api-account-inline {
+  display: flex;
+  gap: 10px;
+}
+.api-account-inline .input {
+  flex: 1;
+  min-width: 0;
+}
+.api-account-inline .button {
+  flex: none;
+}
+.api-account-code {
+  max-width: 220px;
+  font-size: 18px;
+  letter-spacing: 0.3em;
+}
+.api-account-otp {
+  padding: 14px;
+  border: 1px dashed var(--gold-border);
+  border-radius: 10px;
+  background: #fffaf0;
+  animation: api-account-rise 220ms var(--ease-out, ease-out);
+}
+.api-account-otp p {
+  margin: 0;
+}
+.api-password-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.api-password-rules li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #f6f2ea;
+  color: var(--muted);
+  font-size: 12px;
+  transition:
+    background var(--motion-feedback, 160ms) ease,
+    color var(--motion-feedback, 160ms) ease;
+}
+.api-password-rules li svg {
+  opacity: 0.35;
+}
+.api-password-rules li.is-met {
+  border-color: #c3d7bc;
+  background: #eaf2e6;
+  color: #235940;
+}
+.api-password-rules li.is-met svg {
+  opacity: 1;
+}
+.api-account-links {
+  display: grid;
+  gap: 12px;
+}
+.api-account-empty {
+  margin: 0;
+  line-height: 1.7;
+}
+.api-account-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid #c3d7bc;
+  border-radius: 12px;
+  background: #f4f8f1;
+  animation: api-account-rise 220ms var(--ease-out, ease-out);
+}
+.api-account-link.is-pending {
+  border-color: var(--gold-border);
+  background: #fffaf0;
+}
+.api-account-link > div:nth-child(2) {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+.api-account-link strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--green);
+  font-size: 15px;
+}
+.api-account-link strong a {
+  color: inherit;
+}
+.api-account-link small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.api-account-link-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.api-account-clans ul {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.api-account-clans li button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fbf8f1;
+  color: var(--green);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.api-account-clans li button:hover {
+  background: var(--green-soft);
+}
+.api-account-clans li button span {
+  flex: 1;
+  min-width: 0;
+}
+.api-account-danger {
+  display: grid;
+  gap: 10px;
+  padding: 20px;
+  border-color: #e5c5ba;
+  background: #fff8f4;
+}
+.api-account-danger h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #93352a;
+  font-size: 15px;
+}
+.api-account-danger p {
+  margin: 0;
+  color: #6b4a42;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.api-account-danger .button {
+  justify-self: start;
+  color: #93352a;
+}
+@keyframes api-account-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .api-account-otp,
+  .api-account-link {
+    animation: none;
+  }
+}
+@media (max-width: 760px) {
+  .api-account-link,
+  .api-account-inline {
+    flex-wrap: wrap;
+  }
+}

@@ -48,6 +48,8 @@ const titles: Readonly<Record<string, string>> = {
   '/administration/approvals': 'Phê duyệt thay đổi',
   '/administration/activity': 'Lịch sử hoạt động',
   '/administration/public-page': 'Tùy chỉnh trang dòng họ',
+  '/website': 'Trang dòng họ',
+  '/account': 'Hồ sơ cá nhân',
 };
 
 /** Navigation is derived from the URL, not a partial prefix match against sidebar links. */

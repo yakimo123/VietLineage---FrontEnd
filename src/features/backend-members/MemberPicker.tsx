@@ -1,0 +1,253 @@
+import { useId, useMemo, useRef, useState } from 'react';
+import { ChevronDown, Search, UserRound, X } from 'lucide-react';
+import { Avatar } from '@/shared/ui';
+import type { BackendNode } from '@/features/backend-workspace/model';
+import { lifeYears } from '@/features/backend-genealogy/lineage';
+
+/** “Lê Đình Tuệ” and “le dinh tue” match: accents, đ and case are ignored. */
+export function foldVietnamese(text: string) {
+  return text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .trim();
+}
+
+export function personDetails(node: BackendNode, generation?: number) {
+  return [generation ? `Đời thứ ${generation}` : null, lifeYears(node)].filter(Boolean).join(' · ');
+}
+
+/**
+ * Pick one person of the tree by typing part of the name. The list comes from the tree already
+ * loaded on the page, so choosing never sends a request; the server checks the result on save.
+ */
+export function MemberPicker({
+  label,
+  value,
+  onChange,
+  people,
+  generations,
+  exclude = [],
+  prefer,
+  placeholder = 'Gõ tên để tìm trong cây…',
+  helper,
+  disabled,
+  required,
+  variant = 'field',
+}: {
+  label: string;
+  value: number | null;
+  onChange: (id: number | null) => void;
+  people: BackendNode[];
+  generations?: Map<number, number>;
+  exclude?: number[];
+  /** People listed first while nothing is typed (for example men for “Cha”). */
+  prefer?: (node: BackendNode) => boolean;
+  placeholder?: string;
+  helper?: string;
+  disabled?: boolean;
+  required?: boolean;
+  /** `card`: the tall Stitch selector used on “Tìm kiếm quan hệ”. */
+  variant?: 'field' | 'card';
+}) {
+  const id = useId();
+  const listId = `${id}-list`;
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const selected = people.find((node) => node.id === value) ?? null;
+  const matches = useMemo(() => {
+    const blocked = new Set(exclude);
+    const folded = foldVietnamese(query);
+    const words = folded.split(/\s+/).filter(Boolean);
+    return people
+      .filter((node) => !blocked.has(node.id) && !node.archived)
+      .filter((node) => {
+        const name = foldVietnamese(node.fullName);
+        return words.every((word) => name.includes(word));
+      })
+      .sort((a, b) => {
+        if (!folded && prefer) {
+          const order = Number(!prefer(a)) - Number(!prefer(b));
+          if (order) return order;
+        }
+        const ga = generations?.get(a.id) ?? 999,
+          gb = generations?.get(b.id) ?? 999;
+        return ga - gb || a.fullName.localeCompare(b.fullName, 'vi');
+      })
+      .slice(0, 8);
+  }, [people, exclude, query, prefer, generations]);
+  const choose = (node: BackendNode | null) => {
+    onChange(node?.id ?? null);
+    setQuery('');
+    setOpen(false);
+  };
+  const optionId = (index: number) => `${id}-option-${index}`;
+  const keys = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setOpen(true);
+      setActive((index) => Math.min(index + 1, Math.max(matches.length - 1, 0)));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActive((index) => Math.max(index - 1, 0));
+    } else if (event.key === 'Enter' && open) {
+      event.preventDefault();
+      if (matches[active]) choose(matches[active]!);
+    } else if (event.key === 'Escape' && open) {
+      event.preventDefault();
+      setOpen(false);
+      setQuery('');
+    }
+  };
+  const list = open && (
+    <ul className="api-picker-list" id={listId} role="listbox" aria-label={label}>
+      {matches.length ? (
+        matches.map((node, index) => (
+          <li
+            key={node.id}
+            id={optionId(index)}
+            role="option"
+            aria-selected={node.id === value}
+            className={index === active ? 'is-active' : undefined}
+            onMouseDown={(event) => event.preventDefault()}
+            onMouseEnter={() => setActive(index)}
+            onClick={() => choose(node)}
+          >
+            <Avatar name={node.fullName} size="sm" />
+            <span>
+              <strong>{node.fullName}</strong>
+              <small>{personDetails(node, generations?.get(node.id))}</small>
+            </span>
+          </li>
+        ))
+      ) : (
+        <li className="api-picker-empty" role="presentation">
+          Không thấy người phù hợp trong cây.
+        </li>
+      )}
+    </ul>
+  );
+  if (variant === 'card')
+    return (
+      <div
+        className={`field relationship-member-field api-picker is-card${open ? ' is-open' : ''}`}
+      >
+        <span>{label}</span>
+        <div className="relationship-select-box">
+          {selected ? (
+            <Avatar name={selected.fullName} />
+          ) : (
+            <span className="avatar avatar-md api-picker-placeholder" aria-hidden="true">
+              <UserRound size={20} />
+            </span>
+          )}
+          <span className="relationship-select-copy">
+            <input
+              ref={input}
+              id={id}
+              className="api-picker-input"
+              role="combobox"
+              aria-label={label}
+              aria-expanded={open}
+              aria-controls={listId}
+              aria-autocomplete="list"
+              aria-activedescendant={open && matches[active] ? optionId(active) : undefined}
+              autoComplete="off"
+              disabled={disabled}
+              placeholder={open ? 'Gõ tên để tìm…' : 'Chọn thành viên'}
+              value={open ? query : (selected?.fullName ?? '')}
+              readOnly={!open}
+              onFocus={() => {
+                setOpen(true);
+                setQuery('');
+                setActive(0);
+              }}
+              onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setActive(0);
+              }}
+              onKeyDown={keys}
+            />
+            {!open && (
+              <small>
+                {selected
+                  ? personDetails(selected, generations?.get(selected.id))
+                  : 'Tìm người trong gia phả'}
+              </small>
+            )}
+          </span>
+          <span className="relationship-select-chevron" aria-hidden="true">
+            <ChevronDown size={18} />
+          </span>
+        </div>
+        {list}
+      </div>
+    );
+  return (
+    <div className={`field api-picker${open ? ' is-open' : ''}`}>
+      <label htmlFor={id}>
+        {label}
+        {required ? ' *' : ''}
+      </label>
+      <div className={`api-picker-box${selected ? ' has-value' : ''}`}>
+        {selected && !open ? (
+          <Avatar name={selected.fullName} size="sm" />
+        ) : (
+          <Search size={18} aria-hidden="true" />
+        )}
+        <input
+          ref={input}
+          id={id}
+          className="api-picker-input"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={open && matches[active] ? optionId(active) : undefined}
+          autoComplete="off"
+          disabled={disabled}
+          placeholder={selected ? selected.fullName : placeholder}
+          value={open ? query : (selected?.fullName ?? '')}
+          onFocus={() => {
+            setOpen(true);
+            setQuery('');
+            setActive(0);
+          }}
+          onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setActive(0);
+            setOpen(true);
+          }}
+          onKeyDown={keys}
+        />
+        {selected && !disabled && (
+          <button
+            type="button"
+            className="api-picker-clear"
+            aria-label={`Bỏ chọn ${selected.fullName}`}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              choose(null);
+              input.current?.focus();
+            }}
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      {selected && !open && (
+        <small className="api-picker-selected">
+          {personDetails(selected, generations?.get(selected.id))}
+        </small>
+      )}
+      {list}
+      {helper && !selected && <small className="api-picker-helper">{helper}</small>}
+    </div>
+  );
+}

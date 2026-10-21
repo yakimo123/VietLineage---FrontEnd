@@ -49,7 +49,10 @@ export function RegisterPage() {
         <section className="auth-success" role="status">
           <CheckCircle2 size={42} />
           <h1>Kiểm tra hộp thư của bạn</h1>
-          <p>Vui lòng mở liên kết xác minh được gửi đến địa chỉ email đăng ký để tiếp tục.</p>
+          <p>
+            Nhập mã OTP 6 số được gửi đến địa chỉ email đăng ký để tiếp tục. Nếu chưa nhận được,
+            dùng chức năng gửi lại mã ở bước xác minh.
+          </p>
           <Link
             className="button button-primary full-width"
             to={authenticationPath('/verify-email', params.get('returnTo'))}

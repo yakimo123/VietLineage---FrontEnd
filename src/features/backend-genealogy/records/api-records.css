@@ -1,0 +1,593 @@
+/* Real-data additions on top of the Stitch “hồ sơ mở rộng” layout (family-records.css). */
+.api-records-page .fr-contexts {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.api-records-page .fr-context {
+  cursor: pointer;
+}
+.api-records-page .fr-success {
+  align-items: center;
+  margin-bottom: 20px;
+}
+.api-records-page .fr-success > span {
+  flex: 1;
+  line-height: 1.7;
+}
+.api-records-page .fr-success .fr-icon-button {
+  width: 28px;
+  height: 28px;
+  color: inherit;
+}
+/* The picker replaces Stitch's plain select in the person hero. */
+.api-records-page .fr-person-picker {
+  min-width: 280px;
+  max-width: 320px;
+}
+/* Here the picker switches the person shown; there is nothing to clear. */
+.api-records-page .fr-person-picker .api-picker-clear {
+  display: none;
+}
+.api-records-page .fr-person-picker .api-picker > label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+/* Small Stitch labels read better at desktop size. */
+.api-records-page .fr-metrics span,
+.api-records-page .fr-context-access,
+.api-records-page .fr-timeline-date small,
+.api-records-page .fr-partner small,
+.api-records-page .fr-union-heading p,
+.api-records-page .fr-section-heading p,
+.api-records-page .fr-side-card ol,
+.api-records-page .fr-side-card > p,
+.api-records-page .fr-side-scope p,
+.api-records-page .fr-parentage > p {
+  font-size: 12px;
+}
+.api-records-page .fr-section-heading p {
+  max-width: 520px;
+  line-height: 1.7;
+}
+.api-records-page .fr-section-heading > .button {
+  font-size: 12px;
+}
+.api-records-page .fr-timeline-item p,
+.api-records-page .fr-parentage table,
+.api-records-page .fr-child,
+.api-records-page .fr-union-children > p,
+.api-records-page .fr-union-children > span {
+  font-size: 12px;
+}
+.api-records-page .fr-tabs {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.api-records-page .fr-tabs > button {
+  cursor: pointer;
+  transition: color var(--motion-feedback);
+}
+.api-records-page .fr-tabs > button:hover {
+  color: var(--green);
+}
+/* One rhythm for every block of a tab instead of per-block margins. */
+.api-records-page .fr-main-panel {
+  display: grid;
+  gap: 19px;
+  animation: fr-enter var(--motion-route) var(--ease-out) both;
+}
+.api-records-page .fr-main-panel > .fr-section-heading,
+.api-records-page .fr-main-panel > .fr-parentage,
+.api-records-page .fr-main-panel > .api-records-orders,
+.api-records-page .fr-main-panel > .api-records-parents,
+.api-records-page .fr-main-panel > .api-records-privacy {
+  margin: 0;
+}
+.api-records-page .fr-main-panel > .api-records-quiet {
+  margin-top: 0;
+}
+.api-records-page .fr-union > footer {
+  justify-content: flex-end;
+  font-size: 12px;
+}
+.api-records-parents {
+  padding: 18px 21px;
+  margin-bottom: 19px;
+}
+.api-records-parents h3,
+.api-records-orders h3 {
+  margin: 0 0 12px;
+  color: var(--green);
+  font-size: 14px;
+}
+.api-records-parents > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+}
+.api-records-parents > div > div {
+  display: grid;
+  gap: 6px;
+}
+.api-records-parents > div > div > span {
+  color: var(--gold-text);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.api-records-parents > p,
+.api-records-orders > p {
+  margin: 0;
+  font-size: 12px;
+}
+.api-records-person-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--green);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-feedback),
+    background-color var(--motion-feedback);
+}
+.api-records-person-link:hover {
+  border-color: var(--gold-border);
+  background: var(--gold-soft);
+}
+.api-records-person-link strong,
+.api-records-person-link small {
+  display: block;
+}
+.api-records-person-link strong {
+  font-size: 13px;
+}
+.api-records-person-link small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.api-records-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--green);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+.api-records-text-button:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.api-records-text-button.is-danger {
+  color: var(--danger);
+}
+.api-records-text-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.api-records-page .fr-parentage tbody th small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.api-records-orders {
+  padding: 18px 21px;
+  margin-top: 22px;
+}
+.api-records-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.api-records-card-head h3 {
+  margin: 0;
+}
+.api-records-card-head .button {
+  font-size: 12px;
+  min-height: 36px;
+  padding: 6px 12px;
+}
+.api-records-orders ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.api-records-orders li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--fr-line);
+  border-radius: 9px;
+}
+.api-records-orders li strong {
+  display: block;
+  color: var(--green);
+  font-size: 13px;
+}
+.api-records-orders li small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.api-records-inline-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.api-records-sources,
+.api-records-candidates {
+  display: grid;
+  gap: 16px;
+}
+.api-source-card,
+.api-candidate-card {
+  padding: 19px 21px;
+  animation: fr-enter var(--motion-route) var(--ease-out) both;
+}
+.api-source-head,
+.api-candidate-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.api-source-head > div,
+.api-candidate-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.api-source-head h3,
+.api-candidate-head h3 {
+  margin: 0 0 3px;
+  color: var(--green);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.api-source-head p,
+.api-candidate-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.api-source-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  color: var(--gold-text);
+  background: var(--gold-soft);
+}
+.api-source-text {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.api-source-relations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.api-source-relations li {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 11px;
+}
+.api-source-actions,
+.api-candidate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--fr-line);
+  font-size: 12px;
+}
+.api-candidate-actions {
+  justify-content: space-between;
+}
+.api-source-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--green);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.api-source-card .workspace-problem,
+.api-candidate-card .workspace-problem {
+  margin-top: 12px;
+}
+.api-records-signals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.api-records-signals span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.api-records-signals .is-match {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.api-records-signals .is-warning {
+  background: var(--gold-soft);
+  color: var(--gold-text);
+}
+.api-records-privacy {
+  padding: 16px 19px;
+  margin-bottom: 19px;
+  border-left: 3px solid var(--gold-accent);
+}
+.api-records-privacy p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.api-records-privacy p + p {
+  margin-top: 8px;
+}
+.api-records-quiet {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.api-records-quiet > svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--gold-text);
+}
+/* Dialog contents. */
+.api-records-fields {
+  display: grid;
+  gap: 15px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.api-records-fields > label,
+.fr-dialog-body > label:not(.fr-checkbox) {
+  display: grid;
+  gap: 7px;
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 600;
+}
+.fr-dialog .fr-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.7;
+}
+.fr-dialog .fr-checkbox input {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+.api-records-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.7;
+}
+.api-records-choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.api-records-choice > label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-feedback),
+    background-color var(--motion-feedback);
+}
+.api-records-choice > label.is-selected {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+}
+/* Stitch styles every non-checkbox input in these dialogs as a text field; radios stay radios. */
+.fr-dialog input[type='radio'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  accent-color: var(--green);
+}
+.fr-dialog input[type='file'] {
+  min-height: 0;
+  padding: 8px;
+  cursor: pointer;
+}
+.api-records-keep small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.api-records-relations {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--fr-line, #dfd5c3);
+  border-radius: 9px;
+}
+.api-records-relations > span {
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 600;
+}
+.api-records-danger {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 13px 15px;
+  border: 1px solid #e3b8ad;
+  border-radius: 9px;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.api-records-danger > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.api-records-danger strong {
+  font-size: 13px;
+}
+.api-records-danger p {
+  margin: 4px 0 0;
+  color: #6d3b31;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.api-records-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--paper, #f7f2e8);
+}
+.api-records-pair > span {
+  color: var(--gold-text);
+  font-size: 20px;
+  font-weight: 700;
+}
+.api-records-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.api-records-person strong,
+.api-records-person small {
+  display: block;
+}
+.api-records-person strong {
+  color: var(--green);
+  font-size: 13px;
+}
+.api-records-person small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.api-records-merge-table {
+  display: grid;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 12px;
+}
+.api-records-merge-table > div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+}
+.api-records-merge-table > div.is-head {
+  border-top: 0;
+  background: var(--green-soft);
+  color: var(--green);
+  font-weight: 600;
+}
+.api-records-merge-table > div > span:first-child {
+  color: var(--muted);
+}
+.api-records-merge-table label {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+  color: var(--ink);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.api-records-merge-table input {
+  margin-top: 3px;
+  accent-color: var(--green);
+}
+.api-records-warnings {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+@media (max-width: 1100px) {
+  .api-records-page .fr-person-hero {
+    flex-wrap: wrap;
+  }
+  .api-records-page .fr-person-picker {
+    max-width: none;
+    width: 100%;
+  }
+}
+@media (max-width: 700px) {
+  .api-records-choice,
+  .api-records-merge-table > div {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .api-records-page .fr-main-panel,
+  .api-source-card,
+  .api-candidate-card {
+    animation: none;
+  }
+}

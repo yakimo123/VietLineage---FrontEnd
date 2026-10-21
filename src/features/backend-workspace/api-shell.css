@@ -1,0 +1,704 @@
+/* Server-connected additions to the Stitch frame: clan scope, honest states, small markers. */
+
+/* Sidebar note after a nav label (“Đang hoàn thiện”). */
+.nav-item > span {
+  min-width: 0;
+}
+.nav-item:has(> .nav-item-note) > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-item-note {
+  flex: none;
+  margin-left: auto;
+  padding: 0 6px;
+  border: 1px solid var(--gold-border);
+  border-radius: 999px;
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: -0.1px;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.nav-item.active .nav-item-note {
+  border-color: rgb(255 255 255 / 35%);
+  background: rgb(255 255 255 / 12%);
+  color: var(--gold-light);
+}
+
+/* Clan switcher (under the brand). */
+.clan-switcher {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: -12px 0 18px;
+  padding: 10px 12px;
+  border: 1px solid var(--gold-border);
+  border-radius: 12px;
+  background: var(--gold-soft);
+  color: var(--green);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 70%) inset;
+}
+.clan-switcher.is-empty {
+  border-style: dashed;
+  background: var(--surface);
+}
+.clan-switcher-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--green);
+  color: var(--gold-light);
+  font-size: 17px;
+  font-weight: 700;
+}
+.clan-switcher.is-empty .clan-switcher-mark {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.clan-switcher-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.clan-switcher-copy small {
+  color: var(--gold-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+.clan-switcher-copy strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.clan-switcher > svg {
+  color: var(--gold-text);
+}
+.clan-switcher:hover {
+  border-color: var(--gold-accent);
+}
+.clan-switcher:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Chooser dialog + page. */
+.clan-chooser-dialog {
+  width: min(600px, calc(100vw - 32px));
+  max-height: min(780px, calc(100dvh - 48px));
+  overflow: auto;
+}
+.clan-chooser-dialog .card-header {
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+.clan-chooser-dialog .eyebrow {
+  margin-bottom: 4px;
+}
+.clan-chooser-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.clan-chooser-actions .button {
+  flex: 1;
+}
+.clan-scope {
+  display: grid;
+  gap: 20px;
+  justify-items: start;
+}
+.clan-scope > .page-heading {
+  width: 100%;
+  margin-bottom: 4px;
+}
+.clan-scope > .workspace-problem {
+  width: min(760px, 100%);
+}
+.clan-directory {
+  display: grid;
+  gap: 18px;
+  width: 100%;
+}
+.clan-card-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.clan-directory--page .clan-card-list {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+.clan-card {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--green);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.clan-card > svg {
+  color: var(--gold-text);
+}
+.clan-card-mark {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--gold-border);
+  border-radius: 12px;
+  background: var(--gold-soft);
+  color: var(--green);
+  font-size: 19px;
+  font-weight: 700;
+}
+.clan-card-mark.is-muted {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  font-size: 14px;
+  opacity: 0.75;
+}
+.clan-card-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.clan-card-copy strong {
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.clan-card-copy small,
+.clan-card-copy em {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.clan-card:hover {
+  border-color: var(--gold-border);
+  background: #fffdf8;
+}
+.clan-card.is-selected {
+  border-color: var(--green);
+  background: var(--green-soft);
+  box-shadow: inset 3px 0 0 var(--gold-accent);
+}
+.clan-card.is-selected .clan-card-mark {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--gold-light);
+}
+.clan-card:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.clan-directory-others {
+  padding: 12px 14px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.clan-directory-others summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--green);
+  font-weight: 600;
+  cursor: pointer;
+}
+.clan-directory-others summary span {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  font-size: 11px;
+}
+.clan-directory-others p {
+  margin: 10px 0;
+  line-height: 1.7;
+}
+.clan-directory-others ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.clan-directory-others li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+}
+.clan-directory-skeleton {
+  display: grid;
+  gap: 10px;
+}
+.clan-directory-skeleton span {
+  height: 76px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: linear-gradient(90deg, #ece5d6 0%, #f6f1e6 45%, #ece5d6 90%);
+  background-size: 220% 100%;
+}
+.clan-onboarding {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  width: min(760px, 100%);
+}
+.clan-onboarding-card {
+  display: grid;
+  gap: 6px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--gold-accent);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--green);
+  text-decoration: none;
+  box-shadow: var(--shadow-panel);
+}
+.clan-onboarding-card strong {
+  font-size: 15px;
+}
+.clan-onboarding-card small {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.clan-onboarding-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  background: var(--gold-soft);
+  color: var(--gold-text);
+}
+.clan-onboarding-card:hover {
+  border-color: var(--gold-border);
+  background: #fffdf8;
+}
+.clan-onboarding.is-compact {
+  grid-template-columns: 1fr;
+  width: 100%;
+}
+
+/* Honest states. */
+.workspace-skeleton {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.workspace-skeleton--cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+.workspace-skeleton-block {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.workspace-skeleton--cards .workspace-skeleton-block {
+  align-content: start;
+  min-height: 150px;
+}
+.workspace-skeleton-block i {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #ece5d6 0%, #f6f1e6 45%, #ece5d6 90%);
+  background-size: 220% 100%;
+}
+.workspace-skeleton-block i:first-child {
+  width: 46%;
+  height: 14px;
+}
+.workspace-skeleton-block i:last-child {
+  width: 82%;
+}
+.workspace-problem {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid #e3c2ba;
+  border-radius: 12px;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.workspace-problem > div {
+  min-width: 0;
+}
+.workspace-problem strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.workspace-problem p {
+  margin: 4px 0 12px;
+  color: #6f3a30;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.workspace-problem p:last-child {
+  margin-bottom: 0;
+}
+.workspace-problem .button {
+  min-height: 38px;
+}
+.workspace-problem-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 60%);
+}
+.workspace-problem--denied,
+.workspace-problem--missing,
+.workspace-problem--developing,
+.workspace-problem--conflict {
+  border-color: var(--gold-border);
+  background: var(--gold-soft);
+  color: var(--green);
+}
+.workspace-problem--denied p,
+.workspace-problem--missing p,
+.workspace-problem--developing p,
+.workspace-problem--conflict p {
+  color: var(--muted);
+}
+.workspace-problem--developing .workspace-problem-icon,
+.workspace-problem--denied .workspace-problem-icon {
+  color: var(--gold-text);
+}
+.workspace-problem.is-compact {
+  padding: 14px 16px;
+}
+.workspace-problem.is-compact .workspace-problem-icon {
+  width: 32px;
+  height: 32px;
+}
+.developing-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--gold-border);
+  border-radius: 10px;
+  background: rgb(247 238 220 / 50%);
+  color: var(--gold-text);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.developing-note > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .clan-card-list > li {
+    animation: api-rise var(--motion-reveal) var(--ease-out) both;
+    animation-delay: calc(min(var(--stagger, 0), 8) * 45ms);
+  }
+  .workspace-skeleton-block i,
+  .clan-directory-skeleton span {
+    animation: api-shimmer 1.4s ease-in-out infinite;
+  }
+  .clan-card,
+  .clan-switcher,
+  .clan-onboarding-card {
+    transition:
+      border-color var(--motion-feedback) ease-out,
+      background-color var(--motion-feedback) ease-out,
+      box-shadow var(--motion-feedback) ease-out,
+      transform var(--motion-feedback) ease-out;
+  }
+  .clan-card:hover,
+  .clan-onboarding-card:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-panel);
+  }
+}
+@keyframes api-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes api-shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@media (max-width: 1180px) {
+  .workspace-skeleton--cards {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .clan-onboarding {
+    grid-template-columns: 1fr;
+  }
+  .clan-switcher {
+    margin-top: 0;
+  }
+}
+
+/* “Đang hoàn thiện” screens. */
+.developing-page {
+  display: grid;
+  gap: 24px;
+}
+.developing-hero {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 22px;
+  padding: 28px 30px;
+  border-top: 3px solid var(--gold-accent);
+  background:
+    radial-gradient(circle at 100% 0%, rgb(244 213 141 / 28%), transparent 42%),
+    var(--surface);
+}
+.developing-hero-icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border: 1px solid var(--gold-border);
+  border-radius: 20px;
+  background: var(--gold-soft);
+  color: var(--green);
+}
+.developing-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 3px 10px;
+  border: 1px solid var(--gold-border);
+  border-radius: 999px;
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+.developing-hero h2 {
+  margin: 0 0 8px;
+  color: var(--green);
+  font-size: 20px;
+}
+.developing-hero p {
+  max-width: 760px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.8;
+}
+.developing-hero ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+.developing-alternatives h2 {
+  margin: 0 0 12px;
+  color: var(--green);
+  font-size: 17px;
+}
+.developing-alternatives > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+.developing-alternatives a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 18px;
+  color: var(--green);
+  text-decoration: none;
+}
+.developing-alternatives a strong {
+  font-size: 14px;
+}
+.developing-alternatives a small {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.developing-alternatives a svg {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  color: var(--gold-text);
+}
+.developing-alternatives a:hover {
+  border-color: var(--gold-border);
+}
+@media (max-width: 760px) {
+  .developing-hero {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Dashboard additions (server data). */
+.dashboard-stat-placeholder {
+  display: inline-block;
+  width: 96px;
+  height: 40px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #ece5d6 0%, #f6f1e6 45%, #ece5d6 90%);
+  background-size: 220% 100%;
+}
+.dashboard-stat-unavailable {
+  color: var(--muted);
+  font-size: 15px !important;
+}
+.dashboard-inbox {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.dashboard-inbox li > a,
+.dashboard-inbox li > div {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 10px;
+  margin: -6px -8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: var(--green);
+  text-decoration: none;
+}
+.dashboard-inbox li > a:hover {
+  background: var(--gold-soft);
+}
+.dashboard-inbox li > a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.dashboard-inbox svg {
+  margin-top: 3px;
+  color: var(--gold-text);
+}
+.dashboard-inbox span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.dashboard-inbox strong {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.dashboard-inbox small {
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-stat-placeholder {
+    animation: api-shimmer 1.4s ease-in-out infinite;
+  }
+}
+
+/* A number still loading in a summary card. */
+.members-stat-pending {
+  display: inline-block;
+  width: 46px;
+  height: 30px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #efe7d6 0%, #f8f3ea 50%, #efe7d6 100%);
+  background-size: 200% 100%;
+  vertical-align: middle;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .members-stat-pending {
+    animation: api-shimmer 1.2s linear infinite;
+  }
+}
+
+/* Destructive confirmation (cancel an event, remove access…). */
+.button-danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #fff;
+}
+.button-danger:hover:not(:disabled) {
+  border-color: #7d261d;
+  background: #7d261d;
+}
+.api-confirm-dialog {
+  width: min(520px, calc(100vw - 32px));
+  border-top: 3px solid var(--gold-accent);
+}
+.api-confirm-body {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.api-confirm-body p {
+  margin: 0 0 8px;
+}
+.api-confirm-dialog .workspace-problem {
+  margin-top: 14px;
+}
+.dialog-actions {
+  justify-content: flex-end;
+  margin-top: 22px;
+}

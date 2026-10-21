@@ -1,0 +1,421 @@
+import { z } from 'zod';
+import { apiDataRequest, apiVoidRequest } from '@/shared/api/client';
+import { pageSchema, treeSchema } from '@/features/backend-workspace/model';
+import {
+  accountLinkSchema,
+  duplicatePreviewSchema,
+  duplicateReviewSchema,
+  duplicatesSchema,
+  evidenceFileSchema,
+  evidenceSchema,
+  historySchema,
+  memberCreateSchema,
+  memberPatchSchema,
+  mergePreviewSchema,
+  nativeMemberSchema,
+  privacySchema,
+  proposalSchema,
+  relationshipInputSchema,
+  relationshipSchema,
+  searchPageSchema,
+  serverId,
+  serverVersion,
+  siblingSchema,
+} from './model';
+import type { MemberCreate, RelationshipInput } from './model';
+const path = (treeId: number) => `/family-trees/${serverId.parse(treeId)}`;
+const json = (body: unknown, method = 'POST') => ({ method, body: JSON.stringify(body) });
+function inTree<T extends { familyTreeId: number }>(value: T, treeId: number) {
+  if (value.familyTreeId !== treeId)
+    throw new Error(
+      'Dữ liệu nhận về không thuộc cây gia phả đang xem. Nội dung chưa được áp dụng.',
+    );
+  return value;
+}
+export const genealogyRepository = {
+  async members(treeId: number, page: number, signal?: AbortSignal) {
+    const result = await apiDataRequest(
+      `/family-members?familyTreeId=${serverId.parse(treeId)}&page=${page}&size=20`,
+      pageSchema(nativeMemberSchema),
+      { signal },
+    );
+    result.content.forEach((m) => inTree(m, treeId));
+    return result;
+  },
+  search(
+    treeId: number,
+    query: string,
+    page: number,
+    includeArchived: boolean,
+    signal?: AbortSignal,
+  ) {
+    const params = new URLSearchParams({
+      q: query,
+      page: String(page),
+      size: '20',
+      includeArchived: String(includeArchived),
+    });
+    return apiDataRequest(`${path(treeId)}/members/search?${params}`, searchPageSchema, { signal });
+  },
+  async member(treeId: number, memberId: number, signal?: AbortSignal) {
+    const result = await apiDataRequest(
+      `/family-members/${serverId.parse(memberId)}`,
+      nativeMemberSchema,
+      { signal },
+    );
+    if (result.id !== memberId) throw new Error('Mã hồ sơ phản hồi không khớp.');
+    return inTree(result, treeId);
+  },
+  async createMember(data: MemberCreate) {
+    const body = memberCreateSchema.parse(data);
+    return inTree(
+      await apiDataRequest('/family-members', nativeMemberSchema, json(body)),
+      data.familyTreeId,
+    );
+  },
+  async patchMember(treeId: number, memberId: number, data: unknown) {
+    const body = memberPatchSchema.parse(data);
+    return inTree(
+      await apiDataRequest(
+        `/family-members/${serverId.parse(memberId)}`,
+        nativeMemberSchema,
+        json(body, 'PATCH'),
+      ),
+      treeId,
+    );
+  },
+  async lifecycle(
+    treeId: number,
+    memberId: number,
+    expectedVersion: number,
+    command: 'archive' | 'restore',
+  ) {
+    return inTree(
+      await apiDataRequest(
+        `${path(treeId)}/members/${serverId.parse(memberId)}/${command}`,
+        nativeMemberSchema,
+        json({ expectedVersion }),
+      ),
+      treeId,
+    );
+  },
+  async relationships(treeId: number, page: number, signal?: AbortSignal) {
+    const result = await apiDataRequest(
+      `${path(treeId)}/relationships?page=${page}&size=20`,
+      pageSchema(relationshipSchema),
+      { signal },
+    );
+    result.content.forEach((r) => inTree(r, treeId));
+    return result;
+  },
+  async relationship(treeId: number, id: number, signal?: AbortSignal) {
+    return inTree(
+      await apiDataRequest(
+        `${path(treeId)}/relationships/${serverId.parse(id)}`,
+        relationshipSchema,
+        { signal },
+      ),
+      treeId,
+    );
+  },
+  async saveRelationship(
+    treeId: number,
+    data: RelationshipInput,
+    existing?: { id: number; version: number },
+  ) {
+    const body = relationshipInputSchema.parse(data);
+    return inTree(
+      await apiDataRequest(
+        `${path(treeId)}/relationships${existing ? `/${serverId.parse(existing.id)}` : ''}`,
+        relationshipSchema,
+        json(
+          existing ? { ...body, expectedVersion: existing.version } : body,
+          existing ? 'PATCH' : 'POST',
+        ),
+      ),
+      treeId,
+    );
+  },
+  async proposals(treeId: number, page: number, signal?: AbortSignal) {
+    const result = await apiDataRequest(
+      `${path(treeId)}/proposals?page=${page}&size=20`,
+      pageSchema(proposalSchema),
+      { signal },
+    );
+    if (result.content.some((p) => p.treeId !== treeId)) throw new Error('Đề xuất khác cây.');
+    return result;
+  },
+  async proposal(treeId: number, id: number, signal?: AbortSignal) {
+    const result = await apiDataRequest(
+      `${path(treeId)}/proposals/${serverId.parse(id)}`,
+      proposalSchema,
+      { signal },
+    );
+    if (result.treeId !== treeId || result.id !== id) throw new Error('Đề xuất khác phạm vi.');
+    return result;
+  },
+  async propose(
+    treeId: number,
+    data: {
+      action: 'PATCH_MEMBER' | 'CREATE_RELATIONSHIP' | 'PATCH_RELATIONSHIP';
+      targetId?: number;
+      title: string;
+      description?: string;
+      payload: unknown;
+    },
+  ) {
+    return apiDataRequest(`${path(treeId)}/proposals`, proposalSchema, json(data));
+  },
+  review(
+    treeId: number,
+    id: number,
+    expectedVersion: number,
+    decision: 'APPROVED' | 'REJECTED' | 'REQUEST_CHANGES',
+    comment: string,
+  ) {
+    return apiDataRequest(
+      `${path(treeId)}/proposals/${serverId.parse(id)}/review`,
+      proposalSchema,
+      json({ expectedVersion, decision, comment }),
+    );
+  },
+  history(treeId: number, page: number, signal?: AbortSignal) {
+    return apiDataRequest(
+      `${path(treeId)}/history?page=${page}&size=20`,
+      pageSchema(historySchema),
+      { signal },
+    );
+  },
+  links(treeId: number, page: number, signal?: AbortSignal) {
+    return apiDataRequest(
+      `${path(treeId)}/account-links?page=${page}&size=20`,
+      pageSchema(accountLinkSchema),
+      { signal },
+    );
+  },
+  link(treeId: number, memberId: number, targetUserId: number) {
+    return apiDataRequest(
+      `${path(treeId)}/account-links`,
+      accountLinkSchema,
+      json({ memberId, targetUserId }),
+    );
+  },
+  linkCommand(treeId: number, id: number, expectedVersion: number, command: 'confirm' | 'revoke') {
+    return apiDataRequest(
+      `${path(treeId)}/account-links/${serverId.parse(id)}/${command}`,
+      accountLinkSchema,
+      json({ expectedVersion }),
+    );
+  },
+  privacy(treeId: number, page: number, signal?: AbortSignal) {
+    return apiDataRequest(
+      `${path(treeId)}/privacy-requests?page=${page}&size=20`,
+      pageSchema(privacySchema),
+      { signal },
+    );
+  },
+  requestPrivacy(treeId: number, memberId: number, reason: string) {
+    return apiDataRequest(
+      `${path(treeId)}/privacy-requests`,
+      privacySchema,
+      json({ memberId, reason }),
+    );
+  },
+  processPrivacy(
+    treeId: number,
+    id: number,
+    expectedVersion: number,
+    expectedMemberVersion: number,
+    externalCopiesHandled: boolean,
+    confirmation: string,
+  ) {
+    return apiDataRequest(
+      `${path(treeId)}/privacy-requests/${serverId.parse(id)}/process`,
+      privacySchema,
+      json({ expectedVersion, expectedMemberVersion, externalCopiesHandled, confirmation }),
+    );
+  },
+  evidence(treeId: number, page: number, signal?: AbortSignal) {
+    return apiDataRequest(
+      `${path(treeId)}/evidence?page=${page}&size=20`,
+      pageSchema(evidenceSchema),
+      { signal },
+    );
+  },
+  saveEvidence(
+    treeId: number,
+    data: {
+      memberId: number;
+      title: string;
+      description: string;
+      sourceType: string;
+      sourceUrl: string;
+      visibility: 'MEMBERS_ONLY' | 'RESTRICTED';
+      relationshipIds: number[];
+      expectedVersion?: number;
+    },
+    id?: number,
+  ) {
+    return apiDataRequest(
+      `${path(treeId)}/evidence${id ? `/${serverId.parse(id)}` : ''}`,
+      evidenceSchema,
+      json(data, id ? 'PUT' : 'POST'),
+    );
+  },
+  evidenceUpload(treeId: number, id: number, expectedVersion: number, file: File) {
+    return apiDataRequest(
+      `${path(treeId)}/evidence/${serverId.parse(id)}/upload-url`,
+      evidenceFileSchema,
+      json({ expectedVersion, contentType: file.type, fileSize: file.size }),
+    );
+  },
+  evidenceVerify(treeId: number, id: number, expectedVersion: number) {
+    return apiDataRequest(
+      `${path(treeId)}/evidence/${serverId.parse(id)}/verify-file`,
+      evidenceSchema,
+      json({ expectedVersion }),
+    );
+  },
+  evidenceDownload(treeId: number, id: number) {
+    return apiDataRequest(
+      `${path(treeId)}/evidence/${serverId.parse(id)}/download-url`,
+      evidenceFileSchema,
+    );
+  },
+  siblings(treeId: number, page: number, signal?: AbortSignal) {
+    return apiDataRequest(
+      `${path(treeId)}/sibling-orders?page=${page}&size=20`,
+      pageSchema(siblingSchema),
+      { signal },
+    );
+  },
+  addSibling(
+    treeId: number,
+    data: {
+      parentId: number;
+      olderMemberId: number;
+      youngerMemberId: number;
+      sourceNote: string;
+      visibility: 'MEMBERS_ONLY' | 'RESTRICTED';
+    },
+  ) {
+    return apiDataRequest(`${path(treeId)}/sibling-orders`, siblingSchema, json(data));
+  },
+  deleteSibling(treeId: number, id: number, expectedVersion: number) {
+    return apiVoidRequest(
+      `${path(treeId)}/sibling-orders/${serverId.parse(id)}?expectedVersion=${expectedVersion}`,
+      { method: 'DELETE' },
+    );
+  },
+  duplicates(treeId: number, memberId: number, signal?: AbortSignal) {
+    return apiDataRequest(
+      `${path(treeId)}/members/${serverId.parse(memberId)}/duplicate-candidates?limit=20`,
+      duplicatesSchema,
+      { signal },
+    );
+  },
+  duplicatePreview(treeId: number, memberAId: number, memberBId: number, signal?: AbortSignal) {
+    return apiDataRequest(
+      `${path(treeId)}/duplicate-reviews/preview?memberAId=${serverId.parse(memberAId)}&memberBId=${serverId.parse(memberBId)}`,
+      duplicatePreviewSchema,
+      { signal },
+    );
+  },
+  duplicateReviews(treeId: number, page: number, signal?: AbortSignal) {
+    return apiDataRequest(
+      `${path(treeId)}/duplicate-reviews?page=${page}&size=20`,
+      pageSchema(duplicateReviewSchema),
+      { signal },
+    );
+  },
+  decideDuplicate(
+    treeId: number,
+    preview: z.infer<typeof duplicatePreviewSchema>,
+    action: 'CONFIRM' | 'DISMISS' | 'REOPEN',
+  ) {
+    if (preview.treeId !== treeId || !preview.allowedActions.includes(action))
+      throw new Error('Quyết định không nằm trong phạm vi server cho phép.');
+    return apiDataRequest(
+      `${path(treeId)}/duplicate-reviews`,
+      duplicateReviewSchema,
+      json({
+        memberAId: preview.memberAId,
+        memberBId: preview.memberBId,
+        action,
+        expectedTreeVersion: preview.treeVersion,
+        expectedAVersion: preview.aVersion,
+        expectedBVersion: preview.bVersion,
+        expectedReviewVersion: preview.review?.version ?? -1,
+        detectionMethod: preview.detectionMethod,
+        snapshotKey: preview.snapshotKey,
+      }),
+    );
+  },
+  mergePreview(
+    treeId: number,
+    sourceMemberId: number,
+    targetMemberId: number,
+    preferSourceFields: string[],
+    signal?: AbortSignal,
+  ) {
+    const q = new URLSearchParams({
+      sourceMemberId: String(serverId.parse(sourceMemberId)),
+      targetMemberId: String(serverId.parse(targetMemberId)),
+    });
+    if (preferSourceFields.length) q.set('preferSourceFields', preferSourceFields.join(','));
+    return apiDataRequest(`${path(treeId)}/merge-preview?${q}`, mergePreviewSchema, { signal });
+  },
+  merge(
+    treeId: number,
+    preview: z.infer<typeof mergePreviewSchema>,
+    preferSourceFields: string[],
+    revokeSourceConsent: boolean,
+  ) {
+    if (preview.treeId !== treeId) throw new Error('Bản xem trước không thuộc cây đang mở.');
+    return apiDataRequest(
+      `${path(treeId)}/merge`,
+      z.object({
+        mergeRecordId: serverId,
+        sourceMemberId: serverId,
+        targetMemberId: serverId,
+        sourceVersion: serverVersion,
+        targetVersion: serverVersion,
+        graphVersion: serverVersion,
+        recoveryMode: z.string(),
+      }),
+      json({
+        sourceMemberId: preview.source.id,
+        targetMemberId: preview.target.id,
+        expectedTreeVersion: preview.treeVersion,
+        expectedSourceVersion: preview.source.version,
+        expectedTargetVersion: preview.target.version,
+        preferSourceFields,
+        revokeSourceConsent,
+      }),
+    );
+  },
+  tree(treeId: number, signal?: AbortSignal) {
+    return apiDataRequest(path(treeId), treeSchema, { signal });
+  },
+  settings(treeId: number, data: Record<string, unknown>) {
+    return apiDataRequest(`${path(treeId)}/settings`, treeSchema, json(data, 'PATCH'));
+  },
+  // DELETE /family-members exists, but archiving is the recoverable UI action; deletion is deliberately not auto-exposed.
+};
+export type GenealogyPage<T> = {
+  content: T[];
+  pageNumber: number;
+  last: boolean;
+  totalElements: number;
+  totalPages: number;
+  pageSize: number;
+};
+export const emptyPage = <T>(): GenealogyPage<T> => ({
+  content: [],
+  pageNumber: 0,
+  last: true,
+  totalElements: 0,
+  totalPages: 0,
+  pageSize: 20,
+});
+export const unknownRecordSchema = z.record(z.string(), z.unknown());

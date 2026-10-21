@@ -1,0 +1,558 @@
+.backend-genealogy {
+  --bg-radius: 18px;
+  min-width: 0;
+  color: var(--ink);
+}
+.backend-genealogy * {
+  box-sizing: border-box;
+}
+.bg-heading {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 8px 0 24px;
+}
+.bg-heading-icon {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  flex: 0 0 auto;
+  border-radius: 20px;
+  color: var(--green);
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-border);
+}
+.bg-heading h2 {
+  font-size: clamp(24px, 2.4vw, 32px);
+  margin: 0 0 9px;
+  color: var(--green);
+  line-height: 1.3;
+}
+.bg-heading p:not(.bg-eyebrow),
+.bg-section-title p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.7;
+  font-size: 13px;
+}
+.bg-eyebrow {
+  margin: 0 0 8px;
+  color: var(--gold-text);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+}
+.bg-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--bg-radius);
+  margin-bottom: 24px;
+}
+.bg-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 10px;
+  padding: 10px 13px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease;
+}
+.bg-tabs button:hover {
+  color: var(--green);
+  background: var(--green-soft);
+}
+.bg-tabs button.is-active {
+  background: var(--green);
+  color: var(--surface);
+  box-shadow: inset 0 -3px 0 var(--gold-accent);
+}
+.bg-content {
+  animation: bg-arrive 220ms ease-out both;
+  min-width: 0;
+}
+.bg-stack {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.bg-stack > h3,
+.bg-section-title h3,
+.bg-card h3 {
+  margin: 0;
+  color: var(--green);
+  font-size: 19px;
+  line-height: 1.45;
+}
+.bg-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 14px;
+}
+.bg-section-title .button {
+  flex-shrink: 0;
+}
+.bg-card {
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--bg-radius);
+  background: var(--surface);
+  min-width: 0;
+}
+.bg-card .bg-card {
+  background: var(--paper);
+  box-shadow: none;
+}
+.bg-editor {
+  border-top: 3px solid var(--gold-accent);
+  box-shadow: 0 10px 32px rgb(0 53 38 / 5%);
+}
+.backend-genealogy label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink);
+  line-height: 1.5;
+  min-width: 0;
+  font-weight: 600;
+}
+.backend-genealogy input:not([type='checkbox']),
+.backend-genealogy select,
+.backend-genealogy textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 11px 12px;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 400;
+  color: var(--ink);
+  background: var(--surface);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+.backend-genealogy textarea {
+  resize: vertical;
+}
+.backend-genealogy input:focus-visible,
+.backend-genealogy select:focus-visible,
+.backend-genealogy textarea:focus-visible,
+.backend-genealogy button:focus-visible,
+.backend-genealogy summary:focus-visible {
+  outline: 3px solid var(--gold-border);
+  outline-offset: 3px;
+  border-color: var(--green);
+}
+.backend-genealogy fieldset {
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.backend-genealogy fieldset fieldset,
+.backend-genealogy .bg-date {
+  border: 1px solid var(--border);
+  padding: 18px;
+  border-radius: 12px;
+  background: var(--paper);
+}
+.backend-genealogy legend {
+  color: var(--green);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 0 7px;
+}
+.backend-genealogy fieldset:disabled {
+  opacity: 0.65;
+}
+.bg-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+.bg-alias {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.bg-check {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 9px !important;
+  font-weight: 400 !important;
+}
+.bg-check input {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+  accent-color: var(--green);
+}
+.bg-search {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 18px;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-border);
+  border-radius: 13px;
+}
+.bg-search > label:first-child {
+  flex: 1;
+  min-width: 180px;
+}
+.bg-search .bg-check {
+  align-self: center;
+}
+.bg-record-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 1fr));
+  gap: 14px;
+}
+.bg-record {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 20px;
+  border-radius: 15px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+.bg-record:hover,
+.bg-record.is-selected {
+  border-color: var(--gold-accent);
+  box-shadow: 0 5px 18px rgb(0 53 38 / 7%);
+}
+.bg-record.is-selected {
+  background: var(--green-soft);
+}
+.bg-record strong {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--green);
+}
+.bg-record span:not(.bg-avatar) {
+  color: var(--muted);
+  font-size: 12px;
+}
+.bg-record small,
+.bg-card small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+.bg-avatar {
+  width: 39px;
+  height: 39px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--green);
+  background: var(--gold-soft);
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+.bg-notice {
+  margin: 0;
+  padding: 15px 18px;
+  border: 1px solid var(--gold-border);
+  border-left: 3px solid var(--gold-accent);
+  border-radius: 10px;
+  background: var(--gold-soft);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.bg-error {
+  padding: 15px 18px;
+  border: 1px solid #d6a297;
+  border-radius: 10px;
+  background: #fff4ef;
+  color: #7a3024;
+  line-height: 1.7;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.bg-error p {
+  margin: 7px 0 0;
+}
+.bg-error small {
+  color: inherit;
+}
+.bg-success {
+  margin: 0;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: var(--green);
+  line-height: 1.8;
+  font-size: 13px;
+}
+.bg-loading {
+  padding: 22px;
+  color: var(--muted);
+  background: var(--green-soft);
+  border-radius: 12px;
+}
+.bg-meta {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+  margin: 0;
+}
+.bg-pagination {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+  font-size: 12px;
+}
+.bg-detail {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin: 24px 0;
+}
+.bg-detail dt {
+  color: var(--muted);
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+.bg-detail dd {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.bg-prose {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.bg-chip-list {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bg-chip-list > span {
+  padding: 9px 12px;
+  background: var(--gold-soft);
+  border-radius: 9px;
+  font-size: 12px;
+}
+.bg-chip-list small {
+  display: block;
+}
+.bg-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.backend-genealogy table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12px;
+}
+.backend-genealogy caption {
+  text-align: left;
+  color: var(--muted);
+  padding: 14px 18px;
+  font-size: 11px;
+  background: var(--paper);
+}
+.backend-genealogy th {
+  background: var(--green-soft);
+  color: var(--green);
+  padding: 15px 18px;
+  font-size: 11px;
+}
+.backend-genealogy td {
+  padding: 16px 18px;
+  vertical-align: top;
+  border-top: 1px solid var(--border);
+  min-width: 100px;
+  overflow-wrap: anywhere;
+  max-width: 380px;
+  line-height: 1.7;
+}
+.backend-genealogy td small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 5px;
+}
+.bg-actions {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.backend-genealogy .button {
+  min-height: 42px;
+  font-size: 12px;
+  white-space: normal;
+}
+.backend-genealogy details {
+  margin-top: 16px;
+  border-top: 1px solid var(--border);
+  padding-top: 13px;
+  min-width: 0;
+}
+.backend-genealogy summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--green);
+  padding: 7px 0;
+}
+.backend-genealogy details[open] > summary {
+  margin-bottom: 14px;
+}
+.bg-history {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 14px;
+  padding: 0 0 24px;
+  border-bottom: 1px solid var(--border);
+}
+.bg-history-dot {
+  width: 11px;
+  height: 11px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--gold-accent);
+  box-shadow: 0 0 0 4px var(--gold-soft);
+}
+.bg-history strong {
+  color: var(--green);
+  font-size: 14px;
+}
+.bg-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.bg-comparison > section {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.bg-comparison h4 {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--green);
+}
+.bg-readable {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+}
+.bg-readable > div {
+  display: grid;
+  grid-template-columns: minmax(80px, 0.4fr) minmax(0, 1fr);
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  padding: 6px 0;
+}
+.bg-readable dt {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.bg-readable dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.bg-warn {
+  color: var(--gold-text) !important;
+  font-size: 12px;
+  line-height: 1.8;
+  display: block;
+}
+.bg-danger-zone {
+  border-color: #d6a297;
+}
+.bg-footer {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.8;
+  margin: 28px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+@keyframes bg-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (max-width: 850px) {
+  .bg-fields,
+  .bg-detail,
+  .bg-comparison {
+    grid-template-columns: 1fr;
+  }
+  .bg-section-title {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .bg-card {
+    padding: 18px;
+  }
+  .bg-alias {
+    grid-template-columns: 1fr;
+  }
+  .bg-heading-icon {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bg-content {
+    animation: none;
+  }
+  .backend-genealogy * {
+    transition: none !important;
+  }
+}

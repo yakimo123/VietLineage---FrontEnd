@@ -1,6 +1,24 @@
 # VietLineage frontend
 
-Giao diện VietLineage viết bằng React, TypeScript và Vite. Cả **36 màn hình nguồn Stitch** đã có route hoặc biến thể/trạng thái tương ứng trong frontend. Đây là bản chạy với dữ liệu mẫu và lưu trữ cục bộ; các dịch vụ tài khoản, phân quyền, thông báo, công bố và AI vẫn cần backend.
+Giao diện VietLineage viết bằng React, TypeScript và Vite. Cả **36 màn hình nguồn Stitch** đã có route hoặc biến thể/trạng thái tương ứng trong frontend. Chế độ mặc định vẫn chạy dữ liệu mẫu cục bộ. Đợt 19/10 đã bổ sung chế độ kết nối BE thật cho tài khoản/OTP và workspace đọc gia phả; chưa phải toàn bộ tính năng đã nối API.
+
+## Kết nối backend — bổ sung 19/10/2026
+
+Backend tham chiếu: `phonglvn21204/VietLineage`, SHA `9548d34ca370a46eaeef867c9c7e5840ffaa3ca7`, checkout riêng ngoài repo FE. Không thay source hoặc policy BE của nhóm.
+
+```bash
+npm run dev:api -- --port 5210
+```
+
+Mở `http://127.0.0.1:5210/`, đăng nhập bằng **tài khoản trên BE**, không dùng tài khoản mock ở bảng bên dưới. Sau đăng nhập mở `/workspace`: danh mục dòng họ → cây được BE cho phép đọc → graph, hồ sơ và tra quan hệ. Danh mục không đồng nghĩa với các dòng họ đã tham gia. Phần ghi/duyệt, Manager/Platform, sự kiện, website, donation, AI/gói dịch vụ và các tính năng khác **chưa được nối trong đợt này**.
+
+Proxy dev mặc định chuyển `/api/v1` đến `http://127.0.0.1:18081` (runtime kiểm thử riêng). Nếu BE của nhóm chạy Docker cổng 18080 hoặc Java cổng 8080, đặt `API_PROXY_TARGET=http://127.0.0.1:18080` hoặc cổng tương ứng trong `.env.backend.local`, rồi khởi động lại Vite. Không thêm `/api/v1` vào proxy target. Với API khác origin khi triển khai cần reverse proxy/CORS của BE, không dùng Vite dev server làm production server.
+
+Token JWT/refresh hiện **chỉ trong bộ nhớ tab**: tải lại/đóng tab cần đăng nhập lại; không lưu localStorage/sessionStorage hoặc URL. “Ghi nhớ đăng nhập” ở API mode chưa bật, chờ hợp đồng cookie/BFF an toàn. Google cần GIS + Client ID được kiểm chứng; Facebook chưa có endpoint BE. Không gọi endpoint OAuth giả định trước đây.
+
+`npm run build:api` xuất riêng `dist-api/`; `npm run preview:api` xem bản này. `npm run build` vẫn xuất bản mock vào `dist/`, không ghi đè lẫn nhau. Các lệnh trên **không tự khởi động, seed hoặc đổi database BE**.
+
+Xem [hướng dẫn và bằng chứng tích hợp](docs/backend-integration-2026-10-19.md) cùng [đối chiếu hợp đồng/việc cần chốt với BE](docs/backend-contract-audit-2026-10-19.md). Giữ hai chế độ riêng; không đổi lỗi server thành kết quả giả hoặc tự nâng quyền dựa vào tên role.
 
 ## Bản code mới cho team review
 
@@ -40,7 +58,7 @@ Trên máy Windows hiện tại, lệnh `npm` trong PowerShell đang trỏ tới
 | `npm run test:e2e`                        | Chạy Playwright với Chrome đã cài; mở `npm run dev` ở terminal khác trước.    |
 | `npm run test:e2e:desktop`                | Chạy riêng bộ desktop Chrome; dùng `PLAYWRIGHT_BASE_URL` để kiểm bản preview. |
 
-Push vào `main` và pull request chạy `typecheck`, `lint`, `format:check`, `test` và `build` qua [CI](.github/workflows/ci.yml). Sau khi các kiểm tra này đạt, job desktop cài Chrome trong runner, build bản production, tự mở preview ở `127.0.0.1:5173` và chạy toàn bộ project `chromium`. Bước riêng sau đó chạy 3 regression phiên API với phản hồi mạng giả trên Vite API-mode, không dùng BE hay credentials thật. HTML report/ảnh lỗi/trace của desktop và API-session nằm ở thư mục riêng, lưu 7 ngày để đối chiếu; không tự cập nhật visual baseline. Việc sửa workflow cục bộ chưa xác nhận GitHub Actions đã chạy thành công — cần xem lần chạy sau khi push. Khi triển khai, máy chủ web cần chuyển các đường dẫn ứng dụng về `index.html` để React Router xử lý khi tải lại trang.
+Push vào `main` và pull request chạy `typecheck`, `lint`, `format:check`, `test` và `build` qua [CI](.github/workflows/ci.yml). Sau khi các kiểm tra này đạt, job desktop cài Chrome trong runner, build bản production, tự mở preview ở `127.0.0.1:5173` và chạy toàn bộ project `chromium`. Bước riêng sau đó chạy regression JWT, OTP và API workspace với phản hồi mạng giả trên Vite API-mode, không dùng BE hay credentials thật. HTML report/ảnh lỗi/trace của desktop và API-session nằm ở thư mục riêng, lưu 7 ngày để đối chiếu; không tự cập nhật visual baseline. Việc sửa workflow cục bộ chưa xác nhận GitHub Actions đã chạy thành công — cần xem lần chạy sau khi push. Khi triển khai, máy chủ web cần chuyển các đường dẫn ứng dụng về `index.html` để React Router xử lý khi tải lại trang.
 
 ## Chạy thử như một website
 
@@ -153,6 +171,6 @@ Kiểm tra tự động gồm route, ảnh/phông chữ cục bộ, tràn ngang,
 
 ## Giới hạn và tích hợp
 
-Bản demo **không có xác thực thật, thực thi quyền máy chủ, đồng bộ dữ liệu, gửi thông báo/email, OAuth, công bố hoặc phục hồi AI thật**. Vai trò và phê duyệt trong giao diện chỉ là mô phỏng cục bộ. `VITE_DATA_MODE=api` hiện chỉ có adapter xác thực theo hợp đồng đề xuất; các miền nghiệp vụ chưa có adapter BE đầy đủ và không tự chuyển sang fixture khi thiếu kết nối. Không xem chế độ đó là bản sẵn sàng production.
+Bản **mock mặc định** không có xác thực hay thực thi quyền máy chủ, đồng bộ, email, OAuth, công bố hoặc phục hồi AI thật; vai trò/phê duyệt trong đó chỉ là mô phỏng cục bộ. Chế độ API ngày 19/10 đã dùng hợp đồng JWT/OTP thật và workspace đọc gia phả/tra quan hệ từ BE, được thử trên H2/SMTP test sink riêng. Các miền nghiệp vụ khác chưa có adapter đầy đủ và không tự chuyển sang fixture khi thiếu kết nối. Cả hai chế độ chưa phải bản sẵn sàng production; xem phạm vi và bằng chứng ở phần kết nối backend đầu tài liệu.
 
 Xem [hướng dẫn tích hợp API](docs/api-integration.md), [bàn giao frontend/backend](docs/backend-handoff.md) và [ghi chú đối chiếu Stitch](stitch-fidelity.md). Các tài liệu này phân biệt giao diện đã hiện thực với các dịch vụ BE chưa có hợp đồng.

@@ -3,15 +3,13 @@ import type { OAuthProvider } from '../schemas';
 
 export function getOAuthConfigurationIssue(provider: OAuthProvider) {
   const providerName = provider === 'google' ? 'Google' : 'Facebook';
-  const applicationId =
-    provider === 'google' ? appConfig.googleOAuthClientId : appConfig.facebookAppId;
   if (isMockMode || !appConfig.apiBaseUrl) {
     return `Đăng nhập ${providerName} cần API xác thực của nhóm backend. Hiện bạn có thể đăng ký hoặc đăng nhập bằng email thử trên thiết bị này.`;
   }
-  if (!applicationId) {
-    return `Chưa cấu hình ${provider === 'google' ? 'Google OAuth Client ID' : 'Facebook App ID'}. Nhóm phát triển cần bổ sung ID công khai và callback đã đăng ký với ${providerName}.`;
-  }
-  return null;
+  // Server accounts: Facebook has no sign-in on the server and the Google ID-token flow is not
+  // verified yet, so both stay closed whatever client ID is configured. The technical reason
+  // stays with the team; the person only needs to know it is not open yet.
+  return `Đăng nhập bằng ${providerName} đang được hoàn thiện. Hiện bạn hãy dùng email và mật khẩu.`;
 }
 
 /** Backend must generate/verify state, exchange authorization code and establish an HttpOnly session. */
@@ -32,7 +30,7 @@ export function validateOAuthHandoff(
   try {
     redirect = new URL(url.searchParams.get('redirect_uri') ?? '');
   } catch {
-    throw new Error('Máy chủ chưa cung cấp callback OAuth hợp lệ.');
+    throw new Error('Liên kết đăng nhập chưa hợp lệ. Hãy thử lại hoặc đăng nhập bằng email.');
   }
   const localRedirect =
     redirect.protocol === 'http:' &&
@@ -56,9 +54,7 @@ export function validateOAuthHandoff(
     !validPath ||
     !matchesContract
   ) {
-    throw new Error(
-      'Thông tin chuyển hướng OAuth không đúng cấu hình. Liên hệ nhóm backend để kiểm tra Client ID, callback và state.',
-    );
+    throw new Error('Liên kết đăng nhập chưa hợp lệ. Hãy thử lại hoặc đăng nhập bằng email.');
   }
   return url.href;
 }

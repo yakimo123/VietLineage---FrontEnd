@@ -1,65 +1,326 @@
 import { z } from 'zod';
+import {
+  endTokenSession,
+  readTokenSession,
+  rotateTokenSession,
+  tokenPairSchema,
+  tokenSessionEpoch,
+} from './token-session';
 
 export class ApiError extends Error {
   constructor(
     message: string,
     public readonly status: number,
+    public readonly errorCode?: string,
+    /** Validation field names only; server-written messages are never echoed (PII/English). */
+    public readonly fields: readonly string[] = [],
   ) {
     super(message);
     this.name = 'ApiError';
   }
 }
+/** Features the server keeps closed until the team approves a policy or provider. */
+export const unavailableFeatureCodes = new Set([
+  'WEBSITE_SHARING_UNAVAILABLE',
+  'REPORT_POLICY_UNAVAILABLE',
+  'REPORT_STORE_UNAVAILABLE',
+  'REPORT_INTAKE_UNAVAILABLE',
+  'DONATION_PROOF_UNAVAILABLE',
+  'DONATION_BANK_POLICY_UNAPPROVED',
+  'SERVICE_UNAVAILABLE',
+  'RECOVERY_UNAVAILABLE',
+  'GOONG_UNAVAILABLE',
+  'GOONG_NOT_CONFIGURED',
+]);
+export function isUnavailableFeature(error: unknown) {
+  return (
+    error instanceof ApiError &&
+    (unavailableFeatureCodes.has(error.errorCode ?? '') ||
+      (error.status === 503 && !error.errorCode))
+  );
+}
+const codeMessages: Record<string, string> = {
+  WEBSITE_SHARING_UNAVAILABLE:
+    'Chia sẻ website ra ngoài dòng họ đang được hoàn thiện. Nội dung vẫn ở chế độ nội bộ, chưa được công bố.',
+  REPORT_POLICY_UNAVAILABLE:
+    'Kênh tiếp nhận phản ánh đang được hoàn thiện. Phản ánh của bạn chưa được gửi.',
+  REPORT_STORE_UNAVAILABLE: 'Kho lưu phản ánh đang được hoàn thiện. Chưa có dữ liệu nào được ghi.',
+  REPORT_INTAKE_UNAVAILABLE:
+    'Kênh tiếp nhận phản ánh đang được hoàn thiện. Phản ánh của bạn chưa được gửi.',
+  DONATION_PROOF_UNAVAILABLE:
+    'Kho chứng từ đóng góp đang được hoàn thiện. Chưa có chứng từ nào được tải lên hoặc xác nhận.',
+  DONATION_BANK_POLICY_UNAPPROVED:
+    'Ngân hàng nhận đóng góp chưa được phê duyệt. Chưa có tài khoản nhận nào được tạo hoặc xác minh.',
+  SERVICE_UNAVAILABLE:
+    'Dịch vụ hỗ trợ cho tính năng này (ví dụ gửi SMS hoặc lưu tệp) chưa sẵn sàng. Vui lòng thử lại sau.',
+  GOONG_UNAVAILABLE:
+    'Dịch vụ tìm địa chỉ trên bản đồ chưa sẵn sàng. Bạn vẫn có thể nhập địa chỉ thủ công.',
+  GOONG_NOT_CONFIGURED:
+    'Tìm địa chỉ trên bản đồ đang được hoàn thiện. Bạn vẫn có thể nhập địa chỉ thủ công.',
+  GOONG_RATE_LIMIT: 'Bạn tìm địa chỉ hơi nhanh. Hãy chờ một lát rồi thử lại.',
+  RECOVERY_UNAVAILABLE: 'Khôi phục tài khoản qua email đang tạm gián đoạn. Vui lòng thử lại sau.',
+  CLAN_DELETE_BLOCKED:
+    'Chưa thể xóa dòng họ khi còn cây gia phả, sự kiện hoặc website liên quan. Dữ liệu được giữ nguyên.',
+  ALREADY_MEMBER: 'Tài khoản này đã là thành viên của dòng họ.',
+  MEMBERSHIP_PENDING: 'Tài khoản này đang chờ xác nhận tham gia dòng họ.',
+  MEMBERSHIP_BANNED: 'Tài khoản này đang bị chặn khỏi dòng họ.',
+  MEMBERSHIP_REMOVED: 'Tài khoản này đã rời dòng họ trước đó.',
+  MEMBERSHIP_INACTIVE: 'Tư cách thành viên của tài khoản này đang tạm ngưng.',
+  DUPLICATE_RESOURCE:
+    'Thông tin này đã tồn tại (ví dụ mã hoặc tên bị trùng). Hãy chọn giá trị khác.',
+  WEBSITE_ALREADY_EXISTS: 'Dòng họ đã có website. Hãy tải lại để chỉnh sửa website hiện có.',
+  WEBSITE_SLUG_CONFLICT: 'Đường dẫn website đã được dùng. Hãy chọn đường dẫn khác.',
+  POST_SLUG_CONFLICT: 'Đường dẫn bài viết đã được dùng. Hãy chọn đường dẫn khác.',
+  PROPOSAL_NOT_PENDING: 'Đề xuất này đã được xử lý trước đó. Hãy tải lại danh sách.',
+  TREE_IN_USE: 'Cây gia phả còn dữ liệu liên quan nên chưa thể xóa. Dữ liệu được giữ nguyên.',
+  MEMBER_IN_USE: 'Hồ sơ đang được dùng trong quan hệ hoặc tư liệu khác nên chưa thể xóa.',
+  LINK_EXISTS: 'Hồ sơ hoặc tài khoản này đã được liên kết trước đó.',
+  PRIVACY_REQUEST_EXISTS: 'Đã có một yêu cầu riêng tư đang mở cho hồ sơ này.',
+  UNSUPPORTED_NOTIFICATION_CHANNEL: 'Hiện chỉ hỗ trợ thông báo trong ứng dụng.',
+  RATE_LIMITED: 'Bạn thao tác quá nhanh. Vui lòng chờ một lát rồi thử lại.',
+  REPORT_QUOTA_EXCEEDED: 'Bạn đã gửi nhiều phản ánh trong thời gian ngắn. Vui lòng thử lại sau.',
+  EVENT_PRIVACY_HOLD: 'Sự kiện đang tạm giữ vì yêu cầu riêng tư của hồ sơ liên quan.',
+};
+const fieldLabels: Record<string, string> = {
+  name: 'Tên',
+  code: 'Mã',
+  title: 'Tiêu đề',
+  slug: 'Đường dẫn',
+  description: 'Mô tả',
+  content: 'Nội dung',
+  email: 'Email',
+  inviteeEmail: 'Email người được mời',
+  password: 'Mật khẩu',
+  newPassword: 'Mật khẩu mới',
+  currentPassword: 'Mật khẩu hiện tại',
+  fullName: 'Họ và tên',
+  phone: 'Số điện thoại',
+  otp: 'Mã OTP',
+  avatarUrl: 'Ảnh đại diện',
+  coverUrl: 'Ảnh bìa',
+  startTime: 'Thời gian bắt đầu',
+  endTime: 'Thời gian kết thúc',
+  amount: 'Số tiền',
+  reason: 'Lý do',
+  message: 'Lời nhắn',
+  gender: 'Giới tính',
+  birthDate: 'Ngày sinh',
+  deathDate: 'Ngày mất',
+  address: 'Địa chỉ',
+  type: 'Loại',
+  sourceNote: 'Ghi chú nguồn',
+};
+function fieldsFrom(data: unknown) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return [];
+  return Object.keys(data)
+    .filter((key) => /^[A-Za-z][A-Za-z0-9_.[\]]{0,63}$/.test(key))
+    .slice(0, 12);
+}
+function fieldSummary(fields: readonly string[]) {
+  const labels = [...new Set(fields.map((field) => fieldLabels[field.split(/[.[]/)[0]!]))].filter(
+    Boolean,
+  );
+  if (!labels.length) return '';
+  const others = fields.length - labels.length;
+  return ` Kiểm tra: ${labels.join(', ')}${others > 0 ? ` và ${others} trường khác` : ''}.`;
+}
+function errorMessage(status: number, errorCode?: string, fields: readonly string[] = []) {
+  if (errorCode && codeMessages[errorCode]) return codeMessages[errorCode];
+  if (errorCode?.endsWith('VERSION_CONFLICT'))
+    return 'Dữ liệu vừa được cập nhật ở nơi khác. Hãy tải lại, đối chiếu rồi lưu lại; nội dung bạn nhập được giữ nguyên.';
+  if (errorCode?.endsWith('STATE_CONFLICT'))
+    return 'Trạng thái đã thay đổi nên thao tác chưa thể áp dụng. Hãy tải lại để xem trạng thái mới nhất.';
+  if (status === 400) return `${statusMessage(400)}${fieldSummary(fields)}`;
+  return statusMessage(status);
+}
+export type ApiRequestOptions = RequestInit & {
+  auth?: 'none' | 'required';
+  refreshOnUnauthorized?: boolean;
+};
+const staleMessage = 'Phiên tài khoản đã thay đổi. Kết quả yêu cầu trước không được áp dụng.';
+const envelope = <T>(schema: z.ZodType<T>) => z.object({ status: z.number().int(), data: schema });
+let refreshTask: { epoch: number; promise: Promise<void> } | undefined;
 
-/** Shared transport. Feature adapters own endpoints and runtime response schemas. */
-export async function apiRequest<T>(
-  path: string,
-  schema: z.ZodType<T>,
-  options: RequestInit = {},
-): Promise<T> {
+function endpoint(path: string) {
   const base = import.meta.env.VITE_API_BASE_URL?.trim();
   if (!base) throw new ApiError('Chưa cấu hình địa chỉ API.', 0);
-  if (!path.startsWith('/') || path.startsWith('//') || path.includes('://'))
+  if (
+    !path.startsWith('/') ||
+    path.startsWith('//') ||
+    path.includes('://') ||
+    /[\\#\r\n]/.test(path)
+  )
     throw new ApiError('Đường dẫn API không hợp lệ.', 0);
-  const headers = new Headers(options.headers);
+  const url = new URL(
+    base,
+    typeof window === 'undefined' ? 'http://localhost' : window.location.origin,
+  );
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  )
+    throw new ApiError('Địa chỉ API không hợp lệ.', 0);
+  return `${base.replace(/\/$/, '')}${path}`;
+}
+function statusMessage(status: number) {
+  return status === 400
+    ? 'Thông tin chưa hợp lệ. Hãy kiểm tra các trường đã nhập.'
+    : status === 401
+      ? 'Thông tin đăng nhập không hợp lệ hoặc phiên đã hết hạn. Vui lòng đăng nhập lại.'
+      : status === 403
+        ? 'Bạn chưa có quyền thực hiện thao tác này.'
+        : status === 404
+          ? 'Không tìm thấy dữ liệu hoặc bạn chưa được cấp quyền xem.'
+          : status === 409
+            ? 'Dữ liệu đã thay đổi hoặc xung đột. Hãy tải lại trước khi lưu.'
+            : status === 429
+              ? 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.'
+              : status === 503
+                ? 'Dịch vụ này đang được hoàn thiện hoặc tạm thời gián đoạn. Chưa có thay đổi nào được ghi nhận.'
+                : 'Có lỗi xảy ra nên thao tác chưa hoàn tất. Vui lòng thử lại sau ít phút.';
+}
+async function transport(path: string, options: ApiRequestOptions, accessToken?: string) {
+  const { auth: _auth, refreshOnUnauthorized: _refresh, ...init } = options;
+  void _auth;
+  void _refresh;
+  const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
-  if (options.body && !(options.body instanceof FormData))
+  headers.delete('Authorization');
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  if (init.body && !(init.body instanceof FormData))
     headers.set('Content-Type', 'application/json');
-  let response: Response;
+  const url = endpoint(path);
   try {
-    response = await fetch(`${base.replace(/\/$/, '')}${path}`, {
-      ...options,
+    return await fetch(url, {
+      ...init,
       headers,
-      credentials: 'include',
-      signal: options.signal ?? AbortSignal.timeout(15_000),
+      credentials: 'omit',
+      redirect: 'error',
+      signal: init.signal
+        ? AbortSignal.any([init.signal, AbortSignal.timeout(15_000)])
+        : AbortSignal.timeout(15_000),
     });
   } catch (error) {
-    if (options.signal?.aborted) throw error;
+    if (init.signal?.aborted) throw error;
     throw new ApiError(
-      'Không thể kết nối máy chủ hoặc yêu cầu quá thời gian. Vui lòng thử lại.',
+      'Chưa kết nối được VietLineage hoặc mạng đang chậm. Hãy kiểm tra kết nối rồi thử lại.',
       0,
     );
   }
-  if (!response.ok)
-    throw new ApiError(
-      response.status === 401
-        ? 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
-        : response.status === 403
-          ? 'Bạn chưa có quyền thực hiện thao tác này.'
-          : response.status === 409
-            ? 'Dữ liệu đã thay đổi. Hãy tải lại trước khi lưu.'
-            : response.status === 429
-              ? 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.'
-              : `Yêu cầu không thành công (${response.status}).`,
-      response.status,
-    );
+}
+async function decode<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
   let data: unknown;
   try {
     data = response.status === 204 ? undefined : await response.json();
   } catch {
-    throw new ApiError('Máy chủ chưa trả về dữ liệu JSON hợp lệ.', response.status);
+    if (!response.ok) throw new ApiError(statusMessage(response.status), response.status);
+    throw new ApiError(
+      'Hệ thống đang bận, chưa nhận được dữ liệu. Vui lòng thử lại sau ít phút.',
+      response.status,
+    );
+  }
+  if (!response.ok) {
+    const detail = z
+      .object({ errorCode: z.string().max(100).optional(), data: z.unknown().optional() })
+      .safeParse(data);
+    const errorCode = detail.success ? detail.data.errorCode : undefined;
+    const fields = response.status === 400 && detail.success ? fieldsFrom(detail.data.data) : [];
+    throw new ApiError(
+      errorMessage(response.status, errorCode, fields),
+      response.status,
+      errorCode,
+      fields,
+    );
   }
   const result = schema.safeParse(data);
   if (!result.success)
-    throw new ApiError('Dữ liệu phản hồi không đúng định dạng.', response.status);
+    throw new ApiError(
+      'Dữ liệu nhận về chưa đầy đủ. Vui lòng tải lại trang hoặc thử lại sau.',
+      response.status,
+    );
   return result.data;
+}
+async function refresh(expectedEpoch: number, failedToken: string) {
+  const session = readTokenSession();
+  if (!session || session.epoch !== expectedEpoch) throw new ApiError(staleMessage, 401);
+  if (session.accessToken !== failedToken) return;
+  if (refreshTask?.epoch === expectedEpoch) return refreshTask.promise;
+  const task = {
+    epoch: expectedEpoch,
+    promise: (async () => {
+      try {
+        const result = await decode(
+          await transport('/auth/refresh', {
+            method: 'POST',
+            auth: 'none',
+            body: JSON.stringify({ refreshToken: session.refreshToken }),
+          }),
+          envelope(tokenPairSchema),
+        );
+        if (result.status < 200 || result.status >= 300)
+          throw new ApiError(statusMessage(result.status), result.status);
+        if (!rotateTokenSession(expectedEpoch, result.data)) throw new ApiError(staleMessage, 401);
+      } catch (error) {
+        if (error instanceof ApiError && [401, 403].includes(error.status))
+          endTokenSession(expectedEpoch);
+        throw error;
+      }
+    })(),
+  };
+  refreshTask = task;
+  try {
+    await task.promise;
+  } finally {
+    if (refreshTask === task) refreshTask = undefined;
+  }
+}
+
+/** Raw boundary for adapters that do not use the standard BE response wrapper. */
+export async function apiRequest<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  options: ApiRequestOptions = {},
+): Promise<T> {
+  const session = options.auth === 'none' ? null : readTokenSession();
+  if (options.auth === 'required' && !session)
+    throw new ApiError('Vui lòng đăng nhập để tiếp tục.', 401);
+  const startingEpoch = tokenSessionEpoch();
+  let response = await transport(path, options, session?.accessToken);
+  if (session && response.status === 401 && options.refreshOnUnauthorized !== false) {
+    await refresh(session.epoch, session.accessToken);
+    options.signal?.throwIfAborted();
+    const retrySession = readTokenSession();
+    if (!retrySession || retrySession.epoch !== startingEpoch)
+      throw new ApiError(staleMessage, 401);
+    response = await transport(path, options, retrySession.accessToken);
+    if (response.status === 401) endTokenSession(startingEpoch);
+  }
+  if (session && tokenSessionEpoch() !== startingEpoch) throw new ApiError(staleMessage, 401);
+  const result = await decode(response, schema);
+  if (session && tokenSessionEpoch() !== startingEpoch) throw new ApiError(staleMessage, 401);
+  return result;
+}
+
+/** Actual Spring ApiResponse<T>: paths relative to VITE_API_BASE_URL=/api/v1. */
+export async function apiDataRequest<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  options: ApiRequestOptions = {},
+): Promise<T> {
+  const result = await apiRequest(path, envelope(schema), { auth: 'required', ...options });
+  if (result.status < 200 || result.status >= 300)
+    throw new ApiError(statusMessage(result.status), result.status);
+  return result.data;
+}
+/** @JsonInclude(NON_NULL) omits data for void operations; both encodings are valid. */
+export async function apiVoidRequest(path: string, options: ApiRequestOptions = {}) {
+  const result = await apiRequest(path, z.union([z.undefined(), envelope(z.null().optional())]), {
+    auth: 'required',
+    ...options,
+  });
+  if (result && (result.status < 200 || result.status >= 300))
+    throw new ApiError(statusMessage(result.status), result.status);
 }

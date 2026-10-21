@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { Navigate, Outlet, Route, Routes, Link, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, Link, useLocation, useParams } from 'react-router-dom';
 import { useSession } from '@/features/auth/session';
 import { canManageClan, canManageContent, canManagePlatform } from '@/features/auth/access';
 import { isMockMode } from '@/shared/config/env';
@@ -7,6 +7,7 @@ import { PageLoading, EmptyState } from '@/shared/ui';
 import { AppLayout } from '../layouts/AppLayout';
 import { resolveStandalonePageTitle } from './navigation-context';
 import { NotFoundPage } from './NotFoundPage';
+import { apiAppRoutes } from './api-routes';
 
 const HomePage = lazy(() =>
   import('@/features/public/HomePage').then((m) => ({ default: m.HomePage })),
@@ -26,6 +27,24 @@ const ResetPasswordPage = lazy(() =>
 const VerifyEmailPage = lazy(() =>
   import('@/features/auth/RecoveryPages').then((m) => ({ default: m.VerifyEmailPage })),
 );
+const ApiForgotPasswordPage = lazy(() =>
+  import('@/features/auth/ApiRecoveryPages').then((m) => ({ default: m.ApiForgotPasswordPage })),
+);
+const ApiResetPasswordPage = lazy(() =>
+  import('@/features/auth/ApiRecoveryPages').then((m) => ({ default: m.ApiResetPasswordPage })),
+);
+const ApiVerifyEmailPage = lazy(() =>
+  import('@/features/auth/ApiRecoveryPages').then((m) => ({ default: m.ApiVerifyEmailPage })),
+);
+const ApiGuestWebsitePage = lazy(() =>
+  import('@/features/backend-website/pages/ApiGuestWebsitePage').then((m) => ({
+    default: m.ApiGuestWebsitePage,
+  })),
+);
+function PublicWebsiteRoute() {
+  const { familySlug = '' } = useParams();
+  return isMockMode ? <ClanPage /> : <ApiGuestWebsitePage key={familySlug} />;
+}
 const OAuthPage = lazy(() =>
   import('@/features/auth/OAuthPages').then((m) => ({ default: m.OAuthPage })),
 );
@@ -43,6 +62,11 @@ const ClanJoinPage = lazy(() =>
 );
 const PublicMemberPage = lazy(() =>
   import('@/features/public/PublicMemberPage').then((m) => ({ default: m.PublicMemberPage })),
+);
+const ApiGuestMemberPage = lazy(() =>
+  import('@/features/backend-members/ApiGuestMemberPage').then((m) => ({
+    default: m.ApiGuestMemberPage,
+  })),
 );
 const LegalPage = lazy(() =>
   import('@/features/public/LegalPage').then((m) => ({ default: m.LegalPage })),
@@ -166,7 +190,7 @@ function ClanMembershipGate() {
   const { session } = useSession();
   if (canManagePlatform(session?.user)) return <Navigate to="/platform" replace />;
   if (!session?.user.clanId) return <Navigate to="/join" replace />;
-  if (isMockMode && session.user.clanId !== 'nguyen-dinh')
+  if (session.user.clanId !== 'nguyen-dinh')
     return (
       <EmptyState
         title="Không gian dòng họ chưa sẵn sàng"
@@ -249,56 +273,81 @@ export function AppRoutes() {
           <Route path="/login/:provider" element={<OAuthPage intent="login" />} />
           <Route path="/register/:provider" element={<OAuthPage intent="register" />} />
           <Route path="/auth/callback" element={<OAuthCallbackPage />} />
-          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
-          <Route path="/verify-email" element={<VerifyEmailPage />} />
-          <Route path="/families/:familySlug" element={<ClanPage />} />
-          <Route path="/public/members/:publicId" element={<PublicMemberPage />} />
+          <Route
+            path="/forgot-password"
+            element={isMockMode ? <ForgotPasswordPage /> : <ApiForgotPasswordPage />}
+          />
+          <Route
+            path="/reset-password"
+            element={isMockMode ? <ResetPasswordPage /> : <ApiResetPasswordPage />}
+          />
+          <Route
+            path="/verify-email"
+            element={isMockMode ? <VerifyEmailPage /> : <ApiVerifyEmailPage />}
+          />
+          <Route path="/families/:familySlug" element={<PublicWebsiteRoute />} />
+          <Route
+            path="/public/members/:publicId"
+            element={isMockMode ? <PublicMemberPage /> : <ApiGuestMemberPage />}
+          />
           <Route path="/legal/privacy" element={<LegalPage kind="privacy" />} />
           <Route path="/legal/terms" element={<LegalPage kind="terms" />} />
           {import.meta.env.DEV && import.meta.env.VITE_ENABLE_SCREEN_CATALOG === 'true' && (
             <Route path="/screens" element={<ScreenCatalogPage />} />
           )}
           <Route element={<SessionGate />}>
-            <Route element={<PlatformGate />}>
-              <Route path="/platform" element={<PlatformPage />} />
-            </Route>
-            <Route path="/join" element={<AccountJoinPage />} />
-            <Route path="/families/:familySlug/join" element={<AccountClanJoinPage />} />
-            <Route element={<ClanMembershipGate />}>
-              <Route element={<AppLayout />}>
-                <Route path="/dashboard" element={<DashboardPage />} />
-                <Route path="/members" element={<MembersPage />} />
-                <Route path="/members/new" element={<MemberCreatePage />} />
-                <Route path="/members/:memberId" element={<MemberDetailPage />} />
-                <Route path="/members/:memberId/edit" element={<MemberEditPage />} />
-                <Route path="/members/:memberId/qr" element={<MemberQrPage />} />
-                <Route path="/tree" element={<GenealogyPage />} />
-                <Route path="/relationships" element={<RelationshipPage />} />
-                <Route path="/family-records" element={<FamilyRecordsPage />} />
-                <Route path="/subscription" element={<SubscriptionPage />} />
-                <Route path="/donations" element={<DonationsPage />} />
-                <Route path="/requests" element={<RequestsPage />} />
-                <Route path="/events" element={<EventsPage />} />
-                <Route path="/events/new" element={<EventCreatePage />} />
-                <Route path="/events/:eventId" element={<EventDetailPage />} />
-                <Route path="/events/:eventId/edit" element={<EventEditPage />} />
-                <Route path="/events/:eventId/participants" element={<EventParticipantsPage />} />
-                <Route path="/heritage" element={<HeritagePage />} />
-                <Route path="/heritage/restore" element={<RestorationPage />} />
-                <Route path="/settings/privacy" element={<PrivacyPage />} />
-                <Route path="/notifications" element={<NotificationsPage />} />
-                <Route element={<ClanManagementGate />}>
-                  <Route path="/administration" element={<AdministrationPage />} />
-                  <Route path="/administration/permissions" element={<PermissionsPage />} />
-                  <Route path="/administration/approvals" element={<ApprovalsPage />} />
-                  <Route path="/administration/activity" element={<ActivityPage />} />
+            {isMockMode ? (
+              <>
+                <Route path="/workspace/*" element={<Navigate to="/dashboard" replace />} />
+                <Route element={<PlatformGate />}>
+                  <Route path="/platform" element={<PlatformPage />} />
                 </Route>
-                <Route element={<ContentManagementGate />}>
-                  <Route path="/administration/public-page" element={<PublicPageEditorPage />} />
+                <Route path="/join" element={<AccountJoinPage />} />
+                <Route path="/families/:familySlug/join" element={<AccountClanJoinPage />} />
+                <Route element={<ClanMembershipGate />}>
+                  <Route element={<AppLayout />}>
+                    <Route path="/dashboard" element={<DashboardPage />} />
+                    <Route path="/members" element={<MembersPage />} />
+                    <Route path="/members/new" element={<MemberCreatePage />} />
+                    <Route path="/members/:memberId" element={<MemberDetailPage />} />
+                    <Route path="/members/:memberId/edit" element={<MemberEditPage />} />
+                    <Route path="/members/:memberId/qr" element={<MemberQrPage />} />
+                    <Route path="/tree" element={<GenealogyPage />} />
+                    <Route path="/relationships" element={<RelationshipPage />} />
+                    <Route path="/family-records" element={<FamilyRecordsPage />} />
+                    <Route path="/subscription" element={<SubscriptionPage />} />
+                    <Route path="/donations" element={<DonationsPage />} />
+                    <Route path="/requests" element={<RequestsPage />} />
+                    <Route path="/events" element={<EventsPage />} />
+                    <Route path="/events/new" element={<EventCreatePage />} />
+                    <Route path="/events/:eventId" element={<EventDetailPage />} />
+                    <Route path="/events/:eventId/edit" element={<EventEditPage />} />
+                    <Route
+                      path="/events/:eventId/participants"
+                      element={<EventParticipantsPage />}
+                    />
+                    <Route path="/heritage" element={<HeritagePage />} />
+                    <Route path="/heritage/restore" element={<RestorationPage />} />
+                    <Route path="/settings/privacy" element={<PrivacyPage />} />
+                    <Route path="/notifications" element={<NotificationsPage />} />
+                    <Route element={<ClanManagementGate />}>
+                      <Route path="/administration" element={<AdministrationPage />} />
+                      <Route path="/administration/permissions" element={<PermissionsPage />} />
+                      <Route path="/administration/approvals" element={<ApprovalsPage />} />
+                      <Route path="/administration/activity" element={<ActivityPage />} />
+                    </Route>
+                    <Route element={<ContentManagementGate />}>
+                      <Route
+                        path="/administration/public-page"
+                        element={<PublicPageEditorPage />}
+                      />
+                    </Route>
+                  </Route>
                 </Route>
-              </Route>
-            </Route>
+              </>
+            ) : (
+              apiAppRoutes()
+            )}
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

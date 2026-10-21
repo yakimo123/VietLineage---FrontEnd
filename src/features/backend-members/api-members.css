@@ -1,0 +1,566 @@
+/* Server-connected member screens: extras on top of the Stitch members.css look. */
+
+/* ---------- person picker ---------- */
+.api-picker {
+  position: relative;
+  min-width: 0;
+}
+.api-picker > label {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.api-picker-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control-height);
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background: #fff;
+  color: var(--muted);
+}
+.api-picker-box:focus-within {
+  border-color: var(--gold-accent);
+  box-shadow: var(--focus-halo);
+}
+.api-picker-box.has-value {
+  border-color: var(--gold-border);
+  background: #fffdf8;
+}
+.api-picker-box > .avatar {
+  flex: none;
+}
+.api-picker-input {
+  flex: 1;
+  min-width: 0;
+  min-height: calc(var(--control-height) - 2px);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+.api-picker-box.has-value .api-picker-input:not(:focus) {
+  color: var(--green);
+  font-weight: 600;
+}
+.api-picker-clear {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.api-picker-clear:hover {
+  background: var(--gold-soft);
+  color: var(--green);
+}
+.api-picker-clear:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.api-picker-selected,
+.api-picker-helper {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.api-picker-list {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% - 2px);
+  right: 0;
+  left: 0;
+  max-height: 320px;
+  margin: 4px 0 0;
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--gold-border);
+  border-radius: 10px;
+  background: #fffdf8;
+  box-shadow: var(--shadow-dialog);
+  list-style: none;
+}
+.api-picker-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.api-picker-list li > span:not(.avatar) {
+  display: grid;
+  min-width: 0;
+}
+.api-picker-list strong {
+  overflow: hidden;
+  color: var(--green);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.api-picker-list small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.api-picker-list li.is-active,
+.api-picker-list li[aria-selected='true'] {
+  background: var(--gold-soft);
+}
+.api-picker-list li[aria-selected='true'] strong::after {
+  content: ' ✓';
+  color: var(--gold-text);
+}
+.api-picker-list .api-picker-empty {
+  color: var(--muted);
+  cursor: default;
+  font-size: 13px;
+}
+
+/* ---------- genealogy date ---------- */
+.api-date-field {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fffdf8;
+}
+.api-date-field.has-error {
+  border-color: var(--danger);
+}
+.api-date-field > legend {
+  padding: 0 6px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.api-date-field > small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.api-date-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+.api-segmented {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+}
+.api-segmented > button {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.api-segmented > button[aria-checked='true'],
+.api-segmented > button[aria-pressed='true'] {
+  background: var(--green);
+  color: #fff;
+}
+.api-segmented > button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.api-date-parts {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+.api-date-parts > span {
+  padding-bottom: 11px;
+  color: var(--muted);
+}
+.api-date-parts label {
+  display: grid;
+  gap: 4px;
+}
+.api-date-parts label > span,
+.api-date-qualifier > span,
+.api-date-note > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.api-date-parts .input {
+  width: 58px;
+  min-height: 40px;
+  padding-inline: 8px;
+  text-align: center;
+}
+.api-date-parts .is-year .input {
+  width: 78px;
+}
+.api-date-qualifier {
+  display: grid;
+  gap: 4px;
+}
+.api-date-qualifier .select {
+  min-height: 40px;
+  min-width: 170px;
+}
+.api-date-extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 18px;
+}
+.api-date-note {
+  display: grid;
+  flex: 1 1 240px;
+  gap: 4px;
+}
+.api-date-note .input {
+  min-height: 38px;
+}
+.api-date-kept {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--green);
+  font-weight: 600;
+}
+.api-inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.api-inline-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green);
+}
+
+/* ---------- list paging and states ---------- */
+.api-pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.api-pager > span {
+  min-width: 92px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.api-pager .icon-button {
+  width: 36px;
+  height: 36px;
+}
+.members-table tr.is-archived td {
+  background: #f4f1ea;
+}
+.members-table tr.is-archived .members-table-person strong {
+  color: var(--muted);
+}
+.members-table-card[aria-busy='true'] tbody,
+.members-collection[aria-busy='true'] {
+  opacity: 0.6;
+  transition: opacity var(--motion-feedback) ease-out;
+}
+.api-match-note {
+  color: var(--gold-text) !important;
+}
+.members-filters .api-inline-check {
+  align-self: end;
+}
+.api-member-portrait {
+  object-fit: cover;
+}
+img.avatar {
+  object-fit: cover;
+  padding: 0;
+}
+
+/* ---------- member form ---------- */
+.api-form-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.api-form-columns > .api-date-field:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.api-alias-list {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.api-alias-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fffdf8;
+}
+.api-relation-current {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.api-relation-current li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fffdf8;
+}
+.api-relation-current li > span:not(.avatar) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.api-relation-current small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.api-relation-current strong {
+  color: var(--green);
+}
+.api-relation-current em {
+  color: var(--gold-text);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+}
+.api-form-steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--gold-border);
+  border-radius: 10px;
+  background: var(--gold-soft);
+  list-style: none;
+}
+.api-form-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.api-form-steps .is-done {
+  color: var(--success);
+}
+.api-form-steps .is-failed {
+  color: var(--danger);
+}
+.api-form-review {
+  display: grid;
+  gap: 14px;
+}
+.member-form-actions .muted {
+  margin-right: auto;
+}
+.api-owner-tools {
+  display: grid;
+  gap: 10px;
+}
+.api-owner-tools p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.api-evidence-list {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.api-evidence-list li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--gold-accent);
+  border-radius: 0 8px 8px 0;
+  background: #fffdf8;
+}
+.api-evidence-list strong {
+  color: var(--green);
+  font-size: 14px;
+}
+.api-evidence-list small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.api-alias-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.api-alias-chips span {
+  padding: 3px 10px;
+  border: 1px solid var(--gold-border);
+  border-radius: 999px;
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  font-size: 12.5px;
+}
+.api-alias-chips span small {
+  margin-left: 4px;
+  color: var(--muted);
+}
+.member-relative.is-ended strong::after {
+  content: ' · đã kết thúc';
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+@media (max-width: 900px) {
+  .api-form-columns,
+  .api-alias-row {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .api-picker-list {
+    animation: api-picker-in var(--motion-feedback) var(--ease-out) both;
+  }
+}
+@keyframes api-picker-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.member-subheading {
+  margin: 20px 0 10px;
+  color: var(--green);
+  font-size: 15px;
+}
+.member-facts-hint {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.dialog-actions {
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+.info-dialog .workspace-problem {
+  margin-top: 16px;
+}
+.api-form-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.member-detail-aside .member-facts dl > div > dt {
+  flex: none;
+  white-space: nowrap;
+}
+.member-detail-aside .member-facts dl > div > dd {
+  min-width: 0;
+}
+/* Tall selector on “Tìm kiếm quan hệ”: the name itself is the search box. */
+.api-picker.is-card .relationship-select-box {
+  cursor: text;
+}
+.api-picker.is-card .relationship-select-copy {
+  flex: 1;
+}
+.api-picker.is-card .api-picker-input {
+  min-height: 0;
+  padding: 0;
+  color: var(--green);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: text;
+}
+.api-picker.is-card:not(.is-open) .api-picker-input::placeholder {
+  color: var(--green);
+  opacity: 1;
+}
+.api-picker.is-card.is-open .api-picker-input::placeholder {
+  color: var(--muted);
+  font-weight: 400;
+}
+.api-picker.is-card .api-picker-list {
+  top: 100%;
+}
+.relationship-form-actions .api-segmented > button {
+  min-height: 32px;
+  font-size: 12px;
+}
+.api-kinship-notes {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--gold-border);
+  border-radius: 10px;
+  background: var(--gold-soft);
+  list-style: none;
+}
+.api-kinship-notes li {
+  display: flex;
+  gap: 8px;
+  color: var(--gold-text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.api-kinship-notes svg {
+  flex: none;
+  margin-top: 3px;
+}
+.api-kinship-more {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.api-kinship-more summary {
+  color: var(--green);
+  font-weight: 600;
+  cursor: pointer;
+}
+.api-kinship-more ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  line-height: 1.7;
+}
+.api-picker-placeholder {
+  display: grid;
+  place-items: center;
+  background: #e6dfd0 !important;
+  color: var(--muted) !important;
+}

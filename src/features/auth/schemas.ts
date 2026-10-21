@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const passwordSchema = z
   .string()
   .min(8, 'Mật khẩu cần ít nhất 8 ký tự.')
-  .max(128, 'Mật khẩu quá dài.')
+  .max(100, 'Mật khẩu tối đa 100 ký tự.')
   .regex(/[A-Z]/, 'Cần ít nhất một chữ in hoa.')
   .regex(/[a-z]/, 'Cần ít nhất một chữ thường.')
   .regex(/[0-9]/, 'Cần ít nhất một chữ số.');
@@ -37,6 +37,7 @@ export const authUserSchema = z.object({
   role: z.enum(['member', 'contributor', 'manager', 'clan-admin', 'platform-admin']),
   memberId: z.string().optional(),
   clanId: z.string().optional(),
+  source: z.literal('backend').optional(),
 });
 export type AuthUser = z.infer<typeof authUserSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -65,8 +66,14 @@ export function authenticationPath(path: AuthenticationPath, returnTo: string | 
   return destination ? `${path}?returnTo=${encodeURIComponent(destination)}` : path;
 }
 
+const authenticationPages = /^\/(login|register|forgot-password|reset-password|verify-email|auth\/)/;
 export function authenticationDestination(user: AuthUser, returnTo: string | null) {
   const destination = safeReturnTo(returnTo);
+  // A server account returns to the requested app page; the URL never grants a clan scope.
+  if (user.source === 'backend')
+    return authenticationPages.test(destination) || destination === '/'
+      ? '/dashboard'
+      : destination;
   if (user.role === 'platform-admin')
     return destination.startsWith('/platform') && /^\/platform(?:[/?]|$)/.test(destination)
       ? destination

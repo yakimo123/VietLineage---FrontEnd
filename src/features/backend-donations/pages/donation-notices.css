@@ -1,0 +1,82 @@
+/* Donation inbox card on the notifications page (Stitch side-card look). */
+.api-donation-notices ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.api-donation-notices li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  animation: api-donation-notice-in 220ms var(--ease-out, ease-out);
+}
+.api-donation-notices li.is-unread {
+  border-color: var(--gold-border);
+  background: #fffaf0;
+}
+.api-donation-notices li > span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.api-donation-notices strong {
+  color: var(--green);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.api-donation-notices small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.api-donation-notice-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--gold-soft);
+  color: var(--gold-text);
+}
+.api-donation-notice-read {
+  flex: none;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--green);
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.api-donation-notice-read:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.api-donation-notices-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+@keyframes api-donation-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .api-donation-notices li {
+    animation: none;
+  }
+}

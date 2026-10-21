@@ -3,6 +3,10 @@ import { signInAccount } from './auth-helpers';
 
 test.use({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
 test.skip(({ isMobile }) => isMobile, 'Desktop RSVP access and schedule revocation regression.');
+// The demo ceremony is dated 18/10/2026; pin "today" before it so RSVP starts open on any run day.
+test.beforeEach(async ({ context }) => {
+  await context.clock.setFixedTime(new Date('2026-10-12T09:00:00+07:00'));
+});
 
 test('a stale private-event tab cannot restore a revoked invitation by submitting RSVP', async ({
   page,

@@ -1,0 +1,581 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Eye, EyeOff, FilePlus2, Newspaper, PenLine, Send, Trash2 } from 'lucide-react';
+import { Badge } from '@/shared/ui';
+import { ApiError } from '@/shared/api/client';
+import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
+import { AdminDialog } from '@/features/administration/components';
+import { useActiveClan } from '@/features/backend-workspace/clan-context';
+import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
+import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
+import { formatServerDateTime } from '@/features/backend-clan/model';
+import { backendWebsiteRepository as repository } from '../repository';
+import { postStatusLabels, type BackendPost, type BackendWebsite } from '../model';
+import { useManagedPosts } from '../queries';
+import { postSlug } from './website-text';
+
+type Status = '' | 'DRAFT' | 'PUBLISHED' | 'HIDDEN';
+type Summary = {
+  id: number;
+  slug: string;
+  title: string;
+  status: keyof typeof postStatusLabels;
+  version: number;
+  publishedAt?: string | null;
+};
+const filters: { value: Status; label: string }[] = [
+  { value: '', label: 'Tất cả' },
+  { value: 'DRAFT', label: 'Bản nháp' },
+  { value: 'PUBLISHED', label: 'Đã đăng' },
+  { value: 'HIDDEN', label: 'Đã ẩn' },
+];
+const statusTone = {
+  DRAFT: 'neutral',
+  PUBLISHED: 'green',
+  HIDDEN: 'gold',
+  DELETED: 'neutral',
+} as const;
+const statusText = {
+  DRAFT: 'Bản nháp',
+  PUBLISHED: 'Đã đăng',
+  HIDDEN: 'Đang ẩn',
+  DELETED: 'Đã xóa',
+} as const;
+
+/** Posts of the clan page: write, publish for members, hide, edit and remove. */
+export function WebsitePosts({
+  site,
+  onChanged,
+}: {
+  site: BackendWebsite;
+  onChanged: (text: string) => void;
+}) {
+  const { clanId } = useActiveClan();
+  const [status, setStatus] = useState<Status>('');
+  const lists = {
+    '': useManagedPosts(clanId, ''),
+    DRAFT: useManagedPosts(clanId, 'DRAFT'),
+    PUBLISHED: useManagedPosts(clanId, 'PUBLISHED'),
+    HIDDEN: useManagedPosts(clanId, 'HIDDEN'),
+  };
+  const list = lists[status];
+  const rows: Summary[] = list.data?.pages.flatMap((page) => page.content) ?? [];
+  const count = (value: Status) => lists[value].data?.pages[0]?.totalElements;
+  const [composer, setComposer] = useState<{ post?: Summary } | null>(null);
+  const [publishing, setPublishing] = useState<Summary | null>(null);
+  const [removing, setRemoving] = useState<Summary | null>(null);
+  const [reopening, setReopening] = useState<Summary | null>(null);
+  const hide = useMutation({
+    mutationFn: (post: Summary) => repository.hidePost(clanId, post.id, post.version),
+    onSuccess: (post) => onChanged(`Đã ẩn bài “${post.title}”. Thành viên không còn thấy bài này.`),
+  });
+  const remove = useMutation({
+    mutationFn: (post: Summary) => repository.deletePost(clanId, post.id, post.version),
+    onSuccess: () => {
+      onChanged(`Đã xóa bài “${removing?.title ?? ''}”.`);
+      setRemoving(null);
+    },
+  });
+  const reopen = useMutation({
+    mutationFn: (post: Summary) => repository.hidePost(clanId, post.id, post.version),
+    onSuccess: (post) => {
+      setReopening(null);
+      onChanged(`Bài “${post.title}” đã tạm ẩn để chỉnh sửa.`);
+      setComposer({ post });
+    },
+  });
+  return (
+    <>
+      <div className="api-post-toolbar">
+        <div className="api-segmented" role="radiogroup" aria-label="Lọc bài viết">
+          {filters.map((item) => (
+            <button
+              key={item.value || 'all'}
+              type="button"
+              role="radio"
+              aria-checked={status === item.value}
+              onClick={() => setStatus(item.value)}
+            >
+              {item.label}
+              {count(item.value) !== undefined && <span>{count(item.value)}</span>}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="button button-primary" onClick={() => setComposer({})}>
+          <FilePlus2 size={16} aria-hidden="true" />
+          Viết bài mới
+        </button>
+      </div>
+      {hide.isError && <WorkspaceProblem error={hide.error} scope="bài viết" compact />}
+      {list.isPending ? (
+        <WorkspaceSkeleton rows={3} label="Đang tải bài viết…" />
+      ) : list.isError ? (
+        <WorkspaceProblem
+          error={list.error}
+          scope="bài viết"
+          compact
+          retry={() => void list.refetch()}
+        />
+      ) : rows.length ? (
+        <ul className="api-post-list">
+          {rows.map((post) => (
+            <li key={post.id}>
+              <div>
+                <h3>
+                  {post.title}
+                  <Badge tone={statusTone[post.status]}>{statusText[post.status]}</Badge>
+                </h3>
+                <p>
+                  {post.status === 'PUBLISHED' && post.publishedAt
+                    ? `Đăng lúc ${formatServerDateTime(post.publishedAt)}`
+                    : post.status === 'HIDDEN'
+                      ? 'Thành viên không thấy bài này cho tới khi đăng lại.'
+                      : 'Chỉ quản trị viên thấy bản nháp.'}
+                </p>
+              </div>
+              <div className="api-post-actions">
+                {post.status === 'PUBLISHED' ? (
+                  <>
+                    <Link
+                      className="button button-ghost"
+                      to={`/website?post=${encodeURIComponent(post.slug)}`}
+                    >
+                      <Eye size={15} aria-hidden="true" />
+                      Xem
+                    </Link>
+                    <button
+                      type="button"
+                      className="button button-ghost"
+                      onClick={() => setReopening(post)}
+                    >
+                      <PenLine size={15} aria-hidden="true" />
+                      Sửa
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      disabled={hide.isPending}
+                      onClick={() => hide.mutate(post)}
+                    >
+                      <EyeOff size={15} aria-hidden="true" />
+                      Ẩn bài
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="button button-ghost"
+                      onClick={() => setComposer({ post })}
+                    >
+                      <PenLine size={15} aria-hidden="true" />
+                      Sửa
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-ghost"
+                      onClick={() => setRemoving(post)}
+                    >
+                      <Trash2 size={15} aria-hidden="true" />
+                      Xóa
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      onClick={() => setPublishing(post)}
+                    >
+                      <Send size={15} aria-hidden="true" />
+                      {post.status === 'HIDDEN' ? 'Đăng lại' : 'Đăng bài'}
+                    </button>
+                  </>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="api-post-empty">
+          <Newspaper size={26} aria-hidden="true" />
+          <strong>
+            {status
+              ? `Chưa có bài ở mục “${filters.find((item) => item.value === status)?.label}”`
+              : 'Chưa có bài viết nào'}
+          </strong>
+          <p>
+            Kể lại một buổi họp họ, thông báo lễ giỗ hay câu chuyện về ông bà để con cháu cùng đọc.
+          </p>
+          {!status && (
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => setComposer({})}
+            >
+              <FilePlus2 size={16} aria-hidden="true" />
+              Viết bài đầu tiên
+            </button>
+          )}
+        </div>
+      )}
+      {list.hasNextPage && (
+        <button
+          type="button"
+          className="button button-ghost"
+          disabled={list.isFetchingNextPage}
+          onClick={() => void list.fetchNextPage()}
+        >
+          {list.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm bài cũ hơn'}
+        </button>
+      )}
+      {composer && (
+        <PostComposer
+          site={site}
+          post={composer.post}
+          onClose={() => setComposer(null)}
+          onSaved={(text) => {
+            setComposer(null);
+            onChanged(text);
+          }}
+        />
+      )}
+      {publishing && (
+        <PublishPostDialog
+          site={site}
+          post={publishing}
+          onClose={() => setPublishing(null)}
+          onDone={(text) => {
+            setPublishing(null);
+            onChanged(text);
+          }}
+        />
+      )}
+      <ConfirmDialog
+        open={Boolean(removing)}
+        title="Xóa bài viết?"
+        confirmLabel="Xóa bài"
+        danger
+        pending={remove.isPending}
+        error={remove.isError ? remove.error : undefined}
+        onConfirm={() => removing && remove.mutate(removing)}
+        onClose={() => {
+          setRemoving(null);
+          remove.reset();
+        }}
+      >
+        <p>Bài “{removing?.title}” sẽ bị xóa khỏi danh sách và không thể khôi phục.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={Boolean(reopening)}
+        title="Sửa bài đang hiển thị?"
+        confirmLabel="Ẩn bài và sửa"
+        pending={reopen.isPending}
+        error={reopen.isError ? reopen.error : undefined}
+        onConfirm={() => reopening && reopen.mutate(reopening)}
+        onClose={() => {
+          setReopening(null);
+          reopen.reset();
+        }}
+      >
+        <p>
+          Bài đã đăng cần tạm ẩn trước khi sửa. Sau khi lưu, chọn “Đăng lại” để thành viên đọc phiên
+          bản mới.
+        </p>
+      </ConfirmDialog>
+    </>
+  );
+}
+
+function audienceLine(site: BackendWebsite) {
+  return site.isPublished
+    ? 'Bài viết sẽ hiện ngay trên trang dòng họ cho mọi thành viên đang hoạt động.'
+    : 'Trang dòng họ chưa xuất bản: bài sẽ hiện cho mọi thành viên đang hoạt động khi trang được xuất bản.';
+}
+
+function PublishPostDialog({
+  site,
+  post,
+  onClose,
+  onDone,
+}: {
+  site: BackendWebsite;
+  post: Summary;
+  onClose: () => void;
+  onDone: (text: string) => void;
+}) {
+  const { clanId } = useActiveClan();
+  const [acknowledged, setAcknowledged] = useState(false);
+  const publish = useMutation({
+    mutationFn: () => repository.publishPost(clanId, post.id, post.version, acknowledged),
+    onSuccess: (saved) => onDone(`Đã đăng bài “${saved.title}”.`),
+  });
+  return (
+    <AdminDialog title="Đăng bài cho thành viên" onClose={onClose} busy={publish.isPending}>
+      <div className="api-decision-summary">
+        <strong>{post.title}</strong>
+        <span>{audienceLine(site)}</span>
+      </div>
+      <label className="checkbox-row">
+        <input
+          type="checkbox"
+          checked={acknowledged}
+          disabled={publish.isPending}
+          onChange={(event) => setAcknowledged(event.target.checked)}
+        />
+        <span>Tôi đã đọc lại bài và đồng ý để mọi thành viên trong dòng họ cùng xem.</span>
+      </label>
+      {publish.isError && <WorkspaceProblem error={publish.error} scope="bài viết" compact />}
+      <div className="admin-footer-actions">
+        <button
+          type="button"
+          className="button button-secondary"
+          disabled={publish.isPending}
+          onClick={onClose}
+        >
+          Để sau
+        </button>
+        <button
+          type="button"
+          className="button button-primary"
+          disabled={!acknowledged || publish.isPending}
+          onClick={() => publish.mutate()}
+        >
+          <Send size={16} aria-hidden="true" />
+          {publish.isPending ? 'Đang đăng…' : 'Đăng bài'}
+        </button>
+      </div>
+    </AdminDialog>
+  );
+}
+
+function PostComposer({
+  site,
+  post,
+  onClose,
+  onSaved,
+}: {
+  site: BackendWebsite;
+  post?: Summary;
+  onClose: () => void;
+  onSaved: (text: string) => void;
+}) {
+  const { clanId, userId } = useActiveClan();
+  const detail = useQuery({
+    queryKey: ['api', userId, 'website-post', clanId, post?.id, post?.version],
+    queryFn: ({ signal }) => repository.post(clanId, post!.id, signal),
+    enabled: Boolean(post),
+    retry: false,
+  });
+  if (post && (detail.isPending || detail.isError))
+    return (
+      <AdminDialog wide title="Sửa bài viết" onClose={onClose}>
+        {detail.isPending ? (
+          <WorkspaceSkeleton rows={3} label="Đang mở bài viết…" />
+        ) : (
+          <WorkspaceProblem
+            error={detail.error}
+            scope="bài viết"
+            retry={() => void detail.refetch()}
+          />
+        )}
+      </AdminDialog>
+    );
+  return <ComposerForm site={site} initial={detail.data} onClose={onClose} onSaved={onSaved} />;
+}
+
+function ComposerForm({
+  site,
+  initial,
+  onClose,
+  onSaved,
+}: {
+  site: BackendWebsite;
+  initial?: BackendPost;
+  onClose: () => void;
+  onSaved: (text: string) => void;
+}) {
+  const { clanId } = useActiveClan();
+  const [title, setTitle] = useState(initial?.title ?? '');
+  const [excerpt, setExcerpt] = useState(initial?.excerpt ?? '');
+  const [content, setContent] = useState(initial?.content ?? '');
+  const [publishNow, setPublishNow] = useState(false);
+  const [tried, setTried] = useState(false);
+  const changed =
+    !initial ||
+    title.trim() !== initial.title ||
+    content.trim() !== initial.content.trim() ||
+    excerpt.trim() !== (initial.excerpt ?? '').trim();
+  const problems = {
+    title: !title.trim()
+      ? 'Hãy đặt tiêu đề cho bài viết.'
+      : title.trim().length > 255
+        ? 'Tiêu đề tối đa 255 ký tự.'
+        : '',
+    excerpt: excerpt.trim().length > 255 ? 'Tóm tắt tối đa 255 ký tự.' : '',
+    content: !content.trim()
+      ? 'Hãy viết nội dung bài.'
+      : content.trim().length > 50000
+        ? 'Nội dung tối đa 50.000 ký tự.'
+        : '',
+  };
+  const invalid = Boolean(problems.title || problems.excerpt || problems.content);
+  const [saving, setSaving] = useState(false);
+  const dirty = changed && Boolean(title.trim() || content.trim() || excerpt.trim());
+  const { markClean, confirmDiscard } = useUnsavedChanges({
+    dirty,
+    pending: saving,
+    description: 'Bài viết đang soạn chưa được lưu.',
+  });
+  const save = useMutation({
+    onMutate: () => setSaving(true),
+    onSettled: () => setSaving(false),
+    mutationFn: async () => {
+      const input = { title: title.trim(), content: content.trim(), excerpt: excerpt.trim() };
+      let saved: BackendPost;
+      if (!initial) {
+        try {
+          saved = await repository.createPost(clanId, { ...input, slug: postSlug(input.title) });
+        } catch (error) {
+          // Two posts may share a title; the second one gets a short distinct address.
+          if (!(error instanceof ApiError && error.errorCode === 'POST_SLUG_CONFLICT')) throw error;
+          saved = await repository.createPost(clanId, {
+            ...input,
+            slug: postSlug(input.title, Date.now().toString(36).slice(-5)),
+          });
+        }
+      } else
+        saved = changed
+          ? await repository.updatePost(clanId, initial.id, initial.version, input)
+          : initial;
+      if (publishNow) saved = await repository.publishPost(clanId, saved.id, saved.version, true);
+      return saved;
+    },
+    onSuccess: (saved) => {
+      markClean();
+      onSaved(
+        publishNow
+          ? `Đã lưu và đăng bài “${saved.title}”.`
+          : initial
+            ? `Đã lưu bài “${saved.title}” (bản nháp).`
+            : `Đã lưu bản nháp “${saved.title}”. Chọn “Đăng bài” khi sẵn sàng.`,
+      );
+    },
+  });
+  const close = () => confirmDiscard(onClose);
+  const submit = () => {
+    setTried(true);
+    if (!invalid && (changed || publishNow)) save.mutate();
+  };
+  return (
+    <AdminDialog
+      wide
+      title={initial ? 'Sửa bài viết' : 'Viết bài mới'}
+      onClose={close}
+      busy={save.isPending}
+    >
+      <form
+        className="api-composer"
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        <fieldset
+          disabled={save.isPending}
+          className="api-composer"
+          style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
+        >
+          <label className="field">
+            <span className="api-field-head">
+              Tiêu đề
+              <span className={`api-char-count ${title.trim().length > 255 ? 'is-over' : ''}`}>
+                {title.trim().length}/255
+              </span>
+            </span>
+            <input
+              className="input"
+              value={title}
+              maxLength={300}
+              placeholder="Ví dụ: Lễ giỗ cụ tổ năm Bính Ngọ"
+              aria-invalid={tried && Boolean(problems.title)}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+            {tried && problems.title && <span className="field-error">{problems.title}</span>}
+          </label>
+          <label className="field">
+            <span className="api-field-head">
+              Tóm tắt (không bắt buộc)
+              <span className={`api-char-count ${excerpt.trim().length > 255 ? 'is-over' : ''}`}>
+                {excerpt.trim().length}/255
+              </span>
+            </span>
+            <input
+              className="input"
+              value={excerpt}
+              maxLength={300}
+              placeholder="Một câu giới thiệu hiện ở danh sách bài viết"
+              aria-invalid={tried && Boolean(problems.excerpt)}
+              onChange={(event) => setExcerpt(event.target.value)}
+            />
+            {tried && problems.excerpt && <span className="field-error">{problems.excerpt}</span>}
+          </label>
+          <label className="field">
+            <span className="api-field-head">
+              Nội dung
+              <span className={`api-char-count ${content.trim().length > 50000 ? 'is-over' : ''}`}>
+                {content.trim().length.toLocaleString('vi-VN')}/50.000
+              </span>
+            </span>
+            <textarea
+              className="textarea api-composer-body"
+              value={content}
+              placeholder={'Viết nội dung bài tại đây.\n\nĐể trống một dòng giữa các đoạn văn.'}
+              aria-invalid={tried && Boolean(problems.content)}
+              onChange={(event) => setContent(event.target.value)}
+            />
+            {tried && problems.content && <span className="field-error">{problems.content}</span>}
+          </label>
+          <div className="api-composer-publish">
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={publishNow}
+                onChange={(event) => setPublishNow(event.target.checked)}
+              />
+              <span>
+                <strong>Đăng ngay cho thành viên đọc</strong>
+              </span>
+            </label>
+            <p>
+              {publishNow
+                ? `${audienceLine(site)} Đánh dấu ô này nghĩa là bạn đã đọc lại bài và đồng ý chia sẻ trong dòng họ.`
+                : 'Bài được lưu thành bản nháp, chỉ quản trị viên thấy. Bạn có thể đăng sau.'}
+            </p>
+          </div>
+        </fieldset>
+        {save.isError && <WorkspaceProblem error={save.error} scope="bài viết" compact />}
+        <div className="admin-footer-actions">
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={save.isPending}
+            onClick={close}
+          >
+            Hủy
+          </button>
+          <button
+            type="submit"
+            className="button button-primary"
+            disabled={save.isPending || (!changed && !publishNow)}
+          >
+            {publishNow ? (
+              <Send size={16} aria-hidden="true" />
+            ) : (
+              <PenLine size={16} aria-hidden="true" />
+            )}
+            {save.isPending ? 'Đang lưu…' : publishNow ? 'Lưu và đăng' : 'Lưu bản nháp'}
+          </button>
+        </div>
+      </form>
+    </AdminDialog>
+  );
+}

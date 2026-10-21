@@ -15,6 +15,7 @@ import {
 import { Link } from 'react-router-dom';
 import { Brand } from '@/shared/ui';
 import { useSession } from '@/features/auth/session';
+import { isMockMode } from '@/shared/config/env';
 import { useScrollReveal } from '@/shared/lib/use-scroll-reveal';
 import './home.css';
 
@@ -42,7 +43,12 @@ function FamilyIllustration({ compact = false }: { compact?: boolean }) {
 export function HomePage() {
   const revealRef = useScrollReveal<HTMLDivElement>();
   const { session } = useSession();
-  const startPath = session ? (session.user.clanId ? '/dashboard' : '/join') : '/register';
+  // Server accounts choose their clan inside the app, so they always start from the dashboard.
+  const startPath = session
+    ? session.user.source === 'backend' || session.user.clanId
+      ? '/dashboard'
+      : '/join'
+    : '/register';
   const accountPath = session ? startPath : '/login';
   const [menuOpen, setMenuOpen] = useState(false);
   const [comparison, setComparison] = useState(50);
@@ -528,7 +534,8 @@ export function HomePage() {
               Tham gia dòng họ
             </Link>
             <a href="#privacy">An toàn dữ liệu</a>
-            <Link to="/families/nguyen-dinh">Khám phá trang dòng họ</Link>
+            {/* The sample clan page exists only with local demo data. */}
+            {isMockMode && <Link to="/families/nguyen-dinh">Khám phá trang dòng họ</Link>}
             <Link to="/legal/terms">Điều khoản sử dụng</Link>
             <Link to="/legal/privacy">Chính sách quyền riêng tư</Link>
           </nav>
@@ -537,14 +544,25 @@ export function HomePage() {
           <span>© 2026 VietLineage. Gìn giữ bản sắc Việt.</span>
           <span>Tiếng Việt</span>
         </div>
-        <details className="home-support-note home-container">
-          <summary>Thông tin phiên bản &amp; hỗ trợ</summary>
-          <p>
-            Tài khoản và dữ liệu hư cấu được lưu trên trình duyệt để kiểm thử frontend; chưa đồng bộ
-            máy chủ. Không dùng mật khẩu cá nhân hoặc giấy tờ thật. Đăng nhập Google/Facebook, gửi
-            email và xử lý AI cần được kết nối dịch vụ.
-          </p>
-        </details>
+        {isMockMode ? (
+          <details className="home-support-note home-container">
+            <summary>Thông tin phiên bản &amp; hỗ trợ</summary>
+            <p>
+              Tài khoản và dữ liệu hư cấu được lưu trên trình duyệt để kiểm thử frontend; chưa đồng
+              bộ máy chủ. Không dùng mật khẩu cá nhân hoặc giấy tờ thật. Đăng nhập Google/Facebook,
+              gửi email và xử lý AI cần được kết nối dịch vụ.
+            </p>
+          </details>
+        ) : (
+          <details className="home-support-note home-container">
+            <summary>Thông tin hỗ trợ</summary>
+            <p>
+              Dữ liệu gia phả chỉ hiển thị cho thành viên của từng dòng họ. Một số tính năng như
+              đăng nhập bằng Google/Facebook, phục chế ảnh bằng AI và chia sẻ trang dòng họ ra bên
+              ngoài đang được hoàn thiện; trong ứng dụng, các mục này được ghi rõ “Đang hoàn thiện”.
+            </p>
+          </details>
+        )}
       </footer>
     </div>
   );

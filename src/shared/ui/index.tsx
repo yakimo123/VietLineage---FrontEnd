@@ -50,11 +50,13 @@ export function Badge({
 }
 
 export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
+  // Letters only, so “Nguyễn Văn A — chi trưởng”, “(ghi chú)” or an email never yield “—”, “(” or “@”.
   const initials = name
+    .replace(/\([^)]*\)/g, ' ')
     .split(/\s+/)
-    .filter(Boolean)
+    .filter((part) => /^\p{L}/u.test(part))
     .slice(-2)
-    .map((part) => part[0])
+    .map((part) => part[0]!.toLocaleUpperCase('vi'))
     .join('');
   return (
     <span className={`avatar avatar-${size}`} aria-hidden="true">

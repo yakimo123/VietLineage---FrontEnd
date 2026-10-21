@@ -1,0 +1,171 @@
+/* Server-connected join screen: additions to the Stitch join.css look. */
+.api-join-mine,
+.api-join-results {
+  display: grid;
+  gap: 14px;
+  animation: api-join-rise 260ms var(--ease-out, ease-out);
+}
+.api-join-mine h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: #012d1d;
+  font-size: 18px;
+}
+.api-join-mine ul,
+.api-join-results ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.api-join-mine li,
+.api-join-results li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid #d8cebc;
+  border-radius: 12px;
+  background: #fbf8f1;
+}
+.api-join-mine li {
+  border-color: #a9bea9;
+}
+.api-join-mine li > div,
+.api-join-results li > div {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.api-join-mine strong,
+.api-join-results strong {
+  color: #012d1d;
+  font-size: 15px;
+}
+.api-join-mine small,
+.api-join-results small {
+  overflow: hidden;
+  color: #667067;
+  font-size: 12px;
+  line-height: 1.6;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.api-join-letter {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #012d1d;
+  color: #f4d58d;
+  font-size: 18px;
+  font-weight: 700;
+}
+.api-join-need-code {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid #e3cf9f;
+  border-radius: 999px;
+  background: #fbf3e2;
+  color: #8a641b;
+  font-size: 12px;
+  font-weight: 600;
+}
+.api-join-count {
+  margin: 0;
+  color: #5c574f;
+  font-size: 13px;
+}
+.api-join-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: #667067;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.api-join-hint svg {
+  flex: none;
+  margin-top: 3px;
+}
+.api-join-problem {
+  background: #fff0e9;
+  color: #93352a;
+}
+.api-join-code-input {
+  font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  letter-spacing: 0.14em;
+}
+.api-join-invite {
+  animation: api-join-rise 260ms var(--ease-out, ease-out);
+}
+.api-join-invite .api-join-description {
+  display: block;
+  margin-bottom: 6px;
+  color: #3c3a35;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.api-join-invite-actions {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: 8px;
+}
+.api-join-invite-actions .text-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #8a641b;
+  font-size: 12px;
+  cursor: pointer;
+}
+.api-join-field-help {
+  color: #667067;
+  font-size: 12px;
+  font-weight: 400;
+}
+@keyframes api-join-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .api-join-mine,
+  .api-join-results,
+  .api-join-invite {
+    animation: none;
+  }
+}
+@media (max-width: 720px) {
+  .api-join-mine li,
+  .api-join-results li {
+    flex-wrap: wrap;
+  }
+}
+/* Phones: the name keeps the full row; the action moves under it, aligned with the text. */
+@media (max-width: 560px) {
+  .api-join-mine li > div,
+  .api-join-results li > div {
+    flex-basis: calc(100% - 60px);
+  }
+  .api-join-mine li > :last-child:not(div),
+  .api-join-results li > :last-child:not(div) {
+    margin-left: 58px;
+  }
+}

@@ -1,0 +1,326 @@
+.native-section {
+  min-width: 0;
+  padding: 24px 0;
+  border-top: 1px solid var(--border);
+  animation: native-reveal var(--motion-route) var(--ease-out) both;
+}
+.native-section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+.native-section-heading h3 {
+  color: var(--green);
+  font-size: 20px;
+  line-height: 1.5;
+  margin: 0 0 6px;
+}
+.native-section-heading p,
+.native-help {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+  margin: 0;
+}
+.native-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px 18px;
+  margin: 14px 0;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-border);
+  border-radius: 10px;
+  color: var(--gold-text);
+  font-size: 12px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.native-alert > svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.native-alert p {
+  margin: 5px 0 10px;
+}
+.native-alert-error {
+  border-color: #d5a29a;
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+.native-alert-success {
+  border-color: #9bb9a0;
+  color: var(--success);
+  background: var(--green-soft);
+}
+.native-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 96px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.native-loading svg {
+  animation: native-spin 1.1s linear infinite;
+}
+.native-empty {
+  padding: 28px 18px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.9;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+}
+.native-form {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.native-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.native-form label {
+  display: grid;
+  gap: 7px;
+  color: var(--green);
+  font-size: 12px;
+  line-height: 1.7;
+  min-width: 0;
+}
+.native-form input:not([type='checkbox']):not([type='file']),
+.native-form select,
+.native-form textarea {
+  min-height: 44px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  transition:
+    border-color 160ms,
+    box-shadow 160ms;
+}
+.native-form textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+.native-form input:focus-visible,
+.native-form textarea:focus-visible,
+.native-form select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.native-form :disabled {
+  cursor: not-allowed;
+  opacity: 0.64;
+}
+.native-stack {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.native-stack h2,
+.native-stack h3 {
+  color: var(--green);
+  line-height: 1.5;
+  margin: 0;
+}
+.native-stack h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 24px;
+}
+.native-stack > p {
+  margin: 0;
+  line-height: 1.8;
+  font-size: 13px;
+}
+.native-form .native-checkbox,
+.native-form .native-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.native-check input {
+  margin-top: 4px;
+  flex-shrink: 0;
+}
+.native-checkbox input {
+  margin-top: 4px;
+}
+.native-form-actions,
+.native-toolbar,
+.native-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+.native-tabs {
+  margin: 18px 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.native-tabs button {
+  min-height: 40px;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 9px 14px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    background 160ms,
+    color 160ms,
+    border-color 160ms;
+}
+.native-tabs button[aria-pressed='true'] {
+  background: var(--gold-soft);
+  color: var(--green);
+  border-color: var(--gold-border);
+  font-weight: 700;
+}
+.native-tabs button:hover {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.native-table-wrap {
+  width: 100%;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.native-table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 620px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.native-table th,
+.native-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.native-table th {
+  color: var(--green);
+  background: var(--green-soft);
+  font-weight: 600;
+}
+.native-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.native-table small {
+  display: block;
+  color: var(--muted);
+}
+.native-table button {
+  white-space: nowrap;
+}
+.native-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 18px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.native-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 14px;
+}
+.native-card {
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.native-card h4 {
+  color: var(--green);
+  font-size: 15px;
+  margin: 0 0 9px;
+  line-height: 1.7;
+}
+.native-card p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.native-badge {
+  display: inline-flex;
+  padding: 4px 9px;
+  border-radius: 20px;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-border);
+  color: var(--gold-text);
+  font-size: 11px;
+}
+.native-definition {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+  margin: 20px 0;
+}
+.native-definition dt {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 7px;
+}
+.native-definition dd {
+  font-size: 13px;
+  color: var(--green);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@keyframes native-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes native-reveal {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .native-section,
+  .native-loading svg {
+    animation: none;
+  }
+  .native-form input,
+  .native-form select,
+  .native-form textarea,
+  .native-tabs button {
+    transition: none;
+  }
+}
+@media (max-width: 760px) {
+  .native-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .native-section-heading {
+    flex-direction: column;
+  }
+}

@@ -1,0 +1,1716 @@
+{
+ "meta": {
+  "recordedAt": "2026-10-21T12:44:09.202Z",
+  "clan": "Dòng họ Lê Đình",
+  "user": {
+   "id": 2,
+   "fullName": "Lê Thị Ngọc (thành viên thử)",
+   "email": "fe-preview-member@example.test",
+   "status": "ACTIVE",
+   "emailVerified": true,
+   "phoneVerified": false
+  }
+ },
+ "reads": {
+  "/clans?page=0&size=50": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [
+      {
+       "id": 3,
+       "name": "Dòng họ Lê Đình — không gian trình diễn",
+       "code": "HO-LE-DINH",
+       "description": "Dòng họ hư cấu để trình diễn VietLineage: bốn đời, nhiều nhánh, sự kiện, trang dòng họ và quỹ đóng góp.",
+       "avatarUrl": null,
+       "coverUrl": null
+      },
+      {
+       "id": 2,
+       "name": "Dòng họ Trần — dữ liệu thử",
+       "code": "THU-HO-TRAN",
+       "description": "Dữ liệu giả để thử VietLineage trên máy này, không phải gia phả thật.",
+       "avatarUrl": null,
+       "coverUrl": null
+      },
+      {
+       "id": 1,
+       "name": "Dòng họ Nguyễn — dữ liệu thử",
+       "code": "THU-HO-NGUYEN",
+       "description": "Dữ liệu giả để thử VietLineage trên máy này, không phải gia phả thật.",
+       "avatarUrl": null,
+       "coverUrl": null
+      }
+     ],
+     "pageNumber": 0,
+     "pageSize": 50,
+     "totalElements": 3,
+     "totalPages": 1,
+     "last": true
+    },
+    "timestamp": "2026-10-21T19:44:43.308264666"
+   }
+  },
+  "/clans/3": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "id": 3,
+     "name": "Dòng họ Lê Đình — không gian trình diễn",
+     "code": "HO-LE-DINH",
+     "description": "Dòng họ hư cấu để trình diễn VietLineage: bốn đời, nhiều nhánh, sự kiện, trang dòng họ và quỹ đóng góp.",
+     "avatarUrl": null,
+     "coverUrl": null
+    },
+    "timestamp": "2026-10-21T19:45:11.788064161"
+   }
+  },
+  "/clans/3/donation-campaigns?page=0&size=20": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [
+      {
+       "id": 1,
+       "clanId": 3,
+       "version": 2,
+       "status": "OPEN",
+       "name": "Quỹ khuyến học họ Lê Đình 2026",
+       "purpose": "Học bổng cho con cháu học giỏi và hỗ trợ gia đình khó khăn trong họ.",
+       "cancellationRules": "Nếu chiến dịch bị hủy, ban liên lạc liên hệ từng người để hoàn lại.",
+       "supportContact": "Ban liên lạc họ Lê Đình (thông tin hư cấu)",
+       "currency": "VND",
+       "targetAmount": 50000000,
+       "eventId": 2,
+       "fundAccountVersionId": 1,
+       "fundAccountVersion": 0,
+       "opensAt": "2026-10-21T18:42:00",
+       "closesAt": "2026-12-20T19:42:00",
+       "openedAt": "2026-10-21T19:42:16.882712",
+       "closedAt": null,
+       "cancelledAt": null,
+       "cancelReason": null
+      }
+     ],
+     "pageNumber": 0,
+     "pageSize": 20,
+     "totalElements": 1,
+     "totalPages": 1,
+     "last": true
+    },
+    "timestamp": "2026-10-21T19:45:14.075670708"
+   }
+  },
+  "/clans/3/donation-campaigns/1/summary": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "originalReceived": 0,
+     "completedRefund": 0,
+     "refundReserved": 0,
+     "allocationOut": 0,
+     "allocationIn": 0,
+     "netRecordedReceived": 0,
+     "purposeRecordedAmount": 0,
+     "basis": "OWNER_RECONCILED_NOT_BANK_BALANCE"
+    },
+    "timestamp": "2026-10-21T19:44:50.127545292"
+   }
+  },
+  "/clans/3/events?page=0&size=1&status=PUBLISHED&from=1900-01-01T00%3A00%3A00&to=2026-10-21T19%3A44%3A34": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [],
+     "pageNumber": 0,
+     "pageSize": 1,
+     "totalElements": 0,
+     "totalPages": 0,
+     "last": true
+    },
+    "timestamp": "2026-10-21T19:44:34.620460618"
+   }
+  },
+  "/clans/3/events?page=0&size=1&status=PUBLISHED&from=2026-10-21T19%3A44%3A34&to=2031-10-21T19%3A44%3A34": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [
+      {
+       "id": 1,
+       "clanId": 3,
+       "organizerId": 1,
+       "name": "Giỗ cụ Lê Đình Thuận",
+       "type": "MEMORIAL",
+       "status": "PUBLISHED",
+       "startTime": "2026-11-02T08:00:00",
+       "endTime": "2026-11-02T11:00:00",
+       "relatedMemberId": 7,
+       "relatedTreeId": 3,
+       "locationId": 1,
+       "version": 1,
+       "createdAt": "2026-10-21T19:42:15.252984",
+       "updatedAt": "2026-10-21T19:42:15.319246",
+       "timeZone": "Asia/Ho_Chi_Minh"
+      }
+     ],
+     "pageNumber": 0,
+     "pageSize": 1,
+     "totalElements": 3,
+     "totalPages": 3,
+     "last": false
+    },
+    "timestamp": "2026-10-21T19:44:34.599397068"
+   }
+  },
+  "/clans/3/events?page=0&size=1&type=MEMORIAL&status=PUBLISHED&from=2026-10-21T19%3A44%3A34&to=2027-10-21T19%3A44%3A34": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [
+      {
+       "id": 1,
+       "clanId": 3,
+       "organizerId": 1,
+       "name": "Giỗ cụ Lê Đình Thuận",
+       "type": "MEMORIAL",
+       "status": "PUBLISHED",
+       "startTime": "2026-11-02T08:00:00",
+       "endTime": "2026-11-02T11:00:00",
+       "relatedMemberId": 7,
+       "relatedTreeId": 3,
+       "locationId": 1,
+       "version": 1,
+       "createdAt": "2026-10-21T19:42:15.252984",
+       "updatedAt": "2026-10-21T19:42:15.319246",
+       "timeZone": "Asia/Ho_Chi_Minh"
+      }
+     ],
+     "pageNumber": 0,
+     "pageSize": 1,
+     "totalElements": 1,
+     "totalPages": 1,
+     "last": true
+    },
+    "timestamp": "2026-10-21T19:44:34.729149633"
+   }
+  },
+  "/clans/3/events?page=0&size=100&from=2026-10-01T00%3A00%3A00&to=2026-11-01T00%3A00%3A00": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [],
+     "pageNumber": 0,
+     "pageSize": 100,
+     "totalElements": 0,
+     "totalPages": 0,
+     "last": true
+    },
+    "timestamp": "2026-10-21T19:44:34.574110434"
+   }
+  },
+  "/clans/3/events?page=0&size=3&status=PUBLISHED&from=2026-10-21T19%3A44%3A11&to=2027-11-25T19%3A44%3A11": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [
+      {
+       "id": 1,
+       "clanId": 3,
+       "organizerId": 1,
+       "name": "Giỗ cụ Lê Đình Thuận",
+       "type": "MEMORIAL",
+       "status": "PUBLISHED",
+       "startTime": "2026-11-02T08:00:00",
+       "endTime": "2026-11-02T11:00:00",
+       "relatedMemberId": 7,
+       "relatedTreeId": 3,
+       "locationId": 1,
+       "version": 1,
+       "createdAt": "2026-10-21T19:42:15.252984",
+       "updatedAt": "2026-10-21T19:42:15.319246",
+       "timeZone": "Asia/Ho_Chi_Minh"
+      },
+      {
+       "id": 2,
+       "clanId": 3,
+       "organizerId": 1,
+       "name": "Lễ khuyến học họ Lê Đình 2026",
+       "type": "CLAN_ACTIVITY",
+       "status": "PUBLISHED",
+       "startTime": "2026-11-16T14:00:00",
+       "endTime": "2026-11-16T17:00:00",
+       "locationId": 1,
+       "version": 1,
+       "createdAt": "2026-10-21T19:42:15.336628",
+       "updatedAt": "2026-10-21T19:42:15.361467",
+       "timeZone": "Asia/Ho_Chi_Minh"
+      },
+      {
+       "id": 3,
+       "clanId": 3,
+       "organizerId": 1,
+       "name": "Họp họ cuối năm",
+       "type": "CLAN_MEETING",
+       "status": "PUBLISHED",
+       "startTime": "2026-12-18T09:00:00",
+       "endTime": "2026-12-18T11:00:00",
+       "version": 1,
+       "createdAt": "2026-10-21T19:42:15.37961",
+       "updatedAt": "2026-10-21T19:42:15.408071",
+       "timeZone": "Asia/Ho_Chi_Minh"
+      }
+     ],
+     "pageNumber": 0,
+     "pageSize": 3,
+     "totalElements": 3,
+     "totalPages": 1,
+     "last": true
+    },
+    "timestamp": "2026-10-21T19:44:11.875533612"
+   }
+  },
+  "/clans/3/events/1": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "id": 1,
+     "clanId": 3,
+     "organizerId": 1,
+     "name": "Giỗ cụ Lê Đình Thuận",
+     "description": "Con cháu các chi về nhà thờ họ dâng hương tưởng nhớ cụ tổ chi trưởng. Mỗi gia đình góp một mâm lễ chung.",
+     "type": "MEMORIAL",
+     "status": "PUBLISHED",
+     "startTime": "2026-11-02T08:00:00",
+     "endTime": "2026-11-02T11:00:00",
+     "relatedMemberId": 7,
+     "relatedTreeId": 3,
+     "locationId": 1,
+     "version": 1,
+     "createdAt": "2026-10-21T19:42:15.252984",
+     "updatedAt": "2026-10-21T19:42:15.319246",
+     "timeZone": "Asia/Ho_Chi_Minh"
+    },
+    "timestamp": "2026-10-21T19:44:43.464950217"
+   }
+  },
+  "/clans/3/events/1/media?page=0&size=12": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [],
+     "pageNumber": 0,
+     "pageSize": 12,
+     "totalElements": 0,
+     "totalPages": 0,
+     "last": true
+    },
+    "timestamp": "2026-10-21T19:44:36.764581822"
+   }
+  },
+  "/clans/3/events/2": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "id": 2,
+     "clanId": 3,
+     "organizerId": 1,
+     "name": "Lễ khuyến học họ Lê Đình 2026",
+     "description": "Trao học bổng và giấy khen cho con cháu học giỏi trong năm học.",
+     "type": "CLAN_ACTIVITY",
+     "status": "PUBLISHED",
+     "startTime": "2026-11-16T14:00:00",
+     "endTime": "2026-11-16T17:00:00",
+     "locationId": 1,
+     "version": 1,
+     "createdAt": "2026-10-21T19:42:15.336628",
+     "updatedAt": "2026-10-21T19:42:15.361467",
+     "timeZone": "Asia/Ho_Chi_Minh"
+    },
+    "timestamp": "2026-10-21T19:45:14.048133906"
+   }
+  },
+  "/clans/3/locations?page=0&size=100": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [
+      {
+       "id": 2,
+       "clanId": 3,
+       "name": "Khu mộ tổ họ Lê Đình",
+       "locationType": "CEMETERY",
+       "visibility": "MEMBERS_ONLY",
+       "address": null,
+       "commune": null,
+       "district": null,
+       "province": "Hà Tĩnh",
+       "latitude": null,
+       "longitude": null,
+       "description": null,
+       "createdAt": "2026-10-21T19:42:15.191148",
+       "updatedAt": "2026-10-21T19:42:15.191148"
+      },
+      {
+       "id": 1,
+       "clanId": 3,
+       "name": "Nhà thờ họ Lê Đình",
+       "locationType": "CLAN_TEMPLE",
+       "visibility": "MEMBERS_ONLY",
+       "address": "Xóm Đông",
+       "commune": "Xã Tiên Điền",
+       "district": "Huyện Nghi Xuân",
+       "province": "Hà Tĩnh",
+       "latitude": null,
+       "longitude": null,
+       "description": "Địa điểm hư cấu cho trình diễn.",
+       "createdAt": "2026-10-21T19:42:15.159192",
+       "updatedAt": "2026-10-21T19:42:15.159192"
+      }
+     ],
+     "pageNumber": 0,
+     "pageSize": 100,
+     "totalElements": 2,
+     "totalPages": 1,
+     "last": true
+    },
+    "timestamp": "2026-10-21T19:44:34.515879727"
+   }
+  },
+  "/clans/3/members?page=0&size=1": {
+   "status": 403,
+   "body": {
+    "status": 403,
+    "message": "Clan management is unavailable for this account",
+    "errorCode": "ACCESS_DENIED",
+    "timestamp": "2026-10-21T19:45:11.797471978"
+   }
+  },
+  "/clans/3/website/content": {
+   "status": 404,
+   "body": {
+    "status": 404,
+    "message": "Website resource not found",
+    "errorCode": "RESOURCE_NOT_FOUND",
+    "timestamp": "2026-10-21T19:45:05.457749814"
+   }
+  },
+  "/clans/3/website/content/posts?page=0&size=10": {
+   "status": 404,
+   "body": {
+    "status": 404,
+    "message": "Website resource not found",
+    "errorCode": "RESOURCE_NOT_FOUND",
+    "timestamp": "2026-10-21T19:44:11.883687542"
+   }
+  },
+  "/donations/me?page=0&size=20": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [],
+     "pageNumber": 0,
+     "pageSize": 20,
+     "totalElements": 0,
+     "totalPages": 0,
+     "last": true
+    },
+    "timestamp": "2026-10-21T19:45:14.043234765"
+   }
+  },
+  "/donations/notifications?page=0&size=20": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [],
+     "pageNumber": 0,
+     "pageSize": 20,
+     "totalElements": 0,
+     "totalPages": 0,
+     "last": true
+    },
+    "timestamp": "2026-10-21T19:44:43.345406122"
+   }
+  },
+  "/family-members/16": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "id": 16,
+     "version": 0,
+     "birthDate": {
+      "calendar": "SOLAR",
+      "precision": "YEAR",
+      "qualifier": "EXACT",
+      "year": 1976,
+      "month": null,
+      "day": null,
+      "leapMonth": null,
+      "rangeStart": null,
+      "rangeEnd": null,
+      "rawText": null
+     },
+     "deathDate": null,
+     "deathAnniversary": null,
+     "anniversarySchedulingStatus": "NOT_SCHEDULED",
+     "lifeStatus": "ALIVE",
+     "visibility": "MEMBERS_ONLY",
+     "unknownName": false,
+     "archived": false,
+     "erasurePending": false,
+     "directIdentifiersRemoved": false,
+     "mergedIntoId": null,
+     "names": [],
+     "lunarConversionStatus": "NOT_CONVERTED",
+     "familyTreeId": 3,
+     "userId": null,
+     "fullName": "Lê Thị Ngọc",
+     "gender": "FEMALE",
+     "dateOfBirth": null,
+     "dateOfDeath": null,
+     "biography": null,
+     "hometown": null,
+     "avatarUrl": null,
+     "generationLevel": null
+    },
+    "timestamp": "2026-10-21T19:44:14.494572489"
+   }
+  },
+  "/family-members/9": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "id": 9,
+     "version": 0,
+     "birthDate": {
+      "calendar": "SOLAR",
+      "precision": "YEAR",
+      "qualifier": "EXACT",
+      "year": 1945,
+      "month": null,
+      "day": null,
+      "leapMonth": null,
+      "rangeStart": null,
+      "rangeEnd": null,
+      "rawText": null
+     },
+     "deathDate": {
+      "calendar": "SOLAR",
+      "precision": "YEAR",
+      "qualifier": "EXACT",
+      "year": 2018,
+      "month": null,
+      "day": null,
+      "leapMonth": null,
+      "rangeStart": null,
+      "rangeEnd": null,
+      "rawText": null
+     },
+     "deathAnniversary": null,
+     "anniversarySchedulingStatus": "NOT_SCHEDULED",
+     "lifeStatus": "DECEASED",
+     "visibility": "MEMBERS_ONLY",
+     "unknownName": false,
+     "archived": false,
+     "erasurePending": false,
+     "directIdentifiersRemoved": false,
+     "mergedIntoId": null,
+     "names": [],
+     "lunarConversionStatus": "NOT_CONVERTED",
+     "familyTreeId": 3,
+     "userId": null,
+     "fullName": "Lê Đình Hòa",
+     "gender": "MALE",
+     "dateOfBirth": null,
+     "dateOfDeath": null,
+     "biography": null,
+     "hometown": null,
+     "avatarUrl": null,
+     "generationLevel": null
+    },
+    "timestamp": "2026-10-21T19:44:23.403599489"
+   }
+  },
+  "/family-trees?clanId=1&page=0&size=50": {
+   "status": 404,
+   "body": {
+    "status": 404,
+    "message": "Clan not found: 1",
+    "errorCode": "RESOURCE_NOT_FOUND",
+    "timestamp": "2026-10-21T19:45:11.801045234"
+   }
+  },
+  "/family-trees?clanId=2&page=0&size=50": {
+   "status": 404,
+   "body": {
+    "status": 404,
+    "message": "Clan not found: 2",
+    "errorCode": "RESOURCE_NOT_FOUND",
+    "timestamp": "2026-10-21T19:45:11.793821243"
+   }
+  },
+  "/family-trees?clanId=3&page=0&size=50": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [
+      {
+       "id": 3,
+       "version": 40,
+       "kinshipPolicy": "DESCRIPTIVE",
+       "kinshipVocabulary": "NORTHERN",
+       "kinshipJuniorAddress": "CHAU",
+       "kinshipTermOverrides": {},
+       "anniversaryLeapPolicy": "UNSPECIFIED",
+       "anniversaryDay30Policy": "UNSPECIFIED",
+       "clanId": 3,
+       "name": "Gia phả họ Lê Đình — chi trưởng",
+       "description": "Bốn đời từ cụ Lê Đình Thuận, gồm các nhánh con trai, con gái và dâu rể.",
+       "avatarUrl": null
+      }
+     ],
+     "pageNumber": 0,
+     "pageSize": 50,
+     "totalElements": 1,
+     "totalPages": 1,
+     "last": true
+    },
+    "timestamp": "2026-10-21T19:45:11.821661529"
+   }
+  },
+  "/family-trees/3": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "id": 3,
+     "version": 40,
+     "kinshipPolicy": "DESCRIPTIVE",
+     "kinshipVocabulary": "NORTHERN",
+     "kinshipJuniorAddress": "CHAU",
+     "kinshipTermOverrides": {},
+     "anniversaryLeapPolicy": "UNSPECIFIED",
+     "anniversaryDay30Policy": "UNSPECIFIED",
+     "clanId": 3,
+     "name": "Gia phả họ Lê Đình — chi trưởng",
+     "description": "Bốn đời từ cụ Lê Đình Thuận, gồm các nhánh con trai, con gái và dâu rể.",
+     "avatarUrl": null
+    },
+    "timestamp": "2026-10-21T19:45:07.64150127"
+   }
+  },
+  "/family-trees/3/account-links?page=0&size=100": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [
+      {
+       "id": 1,
+       "version": 1,
+       "treeId": 3,
+       "memberId": 16,
+       "targetUserId": 2,
+       "status": "CONFIRMED",
+       "confirmedAt": "2026-10-21T19:42:16.302945",
+       "revokedAt": null
+      }
+     ],
+     "pageNumber": 0,
+     "pageSize": 100,
+     "totalElements": 1,
+     "totalPages": 1,
+     "last": true
+    },
+    "timestamp": "2026-10-21T19:45:09.940843279"
+   }
+  },
+  "/family-trees/3/evidence?memberId=9&page=0&size=20": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [],
+     "pageNumber": 0,
+     "pageSize": 20,
+     "totalElements": 0,
+     "totalPages": 0,
+     "last": true
+    },
+    "timestamp": "2026-10-21T19:44:19.033230595"
+   }
+  },
+  "/family-trees/3/graph?maxNodes=500&maxEdges=1500&direction=FAMILY&depth=20": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "treeId": 3,
+     "version": 40,
+     "focusMemberId": null,
+     "direction": "FAMILY",
+     "depth": 20,
+     "nodes": [
+      {
+       "id": 7,
+       "fullName": "Lê Đình Thuận",
+       "gender": "MALE",
+       "lifeStatus": "DECEASED",
+       "birthYear": 1918,
+       "earliestBirth": "1918-01-01",
+       "latestBirth": "1918-12-31",
+       "earliestDeath": "1989-03-12",
+       "latestDeath": "1989-03-12",
+       "archived": false,
+       "mergedIntoId": null
+      },
+      {
+       "id": 8,
+       "fullName": "Phạm Thị Hiền",
+       "gender": "FEMALE",
+       "lifeStatus": "DECEASED",
+       "birthYear": 1922,
+       "earliestBirth": "1922-01-01",
+       "latestBirth": "1922-12-31",
+       "earliestDeath": "2001-01-01",
+       "latestDeath": "2001-12-31",
+       "archived": false,
+       "mergedIntoId": null
+      },
+      {
+       "id": 9,
+       "fullName": "Lê Đình Hòa",
+       "gender": "MALE",
+       "lifeStatus": "DECEASED",
+       "birthYear": 1945,
+       "earliestBirth": "1945-01-01",
+       "latestBirth": "1945-12-31",
+       "earliestDeath": "2018-01-01",
+       "latestDeath": "2018-12-31",
+       "archived": false,
+       "mergedIntoId": null
+      },
+      {
+       "id": 10,
+       "fullName": "Lê Thị Hạnh",
+       "gender": "FEMALE",
+       "lifeStatus": "ALIVE",
+       "birthYear": 1950,
+       "earliestBirth": "1950-01-01",
+       "latestBirth": "1950-12-31",
+       "earliestDeath": null,
+       "latestDeath": null,
+       "archived": false,
+       "mergedIntoId": null
+      },
+      {
+       "id": 11,
+       "fullName": "Lê Đình Nghĩa",
+       "gender": "MALE",
+       "lifeStatus": "ALIVE",
+       "birthYear": 1955,
+       "earliestBirth": "1955-01-01",
+       "latestBirth": "1955-12-31",
+       "earliestDeath": null,
+       "latestDeath": null,
+       "archived": false,
+       "mergedIntoId": null
+      },
+      {
+       "id": 12,
+       "fullName": "Nguyễn Thị Mai",
+       "gender": "FEMALE",
+       "lifeStatus": "ALIVE",
+       "birthYear": 1948,
+       "earliestBirth": "1948-01-01",
+       "latestBirth": "1948-12-31",
+       "earliestDeath": null,
+       "latestDeath": null,
+       "archived": false,
+       "mergedIntoId": null
+      },
+      {
+       "id": 13,
+       "fullName": "Trần Văn Bình",
+       "gender": "MALE",
+       "lifeStatus": "ALIVE",
+       "birthYear": 1947,
+       "earliestBirth": "1947-01-01",
+       "latestBirth": "1947-12-31",
+       "earliestDeath": null,
+       "latestDeath": null,
+       "archived": false,
+       "mergedIntoId": null
+      },
+      {
+       "id": 14,
+       "fullName": "Võ Thị Thu",
+       "gender": "FEMALE",
+       "lifeStatus": "ALIVE",
+       "birthYear": 1958,
+       "earliestBirth": "1958-01-01",
+       "latestBirth": "1958-12-31",
+       "earliestDeath": null,
+       "latestDeath": null,
+       "archived": false,
+       "mergedIntoId": null
+      },
+      {
+       "id": 15,
+       "fullName": "Lê Đình Minh",
+       "gender": "MALE",
+       "lifeStatus": "ALIVE",
+       "birthYear": 1972,
+       "earliestBirth": "1972-01-01",
+       "latestBirth": "1972-12-31",
+       "earliestDeath": null,
+       "latestDeath": null,
+       "archived": false,
+       "mergedIntoId": null
+      },
+      {
+       "id": 16,
+       "fullName": "Lê Thị Ngọc",
+       "gender": "FEMALE",
+       "lifeStatus": "ALIVE",
+       "birthYear": 1976,
+       "earliestBirth": "1976-01-01",
+       "latestBirth": "1976-12-31",
+       "earliestDeath": null,
+       "latestDeath": null,
+       "archived": false,
+       "mergedIntoId": null
+      },
+      {
+       "id": 17,
+       "fullName": "Trần Thị Thanh",
+       "gender": "FEMALE",
+       "lifeStatus": "ALIVE",
+       "birthYear": 1978,
+       "earliestBirth": "1978-01-01",
+       "latestBirth": "1978-12-31",
+       "earliestDeath": null,
+       "latestDeath": null,
+       "archived": false,
+       "mergedIntoId": null
+      },
+      {
+       "id": 18,
+       "fullName": "Lê Đình Khang",
+       "gender": "MALE",
+       "lifeStatus": "ALIVE",
+       "birthYear": 1985,
+       "earliestBirth": "1985-01-01",
+       "latestBirth": "1985-12-31",
+       "earliestDeath": null,
+       "latestDeath": null,
+       "archived": false,
+       "mergedIntoId": null
+      },
+      {
+       "id": 19,
+       "fullName": "Đỗ Thị Lan Anh",
+       "gender": "FEMALE",
+       "lifeStatus": "ALIVE",
+       "birthYear": 1975,
+       "earliestBirth": "1975-01-01",
+       "latestBirth": "1975-12-31",
+       "earliestDeath": null,
+       "latestDeath": null,
+       "archived": false,
+       "mergedIntoId": null
+      },
+      {
+       "id": 20,
+       "fullName": "Lê Đình An",
+       "gender": "MALE",
+       "lifeStatus": "ALIVE",
+       "birthYear": 2003,
+       "earliestBirth": "2003-05-20",
+       "latestBirth": "2003-05-20",
+       "earliestDeath": null,
+       "latestDeath": null,
+       "archived": false,
+       "mergedIntoId": null
+      },
+      {
+       "id": 21,
+       "fullName": "Lê Thị Bảo Châu",
+       "gender": "FEMALE",
+       "lifeStatus": "ALIVE",
+       "birthYear": 2007,
+       "earliestBirth": "2007-09-02",
+       "latestBirth": "2007-09-02",
+       "earliestDeath": null,
+       "latestDeath": null,
+       "archived": false,
+       "mergedIntoId": null
+      }
+     ],
+     "edges": [
+      {
+       "id": 7,
+       "version": 0,
+       "fromMemberId": 7,
+       "toMemberId": 8,
+       "type": "SPOUSE",
+       "kind": null,
+       "role": null,
+       "partnershipState": "ACTIVE",
+       "episode": "c848ca30-8169-49eb-9349-169844cbd089",
+       "assertedGenerations": null,
+       "validFrom": {
+        "calendar": "SOLAR",
+        "precision": "YEAR",
+        "qualifier": "EXACT",
+        "earliest": "1940-01-01",
+        "latest": "1940-12-31"
+       },
+       "validUntil": null,
+       "parent": false,
+       "partnership": true
+      },
+      {
+       "id": 8,
+       "version": 0,
+       "fromMemberId": 7,
+       "toMemberId": 9,
+       "type": "PARENT_CHILD",
+       "kind": "BIOLOGICAL",
+       "role": "FATHER",
+       "partnershipState": null,
+       "episode": null,
+       "assertedGenerations": null,
+       "validFrom": null,
+       "validUntil": null,
+       "parent": true,
+       "partnership": false
+      },
+      {
+       "id": 9,
+       "version": 0,
+       "fromMemberId": 8,
+       "toMemberId": 9,
+       "type": "PARENT_CHILD",
+       "kind": "BIOLOGICAL",
+       "role": "MOTHER",
+       "partnershipState": null,
+       "episode": null,
+       "assertedGenerations": null,
+       "validFrom": null,
+       "validUntil": null,
+       "parent": true,
+       "partnership": false
+      },
+      {
+       "id": 10,
+       "version": 0,
+       "fromMemberId": 7,
+       "toMemberId": 10,
+       "type": "PARENT_CHILD",
+       "kind": "BIOLOGICAL",
+       "role": "FATHER",
+       "partnershipState": null,
+       "episode": null,
+       "assertedGenerations": null,
+       "validFrom": null,
+       "validUntil": null,
+       "parent": true,
+       "partnership": false
+      },
+      {
+       "id": 11,
+       "version": 0,
+       "fromMemberId": 8,
+       "toMemberId": 10,
+       "type": "PARENT_CHILD",
+       "kind": "BIOLOGICAL",
+       "role": "MOTHER",
+       "partnershipState": null,
+       "episode": null,
+       "assertedGenerations": null,
+       "validFrom": null,
+       "validUntil": null,
+       "parent": true,
+       "partnership": false
+      },
+      {
+       "id": 12,
+       "version": 0,
+       "fromMemberId": 7,
+       "toMemberId": 11,
+       "type": "PARENT_CHILD",
+       "kind": "BIOLOGICAL",
+       "role": "FATHER",
+       "partnershipState": null,
+       "episode": null,
+       "assertedGenerations": null,
+       "validFrom": null,
+       "validUntil": null,
+       "parent": true,
+       "partnership": false
+      },
+      {
+       "id": 13,
+       "version": 0,
+       "fromMemberId": 8,
+       "toMemberId": 11,
+       "type": "PARENT_CHILD",
+       "kind": "BIOLOGICAL",
+       "role": "MOTHER",
+       "partnershipState": null,
+       "episode": null,
+       "assertedGenerations": null,
+       "validFrom": null,
+       "validUntil": null,
+       "parent": true,
+       "partnership": false
+      },
+      {
+       "id": 14,
+       "version": 0,
+       "fromMemberId": 9,
+       "toMemberId": 12,
+       "type": "SPOUSE",
+       "kind": null,
+       "role": null,
+       "partnershipState": "ACTIVE",
+       "episode": "6a30b047-a51f-4dd7-934f-d712241e63af",
+       "assertedGenerations": null,
+       "validFrom": {
+        "calendar": "SOLAR",
+        "precision": "YEAR",
+        "qualifier": "EXACT",
+        "earliest": "1970-01-01",
+        "latest": "1970-12-31"
+       },
+       "validUntil": null,
+       "parent": false,
+       "partnership": true
+      },
+      {
+       "id": 15,
+       "version": 0,
+       "fromMemberId": 10,
+       "toMemberId": 13,
+       "type": "SPOUSE",
+       "kind": null,
+       "role": null,
+       "partnershipState": "ACTIVE",
+       "episode": "1330cee0-f98f-4e04-ba49-50444670ac1d",
+       "assertedGenerations": null,
+       "validFrom": {
+        "calendar": "SOLAR",
+        "precision": "YEAR",
+        "qualifier": "EXACT",
+        "earliest": "1975-01-01",
+        "latest": "1975-12-31"
+       },
+       "validUntil": null,
+       "parent": false,
+       "partnership": true
+      },
+      {
+       "id": 16,
+       "version": 0,
+       "fromMemberId": 11,
+       "toMemberId": 14,
+       "type": "SPOUSE",
+       "kind": null,
+       "role": null,
+       "partnershipState": "ACTIVE",
+       "episode": "aa8dd819-beb1-45ea-85a6-1cee1c33435b",
+       "assertedGenerations": null,
+       "validFrom": {
+        "calendar": "SOLAR",
+        "precision": "YEAR",
+        "qualifier": "EXACT",
+        "earliest": "1982-01-01",
+        "latest": "1982-12-31"
+       },
+       "validUntil": null,
+       "parent": false,
+       "partnership": true
+      },
+      {
+       "id": 17,
+       "version": 0,
+       "fromMemberId": 9,
+       "toMemberId": 15,
+       "type": "PARENT_CHILD",
+       "kind": "BIOLOGICAL",
+       "role": "FATHER",
+       "partnershipState": null,
+       "episode": null,
+       "assertedGenerations": null,
+       "validFrom": null,
+       "validUntil": null,
+       "parent": true,
+       "partnership": false
+      },
+      {
+       "id": 18,
+       "version": 0,
+       "fromMemberId": 12,
+       "toMemberId": 15,
+       "type": "PARENT_CHILD",
+       "kind": "BIOLOGICAL",
+       "role": "MOTHER",
+       "partnershipState": null,
+       "episode": null,
+       "assertedGenerations": null,
+       "validFrom": null,
+       "validUntil": null,
+       "parent": true,
+       "partnership": false
+      },
+      {
+       "id": 19,
+       "version": 0,
+       "fromMemberId": 9,
+       "toMemberId": 16,
+       "type": "PARENT_CHILD",
+       "kind": "BIOLOGICAL",
+       "role": "FATHER",
+       "partnershipState": null,
+       "episode": null,
+       "assertedGenerations": null,
+       "validFrom": null,
+       "validUntil": null,
+       "parent": true,
+       "partnership": false
+      },
+      {
+       "id": 20,
+       "version": 0,
+       "fromMemberId": 12,
+       "toMemberId": 16,
+       "type": "PARENT_CHILD",
+       "kind": "BIOLOGICAL",
+       "role": "MOTHER",
+       "partnershipState": null,
+       "episode": null,
+       "assertedGenerations": null,
+       "validFrom": null,
+       "validUntil": null,
+       "parent": true,
+       "partnership": false
+      },
+      {
+       "id": 21,
+       "version": 0,
+       "fromMemberId": 13,
+       "toMemberId": 17,
+       "type": "PARENT_CHILD",
+       "kind": "BIOLOGICAL",
+       "role": "FATHER",
+       "partnershipState": null,
+       "episode": null,
+       "assertedGenerations": null,
+       "validFrom": null,
+       "validUntil": null,
+       "parent": true,
+       "partnership": false
+      },
+      {
+       "id": 22,
+       "version": 0,
+       "fromMemberId": 10,
+       "toMemberId": 17,
+       "type": "PARENT_CHILD",
+       "kind": "BIOLOGICAL",
+       "role": "MOTHER",
+       "partnershipState": null,
+       "episode": null,
+       "assertedGenerations": null,
+       "validFrom": null,
+       "validUntil": null,
+       "parent": true,
+       "partnership": false
+      },
+      {
+       "id": 23,
+       "version": 0,
+       "fromMemberId": 11,
+       "toMemberId": 18,
+       "type": "PARENT_CHILD",
+       "kind": "BIOLOGICAL",
+       "role": "FATHER",
+       "partnershipState": null,
+       "episode": null,
+       "assertedGenerations": null,
+       "validFrom": null,
+       "validUntil": null,
+       "parent": true,
+       "partnership": false
+      },
+      {
+       "id": 24,
+       "version": 0,
+       "fromMemberId": 14,
+       "toMemberId": 18,
+       "type": "PARENT_CHILD",
+       "kind": "BIOLOGICAL",
+       "role": "MOTHER",
+       "partnershipState": null,
+       "episode": null,
+       "assertedGenerations": null,
+       "validFrom": null,
+       "validUntil": null,
+       "parent": true,
+       "partnership": false
+      },
+      {
+       "id": 25,
+       "version": 0,
+       "fromMemberId": 15,
+       "toMemberId": 19,
+       "type": "SPOUSE",
+       "kind": null,
+       "role": null,
+       "partnershipState": "ACTIVE",
+       "episode": "28231d1f-fffd-40d1-82a6-424d0314c6bc",
+       "assertedGenerations": null,
+       "validFrom": {
+        "calendar": "SOLAR",
+        "precision": "YEAR",
+        "qualifier": "EXACT",
+        "earliest": "2000-01-01",
+        "latest": "2000-12-31"
+       },
+       "validUntil": null,
+       "parent": false,
+       "partnership": true
+      },
+      {
+       "id": 26,
+       "version": 0,
+       "fromMemberId": 15,
+       "toMemberId": 20,
+       "type": "PARENT_CHILD",
+       "kind": "BIOLOGICAL",
+       "role": "FATHER",
+       "partnershipState": null,
+       "episode": null,
+       "assertedGenerations": null,
+       "validFrom": null,
+       "validUntil": null,
+       "parent": true,
+       "partnership": false
+      },
+      {
+       "id": 27,
+       "version": 0,
+       "fromMemberId": 19,
+       "toMemberId": 20,
+       "type": "PARENT_CHILD",
+       "kind": "BIOLOGICAL",
+       "role": "MOTHER",
+       "partnershipState": null,
+       "episode": null,
+       "assertedGenerations": null,
+       "validFrom": null,
+       "validUntil": null,
+       "parent": true,
+       "partnership": false
+      },
+      {
+       "id": 28,
+       "version": 0,
+       "fromMemberId": 15,
+       "toMemberId": 21,
+       "type": "PARENT_CHILD",
+       "kind": "BIOLOGICAL",
+       "role": "FATHER",
+       "partnershipState": null,
+       "episode": null,
+       "assertedGenerations": null,
+       "validFrom": null,
+       "validUntil": null,
+       "parent": true,
+       "partnership": false
+      },
+      {
+       "id": 29,
+       "version": 0,
+       "fromMemberId": 19,
+       "toMemberId": 21,
+       "type": "PARENT_CHILD",
+       "kind": "BIOLOGICAL",
+       "role": "MOTHER",
+       "partnershipState": null,
+       "episode": null,
+       "assertedGenerations": null,
+       "validFrom": null,
+       "validUntil": null,
+       "parent": true,
+       "partnership": false
+      }
+     ],
+     "limitReached": false,
+     "hasMore": false,
+     "completeness": "SCOPE_COMPLETE"
+    },
+    "timestamp": "2026-10-21T19:45:10.03664641"
+   }
+  },
+  "/family-trees/3/members/search?page=0&size=1": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [
+      {
+       "id": 7,
+       "fullName": "Lê Đình Thuận",
+       "gender": "MALE",
+       "birthYear": 1918,
+       "lifeStatus": "DECEASED",
+       "hometown": "Tiên Điền, Hà Tĩnh",
+       "avatarUrl": null,
+       "archived": false,
+       "matchedBy": "LIST"
+      }
+     ],
+     "pageNumber": 0,
+     "pageSize": 1,
+     "totalElements": 15,
+     "totalPages": 15,
+     "last": false,
+     "scopedTotalElements": 15,
+     "completeness": "SCOPE_COMPLETE",
+     "graphVersion": null,
+     "generationDistances": {}
+    },
+    "timestamp": "2026-10-21T19:44:11.895810816"
+   }
+  },
+  "/family-trees/3/members/search?page=0&size=1&lifeStatus=ALIVE": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [
+      {
+       "id": 10,
+       "fullName": "Lê Thị Hạnh",
+       "gender": "FEMALE",
+       "birthYear": 1950,
+       "lifeStatus": "ALIVE",
+       "hometown": null,
+       "avatarUrl": null,
+       "archived": false,
+       "matchedBy": "LIST"
+      }
+     ],
+     "pageNumber": 0,
+     "pageSize": 1,
+     "totalElements": 12,
+     "totalPages": 12,
+     "last": false,
+     "scopedTotalElements": 12,
+     "completeness": "SCOPE_COMPLETE",
+     "graphVersion": null,
+     "generationDistances": {}
+    },
+    "timestamp": "2026-10-21T19:44:16.820795777"
+   }
+  },
+  "/family-trees/3/members/search?page=0&size=1&lifeStatus=DECEASED": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [
+      {
+       "id": 7,
+       "fullName": "Lê Đình Thuận",
+       "gender": "MALE",
+       "birthYear": 1918,
+       "lifeStatus": "DECEASED",
+       "hometown": "Tiên Điền, Hà Tĩnh",
+       "avatarUrl": null,
+       "archived": false,
+       "matchedBy": "LIST"
+      }
+     ],
+     "pageNumber": 0,
+     "pageSize": 1,
+     "totalElements": 3,
+     "totalPages": 3,
+     "last": false,
+     "scopedTotalElements": 3,
+     "completeness": "SCOPE_COMPLETE",
+     "graphVersion": null,
+     "generationDistances": {}
+    },
+    "timestamp": "2026-10-21T19:44:16.808158137"
+   }
+  },
+  "/family-trees/3/members/search?page=0&size=20": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [
+      {
+       "id": 7,
+       "fullName": "Lê Đình Thuận",
+       "gender": "MALE",
+       "birthYear": 1918,
+       "lifeStatus": "DECEASED",
+       "hometown": "Tiên Điền, Hà Tĩnh",
+       "avatarUrl": null,
+       "archived": false,
+       "matchedBy": "LIST"
+      },
+      {
+       "id": 8,
+       "fullName": "Phạm Thị Hiền",
+       "gender": "FEMALE",
+       "birthYear": 1922,
+       "lifeStatus": "DECEASED",
+       "hometown": "Can Lộc, Hà Tĩnh",
+       "avatarUrl": null,
+       "archived": false,
+       "matchedBy": "LIST"
+      },
+      {
+       "id": 9,
+       "fullName": "Lê Đình Hòa",
+       "gender": "MALE",
+       "birthYear": 1945,
+       "lifeStatus": "DECEASED",
+       "hometown": null,
+       "avatarUrl": null,
+       "archived": false,
+       "matchedBy": "LIST"
+      },
+      {
+       "id": 10,
+       "fullName": "Lê Thị Hạnh",
+       "gender": "FEMALE",
+       "birthYear": 1950,
+       "lifeStatus": "ALIVE",
+       "hometown": null,
+       "avatarUrl": null,
+       "archived": false,
+       "matchedBy": "LIST"
+      },
+      {
+       "id": 11,
+       "fullName": "Lê Đình Nghĩa",
+       "gender": "MALE",
+       "birthYear": 1955,
+       "lifeStatus": "ALIVE",
+       "hometown": "Hà Nội",
+       "avatarUrl": null,
+       "archived": false,
+       "matchedBy": "LIST"
+      },
+      {
+       "id": 12,
+       "fullName": "Nguyễn Thị Mai",
+       "gender": "FEMALE",
+       "birthYear": 1948,
+       "lifeStatus": "ALIVE",
+       "hometown": null,
+       "avatarUrl": null,
+       "archived": false,
+       "matchedBy": "LIST"
+      },
+      {
+       "id": 13,
+       "fullName": "Trần Văn Bình",
+       "gender": "MALE",
+       "birthYear": 1947,
+       "lifeStatus": "ALIVE",
+       "hometown": null,
+       "avatarUrl": null,
+       "archived": false,
+       "matchedBy": "LIST"
+      },
+      {
+       "id": 14,
+       "fullName": "Võ Thị Thu",
+       "gender": "FEMALE",
+       "birthYear": 1958,
+       "lifeStatus": "ALIVE",
+       "hometown": null,
+       "avatarUrl": null,
+       "archived": false,
+       "matchedBy": "LIST"
+      },
+      {
+       "id": 15,
+       "fullName": "Lê Đình Minh",
+       "gender": "MALE",
+       "birthYear": 1972,
+       "lifeStatus": "ALIVE",
+       "hometown": "Đà Nẵng",
+       "avatarUrl": null,
+       "archived": false,
+       "matchedBy": "LIST"
+      },
+      {
+       "id": 16,
+       "fullName": "Lê Thị Ngọc",
+       "gender": "FEMALE",
+       "birthYear": 1976,
+       "lifeStatus": "ALIVE",
+       "hometown": null,
+       "avatarUrl": null,
+       "archived": false,
+       "matchedBy": "LIST"
+      },
+      {
+       "id": 17,
+       "fullName": "Trần Thị Thanh",
+       "gender": "FEMALE",
+       "birthYear": 1978,
+       "lifeStatus": "ALIVE",
+       "hometown": null,
+       "avatarUrl": null,
+       "archived": false,
+       "matchedBy": "LIST"
+      },
+      {
+       "id": 18,
+       "fullName": "Lê Đình Khang",
+       "gender": "MALE",
+       "birthYear": 1985,
+       "lifeStatus": "ALIVE",
+       "hometown": null,
+       "avatarUrl": null,
+       "archived": false,
+       "matchedBy": "LIST"
+      },
+      {
+       "id": 19,
+       "fullName": "Đỗ Thị Lan Anh",
+       "gender": "FEMALE",
+       "birthYear": 1975,
+       "lifeStatus": "ALIVE",
+       "hometown": null,
+       "avatarUrl": null,
+       "archived": false,
+       "matchedBy": "LIST"
+      },
+      {
+       "id": 20,
+       "fullName": "Lê Đình An",
+       "gender": "MALE",
+       "birthYear": 2003,
+       "lifeStatus": "ALIVE",
+       "hometown": null,
+       "avatarUrl": null,
+       "archived": false,
+       "matchedBy": "LIST"
+      },
+      {
+       "id": 21,
+       "fullName": "Lê Thị Bảo Châu",
+       "gender": "FEMALE",
+       "birthYear": 2007,
+       "lifeStatus": "ALIVE",
+       "hometown": null,
+       "avatarUrl": null,
+       "archived": false,
+       "matchedBy": "LIST"
+      }
+     ],
+     "pageNumber": 0,
+     "pageSize": 20,
+     "totalElements": 15,
+     "totalPages": 1,
+     "last": true,
+     "scopedTotalElements": 15,
+     "completeness": "SCOPE_COMPLETE",
+     "graphVersion": null,
+     "generationDistances": {}
+    },
+    "timestamp": "2026-10-21T19:44:16.781996253"
+   }
+  },
+  "/family-trees/3/privacy-requests?page=0&size=20": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [],
+     "pageNumber": 0,
+     "pageSize": 20,
+     "totalElements": 0,
+     "totalPages": 0,
+     "last": true
+    },
+    "timestamp": "2026-10-21T19:44:31.938853537"
+   }
+  },
+  "/family-trees/3/proposals?page=0&size=100": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [],
+     "pageNumber": 0,
+     "pageSize": 100,
+     "totalElements": 0,
+     "totalPages": 0,
+     "last": true
+    },
+    "timestamp": "2026-10-21T19:45:17.952831609"
+   }
+  },
+  "/family-trees/3/sibling-orders?page=0&size=20": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [],
+     "pageNumber": 0,
+     "pageSize": 20,
+     "totalElements": 0,
+     "totalPages": 0,
+     "last": true
+    },
+    "timestamp": "2026-10-21T19:44:23.37683841"
+   }
+  },
+  "/notifications?page=0&size=12": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [
+      {
+       "id": 2,
+       "eventId": 1,
+       "title": "Event reminder",
+       "status": "SENT",
+       "createdAt": "2026-10-21T19:42:18.608363"
+      }
+     ],
+     "pageNumber": 0,
+     "pageSize": 12,
+     "totalElements": 1,
+     "totalPages": 1,
+     "last": true
+    },
+    "timestamp": "2026-10-21T19:44:43.353645897"
+   }
+  },
+  "/notifications/preferences": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": [
+     {
+      "eventType": "MEMORIAL",
+      "channel": "IN_APP",
+      "enabled": true
+     },
+     {
+      "eventType": "CLAN_MEETING",
+      "channel": "IN_APP",
+      "enabled": true
+     },
+     {
+      "eventType": "CLAN_ACTIVITY",
+      "channel": "IN_APP",
+      "enabled": true
+     },
+     {
+      "eventType": "OTHER",
+      "channel": "IN_APP",
+      "enabled": true
+     }
+    ],
+    "timestamp": "2026-10-21T19:44:43.357802926"
+   }
+  },
+  "/reports/me?page=0&size=12": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [],
+     "pageNumber": 0,
+     "pageSize": 12,
+     "totalElements": 0,
+     "totalPages": 0,
+     "last": true
+    },
+    "timestamp": "2026-10-21T19:45:17.936455432"
+   }
+  },
+  "/users/me": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "id": 2,
+     "email": "fe-preview-member@example.test",
+     "fullName": "Lê Thị Ngọc (thành viên thử)",
+     "phone": null,
+     "avatarUrl": null,
+     "status": "ACTIVE",
+     "phoneVerified": false,
+     "emailVerified": true
+    },
+    "timestamp": "2026-10-21T19:45:09.830834761"
+   }
+  }
+ }
+}

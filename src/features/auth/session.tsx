@@ -11,6 +11,8 @@ import {
   OFFLINE_SESSION_KEY,
 } from './api/offline-accounts';
 import type { AuthUser } from './schemas';
+import { activateBackendIdentity } from './api/backend-auth';
+import { API_SESSION_ENDED } from '@/shared/api/token-session';
 
 type Session = { name: string; mode: 'local' | 'api'; user: AuthUser };
 type SessionContext = {
@@ -26,7 +28,9 @@ function sessionFor(user: AuthUser | null): Session | null {
 }
 export function SessionProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  const [session, setSession] = useState(() => sessionFor(getActiveLocalUser()));
+  const [session, setSession] = useState(() =>
+    sessionFor(isMockMode ? getActiveLocalUser() : null),
+  );
   const identity = useRef(session?.user);
   const version = useRef(0);
   const [isLoading, setIsLoading] = useState(!isMockMode);
@@ -48,6 +52,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
   const signIn = useCallback(
     (user: AuthUser, remember = false) => {
+      if (!isMockMode) activateBackendIdentity(user);
       const identity = isMockMode ? offlineAccounts.startSession(user, remember) : user;
       queryClient.clear();
       updateSession(identity);
@@ -73,6 +78,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         'Phiên tài khoản đã thay đổi. Kết quả kiểm tra phiên trước không được áp dụng.',
       );
     updateSession(user);
+  }, [updateSession]);
+  useEffect(() => {
+    if (isMockMode) return;
+    const ended = () => updateSession(null);
+    window.addEventListener(API_SESSION_ENDED, ended);
+    return () => window.removeEventListener(API_SESSION_ENDED, ended);
   }, [updateSession]);
   useEffect(() => {
     if (isMockMode) return;
@@ -114,8 +125,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     const startingVersion = ++version.current;
     await authApi.logout();
+    if (!isMockMode && !identity.current) return;
     // A late logout must not clear the cache or let its caller navigate a newer identity away.
-    // This guards FE state only; BE must bind session invalidation/cookies to the proper session.
+    // This guards FE state only; BE must revoke the matching refresh-token family.
     if (startingVersion !== version.current)
       throw new Error('Phiên tài khoản đã thay đổi. Yêu cầu đăng xuất trước không được áp dụng.');
     queryClient.clear();

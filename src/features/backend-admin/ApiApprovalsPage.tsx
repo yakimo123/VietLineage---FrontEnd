@@ -1,0 +1,681 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  GitCompareArrows,
+  History as HistoryIcon,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  XCircle,
+} from 'lucide-react';
+import { Badge, EmptyState } from '@/shared/ui';
+import { ApiError } from '@/shared/api/client';
+import { AdminDialog } from '@/features/administration/components';
+import { useActiveClan } from '@/features/backend-workspace/clan-context';
+import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
+import { genealogyApi } from '@/features/backend-genealogy/queries';
+import { genealogyRepository } from '@/features/backend-genealogy/repository';
+import { proposalActionLabels, type NativeProposal } from '@/features/backend-genealogy/model';
+import { useMemberProfile, useTreeFacts } from '@/features/backend-members/queries';
+import { PersonPortrait } from '@/features/backend-members/PersonPortrait';
+import { foldVietnamese } from '@/features/backend-members/MemberPicker';
+import { ApiAdminHeader, OwnerOnly } from './AdminFrame';
+import { useAccountNames, useProposalDetail } from './queries';
+import {
+  fieldChanges,
+  parsePayload,
+  relationSentence,
+  staleAgainst,
+  type FieldChange,
+} from './proposal-view';
+
+type Tab = 'PENDING' | 'APPROVED' | 'REJECTED' | 'DRAFT';
+type Decision = 'APPROVED' | 'REJECTED' | 'REQUEST_CHANGES';
+type Chosen = { proposal: NativeProposal; decision: Decision; target: string; summary?: string };
+const tabs: { value: Tab; label: string }[] = [
+  { value: 'PENDING', label: 'Chờ duyệt' },
+  { value: 'APPROVED', label: 'Đã duyệt' },
+  { value: 'REJECTED', label: 'Từ chối' },
+  { value: 'DRAFT', label: 'Cần bổ sung' },
+];
+const statusTexts: Record<string, string> = {
+  PENDING: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Đã từ chối',
+  DRAFT: 'Cần bổ sung',
+  CANCELLED: 'Đã hủy',
+};
+
+export function ApiApprovalsPage() {
+  const { tree } = useActiveClan();
+  return (
+    <OwnerOnly>
+      {tree ? (
+        <Approvals key={tree.id} treeId={tree.id} />
+      ) : (
+        <div className="administration-page">
+          <ApiAdminHeader
+            title="Phê duyệt thay đổi"
+            description="Đối chiếu đề xuất trước khi cập nhật vào gia phả."
+          />
+          <EmptyState
+            title="Dòng họ chưa có cây gia phả"
+            description="Tạo cây gia phả trước để nhận đề xuất chỉnh sửa."
+          />
+        </div>
+      )}
+    </OwnerOnly>
+  );
+}
+
+function Approvals({ treeId }: { treeId: number }) {
+  const { userId, clanId, refresh } = useActiveClan();
+  const [params] = useSearchParams();
+  const requested = Number(params.get('proposal')) || null;
+  const proposals = useQuery({
+    queryKey: ['api', userId, 'proposals-all', treeId],
+    queryFn: ({ signal }) => genealogyApi.proposals(treeId, 0, signal),
+    retry: false,
+    staleTime: 10_000,
+  });
+  const facts = useTreeFacts(treeId);
+  const names = useAccountNames(clanId, treeId);
+  const [tab, setTab] = useState<Tab>('PENDING');
+  const [search, setSearch] = useState('');
+  const [type, setType] = useState('all');
+  const [sender, setSender] = useState('all');
+  const [chosen, setChosen] = useState<Chosen | null>(null);
+  const [feedback, setFeedback] = useState('');
+  const all = useMemo(() => proposals.data?.content ?? [], [proposals.data]);
+  const nameOf = (id: number) => facts.facts?.byId.get(id)?.fullName ?? 'Hồ sơ trong cây';
+  const genderOf = (id: number) => facts.facts?.byId.get(id)?.gender;
+  const senders = [...new Set(all.map((item) => item.proposerId))];
+  const words = foldVietnamese(search).split(/\s+/).filter(Boolean);
+  // Waiting proposals are handled in the order they arrived; decided ones show the latest first.
+  const filtered = all
+    .filter(
+      (item) =>
+        item.status === tab &&
+        (type === 'all' || item.action === type) &&
+        (sender === 'all' || String(item.proposerId) === sender) &&
+        (!words.length ||
+          words.every((word) =>
+            foldVietnamese(
+              `${item.title} ${item.description ?? ''} ${item.action === 'PATCH_MEMBER' && item.targetId ? nameOf(item.targetId) : ''} ${names.nameOf(item.proposerId).name}`,
+            ).includes(word),
+          )),
+    )
+    .sort((a, b) => (tab === 'PENDING' ? a.id - b.id : b.id - a.id));
+  useEffect(() => {
+    if (!requested || !proposals.data) return;
+    const found = proposals.data.content.find((item) => item.id === requested);
+    if (found && found.status !== 'CANCELLED') setTab(found.status as Tab);
+    const timer = window.setTimeout(
+      () =>
+        document
+          .getElementById(`proposal-${requested}`)
+          ?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+      250,
+    );
+    return () => window.clearTimeout(timer);
+  }, [requested, proposals.data]);
+  const hasFilters = Boolean(search || type !== 'all' || sender !== 'all');
+  return (
+    <div className="administration-page">
+      <ApiAdminHeader
+        title="Phê duyệt thay đổi"
+        description="Đối chiếu thông tin, quan hệ gia đình và lý do trước khi cập nhật vào gia phả."
+        actions={
+          <Link className="button button-secondary" to="/administration">
+            <ArrowLeft size={16} aria-hidden="true" />
+            Quay lại quản trị
+          </Link>
+        }
+      />
+      {feedback && (
+        <p className="admin-feedback" role="status">
+          {feedback}
+        </p>
+      )}
+      <div className="admin-status-tabs" role="tablist" aria-label="Trạng thái phê duyệt">
+        {tabs.map(({ value, label }) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={tab === value}
+            className={tab === value ? 'active' : ''}
+            onClick={() => setTab(value)}
+          >
+            {label}
+            <span>{all.filter((item) => item.status === value).length}</span>
+          </button>
+        ))}
+      </div>
+      <section className="card admin-filter-bar">
+        <label className="admin-search">
+          <Search size={18} />
+          <input
+            className="input"
+            aria-label="Tìm đề xuất"
+            placeholder="Tìm theo tên hồ sơ, người gửi hoặc nội dung…"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </label>
+        <select
+          className="select"
+          aria-label="Loại đề xuất"
+          value={type}
+          onChange={(event) => setType(event.target.value)}
+        >
+          <option value="all">Loại: Tất cả</option>
+          {Object.entries(proposalActionLabels).map(([key, value]) => (
+            <option key={key} value={key}>
+              {value}
+            </option>
+          ))}
+        </select>
+        <select
+          className="select"
+          aria-label="Người gửi"
+          value={sender}
+          onChange={(event) => setSender(event.target.value)}
+        >
+          <option value="all">Người gửi: Tất cả</option>
+          {senders.map((id) => (
+            <option key={id} value={id}>
+              {names.nameOf(id).name}
+            </option>
+          ))}
+        </select>
+        <button
+          className="button button-ghost"
+          type="button"
+          onClick={() => {
+            setSearch('');
+            setType('all');
+            setSender('all');
+          }}
+        >
+          Đặt lại
+        </button>
+      </section>
+      <div className="admin-proposal-list" role="tabpanel">
+        {proposals.isPending ? (
+          <WorkspaceSkeleton rows={3} label="Đang tải đề xuất…" variant="cards" />
+        ) : proposals.isError ? (
+          <WorkspaceProblem
+            error={proposals.error}
+            scope="đề xuất"
+            retry={() => void proposals.refetch()}
+          />
+        ) : filtered.length ? (
+          filtered.map((proposal) => (
+            <ProposalCard
+              key={`${proposal.id}-${proposal.version}`}
+              treeId={treeId}
+              proposal={proposal}
+              focused={proposal.id === requested}
+              senderName={names.nameOf(proposal.proposerId).name}
+              nameOf={nameOf}
+              genderOf={genderOf}
+              onDecide={setChosen}
+            />
+          ))
+        ) : (
+          <section className="card">
+            <EmptyState
+              title={
+                hasFilters
+                  ? 'Không có đề xuất phù hợp'
+                  : tab === 'PENDING'
+                    ? 'Không có đề xuất đang chờ'
+                    : 'Chưa có đề xuất ở trạng thái này'
+              }
+              description={
+                hasFilters
+                  ? 'Thử từ khóa khác hoặc đặt lại bộ lọc.'
+                  : 'Khi thành viên gửi đề xuất sửa hồ sơ hoặc thêm quan hệ, đề xuất sẽ xuất hiện ở đây.'
+              }
+              action={
+                <Link className="button button-secondary" to="/members">
+                  Xem thành viên
+                </Link>
+              }
+            />
+          </section>
+        )}
+        {proposals.data && !proposals.data.last && (
+          <p className="muted">Đang hiển thị 100 đề xuất đầu tiên.</p>
+        )}
+      </div>
+      {chosen && (
+        <DecisionDialog
+          treeId={treeId}
+          chosen={chosen}
+          onClose={() => setChosen(null)}
+          onReload={() => {
+            setChosen(null);
+            void proposals.refetch();
+            refresh();
+          }}
+          onDone={(text) => {
+            setChosen(null);
+            setFeedback(text);
+            void proposals.refetch();
+            refresh();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function Comparison({ changes, current }: { changes: FieldChange[]; current: boolean }) {
+  if (!changes.length) return null;
+  if (!current)
+    return (
+      <div className="admin-comparison api-comparison-single">
+        <section>
+          <h3>
+            <CheckCircle2 size={17} />
+            Nội dung đề xuất
+          </h3>
+          {changes.map((field) => (
+            <p key={field.key}>
+              <span>{field.label}</span>
+              <strong>{field.after}</strong>
+            </p>
+          ))}
+        </section>
+      </div>
+    );
+  return (
+    <div className="admin-comparison">
+      <section>
+        <h3>
+          <HistoryIcon size={17} />
+          Thông tin hiện tại
+        </h3>
+        {changes.map((field) => (
+          <p key={field.key}>
+            <span>{field.label}</span>
+            <strong>{field.before}</strong>
+          </p>
+        ))}
+      </section>
+      <section>
+        <h3>
+          <CheckCircle2 size={17} />
+          Thông tin đề xuất
+        </h3>
+        {changes.map((field) => (
+          <p key={field.key} className={field.changed ? 'admin-field-changed' : ''}>
+            <span>{field.label}</span>
+            <strong>{field.after}</strong>
+          </p>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function ProposalCard({
+  treeId,
+  proposal,
+  focused,
+  senderName,
+  nameOf,
+  genderOf,
+  onDecide,
+}: {
+  treeId: number;
+  proposal: NativeProposal;
+  focused: boolean;
+  senderName: string;
+  nameOf: (id: number) => string;
+  genderOf: (id: number) => string | null | undefined;
+  onDecide: (chosen: Chosen) => void;
+}) {
+  const { userId } = useActiveClan();
+  const pending = proposal.status === 'PENDING';
+  const detail = useProposalDetail(treeId, proposal);
+  const payload = parsePayload(detail.data?.payloadJson);
+  const memberTarget =
+    proposal.action === 'PATCH_MEMBER' ? (proposal.targetId ?? undefined) : undefined;
+  const member = useMemberProfile(treeId, pending ? memberTarget : undefined);
+  const relationship = useQuery({
+    queryKey: ['api', userId, 'relationship', treeId, proposal.targetId],
+    queryFn: ({ signal }) => genealogyRepository.relationship(treeId, proposal.targetId!, signal),
+    enabled: proposal.action === 'PATCH_RELATIONSHIP' && Boolean(proposal.targetId),
+    retry: false,
+  });
+  const relation = proposal.action !== 'PATCH_MEMBER';
+  const relationFacts =
+    proposal.action === 'PATCH_RELATIONSHIP'
+      ? relationship.data && { ...relationship.data, ...(payload ?? {}) }
+      : proposal.action === 'CREATE_RELATIONSHIP'
+        ? payload
+        : null;
+  const focusId =
+    memberTarget ?? (relationFacts?.toMemberId ? Number(relationFacts.toMemberId) : undefined);
+  const target = focusId ? nameOf(focusId) : proposal.title;
+  const sentence = relationFacts ? relationSentence(relationFacts, nameOf, genderOf) : undefined;
+  const changes = !payload
+    ? []
+    : proposal.action === 'PATCH_MEMBER'
+      ? fieldChanges(pending ? member.data : undefined, payload)
+      : proposal.action === 'PATCH_RELATIONSHIP'
+        ? fieldChanges(pending ? relationship.data : undefined, payload)
+        : [];
+  const stale =
+    pending &&
+    staleAgainst(proposal.action === 'PATCH_MEMBER' ? member.data : relationship.data, payload);
+  return (
+    <article
+      id={`proposal-${proposal.id}`}
+      className={`card admin-proposal ${focused ? 'admin-proposal-focused' : ''}`}
+    >
+      <header>
+        {focusId ? (
+          <PersonPortrait name={target} />
+        ) : (
+          <span className="api-proposal-icon" aria-hidden="true">
+            <GitCompareArrows size={19} />
+          </span>
+        )}
+        <div>
+          <h2>{target}</h2>
+          <div className="inline-actions">
+            <Badge tone="neutral">{proposalActionLabels[proposal.action ?? ''] ?? 'Đề xuất'}</Badge>
+            <Badge tone={relation ? 'gold' : 'neutral'}>
+              {relation ? 'Ảnh hưởng cây gia phả' : 'Thông tin hồ sơ'}
+            </Badge>
+          </div>
+          <p>
+            {proposal.title} • Người gửi: {senderName}
+          </p>
+        </div>
+        <Badge tone={pending ? 'gold' : proposal.status === 'APPROVED' ? 'green' : 'neutral'}>
+          {statusTexts[proposal.status] ?? 'Đề xuất'}
+        </Badge>
+      </header>
+      {proposal.description && (
+        <p className="admin-proposal-description">“{proposal.description}”</p>
+      )}
+      {detail.isPending ? (
+        <WorkspaceSkeleton rows={1} label="Đang tải nội dung đề xuất…" />
+      ) : detail.isError ? (
+        <WorkspaceProblem
+          error={detail.error}
+          scope="nội dung đề xuất"
+          compact
+          retry={() => void detail.refetch()}
+        />
+      ) : !payload ? (
+        <p className="muted">Đề xuất này không kèm nội dung thay đổi.</p>
+      ) : null}
+      {relation && pending && (
+        <div className="admin-warning">
+          <GitCompareArrows size={18} />
+          <p>
+            Thay đổi này liên quan đến quan hệ trong cây. Hãy kiểm tra người liên quan và nguồn
+            thông tin trước khi duyệt.
+          </p>
+        </div>
+      )}
+      {stale && (
+        <div className="admin-warning api-stale-warning">
+          <AlertTriangle size={18} />
+          <p>
+            {proposal.action === 'PATCH_MEMBER' ? 'Hồ sơ' : 'Quan hệ'} đã được sửa sau khi đề xuất
+            này được gửi. Nếu không duyệt được, hãy chọn “Yêu cầu bổ sung” để người gửi cập nhật lại
+            theo thông tin mới.
+          </p>
+        </div>
+      )}
+      {sentence && (
+        <div className="api-relation-proposal">
+          <strong>{sentence}</strong>
+          {proposal.action === 'CREATE_RELATIONSHIP' && relationFacts?.sourceNote ? (
+            <small>Nguồn: {String(relationFacts.sourceNote)}</small>
+          ) : null}
+        </div>
+      )}
+      {proposal.action === 'PATCH_MEMBER' && pending && member.isError ? (
+        <WorkspaceProblem
+          error={member.error}
+          scope="hồ sơ hiện tại"
+          compact
+          retry={() => void member.refetch()}
+        />
+      ) : (
+        <Comparison changes={changes} current={pending} />
+      )}
+      <footer>
+        <div>
+          {focusId && (
+            <Link className="text-link" to={`/members/${focusId}`}>
+              Xem hồ sơ liên quan →
+            </Link>
+          )}
+          {relation && focusId && (
+            <Link className="text-link" to={`/tree?focus=${focusId}`}>
+              Xem trên cây gia phả →
+            </Link>
+          )}
+        </div>
+        {pending ? (
+          <div className="inline-actions">
+            <button
+              className="button button-ghost"
+              type="button"
+              onClick={() =>
+                onDecide({ proposal, decision: 'REQUEST_CHANGES', target, summary: sentence })
+              }
+            >
+              <RotateCcw size={16} />
+              Yêu cầu bổ sung
+            </button>
+            <button
+              className="button admin-button-reject"
+              type="button"
+              onClick={() =>
+                onDecide({ proposal, decision: 'REJECTED', target, summary: sentence })
+              }
+            >
+              <XCircle size={17} />
+              Từ chối
+            </button>
+            <button
+              className="button button-primary"
+              type="button"
+              disabled={detail.isPending}
+              onClick={() =>
+                onDecide({ proposal, decision: 'APPROVED', target, summary: sentence })
+              }
+            >
+              <Check size={17} />
+              Phê duyệt
+            </button>
+          </div>
+        ) : (
+          <p className="admin-review-note">
+            <strong>
+              {proposal.status === 'APPROVED'
+                ? 'Đã duyệt và áp dụng vào gia phả'
+                : proposal.status === 'REJECTED'
+                  ? 'Đã từ chối, gia phả giữ nguyên'
+                  : proposal.status === 'DRAFT'
+                    ? 'Đã trả lại để người gửi bổ sung'
+                    : 'Đề xuất đã được hủy'}
+            </strong>
+          </p>
+        )}
+      </footer>
+    </article>
+  );
+}
+
+function DecisionDialog({
+  treeId,
+  chosen,
+  onClose,
+  onReload,
+  onDone,
+}: {
+  treeId: number;
+  chosen: Chosen;
+  onClose: () => void;
+  onReload: () => void;
+  onDone: (text: string) => void;
+}) {
+  const { proposal, decision, target, summary } = chosen;
+  const [comment, setComment] = useState(
+    decision === 'APPROVED' ? 'Đã đối chiếu và đồng ý cập nhật.' : '',
+  );
+  const [confirmed, setConfirmed] = useState(false);
+  const review = useMutation({
+    mutationFn: () =>
+      genealogyRepository.review(treeId, proposal.id, proposal.version, decision, comment.trim()),
+    onSuccess: () =>
+      onDone(
+        decision === 'APPROVED'
+          ? `Đã duyệt đề xuất cho ${target}; thay đổi đã được cập nhật vào gia phả.`
+          : decision === 'REJECTED'
+            ? `Đã từ chối đề xuất cho ${target}. Gia phả giữ nguyên.`
+            : `Đã trả lại đề xuất cho ${target} để người gửi bổ sung.`,
+      ),
+  });
+  const minimum = decision === 'APPROVED' ? 1 : 10;
+  const code = review.error instanceof ApiError ? review.error.errorCode : undefined;
+  const conflict = Boolean(
+    code && (code.endsWith('VERSION_CONFLICT') || code === 'PROPOSAL_NOT_PENDING'),
+  );
+  return (
+    <AdminDialog
+      busy={review.isPending}
+      title={
+        decision === 'APPROVED'
+          ? 'Xác nhận phê duyệt'
+          : decision === 'REJECTED'
+            ? 'Từ chối đề xuất'
+            : 'Yêu cầu bổ sung'
+      }
+      onClose={onClose}
+    >
+      <div className="api-decision-summary">
+        <strong>{target}</strong>
+        <span>{summary ?? proposal.title}</span>
+      </div>
+      <p className="muted">
+        {decision === 'APPROVED'
+          ? 'Khi duyệt, thay đổi được cập nhật ngay vào gia phả và ghi vào lịch sử hoạt động.'
+          : decision === 'REJECTED'
+            ? 'Đề xuất sẽ đóng lại; dữ liệu gia phả giữ nguyên.'
+            : 'Đề xuất được trả lại người gửi; họ gửi một đề xuất mới sau khi bổ sung.'}
+      </p>
+      <form
+        className="admin-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          review.mutate();
+        }}
+      >
+        {decision !== 'APPROVED' && (
+          <div className="admin-reason-suggestions">
+            {[
+              'Thiếu nguồn minh chứng',
+              'Thông tin chưa chính xác',
+              'Có hồ sơ trùng',
+              'Quan hệ chưa được xác nhận',
+            ].map((suggestion) => (
+              <button
+                type="button"
+                key={suggestion}
+                disabled={review.isPending}
+                onClick={() =>
+                  setComment((current) =>
+                    current ? `${current}; ${suggestion.toLocaleLowerCase('vi')}` : suggestion,
+                  )
+                }
+              >
+                + {suggestion}
+              </button>
+            ))}
+          </div>
+        )}
+        <label className="field">
+          {decision === 'APPROVED' ? 'Ghi chú đối chiếu' : `Lý do (ít nhất ${minimum} ký tự)`}
+          <textarea
+            className="textarea"
+            value={comment}
+            maxLength={2000}
+            disabled={review.isPending}
+            onChange={(event) => setComment(event.target.value)}
+          />
+        </label>
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={confirmed}
+            disabled={review.isPending}
+            onChange={(event) => setConfirmed(event.target.checked)}
+          />
+          <span>Tôi đã xem nội dung đề xuất và đối chiếu với hồ sơ hiện tại.</span>
+        </label>
+        {review.isError && (
+          <WorkspaceProblem
+            error={review.error}
+            scope="đề xuất"
+            compact
+            title={conflict ? 'Chưa thể áp dụng đề xuất' : undefined}
+            description={
+              code === 'PROPOSAL_NOT_PENDING'
+                ? 'Đề xuất này vừa được xử lý. Hãy tải lại danh sách.'
+                : conflict
+                  ? 'Hồ sơ hoặc đề xuất đã thay đổi sau khi gửi. Hãy tải lại; nếu hồ sơ đã được sửa, chọn “Yêu cầu bổ sung” để người gửi cập nhật lại.'
+                  : undefined
+            }
+          />
+        )}
+        <div className="admin-footer-actions">
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={review.isPending}
+            onClick={onClose}
+          >
+            Hủy bỏ
+          </button>
+          {conflict ? (
+            <button type="button" className="button button-primary" onClick={onReload}>
+              <RefreshCw size={16} aria-hidden="true" />
+              Tải lại danh sách
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className={`button ${decision === 'APPROVED' ? 'button-primary' : 'admin-button-reject'}`}
+              disabled={review.isPending || !confirmed || comment.trim().length < minimum}
+            >
+              {review.isPending
+                ? 'Đang xử lý…'
+                : decision === 'APPROVED'
+                  ? 'Xác nhận phê duyệt'
+                  : decision === 'REJECTED'
+                    ? 'Xác nhận từ chối'
+                    : 'Trả lại để bổ sung'}
+            </button>
+          )}
+        </div>
+      </form>
+    </AdminDialog>
+  );
+}
