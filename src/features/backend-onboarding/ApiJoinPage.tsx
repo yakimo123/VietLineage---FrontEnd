@@ -211,7 +211,10 @@ function JoinScreen() {
               {mine.map((clan) => (
                 <li key={clan.id}>
                   <span className="api-join-letter" aria-hidden="true">
-                    {clan.name.replace(/^(dòng\s+)?họ\s+/i, '').slice(0, 1).toUpperCase()}
+                    {clan.name
+                      .replace(/^(dòng\s+)?họ\s+/i, '')
+                      .slice(0, 1)
+                      .toUpperCase()}
                   </span>
                   <div>
                     <strong>{clan.name}</strong>
@@ -367,7 +370,10 @@ function JoinScreen() {
                   {results.slice(0, 8).map((clan) => (
                     <li key={clan.id}>
                       <span className="api-join-letter" aria-hidden="true">
-                        {clan.name.replace(/^(dòng\s+)?họ\s+/i, '').slice(0, 1).toUpperCase()}
+                        {clan.name
+                          .replace(/^(dòng\s+)?họ\s+/i, '')
+                          .slice(0, 1)
+                          .toUpperCase()}
                       </span>
                       <div>
                         <strong>{clan.name}</strong>
@@ -495,7 +501,11 @@ function InvitationCard({
           ? 'Lời mời đã hết hạn. Hãy xin quản trị viên gửi mã mới.'
           : `Mời ${invitation.inviteeEmail} tham gia với tư cách thành viên · hết hạn ${formatServerDateTime(invitation.expiredAt) ?? 'sau 7 ngày'}`;
   return (
-    <section className="join-clan-result api-join-invite" aria-label="Lời mời tìm thấy" tabIndex={-1}>
+    <section
+      className="join-clan-result api-join-invite"
+      aria-label="Lời mời tìm thấy"
+      tabIndex={-1}
+    >
       <span className="join-result-icon">
         <Users size={25} aria-hidden="true" />
       </span>
@@ -592,7 +602,8 @@ function AcceptDialog({
   const [busy, setBusy] = useState(false);
   const { markClean } = useUnsavedChanges({ dirty: false, pending: busy });
   const accept = useMutation({
-    mutationFn: () => backendClanRepository.respondInvitation(found.invitation.inviteCode, 'accept'),
+    mutationFn: () =>
+      backendClanRepository.respondInvitation(found.invitation.inviteCode, 'accept'),
     onMutate: () => setBusy(true),
     onSettled: () => setBusy(false),
     onSuccess: (row) => {
@@ -686,7 +697,11 @@ function CreateClanDialog({
   });
   const duplicate = create.error instanceof ApiError && create.error.status === 409;
   return (
-    <JoinDialog title="Tạo dòng họ mới" busy={create.isPending} onClose={() => confirmDiscard(onClose)}>
+    <JoinDialog
+      title="Tạo dòng họ mới"
+      busy={create.isPending}
+      onClose={() => confirmDiscard(onClose)}
+    >
       <form
         className="join-dialog-form"
         onSubmit={(event) => {

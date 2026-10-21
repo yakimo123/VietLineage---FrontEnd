@@ -64,7 +64,8 @@ async function otpFor(email, after) {
     if (response.ok) {
       const message = await response.json();
       if (/^\d{6}$/.test(message.otp ?? '') && message.receivedAt !== after) return message.otp;
-    } else if (response.status !== 404) throw new Error(`Test mailbox failed (${response.status}).`);
+    } else if (response.status !== 404)
+      throw new Error(`Test mailbox failed (${response.status}).`);
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   throw new Error('The local test mailbox did not receive a verification OTP.');
@@ -185,8 +186,14 @@ async function main() {
   const marry = (husband, wife, from) =>
     relate(husband, wife, 'SPOUSE', { partnershipState: 'ACTIVE', validFrom: year(from) });
   const child = async (father, mother, kid) => {
-    await relate(father, kid, 'PARENT_CHILD', { parentageKind: 'BIOLOGICAL', parentRole: 'FATHER' });
-    await relate(mother, kid, 'PARENT_CHILD', { parentageKind: 'BIOLOGICAL', parentRole: 'MOTHER' });
+    await relate(father, kid, 'PARENT_CHILD', {
+      parentageKind: 'BIOLOGICAL',
+      parentRole: 'FATHER',
+    });
+    await relate(mother, kid, 'PARENT_CHILD', {
+      parentageKind: 'BIOLOGICAL',
+      parentRole: 'MOTHER',
+    });
   };
   // Đời 1
   const lunarAnniversary = (dayOfMonth, month, rawText) => ({

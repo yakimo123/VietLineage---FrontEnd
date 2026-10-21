@@ -99,7 +99,9 @@ test('native owner clan/roles/invitation → invitee acceptance → website/post
   await page.getByRole('button', { name: 'Dòng họ & thành viên', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Thành viên tài khoản & vai trò' })).toBeVisible();
   await page.getByText('Thiết lập vai trò nâng cao', { exact: true }).click();
-  await page.getByRole('combobox', { name: 'Loại vai trò', exact: true }).selectOption('CLAN_MANAGER');
+  await page
+    .getByRole('combobox', { name: 'Loại vai trò', exact: true })
+    .selectOption('CLAN_MANAGER');
   await page.getByLabel('Tên hiển thị', { exact: true }).fill('Quản lý nội dung kiểm thử');
   await page.getByRole('button', { name: 'Tạo vai trò', exact: true }).click();
   await expect(

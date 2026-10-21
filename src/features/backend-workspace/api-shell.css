@@ -506,8 +506,7 @@
   padding: 28px 30px;
   border-top: 3px solid var(--gold-accent);
   background:
-    radial-gradient(circle at 100% 0%, rgb(244 213 141 / 28%), transparent 42%),
-    var(--surface);
+    radial-gradient(circle at 100% 0%, rgb(244 213 141 / 28%), transparent 42%), var(--surface);
 }
 .developing-hero-icon {
   display: grid;

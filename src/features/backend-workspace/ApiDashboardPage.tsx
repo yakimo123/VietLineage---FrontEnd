@@ -201,7 +201,9 @@ export function ApiDashboardPage() {
               ? 'Tính trên phần cây đã tải; cây còn tiếp tục'
               : 'Tiếp nối những câu chuyện cội nguồn'
           }
-          state={!tree ? 'success' : graph.isError ? 'error' : graph.isPending ? 'pending' : 'success'}
+          state={
+            !tree ? 'success' : graph.isError ? 'error' : graph.isPending ? 'pending' : 'success'
+          }
         />
         <Stat
           label="SỰ KIỆN SẮP TỚI"
@@ -348,7 +350,10 @@ export function ApiDashboardPage() {
             <section className="card dashboard-panel">
               <div className="dashboard-section-heading">
                 <h2>Ký ức và câu chuyện dòng họ</h2>
-                <Link to={site.data?.content.length ? '/website' : '/members'} className="text-link">
+                <Link
+                  to={site.data?.content.length ? '/website' : '/members'}
+                  className="text-link"
+                >
                   {site.data?.content.length ? 'Trang dòng họ' : 'Xem hồ sơ'}
                   <ArrowRight size={15} />
                 </Link>
@@ -494,7 +499,13 @@ export function ApiDashboardPage() {
             )}
             <Link
               className="text-link"
-              to={personal ? `/tree?focus=${personal.id}` : personal === undefined ? '/account' : '/tree'}
+              to={
+                personal
+                  ? `/tree?focus=${personal.id}`
+                  : personal === undefined
+                    ? '/account'
+                    : '/tree'
+              }
             >
               {personal ? 'Xem trên cây gia phả' : 'Liên kết hồ sơ gia phả'}
               <ArrowRight size={15} />

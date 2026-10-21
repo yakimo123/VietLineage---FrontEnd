@@ -48,7 +48,11 @@ import type {
 } from './model';
 import './workspace.css';
 import './product-shell.css';
-import { BackendWorkspaceShell, workspaceSections, type WorkspaceSection } from './BackendWorkspaceShell';
+import {
+  BackendWorkspaceShell,
+  workspaceSections,
+  type WorkspaceSection,
+} from './BackendWorkspaceShell';
 
 const BackendGenealogyPanel = lazy(() =>
   import('@/features/backend-genealogy').then((m) => ({ default: m.BackendGenealogyPanel })),
@@ -160,7 +164,9 @@ export function BackendWorkspacePage() {
   const [signOutError, setSignOutError] = useState('');
   const [signingOut, setSigningOut] = useState(false);
   const selected = selection?.identity === identity ? selection.clan : null;
-  const showClanChooser = choosingClan || (!selected && workspaceSections.find((item)=>item.id===section)?.group==='family');
+  const showClanChooser =
+    choosingClan ||
+    (!selected && workspaceSections.find((item) => item.id === section)?.group === 'family');
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['backend-workspace', identity] });
   };
@@ -188,23 +194,50 @@ export function BackendWorkspacePage() {
     }
   };
   return (
-    <BackendWorkspaceShell section={section} name={session?.name??'Tài khoản'} clanName={selected?.name} choosingClan={showClanChooser} onChooseClan={()=>setChoosingClan(!showClanChooser)} onSection={(next)=>{if(next!==section)confirm(()=>{setSection(next);setChoosingClan(false);});}} signingOut={signingOut} onLogout={()=>confirm(()=>{void logout();})}>
+    <BackendWorkspaceShell
+      section={section}
+      name={session?.name ?? 'Tài khoản'}
+      clanName={selected?.name}
+      choosingClan={showClanChooser}
+      onChooseClan={() => setChoosingClan(!showClanChooser)}
+      onSection={(next) => {
+        if (next !== section)
+          confirm(() => {
+            setSection(next);
+            setChoosingClan(false);
+          });
+      }}
+      signingOut={signingOut}
+      onLogout={() =>
+        confirm(() => {
+          void logout();
+        })
+      }
+    >
       <main id="backend-main-content" className="bw-main" tabIndex={-1}>
         <section className="bw-intro">
           <div>
             <p className="bw-eyebrow">GÌN GIỮ CỘI NGUỒN · KẾT NỐI CÁC THẾ HỆ</p>
-            <h1>{section==='tree'?'Không gian gia phả':workspaceSections.find((item)=>item.id===section)?.label}</h1>
-            <p>{selected?.name??'Chọn không gian gia đình để bắt đầu lưu giữ và kết nối.'}</p>
+            <h1>
+              {section === 'tree'
+                ? 'Không gian gia phả'
+                : workspaceSections.find((item) => item.id === section)?.label}
+            </h1>
+            <p>{selected?.name ?? 'Chọn không gian gia đình để bắt đầu lưu giữ và kết nối.'}</p>
           </div>
           <div className="bw-intro-icon" aria-hidden="true">
             <Trees size={42} />
           </div>
         </section>
-        <details className="bw-connection-note"><summary><ShieldCheck size={15} aria-hidden="true"/>Dữ liệu và quyền truy cập</summary>
+        <details className="bw-connection-note">
+          <summary>
+            <ShieldCheck size={15} aria-hidden="true" />
+            Dữ liệu và quyền truy cập
+          </summary>
           <p>
             Dữ liệu được đọc và ghi trực tiếp qua API. Quyền xem, sửa và duyệt do máy chủ kiểm tra ở
-            từng dòng họ và cây. Không dùng dữ liệu mô phỏng thay thế khi kết nối gặp lỗi.
-            Không suy quyền từ tên vai trò.
+            từng dòng họ và cây. Không dùng dữ liệu mô phỏng thay thế khi kết nối gặp lỗi. Không suy
+            quyền từ tên vai trò.
           </p>
         </details>
         {signOutError && (
@@ -213,79 +246,81 @@ export function BackendWorkspacePage() {
           </p>
         )}
         <div className="bw-workspace-grid">
-          {showClanChooser && <section id="backend-clan-chooser" className="bw-clan-panel" aria-label="Chọn dòng họ">
-            <div className="bw-section-heading">
-              <div>
-                <p className="bw-eyebrow">KHÔNG GIAN GIA ĐÌNH</p>
-                <h2>Danh mục dòng họ</h2>
-              </div>
-              <Database size={22} aria-hidden="true" />
-            </div>
-            <p className="bw-help">
-              Danh mục máy chủ không phải danh sách dòng họ bạn đã tham gia. Chỉ những cây được máy
-              chủ cho phép mới mở được.
-            </p>
-            {catalogue.isPending && <LoadingState label="Đang tải danh mục…" />}
-            {catalogue.isError && (
-              <ErrorState
-                error={catalogue.error}
-                retry={() => {
-                  void catalogue.refetch();
-                }}
-              />
-            )}
-            {catalogue.isSuccess && (
-              <>
-                <div className="bw-clan-list">
-                  {catalogue.data.content.map((clan) => (
-                    <button
-                      key={clan.id}
-                      type="button"
-                      aria-pressed={selected?.id === clan.id}
-                      className={`bw-clan-choice${selected?.id === clan.id ? ' selected' : ''}`}
-                      onClick={() => chooseClan(clan)}
-                    >
-                      <span className="bw-clan-avatar" aria-hidden="true">
-                        {clan.name.trim().slice(0, 1) || 'H'}
-                      </span>
-                      <span>
-                        <strong>{clan.name}</strong>
-                        <small>{clan.code || `Mã dòng họ #${clan.id}`}</small>
-                      </span>
-                      {selected?.id === clan.id ? (
-                        <Check size={17} aria-hidden="true" />
-                      ) : (
-                        <ArrowRight size={17} aria-hidden="true" />
-                      )}
-                    </button>
-                  ))}
+          {showClanChooser && (
+            <section id="backend-clan-chooser" className="bw-clan-panel" aria-label="Chọn dòng họ">
+              <div className="bw-section-heading">
+                <div>
+                  <p className="bw-eyebrow">KHÔNG GIAN GIA ĐÌNH</p>
+                  <h2>Danh mục dòng họ</h2>
                 </div>
-                {!catalogue.data.content.length && (
-                  <div className="bw-empty">
-                    <Trees size={28} aria-hidden="true" />
-                    <h3>Chưa có dòng họ trong danh mục</h3>
-                    <p>Máy chủ chưa trả về dữ liệu ở trang này.</p>
-                    <button
-                      type="button"
-                      className="button button-secondary"
-                      onClick={() => {
-                        void catalogue.refetch();
-                      }}
-                    >
-                      Tải lại danh mục
-                    </button>
-                  </div>
-                )}
-                <Pagination
-                  label="Phân trang danh mục dòng họ"
-                  page={page}
-                  last={catalogue.data.last}
-                  busy={catalogue.isFetching}
-                  onChange={(next) => confirm(() => setPage(next))}
+                <Database size={22} aria-hidden="true" />
+              </div>
+              <p className="bw-help">
+                Danh mục máy chủ không phải danh sách dòng họ bạn đã tham gia. Chỉ những cây được
+                máy chủ cho phép mới mở được.
+              </p>
+              {catalogue.isPending && <LoadingState label="Đang tải danh mục…" />}
+              {catalogue.isError && (
+                <ErrorState
+                  error={catalogue.error}
+                  retry={() => {
+                    void catalogue.refetch();
+                  }}
                 />
-              </>
-            )}
-          </section>}
+              )}
+              {catalogue.isSuccess && (
+                <>
+                  <div className="bw-clan-list">
+                    {catalogue.data.content.map((clan) => (
+                      <button
+                        key={clan.id}
+                        type="button"
+                        aria-pressed={selected?.id === clan.id}
+                        className={`bw-clan-choice${selected?.id === clan.id ? ' selected' : ''}`}
+                        onClick={() => chooseClan(clan)}
+                      >
+                        <span className="bw-clan-avatar" aria-hidden="true">
+                          {clan.name.trim().slice(0, 1) || 'H'}
+                        </span>
+                        <span>
+                          <strong>{clan.name}</strong>
+                          <small>{clan.code || `Mã dòng họ #${clan.id}`}</small>
+                        </span>
+                        {selected?.id === clan.id ? (
+                          <Check size={17} aria-hidden="true" />
+                        ) : (
+                          <ArrowRight size={17} aria-hidden="true" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  {!catalogue.data.content.length && (
+                    <div className="bw-empty">
+                      <Trees size={28} aria-hidden="true" />
+                      <h3>Chưa có dòng họ trong danh mục</h3>
+                      <p>Máy chủ chưa trả về dữ liệu ở trang này.</p>
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        onClick={() => {
+                          void catalogue.refetch();
+                        }}
+                      >
+                        Tải lại danh mục
+                      </button>
+                    </div>
+                  )}
+                  <Pagination
+                    label="Phân trang danh mục dòng họ"
+                    page={page}
+                    last={catalogue.data.last}
+                    busy={catalogue.isFetching}
+                    onChange={(next) => confirm(() => setPage(next))}
+                  />
+                </>
+              )}
+            </section>
+          )}
           <section className="bw-tree-panel" aria-label="Cây gia phả theo dòng họ">
             <Suspense fallback={<LoadingState label="Đang mở chức năng…" />}>
               {section === 'notifications' ? (

@@ -26,7 +26,8 @@ export function WorkspaceSkeleton({
   );
 }
 
-type ProblemKind = 'offline' | 'session' | 'denied' | 'missing' | 'developing' | 'conflict' | 'other';
+type ProblemKind =
+  'offline' | 'session' | 'denied' | 'missing' | 'developing' | 'conflict' | 'other';
 export function problemKind(error: unknown): ProblemKind {
   if (!(error instanceof ApiError)) return 'other';
   if (isUnavailableFeature(error)) return 'developing';

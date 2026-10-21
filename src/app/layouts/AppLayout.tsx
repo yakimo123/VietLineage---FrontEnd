@@ -89,7 +89,11 @@ export function AppLayout() {
       accountRole={session ? accountRoleLabels[session.user.role] : ''}
       sidebarAction={(close) =>
         canCreateMember(session?.user) && (
-          <Link className="button button-primary full-width sidebar-add" to="/members/new" onClick={close}>
+          <Link
+            className="button button-primary full-width sidebar-add"
+            to="/members/new"
+            onClick={close}
+          >
             <Plus size={20} />
             Thêm thành viên
           </Link>
@@ -99,12 +103,12 @@ export function AppLayout() {
       supportText={
         <>
           <p>
-            Tìm kiếm hồ sơ bằng tên hoặc mã thành viên, khám phá cây gia phả và theo dõi sự kiện
-            của dòng họ. Quyền chỉnh sửa được hiển thị theo vai trò tài khoản.
+            Tìm kiếm hồ sơ bằng tên hoặc mã thành viên, khám phá cây gia phả và theo dõi sự kiện của
+            dòng họ. Quyền chỉnh sửa được hiển thị theo vai trò tài khoản.
           </p>
           <p>
-            Phiên bản hiện tại sử dụng tài khoản và dữ liệu hư cấu, lưu trên trình duyệt này để
-            kiểm thử frontend. Chưa đồng bộ máy chủ; không nhập mật khẩu cá nhân hoặc giấy tờ thật.
+            Phiên bản hiện tại sử dụng tài khoản và dữ liệu hư cấu, lưu trên trình duyệt này để kiểm
+            thử frontend. Chưa đồng bộ máy chủ; không nhập mật khẩu cá nhân hoặc giấy tờ thật.
             Google/Facebook, email và xử lý AI cần được kết nối dịch vụ trước khi sử dụng.
           </p>
         </>

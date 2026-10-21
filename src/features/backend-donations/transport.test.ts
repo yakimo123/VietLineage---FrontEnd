@@ -64,13 +64,11 @@ describe('financial adapter through actual shared transport', () => {
     [409, 'DONATION_BANK_POLICY_UNAPPROVED'],
     [503, 'DONATION_PROOF_UNAVAILABLE'],
   ] as const)('preserves %i/%s rather than synthesizing a record', async (status, errorCode) => {
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(
-        new Response(JSON.stringify({ status, message: 'Denied or unavailable', errorCode }), {
-          status,
-        }),
-      );
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ status, message: 'Denied or unavailable', errorCode }), {
+        status,
+      }),
+    );
     vi.stubGlobal('fetch', fetchMock);
     await expect(donationApi.create(2, 3, { amount: 1000 }, 'test-key')).rejects.toMatchObject({
       status,

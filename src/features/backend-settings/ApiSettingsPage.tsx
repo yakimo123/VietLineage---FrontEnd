@@ -23,7 +23,13 @@ import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspac
 import type { BackendTree } from '@/features/backend-workspace/model';
 import { backendClanRepository } from '@/features/backend-clan/repository';
 import { genealogyRepository } from '@/features/backend-genealogy/repository';
-import { defaultTerm, overrideProblem, termGroups, type KinshipTerm, type Vocabulary } from './kinship-terms';
+import {
+  defaultTerm,
+  overrideProblem,
+  termGroups,
+  type KinshipTerm,
+  type Vocabulary,
+} from './kinship-terms';
 import '@/features/settings/settings.css';
 import '@/features/backend-members/api-members.css';
 import './api-settings.css';
@@ -52,15 +58,39 @@ const vocabularies: { value: Vocabulary; label: string }[] = [
   { value: 'SOUTHERN', label: 'Miền Nam' },
 ];
 const leapPolicies: Choice<'UNSPECIFIED' | 'REGULAR_MONTH' | 'LEAP_ONLY' | 'BOTH'>[] = [
-  { value: 'UNSPECIFIED', title: 'Chưa thống nhất', text: 'Ngày giỗ ghi vào tháng nhuận sẽ chưa được tự tính lịch.' },
-  { value: 'REGULAR_MONTH', title: 'Làm vào tháng thường', text: 'Mỗi năm làm giỗ vào tháng cùng tên, không nhuận.' },
-  { value: 'LEAP_ONLY', title: 'Chỉ làm vào tháng nhuận', text: 'Chỉ những năm có đúng tháng nhuận đó mới có ngày giỗ.' },
-  { value: 'BOTH', title: 'Cả hai', text: 'Mỗi năm làm vào tháng thường; năm có tháng nhuận làm thêm một lần.' },
+  {
+    value: 'UNSPECIFIED',
+    title: 'Chưa thống nhất',
+    text: 'Ngày giỗ ghi vào tháng nhuận sẽ chưa được tự tính lịch.',
+  },
+  {
+    value: 'REGULAR_MONTH',
+    title: 'Làm vào tháng thường',
+    text: 'Mỗi năm làm giỗ vào tháng cùng tên, không nhuận.',
+  },
+  {
+    value: 'LEAP_ONLY',
+    title: 'Chỉ làm vào tháng nhuận',
+    text: 'Chỉ những năm có đúng tháng nhuận đó mới có ngày giỗ.',
+  },
+  {
+    value: 'BOTH',
+    title: 'Cả hai',
+    text: 'Mỗi năm làm vào tháng thường; năm có tháng nhuận làm thêm một lần.',
+  },
 ];
 const day30Policies: Choice<'UNSPECIFIED' | 'LAST_DAY' | 'EXACT_ONLY'>[] = [
-  { value: 'UNSPECIFIED', title: 'Chưa thống nhất', text: 'Năm tháng đó chỉ có 29 ngày, ngày giỗ sẽ chưa được tự tính.' },
+  {
+    value: 'UNSPECIFIED',
+    title: 'Chưa thống nhất',
+    text: 'Năm tháng đó chỉ có 29 ngày, ngày giỗ sẽ chưa được tự tính.',
+  },
   { value: 'LAST_DAY', title: 'Làm vào ngày cuối tháng', text: 'Tháng thiếu thì làm giỗ ngày 29.' },
-  { value: 'EXACT_ONLY', title: 'Chỉ làm đúng ngày 30', text: 'Năm tháng thiếu sẽ không có ngày giỗ.' },
+  {
+    value: 'EXACT_ONLY',
+    title: 'Chỉ làm đúng ngày 30',
+    text: 'Năm tháng thiếu sẽ không có ngày giỗ.',
+  },
 ];
 const label = <T extends string>(list: Choice<T>[], value?: string | null) =>
   list.find((item) => item.value === value)?.title ?? list[0]!.title;
@@ -84,7 +114,11 @@ export function ApiSettingsPage() {
           <div className="privacy-header-actions">
             <label className="api-settings-tree">
               Áp dụng cho
-              <select className="select" value={tree?.id} onChange={(event) => setTreeId(Number(event.target.value))}>
+              <select
+                className="select"
+                value={tree?.id}
+                onChange={(event) => setTreeId(Number(event.target.value))}
+              >
                 {trees.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name}
@@ -99,8 +133,8 @@ export function ApiSettingsPage() {
         <div className="privacy-demo-notice">
           <Info size={18} aria-hidden="true" />
           <p>
-            Bạn đang xem các quy ước do quản trị viên dòng họ thiết lập. Nếu thấy chưa đúng với gia đình mình, hãy gửi
-            phản ánh để quản trị viên điều chỉnh.
+            Bạn đang xem các quy ước do quản trị viên dòng họ thiết lập. Nếu thấy chưa đúng với gia
+            đình mình, hãy gửi phản ánh để quản trị viên điều chỉnh.
           </p>
         </div>
       )}
@@ -111,7 +145,9 @@ export function ApiSettingsPage() {
             <TreeSettings key={tree.id} treeId={tree.id} owner={owner} />
           ) : (
             <section className="card privacy-section">
-              <p className="muted">Dòng họ chưa có cây gia phả nên chưa có quy ước xưng hô và ngày giỗ.</p>
+              <p className="muted">
+                Dòng họ chưa có cây gia phả nên chưa có quy ước xưng hô và ngày giỗ.
+              </p>
             </section>
           )}
         </div>
@@ -164,7 +200,10 @@ function SettingsSummary({ treeId }: { treeId?: number }) {
           </div>
           <div>
             <dt>Từ ngữ vùng miền</dt>
-            <dd>{vocabularies.find((item) => item.value === tree.kinshipVocabulary)?.label ?? 'Miền Bắc'}</dd>
+            <dd>
+              {vocabularies.find((item) => item.value === tree.kinshipVocabulary)?.label ??
+                'Miền Bắc'}
+            </dd>
           </div>
           <div>
             <dt>Gọi người nhỏ tuổi</dt>
@@ -184,13 +223,23 @@ function SettingsSummary({ treeId }: { treeId?: number }) {
           </div>
         </dl>
       ) : (
-        <p className="muted">{settings.isPending && treeId ? 'Đang tải…' : 'Chưa có cây gia phả.'}</p>
+        <p className="muted">
+          {settings.isPending && treeId ? 'Đang tải…' : 'Chưa có cây gia phả.'}
+        </p>
       )}
     </section>
   );
 }
 
-function SectionHeading({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
+function SectionHeading({
+  icon,
+  title,
+  text,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  text: string;
+}) {
   return (
     <div className="privacy-section-heading">
       <span className="privacy-section-icon">{icon}</span>
@@ -212,9 +261,15 @@ function ClanSection({ owner }: { owner: boolean }) {
   const [saved, setSaved] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const dirty =
-    name.trim() !== clan.name || description.trim() !== (clan.description ?? '').trim() || avatar !== (clan.avatarUrl ?? '');
+    name.trim() !== clan.name ||
+    description.trim() !== (clan.description ?? '').trim() ||
+    avatar !== (clan.avatarUrl ?? '');
   const nameProblem =
-    name.trim().length < 2 ? 'Tên dòng họ cần ít nhất 2 ký tự.' : name.trim().length > 255 ? 'Tên tối đa 255 ký tự.' : '';
+    name.trim().length < 2
+      ? 'Tên dòng họ cần ít nhất 2 ký tự.'
+      : name.trim().length > 255
+        ? 'Tên tối đa 255 ký tự.'
+        : '';
   const save = useMutation({
     mutationFn: () =>
       backendClanRepository.update(clanId, {
@@ -255,7 +310,10 @@ function ClanSection({ owner }: { owner: boolean }) {
       setUploading(false);
     }
   };
-  const initial = clan.name.replace(/^(dòng\s+)?họ\s+/i, '').slice(0, 1).toUpperCase();
+  const initial = clan.name
+    .replace(/^(dòng\s+)?họ\s+/i, '')
+    .slice(0, 1)
+    .toUpperCase();
   return (
     <section className="card privacy-section api-settings-section">
       <SectionHeading
@@ -265,7 +323,11 @@ function ClanSection({ owner }: { owner: boolean }) {
       />
       <div className="api-settings-clan">
         <div className="api-settings-emblem">
-          {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" /> : <span aria-hidden="true">{initial}</span>}
+          {avatar ? (
+            <img src={avatar} alt="" referrerPolicy="no-referrer" />
+          ) : (
+            <span aria-hidden="true">{initial}</span>
+          )}
           {owner && (
             <button
               type="button"
@@ -347,7 +409,11 @@ function ClanSection({ owner }: { owner: boolean }) {
                 <Check size={15} aria-hidden="true" /> Đã lưu
               </span>
             )}
-            <button type="submit" className="button button-primary" disabled={!dirty || Boolean(nameProblem) || save.isPending || uploading}>
+            <button
+              type="submit"
+              className="button button-primary"
+              disabled={!dirty || Boolean(nameProblem) || save.isPending || uploading}
+            >
               <Save size={16} aria-hidden="true" />
               {save.isPending ? 'Đang lưu…' : 'Lưu thông tin dòng họ'}
             </button>
@@ -388,9 +454,16 @@ function TreeSettings({ treeId, owner }: { treeId: number; owner: boolean }) {
   const settings = useTreeSettings(treeId);
   // Kept outside the form: saving bumps the revision and remounts the form with fresh values.
   const [message, setMessage] = useState('');
-  if (settings.isPending) return <WorkspaceSkeleton rows={3} variant="cards" label="Đang tải quy ước…" />;
+  if (settings.isPending)
+    return <WorkspaceSkeleton rows={3} variant="cards" label="Đang tải quy ước…" />;
   if (settings.isError)
-    return <WorkspaceProblem error={settings.error} scope="quy ước của cây" retry={() => void settings.refetch()} />;
+    return (
+      <WorkspaceProblem
+        error={settings.error}
+        scope="quy ước của cây"
+        retry={() => void settings.refetch()}
+      />
+    );
   return (
     <TreeSettingsForm
       key={settings.data.version}
@@ -417,14 +490,22 @@ function TreeSettingsForm({
   const saved = draftOf(tree);
   const [draft, setDraft] = useState(saved);
   const changes: Record<string, unknown> = {};
-  for (const key of ['kinshipPolicy', 'kinshipVocabulary', 'kinshipJuniorAddress', 'anniversaryLeapPolicy', 'anniversaryDay30Policy'] as const)
+  for (const key of [
+    'kinshipPolicy',
+    'kinshipVocabulary',
+    'kinshipJuniorAddress',
+    'anniversaryLeapPolicy',
+    'anniversaryDay30Policy',
+  ] as const)
     if (draft[key] !== saved[key]) changes[key] = draft[key];
   const overrides = cleanOverrides(draft.overrides);
-  if (JSON.stringify(overrides) !== JSON.stringify(cleanOverrides(saved.overrides))) changes.kinshipTermOverrides = overrides;
+  if (JSON.stringify(overrides) !== JSON.stringify(cleanOverrides(saved.overrides)))
+    changes.kinshipTermOverrides = overrides;
   const dirty = Object.keys(changes).length > 0;
   const invalid = Object.values(draft.overrides).some((value) => overrideProblem(value));
   const save = useMutation({
-    mutationFn: () => genealogyRepository.settings(tree.id, { expectedVersion: tree.version, ...changes }),
+    mutationFn: () =>
+      genealogyRepository.settings(tree.id, { expectedVersion: tree.version, ...changes }),
     onSuccess: () => {
       markClean();
       setMessage('Đã lưu quy ước. Kết quả xưng hô và lịch giỗ sẽ tính theo cài đặt mới.');
@@ -534,7 +615,10 @@ function TreeSettingsForm({
                     const value = draft.overrides[term] ?? '';
                     const issue = overrideProblem(value);
                     return (
-                      <label key={term} className={`api-settings-term ${value.trim() ? 'is-custom' : ''}`}>
+                      <label
+                        key={term}
+                        className={`api-settings-term ${value.trim() ? 'is-custom' : ''}`}
+                      >
                         <span>{who}</span>
                         <input
                           className="input"
@@ -543,12 +627,16 @@ function TreeSettingsForm({
                           placeholder={fallback ?? 'Gia đình tự đặt'}
                           aria-invalid={Boolean(issue)}
                           aria-label={`Danh xưng cho ${who.toLowerCase()}`}
-                          onChange={(event) => set('overrides', { ...draft.overrides, [term]: event.target.value })}
+                          onChange={(event) =>
+                            set('overrides', { ...draft.overrides, [term]: event.target.value })
+                          }
                         />
                         {issue ? (
                           <small className="field-error">{issue}</small>
                         ) : !fallback && !value.trim() ? (
-                          <small className="api-settings-hint">Miền Trung mỗi nơi gọi khác, hãy điền từ của gia đình.</small>
+                          <small className="api-settings-hint">
+                            Miền Trung mỗi nơi gọi khác, hãy điền từ của gia đình.
+                          </small>
                         ) : null}
                       </label>
                     );
@@ -566,7 +654,11 @@ function TreeSettingsForm({
           />
           <div className="api-settings-choice-block">
             <h3>Người mất vào tháng nhuận</h3>
-            <div className="api-settings-choices api-settings-choices--pairs" role="radiogroup" aria-label="Giỗ tháng nhuận">
+            <div
+              className="api-settings-choices api-settings-choices--pairs"
+              role="radiogroup"
+              aria-label="Giỗ tháng nhuận"
+            >
               {leapPolicies.map((option) => (
                 <label
                   key={option.value}
@@ -586,7 +678,11 @@ function TreeSettingsForm({
           </div>
           <div className="api-settings-choice-block">
             <h3>Người mất ngày 30, nhưng năm đó tháng chỉ có 29 ngày</h3>
-            <div className="api-settings-choices" role="radiogroup" aria-label="Giỗ ngày 30 tháng thiếu">
+            <div
+              className="api-settings-choices"
+              role="radiogroup"
+              aria-label="Giỗ ngày 30 tháng thiếu"
+            >
               {day30Policies.map((option) => (
                 <label
                   key={option.value}
@@ -622,7 +718,11 @@ function TreeSettingsForm({
               <RotateCcw size={15} aria-hidden="true" />
               Hoàn tác
             </button>
-            <button type="submit" className="button button-primary" disabled={!dirty || invalid || save.isPending}>
+            <button
+              type="submit"
+              className="button button-primary"
+              disabled={!dirty || invalid || save.isPending}
+            >
               <Save size={16} aria-hidden="true" />
               {save.isPending ? 'Đang lưu…' : 'Lưu quy ước'}
             </button>

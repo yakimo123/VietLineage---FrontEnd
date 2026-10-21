@@ -46,9 +46,12 @@ export function ApiAccountPage() {
     retry: false,
     staleTime: 30_000,
   });
-  if (me.isPending) return <WorkspaceSkeleton rows={4} variant="cards" label="Đang mở hồ sơ cá nhân…" />;
+  if (me.isPending)
+    return <WorkspaceSkeleton rows={4} variant="cards" label="Đang mở hồ sơ cá nhân…" />;
   if (me.isError)
-    return <WorkspaceProblem error={me.error} scope="hồ sơ cá nhân" retry={() => void me.refetch()} />;
+    return (
+      <WorkspaceProblem error={me.error} scope="hồ sơ cá nhân" retry={() => void me.refetch()} />
+    );
   return <Account account={me.data} />;
 }
 
@@ -123,7 +126,15 @@ function Account({ account }: { account: BackendAccount }) {
   );
 }
 
-function SectionHeading({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
+function SectionHeading({
+  icon,
+  title,
+  text,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  text: string;
+}) {
   return (
     <div className="privacy-section-heading">
       <span className="privacy-section-icon">{icon}</span>
@@ -135,7 +146,13 @@ function SectionHeading({ icon, title, text }: { icon: React.ReactNode; title: s
   );
 }
 
-function ProfileSection({ account, onDone }: { account: BackendAccount; onDone: (text: string) => void }) {
+function ProfileSection({
+  account,
+  onDone,
+}: {
+  account: BackendAccount;
+  onDone: (text: string) => void;
+}) {
   const { userId } = useApiClan();
   const { refreshSession } = useSession();
   const client = useQueryClient();
@@ -146,7 +163,11 @@ function ProfileSection({ account, onDone }: { account: BackendAccount; onDone: 
   const fileRef = useRef<HTMLInputElement>(null);
   const dirty = name.trim() !== account.fullName || avatar !== (account.avatarUrl ?? '');
   const nameProblem =
-    name.trim().length < 2 ? 'Họ và tên cần ít nhất 2 ký tự.' : name.trim().length > 100 ? 'Họ và tên tối đa 100 ký tự.' : '';
+    name.trim().length < 2
+      ? 'Họ và tên cần ít nhất 2 ký tự.'
+      : name.trim().length > 100
+        ? 'Họ và tên tối đa 100 ký tự.'
+        : '';
   const save = useMutation({
     mutationFn: () => backendAccountRepository.profile(name.trim(), avatar),
     onSuccess: async (next) => {
@@ -174,7 +195,8 @@ function ProfileSection({ account, onDone }: { account: BackendAccount; onDone: 
       setAvatar(await uploadImage(file, 'USER_AVATAR'));
     } catch (error) {
       setProblem(
-        error instanceof ApiError && (error.status === 503 || error.errorCode === 'SERVICE_UNAVAILABLE')
+        error instanceof ApiError &&
+          (error.status === 503 || error.errorCode === 'SERVICE_UNAVAILABLE')
           ? 'Lưu ảnh đang hoàn thiện, chưa tải ảnh lên được. Bạn vẫn có thể đổi tên.'
           : error instanceof Error
             ? error.message
@@ -218,7 +240,12 @@ function ProfileSection({ account, onDone }: { account: BackendAccount; onDone: 
           <strong>{uploading ? 'Đang tải ảnh lên…' : 'Ảnh đại diện'}</strong>
           <small>JPG, PNG hoặc WebP, tối đa 5 MB.</small>
           {avatar && (
-            <button type="button" className="text-link" disabled={uploading} onClick={() => setAvatar('')}>
+            <button
+              type="button"
+              className="text-link"
+              disabled={uploading}
+              onClick={() => setAvatar('')}
+            >
               Gỡ ảnh
             </button>
           )}
@@ -258,7 +285,9 @@ function ProfileSection({ account, onDone }: { account: BackendAccount; onDone: 
             )}
           </span>
           <input className="input" value={account.email} readOnly aria-readonly="true" />
-          <small className="muted">Email dùng để đăng nhập và nhận lời mời; hiện chưa đổi được.</small>
+          <small className="muted">
+            Email dùng để đăng nhập và nhận lời mời; hiện chưa đổi được.
+          </small>
         </label>
         {save.isError && <WorkspaceProblem error={save.error} scope="hồ sơ" compact />}
         <div className="inline-actions">
@@ -312,13 +341,23 @@ function LinksSection({ onDone }: { onDone: (text: string) => void }) {
   );
 }
 
-function TreeLinks({ treeId, treeName, onDone }: { treeId: number; treeName: string; onDone: (text: string) => void }) {
+function TreeLinks({
+  treeId,
+  treeName,
+  onDone,
+}: {
+  treeId: number;
+  treeName: string;
+  onDone: (text: string) => void;
+}) {
   const { session } = useSession();
   const { refresh } = useApiClan();
   const me = Number(session?.user.id);
   const links = useAccountLinks(treeId);
   const facts = useTreeFacts(treeId);
-  const [revoking, setRevoking] = useState<{ id: number; version: number; name: string } | null>(null);
+  const [revoking, setRevoking] = useState<{ id: number; version: number; name: string } | null>(
+    null,
+  );
   const confirm = useMutation({
     mutationFn: (link: { id: number; version: number }) =>
       genealogyRepository.linkCommand(treeId, link.id, link.version, 'confirm'),
@@ -338,13 +377,22 @@ function TreeLinks({ treeId, treeName, onDone }: { treeId: number; treeName: str
   });
   if (links.isPending) return <WorkspaceSkeleton rows={1} label="Đang tải liên kết…" />;
   if (links.isError)
-    return <WorkspaceProblem error={links.error} scope="liên kết hồ sơ" compact retry={() => void links.refetch()} />;
-  const mine = (links.data?.content ?? []).filter((link) => link.targetUserId === me && link.status !== 'REVOKED');
+    return (
+      <WorkspaceProblem
+        error={links.error}
+        scope="liên kết hồ sơ"
+        compact
+        retry={() => void links.refetch()}
+      />
+    );
+  const mine = (links.data?.content ?? []).filter(
+    (link) => link.targetUserId === me && link.status !== 'REVOKED',
+  );
   if (!mine.length)
     return (
       <p className="muted api-account-empty">
-        Chưa có hồ sơ nào trong <strong>{treeName}</strong> được liên kết với tài khoản này. Nếu bạn có tên trong cây, hãy
-        nhờ quản trị viên dòng họ gửi liên kết.
+        Chưa có hồ sơ nào trong <strong>{treeName}</strong> được liên kết với tài khoản này. Nếu bạn
+        có tên trong cây, hãy nhờ quản trị viên dòng họ gửi liên kết.
       </p>
     );
   return (
@@ -354,7 +402,10 @@ function TreeLinks({ treeId, treeName, onDone }: { treeId: number; treeName: str
         const name = person?.fullName ?? 'Hồ sơ trong cây';
         const years = person ? lifeYears(person) : '';
         return (
-          <article key={link.id} className={`api-account-link ${link.status === 'PENDING' ? 'is-pending' : ''}`}>
+          <article
+            key={link.id}
+            className={`api-account-link ${link.status === 'PENDING' ? 'is-pending' : ''}`}
+          >
             <PersonPortrait name={name} />
             <div>
               <strong>
@@ -368,7 +419,10 @@ function TreeLinks({ treeId, treeName, onDone }: { treeId: number; treeName: str
                 {years ? ` · ${years}` : ''}
               </small>
               {link.status === 'PENDING' && (
-                <small>Quản trị viên đề nghị đây là hồ sơ của bạn. Hãy kiểm tra tên, năm sinh trước khi xác nhận.</small>
+                <small>
+                  Quản trị viên đề nghị đây là hồ sơ của bạn. Hãy kiểm tra tên, năm sinh trước khi
+                  xác nhận.
+                </small>
               )}
               {(confirm.isError || revoke.isError) && (
                 <WorkspaceProblem error={confirm.error ?? revoke.error} scope="liên kết" compact />
@@ -423,8 +477,8 @@ function TreeLinks({ treeId, treeName, onDone }: { treeId: number; treeName: str
         }}
       >
         <p>
-          Tài khoản của bạn sẽ không còn gắn với hồ sơ <strong>{revoking?.name}</strong>. Hồ sơ trong cây gia phả vẫn giữ
-          nguyên; quản trị viên có thể gửi lại liên kết khi cần.
+          Tài khoản của bạn sẽ không còn gắn với hồ sơ <strong>{revoking?.name}</strong>. Hồ sơ
+          trong cây gia phả vẫn giữ nguyên; quản trị viên có thể gửi lại liên kết khi cần.
         </p>
       </ConfirmDialog>
     </>
@@ -449,7 +503,8 @@ function PasswordSection() {
   const mismatch = again.length > 0 && again !== next;
   const same = next.length > 0 && next === current;
   const change = useMutation({
-    mutationFn: () => backendAccountRepository.password({ currentPassword: current, newPassword: next }),
+    mutationFn: () =>
+      backendAccountRepository.password({ currentPassword: current, newPassword: next }),
     onSuccess: async () => {
       markClean();
       // The server ends every session after a password change; sign in again with the new one.
@@ -530,7 +585,9 @@ function PasswordSection() {
             Khác mật khẩu hiện tại
           </li>
         </ul>
-        {change.isError && !wrongCurrent && <WorkspaceProblem error={change.error} scope="mật khẩu" compact />}
+        {change.isError && !wrongCurrent && (
+          <WorkspaceProblem error={change.error} scope="mật khẩu" compact />
+        )}
         <div className="inline-actions">
           <button type="submit" className="button button-primary" disabled={change.isPending}>
             <LogOut size={16} aria-hidden="true" />
@@ -542,7 +599,13 @@ function PasswordSection() {
   );
 }
 
-function PhoneSection({ account, onDone }: { account: BackendAccount; onDone: (text: string) => void }) {
+function PhoneSection({
+  account,
+  onDone,
+}: {
+  account: BackendAccount;
+  onDone: (text: string) => void;
+}) {
   const { userId } = useApiClan();
   const client = useQueryClient();
   const [phone, setPhone] = useState(account.phone ?? '');
@@ -600,7 +663,11 @@ function PhoneSection({ account, onDone }: { account: BackendAccount; onDone: (t
                 setSentTo(null);
               }}
             />
-            <button type="submit" className="button button-secondary" disabled={!phone.trim() || send.isPending || Boolean(verified)}>
+            <button
+              type="submit"
+              className="button button-secondary"
+              disabled={!phone.trim() || send.isPending || Boolean(verified)}
+            >
               {send.isPending ? 'Đang gửi…' : sentTo ? 'Gửi lại mã' : 'Gửi mã xác minh'}
             </button>
           </div>
@@ -639,7 +706,11 @@ function PhoneSection({ account, onDone }: { account: BackendAccount; onDone: (t
               maxLength={10}
               onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
             />
-            <button type="submit" className="button button-primary" disabled={code.length < 4 || verify.isPending}>
+            <button
+              type="submit"
+              className="button button-primary"
+              disabled={code.length < 4 || verify.isPending}
+            >
               {verify.isPending ? 'Đang xác minh…' : 'Xác minh'}
             </button>
           </div>
@@ -671,7 +742,11 @@ function ClansCard({ mine, ready }: { mine: { id: number; name: string }[]; read
               >
                 <Users size={16} aria-hidden="true" />
                 <span>{clan.name}</span>
-                {clan.id === clanId ? <Badge tone="green">Đang xem</Badge> : <ChevronRight size={16} aria-hidden="true" />}
+                {clan.id === clanId ? (
+                  <Badge tone="green">Đang xem</Badge>
+                ) : (
+                  <ChevronRight size={16} aria-hidden="true" />
+                )}
               </button>
             </li>
           ))}
@@ -707,8 +782,8 @@ function DeactivateCard({ account }: { account: BackendAccount }) {
         Ngừng sử dụng tài khoản
       </h2>
       <p>
-        Tài khoản sẽ bị vô hiệu hóa và không đăng nhập được nữa. Hồ sơ gia phả do dòng họ ghi vẫn được giữ. Nếu bạn là
-        quản trị viên dòng họ, dòng họ sẽ không còn người quản trị.
+        Tài khoản sẽ bị vô hiệu hóa và không đăng nhập được nữa. Hồ sơ gia phả do dòng họ ghi vẫn
+        được giữ. Nếu bạn là quản trị viên dòng họ, dòng họ sẽ không còn người quản trị.
       </p>
       <button type="button" className="button button-ghost" onClick={() => setOpen(true)}>
         <Trash2 size={15} aria-hidden="true" />
@@ -729,7 +804,8 @@ function DeactivateCard({ account }: { account: BackendAccount }) {
         }}
       >
         <p>
-          Thao tác này không tự hoàn tác được. Nhập email <strong>{account.email}</strong> để xác nhận.
+          Thao tác này không tự hoàn tác được. Nhập email <strong>{account.email}</strong> để xác
+          nhận.
         </p>
         <input
           className="input"

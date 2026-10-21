@@ -103,7 +103,8 @@ export function layoutFamily(graph: BackendGraph): FamilyLayout {
     edge.fromMemberId === id ? edge.toMemberId : edge.fromMemberId;
   function orderHousehold(ids: number[]): number[] {
     if (ids.length === 1) return ids;
-    const degree = (id: number) => new Set((partnersOf.get(id) ?? []).map((e) => other(e, id))).size;
+    const degree = (id: number) =>
+      new Set((partnersOf.get(id) ?? []).map((e) => other(e, id))).size;
     const isPath = ids.every((id) => degree(id) <= 2) && ids.some((id) => degree(id) === 1);
     if (isPath && ids.length === 2) return [...ids].sort(compare);
     if (isPath) {
@@ -275,7 +276,10 @@ export function layoutFamily(graph: BackendGraph): FamilyLayout {
   const families: FamilyLine[] = [];
   const drawn = new Set<number>();
   for (const unit of units.values()) {
-    const groupsByParents = new Map<string, { parents: number[]; children: number[]; adoptive: boolean }>();
+    const groupsByParents = new Map<
+      string,
+      { parents: number[]; children: number[]; adoptive: boolean }
+    >();
     for (const child of unit.children) {
       const edges = (parentsOf.get(child.anchor!) ?? []).filter(
         (edge) => unitOf.get(edge.fromMemberId) === unit,
@@ -303,7 +307,10 @@ export function layoutFamily(graph: BackendGraph): FamilyLayout {
           placedParents.length;
       const originY = pairAdjacent ? top + CARD_HEIGHT / 2 + 9 : top + CARD_HEIGHT;
       const busY =
-        top + CARD_HEIGHT + ROW_GAP / 2 + (all.length > 1 ? (index - (all.length - 1) / 2) * 10 : 0);
+        top +
+        CARD_HEIGHT +
+        ROW_GAP / 2 +
+        (all.length > 1 ? (index - (all.length - 1) / 2) * 10 : 0);
       const childCenters = group.children.map((id) => {
         const placed = position.get(id)!;
         return { x: placed.x + CARD_WIDTH / 2, y: placed.y };
@@ -363,7 +370,10 @@ export function generationCount(graph: Pick<BackendGraph, 'nodes' | 'edges'>) {
   const children = new Map<number, number[]>();
   for (const edge of graph.edges)
     if (edge.type === 'PARENT_CHILD' && edge.fromMemberId !== edge.toMemberId)
-      children.set(edge.fromMemberId, [...(children.get(edge.fromMemberId) ?? []), edge.toMemberId]);
+      children.set(edge.fromMemberId, [
+        ...(children.get(edge.fromMemberId) ?? []),
+        edge.toMemberId,
+      ]);
   const memo = new Map<number, number>();
   const visiting = new Set<number>();
   const depth = (id: number): number => {
@@ -390,7 +400,10 @@ export function familyOf(graph: Pick<BackendGraph, 'nodes' | 'edges'>, memberId:
         parents.push({ node: byId.get(edge.fromMemberId)!, edge });
       if (edge.fromMemberId === memberId && byId.has(edge.toMemberId))
         children.push({ node: byId.get(edge.toMemberId)!, edge });
-    } else if (isPartnership(edge) && (edge.fromMemberId === memberId || edge.toMemberId === memberId)) {
+    } else if (
+      isPartnership(edge) &&
+      (edge.fromMemberId === memberId || edge.toMemberId === memberId)
+    ) {
       const otherId = edge.fromMemberId === memberId ? edge.toMemberId : edge.fromMemberId;
       if (byId.has(otherId)) partners.push({ node: byId.get(otherId)!, edge });
     }

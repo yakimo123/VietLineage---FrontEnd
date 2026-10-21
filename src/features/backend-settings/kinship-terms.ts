@@ -22,7 +22,10 @@ export type KinshipTerm =
   | 'MATERNAL_OLDER_SISTER_SPOUSE'
   | 'MATERNAL_YOUNGER_SISTER_SPOUSE';
 
-export const termGroups: { side: 'Bên nội' | 'Bên ngoại'; terms: { term: KinshipTerm; who: string }[] }[] = [
+export const termGroups: {
+  side: 'Bên nội' | 'Bên ngoại';
+  terms: { term: KinshipTerm; who: string }[];
+}[] = [
   {
     side: 'Bên nội',
     terms: [

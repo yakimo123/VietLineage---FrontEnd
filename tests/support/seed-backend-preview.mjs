@@ -92,8 +92,7 @@ async function ensureClan(code, name, treeName, populate) {
   const clan = await data('/clans', 'POST', {
     code,
     name,
-    description:
-      'Dữ liệu giả để thử VietLineage trên máy này, không phải gia phả thật.',
+    description: 'Dữ liệu giả để thử VietLineage trên máy này, không phải gia phả thật.',
   });
   const tree = await data('/family-trees', 'POST', { clanId: clan.id, name: treeName });
   await populate(tree.id);
@@ -140,8 +139,7 @@ async function main() {
       fromMemberId: from.id,
       toMemberId: to.id,
       relationshipType,
-      sourceNote:
-        'Nguồn giả để thử giao diện, không phải tư liệu gia phả thật.',
+      sourceNote: 'Nguồn giả để thử giao diện, không phải tư liệu gia phả thật.',
       ...extra,
     });
   }

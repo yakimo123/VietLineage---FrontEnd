@@ -35,8 +35,9 @@ export function clanMatches(
   place: string,
 ) {
   const text = foldVietnamese(`${clan.name} ${clan.code ?? ''} ${clan.description ?? ''}`);
-  const words = [...foldVietnamese(query).split(/\s+/), ...foldVietnamese(place).split(/\s+/)].filter(
-    Boolean,
-  );
+  const words = [
+    ...foldVietnamese(query).split(/\s+/),
+    ...foldVietnamese(place).split(/\s+/),
+  ].filter(Boolean);
   return words.every((word) => text.includes(word));
 }

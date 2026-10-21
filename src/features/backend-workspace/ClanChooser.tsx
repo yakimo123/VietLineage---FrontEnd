@@ -29,7 +29,12 @@ export function clanInitial(name: string) {
 }
 /** Strips the leading “Dòng họ” so the clan can be named inside a sentence. */
 export function clanShortName(name: string) {
-  return name.replace(/^dòng họ\s+/i, '').split(/\s+[—–]\s+/)[0]!.trim() || name;
+  return (
+    name
+      .replace(/^dòng họ\s+/i, '')
+      .split(/\s+[—–]\s+/)[0]!
+      .trim() || name
+  );
 }
 
 export function ClanSwitcher({ onOpen }: { onOpen?: () => void }) {

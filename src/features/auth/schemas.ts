@@ -66,7 +66,8 @@ export function authenticationPath(path: AuthenticationPath, returnTo: string | 
   return destination ? `${path}?returnTo=${encodeURIComponent(destination)}` : path;
 }
 
-const authenticationPages = /^\/(login|register|forgot-password|reset-password|verify-email|auth\/)/;
+const authenticationPages =
+  /^\/(login|register|forgot-password|reset-password|verify-email|auth\/)/;
 export function authenticationDestination(user: AuthUser, returnTo: string | null) {
   const destination = safeReturnTo(returnTo);
   // A server account returns to the requested app page; the URL never grants a clan scope.

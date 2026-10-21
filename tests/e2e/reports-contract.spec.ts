@@ -123,9 +123,9 @@ test('report policy 503 keeps content and UUID for retry, and never claims submi
     .fill('Tài liệu lịch sử này cần được đối chiếu.');
   await page.getByRole('button', { name: 'Gửi lên máy chủ', exact: true }).click();
   await expect(page.getByRole('alert')).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Mô tả cụ thể (10–4.000 ký tự)', exact: true })).toHaveValue(
-    'Tài liệu lịch sử này cần được đối chiếu.',
-  );
+  await expect(
+    page.getByRole('textbox', { name: 'Mô tả cụ thể (10–4.000 ký tự)', exact: true }),
+  ).toHaveValue('Tài liệu lịch sử này cần được đối chiếu.');
   await page.getByRole('button', { name: 'Gửi lên máy chủ', exact: true }).click();
   await expect.poll(() => state.writes.length).toBe(2);
   expect(state.writes[0]!.body).toEqual(state.writes[1]!.body);
@@ -161,9 +161,9 @@ test('target-version conflict preserves conclusion and guards status filter draf
     .fill('Chưa đủ chứng cứ để kết luận chính xác.');
   await page.getByRole('button', { name: 'Gửi kết luận để BE kiểm tra', exact: true }).click();
   await expect(page.getByRole('alert')).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Ghi chú (10–2.000 ký tự)', exact: true })).toHaveValue(
-    'Chưa đủ chứng cứ để kết luận chính xác.',
-  );
+  await expect(
+    page.getByRole('textbox', { name: 'Ghi chú (10–2.000 ký tự)', exact: true }),
+  ).toHaveValue('Chưa đủ chứng cứ để kết luận chính xác.');
   expect(state.writes[0]!.body).toEqual({
     expectedVersion: 2,
     expectedTargetVersion: 7,
@@ -172,9 +172,11 @@ test('target-version conflict preserves conclusion and guards status filter draf
     note: 'Chưa đủ chứng cứ để kết luận chính xác.',
   });
   expect(state.writes[0]!.body).not.toHaveProperty('actionReference');
-  await page.getByRole('combobox', { name: 'Lọc trạng thái', exact: true }).selectOption('REJECTED');
+  await page
+    .getByRole('combobox', { name: 'Lọc trạng thái', exact: true })
+    .selectOption('REJECTED');
   await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Ghi chú (10–2.000 ký tự)', exact: true })).toHaveValue(
-    'Chưa đủ chứng cứ để kết luận chính xác.',
-  );
+  await expect(
+    page.getByRole('textbox', { name: 'Ghi chú (10–2.000 ký tự)', exact: true }),
+  ).toHaveValue('Chưa đủ chứng cứ để kết luận chính xác.');
 });

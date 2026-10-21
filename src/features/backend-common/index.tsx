@@ -12,7 +12,8 @@ export function nativeError(error: unknown): string {
     WEBSITE_SHARING_UNAVAILABLE:
       'Chính sách chia sẻ website chưa được backend mở. Nội dung chưa được công bố công khai.',
     REPORT_INTAKE_UNAVAILABLE: 'Kênh tiếp nhận phản ánh chưa được backend mở. Chưa gửi thành công.',
-    REPORT_POLICY_UNAVAILABLE: 'Kênh tiếp nhận phản ánh đang được chuẩn bị. Máy chủ chưa tiếp nhận yêu cầu; nội dung đã nhập vẫn được giữ để thử lại.',
+    REPORT_POLICY_UNAVAILABLE:
+      'Kênh tiếp nhận phản ánh đang được chuẩn bị. Máy chủ chưa tiếp nhận yêu cầu; nội dung đã nhập vẫn được giữ để thử lại.',
   };
   if (error instanceof ApiError && error.errorCode && messages[error.errorCode])
     return messages[error.errorCode];

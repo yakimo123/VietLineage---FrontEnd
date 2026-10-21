@@ -68,7 +68,14 @@ export const backendEventsRepository = {
   ) {
     const query = new URLSearchParams({
       page: String(page(index)),
-      size: String(z.number().int().min(1).max(100).parse(filters.size ?? 12)),
+      size: String(
+        z
+          .number()
+          .int()
+          .min(1)
+          .max(100)
+          .parse(filters.size ?? 12),
+      ),
     });
     if (filters.type) query.set('type', eventType.parse(filters.type));
     if (filters.status) query.set('status', eventStatus.parse(filters.status));
