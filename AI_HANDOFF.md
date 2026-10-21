@@ -145,7 +145,9 @@ Thay đổi của Claude trong chặng này:
 - `desktop-rsvp-revocation.spec.ts` (mock) hỏng từ 19/10 vì sự kiện mẫu ngày 18/10/2026 đã qua (bản gốc cũng hỏng): ghim đồng hồ 12/10/2026 trong test.
 - `/join` trên điện thoại: tên dòng họ giữ cả dòng, nút xuống dưới thẳng hàng chữ.
 
-Kiểm tra chặng 5 (bản đã gộp Codex): typecheck pass; `eslint .` pass; unit **891/891** (94 tệp); build mock + API pass; hợp đồng API **29/29** (6 màn Stitch của Claude + 23 của Codex); hồi quy mock toàn bộ: lượt đầy đủ trước khi gộp 307 pass, 36 bỏ qua (cần cờ API/live), 2 lỗi cũ của RSVP (đã sửa, 2/2 pass); lượt đầy đủ sau khi gộp đang chạy lại, kết quả ghi ở lượt sau.
+Kiểm tra chặng 5 (bản đã gộp Codex): typecheck pass; `eslint .` pass; unit **891/891** (94 tệp); build mock + API pass; hợp đồng API **29/29** (6 màn Stitch của Claude + 23 của Codex); hồi quy mock toàn bộ: **309 pass, 0 lỗi**, 51 bỏ qua (cần cờ API/live) — chạy toàn bộ trên bản đã gộp (trước đó 2 lỗi cũ của RSVP đã sửa).
+
+Đã lên GitHub: Hiếu chuyển repo FE sang tài khoản Duy, nay là `dbao3175/VietLineage---FrontEnd` (link cũ tự chuyển hướng; remote trên máy Duy đã đổi). Commit `67853ff` (toàn bộ phần nối BE của Codex + Claude, đứng tên dbao3175) đã có trên `main` và nhánh `dbao3175/feat/frontend-team-review`. Sau đó chạy Prettier cho 23 tệp còn lệch định dạng (bước `format:check` của GitHub Actions) và thêm `tests/fixtures/api-stitch` vào `.prettierignore` (dữ liệu ghi lại, không định dạng tay).
 
 Ghi chú cho nhóm (không phải code): biểu đồ **Contributors** của repo FE bị khóa vì repo Private thuộc tài khoản Free của Hiếu (GitHub chỉ mở cho repo Private khi chủ repo có GitHub Pro, hoặc khi repo Public). Repo BE của Phong hiện được nên tài khoản đó có Pro. Cách sửa: Hiếu nhận GitHub Pro qua GitHub Education, hoặc chuyển quyền sở hữu repo sang tài khoản có Pro (giữ commit/PR/issue, link cũ tự chuyển hướng), hoặc để Public. Biểu đồ chỉ đếm commit trên `main` có email gắn tài khoản; phần đang sửa chưa commit chưa được tính.
 
