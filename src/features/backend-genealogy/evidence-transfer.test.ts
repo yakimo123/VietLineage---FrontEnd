@@ -42,6 +42,15 @@ describe('private evidence transfer boundary', () => {
     vi.stubGlobal('fetch', fetch);
     await expect(putEvidenceFile(ticket, new File(['x'], 'x'))).rejects.toThrow('Chưa tải tệp');
   });
+  it('turns a dropped connection or a malformed address into plain words', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    const upload = putEvidenceFile(ticket, new File(['x'], 'x'));
+    await expect(upload).rejects.toThrow('Chưa tải được tệp lên kho lưu trữ');
+    await expect(upload).rejects.not.toThrow('Failed to fetch');
+    expect(() => validateEvidenceTicket({ ...ticket, url: 'not a url' }, 'PUT')).toThrow(
+      'Chưa nhận được đường dẫn lưu trữ hợp lệ',
+    );
+  });
   it('rejects expired or wrong-method tickets before fetch', () => {
     expect(() => validateEvidenceTicket({ ...ticket, expiresAt: '2020-01-01' }, 'PUT')).toThrow();
     expect(() => validateEvidenceTicket(ticket, 'GET')).toThrow();

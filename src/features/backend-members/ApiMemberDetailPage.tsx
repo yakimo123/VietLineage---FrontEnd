@@ -32,7 +32,7 @@ import {
 } from '@/features/backend-workspace/WorkspaceStates';
 import type { BackendEdge, BackendNode } from '@/features/backend-workspace/model';
 import {
-  nameTypeLabels,
+  nameTypeLabel,
   nativeMemberSchema,
   serverId,
   type NativeMember,
@@ -409,7 +409,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
               {names.length > 0 && (
                 <>
                   {' '}
-                  <span>·</span> {nameTypeLabels[names[0]!.nameType]}: {names[0]!.value}
+                  <span>·</span> {nameTypeLabel(names[0]!.nameType)}: {names[0]!.value}
                 </>
               )}
             </p>
@@ -612,7 +612,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                       {names.map((name) => (
                         <span key={name.id}>
                           {name.value}
-                          <small>{nameTypeLabels[name.nameType]}</small>
+                          <small>{nameTypeLabel(name.nameType)}</small>
                         </span>
                       ))}
                     </div>

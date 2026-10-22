@@ -1,5 +1,7 @@
 # Tích hợp FE–BE đợt 1 — 19/10/2026
 
+> Tài liệu lịch sử. Từ 22/10 lệnh chạy đã đổi: `npm run dev`/`build`/`preview` dùng BE (stack Docker cổng 18080), `npm run dev:h2` dùng BE H2 riêng 18081 của bộ live, `dev:mock`/`build:mock` chỉ cho kiểm thử giao diện; `build:api`/`preview:api` và `dist-api/` không còn. Xem README và `AI_HANDOFF.md`.
+
 ## Phạm vi đã làm
 
 Duy cung cấp repo BE và yêu cầu bắt đầu tích hợp. Checkout tham chiếu riêng: `../VietLineage-Backend`, SHA `9548d34ca370a46eaeef867c9c7e5840ffaa3ca7`. Không sửa source, migration, policy, dữ liệu dùng chung hoặc remote BE; không commit/push trong đợt này. Bản demo cũ ở checkout riêng vẫn được giữ nguyên.

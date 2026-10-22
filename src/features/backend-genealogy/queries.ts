@@ -10,6 +10,7 @@ import {
   proposalSchema,
   searchPageSchema,
   serverId,
+  siblingSchema,
 } from './model';
 
 const tree = (treeId: number) => `/family-trees/${serverId.parse(treeId)}`;
@@ -42,7 +43,7 @@ export const genealogyApi = {
     return apiDataRequest(`${tree(treeId)}/graph?${query}`, graphSchema, { signal }).then(
       (graph) => {
         if (graph.treeId !== treeId)
-          throw new Error('Sơ đồ nhận về không thuộc cây gia phả đang xem. Hãy tải lại trang.');
+          throw new Error('Sơ đồ nhận về không thuộc cây gia phả đang xem. Hãy thử lại.');
         return graph;
       },
     );
@@ -93,7 +94,36 @@ export const genealogyApi = {
       { signal },
     );
   },
+  /** Every recorded older/younger assertion the account may read (a few pages at most). */
+  async siblingOrders(treeId: number, signal?: AbortSignal) {
+    const orders: z.infer<typeof siblingSchema>[] = [];
+    for (let page = 0; page < 10; page++) {
+      const result = await apiDataRequest(
+        `${tree(treeId)}/sibling-orders?page=${page}&size=100`,
+        pageSchema(siblingSchema),
+        { signal },
+      );
+      orders.push(...result.content);
+      if (result.last || !result.content.length) break;
+    }
+    return orders;
+  },
 };
+
+/**
+ * Older/younger assertions used to order siblings on the drawing. Optional: the tree is drawn
+ * by birth year while they load or when they cannot be read.
+ */
+export function useSiblingOrders(treeId: number | undefined) {
+  const { userId } = useApiClan();
+  return useQuery({
+    queryKey: ['api', userId, 'sibling-orders-all', treeId],
+    queryFn: ({ signal }) => genealogyApi.siblingOrders(treeId!, signal),
+    enabled: Boolean(treeId),
+    retry: false,
+    staleTime: 30_000,
+  });
+}
 
 export function useTreeGraph(treeId: number | undefined, scope: GraphScope | null = null) {
   const { userId } = useApiClan();

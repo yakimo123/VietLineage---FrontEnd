@@ -318,20 +318,20 @@ export function ApiEventsPage() {
             Phạm vi: {clan.name}
           </span>
           {owner && (
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={() => setPlacesOpen(true)}
-            >
-              <MapPin size={18} aria-hidden="true" />
-              Địa điểm
-            </button>
-          )}
-          {owner && (
-            <Link className="button button-primary" to="/events/new">
-              <Plus size={19} aria-hidden="true" />
-              Tạo sự kiện
-            </Link>
+            <div className="events-header-buttons">
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => setPlacesOpen(true)}
+              >
+                <MapPin size={18} aria-hidden="true" />
+                Địa điểm
+              </button>
+              <Link className="button button-primary" to="/events/new">
+                <Plus size={19} aria-hidden="true" />
+                Tạo sự kiện
+              </Link>
+            </div>
           )}
         </div>
       </header>

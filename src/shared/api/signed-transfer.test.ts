@@ -74,6 +74,27 @@ describe('signed storage transfer contract', () => {
     ).rejects.toThrow('phương thức');
     expect(fetchMock).not.toHaveBeenCalled();
   });
+  it('explains a blocked or dropped connection in plain words, never the raw browser error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')),
+    );
+    const upload = uploadSignedFile(ticket, new Blob(['a'], { type: 'image/png' }));
+    await expect(upload).rejects.toThrow('Chưa tải được tệp lên kho lưu trữ');
+    await expect(upload).rejects.not.toThrow('Failed to fetch');
+    await expect(downloadSignedFile({ ...ticket, httpMethod: 'GET' })).rejects.toThrow(
+      'Chưa tải được tệp về',
+    );
+  });
+  it('reports a storage refusal with its status code and no promise that the file was kept', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 403 })),
+    );
+    await expect(uploadSignedFile(ticket, new Blob(['a']))).rejects.toThrow(
+      'Chưa xác nhận lưu tệp: kho lưu trữ chưa nhận (mã 403)',
+    );
+  });
   it('returns downloaded blob but rejects advertised oversized content', async () => {
     const fetchMock = vi
       .fn<typeof fetch>()

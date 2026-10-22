@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useConfirmNavigation, useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { formatGenealogyDate, relationshipLabels } from '@/features/backend-workspace/model';
 import { genealogyRepository as repository } from './repository';
-import { labels } from './model';
+import { labels, nameTypeLabel } from './model';
 import type { NativeProposal, NativeRelationship } from './model';
 import { MemberEditor } from './MemberEditor';
 import { RelationshipEditor } from './RelationshipEditor';
@@ -235,7 +235,7 @@ export function MembersPanel(scope: GenealogyScope) {
                 <div className="bg-chip-list">
                   {detail.data.names.map((n) => (
                     <span key={n.id}>
-                      {n.value} · {n.nameType}
+                      {n.value} · {nameTypeLabel(n.nameType)}
                       <small>{n.sourceNote}</small>
                     </span>
                   ))}

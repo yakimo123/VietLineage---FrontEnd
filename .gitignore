@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-api/
+dist-mock/
 .env
 .env.*
 !.env.example

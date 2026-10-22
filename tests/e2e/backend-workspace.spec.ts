@@ -46,10 +46,12 @@ test('Stitch tree preserves historical partners, exact parentage and year-only d
     const cards = [...canvas.querySelectorAll<HTMLElement>('.api-tree-person')].map((card) =>
       card.getBoundingClientRect(),
     );
-    const paths = [...canvas.querySelectorAll<SVGPathElement>('svg > path')];
+    const paths = [...canvas.querySelectorAll<SVGPathElement>('svg path')];
     const svgRect = canvas.querySelector('svg')!.getBoundingClientRect();
     const card = (id: number) =>
       canvas.querySelector<HTMLElement>(`#api-tree-member-${id}`)!.getBoundingClientRect();
+    // Each child hangs from the line of exactly its two parents: the stem leaves the heart
+    // between their cards and the child's drop ends on the top of the child's card.
     const parentageErrors = [
       [1, 2, 4],
       [1, 3, 5],
@@ -58,20 +60,25 @@ test('Stitch tree preserves historical partners, exact parentage and year-only d
       const child = card(childId!);
       const origin = {
         x: (pair[0]!.right + pair[1]!.left) / 2 - svgRect.left,
-        y: pair[0]!.top + pair[0]!.height / 2 + 9 - svgRect.top,
+        y: pair[0]!.top + pair[0]!.height / 2 - svgRect.top,
       };
       const target = { x: child.left + child.width / 2 - svgRect.left, y: child.top - svgRect.top };
-      return Math.min(
-        ...[...canvas.querySelectorAll<SVGPathElement>('.tree-lineage')].map((path) => {
-          const start = path.getPointAtLength(0);
-          const end = path.getPointAtLength(path.getTotalLength());
-          return (
-            Math.abs(start.x - origin.x) +
-            Math.abs(start.y - origin.y) +
-            Math.abs(end.x - target.x) +
-            Math.abs(end.y - target.y)
-          );
-        }),
+      const drop = canvas.querySelector<SVGPathElement>(
+        `.tree-lineage > path[data-tree-child="${childId}"]`,
+      );
+      const line = drop?.parentElement;
+      const trunk = line?.querySelector<SVGPathElement>(':scope > path:not([data-tree-child])');
+      const parents = (line?.getAttribute('data-tree-parents') ?? '').split(',').map(Number);
+      if (!drop || !trunk) return Number.POSITIVE_INFINITY;
+      if ([...parents].sort().join() !== [fatherId, motherId].sort().join())
+        return Number.POSITIVE_INFINITY;
+      const start = trunk.getPointAtLength(0);
+      const end = drop.getPointAtLength(drop.getTotalLength());
+      return (
+        Math.abs(start.x - origin.x) +
+        Math.abs(start.y - origin.y) +
+        Math.abs(end.x - target.x) +
+        Math.abs(end.y - target.y)
       );
     });
     return {
@@ -112,6 +119,84 @@ test('Stitch tree preserves historical partners, exact parentage and year-only d
   await page
     .locator('.genealogy-scroll')
     .screenshot({ path: testInfo.outputPath('native-stitch-family-graph.png') });
+  expect(writesOf(state)).toEqual([]);
+  expect(state.unknown).toEqual([]);
+});
+
+test('tree tools stay inside the card at laptop widths and a fitted drawing sits in the middle', async ({
+  page,
+}) => {
+  const state = await stitchContracts(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginApi(page);
+  await chooseMainClan(page);
+  await expect(page.locator('.api-tree-person')).toHaveCount(6);
+  const toolbarProblems = () =>
+    page.locator('.genealogy-toolbar').evaluate((bar) => {
+      const box = bar.getBoundingClientRect();
+      const controls = [
+        ...bar.querySelectorAll<HTMLElement>(
+          '.genealogy-search, .api-tree-scope, .genealogy-zoom, .genealogy-fit, .genealogy-center',
+        ),
+      ].map((element) => ({
+        name: element.className.split(' ')[0]!,
+        rect: element.getBoundingClientRect(),
+      }));
+      const problems: string[] = [];
+      for (const { name, rect } of controls) {
+        if (rect.width < 30) problems.push(`${name} squeezed to ${Math.round(rect.width)}px`);
+        if (rect.left < box.left - 0.5 || rect.right > box.right + 0.5)
+          problems.push(`${name} leaves the card`);
+      }
+      controls.forEach((a, index) =>
+        controls.slice(index + 1).forEach((b) => {
+          if (
+            a.rect.left < b.rect.right - 1 &&
+            a.rect.right > b.rect.left + 1 &&
+            a.rect.top < b.rect.bottom - 1 &&
+            a.rect.bottom > b.rect.top + 1
+          )
+            problems.push(`${a.name} overlaps ${b.name}`);
+        }),
+      );
+      return problems;
+    });
+  // 1093 ≈ a 1366px laptop at 125 %; 841–960 ≈ a window beside another one.
+  for (const width of [1440, 1280, 1093, 960, 841]) {
+    await page.setViewportSize({ width, height: 760 });
+    expect(await toolbarProblems(), `${width}px, whole tree`).toEqual([]);
+  }
+  // A narrower scope adds “Số đời hiển thị”: the tools wrap instead of squeezing the search.
+  await page.locator('#api-tree-member-1').click();
+  await page.getByRole('combobox', { name: 'Phạm vi hiển thị' }).selectOption('FAMILY');
+  await expect(page.getByRole('combobox', { name: 'Số đời hiển thị' })).toBeVisible();
+  for (const width of [1440, 1280, 1093, 960, 841]) {
+    await page.setViewportSize({ width, height: 760 });
+    expect(await toolbarProblems(), `${width}px, family scope`).toEqual([]);
+  }
+  await page.getByRole('combobox', { name: 'Phạm vi hiển thị' }).selectOption('all');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator('.api-tree-person')).toHaveCount(6);
+  await page.getByRole('button', { name: 'Vừa màn hình', exact: true }).click();
+  const offset = await page.locator('.genealogy-scroll').evaluate((scroll) => {
+    const style = getComputedStyle(scroll);
+    const outer = scroll.getBoundingClientRect();
+    const drawing = scroll.querySelector('.api-tree-canvas')!.getBoundingClientRect();
+    const left = outer.left + scroll.clientLeft + parseFloat(style.paddingLeft);
+    const top = outer.top + scroll.clientTop + parseFloat(style.paddingTop);
+    const width =
+      scroll.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const height =
+      scroll.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    return {
+      fits: drawing.width <= width + 0.5 && drawing.height <= height + 0.5,
+      x: Math.abs(drawing.left + drawing.width / 2 - (left + width / 2)),
+      y: Math.abs(drawing.top + drawing.height / 2 - (top + height / 2)),
+    };
+  });
+  expect(offset.fits).toBe(true);
+  expect(offset.x).toBeLessThan(1.5);
+  expect(offset.y).toBeLessThan(1.5);
   expect(writesOf(state)).toEqual([]);
   expect(state.unknown).toEqual([]);
 });

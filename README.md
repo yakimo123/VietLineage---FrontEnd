@@ -1,66 +1,61 @@
-# VietLineage frontend
+# VietLineage — giao diện người dùng
 
-Giao diện VietLineage viết bằng React, TypeScript và Vite. Cả **36 màn hình nguồn Stitch** đã có route hoặc biến thể/trạng thái tương ứng trong frontend. Chế độ mặc định vẫn chạy dữ liệu mẫu cục bộ. Đợt 19/10 đã bổ sung chế độ kết nối BE thật cho tài khoản/OTP và workspace đọc gia phả; chưa phải toàn bộ tính năng đã nối API.
+Giao diện VietLineage viết bằng React, TypeScript và Vite, giữ bố cục Stitch (kem – xanh rừng – vàng, font Be Vietnam Pro, logo gốc), ưu tiên màn hình máy tính. Ứng dụng **mặc định đọc và ghi dữ liệu thật qua backend VietLineage** (`phonglvn21204/VietLineage`). Dữ liệu mẫu cục bộ chỉ còn phục vụ bộ kiểm thử giao diện tự động và không bao giờ tự thay thế khi backend lỗi. Tính năng backend chưa hỗ trợ hiện nhãn “Đang hoàn thiện”, không giả lập kết quả.
 
-## Kết nối backend — bổ sung 19/10/2026
+## Chạy với backend (Docker)
 
-Backend tham chiếu: `phonglvn21204/VietLineage`, SHA `9548d34ca370a46eaeef867c9c7e5840ffaa3ca7`, checkout riêng ngoài repo FE. Không thay source hoặc policy BE của nhóm.
+1. Trong repo backend, bật Docker Desktop rồi chạy (chi tiết ở `docs/local-development.md` của backend):
 
-```bash
-npm run dev:api -- --port 5210
-```
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\scripts\Start-LocalDev.ps1
+   ```
 
-Mở `http://127.0.0.1:5210/`, đăng nhập bằng **tài khoản trên BE**, không dùng tài khoản mock ở bảng bên dưới. Sau đăng nhập mở `/workspace`: danh mục dòng họ → cây được BE cho phép đọc → graph, hồ sơ và tra quan hệ. Danh mục không đồng nghĩa với các dòng họ đã tham gia. Phần ghi/duyệt, Manager/Platform, sự kiện, website, donation, AI/gói dịch vụ và các tính năng khác **chưa được nối trong đợt này**.
+   Stack gồm API `http://localhost:18080`, PostgreSQL, MinIO `http://localhost:19000` và dữ liệu giả lập “Họ Trần” (ba cây Demo Bắc, Demo Trung, Demo Nam).
 
-Proxy dev mặc định chuyển `/api/v1` đến `http://127.0.0.1:18081` (runtime kiểm thử riêng). Nếu BE của nhóm chạy Docker cổng 18080 hoặc Java cổng 8080, đặt `API_PROXY_TARGET=http://127.0.0.1:18080` hoặc cổng tương ứng trong `.env.backend.local`, rồi khởi động lại Vite. Không thêm `/api/v1` vào proxy target. Với API khác origin khi triển khai cần reverse proxy/CORS của BE, không dùng Vite dev server làm production server.
+2. Trong repo này (Node.js **22.12** trở lên):
 
-Token JWT/refresh hiện **chỉ trong bộ nhớ tab**: tải lại/đóng tab cần đăng nhập lại; không lưu localStorage/sessionStorage hoặc URL. “Ghi nhớ đăng nhập” ở API mode chưa bật, chờ hợp đồng cookie/BFF an toàn. Google cần GIS + Client ID được kiểm chứng; Facebook chưa có endpoint BE. Không gọi endpoint OAuth giả định trước đây.
+   ```powershell
+   npm.cmd ci
+   npm.cmd run dev
+   ```
 
-`npm run build:api` xuất riêng `dist-api/`; `npm run preview:api` xem bản này. `npm run build` vẫn xuất bản mock vào `dist/`, không ghi đè lẫn nhau. Các lệnh trên **không tự khởi động, seed hoặc đổi database BE**.
+   Mở `http://127.0.0.1:5173`. Vite chuyển `/api/v1` tới `http://127.0.0.1:18080`. Nếu backend chạy cổng khác, đặt `API_PROXY_TARGET=http://127.0.0.1:<cổng>` trong `.env.local` (chỉ origin, không thêm `/api/v1`) rồi khởi động lại.
 
-Xem [hướng dẫn và bằng chứng tích hợp](docs/backend-integration-2026-10-19.md) cùng [đối chiếu hợp đồng/việc cần chốt với BE](docs/backend-contract-audit-2026-10-19.md). Giữ hai chế độ riêng; không đổi lỗi server thành kết quả giả hoặc tự nâng quyền dựa vào tên role.
+3. Đăng nhập bằng tài khoản seed của backend: `owner@vietlineage.test` (chủ dòng họ), `reader@vietlineage.test` (thành viên), `outsider@vietlineage.test` (chưa thuộc dòng họ). Mật khẩu chung là giá trị `LOCAL_DEMO_PASSWORD` trong `.env.docker` của backend; không chép mật khẩu vào repo này.
 
-## Bản code mới cho team review
+Lưu ý khi chạy:
 
-Nhánh `dbao3175/feat/frontend-team-review` chứa bản FE đang phát triển ngày 17/10/2026 để nhóm xem giao diện và chạy thử các luồng trước khi nối BE. `main` vẫn giữ bản demo cũ. Có thể tải riêng nhánh này:
+- Stack Docker không cấu hình gửi email nên các bước cần mã gửi qua email (đăng ký tài khoản mới, xác minh email, quên mật khẩu) không hoàn tất được trên stack này; hãy dùng tài khoản seed.
+- Ảnh, tư liệu và minh chứng được tải thẳng từ trình duyệt tới kho tệp bằng đường dẫn ký sẵn, không kèm phiên đăng nhập. Khi chạy cục bộ, trang đã cho phép MinIO `http://localhost:19000`; khi triển khai, đặt `VITE_STORAGE_ALLOWED_ORIGINS` là origin HTTPS của kho tệp.
+- Phiên đăng nhập chỉ giữ trong bộ nhớ của tab: tải lại trang cần đăng nhập lại, cho tới khi backend có cookie httpOnly an toàn.
+- `npm run build` tạo bản phát hành dùng backend trong `dist/`; `npm run preview` xem thử bản này qua cùng proxy. Khi triển khai thật cần reverse proxy `/api/v1` tới backend và chuyển các đường dẫn ứng dụng về `index.html`; Vite không phải máy chủ production.
+- Trên Windows, nếu `npm` báo `Cannot find module ... npm-cli.js`, dùng `npm.cmd` như các lệnh trên.
 
-```bash
-git clone --branch dbao3175/feat/frontend-team-review https://github.com/cohieu1803-debug/VietLineage---FrontEnd.git VietLineage-FE-Review
-cd VietLineage-FE-Review
-npm ci
-npm run dev
-```
+| Lệnh                                          | Mục đích                                                                           |
+| --------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `npm run dev`                                 | Chạy ứng dụng với backend (mặc định Docker cổng 18080).                            |
+| `npm run build` / `npm run preview`           | Bản phát hành dùng backend trong `dist/` và xem thử bản đó.                        |
+| `npm run dev:mock`                            | Giao diện với dữ liệu mẫu cục bộ, chỉ để kiểm thử hoặc so sánh giao diện.          |
+| `npm run build:mock` / `npm run preview:mock` | Bản dữ liệu mẫu trong `dist-mock/` cho bộ kiểm thử Playwright.                     |
+| `npm run dev:h2`                              | Chạy với backend H2 riêng của bộ kiểm thử live (cổng 18081).                       |
+| `npm run typecheck`                           | Kiểm tra TypeScript ở chế độ strict.                                               |
+| `npm run lint`                                | Kiểm tra ESLint.                                                                   |
+| `npm run format` / `npm run format:check`     | Định dạng mã/tài liệu bằng Prettier hoặc kiểm tra định dạng mà không sửa tệp.      |
+| `npm run test`                                | Chạy unit tests một lần bằng Vitest.                                               |
+| `npm run check`                               | Chạy typecheck, lint và unit tests.                                                |
+| `npm run test:e2e:desktop`                    | Chạy Playwright trên Chrome desktop; đặt `PLAYWRIGHT_BASE_URL` tới server cần thử. |
 
-Dùng tài khoản mẫu ở phần bên dưới. Xem [kết quả rà soát trước push](docs/pre-push-verification-2026-10-17.md) và [phần FE còn cần hoàn thiện](docs/fe-completion-plan-2026-10-17.md) khi góp ý. Hồ sơ gia phả mở rộng chưa thay thế cây cũ; các chính sách gói/đóng góp là ví dụ đề xuất và các dịch vụ thật vẫn chờ tích hợp.
+Kiểm thử trình duyệt:
 
-## Chạy trên máy
+- **Giao diện (dữ liệu mẫu):** `npm run build:mock`, mở `npm run preview:mock -- --port 5173 --strictPort` ở terminal khác, rồi `npm run test:e2e:desktop`.
+- **Hợp đồng API với phản hồi chặn mạng** (không cần backend hay tài khoản): mở `npm run dev -- --port 5210 --strictPort`, đặt `PLAYWRIGHT_AUTH_API_AUDIT=true` và `PLAYWRIGHT_BASE_URL=http://127.0.0.1:5210`.
+- **Live:** chỉ với backend H2 riêng `127.0.0.1:18081` và hộp thư thử `18082` (`npm run dev:h2 -- --port 5210`); xem `AI_HANDOFF.md`. Không chạy bộ live vào database của nhóm.
 
-Yêu cầu Node.js **22.12 trở lên** và npm. Từ thư mục dự án:
+CI trên `main` và pull request chạy `typecheck`, `lint`, `format:check`, `test`, cả hai bản build, bộ giao diện trên bản dữ liệu mẫu và bộ hợp đồng API chặn mạng ([CI](.github/workflows/ci.yml)).
 
-```bash
-npm ci
-npm run dev
-```
+## Dữ liệu mẫu (chỉ dùng kiểm thử giao diện)
 
-Mở địa chỉ Vite in ra ở terminal (mặc định `http://127.0.0.1:5173`). `.env.example` đã chọn `VITE_DATA_MODE=mock`; không cần sao chép tệp môi trường để xem demo. Khi cấu hình riêng, dùng `.env.local` và nhớ rằng mọi biến `VITE_*` đều công khai trong trình duyệt.
-
-Trên máy Windows hiện tại, lệnh `npm` trong PowerShell đang trỏ tới một bản cài toàn cục bị thiếu tệp. Nếu gặp lỗi `Cannot find module ... npm-cli.js`, dùng `npm.cmd ci` và `npm.cmd run dev` thay cho `npm`.
-
-| Lệnh                                      | Mục đích                                                                      |
-| ----------------------------------------- | ----------------------------------------------------------------------------- |
-| `npm run typecheck`                       | Kiểm tra TypeScript ở chế độ strict.                                          |
-| `npm run lint`                            | Kiểm tra ESLint.                                                              |
-| `npm run format` / `npm run format:check` | Định dạng mã/tài liệu bằng Prettier hoặc kiểm tra định dạng mà không sửa tệp. |
-| `npm run test`                            | Chạy unit tests một lần bằng Vitest.                                          |
-| `npm run check`                           | Chạy typecheck, lint và unit tests.                                           |
-| `npm run build`                           | Kiểm tra TypeScript và tạo bản phát hành trong `dist/`.                       |
-| `npm run preview`                         | Xem thử bản đã build trên máy.                                                |
-| `npm run test:e2e`                        | Chạy Playwright với Chrome đã cài; mở `npm run dev` ở terminal khác trước.    |
-| `npm run test:e2e:desktop`                | Chạy riêng bộ desktop Chrome; dùng `PLAYWRIGHT_BASE_URL` để kiểm bản preview. |
-
-Push vào `main` và pull request chạy `typecheck`, `lint`, `format:check`, `test` và `build` qua [CI](.github/workflows/ci.yml). Sau khi các kiểm tra này đạt, job desktop cài Chrome trong runner, build bản production, tự mở preview ở `127.0.0.1:5173` và chạy toàn bộ project `chromium`. Bước riêng sau đó chạy regression JWT, OTP và API workspace với phản hồi mạng giả trên Vite API-mode, không dùng BE hay credentials thật. HTML report/ảnh lỗi/trace của desktop và API-session nằm ở thư mục riêng, lưu 7 ngày để đối chiếu; không tự cập nhật visual baseline. Việc sửa workflow cục bộ chưa xác nhận GitHub Actions đã chạy thành công — cần xem lần chạy sau khi push. Khi triển khai, máy chủ web cần chuyển các đường dẫn ứng dụng về `index.html` để React Router xử lý khi tải lại trang.
-
-## Chạy thử như một website
+Phần này mô tả bản `npm run dev:mock` từ giai đoạn FE-first trước khi nối backend. Tài khoản, mã mời và dữ liệu dưới đây chỉ tồn tại trong trình duyệt, không có trên backend.
 
 ### FE-first bổ sung ngày 17/10/2026
 
@@ -171,6 +166,6 @@ Kiểm tra tự động gồm route, ảnh/phông chữ cục bộ, tràn ngang,
 
 ## Giới hạn và tích hợp
 
-Bản **mock mặc định** không có xác thực hay thực thi quyền máy chủ, đồng bộ, email, OAuth, công bố hoặc phục hồi AI thật; vai trò/phê duyệt trong đó chỉ là mô phỏng cục bộ. Chế độ API ngày 19/10 đã dùng hợp đồng JWT/OTP thật và workspace đọc gia phả/tra quan hệ từ BE, được thử trên H2/SMTP test sink riêng. Các miền nghiệp vụ khác chưa có adapter đầy đủ và không tự chuyển sang fixture khi thiếu kết nối. Cả hai chế độ chưa phải bản sẵn sàng production; xem phạm vi và bằng chứng ở phần kết nối backend đầu tài liệu.
+Bản mặc định dùng backend cho tài khoản/OTP, dòng họ, cây gia phả, hồ sơ và quan hệ, tra cứu xưng hô, sự kiện, website dòng họ, đóng góp, thông báo, phản ánh và quản trị; quyền luôn do backend kiểm tra ở từng yêu cầu, giao diện không tự suy quyền từ tên vai trò. Phần backend chưa có (phục hồi ảnh AI, gói dịch vụ/thanh toán, đăng nhập Facebook, thư viện di sản chung) hiển thị “Đang hoàn thiện”; đăng nhập Google cần cấu hình Google Identity Services đã kiểm chứng. Bản dữ liệu mẫu (`dev:mock`) không có xác thực hay thực thi quyền máy chủ; vai trò/phê duyệt trong đó chỉ mô phỏng cục bộ. Cả hai bản chưa phải bản sẵn sàng production.
 
 Xem [hướng dẫn tích hợp API](docs/api-integration.md), [bàn giao frontend/backend](docs/backend-handoff.md) và [ghi chú đối chiếu Stitch](stitch-fidelity.md). Các tài liệu này phân biệt giao diện đã hiện thực với các dịch vụ BE chưa có hợp đồng.

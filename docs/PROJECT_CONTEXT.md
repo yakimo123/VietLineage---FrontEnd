@@ -32,6 +32,10 @@ Duy supplied `https://github.com/phonglvn21204/VietLineage.git` and asked to con
 
 Use [integration handoff](backend-integration-2026-10-19.md) and [source contract audit](backend-contract-audit-2026-10-19.md). Auth now adapts the real JWT/envelope/OTP contract, with memory-only credentials and safe refresh/account-switch handling. `/workspace` reads server-authorized trees, native relationship graph, structured dates and server kinship. `npm run dev:api` selects this mode; mock stays the default and build outputs are separate. Do not claim the remaining legacy UI writes/providers/roles have all been migrated.
 
+## Backend data by default — 22 October 2026
+
+Duy asked to run the app on the backend's real data and keep the FE sample data only for automated tests: `npm run dev`/`build`/`preview` now use the BE (proxy default `127.0.0.1:18080`, the BE Docker stack from `scripts/Start-LocalDev.ps1`), `dev:mock`/`build:mock` keep the sample-data UI for regression tests, `dev:h2` targets the isolated H2 runtime of the live tests. Build only what the BE supports; unsupported areas show “Đang hoàn thiện”. The family tree is the priority: balanced, evenly spaced connectors from the exact parents (see `AI_HANDOFF.md`, chặng 7). The paragraph above about `/workspace` and “mock stays the default” is historical.
+
 The backend exposes no current-user memberships/capabilities; persisted owner ACLs are not the FE Manager/Contributor/Platform model. Do not guess grants or open closed BE sharing/report/banking policies. The local integration evidence uses a fresh in-memory H2 instance plus an explicit loopback SMTP test mailbox accepting fictional addresses only, not real email delivery or a shared/production DB. Preserve Review 1 decisions, Stitch desktop design and the separate old demo checkout.
 
 ## Acceptance boundary

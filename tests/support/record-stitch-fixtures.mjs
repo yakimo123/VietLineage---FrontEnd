@@ -4,7 +4,7 @@
  *
  * Needs the separately owned loopback H2 backend (127.0.0.1:18081) seeded with
  * seed-backend-preview.mjs then seed-backend-demo.mjs, and the API dev server
- * (`npm run dev:api -- --port 5210`). The demo campaign is opened first (a local write on the
+ * (`npm run dev:h2 -- --port 5210 --strictPort`). The demo campaign is opened first (a local write on the
  * fictional clan) so the member view has an open campaign. Only GET answers are written;
  * sign-in answers are skipped, so no token can reach a fixture.
  *

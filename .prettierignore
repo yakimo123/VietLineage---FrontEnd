@@ -1,6 +1,7 @@
 node_modules
 dist
 dist-api
+dist-mock
 coverage
 playwright-report
 test-results

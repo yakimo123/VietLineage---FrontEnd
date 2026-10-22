@@ -29,6 +29,7 @@ import { MemberPicker, foldVietnamese } from '@/features/backend-members/MemberP
 import { PersonPortrait } from '@/features/backend-members/PersonPortrait';
 import { ApiAdminHeader, OwnerOnly } from './AdminFrame';
 import { useAccountNames, useClanMemberships, useClanRoles, useInvitations } from './queries';
+import { AccountPortrait } from './AccountPortrait';
 import { invitationTexts, membershipTexts, roleHint, roleText } from './roles';
 
 type StatusFilter = 'ACTIVE' | 'PENDING' | 'INACTIVE' | 'REMOVED' | 'BANNED' | 'all';
@@ -264,7 +265,7 @@ function Permissions() {
                               aria-pressed={selectedId === row.userId}
                               onClick={() => setSelectedId(row.userId)}
                             >
-                              <PersonPortrait name={person.name} />
+                              <AccountPortrait person={person} />
                               <span>
                                 <strong>
                                   {person.name}
@@ -274,7 +275,9 @@ function Permissions() {
                                   {person.email ??
                                     (person.memberId
                                       ? 'Đã liên kết hồ sơ gia phả'
-                                      : 'Chưa liên kết hồ sơ')}
+                                      : person.unknown
+                                        ? 'Liên kết hồ sơ để hiện tên'
+                                        : 'Chưa liên kết hồ sơ')}
                                 </small>
                               </span>
                             </button>
@@ -425,7 +428,7 @@ function PersonEditor({
   return (
     <section className="card admin-section api-person-editor">
       <div className="api-person-head">
-        <PersonPortrait name={person.name} size="lg" />
+        <AccountPortrait person={person} size="lg" />
         <div>
           <h2>{person.name}</h2>
           <p>{person.email ?? 'Tài khoản VietLineage'}</p>

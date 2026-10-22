@@ -26,10 +26,14 @@ import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspac
 import type { BackendNode } from '@/features/backend-workspace/model';
 import {
   changedFields,
+  isNameType,
+  nameTypeLabel,
   nameTypeLabels,
   nameTypes,
   nativeMemberSchema,
+  savableNames,
   serverId,
+  type AliasDraft,
   type MemberCreate,
   type NativeMember,
   type RelationshipInput,
@@ -49,7 +53,9 @@ import './api-members.css';
 import '@/features/backend-events/pages/api-events.css';
 
 type Gender = NonNullable<MemberCreate['gender']>;
-type Alias = MemberCreate['names'][number];
+type Alias = AliasDraft;
+/** Profile values as the form sends them; aliases are checked by `savableNames` before saving. */
+type ProfilePayload = Omit<MemberCreate, 'names'> & { names: Alias[] };
 type Draft = {
   fullName: string;
   gender: Gender;
@@ -147,7 +153,7 @@ function canonical(member: NativeMember | undefined, treeId: number) {
 }
 
 /** The profile fields as the server expects them, or a plain-language reason they are not ready. */
-function profilePayload(draft: Draft, treeId: number, member?: NativeMember): MemberCreate {
+function profilePayload(draft: Draft, treeId: number, member?: NativeMember): ProfilePayload {
   const fullName = draft.fullName.trim();
   if (!fullName) throw new Error('Hãy nhập họ và tên.');
   const generation = draft.generationLevel.trim();
@@ -471,9 +477,15 @@ function MemberForm({
     if (submitting.current || photo.state === 'uploading' || blocked) return;
     setError('');
     setMerged('');
-    let payload: MemberCreate;
+    let payload: ProfilePayload;
     try {
       payload = profilePayload(draft, treeId, base);
+      // A stored alias type the form no longer offers only matters when the names are saved.
+      if (
+        mode === 'create' ||
+        JSON.stringify(canonical(base, treeId).names) !== JSON.stringify(payload.names)
+      )
+        savableNames(payload.names);
       relationPlans(draft, member?.id ?? 1, name, byId);
       if (mode === 'propose' && draft.reason.trim().length < 10)
         throw new Error('Hãy ghi lý do và nguồn đối chiếu (ít nhất 10 ký tự).');
@@ -485,7 +497,10 @@ function MemberForm({
     setBusy(true);
     try {
       if (mode === 'create') {
-        const created = await genealogyRepository.createMember(payload);
+        const created = await genealogyRepository.createMember({
+          ...payload,
+          names: savableNames(payload.names),
+        });
         const plans = relationPlans(draft, created.id, created.fullName, byId);
         let failed = 0;
         for (const plan of plans) {
@@ -814,6 +829,11 @@ function MemberForm({
                         )
                       }
                     >
+                      {!isNameType(alias.nameType) && (
+                        <option value={alias.nameType} disabled>
+                          {nameTypeLabel(alias.nameType)} — chọn loại khác để lưu
+                        </option>
+                      )}
                       {nameTypes.map((type) => (
                         <option key={type} value={type}>
                           {nameTypeLabels[type]}

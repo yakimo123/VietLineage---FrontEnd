@@ -1,5 +1,5 @@
 import { relationshipLabels, type GenealogyDate } from '@/features/backend-workspace/model';
-import { nameTypeLabels, type NativeMember } from '@/features/backend-genealogy/model';
+import { nameTypeLabel, type NativeMember } from '@/features/backend-genealogy/model';
 import { describeAnniversary, describeDate } from '@/features/backend-members/date-draft';
 import {
   genderLabels,
@@ -66,7 +66,7 @@ export function fieldLabel(key: string) {
   return memberLabels[key] ?? otherLabels[key] ?? null;
 }
 
-type Alias = { value: string; nameType: keyof typeof nameTypeLabels };
+type Alias = { value: string; nameType: string };
 
 /** One field of a profile written for reading (“Năm 1950”, “Nam”, “Có ảnh”…). */
 export function memberValue(key: string, value: unknown): string {
@@ -87,7 +87,7 @@ export function memberValue(key: string, value: unknown): string {
     case 'names':
       return (value as Alias[]).length
         ? (value as Alias[])
-            .map((alias) => `${alias.value} (${nameTypeLabels[alias.nameType] ?? 'tên khác'})`)
+            .map((alias) => `${alias.value} (${nameTypeLabel(alias.nameType)})`)
             .join(', ')
         : 'Không có';
     case 'visibility':

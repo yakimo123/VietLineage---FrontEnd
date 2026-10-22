@@ -283,6 +283,9 @@ export async function stitchContracts(page: Page, owner = false): Promise<Stitch
       });
     }
     if (/^\/family-trees\/\d+\/evidence$/.test(path)) return reply(route, pagination([]));
+    // Recorded birth order between siblings (none in these fixtures).
+    if (/^\/family-trees\/\d+\/sibling-orders$/.test(path))
+      return reply(route, pagination([], 100));
     if (/^\/family-trees\/\d+\/(proposals|history)$/.test(path))
       return reply(route, pagination([]));
     if (path === '/family-trees/11/kinship') {

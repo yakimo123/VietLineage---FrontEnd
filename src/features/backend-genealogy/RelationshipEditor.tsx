@@ -32,7 +32,7 @@ export function relationshipDraft(existing?: NativeRelationship): RelationshipIn
         validFrom: existing.validFrom ?? null,
         validUntil: existing.validUntil ?? null,
         episode: existing.episode ?? null,
-        sourceNote: existing.sourceNote,
+        sourceNote: existing.sourceNote ?? '',
         description: existing.description ?? null,
         assertedGenerations: existing.assertedGenerations ?? null,
       }

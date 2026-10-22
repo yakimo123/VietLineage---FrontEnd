@@ -18,13 +18,15 @@ import { Avatar, Badge, EmptyState, PageSkeleton } from '@/shared/ui';
 import { preferredScrollBehavior as scrollBehavior } from '@/shared/lib/motion';
 import { useActiveClan, apiKeys } from '@/features/backend-workspace/clan-context';
 import { backendWorkspaceRepository } from '@/features/backend-workspace/repository';
-import { formatGenealogyDate } from '@/features/backend-workspace/model';
+import { formatGenealogyDate, type BackendGraph } from '@/features/backend-workspace/model';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import { clanShortName } from '@/features/backend-workspace/ClanChooser';
-import { ApiFamilyCanvas, lifeLabels, memberDomId } from './ApiFamilyCanvas';
+import { ApiFamilyCanvas, memberDomId } from './ApiFamilyCanvas';
+import { lifeLabels } from './tree-text';
 import { familyOf, layoutFamily } from './family-layout';
+import { treeGenerations } from './generations';
 import { lifeYears } from './lineage';
-import { useMyProfileLink, useTreeGraph, type GraphScope } from './queries';
+import { useMyProfileLink, useSiblingOrders, useTreeGraph, type GraphScope } from './queries';
 import { labels } from './model';
 import '@/features/genealogy/genealogy.css';
 import './api-tree.css';
@@ -56,6 +58,8 @@ function centerSelected(viewport: HTMLDivElement | null, focusId: number | null)
   });
 }
 const partnerStates: Record<string, string> = labels.partnership;
+const isPartial = (graph: BackendGraph) =>
+  graph.limitReached || graph.hasMore || graph.completeness === 'LIMIT_REACHED';
 
 /** Stitch “Cây gia phả” with the server family graph (several marriages, exact parents). */
 export function ApiTreePage() {
@@ -91,6 +95,7 @@ function TreeWorkspace({
   owner: boolean;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { userId } = useActiveClan();
   const requestedFocus = Number(searchParams.get('focus'));
   const [scopeMode, setScopeMode] = useState<'all' | GraphScope['direction']>('all');
   const [depth, setDepth] = useState(3);
@@ -106,16 +111,28 @@ function TreeWorkspace({
       ? null
       : { focusMemberId: focusFromUrl, direction: scopeMode, depth };
   const graph = useTreeGraph(treeId, scope);
-  const partialGraph = Boolean(
-    graph.data &&
-    (graph.data.limitReached || graph.data.hasMore || graph.data.completeness === 'LIMIT_REACHED'),
+  // The whole tree is the page's first view, so it is already cached when a scope is chosen;
+  // “Đời thứ” is counted on it so a person keeps the same number in every scope.
+  const wholeGraph = useTreeGraph(treeId, null);
+  const siblingOrders = useSiblingOrders(treeId);
+  const partialGraph = Boolean(graph.data && isPartial(graph.data));
+  const layout = useMemo(
+    () => (graph.data ? layoutFamily(graph.data, siblingOrders.data ?? []) : null),
+    [graph.data, siblingOrders.data],
   );
-  const layout = useMemo(() => (graph.data ? layoutFamily(graph.data) : null), [graph.data]);
+  const generations = useMemo(
+    () =>
+      wholeGraph.data && !isPartial(wholeGraph.data) ? treeGenerations(wholeGraph.data) : null,
+    [wholeGraph.data],
+  );
+  const numbered = generations && generations.of.size > 0 ? generations : null;
   const nodes = graph.data?.nodes;
+  const shown = (id: number | undefined) =>
+    id !== undefined && nodes?.some((node) => node.id === id) ? id : null;
+  // Open on the reader's own profile, else on the founder at the top of the tree.
   const fallbackFocus =
-    (link.data && nodes?.some((node) => node.id === link.data!.memberId)
-      ? link.data.memberId
-      : null) ??
+    shown(link.data?.memberId) ??
+    shown(numbered?.founder?.id) ??
     layout?.people[0]?.node.id ??
     null;
   const focusId =
@@ -140,8 +157,9 @@ function TreeWorkspace({
     centerSelected(canvas.current, focusId);
   }, [focusId, layout]);
   const family = selected && graph.data ? familyOf(graph.data, selected.id) : null;
+  // Under the account's key so saving a profile elsewhere refreshes this panel too.
   const detail = useQuery({
-    queryKey: ['api', 'tree-member', treeId, selected?.id],
+    queryKey: ['api', userId, 'tree-member', treeId, selected?.id],
     queryFn: ({ signal }) => backendWorkspaceRepository.member(selected!.id, signal),
     enabled: Boolean(selected),
     retry: false,
@@ -159,7 +177,9 @@ function TreeWorkspace({
               ? 'Đang tải dữ liệu gia phả…'
               : graph.isError
                 ? 'Chưa tải được dữ liệu gia phả'
-                : `${graph.data.nodes.length}${partialGraph ? '+' : ''} thành viên · ${layout?.generations ?? 0} đời`}
+                : `${graph.data.nodes.length}${partialGraph ? '+' : ''} thành viên · ${
+                    scopeMode === 'all' && numbered ? numbered.count : (layout?.generations ?? 0)
+                  } đời`}
           </p>
         </div>
         <div className="inline-actions">
@@ -250,7 +270,7 @@ function TreeWorkspace({
                 </select>
               </label>
               {scopeMode !== 'all' && (
-                <label className="api-tree-scope">
+                <label className="api-tree-scope api-tree-depth">
                   <span className="sr-only">Số đời hiển thị</span>
                   <select
                     className="select"
@@ -304,7 +324,7 @@ function TreeWorkspace({
                     parseFloat(style.paddingTop) -
                     parseFloat(style.paddingBottom);
                   const next = Math.min(1, width / layout.width, height / layout.height);
-                  setZoom(Math.max(0.3, Math.floor(next * 10) / 10));
+                  setZoom(Math.max(0.15, Math.floor(next * 100) / 100));
                   viewport.scrollTo({ left: 0, top: 0, behavior: scrollBehavior() });
                 }}
               >
@@ -344,8 +364,12 @@ function TreeWorkspace({
               </summary>
               <p>
                 Vợ chồng đứng cạnh nhau, nối bằng biểu tượng trái tim; một người có thể có nhiều
-                cuộc hôn phối. Mỗi người con được nối từ đúng cặp cha mẹ đã ghi nhận. Nét đứt là
-                quan hệ nuôi dưỡng hoặc pháp lý.
+                cuộc hôn phối. Mỗi người con được nối từ đúng cặp cha mẹ đã ghi nhận và xếp theo thứ
+                bậc anh em. Nét đứt là quan hệ nuôi dưỡng hoặc pháp lý. Người thuộc hai gia đình
+                (như con gái đã lấy chồng) có thẻ đầy đủ ở một nơi; nơi còn lại là thẻ viền đứt, bấm
+                vào để tới thẻ đầy đủ.
+                {numbered?.founder &&
+                  ` “Đời thứ” tính từ ${numbered.founder.fullName}, người đứng đầu cây; người kết hôn vào dòng họ mang đời của vợ hoặc chồng, còn gia đình bên thông gia không đánh số đời.`}
               </p>
             </details>
           </div>
@@ -356,7 +380,7 @@ function TreeWorkspace({
                   <i />
                   Huyết thống
                 </span>
-                <span>
+                <span className="api-legend-marriage">
                   <i />
                   Hôn phối
                 </span>
@@ -364,11 +388,23 @@ function TreeWorkspace({
                   <i />
                   Nuôi dưỡng
                 </span>
-                <span>
+                {layout && layout.coParents.length > 0 && (
+                  <span className="api-legend-coparent">
+                    <i />
+                    Chưa ghi nhận hôn phối
+                  </span>
+                )}
+                {layout && layout.references.length > 0 && (
+                  <span className="api-legend-reference">
+                    <i />
+                    Đã có ở nhánh khác
+                  </span>
+                )}
+                <span className="api-legend-alive">
                   <b />
                   Đang sống
                 </span>
-                <span>
+                <span className="api-legend-deceased">
                   <b />
                   Đã mất
                 </span>
@@ -436,6 +472,7 @@ function TreeWorkspace({
                     focusId={focusId}
                     onSelect={select}
                     zoom={zoom}
+                    generations={numbered?.of ?? null}
                   />
                 )}
               </div>
@@ -451,6 +488,9 @@ function TreeWorkspace({
                     <h2>{selected.fullName}</h2>
                     <p>{lifeYears(selected)}</p>
                     <div className="inline-actions">
+                      {numbered?.of.has(selected.id) && (
+                        <Badge tone="gold">Đời thứ {numbered.of.get(selected.id)}</Badge>
+                      )}
                       <Badge tone={selected.lifeStatus === 'ALIVE' ? 'green' : 'neutral'}>
                         {lifeLabels[selected.lifeStatus]}
                       </Badge>
@@ -542,6 +582,13 @@ function TreeWorkspace({
                           <dd>{formatGenealogyDate(detail.data.deathAnniversary)}</dd>
                         </div>
                       )}
+                      {detail.data?.generationLevel != null &&
+                        detail.data.generationLevel !== numbered?.of.get(selected.id) && (
+                          <div>
+                            <dt>Đời ghi trong hồ sơ</dt>
+                            <dd>Đời thứ {detail.data.generationLevel}</dd>
+                          </div>
+                        )}
                     </dl>
                   </div>
                   <Link className="button button-primary" to={`/members/${selected.id}`}>
@@ -570,16 +617,12 @@ function TreeWorkspace({
               )}
             </aside>
           </div>
-          {(partialGraph ||
-            (layout && (layout.crossLinks.length > 0 || layout.otherRelations > 0))) && (
+          {(partialGraph || (layout && layout.otherRelations > 0)) && (
             <p className="genealogy-note">
               <Info size={16} aria-hidden="true" />
               {[
                 partialGraph &&
                   'Sơ đồ chỉ hiển thị một phần cây gia phả; hãy chọn một người và phạm vi “quanh người đang chọn” để xem chi tiết.',
-                layout &&
-                  layout.crossLinks.length > 0 &&
-                  `${layout.crossLinks.length} liên kết cha/mẹ thuộc nhánh khác được vẽ bằng nét cong.`,
                 layout &&
                   layout.otherRelations > 0 &&
                   `${layout.otherRelations} quan hệ khác (giám hộ, ghi nhận anh chị em…) xem trong hồ sơ chi tiết.`,

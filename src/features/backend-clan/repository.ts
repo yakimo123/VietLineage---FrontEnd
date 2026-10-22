@@ -19,12 +19,12 @@ import {
 const json = (body: unknown, method = 'POST') => ({ method, body: JSON.stringify(body) });
 const scoped = <T extends { clanId: number }>(rows: T[], clanId: number) => {
   if (rows.some((row) => row.clanId !== clanId))
-    throw new Error('Dữ liệu nhận về không thuộc dòng họ đang chọn. Hãy tải lại trang.');
+    throw new Error('Dữ liệu nhận về không thuộc dòng họ đang chọn. Hãy thử lại.');
   return rows;
 };
 const clanScoped = <T extends { id: number }>(row: T, clanId: number) => {
   if (row.id !== clanId)
-    throw new Error('Thông tin nhận về không khớp dòng họ đang chọn. Hãy tải lại trang.');
+    throw new Error('Thông tin nhận về không khớp dòng họ đang chọn. Hãy thử lại.');
   return row;
 };
 const membershipScoped = <T extends { userId: number; clanId: number }>(
@@ -34,9 +34,7 @@ const membershipScoped = <T extends { userId: number; clanId: number }>(
 ) => {
   scoped([row], clanId);
   if (row.userId !== userId)
-    throw new Error(
-      'Thông tin thành viên nhận về không khớp tài khoản đang chọn. Hãy tải lại trang.',
-    );
+    throw new Error('Thông tin thành viên nhận về không khớp tài khoản đang chọn. Hãy thử lại.');
   return row;
 };
 const pageIndex = (page: number) =>
@@ -115,7 +113,7 @@ export const backendClanRepository = {
   invitation: (id: number, signal?: AbortSignal) =>
     apiDataRequest(`/invitations/${resourceId(id)}`, invitationSchema, { signal }).then((row) => {
       if (row.id !== id)
-        throw new Error('Lời mời nhận về không khớp lời mời đang chọn. Hãy tải lại trang.');
+        throw new Error('Lời mời nhận về không khớp lời mời đang chọn. Hãy thử lại.');
       return row;
     }),
   createInvitation: (clanId: number, inviterId: number, inviteeEmail: string) =>
@@ -133,7 +131,7 @@ export const backendClanRepository = {
         row.inviterId !== inviterId ||
         row.inviteeEmail.toLowerCase() !== inviteeEmail.trim().toLowerCase()
       )
-        throw new Error('Lời mời không khớp người gửi hoặc người nhận. Hãy tải lại trang.');
+        throw new Error('Lời mời không khớp người gửi hoặc người nhận. Hãy thử lại.');
       return row;
     }),
   lookupInvitation: (code: string) =>

@@ -109,7 +109,7 @@ export async function probeClanOwner(clanId: number, signal?: AbortSignal) {
 async function readClan(clanId: number, signal?: AbortSignal) {
   const clan = await apiDataRequest(`/clans/${positiveId(clanId)}`, clanSchema, { signal });
   if (clan.id !== clanId)
-    throw new Error('Thông tin nhận về không khớp dòng họ đang chọn. Hãy tải lại trang.');
+    throw new Error('Thông tin nhận về không khớp dòng họ đang chọn. Hãy thử lại.');
   return clan;
 }
 async function readCatalog(signal?: AbortSignal) {

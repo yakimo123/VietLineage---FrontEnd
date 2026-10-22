@@ -150,6 +150,28 @@ describe('verified backend identity and credential activation', () => {
     });
     expect(readTokenSession()).toBeNull();
   });
+  it('says the email could not be sent when the server has no mail service', async () => {
+    // The BE Docker stack has no SMTP: 503 without a code, and nothing is created.
+    const unavailable = () =>
+      new Response(
+        JSON.stringify({ status: 503, message: 'Email service temporarily unavailable' }),
+        { status: 503 },
+      );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockImplementation(async () => unavailable()),
+    );
+    await expect(backendAuth.register(registration)).rejects.toMatchObject({
+      status: 503,
+      message: 'Chưa gửi được email xác minh nên tài khoản chưa được tạo. Vui lòng thử lại sau.',
+    });
+    await expect(backendAuth.forgotPassword(user.email)).rejects.toMatchObject({
+      message: 'Chưa gửi được email đặt lại mật khẩu. Vui lòng thử lại sau.',
+    });
+    await expect(backendAuth.resendVerificationOtp(user.email)).rejects.toMatchObject({
+      message: 'Chưa gửi lại được mã xác minh qua email. Vui lòng thử lại sau.',
+    });
+  });
   it('requires tokens for /users/me and maps the identity without fake memberships', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(wrapped(user));
     vi.stubGlobal('fetch', fetchMock);

@@ -111,6 +111,8 @@ export type AccountName = {
   email?: string;
   memberId?: number;
   linkPending?: boolean;
+  /** The server lists members by account only; no name is known until a profile is linked. */
+  unknown?: boolean;
 };
 
 /**
@@ -151,7 +153,7 @@ export function useAccountNames(clanId: number, treeId: number | undefined) {
     }
     return {
       nameOf: (userId: number): AccountName =>
-        names.get(userId) ?? { name: 'Thành viên chưa liên kết hồ sơ' },
+        names.get(userId) ?? { name: 'Thành viên chưa liên kết hồ sơ', unknown: true },
       ready: !links.isPending && !invitations.isPending,
       links: links.data?.content ?? [],
     };

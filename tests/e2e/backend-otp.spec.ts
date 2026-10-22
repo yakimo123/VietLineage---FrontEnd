@@ -45,7 +45,7 @@ test('email verification validates OTP, handles SMTP failure, then verifies agai
   await expect(page.getByLabel('Mã xác minh 6 chữ số')).toBeFocused();
   await page.getByRole('button', { name: 'Gửi lại mã xác minh', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveText(
-    'Dịch vụ này đang được hoàn thiện hoặc tạm thời gián đoạn. Chưa có thay đổi nào được ghi nhận.',
+    'Chưa gửi lại được mã xác minh qua email. Vui lòng thử lại sau.',
   );
   await expect(page.getByText('Email đã được xác minh', { exact: true })).toHaveCount(0);
   resendAvailable = true;
@@ -157,7 +157,7 @@ test('SMTP-unavailable forgot-password never advances or claims a recovery email
   await page.getByLabel('Địa chỉ email đã đăng ký').fill(email);
   await page.getByRole('button', { name: 'Gửi mã khôi phục', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveText(
-    'Dịch vụ này đang được hoàn thiện hoặc tạm thời gián đoạn. Chưa có thay đổi nào được ghi nhận.',
+    'Chưa gửi được email đặt lại mật khẩu. Vui lòng thử lại sau.',
   );
   await expect(page.getByRole('heading', { name: 'Quên mật khẩu?' })).toBeVisible();
   await expect(page.getByLabel('Mã xác minh 6 chữ số')).toHaveCount(0);

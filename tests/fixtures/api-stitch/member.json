@@ -1,6 +1,6 @@
 {
  "meta": {
-  "recordedAt": "2026-10-21T12:44:09.202Z",
+  "recordedAt": "2026-10-22T03:20:39.266Z",
   "clan": "Dòng họ Lê Đình",
   "user": {
    "id": 2,
@@ -50,7 +50,7 @@
      "totalPages": 1,
      "last": true
     },
-    "timestamp": "2026-10-21T19:44:43.308264666"
+    "timestamp": "2026-10-22T10:21:16.47728653"
    }
   },
   "/clans/3": {
@@ -66,7 +66,7 @@
      "avatarUrl": null,
      "coverUrl": null
     },
-    "timestamp": "2026-10-21T19:45:11.788064161"
+    "timestamp": "2026-10-22T10:20:41.377462577"
    }
   },
   "/clans/3/donation-campaigns?page=0&size=20": {
@@ -90,9 +90,9 @@
        "eventId": 2,
        "fundAccountVersionId": 1,
        "fundAccountVersion": 0,
-       "opensAt": "2026-10-21T18:42:00",
-       "closesAt": "2026-12-20T19:42:00",
-       "openedAt": "2026-10-21T19:42:16.882712",
+       "opensAt": "2026-10-22T09:19:00",
+       "closesAt": "2026-12-21T10:19:00",
+       "openedAt": "2026-10-22T10:19:41.276166",
        "closedAt": null,
        "cancelledAt": null,
        "cancelReason": null
@@ -104,7 +104,7 @@
      "totalPages": 1,
      "last": true
     },
-    "timestamp": "2026-10-21T19:45:14.075670708"
+    "timestamp": "2026-10-22T10:21:04.639323933"
    }
   },
   "/clans/3/donation-campaigns/1/summary": {
@@ -122,10 +122,10 @@
      "purposeRecordedAmount": 0,
      "basis": "OWNER_RECONCILED_NOT_BANK_BALANCE"
     },
-    "timestamp": "2026-10-21T19:44:50.127545292"
+    "timestamp": "2026-10-22T10:21:04.757122034"
    }
   },
-  "/clans/3/events?page=0&size=1&status=PUBLISHED&from=1900-01-01T00%3A00%3A00&to=2026-10-21T19%3A44%3A34": {
+  "/clans/3/events?page=0&size=1&status=PUBLISHED&from=1900-01-01T00%3A00%3A00&to=2026-10-22T10%3A20%3A55": {
    "status": 200,
    "body": {
     "status": 200,
@@ -138,10 +138,10 @@
      "totalPages": 0,
      "last": true
     },
-    "timestamp": "2026-10-21T19:44:34.620460618"
+    "timestamp": "2026-10-22T10:20:55.557864419"
    }
   },
-  "/clans/3/events?page=0&size=1&status=PUBLISHED&from=2026-10-21T19%3A44%3A34&to=2031-10-21T19%3A44%3A34": {
+  "/clans/3/events?page=0&size=1&status=PUBLISHED&from=2026-10-22T10%3A20%3A55&to=2031-10-22T10%3A20%3A55": {
    "status": 200,
    "body": {
     "status": 200,
@@ -155,14 +155,14 @@
        "name": "Giỗ cụ Lê Đình Thuận",
        "type": "MEMORIAL",
        "status": "PUBLISHED",
-       "startTime": "2026-11-02T08:00:00",
-       "endTime": "2026-11-02T11:00:00",
+       "startTime": "2026-11-03T08:00:00",
+       "endTime": "2026-11-03T11:00:00",
        "relatedMemberId": 7,
        "relatedTreeId": 3,
        "locationId": 1,
        "version": 1,
-       "createdAt": "2026-10-21T19:42:15.252984",
-       "updatedAt": "2026-10-21T19:42:15.319246",
+       "createdAt": "2026-10-22T10:19:33.642412",
+       "updatedAt": "2026-10-22T10:19:33.711158",
        "timeZone": "Asia/Ho_Chi_Minh"
       }
      ],
@@ -172,10 +172,10 @@
      "totalPages": 3,
      "last": false
     },
-    "timestamp": "2026-10-21T19:44:34.599397068"
+    "timestamp": "2026-10-22T10:20:55.561334693"
    }
   },
-  "/clans/3/events?page=0&size=1&type=MEMORIAL&status=PUBLISHED&from=2026-10-21T19%3A44%3A34&to=2027-10-21T19%3A44%3A34": {
+  "/clans/3/events?page=0&size=1&type=MEMORIAL&status=PUBLISHED&from=2026-10-22T10%3A20%3A55&to=2027-10-22T10%3A20%3A55": {
    "status": 200,
    "body": {
     "status": 200,
@@ -189,14 +189,14 @@
        "name": "Giỗ cụ Lê Đình Thuận",
        "type": "MEMORIAL",
        "status": "PUBLISHED",
-       "startTime": "2026-11-02T08:00:00",
-       "endTime": "2026-11-02T11:00:00",
+       "startTime": "2026-11-03T08:00:00",
+       "endTime": "2026-11-03T11:00:00",
        "relatedMemberId": 7,
        "relatedTreeId": 3,
        "locationId": 1,
        "version": 1,
-       "createdAt": "2026-10-21T19:42:15.252984",
-       "updatedAt": "2026-10-21T19:42:15.319246",
+       "createdAt": "2026-10-22T10:19:33.642412",
+       "updatedAt": "2026-10-22T10:19:33.711158",
        "timeZone": "Asia/Ho_Chi_Minh"
       }
      ],
@@ -206,7 +206,7 @@
      "totalPages": 1,
      "last": true
     },
-    "timestamp": "2026-10-21T19:44:34.729149633"
+    "timestamp": "2026-10-22T10:20:55.577089149"
    }
   },
   "/clans/3/events?page=0&size=100&from=2026-10-01T00%3A00%3A00&to=2026-11-01T00%3A00%3A00": {
@@ -222,10 +222,10 @@
      "totalPages": 0,
      "last": true
     },
-    "timestamp": "2026-10-21T19:44:34.574110434"
+    "timestamp": "2026-10-22T10:20:55.617307946"
    }
   },
-  "/clans/3/events?page=0&size=3&status=PUBLISHED&from=2026-10-21T19%3A44%3A11&to=2027-11-25T19%3A44%3A11": {
+  "/clans/3/events?page=0&size=3&status=PUBLISHED&from=2026-10-22T10%3A20%3A41&to=2027-11-26T10%3A20%3A41": {
    "status": 200,
    "body": {
     "status": 200,
@@ -239,14 +239,14 @@
        "name": "Giỗ cụ Lê Đình Thuận",
        "type": "MEMORIAL",
        "status": "PUBLISHED",
-       "startTime": "2026-11-02T08:00:00",
-       "endTime": "2026-11-02T11:00:00",
+       "startTime": "2026-11-03T08:00:00",
+       "endTime": "2026-11-03T11:00:00",
        "relatedMemberId": 7,
        "relatedTreeId": 3,
        "locationId": 1,
        "version": 1,
-       "createdAt": "2026-10-21T19:42:15.252984",
-       "updatedAt": "2026-10-21T19:42:15.319246",
+       "createdAt": "2026-10-22T10:19:33.642412",
+       "updatedAt": "2026-10-22T10:19:33.711158",
        "timeZone": "Asia/Ho_Chi_Minh"
       },
       {
@@ -256,12 +256,12 @@
        "name": "Lễ khuyến học họ Lê Đình 2026",
        "type": "CLAN_ACTIVITY",
        "status": "PUBLISHED",
-       "startTime": "2026-11-16T14:00:00",
-       "endTime": "2026-11-16T17:00:00",
+       "startTime": "2026-11-17T14:00:00",
+       "endTime": "2026-11-17T17:00:00",
        "locationId": 1,
        "version": 1,
-       "createdAt": "2026-10-21T19:42:15.336628",
-       "updatedAt": "2026-10-21T19:42:15.361467",
+       "createdAt": "2026-10-22T10:19:33.736471",
+       "updatedAt": "2026-10-22T10:19:33.764895",
        "timeZone": "Asia/Ho_Chi_Minh"
       },
       {
@@ -271,11 +271,11 @@
        "name": "Họp họ cuối năm",
        "type": "CLAN_MEETING",
        "status": "PUBLISHED",
-       "startTime": "2026-12-18T09:00:00",
-       "endTime": "2026-12-18T11:00:00",
+       "startTime": "2026-12-19T09:00:00",
+       "endTime": "2026-12-19T11:00:00",
        "version": 1,
-       "createdAt": "2026-10-21T19:42:15.37961",
-       "updatedAt": "2026-10-21T19:42:15.408071",
+       "createdAt": "2026-10-22T10:19:33.784654",
+       "updatedAt": "2026-10-22T10:19:33.812751",
        "timeZone": "Asia/Ho_Chi_Minh"
       }
      ],
@@ -285,7 +285,7 @@
      "totalPages": 1,
      "last": true
     },
-    "timestamp": "2026-10-21T19:44:11.875533612"
+    "timestamp": "2026-10-22T10:20:41.975661463"
    }
   },
   "/clans/3/events/1": {
@@ -301,17 +301,17 @@
      "description": "Con cháu các chi về nhà thờ họ dâng hương tưởng nhớ cụ tổ chi trưởng. Mỗi gia đình góp một mâm lễ chung.",
      "type": "MEMORIAL",
      "status": "PUBLISHED",
-     "startTime": "2026-11-02T08:00:00",
-     "endTime": "2026-11-02T11:00:00",
+     "startTime": "2026-11-03T08:00:00",
+     "endTime": "2026-11-03T11:00:00",
      "relatedMemberId": 7,
      "relatedTreeId": 3,
      "locationId": 1,
      "version": 1,
-     "createdAt": "2026-10-21T19:42:15.252984",
-     "updatedAt": "2026-10-21T19:42:15.319246",
+     "createdAt": "2026-10-22T10:19:33.642412",
+     "updatedAt": "2026-10-22T10:19:33.711158",
      "timeZone": "Asia/Ho_Chi_Minh"
     },
-    "timestamp": "2026-10-21T19:44:43.464950217"
+    "timestamp": "2026-10-22T10:21:00.912769207"
    }
   },
   "/clans/3/events/1/media?page=0&size=12": {
@@ -327,7 +327,7 @@
      "totalPages": 0,
      "last": true
     },
-    "timestamp": "2026-10-21T19:44:36.764581822"
+    "timestamp": "2026-10-22T10:20:56.825907746"
    }
   },
   "/clans/3/events/2": {
@@ -343,15 +343,15 @@
      "description": "Trao học bổng và giấy khen cho con cháu học giỏi trong năm học.",
      "type": "CLAN_ACTIVITY",
      "status": "PUBLISHED",
-     "startTime": "2026-11-16T14:00:00",
-     "endTime": "2026-11-16T17:00:00",
+     "startTime": "2026-11-17T14:00:00",
+     "endTime": "2026-11-17T17:00:00",
      "locationId": 1,
      "version": 1,
-     "createdAt": "2026-10-21T19:42:15.336628",
-     "updatedAt": "2026-10-21T19:42:15.361467",
+     "createdAt": "2026-10-22T10:19:33.736471",
+     "updatedAt": "2026-10-22T10:19:33.764895",
      "timeZone": "Asia/Ho_Chi_Minh"
     },
-    "timestamp": "2026-10-21T19:45:14.048133906"
+    "timestamp": "2026-10-22T10:21:18.761461016"
    }
   },
   "/clans/3/locations?page=0&size=100": {
@@ -374,8 +374,8 @@
        "latitude": null,
        "longitude": null,
        "description": null,
-       "createdAt": "2026-10-21T19:42:15.191148",
-       "updatedAt": "2026-10-21T19:42:15.191148"
+       "createdAt": "2026-10-22T10:19:33.564507",
+       "updatedAt": "2026-10-22T10:19:33.564507"
       },
       {
        "id": 1,
@@ -390,8 +390,8 @@
        "latitude": null,
        "longitude": null,
        "description": "Địa điểm hư cấu cho trình diễn.",
-       "createdAt": "2026-10-21T19:42:15.159192",
-       "updatedAt": "2026-10-21T19:42:15.159192"
+       "createdAt": "2026-10-22T10:19:33.512843",
+       "updatedAt": "2026-10-22T10:19:33.512843"
       }
      ],
      "pageNumber": 0,
@@ -400,7 +400,7 @@
      "totalPages": 1,
      "last": true
     },
-    "timestamp": "2026-10-21T19:44:34.515879727"
+    "timestamp": "2026-10-22T10:20:55.526541032"
    }
   },
   "/clans/3/members?page=0&size=1": {
@@ -409,7 +409,7 @@
     "status": 403,
     "message": "Clan management is unavailable for this account",
     "errorCode": "ACCESS_DENIED",
-    "timestamp": "2026-10-21T19:45:11.797471978"
+    "timestamp": "2026-10-22T10:20:41.396826479"
    }
   },
   "/clans/3/website/content": {
@@ -418,7 +418,7 @@
     "status": 404,
     "message": "Website resource not found",
     "errorCode": "RESOURCE_NOT_FOUND",
-    "timestamp": "2026-10-21T19:45:05.457749814"
+    "timestamp": "2026-10-22T10:21:13.760642756"
    }
   },
   "/clans/3/website/content/posts?page=0&size=10": {
@@ -427,7 +427,7 @@
     "status": 404,
     "message": "Website resource not found",
     "errorCode": "RESOURCE_NOT_FOUND",
-    "timestamp": "2026-10-21T19:44:11.883687542"
+    "timestamp": "2026-10-22T10:20:41.887153965"
    }
   },
   "/donations/me?page=0&size=20": {
@@ -443,7 +443,7 @@
      "totalPages": 0,
      "last": true
     },
-    "timestamp": "2026-10-21T19:45:14.043234765"
+    "timestamp": "2026-10-22T10:21:04.623325811"
    }
   },
   "/donations/notifications?page=0&size=20": {
@@ -459,7 +459,7 @@
      "totalPages": 0,
      "last": true
     },
-    "timestamp": "2026-10-21T19:44:43.345406122"
+    "timestamp": "2026-10-22T10:21:00.694657953"
    }
   },
   "/family-members/16": {
@@ -505,7 +505,7 @@
      "avatarUrl": null,
      "generationLevel": null
     },
-    "timestamp": "2026-10-21T19:44:14.494572489"
+    "timestamp": "2026-10-22T10:20:43.640253242"
    }
   },
   "/family-members/9": {
@@ -562,7 +562,7 @@
      "avatarUrl": null,
      "generationLevel": null
     },
-    "timestamp": "2026-10-21T19:44:23.403599489"
+    "timestamp": "2026-10-22T10:20:48.855210029"
    }
   },
   "/family-trees?clanId=1&page=0&size=50": {
@@ -571,7 +571,7 @@
     "status": 404,
     "message": "Clan not found: 1",
     "errorCode": "RESOURCE_NOT_FOUND",
-    "timestamp": "2026-10-21T19:45:11.801045234"
+    "timestamp": "2026-10-22T10:20:41.24595847"
    }
   },
   "/family-trees?clanId=2&page=0&size=50": {
@@ -580,7 +580,7 @@
     "status": 404,
     "message": "Clan not found: 2",
     "errorCode": "RESOURCE_NOT_FOUND",
-    "timestamp": "2026-10-21T19:45:11.793821243"
+    "timestamp": "2026-10-22T10:20:41.260148998"
    }
   },
   "/family-trees?clanId=3&page=0&size=50": {
@@ -611,7 +611,7 @@
      "totalPages": 1,
      "last": true
     },
-    "timestamp": "2026-10-21T19:45:11.821661529"
+    "timestamp": "2026-10-22T10:20:41.275864372"
    }
   },
   "/family-trees/3": {
@@ -633,7 +633,7 @@
      "description": "Bốn đời từ cụ Lê Đình Thuận, gồm các nhánh con trai, con gái và dâu rể.",
      "avatarUrl": null
     },
-    "timestamp": "2026-10-21T19:45:07.64150127"
+    "timestamp": "2026-10-22T10:21:15.084721932"
    }
   },
   "/family-trees/3/account-links?page=0&size=100": {
@@ -650,7 +650,7 @@
        "memberId": 16,
        "targetUserId": 2,
        "status": "CONFIRMED",
-       "confirmedAt": "2026-10-21T19:42:16.302945",
+       "confirmedAt": "2026-10-22T10:19:34.615674",
        "revokedAt": null
       }
      ],
@@ -660,7 +660,7 @@
      "totalPages": 1,
      "last": true
     },
-    "timestamp": "2026-10-21T19:45:09.940843279"
+    "timestamp": "2026-10-22T10:21:16.474399648"
    }
   },
   "/family-trees/3/evidence?memberId=9&page=0&size=20": {
@@ -676,7 +676,7 @@
      "totalPages": 0,
      "last": true
     },
-    "timestamp": "2026-10-21T19:44:19.033230595"
+    "timestamp": "2026-10-22T10:20:46.382037954"
    }
   },
   "/family-trees/3/graph?maxNodes=500&maxEdges=1500&direction=FAMILY&depth=20": {
@@ -897,7 +897,7 @@
        "kind": null,
        "role": null,
        "partnershipState": "ACTIVE",
-       "episode": "c848ca30-8169-49eb-9349-169844cbd089",
+       "episode": "0bebf74e-3704-4b41-aff6-34cd6a8c5ecb",
        "assertedGenerations": null,
        "validFrom": {
         "calendar": "SOLAR",
@@ -1015,7 +1015,7 @@
        "kind": null,
        "role": null,
        "partnershipState": "ACTIVE",
-       "episode": "6a30b047-a51f-4dd7-934f-d712241e63af",
+       "episode": "a0a9e810-60ff-4c79-97f3-d747537965fa",
        "assertedGenerations": null,
        "validFrom": {
         "calendar": "SOLAR",
@@ -1037,7 +1037,7 @@
        "kind": null,
        "role": null,
        "partnershipState": "ACTIVE",
-       "episode": "1330cee0-f98f-4e04-ba49-50444670ac1d",
+       "episode": "b13c8065-6b57-493b-a2ba-d851f4421e50",
        "assertedGenerations": null,
        "validFrom": {
         "calendar": "SOLAR",
@@ -1059,7 +1059,7 @@
        "kind": null,
        "role": null,
        "partnershipState": "ACTIVE",
-       "episode": "aa8dd819-beb1-45ea-85a6-1cee1c33435b",
+       "episode": "0c0ee339-54e1-44d2-abe7-8fdbbf598f07",
        "assertedGenerations": null,
        "validFrom": {
         "calendar": "SOLAR",
@@ -1209,7 +1209,7 @@
        "kind": null,
        "role": null,
        "partnershipState": "ACTIVE",
-       "episode": "28231d1f-fffd-40d1-82a6-424d0314c6bc",
+       "episode": "eff3f48a-2746-465c-a532-6adea78c6222",
        "assertedGenerations": null,
        "validFrom": {
         "calendar": "SOLAR",
@@ -1291,7 +1291,7 @@
      "hasMore": false,
      "completeness": "SCOPE_COMPLETE"
     },
-    "timestamp": "2026-10-21T19:45:10.03664641"
+    "timestamp": "2026-10-22T10:21:21.269976133"
    }
   },
   "/family-trees/3/members/search?page=0&size=1": {
@@ -1323,7 +1323,7 @@
      "graphVersion": null,
      "generationDistances": {}
     },
-    "timestamp": "2026-10-21T19:44:11.895810816"
+    "timestamp": "2026-10-22T10:20:41.944851045"
    }
   },
   "/family-trees/3/members/search?page=0&size=1&lifeStatus=ALIVE": {
@@ -1355,7 +1355,7 @@
      "graphVersion": null,
      "generationDistances": {}
     },
-    "timestamp": "2026-10-21T19:44:16.820795777"
+    "timestamp": "2026-10-22T10:20:45.095753431"
    }
   },
   "/family-trees/3/members/search?page=0&size=1&lifeStatus=DECEASED": {
@@ -1387,7 +1387,7 @@
      "graphVersion": null,
      "generationDistances": {}
     },
-    "timestamp": "2026-10-21T19:44:16.808158137"
+    "timestamp": "2026-10-22T10:20:45.087036359"
    }
   },
   "/family-trees/3/members/search?page=0&size=20": {
@@ -1573,7 +1573,7 @@
      "graphVersion": null,
      "generationDistances": {}
     },
-    "timestamp": "2026-10-21T19:44:16.781996253"
+    "timestamp": "2026-10-22T10:20:45.089769399"
    }
   },
   "/family-trees/3/privacy-requests?page=0&size=20": {
@@ -1589,7 +1589,7 @@
      "totalPages": 0,
      "last": true
     },
-    "timestamp": "2026-10-21T19:44:31.938853537"
+    "timestamp": "2026-10-22T10:20:53.793592516"
    }
   },
   "/family-trees/3/proposals?page=0&size=100": {
@@ -1605,7 +1605,23 @@
      "totalPages": 0,
      "last": true
     },
-    "timestamp": "2026-10-21T19:45:17.952831609"
+    "timestamp": "2026-10-22T10:21:21.186254267"
+   }
+  },
+  "/family-trees/3/sibling-orders?page=0&size=100": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Success",
+    "data": {
+     "content": [],
+     "pageNumber": 0,
+     "pageSize": 100,
+     "totalElements": 0,
+     "totalPages": 0,
+     "last": true
+    },
+    "timestamp": "2026-10-22T10:20:43.675528649"
    }
   },
   "/family-trees/3/sibling-orders?page=0&size=20": {
@@ -1621,7 +1637,7 @@
      "totalPages": 0,
      "last": true
     },
-    "timestamp": "2026-10-21T19:44:23.37683841"
+    "timestamp": "2026-10-22T10:20:48.870927904"
    }
   },
   "/notifications?page=0&size=12": {
@@ -1636,7 +1652,7 @@
        "eventId": 1,
        "title": "Event reminder",
        "status": "SENT",
-       "createdAt": "2026-10-21T19:42:18.608363"
+       "createdAt": "2026-10-22T10:19:40.034257"
       }
      ],
      "pageNumber": 0,
@@ -1645,7 +1661,7 @@
      "totalPages": 1,
      "last": true
     },
-    "timestamp": "2026-10-21T19:44:43.353645897"
+    "timestamp": "2026-10-22T10:21:00.79416958"
    }
   },
   "/notifications/preferences": {
@@ -1675,7 +1691,7 @@
       "enabled": true
      }
     ],
-    "timestamp": "2026-10-21T19:44:43.357802926"
+    "timestamp": "2026-10-22T10:21:00.687481771"
    }
   },
   "/reports/me?page=0&size=12": {
@@ -1691,7 +1707,7 @@
      "totalPages": 0,
      "last": true
     },
-    "timestamp": "2026-10-21T19:45:17.936455432"
+    "timestamp": "2026-10-22T10:21:21.237766937"
    }
   },
   "/users/me": {
@@ -1709,7 +1725,7 @@
      "phoneVerified": false,
      "emailVerified": true
     },
-    "timestamp": "2026-10-21T19:45:09.830834761"
+    "timestamp": "2026-10-22T10:21:16.3730587"
    }
   }
  }

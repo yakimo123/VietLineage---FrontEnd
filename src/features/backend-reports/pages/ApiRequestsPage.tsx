@@ -426,7 +426,9 @@ export function ApiRequestsPage() {
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const memberParam = Number(params.get('member')) || null;
-  const [tab, setTab] = useState<Tab>('mine');
+  // The tab lives in the address (?tab=proposals|queue) so links and reloads open the same view.
+  const tabParam = params.get('tab');
+  const tab: Tab = tabParam === 'proposals' || tabParam === 'queue' ? tabParam : 'mine';
   const [status, setStatus] = useState('all');
   const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(Boolean(memberParam));
@@ -493,12 +495,28 @@ export function ApiRequestsPage() {
   const metricsReady = mine.isSuccess && (!tree || proposals.isSuccess);
 
   const changeTab = (value: Tab) => {
-    setTab(value);
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value === 'mine') next.delete('tab');
+        else next.set('tab', value);
+        return next;
+      },
+      { replace: true },
+    );
     setStatus('all');
   };
   const closeCreate = () => {
     setCreating(false);
-    if (memberParam) setParams({}, { replace: true });
+    if (memberParam)
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.delete('member');
+          return next;
+        },
+        { replace: true },
+      );
   };
   const refreshReports = () =>
     void queryClient.invalidateQueries({
@@ -804,9 +822,19 @@ export function ApiRequestsPage() {
           onClose={closeCreate}
           onClosedChannel={() => setChannelClosed(true)}
           onSent={(text) => {
-            closeCreate();
+            // One address update: a second one in the same click would bring the first back.
+            setCreating(false);
+            setParams(
+              (current) => {
+                const next = new URLSearchParams(current);
+                next.delete('member');
+                next.delete('tab');
+                return next;
+              },
+              { replace: true },
+            );
+            setStatus('all');
             setNotice(text);
-            setTab('mine');
             refreshReports();
           }}
         />

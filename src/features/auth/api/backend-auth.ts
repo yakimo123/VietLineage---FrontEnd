@@ -10,6 +10,16 @@ import {
 } from '@/shared/api/token-session';
 import type { AuthUser, LoginInput, RegisterInput } from '../schemas';
 
+/**
+ * The server answers 503 when it cannot send the email (for example a stack without mail
+ * settings). The request is rolled back, so say exactly that instead of a generic outage.
+ */
+function mailIssue(error: unknown, message: string) {
+  return error instanceof ApiError && error.status === 503
+    ? new ApiError(message, error.status, error.errorCode, error.fields)
+    : error;
+}
+
 export const backendUserSchema = z.object({
   id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   email: z.email(),
@@ -75,6 +85,11 @@ export const backendAuth = {
         password: input.password,
         fullName: input.fullName,
       }),
+    }).catch((error: unknown) => {
+      throw mailIssue(
+        error,
+        'Chưa gửi được email xác minh nên tài khoản chưa được tạo. Vui lòng thử lại sau.',
+      );
     });
     return { verificationRequired: true, user: undefined };
   },
@@ -99,6 +114,8 @@ export const backendAuth = {
       auth: 'none',
       method: 'POST',
       body: JSON.stringify({ email }),
+    }).catch((error: unknown) => {
+      throw mailIssue(error, 'Chưa gửi được email đặt lại mật khẩu. Vui lòng thử lại sau.');
     });
     return { accepted: true };
   },
@@ -114,6 +131,8 @@ export const backendAuth = {
       auth: 'none',
       method: 'POST',
       body: JSON.stringify({ email }),
+    }).catch((error: unknown) => {
+      throw mailIssue(error, 'Chưa gửi lại được mã xác minh qua email. Vui lòng thử lại sau.');
     });
   },
   async verifyResetOtp(input: { email: string; otp: string }) {

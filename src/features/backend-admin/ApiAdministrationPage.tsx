@@ -31,6 +31,7 @@ import { foldVietnamese } from '@/features/backend-members/MemberPicker';
 import { ApiAdminHeader, OwnerOnly } from './AdminFrame';
 import { buildGedcom, gedcomToday } from './gedcom';
 import { useAccountNames, useClanMemberships, useClanRoles } from './queries';
+import { AccountPortrait } from './AccountPortrait';
 import { roleText } from './roles';
 
 export function ApiAdministrationPage() {
@@ -223,7 +224,7 @@ function Overview() {
                     </Link>
                   ) : (
                     <div className="admin-person">
-                      <PersonPortrait name={person.name} />
+                      <AccountPortrait person={person} />
                       <span>
                         <strong>{person.name}</strong>
                         <small>{person.email ?? 'Chưa liên kết hồ sơ gia phả'}</small>

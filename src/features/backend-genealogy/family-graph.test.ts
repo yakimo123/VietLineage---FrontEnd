@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BackendEdge, BackendGraph, BackendNode } from '@/features/backend-workspace/model';
 import { CARD_WIDTH, familyOf, layoutFamily } from './family-layout';
-import { treeGenerations } from './generations';
+import { generationTotal, treeGenerations } from './generations';
 import { lifeYears, traceLineage } from './lineage';
 
 function person(id: number, gender: BackendNode['gender'], birthYear?: number): BackendNode {
@@ -105,6 +105,32 @@ describe('tree generations', () => {
     expect(of.has(9)).toBe(false);
     expect(of.has(10)).toBe(false);
     expect(of.has(11)).toBe(false);
+  });
+  it('gives a parent not recorded as married the number of the other parent', () => {
+    // 3 also has a son 15 with 14, without a recorded marriage; 16 + 17 are 14's parents.
+    const graph = family();
+    graph.nodes.push(
+      person(14, 'FEMALE', 1934),
+      person(15, 'MALE', 1962),
+      person(16, 'MALE', 1905),
+      person(17, 'FEMALE', 1908),
+    );
+    graph.edges.push(
+      parent(3, 15, 'FATHER'),
+      parent(14, 15, 'MOTHER'),
+      parent(16, 14, 'FATHER'),
+      parent(17, 14, 'MOTHER'),
+    );
+    const { of } = treeGenerations(graph);
+    expect(of.get(14)).toBe(2);
+    expect(of.get(15)).toBe(3);
+    expect(of.has(16)).toBe(false);
+    expect(of.has(17)).toBe(false);
+  });
+  it('counts the generations shown on the cards for headings', () => {
+    expect(generationTotal(family())).toBe(3);
+    expect(generationTotal({ ...family(), edges: [] })).toBe(1);
+    expect(generationTotal({ nodes: [], edges: [] })).toBe(0);
   });
   it('handles a tree without parent links', () => {
     const graph = { ...family(), edges: [] };

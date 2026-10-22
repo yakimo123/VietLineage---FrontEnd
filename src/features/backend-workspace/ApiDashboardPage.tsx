@@ -34,7 +34,7 @@ import {
   useTreeGraph,
   useTreeHistory,
 } from '@/features/backend-genealogy/queries';
-import { generationCount } from '@/features/backend-genealogy/family-layout';
+import { generationTotal } from '@/features/backend-genealogy/generations';
 import { lifeYears, traceLineage, type LineageSide } from '@/features/backend-genealogy/lineage';
 import { historyLabel } from '@/features/backend-genealogy/model';
 import { useActiveClan } from './clan-context';
@@ -143,7 +143,7 @@ export function ApiDashboardPage() {
     : memberTotal === undefined && trees.length
       ? 'pending'
       : 'success';
-  const generations = graph.data ? generationCount(graph.data) : undefined;
+  const generations = graph.data ? generationTotal(graph.data) : undefined;
   const unread = inbox.data?.content.filter((item) => item.status !== 'READ') ?? [];
   const personal = link.data
     ? graph.data?.nodes.find((node) => node.id === link.data!.memberId)

@@ -1,8 +1,53 @@
 /* Server family graph drawn with the Stitch tree look (cards, hearts, lineage lines). */
 .api-tree-canvas {
   position: relative;
+  flex: none;
   min-width: 0;
-  margin-inline: auto;
+  /* Centred while smaller than the canvas (“Vừa màn hình”, a small family); auto margins
+     drop to 0 once the drawing is larger, so panning still starts at its top-left edge. */
+  margin: auto;
+}
+.api-tree-page .genealogy-scroll {
+  display: flex;
+}
+/* The card, not the window, decides when the tools wrap: the sidebar already takes ~280px,
+   so a 1000px window leaves the tree card far less room than the viewport query assumes.
+   Wrapping is always allowed, so a second scope list can never push a control off the card. */
+.api-tree-page .genealogy-workspace {
+  container: tree-workspace / inline-size;
+}
+.api-tree-page .genealogy-toolbar {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+/* Wraps only below 220px of search; grows back to the usual 300px when there is room. */
+.api-tree-page .genealogy-search {
+  flex: 1 1 220px;
+  max-width: 300px;
+}
+@container tree-workspace (max-width: 1000px) {
+  .genealogy-clan-label {
+    display: none;
+  }
+}
+@container tree-workspace (max-width: 860px) {
+  .api-tree-page .genealogy-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .genealogy-canvas-actions {
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+}
+@container tree-workspace (max-width: 700px) {
+  .genealogy-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .genealogy-member-panel {
+    border-top: 1px solid #d8cebc;
+    border-left: 0;
+  }
 }
 .api-tree-canvas > .tree-connectors {
   width: auto;
@@ -34,16 +79,31 @@
   z-index: 2;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
-  margin: -11px 0 0 -11px;
-  border: 1px solid #e5d3ad;
-  border-radius: 50%;
+  width: 20px;
+  height: 18px;
+  margin: -9px 0 0 -10px;
   background: #f5f0e6;
   color: #9a6a2f;
 }
 .api-tree-heart.is-ended {
   color: #8a8578;
+}
+/* Parents of a shared child who are not recorded as married: no heart, a plain ring. */
+.api-tree-ring {
+  position: absolute;
+  z-index: 2;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 1.5px solid #8f8673;
+  border-radius: 50%;
+  background: #f5f0e6;
+}
+.tree-coparent-line {
+  fill: none;
+  stroke: #8f8673;
+  stroke-width: 1.3;
+  stroke-dasharray: 2 4;
 }
 .tree-lineage {
   fill: none;
@@ -51,12 +111,53 @@
 .tree-lineage--adoptive {
   stroke-dasharray: 6 5;
 }
-.tree-lineage--cross {
-  stroke: #9a8f7a;
-  stroke-dasharray: 2 5;
+/* Someone drawn in full elsewhere on the tree: a lighter card that leads to them. */
+.api-tree-reference {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  min-height: 0;
+  overflow: hidden;
+  border: 1.5px dashed #b9ab8f;
+  background: rgb(251 248 241 / 72%);
+  box-shadow: none;
 }
-.tree-lineage--cross.tree-lineage--selected {
-  stroke: #012d1d;
+.api-tree-reference > .avatar {
+  background: #ece5d6;
+  color: #6b6455;
+}
+.api-tree-reference .tree-person-copy strong {
+  color: #3d4a40;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.api-tree-reference .tree-person-copy small {
+  align-items: flex-start;
+  color: #7a6a4c;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.api-tree-reference .tree-person-copy small > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.api-tree-reference .tree-person-copy small > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.api-tree-reference:hover,
+.api-tree-reference:focus-visible {
+  border-style: solid;
+  border-color: var(--green);
+  background: #eef3ec;
+}
+.api-tree-reference.is-target {
+  border-color: var(--gold-accent);
+  box-shadow: 0 0 0 3px rgb(198 146 46 / 16%);
 }
 .tree-marriage-line {
   fill: none;
@@ -65,8 +166,34 @@
   stroke-dasharray: 5 4;
   stroke: #a59f90;
 }
-.api-legend-adoptive > i {
-  border-top-style: dashed !important;
+.genealogy-legend > span.api-legend-adoptive > i {
+  border-top: 2px dashed #567360;
+}
+.genealogy-legend > span.api-legend-marriage > i {
+  border-top: 3px double #9a6a2f;
+}
+.genealogy-legend > span.api-legend-coparent > i {
+  width: 18px;
+  border-top: 1.5px dotted #8f8673;
+}
+.genealogy-legend > span.api-legend-reference > i {
+  width: 18px;
+  height: 11px;
+  border: 1.5px dashed #b9ab8f;
+  border-radius: 3px;
+}
+.genealogy-legend > span.api-legend-alive > b {
+  background: #012d1d;
+}
+.genealogy-legend > span.api-legend-deceased > b {
+  background: #a5a49a;
+}
+/* “Đời thứ 3 · Mất tích”: one line; a rare longer caption ends with an ellipsis. */
+.api-tree-caption {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .api-tree-switch,
 .api-tree-scope {
@@ -92,10 +219,14 @@
 .api-tree-scope .select {
   width: auto;
   min-width: 150px;
-  max-width: 230px;
+  max-width: 248px;
   min-height: 36px;
   padding-block: 6px;
   font-size: 12px;
+}
+/* “3 đời” needs far less room than the scope names beside it. */
+.api-tree-depth .select {
+  min-width: 92px;
 }
 .genealogy-panel-facts dd button {
   padding: 0;

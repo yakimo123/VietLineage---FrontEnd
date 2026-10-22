@@ -291,3 +291,8 @@
     font-size: 21px;
   }
 }
+/* An account whose name the clan does not know yet: a plain figure instead of initials. */
+.avatar.avatar-unknown {
+  background: #ebe5d8;
+  color: #6b6455;
+}

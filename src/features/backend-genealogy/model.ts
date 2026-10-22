@@ -26,7 +26,20 @@ export const aliasInputSchema = z
     sourceNote: z.string().max(2000).nullish(),
   })
   .strict();
-export const aliasSchema = aliasInputSchema.extend({ id: serverId });
+export type NameType = (typeof nameTypes)[number];
+export const isNameType = (value: string): value is NameType =>
+  (nameTypes as readonly string[]).includes(value);
+/**
+ * Aliases as stored. Older or imported records can carry a type the save form no longer offers
+ * (the BE demo seed has NICKNAME), so a read never rejects the whole profile because of one.
+ */
+export const aliasSchema = z.object({
+  id: serverId,
+  value: z.string(),
+  nameType: z.string().min(1).max(40),
+  visibility: visibilitySchema,
+  sourceNote: z.string().nullish(),
+});
 export const nativeMemberSchema = memberDetailSchema.extend({
   names: z.array(aliasSchema),
   userId: serverId.nullish(),
@@ -55,7 +68,8 @@ export const relationshipSchema = z.object({
   validFrom: genealogyDateSchema.nullish(),
   validUntil: genealogyDateSchema.nullish(),
   episode: z.string().nullish(),
-  sourceNote: z.string(),
+  // Required only once a link is ACCEPTED (DB check); proposed/disputed links may have none.
+  sourceNote: z.string().nullish(),
   description: z.string().nullish(),
   assertedGenerations: z.number().int().positive().nullish(),
   warnings: z.array(z.string()),
@@ -149,7 +163,8 @@ export const siblingSchema = z.object({
   olderMemberId: serverId,
   youngerMemberId: serverId,
   visibility: visibilitySchema,
-  sourceNote: z.string(),
+  // The server blanks the note for everyone but the tree owner (SiblingOrderServiceImpl).
+  sourceNote: z.string().nullish(),
 });
 export const duplicatesSchema = z.object({
   treeId: serverId,
@@ -242,6 +257,17 @@ export const memberCreateSchema = z
   })
   .strict();
 export type MemberCreate = z.infer<typeof memberCreateSchema>;
+/** An alias while it is edited: a stored type the save form no longer offers is kept as it is. */
+export type AliasDraft = Omit<MemberCreate['names'][number], 'nameType'> & { nameType: string };
+/** Aliases ready to save, or a plain-language reason while one still has a type that cannot be saved. */
+export function savableNames(names: AliasDraft[]): MemberCreate['names'] {
+  const stale = names.find((name) => !isNameType(name.nameType));
+  if (stale)
+    throw new Error(
+      `Hãy chọn lại loại tên cho “${stale.value}”: loại “${nameTypeLabel(stale.nameType)}” không còn dùng khi lưu.`,
+    );
+  return names as MemberCreate['names'];
+}
 export const memberPatchSchema = memberCreateSchema
   .omit({ familyTreeId: true })
   .partial()
@@ -289,6 +315,11 @@ export const nameTypeLabels: Record<(typeof nameTypes)[number], string> = {
   COURTESY: 'Tên tự',
   PEN_NAME: 'Bút danh',
 };
+/** Stored types the save form does not offer; any other unknown type reads as a plain alias. */
+const storedNameTypeLabels: Record<string, string> = { NICKNAME: 'Tên thường gọi' };
+export function nameTypeLabel(type: string) {
+  return isNameType(type) ? nameTypeLabels[type] : (storedNameTypeLabels[type] ?? 'Tên gọi khác');
+}
 export const proposalActionLabels: Record<string, string> = {
   PATCH_MEMBER: 'Sửa hồ sơ',
   CREATE_RELATIONSHIP: 'Thêm quan hệ',

@@ -1,6 +1,6 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
-Cập nhật: **21/10/2026 khuya — Claude, chặng 6: chuyển các bộ kiểm thử cũ sang màn Stitch, thêm quản lý địa điểm, sửa lỗi tìm ra khi chuyển** (xem mục cuối). Đọc cùng `AGENTS.md` trước khi tiếp tục; không dựa vào trí nhớ chat để đoán trạng thái code.
+Cập nhật: **22/10/2026 — Claude, chặng 8: chạy thật trên máy Duy (stack Docker của BE + `npm run dev`), sửa lỗi tìm ra khi đăng nhập reader/owner/outsider và ở cỡ màn laptop** (xem mục cuối; chặng 7 ngay trên đó). Đọc cùng `AGENTS.md` trước khi tiếp tục; không dựa vào trí nhớ chat để đoán trạng thái code.
 
 ## Yêu cầu mới nhất của Duy
 
@@ -10,11 +10,12 @@ Cập nhật: **21/10/2026 khuya — Claude, chặng 6: chuyển các bộ kiể
 - Có bàn giao để đổi AI khi hết token. Không tự commit/push/publish.
 - **Giữ phiên khi F5 (Duy chốt 21/10):** chờ nhóm BE làm cookie httpOnly an toàn. Đến lúc đó FE giữ token trong RAM như hiện tại (tải lại trang phải đăng nhập lại); không lưu refresh token vào sessionStorage/localStorage.
 - Commit trên repo FE dùng tên/email của Duy, **không thêm dòng `Co-Authored-By`/`Claude-Session` của AI** (Duy yêu cầu 21/10).
+- **22/10:** ứng dụng chạy dữ liệu thật của BE (stack Docker theo hướng dẫn BE); dữ liệu mẫu FE chỉ giữ cho kiểm thử tự động. Chỉ làm chức năng BE đã có, phần BE chưa có hiện “Đang hoàn thiện”. **Kỹ nhất là cây gia phả**: đường nối cân, đều, đúng cha mẹ.
 
 ## Source trên máy Duy
 
-- FE: `C:\Users\USER\Documents\CAP\VietLineage---FrontEnd`; remote `https://github.com/dbao3175/VietLineage---FrontEnd.git` (Hiếu đã chuyển quyền sở hữu repo sang Duy ngày 21/10; link cũ tự chuyển hướng). Tối 21/10 Duy đã push `2ce7299` lên `main` và `dbao3175/feat/frontend-team-review`. Kiểm `git status` trước khi sửa; không reset/checkout đè thay đổi chưa commit.
-- BE tham chiếu: `C:\Users\USER\Documents\CAP\VietLineage-Backend`. Ngày 20/10 đã fetch + fast-forward sạch từ `9548d34` lên **`d5f118c9de4a200c1fd99013c3e791aa03537f2d`**. Không sửa source/policy BE.
+- FE: `C:\Users\USER\Documents\CAP\VietLineage---FrontEnd`; remote `https://github.com/dbao3175/VietLineage---FrontEnd.git` (Hiếu đã chuyển quyền sở hữu repo sang Duy ngày 21/10; link cũ tự chuyển hướng). Tối 21/10 Duy đã push `2ce7299` lên `main` và `dbao3175/feat/frontend-team-review`; 22/10 commit + push chặng 6 (`b0cb1ed`) lên `main` (nhánh review vẫn `2ce7299`). Kiểm `git status` trước khi sửa; không reset/checkout đè thay đổi chưa commit.
+- BE tham chiếu: `C:\Users\USER\Documents\CAP\VietLineage-Backend`. Ngày 20/10 đã fetch + fast-forward sạch từ `9548d34` lên **`d5f118c9de4a200c1fd99013c3e791aa03537f2d`**. Không sửa source/policy BE. Ngày 22/10 `main` của BE ở **`9825cca`** (PR #12, chỉ refactor: `DatabaseConstraints`, bỏ `GenealogyPrivacyHeaders`; hành vi API như `d5f118c`). Checkout BE trên máy Duy còn ở `d5f118c`; `git status` báo 104 tệp đổi nhưng `git diff --ignore-cr-at-eol` rỗng — chỉ khác ký tự xuống dòng (CRLF), không có sửa nội dung. Khi muốn cập nhật: kiểm lại lệnh đó rỗng, `git restore .` rồi `git pull` (Duy tự làm; AI không ghi vào repo BE).
 - BE có `docs/frontend/` (190 endpoint). Source là chuẩn khi docs lệch: ví dụ docs clan còn role cũ trong khi enum đã đổi.
 - `CAP/_claude_sync/fe.tar.gz`, `be.tar.gz`, `m2.tar.gz` là bản chuyển lúc 15:41–15:56 ngày 20/10, **không tự coi là kết quả Claude mới nhất**. Chưa nhập patch/source kết quả Claude vào checkout này.
 - Không sửa `VietLineage---FrontEnd-Demo-OldGit` hoặc snapshot `VietLineage---FrontEnd-WIP-2026-10-17`.
@@ -48,26 +49,34 @@ Số test ở tài liệu 19/10 là lịch sử, **không thay kiểm thử sour
 
 ```powershell
 cd C:\Users\USER\Documents\CAP\VietLineage---FrontEnd
-npm.cmd run dev:api -- --port 5210 --strictPort
+npm.cmd run dev            # dữ liệu BE: proxy /api/v1 -> 127.0.0.1:18080 (stack Docker của BE)
 npm.cmd run typecheck
 npm.cmd run lint
 npm.cmd run test
-npm.cmd run build
-npm.cmd run build:api
+npm.cmd run build          # bản dùng BE -> dist/
+npm.cmd run build:mock     # bản dữ liệu mẫu cho hồi quy giao diện -> dist-mock/
 ```
 
-`dev` là mock; `dev:api` là API, `dist/` / `dist-api/` tách riêng. Không coi fixture là dữ liệu BE.
+BE chạy bằng `powershell -ExecutionPolicy Bypass -File .\scripts\Start-LocalDev.ps1` trong repo BE (API 18080, MinIO 19000, seed “Họ Trần — dữ liệu giả lập”, tài khoản `owner@` / `reader@` / `outsider@vietlineage.test`, mật khẩu `LOCAL_DEMO_PASSWORD` trong `.env.docker` của BE — không chép vào FE). Đổi cổng BE bằng `API_PROXY_TARGET` trong `.env.local`. Khi chạy loopback, FE cho phép kho tệp `http://localhost:19000`; triển khai thật đặt `VITE_STORAGE_ALLOWED_ORIGINS`. Stack Docker không có SMTP: đăng ký/quên mật khẩu báo chưa gửi được email.
 
-Kiểm thử màn Stitch ở chế độ API (chạy `dev:api` cổng 5210 trước; desktop nên thêm `--project chromium`):
+`dev`/`build`/`preview` = BE; `dev:mock`/`build:mock`/`preview:mock` = dữ liệu mẫu (chỉ cho kiểm thử); `dev:h2` = BE H2 riêng của bộ live (18081). `dev:api` là bí danh của `dev`. Không có fallback giữa BE và mẫu.
+
+Kiểm thử trình duyệt (desktop nên thêm `--project chromium`; hai lượt Playwright chạy song song phải dùng `--output` khác nhau):
 
 ```powershell
-# Hợp đồng chặn mạng, phát lại bản ghi H2 — không cần BE, không cần tài khoản
+# Hồi quy giao diện trên bản mẫu
+npm.cmd run build:mock; npm.cmd run preview:mock -- --port 5173 --strictPort   # terminal khác
+$env:PLAYWRIGHT_BASE_URL='http://127.0.0.1:5173'; npx playwright test --project chromium
+# Hợp đồng chặn mạng, phát lại bản ghi H2 — không cần BE, không cần tài khoản (FE cổng 5210, dev hoặc dev:h2)
 $env:PLAYWRIGHT_AUTH_API_AUDIT='true'; $env:PLAYWRIGHT_BASE_URL='http://127.0.0.1:5210'
-npx playwright test --project chromium tests/e2e/api-stitch-screens.spec.ts tests/e2e/reports-contract.spec.ts tests/e2e/backend-clan-website.spec.ts tests/e2e/backend-events.spec.ts
-# Live: chỉ với BE H2 riêng 127.0.0.1:18081 + mailbox thử 18082 (tự tạo tài khoản/dòng họ giả)
+npx playwright test --project chromium tests/e2e/api-stitch-screens.spec.ts tests/e2e/reports-contract.spec.ts tests/e2e/backend-clan-website.spec.ts tests/e2e/backend-events.spec.ts tests/e2e/backend-workspace.spec.ts tests/e2e/backend-otp.spec.ts tests/e2e/backend-guest.spec.ts tests/e2e/backend-role-contract.spec.ts tests/e2e/desktop-auth-api-session-safety.spec.ts
+# Live: chỉ với BE H2 riêng 127.0.0.1:18081 + mailbox thử 18082; FE: npm.cmd run dev:h2 -- --port 5210 --strictPort
 Remove-Item Env:PLAYWRIGHT_AUTH_API_AUDIT; $env:PLAYWRIGHT_BACKEND_LIVE='true'
 npx playwright test --project chromium tests/e2e/backend-events-live.spec.ts tests/e2e/backend-clan-website-live.spec.ts tests/e2e/backend-genealogy-live.spec.ts tests/e2e/backend-live.spec.ts
+# backend-stitch-live.spec.ts: PLAYWRIGHT_STITCH_LIVE=true, FE dev:h2 cổng 5220, seed preview
 ```
+
+Ghi lại bản phát lại (`tests/fixtures/api-stitch/*.json`) sau khi màn API đọc thêm dữ liệu: H2 + seed preview/demo, FE `dev:h2` cổng 5210, rồi `VIETLINEAGE_LOCAL_PREVIEW_SEED=true node tests/support/record-stitch-fixtures.mjs`.
 
 Runtime 20/10: FE `127.0.0.1:5210`, BE `127.0.0.1:18081` với H2 in-memory **riêng** `vl_fe_integration_20261020`, Flyway off/H2 console off. SMTP sink `1026` và reader `18082` chỉ nhận `fe-*@example.test`, không mail thật. Tắt BE mất dữ liệu thử; không áp dụng cấu hình này vào DB chung/production. Tham số đầy đủ: `docs/backend-integration-2026-10-19.md` (đổi tên H2 cho phiên mới).
 
@@ -207,3 +216,62 @@ Còn lại: F5 chờ cookie BE; mobile sau desktop; xóa panel cũ khi Duy đồ
 Duy yêu cầu đưa FE hiện tại lên `main`, thay cho ý định push nhánh review ban đầu. Đã fetch `origin`; local main, remote main và nhánh review cùng gốc `2ce7299`, không cần ghi đè lịch sử. Chỉ đưa source/tests/CI/handoff của FE; không đưa report, bản demo cũ, BE, `.env` hoặc dữ liệu chạy thử lên Git.
 
 Kiểm tra lại checkout chặng 6: typecheck, lint, format check, **902/902 unit tests (97 tệp)**, build mock và API đều qua. **36/36 desktop API contract tests (7 tệp)** qua trên Vite API localhost, chặn/phát lại toàn bộ phản hồi API; không phải live BE hoặc toàn bộ browser suite. Lỗi truy cập localhost và thư mục temp của môi trường sandbox được xử lý bằng runtime thử riêng, không sửa source hoặc bỏ assertion. Không chạy lại live H2 trong lượt push này; các kết quả live ở chặng 6 là bằng chứng lịch sử.
+
+## Claude — chặng 7 (22/10/2026, gói `claude-sync-c8`)
+
+Yêu cầu Duy (21/10 22:51): kiểm tra tổng thể FE↔BE, **chạy dữ liệu thật của BE** (dữ liệu FE tạo để thử không cần nữa), rà chức năng/hệ thống/trang/UI-UX, chỉ làm theo chức năng BE đã có; **kỹ nhất cây gia phả** (đường nối đều, cân). Duy chọn: “Chỉ chạy BE, giữ mẫu cho test” và “Docker theo hướng dẫn BE”.
+
+**Chạy mặc định với BE (xem mục “Chạy và kiểm tra”):** `npm run dev`/`build`/`preview` = dữ liệu BE, proxy mặc định `127.0.0.1:18080` (stack Docker của BE); `dev:mock`/`build:mock`/`preview:mock` (`dist-mock/`) chỉ cho hồi quy giao diện; `dev:h2` cho bộ live (18081); `dev:api` giữ làm bí danh của `dev`; bỏ `build:api`/`preview:api`. `vite.config.ts`: mode `mock` → mẫu, mode `test` (Vitest) giữ nguyên, mode khác → BE; chạy loopback thì cho phép kho tệp `localhost:19000`/`127.0.0.1:19000` (đã thử tải ảnh đại diện thật: PUT 200, ảnh hiện từ kho). CI build cả hai bản, hồi quy trên bản mẫu, chạy thêm `backend-guest`/`backend-role-contract` ở bước hợp đồng API. README (phần đầu), `docs/PROJECT_CONTEXT.md`, `.env.example`, `AGENTS.md`, `.gitignore`, `eslint.config.js`, `.prettierignore`, `playwright.config.ts` cập nhật theo.
+
+**Môi trường thử của Claude:** dựng giống Docker của BE trong VM (PostgreSQL 16 + Flyway V1–V11 + `docker/seed.sql`, S3 giả lập thay MinIO, JAR `d5f118c` profile `postgres`, không SMTP) — vì VM không chạy được Docker và không tải được Maven. Thêm cây thử 62 người/5 đời “Họ Lê Đình — cây thử nhiều đời” (chỉ trong VM, không có trong repo).
+
+**Cây gia phả — viết lại `family-layout.ts` (`ApiFamilyCanvas.tsx`, `ApiTreePage.tsx`, `api-tree.css`, `tree-text.ts`):**
+
+- Xếp theo hộ gia đình, đóng gói theo đường viền từng nhánh (tidy tree): cây gọn hơn ~12%, không chồng thẻ.
+- Vợ chồng cạnh nhau; người nhiều hôn phối đứng giữa, hôn phối trước bên trái, sau bên phải (theo ngày bắt đầu đã ghi, rồi thứ tự ghi nhận); một hôn phối thì người của dòng họ bên trái, vợ/chồng bên phải — kể cả khi cha mẹ vợ/chồng cũng có trên cây.
+- Mỗi con nối từ đúng cặp cha mẹ (trái tim giữa hai người; cha mẹ chưa ghi nhận hôn phối: đường chấm + vòng tròn); anh em cách đều; cặp cha mẹ canh giữa đường con (lệch ≤ nửa pixel); các đường anh em chồng nhau xếp tầng theo số giao cắt ít nhất; tọa độ nguyên pixel.
+- Thứ bậc anh em: thứ tự đã ghi nhận (đọc hết `sibling-orders`, trang 100) → ngày sinh → mã; sinh đôi giữ thứ tự; chưa rõ ngày sinh xếp cuối.
+- Người thuộc hai gia đình (con gái lấy chồng có cha mẹ chồng trên cây…): thẻ đầy đủ ở dòng họ lớn hơn (bằng nhau thì bên chồng), nơi kia là **thẻ tham chiếu** viền đứt “Vợ của …/Chồng của …”, bấm để tới thẻ đầy đủ — không còn đường cong cắt ngang cây. Gia đình thông gia nằm đúng hàng đời; người chưa có quan hệ ở hàng trên cùng.
+- Thẻ ghi **“Đời thứ N”** (tính từ người đứng đầu cây trên toàn cây, giữ nguyên số khi đổi phạm vi; vợ/chồng và cha/mẹ chưa ghi nhận hôn phối mang đời của người bạn đời; gia đình thông gia không đánh số); “Mất tích/Chưa rõ” ghi bằng chữ, không chấm “đang sống”. Bảng bên có huy hiệu đời và “Đời ghi trong hồ sơ” khi khác số tính trên cây. Mở trang tập trung hồ sơ của mình, không có thì người đứng đầu cây. Chú giải gọn một hàng; “Cách đọc sơ đồ” giải thích đời.
+- Unit: `family-layout.test.ts` (gia đình demo BE + biên: hai vợ, ngày cưới, con gái lấy chồng, bằng nhau theo bên chồng, chu trình), `tree-text.test.ts`, `family-graph.test.ts` (đời của cha/mẹ chưa ghi nhận hôn phối). Đã xem ảnh toàn cây Demo Bắc và cây thử 62 người.
+
+**Lỗi thật tìm ra khi chạy dữ liệu BE và đã sửa:**
+
+- Hồ sơ có tên khác loại `NICKNAME` (seed BE: “Bé An” của Trần Minh An) làm **cả hồ sơ không mở được** (chi tiết, sửa, hồ sơ mở rộng báo “Dữ liệu nhận về chưa đầy đủ”). BE chỉ kiểm loại tên khi lưu; nay đọc chấp nhận loại lạ (“Tên thường gọi”; loại khác “Tên gọi khác”), form sửa giữ nguyên tên đó, chỉ khi sửa danh sách tên mới yêu cầu chọn lại loại hợp lệ (`savableNames`).
+- Stack Docker không có SMTP: đăng ký/quên mật khẩu/gửi lại mã trả 503 → nay báo “Chưa gửi được email xác minh nên tài khoản chưa được tạo…” (BE rollback, đã kiểm DB) thay câu chung; `backend-otp.spec.ts` cập nhật câu.
+- Nguồn tư liệu loại mã trần (`DEMO`) hiện “Nguồn khác”; báo lỗi kho tệp bỏ chữ “origin”.
+- Phân quyền/quản trị/nhật ký: BE chỉ trả userId cho thành viên → hình người thay chữ tắt “HS”, gợi ý “Liên kết hồ sơ để hiện tên”.
+- Yêu cầu & phản ánh: tab theo địa chỉ (`?tab=proposals|queue`); gửi phản ánh xong về “Phản ánh của tôi” bằng một lần cập nhật địa chỉ.
+- Sự kiện: “Địa điểm” và “Tạo sự kiện” cùng một hàng dưới nhãn phạm vi.
+- Bảng chi tiết của cây dùng khóa cache có userId (sửa hồ sơ xong bảng cập nhật).
+- “Số đời ghi nhận” ở bảng điều khiển dùng cùng cách đếm với thẻ cây (`generationTotal`).
+- Ghi lại bản phát lại H2 (`tests/fixtures/api-stitch/*.json`, thêm `sibling-orders` trang 100); `backend-workspace.spec.ts` kiểm hình học theo cấu trúc đường mới; fixture chặn mạng trả `sibling-orders` rỗng.
+
+**Đối chiếu 190 endpoint BE:** FE gọi gần hết. Chưa dùng: `merge-records/{id}`, `maps/geocode|reverse-geocode` (Goong cần khóa BE), `members/suggestions` (đã có tìm kiếm), `/auth/google` (chờ cấu hình Google Identity Services), `POST/GET /users`, `/health`. Thư viện di sản chung, phục hồi ảnh AI, gói dịch vụ: BE chưa có → “Đang hoàn thiện”. Đã đi hết các màn với owner/reader/outsider trên dữ liệu BE, chụp ảnh và xem.
+
+Kiểm tra chặng 7 (bản cuối, sau mọi sửa): typecheck, `eslint .`, `prettier --check .` pass; unit **927/927** (100 tệp); build BE (`dist/`) + mẫu (`dist-mock/`) pass, `vite preview` bản BE mở được đường dẫn sâu và proxy tới BE; hợp đồng API chặn mạng **44/44** (9 tệp); live H2 **8/8** (4 tệp) + `backend-stitch-live` **1/1**; hồi quy giao diện trên bản mẫu **309 pass**, 54 bỏ qua (cần cờ API/live), 0 lỗi. Đi hết các màn với owner/reader/outsider trên dữ liệu BE (môi trường giống Docker), thử tải ảnh thật vào kho tệp và đăng ký khi không có SMTP.
+
+Còn lại: F5 chờ cookie httpOnly của BE; mobile sau desktop; Goong/SMS/OAuth Google/ngân hàng chờ nhóm BE cấu hình; khi BE trả tên trong danh sách thành viên dòng họ thì trang phân quyền hiện tên thay cho “Thành viên chưa liên kết hồ sơ”.
+
+## Claude — chặng 8 (22/10/2026, gói `claude-sync-c9` + `claude-sync-c10`)
+
+Yêu cầu Duy (22/10 15:01): chạy hết trên máy Duy, làm FE “hoàn hảo nhất, chạy mượt với BE”.
+
+**Đã chạy trên máy Duy:** stack Docker của BE (`chay-be.cmd` → `scripts\Start-LocalDev.ps1`: PostgreSQL 17, MinIO `RELEASE.2025-10-15` build từ source, BE `d5f118c`, seed “Họ Trần — dữ liệu giả lập”) và FE `npm run dev` (`chay-fe.cmd`, `127.0.0.1:5173`, proxy `/api/v1` → `127.0.0.1:18080`). Hai tệp `.cmd` nằm trong `CAP\_claude_sync\`, chỉ gọi lệnh có sẵn của BE/FE. Không ghi dữ liệu thử vào DB Docker (chỉ đọc + đăng nhập/đăng xuất).
+
+Đi hết các màn với **owner**, **reader**, **outsider** ở cỡ 1280×650 (laptop 1920×1080 đặt 150 %), 1093×600 (1366 đặt 125 %), 960 và 841 px; mỗi màn kiểm chồng lấn nút/ô, nút bị cắt, tràn ngang, thông báo lỗi và lỗi đọc dữ liệu trong bộ nhớ đệm React Query.
+
+**Lỗi thật tìm ra và đã sửa:**
+
+- **Reader không đọc được thứ bậc anh em:** BE xóa `sourceNote` (trả `null`) cho mọi người trừ chủ cây (`SiblingOrderServiceImpl`), FE đòi chuỗi → trang “Hồ sơ gia phả mở rộng” báo “Dữ liệu nhận về chưa đầy đủ”, còn cây âm thầm bỏ thứ bậc đã ghi (xếp theo năm sinh). `siblingSchema.sourceNote` nay `nullish`; `relationshipSchema.sourceNote` cũng `nullish` vì DB chỉ bắt buộc nguồn khi quan hệ đã ACCEPTED (form ghi vẫn bắt buộc nguồn). Unit trong `model.test.ts`. Seed Docker có ghi chú nên chỉ tài khoản reader mới thấy lỗi.
+- **Thanh công cụ cây chồng lên nhau khi thẻ cây hẹp** (cửa sổ ~840–960 px vì thanh bên chiếm 280 px; thêm ô “Số đời hiển thị” thì thiếu chỗ cả ở 1280): ô tìm co về 0, nút “Đưa về người đang chọn” bị cắt. Nay dùng container query theo bề rộng thẻ cây: luôn cho xuống dòng, ô tìm co tới 220 px rồi mới xuống dòng, ≤ 860 px ô tìm chiếm cả hàng, ≤ 700 px bảng hồ sơ xuống dưới sơ đồ, tên cây bên cạnh ô tìm ẩn khi ≤ 1000 px; ô “Số đời” hẹp lại. **“Vừa màn hình”** (và cây nhỏ) nay nằm giữa khung thay vì dính mép trên. Test mới trong `backend-workspace.spec.ts` (5 bề rộng × 2 phạm vi + canh giữa; đã kiểm test đỏ với CSS cũ).
+- **Cài đặt tộc hệ ở ~960 px:** hai nhóm “Miền Bắc/Trung/Nam” và “Cháu/Con” đè lên nhau. Cặp ô nay tự xuống một cột khi không đủ 2 × 290 px; nút trong nhóm chọn không bẻ chữ, thiếu chỗ thì cả nút xuống hàng.
+- **Thông báo lỗi kho tệp:** không còn hiện lỗi thô của trình duyệt (“Failed to fetch”) ở đính kèm nguồn tư liệu; bỏ chữ “phiếu”, “verify”, “BE”; báo mã khi kho từ chối và nói rõ chưa xác nhận lưu tệp.
+
+**Ảnh đại diện trên máy Duy:** xin đường dẫn ký sẵn thành công (200, đúng host `localhost:19000`, chỉ ký `content-type;host`), nhưng trong **ô trình duyệt tích hợp của Claude** lệnh PUT bị chính ô đó chặn (`net::ERR_BLOCKED_BY_CLIENT`: ô này chặn mọi request từ trang sang cổng localhost khác, kể cả tải ảnh). Không phải lỗi FE/BE: MinIO trong compose để CORS mặc định (cho mọi origin), cùng luồng FE đã chạy PUT 200 + hiện ảnh trên môi trường giống Docker của Claude. **Cần Duy thử một lần bằng Chrome/Edge thật**: `http://127.0.0.1:5173` → đăng nhập owner → Hồ sơ cá nhân → đổi ảnh đại diện (ghi vào DB Docker cục bộ).
+
+Ghi nhận, không sửa (thiếu dữ liệu từ BE): người `unknownName` trên cây hiện chữ tắt theo tên tạm (“RT” cho “Người chưa rõ tên”) vì node đồ thị BE không có cờ này.
+
+Kiểm tra chặng 8: typecheck, `eslint .`, `prettier --check .` pass; unit **931/931** (100 tệp); hợp đồng API chặn mạng **45/45** (9 tệp, thêm test thanh công cụ/canh giữa). Không chạy lại live H2 và hồi quy bản mẫu (chỉ đổi CSS trang BE, schema đọc và câu báo lỗi; bản mẫu không nạp các tệp này).
+
+Trên máy Duy chặng 7 (c8) + chặng 8 (c9, c10) **chưa commit** (HEAD `b0cb1ed`). Duy tự commit/push (tên Duy, không thêm dòng AI).

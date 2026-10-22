@@ -25,10 +25,10 @@ import { genealogyApi } from '@/features/backend-genealogy/queries';
 import { historyActionLabel, historyLabel } from '@/features/backend-genealogy/model';
 import { vietnamWallClock } from '@/features/backend-events/model';
 import { useTreeFacts } from '@/features/backend-members/queries';
-import { PersonPortrait } from '@/features/backend-members/PersonPortrait';
 import { foldVietnamese } from '@/features/backend-members/MemberPicker';
 import { ApiAdminHeader, OwnerOnly } from './AdminFrame';
 import { useAccountNames } from './queries';
+import { AccountPortrait } from './AccountPortrait';
 import { fieldLabel, memberValue } from './proposal-view';
 
 type Entry = {
@@ -427,7 +427,7 @@ function Activity({ treeId }: { treeId: number }) {
                       <td>{formatServerDateTime(entry.createdAt)}</td>
                       <td>
                         <div className="admin-person">
-                          <PersonPortrait name={person.name} size="sm" />
+                          <AccountPortrait person={person} size="sm" />
                           <span>
                             <strong>{entry.actorId ? person.name : 'Hệ thống'}</strong>
                           </span>
@@ -511,7 +511,7 @@ function Activity({ treeId }: { treeId: number }) {
           <section className="admin-detail-section">
             <h3>Người thực hiện</h3>
             <div className="admin-person">
-              <PersonPortrait name={names.nameOf(detail.actorId ?? 0).name} />
+              <AccountPortrait person={names.nameOf(detail.actorId ?? 0)} />
               <span>
                 <strong>{detail.actorId ? names.nameOf(detail.actorId).name : 'Hệ thống'}</strong>
               </span>

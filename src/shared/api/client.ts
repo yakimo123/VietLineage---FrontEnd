@@ -243,10 +243,7 @@ async function decode<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
   }
   const result = schema.safeParse(data);
   if (!result.success)
-    throw new ApiError(
-      'Dữ liệu nhận về chưa đầy đủ. Vui lòng tải lại trang hoặc thử lại sau.',
-      response.status,
-    );
+    throw new ApiError('Dữ liệu nhận về chưa đầy đủ. Vui lòng thử lại sau.', response.status);
   return result.data;
 }
 async function refresh(expectedEpoch: number, failedToken: string) {

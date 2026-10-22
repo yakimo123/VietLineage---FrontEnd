@@ -63,7 +63,7 @@ function saveError(error: unknown) {
   if (error instanceof ApiError && error.errorCode === 'INVALID_EVENT_REFERENCE')
     return 'Hồ sơ hoặc địa điểm đã chọn không còn hợp lệ. Hãy chọn lại.';
   if (error instanceof ApiError && error.errorCode === 'EVENT_STATE_CONFLICT')
-    return 'Sự kiện không còn ở trạng thái cho phép thao tác này. Hãy tải lại trang.';
+    return 'Sự kiện không còn ở trạng thái cho phép thao tác này. Hãy mở lại sự kiện để xem trạng thái mới.';
   return error instanceof Error ? error.message : 'Chưa lưu được sự kiện. Vui lòng thử lại.';
 }
 

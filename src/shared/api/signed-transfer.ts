@@ -31,16 +31,12 @@ function validate(ticket: SignedTransfer, method: 'PUT' | 'GET') {
     !allowed.has(url.origin)
   )
     throw new Error(
-      'Nguồn lưu trữ chưa nằm trong cấu hình cho phép. Nhóm phát triển cần xác nhận origin kho tệp trước khi tải.',
+      'Kho lưu trữ tệp này chưa được cho phép trên trang nên chưa tải tệp. Hãy báo người quản lý hệ thống kiểm tra cấu hình lưu trữ.',
     );
-  if (
-    ticket.httpMethod !== method ||
-    !Number.isFinite(Date.parse(ticket.expiresAt)) ||
-    Date.parse(ticket.expiresAt) <= Date.now()
-  )
-    throw new Error(
-      'Phiếu truy cập tệp không đúng phương thức hoặc đã hết hạn. Hãy yêu cầu phiếu mới.',
-    );
+  if (ticket.httpMethod !== method)
+    throw new Error('Đường dẫn tệp không đúng phương thức. Chưa có tệp nào được gửi.');
+  if (!Number.isFinite(Date.parse(ticket.expiresAt)) || Date.parse(ticket.expiresAt) <= Date.now())
+    throw new Error('Đường dẫn tệp đã hết hạn. Hãy thử lại để nhận đường dẫn mới.');
   const headers = new Headers(ticket.requiredHeaders ?? {});
   for (const name of headers.keys())
     if (
@@ -73,12 +69,12 @@ export async function uploadSignedFile(ticket: SignedTransfer, file: Blob, signa
         : AbortSignal.timeout(60_000),
     });
   } catch {
-    throw new Error(
-      'Tải tệp chưa hoàn tất. Chưa xác nhận tệp đã lưu; hãy kiểm tra kết nối và thời hạn phiếu.',
-    );
+    throw new Error('Chưa tải được tệp lên kho lưu trữ. Hãy kiểm tra kết nối mạng rồi thử lại.');
   }
   if (!response.ok)
-    throw new Error(`Kho tệp từ chối tải lên (${response.status}). Chưa xác nhận lưu tệp.`);
+    throw new Error(
+      `Chưa xác nhận lưu tệp: kho lưu trữ chưa nhận (mã ${response.status}). Hãy thử lại; nếu vẫn lỗi, báo người quản lý hệ thống.`,
+    );
 }
 export async function downloadSignedFile(
   ticket: SignedTransfer,
@@ -97,9 +93,10 @@ export async function downloadSignedFile(
         : AbortSignal.timeout(30_000),
     });
   } catch {
-    throw new Error('Chưa tải được tệp. Hãy kiểm tra kết nối và yêu cầu đường dẫn mới.');
+    throw new Error('Chưa tải được tệp về. Hãy kiểm tra kết nối mạng rồi thử lại.');
   }
-  if (!response.ok) throw new Error(`Kho tệp từ chối yêu cầu (${response.status}).`);
+  if (!response.ok)
+    throw new Error(`Kho lưu trữ chưa trả tệp (mã ${response.status}). Hãy thử lại sau.`);
   if (Number(response.headers.get('Content-Length') ?? 0) > 50 * 1024 * 1024)
     throw new Error('Tệp vượt giới hạn tải trên trình duyệt (50 MB).');
   const blob = await response.blob();

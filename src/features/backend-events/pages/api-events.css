@@ -632,3 +632,15 @@
     animation: api-place-in 220ms var(--ease-out, ease-out);
   }
 }
+/* Places and “Tạo sự kiện” share one row under the scope, like the other page headers. */
+.events-header-buttons {
+  display: flex;
+  gap: 10px;
+}
+.events-header-buttons > .button {
+  min-height: 44px;
+  font-size: 14px;
+}
+.events-header-buttons > .button-primary {
+  min-width: 172px;
+}

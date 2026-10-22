@@ -4,11 +4,13 @@ import { useMutation } from '@tanstack/react-query';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { genealogyRepository as repository } from './repository';
 import { changedFields, labels, memberCreateSchema, nameTypes } from './model';
-import type { MemberCreate, NativeMember } from './model';
+import type { AliasDraft, MemberCreate, NativeMember } from './model';
 import { DateEditor, validateGenealogyDate } from './DateEditor';
 import { Notice, Options, ResultError } from './ui';
 
-export function memberDraft(member: NativeMember | undefined, treeId: number): MemberCreate {
+/** A stored profile as editable values; aliases keep a stored type the form no longer offers. */
+export type MemberDraft = Omit<MemberCreate, 'names'> & { names: AliasDraft[] };
+export function memberDraft(member: NativeMember | undefined, treeId: number): MemberDraft {
   const sourceDate = (date: NativeMember['birthDate'], legacy?: string | null) =>
     date ??
     (legacy
@@ -63,7 +65,7 @@ export function MemberEditor({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [localError, setLocalError] = useState<Error>();
-  const change = <K extends keyof MemberCreate>(key: K, value: MemberCreate[K]) =>
+  const change = <K extends keyof MemberDraft>(key: K, value: MemberDraft[K]) =>
     setDraft((old) => ({ ...old, [key]: value }));
   const mutation = useMutation({
     mutationFn: async () => {

@@ -8,6 +8,12 @@ export const sourceTypes = [
   { code: 'KHAC', label: 'Nguồn khác' },
 ] as const;
 
+/**
+ * A known kind by name; a kind typed in words is shown as written, while a bare code from other
+ * tools or sample data (“DEMO”) reads as “Nguồn khác” instead of a technical word.
+ */
 export function sourceTypeLabel(code: string) {
-  return sourceTypes.find((type) => type.code === code)?.label ?? code;
+  const known = sourceTypes.find((type) => type.code === code)?.label;
+  if (known) return known;
+  return /^[A-Z0-9_]+$/.test(code.trim()) ? 'Nguồn khác' : code;
 }

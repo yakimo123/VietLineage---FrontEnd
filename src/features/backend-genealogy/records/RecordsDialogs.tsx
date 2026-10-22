@@ -9,7 +9,7 @@ import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspac
 import type { BackendNode } from '@/features/backend-workspace/model';
 import { lifeYears } from '@/features/backend-genealogy/lineage';
 import { memberValue } from '@/features/backend-admin/proposal-view';
-import { sourceTypes } from '@/features/backend-members/sources';
+import { sourceTypeLabel, sourceTypes } from '@/features/backend-members/sources';
 import { visibilityTexts } from '@/features/backend-members/labels';
 import { genealogyRepository as repository } from '../repository';
 import { putEvidenceFile } from '../evidence-transfer';
@@ -267,7 +267,7 @@ export function EvidenceDialog({
           <label>
             Loại nguồn
             <select value={sourceType} onChange={(event) => setSourceType(event.target.value)}>
-              {!knownType && <option value={sourceType}>{sourceType}</option>}
+              {!knownType && <option value={sourceType}>{sourceTypeLabel(sourceType)}</option>}
               {sourceTypes.map((type) => (
                 <option key={type.code} value={type.code}>
                   {type.label}

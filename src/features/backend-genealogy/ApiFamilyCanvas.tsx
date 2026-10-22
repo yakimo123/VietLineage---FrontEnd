@@ -1,16 +1,10 @@
 import { useMemo } from 'react';
-import { Heart, HeartCrack } from 'lucide-react';
+import { CornerDownRight, Heart, HeartCrack } from 'lucide-react';
 import { Avatar } from '@/shared/ui';
-import type { BackendNode } from '@/features/backend-workspace/model';
 import { CARD_HEIGHT, CARD_WIDTH, type FamilyLayout } from './family-layout';
 import { lifeYears } from './lineage';
+import { cardCaption, referenceWhere, statusDotClass } from './tree-text';
 
-export const lifeLabels: Record<BackendNode['lifeStatus'], string> = {
-  ALIVE: 'Đang sống',
-  DECEASED: 'Đã mất',
-  UNKNOWN: 'Chưa rõ',
-  MISSING: 'Mất tích',
-};
 export const memberDomId = (id: number) => `api-tree-member-${id}`;
 
 /** The family drawing: cards and connectors only; selection is lifted to the page. */
@@ -19,11 +13,14 @@ export function ApiFamilyCanvas({
   focusId,
   onSelect,
   zoom,
+  generations = null,
 }: {
   layout: FamilyLayout;
   focusId: number | null;
   onSelect: (id: number) => void;
   zoom: number;
+  /** “Đời thứ” per person, from the whole tree; null while it cannot be counted reliably. */
+  generations?: ReadonlyMap<number, number> | null;
 }) {
   const related = useMemo(() => {
     const ids = new Set<number>();
@@ -38,6 +35,8 @@ export function ApiFamilyCanvas({
         ids.add(partner.fromId);
         ids.add(partner.toId);
       }
+    for (const link of layout.coParents)
+      if (link.ids.includes(focusId)) link.ids.forEach((id) => ids.add(id));
     ids.delete(focusId);
     return ids;
   }, [focusId, layout]);
@@ -53,33 +52,37 @@ export function ApiFamilyCanvas({
         aria-hidden="true"
         focusable="false"
       >
-        {layout.families.map((family) => (
-          <path
-            key={family.id}
-            d={family.path}
-            className={`tree-lineage${
-              focusId !== null &&
-              (family.parentIds.includes(focusId) || family.childIds.includes(focusId))
-                ? ' tree-lineage--selected'
-                : ''
-            }${family.adoptive ? ' tree-lineage--adoptive' : ''}`}
-          />
-        ))}
-        {layout.crossLinks.map((link) => (
-          <path
-            key={link.id}
-            d={link.path}
-            className={`tree-lineage tree-lineage--cross${
-              focusId === link.parentId || focusId === link.childId ? ' tree-lineage--selected' : ''
-            }`}
-          />
-        ))}
+        {layout.families.map((family) => {
+          const selected =
+            focusId !== null &&
+            (family.parentIds.includes(focusId) || family.childIds.includes(focusId));
+          return (
+            <g
+              key={family.id}
+              className={`tree-lineage${selected ? ' tree-lineage--selected' : ''}`}
+              data-tree-parents={family.parentIds.join(',')}
+            >
+              <path d={family.trunk} />
+              {family.drops.map((drop) => (
+                <path
+                  key={`${drop.childId}:${drop.reference ? 'r' : 'p'}`}
+                  d={drop.path}
+                  data-tree-child={drop.childId}
+                  className={drop.adoptive ? 'tree-lineage--adoptive' : undefined}
+                />
+              ))}
+            </g>
+          );
+        })}
         {layout.partners.map((partner) => (
           <path
             key={partner.id}
             d={partner.path}
             className={`tree-marriage-line${partner.ended ? ' is-ended' : ''}`}
           />
+        ))}
+        {layout.coParents.map((link) => (
+          <path key={link.ids.join('-')} d={link.path} className="tree-coparent-line" />
         ))}
       </svg>
       {layout.partners
@@ -94,8 +97,17 @@ export function ApiFamilyCanvas({
             {partner.ended ? <HeartCrack size={13} /> : <Heart size={13} />}
           </span>
         ))}
+      {layout.coParents.map((link) => (
+        <span
+          key={link.ids.join('-')}
+          className="api-tree-ring"
+          style={{ left: link.ring.x, top: link.ring.y }}
+          aria-hidden="true"
+        />
+      ))}
       {layout.people.map(({ node, x, y }) => {
         const focused = node.id === focusId;
+        const dot = statusDotClass(node.lifeStatus);
         return (
           <button
             key={node.id}
@@ -113,9 +125,35 @@ export function ApiFamilyCanvas({
               <strong>{node.fullName}</strong>
               <span>{lifeYears(node)}</span>
               <small>
-                <i className={node.lifeStatus === 'DECEASED' ? 'tree-status-deceased' : ''} />
-                {lifeLabels[node.lifeStatus]}
-                {node.archived ? ' · Lưu trữ' : ''}
+                {dot !== null && <i className={dot} />}
+                <span className="api-tree-caption">
+                  {cardCaption(node, generations?.get(node.id))}
+                </span>
+              </small>
+            </span>
+          </button>
+        );
+      })}
+      {layout.references.map((reference) => {
+        const where = referenceWhere(reference);
+        return (
+          <button
+            key={reference.key}
+            type="button"
+            className={`tree-person api-tree-reference${
+              reference.node.id === focusId ? ' is-target' : ''
+            }`}
+            style={{ left: reference.x, top: reference.y, width: CARD_WIDTH, height: CARD_HEIGHT }}
+            aria-label={`${reference.node.fullName}, ${where.toLowerCase()}. Đến thẻ đầy đủ trên cây`}
+            title="Đến thẻ đầy đủ trên cây"
+            onClick={() => onSelect(reference.node.id)}
+          >
+            <Avatar name={reference.node.fullName} />
+            <span className="tree-person-copy">
+              <strong>{reference.node.fullName}</strong>
+              <small>
+                <CornerDownRight size={12} aria-hidden="true" />
+                <span>{where}</span>
               </small>
             </span>
           </button>

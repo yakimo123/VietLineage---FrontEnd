@@ -5,9 +5,13 @@ import {
   duplicatePreviewSchema,
   idValue,
   memberPatchSchema,
+  nameTypeLabel,
   nativeMemberSchema,
   relationshipInputSchema,
+  relationshipSchema,
+  savableNames,
   searchPageSchema,
+  siblingSchema,
 } from './model';
 import { validateGenealogyDate } from './DateEditor';
 import { memberDraft } from './MemberEditor';
@@ -96,6 +100,62 @@ describe('native genealogy contracts and no-loss editing', () => {
         visibility: 'RESTRICTED',
       }).success,
     ).toBe(false);
+  });
+  it('reads a stored alias type the save form does not offer, and asks for a new type on save', () => {
+    // The BE demo seed stores “Bé An” as NICKNAME, which the save endpoint no longer accepts.
+    const stored = {
+      ...member,
+      names: [{ id: 1, value: 'Bé An', nameType: 'NICKNAME', visibility: 'MEMBERS_ONLY' }],
+    };
+    const parsed = nativeMemberSchema.parse(stored);
+    expect(parsed.names[0]?.nameType).toBe('NICKNAME');
+    expect(nameTypeLabel('NICKNAME')).toBe('Tên thường gọi');
+    expect(nameTypeLabel('SOMETHING_NEW')).toBe('Tên gọi khác');
+    expect(nameTypeLabel('TABOO')).toBe('Tên húy');
+    const draft = memberDraft(parsed, 9).names;
+    expect(() => savableNames(draft)).toThrow('Hãy chọn lại loại tên cho “Bé An”');
+    expect(savableNames([{ ...draft[0]!, nameType: 'HOUSEHOLD' }])).toEqual([
+      { value: 'Bé An', nameType: 'HOUSEHOLD', visibility: 'MEMBERS_ONLY', sourceNote: null },
+    ]);
+  });
+  it('reads what a non-owner receives: sibling orders without their note, links without a source', () => {
+    // SiblingOrderServiceImpl blanks sourceNote for everyone but the owner; the Docker seed
+    // has notes, so only a reader account ever saw this response fail.
+    const order = {
+      id: 901001,
+      version: 0,
+      parentId: 901001,
+      olderMemberId: 901005,
+      youngerMemberId: 901003,
+      visibility: 'MEMBERS_ONLY',
+      sourceNote: null,
+    };
+    expect(siblingSchema.parse(order).sourceNote).toBeNull();
+    // A proposed or disputed link may have no source yet (the DB requires one only once accepted).
+    const link = relationshipSchema.parse({
+      id: 7,
+      familyTreeId: 9,
+      version: 0,
+      fromMemberId: 1,
+      toMemberId: 2,
+      relationshipType: 'PARENT_CHILD',
+      visibility: 'MEMBERS_ONLY',
+      status: 'PROPOSED',
+      sourceNote: null,
+      warnings: [],
+    });
+    expect(link.sourceNote).toBeNull();
+    // Writing still needs a real source.
+    expect(() =>
+      relationshipInputSchema.parse({
+        fromMemberId: 1,
+        toMemberId: 2,
+        relationshipType: 'PARENT_CHILD',
+        visibility: 'MEMBERS_ONLY',
+        status: 'ACCEPTED',
+        sourceNote: '  ',
+      }),
+    ).toThrow();
   });
   it('supports search with unknown totals when the server bound is reached', () => {
     const data = searchPageSchema.parse({

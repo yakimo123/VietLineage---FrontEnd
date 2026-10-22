@@ -1,4 +1,5 @@
 import type { BackendGraph, BackendNode } from '@/features/backend-workspace/model';
+import { generationCount } from './family-layout';
 
 export type TreeGenerations = {
   /** The founding ancestor the numbering starts from (Đời thứ 1), when the tree has one. */
@@ -81,6 +82,32 @@ export function treeGenerations(graph: GraphFacts): TreeGenerations {
       married.set(edge.fromMemberId, Math.min(married.get(edge.fromMemberId) ?? b, b));
   }
   married.forEach((generation, id) => of.set(id, generation));
+  // A parent not recorded as married to the other parent of a child stands beside that parent on
+  // the tree and takes the same number. An in-law's own parents still stay unnumbered: neither
+  // of them has a child with someone who is numbered.
+  const parentsOfChild = new Map<number, Set<number>>();
+  for (const edge of graph.edges)
+    if (
+      edge.type === 'PARENT_CHILD' &&
+      edge.fromMemberId !== edge.toMemberId &&
+      byId.has(edge.fromMemberId) &&
+      byId.has(edge.toMemberId)
+    )
+      parentsOfChild.set(
+        edge.toMemberId,
+        (parentsOfChild.get(edge.toMemberId) ?? new Set()).add(edge.fromMemberId),
+      );
+  const coParents = new Map<number, number>();
+  for (const parents of parentsOfChild.values()) {
+    if (parents.size !== 2) continue;
+    const [a, b] = [...parents] as [number, number];
+    const known = of.has(a) ? a : of.has(b) ? b : null;
+    const other = known === a ? b : a;
+    if (known === null || of.has(other)) continue;
+    const generation = of.get(known)!;
+    coParents.set(other, Math.min(coParents.get(other) ?? generation, generation));
+  }
+  coParents.forEach((generation, id) => of.set(id, generation));
   return { founder, of, count: Math.max(0, ...of.values()) };
 }
 
@@ -88,4 +115,13 @@ export function treeGenerations(graph: GraphFacts): TreeGenerations {
 export function generationLabel(recorded: number | null | undefined, derived?: number) {
   const value = recorded ?? derived;
   return value ? `Đời thứ ${value}` : 'Chưa xác định đời';
+}
+
+/**
+ * “N đời” for headings, matching the “Đời thứ” on the cards: the founder's numbered line when the
+ * tree has one, otherwise the longest recorded parent→child chain.
+ */
+export function generationTotal(graph: GraphFacts) {
+  const numbered = treeGenerations(graph);
+  return numbered.of.size ? numbered.count : generationCount(graph);
 }

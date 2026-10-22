@@ -27,11 +27,14 @@ export function clanInitial(name: string) {
     .filter((word) => word && !/^(dòng|họ|gia|tộc|chi)$/i.test(word));
   return (words[0] ?? name).trim().slice(0, 1).toUpperCase() || 'V';
 }
-/** Strips the leading “Dòng họ” so the clan can be named inside a sentence. */
+/**
+ * Strips a leading “Dòng họ” or “Họ” so the clan can be named inside a sentence
+ * (“Dòng họ Trần”, never “Dòng họ Họ Trần”).
+ */
 export function clanShortName(name: string) {
   return (
     name
-      .replace(/^dòng họ\s+/i, '')
+      .replace(/^(dòng\s+)?họ\s+/i, '')
       .split(/\s+[—–]\s+/)[0]!
       .trim() || name
   );

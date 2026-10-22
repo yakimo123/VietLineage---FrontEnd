@@ -104,9 +104,10 @@
   display: grid;
   gap: 24px;
 }
+/* Two columns only when each has room for “Miền Bắc · Miền Trung · Miền Nam” on one line. */
 .api-settings-pair {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
   gap: 16px;
 }
 .api-settings-pair .privacy-field {
