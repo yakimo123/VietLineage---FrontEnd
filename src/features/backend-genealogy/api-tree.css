@@ -10,6 +10,54 @@
 .api-tree-page .genealogy-scroll {
   display: flex;
 }
+/* Holds the drawing and the “updating” note, so the note stays put while the drawing scrolls. */
+.api-tree-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+/* A new scope, person or depth: the previous drawing stays, dimmed, until the server answers. */
+.api-tree-page .genealogy-scroll--updating {
+  cursor: progress;
+}
+/* `filter`, not `opacity`: the drawing's entry animation holds opacity at 1. */
+.genealogy-scroll--updating .api-tree-canvas {
+  filter: opacity(0.45);
+  pointer-events: none;
+  transition: filter 0.15s ease;
+}
+.api-tree-updating {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 14px;
+  border: 1px solid var(--gold-border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgb(1 45 29 / 8%);
+  color: var(--gold-text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.api-tree-updating .spin {
+  margin: 0;
+}
+/* After a scope the server could not load: one way back to the whole tree. */
+.api-tree-scope-reset {
+  display: flex;
+  justify-content: center;
+  margin: 16px 0 0;
+}
 /* The card, not the window, decides when the tools wrap: the sidebar already takes ~280px,
    so a 1000px window leaves the tree card far less room than the viewport query assumes.
    Wrapping is always allowed, so a second scope list can never push a control off the card. */

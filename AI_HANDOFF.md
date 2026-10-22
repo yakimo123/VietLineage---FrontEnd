@@ -1,6 +1,6 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
-Cập nhật: **22/10/2026 — Claude, chặng 8: chạy thật trên máy Duy (stack Docker của BE + `npm run dev`), sửa lỗi tìm ra khi đăng nhập reader/owner/outsider và ở cỡ màn laptop** (xem mục cuối; chặng 7 ngay trên đó). Đọc cùng `AGENTS.md` trước khi tiếp tục; không dựa vào trí nhớ chat để đoán trạng thái code.
+Cập nhật: **22/10/2026 tối — Claude, chặng 9: BE trên máy Duy lên `a87a395` (gói dịch vụ + VNPay sandbox), trang “Gói dịch vụ” thật, cây giữ nguyên sơ đồ khi đổi phạm vi** (xem mục cuối; chặng 8 ngay trên đó). Đọc cùng `AGENTS.md` trước khi tiếp tục; không dựa vào trí nhớ chat để đoán trạng thái code.
 
 ## Yêu cầu mới nhất của Duy
 
@@ -14,8 +14,8 @@ Cập nhật: **22/10/2026 — Claude, chặng 8: chạy thật trên máy Duy (
 
 ## Source trên máy Duy
 
-- FE: `C:\Users\USER\Documents\CAP\VietLineage---FrontEnd`; remote `https://github.com/dbao3175/VietLineage---FrontEnd.git` (Hiếu đã chuyển quyền sở hữu repo sang Duy ngày 21/10; link cũ tự chuyển hướng). Tối 21/10 Duy đã push `2ce7299` lên `main` và `dbao3175/feat/frontend-team-review`; 22/10 commit + push chặng 6 (`b0cb1ed`) lên `main` (nhánh review vẫn `2ce7299`). Kiểm `git status` trước khi sửa; không reset/checkout đè thay đổi chưa commit.
-- BE tham chiếu: `C:\Users\USER\Documents\CAP\VietLineage-Backend`. Ngày 20/10 đã fetch + fast-forward sạch từ `9548d34` lên **`d5f118c9de4a200c1fd99013c3e791aa03537f2d`**. Không sửa source/policy BE. Ngày 22/10 `main` của BE ở **`9825cca`** (PR #12, chỉ refactor: `DatabaseConstraints`, bỏ `GenealogyPrivacyHeaders`; hành vi API như `d5f118c`). Checkout BE trên máy Duy còn ở `d5f118c`; `git status` báo 104 tệp đổi nhưng `git diff --ignore-cr-at-eol` rỗng — chỉ khác ký tự xuống dòng (CRLF), không có sửa nội dung. Khi muốn cập nhật: kiểm lại lệnh đó rỗng, `git restore .` rồi `git pull` (Duy tự làm; AI không ghi vào repo BE).
+- FE: `C:\Users\USER\Documents\CAP\VietLineage---FrontEnd`; remote `https://github.com/dbao3175/VietLineage---FrontEnd.git` (Hiếu đã chuyển quyền sở hữu repo sang Duy ngày 21/10; link cũ tự chuyển hướng). Tối 21/10 Duy đã push `2ce7299` lên `main` và `dbao3175/feat/frontend-team-review`; 22/10 commit + push chặng 6 (`b0cb1ed`) rồi chặng 7–8 (`5606aa6`) và chặng 9 (tối 22/10, commit ngay sau `5606aa6`) lên `main` (nhánh review vẫn `2ce7299`). Kiểm `git status` trước khi sửa; không reset/checkout đè thay đổi chưa commit.
+- BE tham chiếu: `C:\Users\USER\Documents\CAP\VietLineage-Backend`. Ngày 20/10 đã fetch + fast-forward sạch từ `9548d34` lên **`d5f118c9de4a200c1fd99013c3e791aa03537f2d`**. Không sửa source/policy BE. Ngày 22/10 `main` của BE ở **`9825cca`** (PR #12, chỉ refactor: `DatabaseConstraints`, bỏ `GenealogyPrivacyHeaders`; hành vi API như `d5f118c`). Checkout BE trên máy Duy còn ở `d5f118c`; `git status` báo 104 tệp đổi nhưng `git diff --ignore-cr-at-eol` rỗng — chỉ khác ký tự xuống dòng (CRLF), không có sửa nội dung. **Tối 22/10 Duy nhờ cập nhật:** checkout BE trên máy Duy nay ở **`a87a395`** (PR #13, xem chặng 9); AI vẫn không sửa source BE.
 - BE có `docs/frontend/` (190 endpoint). Source là chuẩn khi docs lệch: ví dụ docs clan còn role cũ trong khi enum đã đổi.
 - `CAP/_claude_sync/fe.tar.gz`, `be.tar.gz`, `m2.tar.gz` là bản chuyển lúc 15:41–15:56 ngày 20/10, **không tự coi là kết quả Claude mới nhất**. Chưa nhập patch/source kết quả Claude vào checkout này.
 - Không sửa `VietLineage---FrontEnd-Demo-OldGit` hoặc snapshot `VietLineage---FrontEnd-WIP-2026-10-17`.
@@ -42,7 +42,7 @@ Số test ở tài liệu 19/10 là lịch sử, **không thay kiểm thử sour
 
 - Enum source: `CLAN_ADMINISTRATOR`, `CLAN_MANAGER`, `CLAN_MEMBER`. Owner ACL không tự đổi thành quyền Manager từ label. `/users/me` vẫn thiếu memberships/capabilities; BE kiểm mỗi request.
 - Sharing website, report intake, ngân hàng/chứng từ có gate mặc định. Không mở policy để demo thành công giả.
-- Google ID-token endpoint có nhưng thiếu cấu hình/SDK đã kiểm chứng; Facebook, AI restoration, subscription/payment, generic album, RSVP thiếu endpoint tương ứng.
+- Google ID-token endpoint có nhưng thiếu cấu hình/SDK đã kiểm chứng; Facebook, AI restoration, generic album, RSVP thiếu endpoint tương ứng. Gói dịch vụ có từ BE `a87a395` (VNPay sandbox, local mặc định tắt thanh toán) — chỉ IPN có chữ ký của VNPay mới kích hoạt gói, FE không bao giờ coi tham số `vnp_*` trên địa chỉ trả về là đã thanh toán.
 - Signed URL chỉ tới storage origin đã duyệt, không gửi JWT/cookie cho storage. Không lưu token/OTP/secret trong handoff/log/ảnh.
 
 ## Chạy và kiểm tra
@@ -69,7 +69,7 @@ npm.cmd run build:mock; npm.cmd run preview:mock -- --port 5173 --strictPort   #
 $env:PLAYWRIGHT_BASE_URL='http://127.0.0.1:5173'; npx playwright test --project chromium
 # Hợp đồng chặn mạng, phát lại bản ghi H2 — không cần BE, không cần tài khoản (FE cổng 5210, dev hoặc dev:h2)
 $env:PLAYWRIGHT_AUTH_API_AUDIT='true'; $env:PLAYWRIGHT_BASE_URL='http://127.0.0.1:5210'
-npx playwright test --project chromium tests/e2e/api-stitch-screens.spec.ts tests/e2e/reports-contract.spec.ts tests/e2e/backend-clan-website.spec.ts tests/e2e/backend-events.spec.ts tests/e2e/backend-workspace.spec.ts tests/e2e/backend-otp.spec.ts tests/e2e/backend-guest.spec.ts tests/e2e/backend-role-contract.spec.ts tests/e2e/desktop-auth-api-session-safety.spec.ts
+npx playwright test --project chromium tests/e2e/api-stitch-screens.spec.ts tests/e2e/reports-contract.spec.ts tests/e2e/backend-clan-website.spec.ts tests/e2e/backend-events.spec.ts tests/e2e/backend-workspace.spec.ts tests/e2e/backend-otp.spec.ts tests/e2e/backend-guest.spec.ts tests/e2e/backend-role-contract.spec.ts tests/e2e/backend-subscription.spec.ts tests/e2e/desktop-auth-api-session-safety.spec.ts
 # Live: chỉ với BE H2 riêng 127.0.0.1:18081 + mailbox thử 18082; FE: npm.cmd run dev:h2 -- --port 5210 --strictPort
 Remove-Item Env:PLAYWRIGHT_AUTH_API_AUDIT; $env:PLAYWRIGHT_BACKEND_LIVE='true'
 npx playwright test --project chromium tests/e2e/backend-events-live.spec.ts tests/e2e/backend-clan-website-live.spec.ts tests/e2e/backend-genealogy-live.spec.ts tests/e2e/backend-live.spec.ts
@@ -274,4 +274,31 @@ Ghi nhận, không sửa (thiếu dữ liệu từ BE): người `unknownName` t
 
 Kiểm tra chặng 8: typecheck, `eslint .`, `prettier --check .` pass; unit **931/931** (100 tệp); hợp đồng API chặn mạng **45/45** (9 tệp, thêm test thanh công cụ/canh giữa). Không chạy lại live H2 và hồi quy bản mẫu (chỉ đổi CSS trang BE, schema đọc và câu báo lỗi; bản mẫu không nạp các tệp này).
 
-Trên máy Duy chặng 7 (c8) + chặng 8 (c9, c10) **chưa commit** (HEAD `b0cb1ed`). Duy tự commit/push (tên Duy, không thêm dòng AI).
+**Đã commit + push (22/10 16:23, Duy nhờ):** chặng 7 + 8 là commit `5606aa6` trên `main` (64 tệp, tác giả dbao3175, không có dòng AI), chạy bằng `CAP\_claude_sync\day-code-len-git.cmd`. Script dừng nếu không ở `main` hoặc `origin/main` có commit mới; trước khi commit đã chạy trên máy Duy: typecheck, lint, format, unit 931/931, build BE + bản mẫu — đều qua.
+
+## Claude — chặng 9 (22/10/2026 tối, gói `claude-sync-c11` + `claude-sync-c12`)
+
+Yêu cầu Duy (22/10 18:17, chọn trong câu hỏi): cập nhật BE trên máy Duy lên `main` mới rồi kiểm lại FE; làm trang “Gói dịch vụ” thật theo API gói của BE thay nhãn “Đang hoàn thiện”.
+
+**BE trên máy Duy → `a87a395`:** `CAP\_claude_sync\cap-nhat-be.cmd` (Duy bấm chạy) dừng nếu BE không ở `main` hoặc có sửa nội dung thật; nếu chỉ khác CRLF thì `git restore .`, `git pull --ff-only origin main`, rồi chạy lại stack Docker (nhật ký `cap-nhat-be.log`). Bước Docker lần đầu lỗi vì Docker Desktop chưa mở → mở Docker Desktop rồi chạy `chay-be.cmd`; stack chạy BE `a87a395` (Flyway V12 thêm bảng gói). Từ `d5f118c`: PR #12 (refactor, không đổi API) và PR #13 (module gói dịch vụ + VNPay sandbox + ghi nhật ký kiểm toán nội bộ; controller mới duy nhất là `SubscriptionController`). Không sửa source BE.
+
+**Trang “Gói dịch vụ” (`src/features/backend-subscription/`, thay trang tạm trong `api-pages.tsx`):**
+
+- Đọc `GET /subscriptions` (gói đang bán), `GET /clans/{id}/subscription` (gói hiện tại; chưa mua → hạn mức miễn phí 100 cây / 100.000 hồ sơ), `GET /clans/{id}/subscription/usage` (chỉ chủ dòng họ; thành viên không gọi và thấy câu giải thích), `GET /me/subscription-orders` (đơn của tài khoản, lọc theo dòng họ đang xem).
+- Mua: chỉ chủ dòng họ, hộp xác nhận có ô đồng ý; `POST /clans/{id}/subscription-orders` với `Idempotency-Key` (dùng lại `financialCommand`/`clearReconciledCommand` của đóng góp) và thân `{planCode, planVersion}`; chỉ chuyển trang tới `paymentUrl` thuộc `https://sandbox.vnpayment.vn` (triển khai thật thêm origin vào `VITE_PAYMENT_ALLOWED_ORIGINS`), không chứa thông tin đăng nhập. Mỗi dòng họ một đơn chờ: “Tiếp tục thanh toán” đọc lại đơn trước khi chuyển, “Hủy đơn” gửi `{version}`.
+- Quay về từ VNPay: đọc `vnp_TxnRef`/`vnp_ResponseCode` một lần, xóa `vnp_*` khỏi địa chỉ, hỏi lại BE tới 2 phút; **chỉ trạng thái đơn của BE (IPN có chữ ký) mới báo đã kích hoạt**. Token chỉ ở RAM nên trang VNPay trả về là một lần tải trang mới → phải đăng nhập lại; `returnTo` giữ nguyên tham số nên đăng nhập xong vẫn về đúng đơn (test). Đơn thuộc dòng họ khác của chủ: báo rõ, có nút “Mở dòng họ của đơn”.
+- Local mặc định tắt VNPay: BE trả 503 `SUBSCRIPTION_PAYMENT_UNAVAILABLE` trước khi ghi → hộp báo “Thanh toán VNPay chưa được bật trên hệ thống này nên chưa tạo đơn nào…”, nút mua khóa kèm lý do. Các mã `SUBSCRIPTION_*` khác có câu tiếng Việt trong `client.ts`; hết hạn mức khi thêm cây/hồ sơ thì chỉ tới trang Gói dịch vụ.
+- Thanh bên bỏ nhãn “Đang hoàn thiện” của Gói dịch vụ; còn “Đang hoàn thiện”: thư viện di sản chung, phục hồi ảnh AI, đăng nhập Facebook.
+- Trên máy Duy (owner): Miễn phí, đã dùng 3/100 cây và 84/100.000 hồ sơ, gói “Sandbox 30 ngày” 12.000 ₫; bấm mua → báo 503 như trên, không có đơn nào được tạo, địa chỉ không đổi.
+
+**Cây gia phả — đổi phạm vi / người / số đời không còn chớp trắng:** trước đây mỗi lần chọn “Gia đình/Tổ tiên/Hậu duệ”, đổi “Số đời” hoặc bấm người khác khi đang xem theo phạm vi, cả thẻ cây (thanh công cụ, sơ đồ, bảng hồ sơ) bị thay bằng khung tải rồi dựng lại — ô vừa chọn biến mất ngay dưới con trỏ. Nay `useTreeGraph(…, { keepShown: true })` giữ sơ đồ cũ (mờ, không bấm được, `aria-busy`) kèm nhãn “Đang cập nhật sơ đồ…” tới khi BE trả lời; phạm vi tải lỗi có nút “Xem toàn bộ cây”. Hai test mới trong `backend-workspace.spec.ts` (đã thấy đỏ khi tắt `keepShown`). Chính lúc thẻ dựng lại này từng làm test thanh công cụ đo trúng các ô rộng 0 px khi máy bận (đỏ một lần, chạy lại 6/6 xanh).
+
+**Ghi nhận cho nhóm BE (không sửa BE):**
+
+- `requireTreeSlot`/`requireMemberSlot` (`SubscriptionServiceImpl`) gọi `access.owner(clanId, true)` trước khi đếm hạn mức → từ `a87a395` chỉ chủ dòng họ tạo được cây/hồ sơ, quản trị viên khác nhận 403. FE vốn chỉ hiện “Thêm thành viên” cho chủ dòng họ nên không phải đổi; nếu nhóm muốn Manager thêm được hồ sơ thì sửa ở BE.
+- Mô tả gói trong `docker/seed.sql` có chữ “backend” và hiện nguyên văn trên trang (“Gói thử nghiệm backend; không dùng làm giá bán thực tế.”). FE không sửa nội dung BE trả; đề nghị đổi câu seed.
+- VNPay chỉ chạy khi BE có cấu hình `APP_SUBSCRIPTION_VNPAY_*` (ReturnUrl HTTPS về `/subscription` của FE, IPN công khai HTTPS). Chưa thử end-to-end với VNPay thật.
+
+**Chưa kiểm được trên máy Duy:** trang Gói dịch vụ với reader/outsider — ô trình duyệt của Claude không được tự nhập mật khẩu seed; đã có test phát lại cho thành viên (chỉ xem, không gọi `usage`, không ghi). Duy thử một lần: đăng nhập reader → Gói dịch vụ. Ảnh đại diện vẫn chờ thử bằng Chrome/Edge thật (chặng 8). Đi lại 23 màn với owner trên BE `a87a395`: không có thông báo lỗi, không tràn ngang, không lỗi đọc dữ liệu trong bộ nhớ đệm; trang công khai (trang chủ, đăng ký, quên mật khẩu, điều khoản, trang dòng họ chưa mở cho khách) và chuyển hướng đăng nhập bình thường.
+
+Kiểm tra chặng 9: typecheck, `eslint .`, `prettier --check .` pass; unit **940/940** (102 tệp); hợp đồng API chặn mạng **53/53** (10 tệp, thêm `backend-subscription.spec.ts` 6 test và 2 test cây). `signIn` của `tests/support/stitch-replay.ts` nhận thêm `start`/`landing` (mặc định như cũ). **Commit + push (22/10 21:35, Duy nhờ)** bằng `CAP\_claude_sync\day-code-len-git.cmd` với `commit-msg-c12.txt` (tác giả dbao3175, không có dòng AI): commit ngay sau `5606aa6` trên `main`; script chạy lại typecheck, lint, format, unit, build BE + bản mẫu trên máy Duy trước khi commit.

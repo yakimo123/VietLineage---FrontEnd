@@ -1,0 +1,732 @@
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowUpRight,
+  Check,
+  CircleHelp,
+  Clock3,
+  Crown,
+  GitFork,
+  Info,
+  LockKeyhole,
+  ReceiptText,
+  ShieldCheck,
+  Users,
+  X,
+} from 'lucide-react';
+import { Badge, PageHeading } from '@/shared/ui';
+import { ApiError } from '@/shared/api/client';
+import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { useActiveClan } from '@/features/backend-workspace/clan-context';
+import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
+import { clearReconciledCommand, financialCommand } from '@/features/backend-donations/idempotency';
+import {
+  FREE_PLAN,
+  checkoutUrl,
+  formatCount,
+  formatMoment,
+  formatMoney,
+  orderStateLabels,
+  orderStateTones,
+  planName,
+  readPaymentReturn,
+  usagePercent,
+  withoutPaymentParams,
+  type ClanSubscription,
+  type PaymentReturn,
+  type SubscriptionOrder,
+  type SubscriptionPlan,
+  type SubscriptionUsage,
+} from './model';
+import { subscriptionApi } from './repository';
+import {
+  subscriptionKeys,
+  useClanSubscription,
+  useMySubscriptionOrders,
+  useSubscriptionPlans,
+  useSubscriptionUsage,
+} from './queries';
+import '@/features/subscription/subscription.css';
+import './api-subscription.css';
+
+/** Lỗi máy chủ trả trước khi ghi đơn: bỏ mã chống trùng để lần sau là một yêu cầu mới. */
+const notWritten = new Set([
+  'SUBSCRIPTION_PAYMENT_UNAVAILABLE',
+  'SUBSCRIPTION_PLAN_UNAVAILABLE',
+  'SUBSCRIPTION_VERSION_CONFLICT',
+  'SUBSCRIPTION_ORDER_STATE_CONFLICT',
+  'SUBSCRIPTION_INVALID_REQUEST',
+]);
+/** Sau khi VNPay đưa người mua về, đọc lại đơn trong tối đa hai phút. */
+const RETURN_WATCH_MS = 120_000;
+const orderPath = (clanId: number) => `/clans/${clanId}/subscription-orders`;
+const orderIdentity = (userId: string, clanId: number, plan: SubscriptionPlan) =>
+  `${userId}:${clanId}:${plan.code}:${plan.version}`;
+
+/** Rời ứng dụng sang trang VNPay (đường dẫn đã qua `checkoutUrl`). */
+function leaveFor(url: string) {
+  window.location.assign(url);
+}
+
+function CurrentPlanCard({
+  current,
+  plans,
+}: {
+  current: ClanSubscription;
+  plans: readonly SubscriptionPlan[];
+}) {
+  const free = current.planCode === FREE_PLAN;
+  const limits = `tối đa ${formatCount(current.maxTrees)} cây gia phả và ${formatCount(current.maxMembers)} hồ sơ`;
+  return (
+    <section className="card subscription-current" aria-label="Gói hiện tại">
+      <div className="subscription-current-info">
+        <span className="subscription-crown">
+          <Crown size={25} aria-hidden="true" />
+        </span>
+        <div>
+          <p className="subscription-overline">Gói hiện tại của dòng họ</p>
+          <h2>
+            {planName(current.planCode, plans)}
+            <Badge tone="green">Đang sử dụng</Badge>
+          </h2>
+          <p>
+            {free
+              ? `Chưa có gói trả phí. Hạn mức miễn phí: ${limits}.`
+              : `Hiệu lực từ ${formatMoment(current.startsAt)} đến ${formatMoment(current.endsAt)} · ${limits}.`}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function UsageCards({ usage }: { usage: SubscriptionUsage }) {
+  const items = [
+    {
+      icon: GitFork,
+      label: 'Cây gia phả',
+      used: usage.treeCount,
+      max: usage.subscription.maxTrees,
+      unit: 'cây',
+      exceeded: usage.treesExceeded,
+    },
+    {
+      icon: Users,
+      label: 'Hồ sơ thành viên',
+      used: usage.memberCount,
+      max: usage.subscription.maxMembers,
+      unit: 'hồ sơ',
+      exceeded: usage.membersExceeded,
+    },
+  ];
+  return (
+    <div className="subscription-usage-grid api-subscription-usage">
+      {items.map(({ icon: Icon, label, used, max, unit, exceeded }) => (
+        <div className="card subscription-usage" key={label}>
+          <span>
+            <Icon size={18} aria-hidden="true" />
+            {label}
+            {exceeded && <Badge tone="gold">Vượt hạn mức</Badge>}
+          </span>
+          <p>
+            <strong>{formatCount(used)}</strong>
+            <small>
+              / {formatCount(max)} {unit}
+            </small>
+          </p>
+          <div
+            className="subscription-meter"
+            role="meter"
+            aria-label={`${label} đã dùng`}
+            aria-valuemin={0}
+            aria-valuemax={max}
+            aria-valuenow={Math.min(used, max)}
+          >
+            <i style={{ width: `${usagePercent(used, max)}%` }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ReturnNotice({
+  pending,
+  order,
+  watching,
+  clanId,
+  onOpenClan,
+}: {
+  pending: PaymentReturn;
+  order: SubscriptionOrder | undefined;
+  watching: boolean;
+  clanId: number;
+  onOpenClan: (clanId: number) => void;
+}) {
+  const state = order?.state;
+  // The order may belong to another clan the owner manages; the plan card below is the open one.
+  const elsewhere = order !== undefined && order.clanId !== clanId;
+  const tone =
+    state === 'PAID'
+      ? 'is-success'
+      : state === 'PENDING' || (!state && watching)
+        ? 'is-waiting'
+        : 'is-stopped';
+  const title =
+    state === 'PAID'
+      ? 'VietLineage đã nhận thanh toán, gói đã được kích hoạt.'
+      : state === 'PAYMENT_REVIEW'
+        ? 'Thanh toán cần đối soát thủ công nên gói chưa tự kích hoạt.'
+        : state === 'CANCELLED' || state === 'EXPIRED'
+          ? 'Đơn không còn chờ thanh toán; gói hiện tại không thay đổi.'
+          : watching
+            ? 'Đang chờ VNPay xác nhận với VietLineage…'
+            : 'VietLineage chưa nhận được xác nhận thanh toán.';
+  const code =
+    pending.orderCode.length > 12 ? `${pending.orderCode.slice(0, 12)}…` : pending.orderCode;
+  const details = [
+    `Đơn ${code}`,
+    state ? orderStateLabels[state] : !watching ? 'chưa thấy trong lịch sử đơn của bạn' : '',
+    pending.responseCode && pending.responseCode !== '00' && state !== 'PAID'
+      ? 'VNPay báo giao dịch chưa thành công'
+      : '',
+    elsewhere ? 'đơn này thuộc một dòng họ khác của bạn' : '',
+  ].filter(Boolean);
+  return (
+    <div className={`api-subscription-return ${tone}`} role="status" aria-live="polite">
+      {state === 'PAID' ? (
+        <Check size={20} aria-hidden="true" />
+      ) : (
+        <Clock3 size={20} aria-hidden="true" />
+      )}
+      <div>
+        <strong>{title}</strong>
+        <small>
+          {details.join(' · ')}. Trạng thái luôn lấy từ VietLineage, không dựa vào trang VNPay trả
+          về.
+        </small>
+        {elsewhere && (
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => onOpenClan(order.clanId)}
+          >
+            Mở dòng họ của đơn
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CheckoutDialog({
+  plan,
+  clanName,
+  onClose,
+  onPaymentClosed,
+}: {
+  plan: SubscriptionPlan;
+  clanName: string;
+  onClose: () => void;
+  onPaymentClosed: () => void;
+}) {
+  const { clanId, userId } = useActiveClan();
+  const queryClient = useQueryClient();
+  const ref = useRef<HTMLDialogElement>(null);
+  const [accepted, setAccepted] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => {
+      dialog?.close();
+      opener?.focus();
+    };
+  }, []);
+  const create = useMutation({
+    mutationFn: async () => {
+      const identity = orderIdentity(userId, clanId, plan);
+      let order: SubscriptionOrder;
+      try {
+        order = await financialCommand(
+          identity,
+          orderPath(clanId),
+          { planCode: plan.code, planVersion: plan.version },
+          (key) => subscriptionApi.create(clanId, plan, key),
+        );
+      } catch (error) {
+        if (error instanceof ApiError && notWritten.has(error.errorCode ?? ''))
+          try {
+            clearReconciledCommand(identity, orderPath(clanId));
+          } catch {
+            /* An identical retry with the kept key is still safe. */
+          }
+        throw error;
+      }
+      // The order exists now; an unexpected link stops here and the order stays in history.
+      return checkoutUrl(order.paymentUrl);
+    },
+    onSuccess: (url) => {
+      setLeaving(true);
+      leaveFor(url);
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: subscriptionKeys.orders(userId) });
+    },
+    onError: (error) => {
+      if (!(error instanceof ApiError)) return;
+      if (error.errorCode === 'SUBSCRIPTION_PAYMENT_UNAVAILABLE') onPaymentClosed();
+      if (error.errorCode === 'SUBSCRIPTION_VERSION_CONFLICT')
+        void queryClient.invalidateQueries({ queryKey: subscriptionKeys.plans(userId) });
+      if (error.errorCode === 'SUBSCRIPTION_ORDER_STATE_CONFLICT')
+        void queryClient.invalidateQueries({ queryKey: subscriptionKeys.current(userId, clanId) });
+    },
+  });
+  const busy = create.isPending || leaving;
+  return (
+    <dialog
+      className="subscription-dialog"
+      ref={ref}
+      aria-labelledby="api-subscription-checkout-title"
+      onKeyDown={cycleDialogFocus}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!busy) onClose();
+      }}
+    >
+      <div className="subscription-dialog-top">
+        <span className="subscription-dialog-icon">
+          <ReceiptText size={24} aria-hidden="true" />
+        </span>
+        <button
+          className="button button-ghost"
+          type="button"
+          aria-label="Đóng hộp thoại mua gói"
+          disabled={busy}
+          onClick={onClose}
+        >
+          <X size={21} />
+        </button>
+      </div>
+      <p className="eyebrow">Thanh toán qua VNPay</p>
+      <h2 id="api-subscription-checkout-title">Mua gói cho {clanName}</h2>
+      <p className="muted">
+        Bạn sẽ được chuyển sang trang VNPay để thanh toán. Gói chỉ có hiệu lực khi VNPay xác nhận
+        với VietLineage.
+      </p>
+      <div className="subscription-checkout-summary">
+        <div>
+          <strong>{plan.name}</strong>
+          <span>
+            {formatCount(plan.durationDays)} ngày · tối đa {formatCount(plan.maxTrees)} cây và{' '}
+            {formatCount(plan.maxMembers)} hồ sơ
+          </span>
+        </div>
+        <strong>{formatMoney(plan.price, plan.currency)}</strong>
+      </div>
+      <div className="subscription-notice">
+        <ShieldCheck size={18} aria-hidden="true" />
+        <p>
+          Cổng VNPay đang dùng là môi trường thử (sandbox): thanh toán bằng thẻ thử của VNPay, không
+          trừ tiền thật. Đơn chờ thanh toán tự hết hạn sau 15 phút; mỗi dòng họ chỉ có một đơn chờ.
+        </p>
+      </div>
+      <label className="subscription-consent">
+        <input
+          type="checkbox"
+          checked={accepted}
+          disabled={busy}
+          onChange={(event) => setAccepted(event.target.checked)}
+        />
+        <span>
+          Tôi hiểu việc quay lại trang này sau khi thanh toán chưa phải là xác nhận; gói chỉ kích
+          hoạt khi VietLineage nhận kết quả từ VNPay.
+        </span>
+      </label>
+      {create.isError && (
+        <p className="api-subscription-error" role="alert">
+          {create.error.message}
+        </p>
+      )}
+      <div className="subscription-dialog-actions">
+        <button className="button button-secondary" type="button" disabled={busy} onClick={onClose}>
+          Để sau
+        </button>
+        <button
+          className="button button-primary"
+          type="button"
+          disabled={!accepted || busy}
+          onClick={() => create.mutate()}
+        >
+          {leaving
+            ? 'Đang chuyển sang VNPay…'
+            : create.isPending
+              ? 'Đang tạo đơn…'
+              : 'Thanh toán qua VNPay'}
+          {!busy && <ArrowUpRight size={16} aria-hidden="true" />}
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+export function ApiSubscriptionPage() {
+  const { clanId, clan, isOwner, userId, choose } = useActiveClan();
+  const owner = isOwner === true;
+  const queryClient = useQueryClient();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Read the VNPay return once, then drop the vnp_* parameters from the address.
+  const [returned] = useState(() => readPaymentReturn(location.search));
+  const [watchExpired, setWatchExpired] = useState(false);
+  const firstSearch = useRef(location.search);
+  const stripped = useRef(false);
+  useEffect(() => {
+    if (!returned || stripped.current) return;
+    stripped.current = true;
+    navigate({ search: withoutPaymentParams(firstSearch.current) }, { replace: true });
+  }, [returned, navigate]);
+  useEffect(() => {
+    if (!returned) return;
+    const timer = setTimeout(() => setWatchExpired(true), RETURN_WATCH_MS);
+    return () => clearTimeout(timer);
+  }, [returned]);
+  const [checkout, setCheckout] = useState<SubscriptionPlan | null>(null);
+  const [paymentClosed, setPaymentClosed] = useState(false);
+  const [actionProblem, setActionProblem] = useState<unknown>(null);
+  const plans = useSubscriptionPlans(userId);
+  const current = useClanSubscription(userId, clanId);
+  const usage = useSubscriptionUsage(userId, clanId, owner);
+  const [orderSettled, setOrderSettled] = useState(false);
+  const watching = Boolean(returned) && !watchExpired && !orderSettled;
+  const orders = useMySubscriptionOrders(userId, watching);
+  const allOrders = orders.data?.content ?? [];
+  const clanOrders = allOrders.filter((order) => order.clanId === clanId);
+  const returnedOrder = returned
+    ? allOrders.find((order) => order.orderCode === returned.orderCode)
+    : undefined;
+  const settledNow = Boolean(returnedOrder && returnedOrder.state !== 'PENDING');
+  useEffect(() => {
+    if (!settledNow || orderSettled) return;
+    setOrderSettled(true);
+    // The plan or its period may have changed: read them again from the server.
+    void queryClient.invalidateQueries({ queryKey: subscriptionKeys.current(userId, clanId) });
+    void queryClient.invalidateQueries({ queryKey: subscriptionKeys.usage(userId, clanId) });
+  }, [settledNow, orderSettled, queryClient, userId, clanId]);
+  const pendingOrder = clanOrders.find((order) => order.state === 'PENDING');
+  const resume = useMutation({
+    mutationFn: async (order: SubscriptionOrder) => {
+      const fresh = await subscriptionApi.order(order.id);
+      if (fresh.state !== 'PENDING')
+        throw new Error('Đơn không còn chờ thanh toán. Lịch sử đơn đã được tải lại.');
+      return checkoutUrl(fresh.paymentUrl);
+    },
+    onMutate: () => setActionProblem(null),
+    onSuccess: (url) => leaveFor(url),
+    onError: (error) => {
+      setActionProblem(error);
+      void queryClient.invalidateQueries({ queryKey: subscriptionKeys.orders(userId) });
+    },
+  });
+  const cancel = useMutation({
+    mutationFn: (order: SubscriptionOrder) => subscriptionApi.cancel(order.id, order.version),
+    onMutate: () => setActionProblem(null),
+    onError: (error) => setActionProblem(error),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: subscriptionKeys.orders(userId) });
+    },
+  });
+  const plansList = plans.data ?? [];
+  const runningPaid =
+    current.data && current.data.planCode !== FREE_PLAN ? current.data.planCode : null;
+  const knownPaymentClosed = paymentClosed || Boolean(pendingOrder && !pendingOrder.paymentUrl);
+  const buyDisabledReason =
+    isOwner === undefined
+      ? 'Đang kiểm tra quyền của bạn trong dòng họ…'
+      : !owner
+        ? 'Chỉ chủ dòng họ mua hoặc gia hạn gói.'
+        : knownPaymentClosed
+          ? 'Thanh toán VNPay chưa được bật trên hệ thống này nên chưa mua được gói.'
+          : pendingOrder
+            ? 'Dòng họ đang có một đơn chờ thanh toán. Hãy tiếp tục hoặc hủy đơn đó trước.'
+            : null;
+  return (
+    <div className="subscription-page api-subscription-page">
+      <PageHeading
+        eyebrow="GÓI DỊCH VỤ"
+        title="Gói dịch vụ"
+        description={`Hạn mức số cây gia phả và hồ sơ của ${clan.name}, do VietLineage tính và áp dụng.`}
+      />
+      {returned && (
+        <ReturnNotice
+          pending={returned}
+          order={returnedOrder}
+          watching={watching}
+          clanId={clanId}
+          onOpenClan={choose}
+        />
+      )}
+      {current.isPending ? (
+        <WorkspaceSkeleton rows={1} label="Đang tải gói hiện tại…" />
+      ) : current.isError ? (
+        <WorkspaceProblem
+          error={current.error}
+          scope="gói hiện tại"
+          retry={() => void current.refetch()}
+        />
+      ) : (
+        <CurrentPlanCard current={current.data} plans={plansList} />
+      )}
+      <div className="subscription-usage-heading">
+        <h2>Mức đã dùng</h2>
+        <span>
+          VietLineage đếm mọi cây và hồ sơ đang lưu, kể cả hồ sơ đã lưu trữ. Vượt hạn mức chỉ chặn
+          tạo mới, không xóa dữ liệu.
+        </span>
+      </div>
+      {isOwner === undefined || (owner && usage.isPending) ? (
+        <WorkspaceSkeleton rows={2} variant="cards" label="Đang tải mức đã dùng…" />
+      ) : !owner ? (
+        <p className="subscription-view-only">
+          <LockKeyhole size={16} aria-hidden="true" />
+          Chỉ chủ dòng họ xem được số cây và hồ sơ đã dùng.
+        </p>
+      ) : usage.isError ? (
+        <WorkspaceProblem
+          error={usage.error}
+          scope="mức đã dùng"
+          compact
+          retry={() => void usage.refetch()}
+        />
+      ) : usage.data ? (
+        <UsageCards usage={usage.data} />
+      ) : null}
+      <section className="subscription-plans" aria-label="Các gói đang bán">
+        <div className="subscription-section-heading">
+          <div>
+            <h2>Các gói đang bán</h2>
+            <p className="muted">
+              Giá, thời hạn và quyền lợi do VietLineage cung cấp. Thanh toán một lần, không tự gia
+              hạn.
+            </p>
+          </div>
+        </div>
+        {buyDisabledReason && plansList.length > 0 && (
+          <p className="subscription-view-only">
+            <LockKeyhole size={16} aria-hidden="true" />
+            {buyDisabledReason}
+          </p>
+        )}
+        {plans.isPending ? (
+          <WorkspaceSkeleton rows={2} variant="cards" label="Đang tải các gói…" />
+        ) : plans.isError ? (
+          <WorkspaceProblem
+            error={plans.error}
+            scope="các gói dịch vụ"
+            retry={() => void plans.refetch()}
+          />
+        ) : plansList.length === 0 ? (
+          <div className="subscription-history-empty">
+            <Crown size={29} aria-hidden="true" />
+            <strong>Chưa có gói nào đang bán</strong>
+            <p>Dòng họ tiếp tục dùng hạn mức miễn phí.</p>
+          </div>
+        ) : (
+          <div className="subscription-plan-grid">
+            {plansList.map((plan) => {
+              const renew = runningPaid === plan.code;
+              const blockedBySwitch = runningPaid !== null && !renew;
+              return (
+                <article className="card subscription-plan" key={plan.code}>
+                  <span className="subscription-plan-icon">
+                    <Crown size={23} aria-hidden="true" />
+                  </span>
+                  <h3>{plan.name}</h3>
+                  <p className="subscription-plan-description">
+                    {plan.description || 'Gói dịch vụ cho không gian dòng họ.'}
+                  </p>
+                  <div className="subscription-plan-price">
+                    <strong>{formatMoney(plan.price, plan.currency)}</strong>
+                    <span>/ {formatCount(plan.durationDays)} ngày</span>
+                  </div>
+                  <p className="subscription-plan-price-note">
+                    Thanh toán qua VNPay · không tự gia hạn
+                  </p>
+                  <ul>
+                    <li>
+                      <Check size={17} aria-hidden="true" />
+                      <span>
+                        Tối đa <strong>{formatCount(plan.maxTrees)} cây gia phả</strong>
+                      </span>
+                    </li>
+                    <li>
+                      <Check size={17} aria-hidden="true" />
+                      <span>
+                        Tối đa <strong>{formatCount(plan.maxMembers)} hồ sơ</strong> thành viên
+                      </span>
+                    </li>
+                    <li>
+                      <Check size={17} aria-hidden="true" />
+                      <span>Hiệu lực {formatCount(plan.durationDays)} ngày từ khi thanh toán</span>
+                    </li>
+                  </ul>
+                  <button
+                    className="button button-primary"
+                    type="button"
+                    disabled={Boolean(buyDisabledReason) || blockedBySwitch}
+                    onClick={() => setCheckout(plan)}
+                  >
+                    {renew ? 'Gia hạn gói này' : 'Mua gói này'}
+                    <ArrowUpRight size={16} aria-hidden="true" />
+                  </button>
+                  {blockedBySwitch && (
+                    <p className="api-subscription-plan-note">
+                      Đổi gói được sau khi gói hiện tại hết hạn.
+                    </p>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+      <section className="card subscription-history" aria-label="Đơn mua gói của bạn">
+        <div className="subscription-section-heading">
+          <div>
+            <h2>
+              <ReceiptText size={21} aria-hidden="true" />
+              Đơn mua gói của bạn
+            </h2>
+            <p className="muted">Các đơn do tài khoản này tạo cho {clan.name}.</p>
+          </div>
+          {orders.data && <Badge tone="neutral">{clanOrders.length} đơn</Badge>}
+        </div>
+        {pendingOrder && owner && (
+          <div className="subscription-pending">
+            <Clock3 size={20} aria-hidden="true" />
+            <span>
+              <strong>Có đơn chờ thanh toán</strong>
+              <small>
+                Hết hạn lúc {formatMoment(pendingOrder.paymentExpiresAt)}. Gói chỉ thay đổi khi
+                VNPay xác nhận với VietLineage.
+              </small>
+            </span>
+            <button
+              className="button button-primary"
+              type="button"
+              disabled={resume.isPending || cancel.isPending || !pendingOrder.paymentUrl}
+              onClick={() => resume.mutate(pendingOrder)}
+            >
+              {resume.isPending ? 'Đang mở VNPay…' : 'Tiếp tục thanh toán'}
+            </button>
+            <button
+              className="button button-secondary"
+              type="button"
+              disabled={resume.isPending || cancel.isPending}
+              onClick={() => cancel.mutate(pendingOrder)}
+            >
+              {cancel.isPending ? 'Đang hủy…' : 'Hủy đơn'}
+            </button>
+          </div>
+        )}
+        {actionProblem !== null && (
+          <WorkspaceProblem error={actionProblem} scope="đơn mua gói" compact />
+        )}
+        {orders.isPending ? (
+          <WorkspaceSkeleton rows={2} label="Đang tải lịch sử đơn…" />
+        ) : orders.isError ? (
+          <WorkspaceProblem
+            error={orders.error}
+            scope="lịch sử đơn"
+            compact
+            retry={() => void orders.refetch()}
+          />
+        ) : clanOrders.length ? (
+          <div className="subscription-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Gói</th>
+                  <th scope="col">Số tiền</th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col">Hạn thanh toán</th>
+                </tr>
+              </thead>
+              <tbody>
+                {clanOrders.map((order) => (
+                  <tr key={order.id}>
+                    <td>
+                      <strong>{planName(order.planCode, plansList)}</strong>
+                      <small>Mã đơn {order.orderCode.slice(0, 12)}…</small>
+                    </td>
+                    <td>{formatMoney(order.amount, order.currency)}</td>
+                    <td>
+                      <Badge tone={orderStateTones[order.state]}>
+                        {orderStateLabels[order.state]}
+                      </Badge>
+                    </td>
+                    <td>{formatMoment(order.paymentExpiresAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="subscription-history-empty">
+            <ReceiptText size={29} aria-hidden="true" />
+            <strong>Chưa có đơn mua gói</strong>
+            <p>
+              {owner
+                ? 'Chọn một gói phía trên để thanh toán qua VNPay.'
+                : 'Chủ dòng họ là người mua gói cho dòng họ.'}
+            </p>
+          </div>
+        )}
+      </section>
+      <section className="card subscription-policy api-subscription-rules">
+        <h2>
+          <CircleHelp size={21} aria-hidden="true" />
+          Quy tắc gói dịch vụ
+        </h2>
+        <details open>
+          <summary>Khi nào gói được kích hoạt?</summary>
+          <p>
+            Chỉ khi VNPay gửi xác nhận có chữ ký về VietLineage. Trang VNPay chuyển bạn về đây chỉ
+            để xem trạng thái; thanh toán lệch tiền hoặc đến muộn chuyển sang đối soát thủ công.
+          </p>
+        </details>
+        <details>
+          <summary>Gia hạn và đổi gói</summary>
+          <p>
+            Gia hạn cùng gói thì kỳ mới nối tiếp ngay sau kỳ đang dùng. Đổi sang gói khác khi kỳ
+            hiện tại chưa hết hạn sẽ bị từ chối.
+          </p>
+        </details>
+        <details>
+          <summary>Khi gói hết hạn</summary>
+          <p>
+            Dòng họ quay về hạn mức miễn phí. Dữ liệu đã có được giữ nguyên; nếu đang vượt hạn mức
+            thì chỉ chặn thêm cây hoặc hồ sơ mới.
+          </p>
+        </details>
+      </section>
+      <p className="api-subscription-footnote">
+        <Info size={15} aria-hidden="true" />
+        <span>
+          Mỗi đơn có hạn thanh toán 15 phút. Lịch sử chỉ hiện đơn do chính tài khoản này tạo.
+        </span>
+      </p>
+      {checkout && (
+        <CheckoutDialog
+          key={`${checkout.code}:${checkout.version}`}
+          plan={checkout}
+          clanName={clan.name}
+          onClose={() => setCheckout(null)}
+          onPaymentClosed={() => setPaymentClosed(true)}
+        />
+      )}
+    </div>
+  );
+}

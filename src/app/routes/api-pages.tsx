@@ -1,4 +1,4 @@
-import { CreditCard, Images, Sparkles } from 'lucide-react';
+import { Images, Sparkles } from 'lucide-react';
 import { DevelopingFeaturePage } from './DevelopingFeaturePage';
 
 export function ApiHeritagePage() {
@@ -42,24 +42,6 @@ export function ApiRestorationPage() {
       ]}
       alternatives={[
         { to: '/heritage', label: 'Thư viện di sản', note: 'Xem kế hoạch của thư viện.' },
-      ]}
-    />
-  );
-}
-
-export function ApiSubscriptionPage() {
-  return (
-    <DevelopingFeaturePage
-      eyebrow="GÓI DỊCH VỤ"
-      title="Gói dịch vụ"
-      description="Các gói dung lượng và tính năng nâng cao cho không gian dòng họ."
-      icon={CreditCard}
-      planned={[
-        'So sánh các gói dịch vụ và dung lượng lưu trữ.',
-        'Thanh toán qua cổng thanh toán được nhóm phê duyệt.',
-      ]}
-      alternatives={[
-        { to: '/donations', label: 'Đóng góp dòng họ', note: 'Xem các đợt đóng góp của dòng họ.' },
       ]}
     />
   );

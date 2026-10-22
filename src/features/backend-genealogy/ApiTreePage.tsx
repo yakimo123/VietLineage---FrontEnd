@@ -6,6 +6,7 @@ import {
   Crosshair,
   GitFork,
   Info,
+  LoaderCircle,
   Maximize,
   Minus,
   Pencil,
@@ -110,7 +111,10 @@ function TreeWorkspace({
     scopeMode === 'all' || focusFromUrl === null
       ? null
       : { focusMemberId: focusFromUrl, direction: scopeMode, depth };
-  const graph = useTreeGraph(treeId, scope);
+  // A new scope, person or depth keeps the tools and the current drawing (marked as updating)
+  // until the server answers, instead of blanking the whole card on every choice.
+  const graph = useTreeGraph(treeId, scope, { keepShown: true });
+  const updating = graph.isPlaceholderData;
   // The whole tree is the page's first view, so it is already cached when a scope is chosen;
   // “Đời thứ” is counted on it so a person keeps the same number in every scope.
   const wholeGraph = useTreeGraph(treeId, null);
@@ -211,11 +215,24 @@ function TreeWorkspace({
       {graph.isPending ? (
         <PageSkeleton variant="tree" label="Đang tải cây gia phả…" heading={false} />
       ) : graph.isError ? (
-        <WorkspaceProblem
-          error={graph.error}
-          scope="cây gia phả"
-          retry={() => void graph.refetch()}
-        />
+        <>
+          <WorkspaceProblem
+            error={graph.error}
+            scope="cây gia phả"
+            retry={() => void graph.refetch()}
+          />
+          {scope && (
+            <p className="api-tree-scope-reset">
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => setScopeMode('all')}
+              >
+                Xem toàn bộ cây
+              </button>
+            </p>
+          )}
+        </>
       ) : graph.data.nodes.length === 0 ? (
         <EmptyState
           title="Chưa có thành viên"
@@ -409,71 +426,83 @@ function TreeWorkspace({
                   Đã mất
                 </span>
               </div>
-              <div
-                ref={canvas}
-                className={`genealogy-scroll${isPanning ? ' genealogy-scroll--panning' : ''}`}
-                role="region"
-                tabIndex={0}
-                aria-label="Sơ đồ gia phả"
-                aria-describedby="api-tree-canvas-hint"
-                onPointerDown={(event) => {
-                  if (
-                    event.button !== 0 ||
-                    event.pointerType === 'touch' ||
-                    (event.target as Element).closest('button, a')
-                  )
-                    return;
-                  drag.current = {
-                    x: event.clientX,
-                    y: event.clientY,
-                    left: event.currentTarget.scrollLeft,
-                    top: event.currentTarget.scrollTop,
-                  };
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                  setIsPanning(true);
-                }}
-                onPointerMove={(event) => {
-                  if (!drag.current) return;
-                  event.currentTarget.scrollLeft =
-                    drag.current.left + drag.current.x - event.clientX;
-                  event.currentTarget.scrollTop = drag.current.top + drag.current.y - event.clientY;
-                }}
-                onPointerUp={(event) => {
-                  drag.current = null;
-                  if (event.currentTarget.hasPointerCapture(event.pointerId))
-                    event.currentTarget.releasePointerCapture(event.pointerId);
-                  setIsPanning(false);
-                }}
-                onLostPointerCapture={() => {
-                  drag.current = null;
-                  setIsPanning(false);
-                }}
-                onKeyDown={(event) => {
-                  if (event.target !== event.currentTarget) return;
-                  const directions: Record<string, [number, number]> = {
-                    ArrowLeft: [-80, 0],
-                    ArrowRight: [80, 0],
-                    ArrowUp: [0, -80],
-                    ArrowDown: [0, 80],
-                  };
-                  const direction = directions[event.key];
-                  if (!direction) return;
-                  event.preventDefault();
-                  event.currentTarget.scrollBy({
-                    left: direction[0],
-                    top: direction[1],
-                    behavior: scrollBehavior(),
-                  });
-                }}
-              >
-                {layout && (
-                  <ApiFamilyCanvas
-                    layout={layout}
-                    focusId={focusId}
-                    onSelect={select}
-                    zoom={zoom}
-                    generations={numbered?.of ?? null}
-                  />
+              <div className="api-tree-stage">
+                <div
+                  ref={canvas}
+                  className={`genealogy-scroll${isPanning ? ' genealogy-scroll--panning' : ''}${
+                    updating ? ' genealogy-scroll--updating' : ''
+                  }`}
+                  role="region"
+                  tabIndex={0}
+                  aria-label="Sơ đồ gia phả"
+                  aria-describedby="api-tree-canvas-hint"
+                  aria-busy={updating}
+                  onPointerDown={(event) => {
+                    if (
+                      event.button !== 0 ||
+                      event.pointerType === 'touch' ||
+                      (event.target as Element).closest('button, a')
+                    )
+                      return;
+                    drag.current = {
+                      x: event.clientX,
+                      y: event.clientY,
+                      left: event.currentTarget.scrollLeft,
+                      top: event.currentTarget.scrollTop,
+                    };
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    setIsPanning(true);
+                  }}
+                  onPointerMove={(event) => {
+                    if (!drag.current) return;
+                    event.currentTarget.scrollLeft =
+                      drag.current.left + drag.current.x - event.clientX;
+                    event.currentTarget.scrollTop =
+                      drag.current.top + drag.current.y - event.clientY;
+                  }}
+                  onPointerUp={(event) => {
+                    drag.current = null;
+                    if (event.currentTarget.hasPointerCapture(event.pointerId))
+                      event.currentTarget.releasePointerCapture(event.pointerId);
+                    setIsPanning(false);
+                  }}
+                  onLostPointerCapture={() => {
+                    drag.current = null;
+                    setIsPanning(false);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget) return;
+                    const directions: Record<string, [number, number]> = {
+                      ArrowLeft: [-80, 0],
+                      ArrowRight: [80, 0],
+                      ArrowUp: [0, -80],
+                      ArrowDown: [0, 80],
+                    };
+                    const direction = directions[event.key];
+                    if (!direction) return;
+                    event.preventDefault();
+                    event.currentTarget.scrollBy({
+                      left: direction[0],
+                      top: direction[1],
+                      behavior: scrollBehavior(),
+                    });
+                  }}
+                >
+                  {layout && (
+                    <ApiFamilyCanvas
+                      layout={layout}
+                      focusId={focusId}
+                      onSelect={select}
+                      zoom={zoom}
+                      generations={numbered?.of ?? null}
+                    />
+                  )}
+                </div>
+                {updating && (
+                  <p className="api-tree-updating" role="status">
+                    <LoaderCircle className="spin" size={15} aria-hidden="true" />
+                    Đang cập nhật sơ đồ…
+                  </p>
                 )}
               </div>
               <p className="genealogy-canvas-hint" id="api-tree-canvas-hint">

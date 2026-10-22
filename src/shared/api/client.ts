@@ -31,6 +31,7 @@ export const unavailableFeatureCodes = new Set([
   'RECOVERY_UNAVAILABLE',
   'GOONG_UNAVAILABLE',
   'GOONG_NOT_CONFIGURED',
+  'SUBSCRIPTION_PAYMENT_UNAVAILABLE',
 ]);
 export function isUnavailableFeature(error: unknown) {
   return (
@@ -86,6 +87,20 @@ const codeMessages: Record<string, string> = {
   REPORT_ALREADY_OPEN:
     'Đã có một phản ánh đang chờ cho nội dung này. Hãy đợi kết quả trước khi gửi thêm.',
   EVENT_PRIVACY_HOLD: 'Sự kiện đang tạm giữ vì yêu cầu riêng tư của hồ sơ liên quan.',
+  SUBSCRIPTION_PAYMENT_UNAVAILABLE:
+    'Thanh toán VNPay chưa được bật trên hệ thống này nên chưa tạo đơn nào. Hãy báo người quản lý hệ thống.',
+  SUBSCRIPTION_QUOTA_EXCEEDED:
+    'Dòng họ đã dùng hết hạn mức của gói hiện tại (số cây gia phả hoặc hồ sơ) nên chưa thêm được. Xem mục Gói dịch vụ.',
+  SUBSCRIPTION_PLAN_UNAVAILABLE: 'Gói này hiện không còn bán. Hãy tải lại danh sách gói.',
+  SUBSCRIPTION_VERSION_CONFLICT:
+    'Bảng gói hoặc đơn vừa được cập nhật. Hãy xem lại giá và quyền lợi rồi thử lại; chưa có đơn mới nào được tạo.',
+  SUBSCRIPTION_ORDER_STATE_CONFLICT:
+    'Dòng họ đang có đơn chờ thanh toán, đơn đã hết hạn, hoặc đang dùng một gói khác chưa hết hạn, nên thao tác chưa áp dụng. Hãy tải lại để xem trạng thái mới nhất.',
+  SUBSCRIPTION_IDEMPOTENCY_CONFLICT:
+    'Yêu cầu mua gói trùng mã với một yêu cầu khác. Hãy tải lại trang rồi thử lại.',
+  SUBSCRIPTION_ORDER_NOT_FOUND: 'Không tìm thấy đơn này trong lịch sử của bạn.',
+  SUBSCRIPTION_INVALID_REQUEST:
+    'Yêu cầu gói dịch vụ chưa hợp lệ nên chưa được ghi nhận. Hãy tải lại trang rồi thử lại.',
 };
 const fieldLabels: Record<string, string> = {
   name: 'Tên',

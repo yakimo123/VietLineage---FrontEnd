@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { apiDataRequest } from '@/shared/api/client';
 import { pageSchema, graphSchema } from '@/features/backend-workspace/model';
@@ -125,7 +125,11 @@ export function useSiblingOrders(treeId: number | undefined) {
   });
 }
 
-export function useTreeGraph(treeId: number | undefined, scope: GraphScope | null = null) {
+export function useTreeGraph(
+  treeId: number | undefined,
+  scope: GraphScope | null = null,
+  options: { keepShown?: boolean } = {},
+) {
   const { userId } = useApiClan();
   return useQuery({
     queryKey: ['api', userId, 'graph', treeId, scope],
@@ -133,6 +137,10 @@ export function useTreeGraph(treeId: number | undefined, scope: GraphScope | nul
     enabled: Boolean(treeId),
     retry: false,
     staleTime: 15_000,
+    // `keepShown`: a new scope, person or depth keeps the drawing on screen (marked as updating)
+    // until the server answers. The tree page mounts one observer per tree and account, so the
+    // drawing kept is always of the same tree.
+    placeholderData: options.keepShown ? keepPreviousData : undefined,
   });
 }
 /** Profiles in a tree the account may read (server total, no client counting). */

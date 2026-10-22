@@ -201,6 +201,101 @@ test('tree tools stay inside the card at laptop widths and a fitted drawing sits
   expect(state.unknown).toEqual([]);
 });
 
+test('a new scope, person or depth keeps the tools and the drawing on screen until the server answers', async ({
+  page,
+}) => {
+  const state = await stitchContracts(page);
+  // Holds scoped graph reads (focusMemberId) until the test lets them through.
+  const scoped: string[] = [];
+  let hold: Promise<void> | null = null;
+  let release = () => {};
+  const holdNext = () => {
+    hold = new Promise<void>((resolve) => (release = resolve));
+  };
+  state.graphOverride = async (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.has('focusMemberId')) {
+      scoped.push(`${query.get('focusMemberId')}:${query.get('direction')}:${query.get('depth')}`);
+      if (hold) await hold;
+    }
+    await route.fulfill({ json: { status: 200, data: mainGraph() } }).catch(() => {});
+  };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginApi(page);
+  await chooseMainClan(page);
+  await expect(page.locator('.api-tree-person')).toHaveCount(6);
+  const drawing = page.getByRole('region', { name: 'Sơ đồ gia phả' });
+  const steady = async () => {
+    await expect(drawing).toHaveAttribute('aria-busy', 'false');
+    await expect(page.locator('.api-tree-updating')).toHaveCount(0);
+    await expect(page.locator('.api-tree-canvas')).toHaveCSS('filter', 'none');
+  };
+  const keptOnScreen = async (person: string) => {
+    await expect(drawing).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('.api-tree-updating')).toHaveText('Đang cập nhật sơ đồ…');
+    // The previous drawing stays, dimmed and not clickable, under the note.
+    await expect(page.locator('.api-tree-canvas')).toHaveCSS('filter', 'opacity(0.45)');
+    await expect(page.locator('.content-skeleton')).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: 'Phạm vi hiển thị' })).toBeVisible();
+    await expect(page.locator('.api-tree-person')).toHaveCount(6);
+    await expect(page.locator('.genealogy-member-panel h2')).toHaveText(person);
+  };
+  await page.locator('#api-tree-member-1').click();
+  await steady();
+
+  holdNext();
+  await page.getByRole('combobox', { name: 'Phạm vi hiển thị' }).selectOption('FAMILY');
+  await expect.poll(() => scoped.at(-1)).toBe('1:FAMILY:3');
+  await keptOnScreen('Nguyễn Văn Khải');
+  await expect(page.getByRole('combobox', { name: 'Số đời hiển thị' })).toBeVisible();
+  release();
+  await steady();
+
+  // Inside a scope, picking another person re-reads the family around that person.
+  holdNext();
+  await page.locator('#api-tree-member-4').click();
+  await expect.poll(() => scoped.at(-1)).toBe('4:FAMILY:3');
+  await keptOnScreen('Nguyễn Minh Quân');
+  release();
+  await steady();
+
+  holdNext();
+  await page.getByRole('combobox', { name: 'Số đời hiển thị' }).selectOption('5');
+  await expect.poll(() => scoped.at(-1)).toBe('4:FAMILY:5');
+  await keptOnScreen('Nguyễn Minh Quân');
+  release();
+  await steady();
+  await expect(page.locator('.api-tree-person')).toHaveCount(6);
+  expect(writesOf(state)).toEqual([]);
+  expect(state.unknown).toEqual([]);
+});
+
+test('a scope the server cannot load offers the whole tree again instead of a dead end', async ({
+  page,
+}) => {
+  const state = await stitchContracts(page);
+  state.graphOverride = async (route) => {
+    if (new URL(route.request().url()).searchParams.has('focusMemberId'))
+      return route.fulfill({
+        status: 500,
+        json: { status: 500, errorCode: 'INTERNAL_ERROR', message: 'Unavailable' },
+      });
+    return route.fulfill({ json: { status: 200, data: mainGraph() } });
+  };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginApi(page);
+  await chooseMainClan(page);
+  await expect(page.locator('.api-tree-person')).toHaveCount(6);
+  await page.locator('#api-tree-member-1').click();
+  await page.getByRole('combobox', { name: 'Phạm vi hiển thị' }).selectOption('ANCESTORS');
+  await expect(page.locator('.api-tree-person')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Xem toàn bộ cây', exact: true }).click();
+  await expect(page.locator('.api-tree-person')).toHaveCount(6);
+  await expect(page.getByRole('combobox', { name: 'Phạm vi hiển thị' })).toHaveValue('all');
+  expect(writesOf(state)).toEqual([]);
+  expect(state.unknown).toEqual([]);
+});
+
 test('Stitch relationship lookup uses the server result and both directional terms', async ({
   page,
 }) => {

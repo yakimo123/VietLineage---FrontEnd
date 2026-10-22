@@ -1,0 +1,93 @@
+/* Gói dịch vụ nối máy chủ: dùng lại giao diện Stitch của subscription.css, chỉ thêm phần riêng. */
+.api-subscription-page .subscription-usage-grid.api-subscription-usage {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.api-subscription-page .subscription-usage > span .badge {
+  margin-left: auto;
+}
+/* Một hoặc hai gói vẫn giữ bề rộng thẻ dễ đọc, không bị kéo dãn hết hàng. */
+.api-subscription-page .subscription-plan-grid {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 340px));
+}
+.api-subscription-page .subscription-plan > .button:disabled {
+  cursor: not-allowed;
+}
+.api-subscription-page .api-subscription-plan-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+.api-subscription-page .subscription-pending .button {
+  flex-shrink: 0;
+}
+.subscription-dialog .api-subscription-error {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #e6c2b9;
+  border-radius: 9px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.api-subscription-return {
+  display: flex;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--green);
+}
+.api-subscription-return svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.api-subscription-return strong {
+  display: block;
+  font-size: 14px;
+}
+.api-subscription-return small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.api-subscription-return .button {
+  margin-top: 10px;
+}
+.api-subscription-return.is-waiting {
+  border-color: var(--gold-border);
+  background: var(--gold-soft);
+  color: var(--gold-text);
+}
+.api-subscription-return.is-success {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+.api-subscription-return.is-stopped {
+  background: var(--paper);
+  color: var(--ink);
+}
+.api-subscription-page .api-subscription-rules {
+  padding: 25px;
+}
+.api-subscription-page .api-subscription-footnote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.api-subscription-page .api-subscription-footnote svg {
+  flex-shrink: 0;
+  color: var(--gold-text);
+}
+@media (max-width: 800px) {
+  .api-subscription-page .subscription-usage-grid.api-subscription-usage {
+    grid-template-columns: 1fr;
+  }
+}

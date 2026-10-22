@@ -142,13 +142,22 @@ export function watchConsole(page: Page) {
   return problems;
 }
 
-export async function signIn(page: Page, rec: Recording) {
+/**
+ * Signs in through the login form. `start` opens another address first (a protected one sends the
+ * visitor to the form and back afterwards); `landing` is where the form must lead.
+ */
+export async function signIn(
+  page: Page,
+  rec: Recording,
+  options: { start?: string; landing?: RegExp } = {},
+) {
   await page.clock.setFixedTime(new Date(rec.meta.recordedAt));
-  await page.goto('/login');
+  await page.goto(options.start ?? '/login');
+  await expect(page).toHaveURL(/\/login(\?|$)/);
   await page.getByLabel('Địa chỉ email', { exact: true }).fill(rec.meta.user.email);
   await page.getByLabel('Mật khẩu', { exact: true }).fill('StitchContract2026!');
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(options.landing ?? /\/dashboard$/);
   // Several readable clans open the chooser once every clan has been checked; a single one is
   // entered directly. Either way the sidebar ends up naming the clan.
   const name = new RegExp(rec.meta.clan);

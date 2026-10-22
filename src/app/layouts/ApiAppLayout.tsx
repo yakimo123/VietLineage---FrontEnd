@@ -15,7 +15,7 @@ import { StitchShell, type ShellNavItem } from './StitchShell';
 /** Screens about the signed-in person rather than one clan. */
 const personalPaths = ['/notifications', '/account'];
 /** Stitch screens whose server features do not exist yet; they stay visible and labelled. */
-const developingPaths = new Set(['/heritage', '/subscription']);
+const developingPaths = new Set(['/heritage']);
 
 export function apiNavigation(isOwner: boolean): ShellNavItem[] {
   return stitchNavigation

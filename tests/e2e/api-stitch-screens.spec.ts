@@ -61,11 +61,53 @@ const ownerScreens = [
   '/administration/public-page',
 ];
 
+/**
+ * The recordings predate the subscription module (BE a87a395); its reads are answered with the
+ * same shapes that BE returned on the Docker stack (free tier, one sandbox plan, no orders).
+ */
+function subscriptionReads(owner: boolean) {
+  const free = {
+    clanId: 3,
+    planCode: 'FREE',
+    startsAt: null,
+    endsAt: null,
+    maxTrees: 100,
+    maxMembers: 100000,
+  };
+  return {
+    'GET /subscriptions': answer(200, [
+      {
+        id: 1,
+        code: 'SANDBOX_30D',
+        name: 'Gói 30 ngày',
+        description: 'Gói thử nghiệm cho dòng họ.',
+        price: 12000,
+        currency: 'VND',
+        durationDays: 30,
+        maxTrees: 200,
+        maxMembers: 200000,
+        version: 0,
+      },
+    ]),
+    'GET /clans/3/subscription': answer(200, free),
+    'GET /clans/3/subscription/usage': owner
+      ? answer(200, {
+          subscription: free,
+          treeCount: 2,
+          memberCount: 12,
+          treesExceeded: false,
+          membersExceeded: false,
+        })
+      : answer(403, null, 'ACCESS_DENIED'),
+    'GET /me/subscription-orders': answer(200, paged([])),
+  };
+}
+
 test('owner: every Stitch screen opens with the clan data in plain words', async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 960 });
   const rec = recording('owner');
-  const traffic = await serve(page, rec);
+  const traffic = await serve(page, rec, subscriptionReads(true));
   const problems = watchConsole(page);
   await signIn(page, rec);
   const sidebar = page.locator('aside.desktop-sidebar');
@@ -89,7 +131,7 @@ test('member: the same screens open, while owner tools stay hidden without owner
   await page.setViewportSize({ width: 1440, height: 960 });
   const rec = recording('member');
   // A role in the login answer is forged on purpose: it must not unlock anything.
-  const traffic = await serve(page, rec, {}, { role: 'CLAN_ADMINISTRATOR' });
+  const traffic = await serve(page, rec, subscriptionReads(false), { role: 'CLAN_ADMINISTRATOR' });
   const problems = watchConsole(page);
   await signIn(page, rec);
   const sidebar = page.locator('aside.desktop-sidebar');

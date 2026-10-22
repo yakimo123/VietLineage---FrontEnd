@@ -77,7 +77,10 @@ const ApiAccountPage = page(
 );
 const ApiHeritagePage = page(pages, 'ApiHeritagePage');
 const ApiRestorationPage = page(pages, 'ApiRestorationPage');
-const ApiSubscriptionPage = page(pages, 'ApiSubscriptionPage');
+const ApiSubscriptionPage = page(
+  () => import('@/features/backend-subscription/ApiSubscriptionPage'),
+  'ApiSubscriptionPage',
+);
 const ApiJoinPage = page(() => import('@/features/backend-onboarding/ApiJoinPage'), 'ApiJoinPage');
 
 /** Server-connected routes: the same Stitch URLs and frame as the local demo. */
