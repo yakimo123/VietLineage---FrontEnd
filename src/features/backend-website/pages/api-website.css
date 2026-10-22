@@ -653,6 +653,10 @@
     display: none;
   }
 }
+/* A failed save is explained beside the fields; keep it clear of the sticky save bar. */
+.api-save-problem {
+  scroll-margin-bottom: 110px;
+}
 @media (max-width: 760px) {
   .api-audience-grid {
     grid-template-columns: 1fr;

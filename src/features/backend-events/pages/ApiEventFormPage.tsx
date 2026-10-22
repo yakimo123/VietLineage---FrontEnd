@@ -1,6 +1,6 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   CalendarDays,
@@ -9,8 +9,10 @@ import {
   MapPin,
   NotebookPen,
   Plus,
+  RefreshCw,
   Save,
   Send,
+  Settings2,
   Sparkles,
 } from 'lucide-react';
 import { Badge, EmptyState, PageHeading } from '@/shared/ui';
@@ -27,65 +29,20 @@ import {
   locationLabels,
   vietnamWallClock,
   type EventType,
-  type LocationInput,
   type ServerEvent,
 } from '../model';
 import { eventTypeLabels } from './event-facts';
-import { PlaceSearch } from './PlaceSearch';
+import { draftOf, listFields, rebaseDraft, type EventDraft } from './event-draft';
+import { PlaceFields } from './PlaceFields';
+import { PlacesSheet } from './PlacesSheet';
+import { emptyPlace, placeInput, placeProblem, type PlaceDraft } from './place-draft';
 import { useEventDetail, useLocations } from './queries';
 import '@/features/events/events.css';
 import '@/features/events/event-form.css';
 import '@/features/backend-members/api-members.css';
 import './api-events.css';
 
-type Draft = {
-  name: string;
-  type: EventType;
-  startDate: string;
-  startTime: string;
-  endDate: string;
-  endTime: string;
-  locationId: number | null;
-  memberId: number | null;
-  description: string;
-};
-type NewPlace = {
-  name: string;
-  locationType: LocationInput['locationType'];
-  address: string;
-  commune: string;
-  district: string;
-  province: string;
-  /** Filled only from the map lookup, never typed: both or neither. */
-  latitude: number | null;
-  longitude: number | null;
-};
-const emptyPlace: NewPlace = {
-  name: '',
-  locationType: 'CLAN_TEMPLE',
-  address: '',
-  commune: '',
-  district: '',
-  province: '',
-  latitude: null,
-  longitude: null,
-};
-
-function draftOf(event?: ServerEvent): Draft {
-  const start = eventDateParts(event?.startTime);
-  const end = eventDateParts(event?.endTime);
-  return {
-    name: event?.name ?? '',
-    type: event?.type ?? 'MEMORIAL',
-    startDate: start?.key ?? '',
-    startTime: start?.time ?? '',
-    endDate: end?.key ?? '',
-    endTime: end?.time ?? '',
-    locationId: event?.locationId ?? null,
-    memberId: event?.relatedMemberId ?? null,
-    description: event?.description ?? '',
-  };
-}
+type Draft = EventDraft;
 
 const reasonTexts: Record<string, string> = {
   NO_OCCURRENCE: 'Năm này không có ngày giỗ tương ứng (ví dụ tháng nhuận không xuất hiện).',
@@ -100,7 +57,7 @@ const reasonTexts: Record<string, string> = {
 
 function saveError(error: unknown) {
   if (error instanceof ApiError && error.errorCode === 'EVENT_VERSION_CONFLICT')
-    return 'Sự kiện vừa được cập nhật ở nơi khác. Hãy tải lại trang rồi nhập lại thay đổi.';
+    return 'Sự kiện vừa được cập nhật ở nơi khác nên thay đổi chưa được lưu. Nội dung bạn nhập vẫn giữ nguyên.';
   if (error instanceof ApiError && error.errorCode === 'EVENT_REFERENCE_NOT_SHAREABLE')
     return 'Hồ sơ hoặc địa điểm đã chọn đang ở chế độ riêng tư nên không thể gắn vào sự kiện đã công bố.';
   if (error instanceof ApiError && error.errorCode === 'INVALID_EVENT_REFERENCE')
@@ -108,6 +65,15 @@ function saveError(error: unknown) {
   if (error instanceof ApiError && error.errorCode === 'EVENT_STATE_CONFLICT')
     return 'Sự kiện không còn ở trạng thái cho phép thao tác này. Hãy tải lại trang.';
   return error instanceof Error ? error.message : 'Chưa lưu được sự kiện. Vui lòng thử lại.';
+}
+
+/** The changes are saved as a draft; only publishing it failed. */
+function publishError(error: unknown) {
+  if (error instanceof ApiError && error.status === 0)
+    return 'Đã lưu bản nháp nhưng chưa xác nhận được việc công bố vì kết nối bị gián đoạn. Hãy kiểm tra lại trong lịch sự kiện.';
+  if (error instanceof ApiError && error.errorCode === 'EVENT_VERSION_CONFLICT')
+    return 'Đã lưu bản nháp nhưng chưa công bố được vì sự kiện vừa được cập nhật ở nơi khác.';
+  return `Đã lưu bản nháp nhưng chưa công bố được. ${saveError(error)}`;
 }
 
 export function ApiEventCreatePage() {
@@ -125,7 +91,8 @@ export function ApiEventEditPage() {
   if (isOwner === undefined || (eventId !== null && detail.isPending))
     return <WorkspaceSkeleton rows={4} label="Đang tải sự kiện…" />;
   if (!isOwner) return <OwnerOnly />;
-  if (eventId === null || detail.isError)
+  // Once loaded, a failed or newer re-read never replaces the form: the draft stays on screen.
+  if (eventId === null || !detail.data)
     return detail.error ? (
       <WorkspaceProblem
         error={detail.error}
@@ -135,19 +102,21 @@ export function ApiEventEditPage() {
     ) : (
       <EmptyState title="Không tìm thấy sự kiện" />
     );
-  if (detail.data!.status === 'CANCELLED')
-    return (
-      <EmptyState
-        title="Sự kiện đã hủy"
-        description="Sự kiện đã hủy không thể chỉnh sửa. Hãy tạo sự kiện mới nếu cần tổ chức lại."
-        action={
-          <Link className="button button-primary" to="/events/new">
-            Tạo sự kiện mới
-          </Link>
-        }
-      />
-    );
-  return <EventForm key={`${detail.data!.id}:${detail.data!.version}`} event={detail.data!} />;
+  return <EventForm key={detail.data.id} event={detail.data} />;
+}
+
+function CancelledEvent() {
+  return (
+    <EmptyState
+      title="Sự kiện đã hủy"
+      description="Sự kiện đã hủy không thể chỉnh sửa. Hãy tạo sự kiện mới nếu cần tổ chức lại."
+      action={
+        <Link className="button button-primary" to="/events/new">
+          Tạo sự kiện mới
+        </Link>
+      }
+    />
+  );
 }
 
 function OwnerOnly() {
@@ -166,14 +135,19 @@ function OwnerOnly() {
 
 function EventForm({ event }: { event?: ServerEvent }) {
   const navigate = useNavigate();
-  const { clan, clanId, tree, refresh } = useActiveClan();
+  const client = useQueryClient();
+  const { clan, clanId, userId, tree, refresh } = useActiveClan();
   const locations = useLocations(clanId);
   const people = useTreeFacts(tree?.id);
-  const [initial] = useState(() => draftOf(event));
+  /** The server copy the owner started from; saves carry its version. */
+  const [base, setBase] = useState(event);
+  const [initial, setInitial] = useState(() => draftOf(event));
   const [draft, setDraft] = useState(initial);
-  const [place, setPlace] = useState<NewPlace | null>(null);
+  const [place, setPlace] = useState<PlaceDraft | null>(null);
+  const [placesOpen, setPlacesOpen] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [merged, setMerged] = useState('');
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((previous) => ({ ...previous, [key]: value }));
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || place !== null;
@@ -182,6 +156,39 @@ function EventForm({ event }: { event?: ServerEvent }) {
     pending: busy,
     description: 'Sự kiện chưa được lưu. Rời trang sẽ bỏ các thông tin đã nhập.',
   });
+  // A draft saved from this create form (publishing it failed) is watched like an opened event.
+  const created = useEventDetail(clanId, event ? null : (base?.id ?? null));
+  const current = event ?? created.data;
+  // Someone else saved the event since the form opened (seen on a re-read or after a refusal).
+  const newer = current && base && current.version > base.version ? current : null;
+  const typedFields = useMemo(
+    () => (newer ? rebaseDraft(initial, draft, draftOf(newer)) : null),
+    [newer, initial, draft],
+  );
+  useEffect(() => {
+    // Nothing typed yet: simply follow the newer copy.
+    if (!newer || dirty || newer.status === 'CANCELLED') return;
+    const next = draftOf(newer);
+    setBase(newer);
+    setInitial(next);
+    setDraft(next);
+  }, [newer, dirty]);
+  const status = (newer ?? base)?.status;
+  const blocked = Boolean(newer && (dirty || newer.status === 'CANCELLED'));
+  const takeNewer = (keepMine: boolean) => {
+    if (!newer || !typedFields) return;
+    const latest = draftOf(newer);
+    setBase(newer);
+    setInitial(latest);
+    setDraft(keepMine ? typedFields.draft : latest);
+    if (!keepMine) setPlace(null);
+    setError('');
+    setMerged(
+      keepMine
+        ? 'Đã gộp: các mục bạn không sửa lấy theo bản mới nhất, phần bạn đã sửa được giữ. Kiểm tra lại rồi lưu.'
+        : 'Đã mở bản mới nhất; thay đổi của bạn đã được bỏ.',
+    );
+  };
   const memorial = draft.type === 'MEMORIAL';
   const member = draft.memberId ? people.facts?.byId.get(draft.memberId) : undefined;
   const location = draft.locationId ? locations.data?.byId.get(draft.locationId) : undefined;
@@ -203,8 +210,8 @@ function EventForm({ event }: { event?: ServerEvent }) {
         ? `${draft.endDate || draft.startDate}T${draft.endTime || '23:59'}:00`
         : null;
     if (start && end && end <= start) throw new Error('Giờ kết thúc cần sau giờ bắt đầu.');
-    if (place && place.name.trim().length < 2)
-      throw new Error('Tên địa điểm mới cần ít nhất 2 ký tự.');
+    const placeIssue = place ? placeProblem(place) : '';
+    if (placeIssue) throw new Error(placeIssue);
     return {
       name,
       description: draft.description.trim() || null,
@@ -218,8 +225,9 @@ function EventForm({ event }: { event?: ServerEvent }) {
 
   const submit = async (publish: boolean, submitEvent?: FormEvent) => {
     submitEvent?.preventDefault();
-    if (busy) return;
+    if (busy || blocked) return;
     setError('');
+    setMerged('');
     let input: ReturnType<typeof build>;
     try {
       input = build(publish);
@@ -230,37 +238,44 @@ function EventForm({ event }: { event?: ServerEvent }) {
     setBusy(true);
     try {
       if (place) {
-        const created = await repository.saveLocation(clanId, {
-          name: place.name.trim(),
-          locationType: place.locationType,
-          visibility: 'MEMBERS_ONLY',
-          address: place.address.trim() || null,
-          commune: place.commune.trim() || null,
-          district: place.district.trim() || null,
-          province: place.province.trim() || null,
-          description: null,
-          latitude: place.latitude,
-          longitude: place.latitude === null ? null : place.longitude,
-        });
+        const created = await repository.saveLocation(clanId, placeInput(place));
         input = { ...input, locationId: created.id };
         setPlace(null);
         set('locationId', created.id);
+        void client.invalidateQueries({ queryKey: ['api', userId, 'locations', clanId] });
       }
-      let saved = event
-        ? await repository.update(clanId, event.id, event.version, input)
+      let saved = base
+        ? await repository.update(clanId, base.id, base.version, input)
         : await repository.create(clanId, input);
-      if (publish && saved.status === 'DRAFT')
-        saved = await repository.transition(clanId, saved.id, saved.version, 'publish');
+      if (publish && saved.status === 'DRAFT') {
+        try {
+          saved = await repository.transition(clanId, saved.id, saved.version, 'publish');
+        } catch (cause) {
+          // Continue from the saved draft, so trying again neither creates a second event nor
+          // collides with the copy just saved.
+          const next = draftOf(saved);
+          setBase(saved);
+          setInitial(next);
+          setDraft(next);
+          refresh();
+          setError(publishError(cause));
+          return;
+        }
+      }
       guard.markClean();
       refresh();
       void navigate(`/events/${saved.id}?saved=1`);
     } catch (cause) {
       setError(saveError(cause));
+      // Read the event again: the newer copy and what changed appear above the buttons.
+      if (base && cause instanceof ApiError && [404, 409].includes(cause.status))
+        void client.invalidateQueries({ queryKey: ['api', userId, 'event', clanId, base.id] });
     } finally {
       setBusy(false);
     }
   };
 
+  if (base?.status === 'CANCELLED') return <CancelledEvent />;
   return (
     <div className="event-form-page">
       <PageHeading
@@ -273,14 +288,19 @@ function EventForm({ event }: { event?: ServerEvent }) {
           </Link>
         }
       />
-      {event?.status === 'DRAFT' && (
+      {base?.status === 'DRAFT' && (
         <p className="notice" role="status">
           Đây là bản nháp — thành viên chưa thấy sự kiện cho tới khi bạn công bố.
         </p>
       )}
-      {event?.status === 'PUBLISHED' && (
+      {base?.status === 'PUBLISHED' && (
         <p className="notice" role="status">
           Sự kiện đã công bố: thay đổi sẽ hiển thị ngay với thành viên dòng họ.
+        </p>
+      )}
+      {merged && (
+        <p className="notice" role="status">
+          {merged}
         </p>
       )}
       <form onSubmit={(submitEvent) => void submit(false, submitEvent)} noValidate aria-busy={busy}>
@@ -333,7 +353,11 @@ function EventForm({ event }: { event?: ServerEvent }) {
                         generations={people.facts?.generations.of}
                         prefer={memorial ? (node) => node.lifeStatus === 'DECEASED' : undefined}
                         helper={
-                          memorial ? 'Chọn người đã khuất để gợi ý ngày giỗ trong năm.' : undefined
+                          !tree
+                            ? 'Dòng họ chưa có cây gia phả nên chưa chọn được người; có thể để trống mục này.'
+                            : memorial
+                              ? 'Chọn người đã khuất để gợi ý ngày giỗ trong năm.'
+                              : undefined
                         }
                       />
                     )}
@@ -360,7 +384,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
                       refresh();
                       void navigate(`/events/${created.id}?saved=1`);
                     }}
-                    disabled={Boolean(event) || busy}
+                    disabled={Boolean(base) || busy}
                   />
                 )}
               </section>
@@ -413,9 +437,20 @@ function EventForm({ event }: { event?: ServerEvent }) {
                   giờ kết thúc nếu sự kiện diễn ra trong ngày.
                 </p>
                 <div className="form-grid">
-                  <label className="field event-form-wide">
-                    Địa điểm
+                  <div className="field event-form-wide">
+                    <span className="api-place-head">
+                      <label htmlFor="event-place">Địa điểm</label>
+                      <button
+                        type="button"
+                        className="text-link api-places-open"
+                        onClick={() => setPlacesOpen(true)}
+                      >
+                        <Settings2 size={14} aria-hidden="true" />
+                        Quản lý địa điểm
+                      </button>
+                    </span>
                     <select
+                      id="event-place"
                       className="select"
                       value={place ? 'new' : (draft.locationId ?? '')}
                       disabled={locations.isPending}
@@ -435,9 +470,16 @@ function EventForm({ event }: { event?: ServerEvent }) {
                           {item.visibility === 'PRIVATE' ? ' · chỉ quản trị viên' : ''}
                         </option>
                       ))}
+                      {draft.locationId !== null &&
+                        locations.data &&
+                        !locations.data.byId.has(draft.locationId) && (
+                          <option value={draft.locationId}>
+                            Địa điểm không còn trong danh sách
+                          </option>
+                        )}
                       <option value="new">+ Thêm địa điểm mới…</option>
                     </select>
-                  </label>
+                  </div>
                 </div>
                 {locations.isError && (
                   <WorkspaceProblem
@@ -452,96 +494,10 @@ function EventForm({ event }: { event?: ServerEvent }) {
                     <strong>
                       <Plus size={16} aria-hidden="true" /> Địa điểm mới
                     </strong>
-                    <PlaceSearch
-                      onPick={(picked) =>
-                        setPlace((current) =>
-                          current
-                            ? {
-                                ...current,
-                                name: current.name.trim() ? current.name : (picked.name ?? ''),
-                                address: picked.formattedAddress ?? current.address,
-                                commune: picked.commune ?? '',
-                                district: picked.district ?? '',
-                                province: picked.province ?? current.province,
-                                latitude:
-                                  picked.latitude != null && picked.longitude != null
-                                    ? picked.latitude
-                                    : null,
-                                longitude:
-                                  picked.latitude != null && picked.longitude != null
-                                    ? picked.longitude
-                                    : null,
-                              }
-                            : current,
-                        )
-                      }
+                    <PlaceFields
+                      place={place}
+                      onChange={(next) => setPlace((current) => (current ? next : current))}
                     />
-                    {place.latitude !== null && (
-                      <p className="api-place-pinned" role="status">
-                        <MapPin size={15} aria-hidden="true" />
-                        <span>Đã ghim vị trí trên bản đồ; thành viên mở được chỉ đường.</span>
-                        <button
-                          type="button"
-                          className="text-link"
-                          onClick={() => setPlace({ ...place, latitude: null, longitude: null })}
-                        >
-                          Bỏ ghim
-                        </button>
-                      </p>
-                    )}
-                    <div className="form-grid">
-                      <label className="field">
-                        Tên địa điểm *
-                        <input
-                          className="input"
-                          maxLength={255}
-                          value={place.name}
-                          placeholder="Ví dụ: Nhà thờ họ Lê Đình"
-                          onChange={(input) => setPlace({ ...place, name: input.target.value })}
-                        />
-                      </label>
-                      <label className="field">
-                        Loại địa điểm
-                        <select
-                          className="select"
-                          value={place.locationType}
-                          onChange={(input) =>
-                            setPlace({
-                              ...place,
-                              locationType: input.target.value as NewPlace['locationType'],
-                            })
-                          }
-                        >
-                          {(Object.keys(locationLabels) as NewPlace['locationType'][]).map(
-                            (type) => (
-                              <option key={type} value={type}>
-                                {locationLabels[type]}
-                              </option>
-                            ),
-                          )}
-                        </select>
-                      </label>
-                      <label className="field">
-                        Địa chỉ
-                        <input
-                          className="input"
-                          maxLength={255}
-                          value={place.address}
-                          placeholder="Số nhà, thôn/xóm"
-                          onChange={(input) => setPlace({ ...place, address: input.target.value })}
-                        />
-                      </label>
-                      <label className="field">
-                        Tỉnh/thành
-                        <input
-                          className="input"
-                          maxLength={255}
-                          value={place.province}
-                          placeholder="Ví dụ: Hà Tĩnh"
-                          onChange={(input) => setPlace({ ...place, province: input.target.value })}
-                        />
-                      </label>
-                    </div>
                     <small className="muted">
                       Địa điểm mới hiển thị với thành viên dòng họ và được lưu cùng sự kiện.
                     </small>
@@ -605,37 +561,102 @@ function EventForm({ event }: { event?: ServerEvent }) {
               {error}
             </p>
           )}
+          {newer && blocked && (
+            <ChangedElsewhere
+              event={newer}
+              theirs={typedFields?.theirs ?? []}
+              both={typedFields?.both ?? []}
+              onMerge={() => takeNewer(true)}
+              onDiscard={() => takeNewer(false)}
+            />
+          )}
           <div className="event-form-actions">
             <Link className="button button-ghost" to={back}>
               Hủy
             </Link>
-            {(!event || event.status === 'DRAFT') && (
+            {(!base || status === 'DRAFT') && (
               <button
                 className="button button-secondary"
                 type="button"
+                disabled={blocked}
                 onClick={() => void submit(false)}
               >
                 <Save size={17} />
-                {event ? 'Lưu bản nháp' : 'Lưu nháp'}
+                {base ? 'Lưu bản nháp' : 'Lưu nháp'}
               </button>
             )}
             <button
               className="button button-primary"
               type="button"
-              onClick={() => void submit(!event || event.status === 'DRAFT')}
+              disabled={blocked}
+              onClick={() => void submit(!base || status === 'DRAFT')}
             >
-              {!event || event.status === 'DRAFT' ? <Send size={17} /> : <Save size={17} />}
+              {!base || status === 'DRAFT' ? <Send size={17} /> : <Save size={17} />}
               {busy
                 ? 'Đang lưu…'
-                : !event
+                : !base
                   ? 'Tạo và công bố'
-                  : event.status === 'DRAFT'
+                  : status === 'DRAFT'
                     ? 'Lưu và công bố'
                     : 'Lưu thay đổi'}
             </button>
           </div>
         </fieldset>
       </form>
+      {placesOpen && <PlacesSheet onClose={() => setPlacesOpen(false)} />}
+    </div>
+  );
+}
+
+/** The newer copy someone else saved, and the owner's two ways forward. */
+function ChangedElsewhere({
+  event,
+  theirs,
+  both,
+  onMerge,
+  onDiscard,
+}: {
+  event: ServerEvent;
+  theirs: Parameters<typeof listFields>[0];
+  both: Parameters<typeof listFields>[0];
+  onMerge: () => void;
+  onDiscard: () => void;
+}) {
+  if (event.status === 'CANCELLED')
+    return (
+      <div className="api-changed-elsewhere" role="status">
+        <strong>
+          <RefreshCw size={16} aria-hidden="true" /> Sự kiện vừa được hủy ở nơi khác
+        </strong>
+        <p>Sự kiện đã hủy không thể sửa nên thay đổi của bạn không lưu được.</p>
+        <div className="inline-actions">
+          <Link className="button button-secondary" to={`/events/${event.id}`}>
+            Xem sự kiện
+          </Link>
+        </div>
+      </div>
+    );
+  return (
+    <div className="api-changed-elsewhere" role="status">
+      <strong>
+        <RefreshCw size={16} aria-hidden="true" /> Có bản mới hơn của sự kiện này
+      </strong>
+      <p>
+        {theirs.length
+          ? `Người khác vừa đổi ${listFields(theirs)}.`
+          : 'Người khác vừa lưu sự kiện này.'}{' '}
+        {both.length
+          ? `Bạn cũng đã sửa ${listFields(both)}: khi gộp, phần bạn nhập được giữ.`
+          : 'Những gì bạn đã sửa vẫn còn trên màn hình.'}
+      </p>
+      <div className="inline-actions">
+        <button type="button" className="button button-primary" onClick={onMerge}>
+          Gộp vào bản mới nhất
+        </button>
+        <button type="button" className="button button-secondary" onClick={onDiscard}>
+          Bỏ thay đổi của tôi
+        </button>
+      </div>
     </div>
   );
 }

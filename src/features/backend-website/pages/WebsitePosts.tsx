@@ -277,8 +277,8 @@ export function WebsitePosts({
         }}
       >
         <p>
-          Bài đã đăng cần tạm ẩn trước khi sửa. Sau khi lưu, chọn “Đăng lại” để thành viên đọc phiên
-          bản mới.
+          Bài đã đăng cần tạm ẩn trước khi sửa. Sau khi lưu, bài thành bản nháp; chọn “Đăng bài” để
+          thành viên đọc nội dung mới.
         </p>
       </ConfirmDialog>
     </>

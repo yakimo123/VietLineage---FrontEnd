@@ -37,6 +37,7 @@ import {
   type TimeState,
 } from './event-facts';
 import { nowAndLater, useEventCount, useLocations, useMonthEvents } from './queries';
+import { PlacesSheet } from './PlacesSheet';
 import '@/features/events/events.css';
 import './api-events.css';
 
@@ -232,6 +233,7 @@ export function ApiEventsPage() {
   const type = (params.get('type') ?? 'all') as EventType | 'all';
   const status = (params.get('status') ?? 'all') as StatusFilter;
   const [search, setSearch] = useState('');
+  const [placesOpen, setPlacesOpen] = useState(false);
   const update = (patch: Record<string, string | null>) =>
     setParams(
       (previous) => {
@@ -316,6 +318,16 @@ export function ApiEventsPage() {
             Phạm vi: {clan.name}
           </span>
           {owner && (
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => setPlacesOpen(true)}
+            >
+              <MapPin size={18} aria-hidden="true" />
+              Địa điểm
+            </button>
+          )}
+          {owner && (
             <Link className="button button-primary" to="/events/new">
               <Plus size={19} aria-hidden="true" />
               Tạo sự kiện
@@ -323,6 +335,7 @@ export function ApiEventsPage() {
           )}
         </div>
       </header>
+      {placesOpen && owner && <PlacesSheet onClose={() => setPlacesOpen(false)} />}
       <div className="event-metrics">
         <div className="card event-metric">
           <div className="event-metric-label">

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expectNoSideScroll, go } from '../support/stitch-replay';
 
 test.skip(
   process.env.PLAYWRIGHT_BACKEND_LIVE !== 'true',
@@ -111,7 +112,7 @@ async function apiAccount(request: APIRequestContext, email: string) {
   return apiLogin(request, email);
 }
 
-async function uiLogin(page: Page, email: string, value = password) {
+async function uiLogin(page: Page, email: string, clan?: string, value = password) {
   await page.goto('/login');
   await page.getByLabel('Địa chỉ email', { exact: true }).fill(email);
   await page.getByLabel('Mật khẩu', { exact: true }).fill(value);
@@ -127,6 +128,15 @@ async function uiLogin(page: Page, email: string, value = password) {
   // Server accounts land on the Stitch dashboard; a new account first sees the clan choice.
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.locator('main h1').first()).toBeVisible();
+  if (clan) {
+    // Several readable clans open the chooser; a single one is entered directly.
+    const name = new RegExp(clan);
+    const choice = page.locator('dialog[open], .clan-scope').getByRole('button', { name }).first();
+    const chosen = page.locator('aside.desktop-sidebar').getByRole('button', { name });
+    await expect(choice.or(chosen).first()).toBeVisible({ timeout: 20_000 });
+    if (await choice.isVisible()) await choice.click();
+    await expect(chosen).toBeVisible();
+  }
   return envelope.data;
 }
 
@@ -272,11 +282,11 @@ test('live UI signup/OTP/login opens real multi-tree genealogy with historic spo
     episode: 'Hôn phối hiện tại',
     validFrom: year(1992),
   });
-  const paternalFirst = await relationship(father.id, firstChild.id, 'PARENT_CHILD', {
+  await relationship(father.id, firstChild.id, 'PARENT_CHILD', {
     parentageKind: 'BIOLOGICAL',
     parentRole: 'FATHER',
   });
-  const maternalFirst = await relationship(formerWife.id, firstChild.id, 'PARENT_CHILD', {
+  await relationship(formerWife.id, firstChild.id, 'PARENT_CHILD', {
     parentageKind: 'BIOLOGICAL',
     parentRole: 'MOTHER',
   });
@@ -284,77 +294,65 @@ test('live UI signup/OTP/login opens real multi-tree genealogy with historic spo
     parentageKind: 'BIOLOGICAL',
     parentRole: 'FATHER',
   });
-  const maternalSecond = await relationship(wife.id, secondChild.id, 'PARENT_CHILD', {
+  await relationship(wife.id, secondChild.id, 'PARENT_CHILD', {
     parentageKind: 'BIOLOGICAL',
     parentRole: 'MOTHER',
   });
 
-  const browserOwner = await uiLogin(page, email);
-  await page.locator('.bw-clan-choice').filter({ hasText: clan.name }).click();
-  await page.locator('.bw-tree-choice').filter({ hasText: tree.name }).click();
-  await expect(page.locator('.bw-graph-person')).toHaveCount(5);
-  await expect(page.locator('.bw-relationships tbody tr')).toHaveCount(6);
-  await expect(page.locator('.bw-relationships')).toContainText('Đã ly hôn');
-  await expect(page.locator('.bw-relationships')).toContainText('Đang tiếp diễn');
-  for (const [id, mother, child] of [
-    [maternalFirst.id, 'Trần Thị Ngọc kiểm thử', 'Nguyễn Minh Quân kiểm thử'],
-    [maternalSecond.id, 'Lê Thị Lan kiểm thử', 'Nguyễn Gia Bảo kiểm thử'],
+  const browserOwner = await uiLogin(page, email, clan.name);
+  await go(page, '/tree');
+  await expect(page.locator('.api-tree-person')).toHaveCount(5);
+  await expect(page.locator('.tree-marriage-line')).toHaveCount(2);
+  await expect(page.locator('.tree-marriage-line.is-ended')).toHaveCount(1);
+  // Each child shows its own mother: one father, two marriages, never flattened to one spouse.
+  const family = page.locator('.genealogy-member-panel');
+  await page.locator('.api-tree-person').filter({ hasText: 'Nguyễn Minh Quân kiểm thử' }).click();
+  await expect(
+    family.getByRole('button', { name: 'Trần Thị Ngọc kiểm thử', exact: true }),
+  ).toBeVisible();
+  await expect(
+    family.getByRole('button', { name: 'Lê Thị Lan kiểm thử', exact: true }),
+  ).toHaveCount(0);
+  await page.locator('.api-tree-person').filter({ hasText: 'Nguyễn Gia Bảo kiểm thử' }).click();
+  await expect(
+    family.getByRole('button', { name: 'Lê Thị Lan kiểm thử', exact: true }),
+  ).toBeVisible();
+  await expect(
+    family.getByRole('button', { name: 'Trần Thị Ngọc kiểm thử', exact: true }),
+  ).toHaveCount(0);
+  await expectNoSideScroll(page);
+  // A year stays a year: nothing invents a day or month.
+  await go(page, `/members/${father.id}`);
+  await expect(page.locator('main')).toContainText('Năm 1940');
+  await expect(page.locator('main')).not.toContainText('01/01/1940');
+  await go(page, `/members/${formerWife.id}`);
+  await expect(page.locator('main')).toContainText('Năm 2015');
+  await go(page, '/relationships');
+  for (const [label, name] of [
+    ['Người thứ nhất', 'Nguyễn Minh Quân kiểm thử'],
+    ['Người thứ hai', 'Nguyễn Gia Bảo kiểm thử'],
   ] as const) {
-    const row = page.locator('.bw-relationships tbody tr').filter({ hasText: `Quan hệ #${id}` });
-    await expect(row).toContainText(mother);
-    await expect(row).toContainText(child);
+    const picker = page.getByRole('combobox', { name: label, exact: true });
+    await picker.click();
+    await picker.fill(name);
+    await page.getByRole('option', { name: new RegExp(name) }).click();
   }
-  await page.locator(`[data-member-id="${father.id}"]`).click();
+  await page.getByRole('button', { name: 'Tìm quan hệ', exact: true }).click();
+  await expect(page.locator('.relationship-conclusion')).toContainText(/cùng/i);
   await expect(
-    page.getByRole('region', { name: 'Chi tiết Nguyễn Văn Khải kiểm thử' }),
-  ).toContainText('Năm 1940');
-  await expect(
-    page.getByRole('region', { name: 'Chi tiết Nguyễn Văn Khải kiểm thử' }),
-  ).not.toContainText('01/01/1940');
-  await page.locator(`[data-member-id="${formerWife.id}"]`).click();
-  await expect(page.getByRole('region', { name: 'Chi tiết Trần Thị Ngọc kiểm thử' })).toContainText(
-    'Năm 2015',
-  );
-  const geometry = await page.locator('.bw-graph-canvas').evaluate(
-    (canvas, ids) => {
-      const svg = canvas.querySelector('svg')!.getBoundingClientRect();
-      const parent = canvas
-        .querySelector(`[data-member-id="${ids.father}"]`)!
-        .getBoundingClientRect();
-      const child = canvas
-        .querySelector(`[data-member-id="${ids.child}"]`)!
-        .getBoundingClientRect();
-      const path = canvas.querySelector(`[data-edge-id="${ids.edge}"]`) as SVGPathElement;
-      const start = path.getPointAtLength(0),
-        end = path.getPointAtLength(path.getTotalLength());
-      return {
-        start:
-          Math.abs(start.x - (parent.left - svg.left + parent.width / 2)) +
-          Math.abs(start.y - (parent.bottom - svg.top)),
-        end:
-          Math.abs(end.x - (child.left - svg.left + child.width / 2)) +
-          Math.abs(end.y - (child.top - svg.top)),
-        valid: [...canvas.querySelectorAll('svg > path')].every(
-          (edge) => !/NaN|Infinity/.test(edge.getAttribute('d') ?? ''),
-        ),
-      };
-    },
-    { father: father.id, child: firstChild.id, edge: paternalFirst.id },
-  );
-  expect(geometry.start).toBeLessThan(1);
-  expect(geometry.end).toBeLessThan(1);
-  expect(geometry.valid).toBe(true);
-  await page.getByLabel('Người thứ nhất', { exact: true }).selectOption(String(firstChild.id));
-  await page.getByLabel('Người thứ hai', { exact: true }).selectOption(String(secondChild.id));
-  await page.getByRole('button', { name: 'Tra cứu quan hệ', exact: true }).click();
-  await expect(page.locator('.bw-kinship-results')).toContainText('Trạng thái máy chủ: RESOLVED');
-  await expect(page.locator('.bw-relation-result').first()).toContainText(
-    /cùng cha|HALF_SIBLINGS/i,
-  );
-  await page.locator('.bw-clan-choice').filter({ hasText: maternalClan.name }).click();
-  await page.locator('.bw-tree-choice').filter({ hasText: maternalTree.name }).click();
-  await expect(page.locator('.bw-graph-person')).toHaveCount(1);
-  await expect(page.locator('.bw-graph-person')).toContainText('Trần Văn Phúc nhánh ngoại');
+    page
+      .locator('.relationship-comparison-person')
+      .filter({ hasText: 'Nguyễn Minh Quân kiểm thử' }),
+  ).toContainText('Trần Thị Ngọc kiểm thử');
+  // The other clan shows only its own tree.
+  await page.locator('.desktop-sidebar .clan-switcher').click();
+  await page
+    .getByRole('dialog', { name: 'Chọn dòng họ', exact: true })
+    .getByRole('button', { name: new RegExp(maternalClan.name) })
+    .click();
+  await go(page, '/tree');
+  await expect(page.locator('.api-tree-person')).toHaveCount(1);
+  await expect(page.locator('.api-tree-person')).toContainText('Trần Văn Phúc nhánh ngoại');
   await expect(page.getByText('Nguyễn Văn Khải kiểm thử', { exact: true })).toHaveCount(0);
   await assertNoPersistedTokens(page, browserOwner);
 
@@ -374,12 +372,14 @@ test('live UI signup/OTP/login opens real multi-tree genealogy with historic spo
       'Real outsider cannot read private genealogy',
     ).toBe(true);
   }
-  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
+  await page.locator('aside.desktop-sidebar').getByRole('button', { name: 'Đăng xuất' }).click();
   const browserOutsider = await uiLogin(page, outsiderEmail);
-  await page.locator('.bw-clan-choice').filter({ hasText: clan.name }).click();
-  await expect(page.getByRole('alert')).toContainText('Không thể mở nội dung này');
-  await expect(page.locator('.bw-graph-person')).toHaveCount(0);
-  await expect(page.getByText('Nguyễn Văn Khải kiểm thử', { exact: true })).toHaveCount(0);
+  for (const path of ['/tree', `/members/${father.id}`, '/members']) {
+    await go(page, path);
+    await expect(page.locator('.api-tree-person')).toHaveCount(0);
+    await expect(page.getByText('Nguyễn Văn Khải kiểm thử', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Trần Thị Ngọc kiểm thử', { exact: true })).toHaveCount(0);
+  }
   await assertNoPersistedTokens(page, browserOutsider);
 });
 
@@ -415,7 +415,7 @@ test('live UI email-OTP recovery changes actual password and real refresh rotate
     [401, 403].includes(previousRefresh.status()),
     'Password recovery revokes prior refresh credentials',
   ).toBe(true);
-  const browserSession = await uiLogin(page, email, replacementPassword);
+  const browserSession = await uiLogin(page, email, undefined, replacementPassword);
   const fresh = await apiLogin(request, email, replacementPassword);
   const rotated = await call<{ accessToken: string; refreshToken: string }>(
     request,

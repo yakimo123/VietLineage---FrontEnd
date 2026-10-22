@@ -1,335 +1,492 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Route } from '@playwright/test';
+import {
+  answer,
+  envelope,
+  expectNoSideScroll,
+  expectPlainWords,
+  go,
+  paged,
+  recording,
+  serve,
+  signIn,
+  type Call,
+  type Handler,
+} from '../support/stitch-replay';
 
+/**
+ * Events on the Stitch screens (Sự kiện dòng họ, chi tiết, biểu mẫu, Thông báo). Reads of the
+ * fictional demo clan are replayed (tests/fixtures/api-stitch/owner.json); every write is
+ * answered by the test itself. Intercepted contracts only, not live backend evidence.
+ */
 test.skip(
   process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true',
   'Requires isolated API mode, intercepted contracts not live backend evidence.',
 );
-const user = {
-  id: 42,
-  email: 'events-contract@example.test',
-  fullName: 'Tài khoản kiểm thử sự kiện',
-  status: 'ACTIVE',
-  emailVerified: true,
-  phoneVerified: false,
-};
-const serverPage = (content: unknown[]) => ({
-  content,
-  pageNumber: 0,
-  pageSize: 12,
-  totalElements: content.length,
-  totalPages: content.length ? 1 : 0,
-  last: true,
+
+type ServerEvent = Record<string, unknown> & { id: number; version: number; status: string };
+type Place = { id: number; name: string; [key: string]: unknown };
+const rec = recording('owner');
+const data = <T>(key: string) => (rec.reads[key]!.body as { data: T }).data;
+const recordedEvent = data<ServerEvent>('/clans/3/events/1');
+const recordedPlaces = data<{ content: Place[] }>('/clans/3/locations?page=0&size=100').content;
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
 });
-const initial = {
-  id: 10,
-  clanId: 1,
-  organizerId: 42,
-  name: 'Họp gia đình từ BE',
-  description: 'Nội dung cuộc họp chính thức.',
-  type: 'CLAN_MEETING',
-  status: 'DRAFT',
-  startTime: '2027-01-30T10:00:00',
-  endTime: '2027-01-30T12:00:00',
-  version: 3,
-  timeZone: 'Asia/Ho_Chi_Minh',
-};
-type EventRecord = typeof initial;
-async function contracts(
-  page: Page,
-  options: { conflict?: boolean; uploadUnavailable?: boolean } = {},
-) {
-  const state = {
-    events: [structuredClone(initial)],
-    requests: [] as { path: string; method: string; body?: unknown; query: string }[],
-    location: undefined as
-      { id: number; clanId: number; name: string; [key: string]: unknown } | undefined,
-    read: false,
-    enabled: true,
-    rules: [] as unknown[],
+
+/** One event the test owns: its detail, pictures and reminders, as the server would answer. */
+function eventServer(initial: ServerEvent) {
+  const state = { event: initial };
+  const prefix = `/clans/3/events/${initial.id}`;
+  const handlers: Record<string, Handler> = {
+    [`GET ${prefix}`]: (route) => route.fulfill({ json: envelope(200, state.event) }),
+    [`GET ${prefix}/media`]: answer(200, paged([], 12)),
+    [`GET ${prefix}/notification-rules`]: answer(200, []),
   };
-  const reply = (route: Route, data: unknown, status = 200) =>
-    route.fulfill({ status, json: { status, data } });
-  await page.route('**/api/v1/**', async (route) => {
-    const request = route.request(),
-      url = new URL(request.url()),
-      path = url.pathname.replace('/api/v1', ''),
-      method = request.method();
-    const body = request.postData() ? request.postDataJSON() : undefined;
-    state.requests.push({ path, method, body, query: url.search });
-    if (path === '/auth/login')
-      return reply(route, {
-        accessToken: 'events-test-only',
-        refreshToken: 'events-refresh-test-only',
-        tokenType: 'Bearer',
-        expiresIn: 3600,
-        user,
-      });
-    expect(request.headers().authorization).toBe('Bearer events-test-only');
-    if (path === '/users/me') return reply(route, user);
-    if (path === '/clans')
-      return reply(route, serverPage([{ id: 1, name: 'Dòng họ kiểm thử', code: 'EVENT-TEST' }]));
-    if (path === '/family-trees')
-      return reply(
-        route,
-        serverPage([{ id: 11, clanId: 1, version: 8, name: 'Cây lịch giỗ thử' }]),
-      );
-    if (path === '/family-members')
-      return reply(
-        route,
-        serverPage([
-          {
-            id: 101,
-            familyTreeId: 11,
-            version: 6,
-            fullName: 'Nguyễn Văn Khải',
-            lifeStatus: 'DECEASED',
-          },
-        ]),
-      );
-    if (path === '/clans/1/events' && method === 'GET')
-      return reply(route, serverPage(state.events));
-    if (path === '/clans/1/events' && method === 'POST') {
-      const created = { ...initial, ...body, id: 20, status: 'DRAFT', version: 0 } as EventRecord;
-      state.events.push(created);
-      return reply(route, created, 201);
-    }
-    const eventMatch = /^\/clans\/1\/events\/(\d+)$/.exec(path);
-    if (eventMatch) {
-      const item = state.events.find((event) => event.id === Number(eventMatch[1]))!;
-      if (method === 'GET') return reply(route, item);
-      if (method === 'PATCH') {
-        expect(body.expectedVersion).toBe(item.version);
-        if (options.conflict)
-          return route.fulfill({
-            status: 409,
-            json: { status: 409, errorCode: 'EVENT_VERSION_CONFLICT' },
-          });
-        Object.assign(item, body, { version: item.version + 1 });
-        return reply(route, item);
-      }
-      if (method === 'DELETE') {
-        expect(url.searchParams.get('expectedVersion')).toBe(String(item.version));
-        expect(body).toBeUndefined();
-        state.events = state.events.filter((event) => event !== item);
-        return route.fulfill({ status: 204 });
-      }
-    }
-    const lifecycle = /^\/clans\/1\/events\/(\d+)\/(publish|cancel)$/.exec(path);
-    if (lifecycle) {
-      const item = state.events.find((event) => event.id === Number(lifecycle[1]))!;
-      expect(body.expectedVersion).toBe(item.version);
-      item.status = lifecycle[2] === 'publish' ? 'PUBLISHED' : 'CANCELLED';
-      item.version++;
-      return reply(route, item);
-    }
-    if (path === '/clans/1/locations' && method === 'GET')
-      return reply(route, serverPage(state.location ? [state.location] : []));
-    if (path === '/clans/1/locations' && method === 'POST') {
-      state.location = { ...body, id: 5, clanId: 1 };
-      return reply(route, state.location, 201);
-    }
-    if (path === '/clans/1/locations/5' && method === 'PATCH') {
-      Object.assign(state.location!, body);
-      return reply(route, state.location);
-    }
-    if (path === '/clans/1/locations/5' && method === 'DELETE') {
-      state.location = undefined;
-      return route.fulfill({ status: 204 });
-    }
-    if (path.endsWith('/notification-rules') && method === 'GET') return reply(route, state.rules);
-    if (path.endsWith('/notification-rules') && method === 'POST') {
-      state.rules.push({ id: 7, eventId: 10, ...body, version: 0 });
-      return reply(route, state.rules.at(-1), 201);
-    }
-    if (path.endsWith('/media') && method === 'GET') return reply(route, serverPage([]));
-    if (path.endsWith('/media/uploads'))
-      return route.fulfill({
-        status: 503,
-        json: { status: 503, errorCode: 'STORAGE_UNAVAILABLE' },
-      });
-    if (path === '/notifications')
-      return reply(
-        route,
-        serverPage([
-          {
-            id: 80,
-            eventId: 10,
-            title: 'Nhắc lịch gia đình từ BE',
-            status: state.read ? 'READ' : 'SENT',
-            createdAt: '2027-01-29T10:00:00',
-          },
-        ]),
-      );
-    if (path === '/notifications/preferences')
-      return reply(route, [{ eventType: 'MEMORIAL', channel: 'IN_APP', enabled: state.enabled }]);
-    if (path === '/notifications/80/read') {
-      expect(body).toBeUndefined();
-      state.read = true;
-      return route.fulfill({ status: 204 });
-    }
-    if (path === '/notifications/preferences/MEMORIAL') {
-      expect(body.channel).toBe('IN_APP');
-      state.enabled = body.enabled;
-      return reply(route, { eventType: 'MEMORIAL', channel: 'IN_APP', enabled: state.enabled });
-    }
-    if (path === '/clans/1/members/101/anniversaries' && method === 'GET')
-      return reply(route, {
-        memberId: 101,
-        year: Number(url.searchParams.get('year')),
-        treeVersion: 8,
-        memberVersion: 6,
-        status: 'READY',
-        reason: 'SOLAR_EXACT',
-        occurrences: [{ solarDate: '2027-05-20', leapMonth: false, dayAdjusted: false }],
-      });
-    if (path === '/clans/1/members/101/anniversaries' && method === 'POST') {
-      expect(body.expectedTreeVersion).toBe(8);
-      expect(body.expectedMemberVersion).toBe(6);
-      expect(body.time).toBe('08:00:00');
-      return reply(route, [{ ...initial, id: 30, type: 'MEMORIAL', name: body.name }]);
-    }
-    return route.fulfill({ status: 404, json: { status: 404 } });
-  });
-  return state;
-}
-async function openEvents(page: Page) {
-  await page.goto('/login');
-  await page.getByLabel('Địa chỉ email', { exact: true }).fill(user.email);
-  await page.getByLabel('Mật khẩu', { exact: true }).fill('Events2026!');
-  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
-  await expect(page).toHaveURL(/\/workspace$/);
-  await page.locator('.bw-clan-choice').first().click();
-  await page
-    .getByRole('navigation', { name: 'Chức năng không gian gia phả' })
-    .getByRole('button', { name: 'Sự kiện & ngày giỗ', exact: true })
-    .click();
-  await expect(page.getByRole('heading', { name: 'Lịch hẹn của dòng họ' })).toBeVisible();
+  return { state, handlers };
 }
 
-test('events desktop creates and publishes a native draft with exact Vietnam time and no overflow', async ({
-  page,
-}, info) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  const state = await contracts(page);
-  await openEvents(page);
-  await page.getByRole('button', { name: 'Tạo sự kiện', exact: true }).click();
-  const form = page.locator('form.bke-editor');
-  await form.getByLabel('Tên sự kiện *').fill('Ngày sum họp mới');
-  await form.getByLabel('Bắt đầu', { exact: true }).fill('2027-01-30T10:00');
-  await form.getByLabel('Kết thúc', { exact: true }).fill('2027-01-30T11:00');
-  await form.getByRole('button', { name: 'Lưu bản nháp', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Ngày sum họp mới', exact: true })).toBeVisible();
-  const write = state.requests.find(
-    (request) => request.path === '/clans/1/events' && request.method === 'POST',
-  )!.body as Record<string, unknown>;
-  expect(write.startTime).toBe('2027-01-30T10:00:00');
-  expect(write.endTime).toBe('2027-01-30T11:00:00');
-  expect(write).not.toHaveProperty('attendeeCount');
-  await page.getByRole('button', { name: 'Công bố', exact: true }).click();
-  await page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
-  await expect(page.locator('.bke-detail-title')).toContainText('Đã công bố');
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1),
-  ).toBe(false);
-  await page.screenshot({ path: info.outputPath('native-events-desktop.png'), fullPage: true });
-});
-test('event conflict keeps typed draft rather than claiming success or overwriting', async ({
+test('a new event keeps Vietnam wall-clock times and is published only after confirming', async ({
   page,
 }) => {
-  await contracts(page, { conflict: true });
-  await openEvents(page);
-  await page.locator('.bke-event-card').first().click();
-  await page.getByRole('button', { name: 'Chỉnh sửa', exact: true }).click();
-  await page.getByLabel('Tên sự kiện *').fill('Nội dung cần đối chiếu');
-  await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Dữ liệu hoặc trạng thái đã thay đổi');
-  await expect(page.getByLabel('Tên sự kiện *')).toHaveValue('Nội dung cần đối chiếu');
-  await expect(page.getByText('Đã cập nhật sự kiện trên máy chủ.')).toHaveCount(0);
-});
-test('locations use real create/PATCH/DELETE fields and no fake version contract', async ({
-  page,
-}) => {
-  const state = await contracts(page);
-  await openEvents(page);
-  await page.getByRole('button', { name: 'Địa điểm', exact: true }).click();
-  await page.getByRole('button', { name: 'Thêm địa điểm', exact: true }).click();
-  await page.getByLabel('Tên địa điểm *').fill('Nhà thờ họ mới');
-  await page.getByLabel('Địa chỉ', { exact: true }).fill('Địa chỉ kiểm thử');
-  await page.getByRole('button', { name: 'Lưu địa điểm', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Nhà thờ họ mới' })).toBeVisible();
-  await page.getByRole('button', { name: 'Chỉnh sửa địa điểm', exact: true }).click();
-  await page.getByLabel('Tên địa điểm *').fill('Nhà thờ họ đã sửa');
-  await page.getByRole('button', { name: 'Lưu địa điểm', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Nhà thờ họ đã sửa' })).toBeVisible();
-  await page.getByRole('button', { name: 'Xóa địa điểm', exact: true }).click();
-  await page.getByRole('button', { name: 'Xác nhận xóa địa điểm', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Nhà thờ họ đã sửa' })).toHaveCount(0);
-  expect(
-    state.requests.find(
-      (request) => request.method === 'PATCH' && request.path === '/clans/1/locations/5',
-    )!.body,
-  ).not.toHaveProperty('expectedVersion');
-});
-test('notifications remain global, save real IN_APP preference and mark only one item read', async ({
-  page,
-}) => {
-  const state = await contracts(page);
-  await openEvents(page);
-  await page
-    .getByRole('navigation', { name: 'Chức năng không gian gia phả' })
-    .getByRole('button', { name: 'Thông báo', exact: true })
-    .click();
-  await expect(page.getByText('Nhắc lịch gia đình từ BE', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Đánh dấu đã đọc', exact: true }).click();
-  await expect(page.getByLabel('Đã đọc', { exact: true })).toBeVisible();
-  await page
-    .locator('.bke-preference')
-    .filter({ hasText: 'Ngày giỗ / tưởng niệm' })
-    .getByRole('button', { name: 'Tắt', exact: true })
-    .click();
-  await expect.poll(() => state.enabled).toBe(false);
-  const inbox = state.requests.filter((request) => request.path === '/notifications');
-  expect(inbox.every((request) => !request.query.includes('clanId'))).toBe(true);
-  expect(state.requests.filter((request) => request.path.includes('/read'))).toHaveLength(1);
-});
-test('media provider unavailable stays honest with no external upload or finalize', async ({
-  page,
-}) => {
-  const state = await contracts(page, { uploadUnavailable: true });
-  await openEvents(page);
-  await page.locator('.bke-event-card').first().click();
-  await page.getByText('Tư liệu riêng tư của sự kiện', { exact: true }).click();
-  await page.getByLabel('Chọn ảnh JPEG / PNG / WebP / GIF, tối đa 20 MB').setInputFiles({
-    name: 'sample.png',
-    mimeType: 'image/png',
-    buffer: Buffer.from('fixture-image'),
+  const created: ServerEvent = {
+    id: 20,
+    clanId: 3,
+    organizerId: rec.meta.user.id,
+    status: 'DRAFT',
+    version: 0,
+    timeZone: 'Asia/Ho_Chi_Minh',
+  };
+  const server = eventServer(created);
+  const bodies: Record<string, unknown>[] = [];
+  const traffic = await serve(page, rec, {
+    ...server.handlers,
+    'POST /clans/3/events': async (route, call) => {
+      bodies.push(call.body as Record<string, unknown>);
+      server.state.event = { ...created, ...(call.body as object) };
+      await route.fulfill({ status: 201, json: envelope(201, server.state.event) });
+    },
+    'POST /clans/3/events/20/publish': async (route, call) => {
+      bodies.push(call.body as Record<string, unknown>);
+      server.state.event = { ...server.state.event, status: 'PUBLISHED', version: 1 };
+      await route.fulfill({ json: envelope(200, server.state.event) });
+    },
   });
-  await page.getByRole('button', { name: 'Tải lên và gắn tư liệu', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Dịch vụ chưa sẵn sàng');
-  expect(state.requests.filter((request) => request.path.includes('/finalize'))).toHaveLength(0);
-  await expect(
-    page.getByText('BE đã niêm phong và gắn tư liệu riêng tư vào sự kiện.', { exact: true }),
-  ).toHaveCount(0);
+  await signIn(page, rec);
+  await go(page, '/events/new');
+  await page.getByLabel('Tên sự kiện *', { exact: true }).fill('Ngày sum họp mới');
+  // The label also reads out the chosen type, so match its start.
+  await page.getByLabel(/^Loại sự kiện \*/).selectOption('CLAN_MEETING');
+  await page.getByLabel('Ngày bắt đầu', { exact: true }).fill('2027-01-30');
+  await page.getByLabel('Giờ bắt đầu', { exact: true }).fill('10:00');
+  await page.getByLabel('Giờ kết thúc', { exact: true }).fill('11:00');
+  await page.getByRole('button', { name: 'Lưu nháp', exact: true }).click();
+  await expect(page).toHaveURL(/\/events\/20\?saved=1$/);
+  await expect(page.getByRole('heading', { name: 'Ngày sum họp mới', level: 1 })).toBeVisible();
+  await expect(page.getByText('Đã lưu sự kiện.')).toBeVisible();
+  expect(bodies[0]).toMatchObject({
+    name: 'Ngày sum họp mới',
+    type: 'CLAN_MEETING',
+    startTime: '2027-01-30T10:00:00',
+    endTime: '2027-01-30T11:00:00',
+  });
+  expect(bodies[0]).not.toHaveProperty('attendeeCount');
+  await expect(page.getByText(/Bản nháp chưa công bố/)).toBeVisible();
+  // Publishing asks first; leaving the question sends nothing.
+  await page.getByRole('button', { name: 'Công bố sự kiện' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Công bố sự kiện?' });
+  await confirm.getByRole('button', { name: 'Để sau' }).click();
+  expect(bodies).toHaveLength(1);
+  await page.getByRole('button', { name: 'Công bố sự kiện' }).click();
+  await confirm.getByRole('button', { name: 'Công bố', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Hủy sự kiện' })).toBeVisible();
+  await expect(page.getByText(/Bản nháp chưa công bố/)).toHaveCount(0);
+  await expect(page.locator('.event-information-status')).toHaveText('Sắp diễn ra');
+  expect(bodies[1]).toEqual({ expectedVersion: 0 });
+  await expectPlainWords(page, 'published event');
+  await expectNoSideScroll(page);
+  expect(traffic.writes.map((call) => `${call.method} ${call.path}`)).toEqual([
+    'POST /clans/3/events',
+    'POST /clans/3/events/20/publish',
+  ]);
+  expect(traffic.misses).toEqual([]);
 });
-test('anniversary selects an authorized reference tree and uses server preview versions', async ({
+
+test('create and publish keeps the saved draft when only publishing is refused, so a retry adds no second event', async ({
   page,
 }) => {
-  const state = await contracts(page);
-  await openEvents(page);
-  await page.getByLabel('Cây gia phả tham chiếu').selectOption('11');
-  await page.getByRole('button', { name: 'Lịch giỗ', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Hồ sơ', exact: true }).selectOption('101');
-  await page.getByLabel('Năm cần lập lịch').fill('2027');
-  await page.getByRole('button', { name: 'Xem trước lịch giỗ', exact: true }).click();
-  await expect(page.getByText('20/05/2027 (dương lịch)', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Tạo bản nháp lịch giỗ', exact: true }).click();
-  await expect
-    .poll(() =>
-      state.requests.some(
-        (request) =>
-          request.path === '/clans/1/members/101/anniversaries' && request.method === 'POST',
-      ),
-    )
-    .toBe(true);
-  await expect(page.getByRole('heading', { name: 'Lịch hẹn của dòng họ' })).toBeVisible();
+  const created: ServerEvent = {
+    id: 21,
+    clanId: 3,
+    organizerId: rec.meta.user.id,
+    status: 'DRAFT',
+    version: 0,
+    timeZone: 'Asia/Ho_Chi_Minh',
+  };
+  const server = eventServer(created);
+  const bodies: Record<string, unknown>[] = [];
+  let publishes = 0;
+  const traffic = await serve(page, rec, {
+    ...server.handlers,
+    'POST /clans/3/events': async (route, call) => {
+      server.state.event = { ...created, ...(call.body as object) };
+      await route.fulfill({ status: 201, json: envelope(201, server.state.event) });
+    },
+    'PATCH /clans/3/events/21': async (route, call) => {
+      bodies.push(call.body as Record<string, unknown>);
+      const changes = { ...(call.body as Record<string, unknown>) };
+      delete changes.expectedVersion;
+      server.state.event = { ...server.state.event, ...changes, version: 1 };
+      await route.fulfill({ json: envelope(200, server.state.event) });
+    },
+    'POST /clans/3/events/21/publish': async (route, call) => {
+      bodies.push(call.body as Record<string, unknown>);
+      publishes += 1;
+      // The first time, the chosen place is kept private, so the draft cannot be published.
+      if (publishes === 1)
+        return route.fulfill({
+          status: 409,
+          json: envelope(409, null, 'EVENT_REFERENCE_NOT_SHAREABLE'),
+        });
+      server.state.event = { ...server.state.event, status: 'PUBLISHED', version: 2 };
+      await route.fulfill({ json: envelope(200, server.state.event) });
+    },
+  });
+  await signIn(page, rec);
+  await go(page, '/events/new');
+  await page.getByLabel('Tên sự kiện *', { exact: true }).fill('Họp mặt cuối năm');
+  await page.getByLabel(/^Loại sự kiện \*/).selectOption('CLAN_MEETING');
+  await page.getByLabel('Ngày bắt đầu', { exact: true }).fill('2027-01-30');
+  await page.getByLabel('Giờ bắt đầu', { exact: true }).fill('09:00');
+  await page.getByRole('combobox', { name: 'Địa điểm', exact: true }).selectOption({ index: 1 });
+  await page.getByRole('button', { name: 'Tạo và công bố', exact: true }).click();
+  await expect(page.locator('.event-form-page [role="alert"]')).toHaveText(
+    'Đã lưu bản nháp nhưng chưa công bố được. Hồ sơ hoặc địa điểm đã chọn đang ở chế độ riêng tư nên không thể gắn vào sự kiện đã công bố.',
+  );
+  await expect(page).toHaveURL(/\/events\/new$/);
+  await expect(page.getByText('Đây là bản nháp — thành viên chưa thấy sự kiện')).toBeVisible();
+  await expect(page.getByLabel('Tên sự kiện *', { exact: true })).toHaveValue('Họp mặt cuối năm');
+  // Choose another place and try again: the saved draft is updated and published.
+  await page.getByRole('combobox', { name: 'Địa điểm', exact: true }).selectOption({ index: 2 });
+  await page.getByRole('button', { name: 'Lưu và công bố', exact: true }).click();
+  await expect(page).toHaveURL(/\/events\/21\?saved=1$/);
+  await expect(page.getByRole('button', { name: 'Hủy sự kiện' })).toBeVisible();
+  expect(bodies[0]).toEqual({ expectedVersion: 0 });
+  expect(bodies[1]).toMatchObject({ expectedVersion: 0, name: 'Họp mặt cuối năm' });
+  expect(bodies[2]).toEqual({ expectedVersion: 1 });
+  expect(traffic.writes.map((call) => `${call.method} ${call.path}`)).toEqual([
+    'POST /clans/3/events',
+    'POST /clans/3/events/21/publish',
+    'PATCH /clans/3/events/21',
+    'POST /clans/3/events/21/publish',
+  ]);
+  expect(traffic.misses).toEqual([]);
+});
+
+test('an edit refused as stale keeps the typed text, shows what changed and saves only after a choice', async ({
+  page,
+}) => {
+  const server = eventServer(recordedEvent);
+  const patches: Record<string, unknown>[] = [];
+  const traffic = await serve(page, rec, {
+    ...server.handlers,
+    'PATCH /clans/3/events/1': async (route, call) => {
+      const body = call.body as Record<string, unknown>;
+      patches.push(body);
+      if (patches.length === 1)
+        // Another administrator rewrote the programme a moment before this save.
+        server.state.event = {
+          ...recordedEvent,
+          description: 'Lễ dâng hương lúc 8 giờ, họp họ sau lễ.',
+          version: recordedEvent.version + 1,
+        };
+      if (body.expectedVersion !== server.state.event.version)
+        return route.fulfill({ status: 409, json: envelope(409, null, 'EVENT_VERSION_CONFLICT') });
+      const input = { ...body };
+      delete input.expectedVersion;
+      server.state.event = {
+        ...server.state.event,
+        ...input,
+        version: server.state.event.version + 1,
+      };
+      return route.fulfill({ json: envelope(200, server.state.event) });
+    },
+  });
+  await signIn(page, rec);
+  await go(page, '/events/1/edit');
+  const name = page.getByLabel('Tên sự kiện *', { exact: true });
+  await name.fill('Nội dung cần đối chiếu');
+  await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
+  await expect(page.locator('.event-form-page [role="alert"]')).toContainText(
+    'vừa được cập nhật ở nơi khác',
+  );
+  await expect(name).toHaveValue('Nội dung cần đối chiếu');
+  await expect(page.getByText('Đã lưu sự kiện.')).toHaveCount(0);
+  const panel = page.locator('.api-changed-elsewhere');
+  await expect(panel).toContainText('Người khác vừa đổi nội dung');
+  // Nothing is resent with the newer number until the owner decides.
+  await expect(page.getByRole('button', { name: 'Lưu thay đổi', exact: true })).toBeDisabled();
+  expect(patches).toHaveLength(1);
+  expect(patches[0]).toMatchObject({
+    expectedVersion: recordedEvent.version,
+    name: 'Nội dung cần đối chiếu',
+  });
+  await expectPlainWords(page, 'stale event edit');
+  await panel.getByRole('button', { name: 'Gộp vào bản mới nhất' }).click();
+  await expect(name).toHaveValue('Nội dung cần đối chiếu');
+  await expect(page.getByRole('textbox', { name: 'Nội dung', exact: true })).toHaveValue(
+    'Lễ dâng hương lúc 8 giờ, họp họ sau lễ.',
+  );
+  await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
+  await expect(page).toHaveURL(/\/events\/1\?saved=1$/);
+  expect(patches).toHaveLength(2);
+  expect(patches[1]).toMatchObject({
+    expectedVersion: recordedEvent.version + 1,
+    name: 'Nội dung cần đối chiếu',
+    description: 'Lễ dâng hương lúc 8 giờ, họp họ sau lễ.',
+    startTime: recordedEvent.startTime,
+    locationId: recordedEvent.locationId,
+  });
+  expect(traffic.misses).toEqual([]);
+});
+
+test('the owner adds, renames and removes a clan place; a place in use is kept', async ({
+  page,
+}) => {
+  let places = [...recordedPlaces];
+  const writes: Call[] = [];
+  const list: Handler = (route) => route.fulfill({ json: envelope(200, paged(places, 100)) });
+  const traffic = await serve(page, rec, {
+    'GET /clans/3/locations': list,
+    'POST /clans/3/locations': async (route, call) => {
+      writes.push(call);
+      const place: Place = { ...(call.body as Place), id: 5, clanId: 3 };
+      places = [place, ...places];
+      await route.fulfill({ status: 201, json: envelope(201, place) });
+    },
+    'PATCH /clans/3/locations/5': async (route, call) => {
+      writes.push(call);
+      places = places.map((item) => (item.id === 5 ? { ...item, ...(call.body as object) } : item));
+      await route.fulfill({
+        json: envelope(
+          200,
+          places.find((item) => item.id === 5),
+        ),
+      });
+    },
+    'DELETE /clans/3/locations/5': async (route, call) => {
+      writes.push(call);
+      places = places.filter((item) => item.id !== 5);
+      await route.fulfill({ status: 204 });
+    },
+    'DELETE /clans/3/locations/1': async (route, call) => {
+      writes.push(call);
+      await route.fulfill({ status: 409, json: envelope(409, null, 'LOCATION_IN_USE') });
+    },
+  });
+  await signIn(page, rec);
+  await go(page, '/events');
+  await page.getByRole('button', { name: 'Địa điểm', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Địa điểm của dòng họ' });
+  await expect(sheet.getByRole('heading', { name: 'Nhà thờ họ Lê Đình' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Thêm địa điểm' }).click();
+  const form = page.getByRole('dialog', { name: 'Thêm địa điểm' });
+  await form.getByLabel('Tên địa điểm *').fill('Nhà thờ họ mới');
+  await form.getByLabel('Địa chỉ', { exact: true }).fill('Địa chỉ kiểm thử');
+  await form.getByLabel('Tỉnh/thành').fill('Hà Tĩnh');
+  await form.getByRole('button', { name: 'Thêm địa điểm', exact: true }).click();
+  await expect(sheet.getByRole('status')).toContainText('Đã thêm “Nhà thờ họ mới”');
+  await expect(sheet.getByRole('heading', { name: 'Nhà thờ họ mới' })).toBeVisible();
+  expect(writes[0]!.body).toEqual({
+    name: 'Nhà thờ họ mới',
+    locationType: 'CLAN_TEMPLE',
+    visibility: 'MEMBERS_ONLY',
+    address: 'Địa chỉ kiểm thử',
+    commune: null,
+    district: null,
+    province: 'Hà Tĩnh',
+    description: null,
+    latitude: null,
+    longitude: null,
+  });
+  await sheet.getByRole('button', { name: 'Sửa Nhà thờ họ mới' }).click();
+  const edit = page.getByRole('dialog', { name: 'Sửa địa điểm' });
+  await expect(edit.getByLabel('Địa chỉ', { exact: true })).toHaveValue('Địa chỉ kiểm thử');
+  await edit.getByLabel('Tên địa điểm *').fill('Nhà thờ họ đã sửa');
+  await edit.getByRole('button', { name: 'Lưu địa điểm' }).click();
+  await expect(sheet.getByRole('heading', { name: 'Nhà thờ họ đã sửa' })).toBeVisible();
+  // Places carry no version: the rename is a plain partial update.
+  expect(writes[1]!.method).toBe('PATCH');
+  expect(writes[1]!.body).not.toHaveProperty('expectedVersion');
+  expect(writes[1]!.body).toMatchObject({ name: 'Nhà thờ họ đã sửa', address: 'Địa chỉ kiểm thử' });
+  await sheet.getByRole('button', { name: 'Xóa Nhà thờ họ đã sửa' }).click();
+  await sheet.getByRole('button', { name: 'Xóa địa điểm' }).click();
+  await expect(sheet.getByRole('heading', { name: 'Nhà thờ họ đã sửa' })).toHaveCount(0);
+  await expect(sheet.getByRole('status')).toContainText('Đã xóa “Nhà thờ họ đã sửa”');
+  // The temple hosts the anniversary: the server refuses and the place stays.
+  await sheet.getByRole('button', { name: 'Xóa Nhà thờ họ Lê Đình' }).click();
+  await sheet.getByRole('button', { name: 'Xóa địa điểm' }).click();
+  await expect(sheet.getByRole('alert')).toContainText('đang được dùng cho sự kiện');
+  await expect(sheet.getByRole('heading', { name: 'Nhà thờ họ Lê Đình' })).toBeVisible();
+  await expectPlainWords(page, 'places sheet');
+  await sheet.getByRole('button', { name: 'Đã hiểu' }).click();
+  await sheet.getByRole('button', { name: 'Đóng' }).click();
+  await expect(sheet).toHaveCount(0);
+  expect(writes.map((call) => `${call.method} ${call.path}`)).toEqual([
+    'POST /clans/3/locations',
+    'PATCH /clans/3/locations/5',
+    'DELETE /clans/3/locations/5',
+    'DELETE /clans/3/locations/1',
+  ]);
+  expect(traffic.misses).toEqual([]);
+});
+
+test('reminders stay one inbox for every clan; one is marked read and the in-app choice is saved', async ({
+  page,
+}) => {
+  let read = false;
+  const reads: Call[] = [];
+  const traffic = await serve(page, rec, {
+    'GET /notifications': (route, call) => {
+      reads.push(call);
+      return route.fulfill({
+        json: envelope(
+          200,
+          paged(
+            [
+              {
+                id: 80,
+                eventId: 1,
+                title: 'Event reminder',
+                status: read ? 'READ' : 'SENT',
+                createdAt: '2026-10-21T19:00:00',
+              },
+            ],
+            12,
+          ),
+        ),
+      });
+    },
+    'POST /notifications/80/read': async (route, call) => {
+      expect(call.body).toBeNull();
+      read = true;
+      await route.fulfill({ status: 204 });
+    },
+    'PUT /notifications/preferences/MEMORIAL': async (route, call) => {
+      await route.fulfill({
+        json: envelope(200, { eventType: 'MEMORIAL', ...(call.body as object) }),
+      });
+    },
+  });
+  await signIn(page, rec);
+  await go(page, '/notifications');
+  const item = page.locator('.notification-item').filter({ hasText: 'Giỗ cụ Lê Đình Thuận' });
+  await expect(item.getByText('Chưa đọc')).toBeVisible();
+  await item.getByRole('button', { name: 'Đánh dấu đã đọc' }).click();
+  await expect(page.getByText('Đã đánh dấu đã đọc.')).toBeVisible();
+  await expect(item.getByText('Chưa đọc')).toHaveCount(0);
+  await page.getByRole('switch', { name: /Ngày giỗ/ }).uncheck();
+  await page.getByRole('button', { name: 'Lưu cài đặt' }).click();
+  await expect(page.getByText('Đã lưu cài đặt thông báo.')).toBeVisible();
+  const writes = traffic.writes.map((call) => ({ path: call.path, body: call.body }));
+  expect(writes).toEqual([
+    { path: '/notifications/80/read', body: null },
+    { path: '/notifications/preferences/MEMORIAL', body: { channel: 'IN_APP', enabled: false } },
+  ]);
+  // The inbox is the account's, never narrowed to the clan on screen.
+  expect(reads.length).toBeGreaterThan(1);
+  expect(reads.every((call) => !call.query.has('clanId'))).toBe(true);
+  await expectPlainWords(page, 'notifications');
+  expect(traffic.misses).toEqual([]);
+});
+
+test('a picture cannot be added while private storage is not set up, and nothing pretends it was', async ({
+  page,
+}) => {
+  const storage: string[] = [];
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, async (route: Route) => {
+    storage.push(route.request().url());
+    await route.abort();
+  });
+  const traffic = await serve(page, rec, {
+    // The real answer while the private picture store is not configured.
+    'POST /clans/3/events/1/media/uploads': answer(503, null, 'SERVICE_UNAVAILABLE'),
+  });
+  await signIn(page, rec);
+  await go(page, '/events/1');
+  await page.locator('.event-materials-section input[type="file"]').setInputFiles({
+    name: 'le-gio.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('fictional-image'),
+  });
+  await expect(page.getByText('Kho ảnh riêng của dòng họ đang được hoàn thiện')).toBeVisible();
+  expect(traffic.writes.map((call) => call.path)).toEqual(['/clans/3/events/1/media/uploads']);
+  expect(traffic.writes[0]!.body).toMatchObject({
+    contentType: 'image/png',
+    expectedVersion: recordedEvent.version,
+  });
+  expect(traffic.calls.some((call) => call.path.endsWith('/finalize'))).toBe(false);
+  expect(storage).toEqual([]);
+  await expect(page.locator('.api-media-grid figure')).toHaveCount(0);
+  await expectPlainWords(page, 'storage closed');
+  expect(traffic.misses).toEqual([]);
+});
+
+test('an anniversary draft uses the server preview and its tree and profile numbers', async ({
+  page,
+}) => {
+  const created: ServerEvent = {
+    id: 21,
+    clanId: 3,
+    organizerId: rec.meta.user.id,
+    name: 'Giỗ Lê Đình Thuận',
+    type: 'MEMORIAL',
+    status: 'DRAFT',
+    startTime: '2027-03-22T08:00:00',
+    endTime: null,
+    relatedMemberId: 7,
+    version: 0,
+    timeZone: 'Asia/Ho_Chi_Minh',
+  };
+  const server = eventServer(created);
+  const generated: Record<string, unknown>[] = [];
+  const traffic = await serve(page, rec, {
+    ...server.handlers,
+    'GET /clans/3/members/7/anniversaries?year=2027': answer(200, {
+      memberId: 7,
+      year: 2027,
+      treeVersion: 40,
+      memberVersion: 0,
+      status: 'READY',
+      reason: 'READY',
+      occurrences: [{ solarDate: '2027-03-22', leapMonth: false, dayAdjusted: false }],
+    }),
+    'POST /clans/3/members/7/anniversaries': async (route, call) => {
+      generated.push(call.body as Record<string, unknown>);
+      await route.fulfill({ status: 201, json: envelope(201, [created]) });
+    },
+  });
+  await signIn(page, rec);
+  await go(page, '/events/new');
+  const person = page.getByRole('combobox', { name: 'Người được tưởng nhớ' });
+  await person.click();
+  await person.fill('Lê Đình Thuận');
+  await page.getByRole('option', { name: /Lê Đình Thuận/ }).click();
+  await expect(page.getByText('Ngày giỗ của Lê Đình Thuận')).toBeVisible();
+  await page.getByRole('radio', { name: 'Năm 2027' }).click();
+  await expect(page.locator('.api-anniversary-dates')).toContainText('22/03/2027');
+  await page.getByLabel('Giờ bắt đầu', { exact: true }).fill('08:00');
+  await page.getByRole('button', { name: 'Tạo nhanh bản nháp giỗ năm 2027 lúc 08:00' }).click();
+  await expect(page).toHaveURL(/\/events\/21\?saved=1$/);
+  expect(generated).toEqual([
+    {
+      year: 2027,
+      name: 'Giỗ Lê Đình Thuận',
+      time: '08:00:00',
+      expectedTreeVersion: 40,
+      expectedMemberVersion: 0,
+    },
+  ]);
+  await expect(page.getByRole('heading', { name: 'Giỗ Lê Đình Thuận', level: 1 })).toBeVisible();
+  expect(traffic.misses).toEqual([]);
 });

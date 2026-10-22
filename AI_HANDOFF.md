@@ -1,6 +1,6 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
-Cập nhật: **21/10/2026 tối — Claude, chặng 5: đã gộp phần Codex làm chiều 21/10 rồi làm tiếp** (xem mục cuối). Đọc cùng `AGENTS.md` trước khi tiếp tục; không dựa vào trí nhớ chat để đoán trạng thái code.
+Cập nhật: **21/10/2026 khuya — Claude, chặng 6: chuyển các bộ kiểm thử cũ sang màn Stitch, thêm quản lý địa điểm, sửa lỗi tìm ra khi chuyển** (xem mục cuối). Đọc cùng `AGENTS.md` trước khi tiếp tục; không dựa vào trí nhớ chat để đoán trạng thái code.
 
 ## Yêu cầu mới nhất của Duy
 
@@ -8,10 +8,12 @@ Cập nhật: **21/10/2026 tối — Claude, chặng 5: đã gộp phần Codex 
 - Giữ kem / xanh rừng / vàng, logo gốc, Be Vietnam Pro, ảnh gia đình; desktop trước.
 - Giữ nhiều hôn phối, đúng cha/mẹ, ngày chưa rõ và đề xuất → duyệt → lịch sử. Không ép dữ liệu BE về một `spouseId` cũ.
 - Có bàn giao để đổi AI khi hết token. Không tự commit/push/publish.
+- **Giữ phiên khi F5 (Duy chốt 21/10):** chờ nhóm BE làm cookie httpOnly an toàn. Đến lúc đó FE giữ token trong RAM như hiện tại (tải lại trang phải đăng nhập lại); không lưu refresh token vào sessionStorage/localStorage.
+- Commit trên repo FE dùng tên/email của Duy, **không thêm dòng `Co-Authored-By`/`Claude-Session` của AI** (Duy yêu cầu 21/10).
 
 ## Source trên máy Duy
 
-- FE: `C:\Users\USER\Documents\CAP\VietLineage---FrontEnd`; Git HEAD `c6c1cc8`, nhánh `dbao3175/feat/frontend-team-review`. **Nhiều thay đổi chưa commit**, không reset/checkout đè.
+- FE: `C:\Users\USER\Documents\CAP\VietLineage---FrontEnd`; remote `https://github.com/dbao3175/VietLineage---FrontEnd.git` (Hiếu đã chuyển quyền sở hữu repo sang Duy ngày 21/10; link cũ tự chuyển hướng). Tối 21/10 Duy đã push `2ce7299` lên `main` và `dbao3175/feat/frontend-team-review`. Kiểm `git status` trước khi sửa; không reset/checkout đè thay đổi chưa commit.
 - BE tham chiếu: `C:\Users\USER\Documents\CAP\VietLineage-Backend`. Ngày 20/10 đã fetch + fast-forward sạch từ `9548d34` lên **`d5f118c9de4a200c1fd99013c3e791aa03537f2d`**. Không sửa source/policy BE.
 - BE có `docs/frontend/` (190 endpoint). Source là chuẩn khi docs lệch: ví dụ docs clan còn role cũ trong khi enum đã đổi.
 - `CAP/_claude_sync/fe.tar.gz`, `be.tar.gz`, `m2.tar.gz` là bản chuyển lúc 15:41–15:56 ngày 20/10, **không tự coi là kết quả Claude mới nhất**. Chưa nhập patch/source kết quả Claude vào checkout này.
@@ -55,6 +57,17 @@ npm.cmd run build:api
 ```
 
 `dev` là mock; `dev:api` là API, `dist/` / `dist-api/` tách riêng. Không coi fixture là dữ liệu BE.
+
+Kiểm thử màn Stitch ở chế độ API (chạy `dev:api` cổng 5210 trước; desktop nên thêm `--project chromium`):
+
+```powershell
+# Hợp đồng chặn mạng, phát lại bản ghi H2 — không cần BE, không cần tài khoản
+$env:PLAYWRIGHT_AUTH_API_AUDIT='true'; $env:PLAYWRIGHT_BASE_URL='http://127.0.0.1:5210'
+npx playwright test --project chromium tests/e2e/api-stitch-screens.spec.ts tests/e2e/reports-contract.spec.ts tests/e2e/backend-clan-website.spec.ts tests/e2e/backend-events.spec.ts
+# Live: chỉ với BE H2 riêng 127.0.0.1:18081 + mailbox thử 18082 (tự tạo tài khoản/dòng họ giả)
+Remove-Item Env:PLAYWRIGHT_AUTH_API_AUDIT; $env:PLAYWRIGHT_BACKEND_LIVE='true'
+npx playwright test --project chromium tests/e2e/backend-events-live.spec.ts tests/e2e/backend-clan-website-live.spec.ts tests/e2e/backend-genealogy-live.spec.ts tests/e2e/backend-live.spec.ts
+```
 
 Runtime 20/10: FE `127.0.0.1:5210`, BE `127.0.0.1:18081` với H2 in-memory **riêng** `vl_fe_integration_20261020`, Flyway off/H2 console off. SMTP sink `1026` và reader `18082` chỉ nhận `fe-*@example.test`, không mail thật. Tắt BE mất dữ liệu thử; không áp dụng cấu hình này vào DB chung/production. Tham số đầy đủ: `docs/backend-integration-2026-10-19.md` (đổi tên H2 cho phiên mới).
 
@@ -152,3 +165,45 @@ Kiểm tra chặng 5 (bản đã gộp Codex): typecheck pass; `eslint .` pass; 
 Ghi chú cho nhóm (không phải code): biểu đồ **Contributors** của repo FE bị khóa vì repo Private thuộc tài khoản Free của Hiếu (GitHub chỉ mở cho repo Private khi chủ repo có GitHub Pro, hoặc khi repo Public). Repo BE của Phong hiện được nên tài khoản đó có Pro. Cách sửa: Hiếu nhận GitHub Pro qua GitHub Education, hoặc chuyển quyền sở hữu repo sang tài khoản có Pro (giữ commit/PR/issue, link cũ tự chuyển hướng), hoặc để Public. Biểu đồ chỉ đếm commit trên `main` có email gắn tài khoản; phần đang sửa chưa commit chưa được tính.
 
 Còn lại: port các bộ browser cũ events/website/reports/live sang màn Stitch; nghiệm thu ghi/duyệt nhiều tài khoản trên BE test; F5 vẫn phải đăng nhập lại (chờ chốt cookie/BFF); xóa panel cũ khi Duy đồng ý; mobile sau desktop; Goong/SMS/storage/OAuth/ngân hàng chờ nhóm BE cấu hình.
+
+## Claude — chặng 6 (21/10/2026 khuya, gói `claude-sync-c7`)
+
+Duy chốt giữ phiên khi F5: **chờ nhóm BE làm cookie httpOnly**; FE giữ token trong RAM (đã ghi ở mục “Yêu cầu mới nhất”). Commit không thêm dòng đồng tác giả AI.
+
+**Chuyển các bộ kiểm thử còn chạy trên `/workspace`** (route này nay chuyển hướng về `/dashboard` nên các bộ cũ không chạy được nữa) sang màn Stitch, giữ ý của từng assertion; tên tệp giữ nguyên:
+
+- `reports-contract.spec.ts` (3, hợp đồng chặn mạng): lỗi chưa rõ kết quả (500) giữ nội dung và gửi lại **đúng request cũ** (cùng `requestId`, BE nhận ra lần gửi lặp) → 503 `REPORT_POLICY_UNAVAILABLE` hiện “đang hoàn thiện”, mở lại không gửi nữa; phản ánh cần kiểm duyệt độc lập không đọc chi tiết/lịch sử, không có nút; kết luận 409 `REPORT_TARGET_CHANGED` giữ ghi chú, đọc lại phản ánh, giải thích vì sao không thể kết luận “không điều chỉnh”, đóng hộp thoại khi có ghi chú thì hỏi trước.
+- `backend-clan-website.spec.ts` (4): lưu trang dòng họ bị từ chối vì bản cũ → hiện lý do, giữ nội dung, không xuất bản, chặn rời trang, lần lưu sau dùng phiên bản mới; xuất bản cần tick xác nhận, giữ “Nội bộ dòng họ”; tài khoản chỉ PATCH `{fullName, avatarUrl}`, SMS 503 `SERVICE_UNAVAILABLE` (mã thật của BE) → “Xác minh qua tin nhắn đang hoàn thiện”, không báo đã gửi; trang khách chưa chia sẻ không lộ nội dung.
+- `backend-events.spec.ts` (7): tạo nháp giữ giờ Việt Nam, công bố sau xác nhận; “Tạo và công bố” mà công bố bị từ chối (409 `EVENT_REFERENCE_NOT_SHAREABLE`) → giữ bản nháp đã lưu, lần sau PATCH + công bố đúng bản đó, chỉ một POST tạo; sửa bị từ chối vì bản cũ → giữ nội dung, liệt kê mục người khác đổi, chỉ lưu sau khi chọn “Gộp”; địa điểm thêm/sửa/xóa (PATCH không có version) và địa điểm đang dùng không xóa được; hộp thông báo chung mọi dòng họ, đánh dấu một cái đã đọc, lưu kênh IN_APP; ảnh khi kho riêng chưa cấu hình (503 `SERVICE_UNAVAILABLE`) không finalize/không gọi kho; lịch giỗ dùng số phiên bản cây/hồ sơ từ bản xem trước.
+- Live trên H2 riêng (`PLAYWRIGHT_BACKEND_LIVE=true`, tự tạo tài khoản/dòng họ giả qua mailbox thử): `backend-events-live` (2: tạo → công bố → sửa bị từ chối → gộp → lưu, version 3; địa điểm thêm/sửa, đang dùng thì BE từ chối xóa), `backend-clan-website-live` (1: mời bằng mã → tạo/xuất bản trang → bài viết nháp/đăng/sửa/ẩn/đăng lại → người được mời tham gia và đọc trang/bài → chủ gán “Quản lý dòng họ”), `backend-genealogy-live` (3: hồ sơ chỉ năm sinh + tên khác + mẹ; thành viên đề xuất → chủ duyệt; xung đột hồ sơ giữ nội dung + chặn rời + gộp; nguồn tư liệu, liên kết tài khoản tự xác nhận, thứ bậc anh em, quy ước cây, yêu cầu xóa định danh đến COMPLETED), `backend-live` (bài 1 chuyển sang màn Stitch: cây 5 người/2 hôn phối/1 đã kết thúc, đúng mẹ của từng con, “Năm 1940” không thành 01/01, tra quan hệ, đổi dòng họ, người ngoài không thấy gì; bài 2 khôi phục mật khẩu giữ nguyên).
+- `api-stitch-screens.spec.ts` (+1, bản ghi thành viên): đề xuất sửa hồ sơ kèm hôn phối, đề xuất hồ sơ được nhận còn đề xuất quan hệ bị từ chối → về trang hồ sơ, báo “1 quan hệ gia đình chưa gửi được”, đúng 2 lần gửi (không gửi lại phần đã nhận).
+- CI (`.github/workflows/ci.yml`, bước hợp đồng API) chạy thêm 4 tệp: `api-stitch-screens`, `reports-contract`, `backend-clan-website`, `backend-events` (không cần BE, phát lại bản ghi).
+- Công cụ: `tests/support/stitch-replay.ts` (tách từ `api-stitch-screens.spec.ts`: phát lại bản ghi H2, handler cho cả lệnh đọc), `tests/support/live-backend.ts` (đăng ký + OTP mailbox, đăng nhập Stitch, chỉ chạy trên cổng loopback của mình).
+
+**Lỗi thật tìm ra khi chuyển và đã sửa:**
+
+- `ConfirmDialog` dùng id tiêu đề cố định → trang có 2 hộp xác nhận (công bố sự kiện + gỡ ảnh) đọc sai tên hộp thoại → `useId`; tiêu đề lỗi theo ngữ cảnh thao tác.
+- Trang dòng họ (quản trị): lưu bị từ chối khi trang chưa xuất bản **không hiện lỗi gì** → hiện lý do cạnh ô nhập, thanh lưu ghi “Chưa lưu được”; danh sách bài viết **không tự cập nhật** sau khi viết/đăng/ẩn (sai khóa `site-posts`) → sửa; câu “chọn Đăng lại” sau khi sửa bài sai với BE (sửa xong bài thành bản nháp).
+- Biểu mẫu sự kiện và hồ sơ thành viên: form gắn `key` theo version (một lần đọc lại ngầm là mất nội dung đang gõ), lỗi đọc lại thay cả form, câu khuyên “tải lại trang” (F5 = đăng xuất). Nay: giữ form theo id; bản mới hơn khi chưa gõ thì tự theo; khi đã gõ hiện “Có bản mới hơn…” nêu mục người khác đổi, nút “Gộp vào bản mới nhất”/“Bỏ thay đổi của tôi”, không tự gửi lại (`src/shared/lib/rebase.ts`, có unit test).
+- Dòng họ chưa có cây: `useTreeFacts(undefined)` báo “đang tải” mãi → ô chọn người trong biểu mẫu sự kiện kẹt skeleton.
+- Phản ánh: thông báo dễ hiểu cho `REPORT_TARGET_CHANGED`/`REPORT_TARGET_UNAVAILABLE`/`REPORT_ALREADY_OPEN`; lỗi gửi/lưu không còn tiêu đề “Chưa tải được…”; lỗi chưa rõ kết quả giải thích gửi lại an toàn; thẻ phản ánh giữ kín ghi “Nội dung được giữ kín”.
+- Phân quyền: dòng họ mới trên BE chỉ có vai trò ADMINISTRATOR + MEMBER nên không gán được “Quản lý dòng họ”; nay chọn được, FE tạo vai trò `CLAN_MANAGER` khi lưu lần đầu rồi gán; tạo xong mà gán lỗi thì lần lưu sau dùng luôn chức danh vừa tạo (không tạo trùng).
+
+**Rà soát lại toàn bộ thay đổi trước khi gửi, sửa thêm** (hai lỗi đầu có kiểm thử hợp đồng mới; đã thử bỏ bản sửa thì hai kiểm thử đó hỏng):
+
+- Sự kiện — “Tạo và công bố”: tạo được nhưng công bố bị từ chối (ví dụ địa điểm/hồ sơ đang riêng tư) thì trước đây form vẫn là “Tạo sự kiện”, bấm lại sẽ tạo **sự kiện thứ hai**. Nay form lấy bản nháp vừa lưu làm gốc, báo “Đã lưu bản nháp nhưng chưa công bố được…”, lần sau cập nhật + công bố đúng bản nháp đó (và theo dõi bản nháp đó như khi mở sửa). Áp dụng cả khi sửa bản nháp rồi “Lưu và công bố”.
+- Hồ sơ — thành viên đề xuất sửa hồ sơ kèm quan hệ: đề xuất quan hệ lỗi sau khi đề xuất trước đã gửi thì trước đây ở lại form, gửi lại là **gửi trùng** cho người duyệt. Nay chỉ ở lại form khi chưa gửi được gì; đã gửi một phần thì về trang hồ sơ và báo số quan hệ chưa gửi được.
+- “Có bản mới hơn” (sự kiện, hồ sơ) chỉ tính khi bản đọc lại có version lớn hơn bản đang sửa.
+- Kiểm thử mock chập chờn `desktop-navigation.spec.ts`: khi máy bận, bấm vào liên kết Google của màn đăng nhập lúc màn đăng ký chưa tải xong → chờ đúng liên kết của màn đăng ký rồi mới bấm.
+
+**Mới:** quản lý địa điểm dòng họ cho chủ dòng họ (nút “Địa điểm” ở Sự kiện dòng họ và “Quản lý địa điểm” trong biểu mẫu sự kiện): danh sách, thêm, sửa (tìm trên bản đồ/ghim, xã/huyện, ai được xem, ghi chú), xóa có xác nhận; `LOCATION_IN_USE` → giải thích, địa điểm giữ nguyên. Trường dùng chung `PlaceFields` + `place-draft.ts` (unit test).
+
+Kiểm tra chặng 6 (bản cuối): typecheck pass; `eslint .` pass; `prettier --check .` pass; unit **902/902** (97 tệp); build mock + API pass; hợp đồng API **44/44** (9 tệp); live H2 **8/8** (4 tệp) + `backend-stitch-live.spec.ts` của Codex **1/1** (FE cổng 5220, seed preview); hồi quy mock toàn bộ: **308 pass**, 52 bỏ qua (cần cờ API/live), 1 lỗi chập chờn khi máy quá tải (`desktop-navigation`, đã sửa bài kiểm thử, chạy lại 3/3 pass). Hồi quy mock chạy trước các sửa ở mục “Rà soát lại”; các sửa đó chỉ đụng màn chế độ API và bài kiểm thử.
+
+Còn lại: F5 chờ cookie BE; mobile sau desktop; xóa panel cũ khi Duy đồng ý; Goong/SMS/storage/OAuth/ngân hàng chờ nhóm BE cấu hình.
+
+## Codex — kiểm tra trước khi push main, 22/10/2026
+
+Duy yêu cầu đưa FE hiện tại lên `main`, thay cho ý định push nhánh review ban đầu. Đã fetch `origin`; local main, remote main và nhánh review cùng gốc `2ce7299`, không cần ghi đè lịch sử. Chỉ đưa source/tests/CI/handoff của FE; không đưa report, bản demo cũ, BE, `.env` hoặc dữ liệu chạy thử lên Git.
+
+Kiểm tra lại checkout chặng 6: typecheck, lint, format check, **902/902 unit tests (97 tệp)**, build mock và API đều qua. **36/36 desktop API contract tests (7 tệp)** qua trên Vite API localhost, chặn/phát lại toàn bộ phản hồi API; không phải live BE hoặc toàn bộ browser suite. Lỗi truy cập localhost và thư mục temp của môi trường sandbox được xử lý bằng runtime thử riêng, không sửa source hoặc bỏ assertion. Không chạy lại live H2 trong lượt push này; các kết quả live ở chặng 6 là bằng chứng lịch sử.

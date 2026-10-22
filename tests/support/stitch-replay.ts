@@ -1,0 +1,188 @@
+import { readFileSync } from 'node:fs';
+import { expect, type Page, type Route } from '@playwright/test';
+
+/**
+ * Replays reads recorded from a local H2 backend seeded with fictional people
+ * (tests/support/record-stitch-fixtures.mjs), so API-mode screen contracts need no running
+ * backend and no credentials. Writes are never replayed: each test answers its own.
+ */
+export type Reply = { status: number; body: unknown };
+export type Account = {
+  id: number;
+  fullName: string;
+  email: string;
+  status: string;
+  emailVerified: boolean;
+  phoneVerified: boolean;
+};
+export type Recording = {
+  meta: { recordedAt: string; clan: string; user: Account };
+  reads: Record<string, Reply>;
+};
+export const recording = (role: 'owner' | 'member'): Recording =>
+  JSON.parse(
+    readFileSync(new URL(`../fixtures/api-stitch/${role}.json`, import.meta.url), 'utf8'),
+  ) as Recording;
+
+export const accessToken = 'stitch-contract-access';
+export const envelope = (status: number, data: unknown, errorCode?: string) => ({
+  status,
+  message: status < 400 ? 'Success' : 'Contract fixture',
+  ...(errorCode ? { errorCode } : {}),
+  data,
+});
+export const paged = (content: unknown[], size = 20) => ({
+  content,
+  pageNumber: 0,
+  pageSize: size,
+  totalElements: content.length,
+  totalPages: content.length ? 1 : 0,
+  last: true,
+});
+
+/** Implementation words, raw error codes and empty values a family member should never read. */
+export const technicalWords =
+  /\b(?:backend|frontend|endpoint|token|json|http|undefined|null|NaN)\b|máy chủ|phiên bản|\[object Object\]/i;
+export const technicalCodes = /\b(?:BE|FE|API)\b|\b[A-Z]{2,}(?:_[A-Z0-9]+)+\b/;
+
+export type Call = {
+  method: string;
+  path: string;
+  query: URLSearchParams;
+  headers: Record<string, string>;
+  body: unknown;
+};
+export type Handler = (route: Route, call: Call) => Promise<void>;
+
+/**
+ * Event windows carry "now" to the second (from=2026-10-21T15:54:44). The clock is pinned to
+ * the recording start, so only the time of day differs; dates and fixed bounds still decide.
+ */
+export const readKey = (key: string) =>
+  key.replace(/(\d{4}-\d{2}-\d{2})T(?!00%3A00%3A00)\d{2}%3A\d{2}%3A\d{2}/g, '$1T~');
+
+export type Traffic = {
+  misses: string[];
+  unauthorized: string[];
+  writes: Call[];
+  calls: Call[];
+};
+
+/**
+ * Serve recorded reads. A handler keyed `METHOD /path?query` or `METHOD /path` answers first
+ * (reads included, to change one answer); a write without a handler is refused with 409.
+ */
+export async function serve(
+  page: Page,
+  rec: Recording,
+  handlers: Record<string, Handler> = {},
+  /** Extra fields in the login answer, e.g. a forged role that must grant nothing. */
+  loginExtras: Record<string, unknown> = {},
+): Promise<Traffic> {
+  const traffic: Traffic = { misses: [], unauthorized: [], writes: [], calls: [] };
+  const reads = new Map(Object.entries(rec.reads).map(([key, reply]) => [readKey(key), reply]));
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/api\/v1/, '');
+    const method = request.method();
+    if (method === 'POST' && path === '/auth/login')
+      return route.fulfill({
+        status: 200,
+        json: envelope(200, {
+          accessToken,
+          refreshToken: 'stitch-contract-refresh',
+          tokenType: 'Bearer',
+          expiresIn: 3600,
+          user: { ...rec.meta.user, ...loginExtras },
+        }),
+      });
+    if (path === '/auth/logout') return route.fulfill({ status: 200, json: envelope(200, null) });
+    if (request.headers().authorization !== `Bearer ${accessToken}`)
+      traffic.unauthorized.push(`${method} ${path}`);
+    const call: Call = {
+      method,
+      path,
+      query: url.searchParams,
+      headers: request.headers(),
+      body: request.postData() ? (request.postDataJSON() as unknown) : null,
+    };
+    traffic.calls.push(call);
+    if (method !== 'GET') traffic.writes.push(call);
+    const handler = handlers[`${method} ${path}${url.search}`] ?? handlers[`${method} ${path}`];
+    if (handler) return handler(route, call);
+    if (method !== 'GET')
+      return route.fulfill({
+        status: 409,
+        json: envelope(409, null, 'CONTRACT_WRITE_NOT_EXPECTED'),
+      });
+    const reply = reads.get(readKey(`${path}${url.search}`));
+    if (!reply) {
+      traffic.misses.push(`${path}${url.search}`);
+      return route.fulfill({ status: 404, json: envelope(404, null, 'RESOURCE_NOT_FOUND') });
+    }
+    return route.fulfill({ status: reply.status, json: reply.body });
+  });
+  return traffic;
+}
+
+/** Answer with the standard envelope. */
+export const answer = (status: number, data: unknown, errorCode?: string): Handler => {
+  return (route) => route.fulfill({ status, json: envelope(status, data, errorCode) });
+};
+
+export function watchConsole(page: Page) {
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+  page.on('console', (message) => {
+    // A refused read is logged by the browser itself; the screen state is asserted instead.
+    if (message.type() === 'error' && !/Failed to load resource/.test(message.text()))
+      problems.push(message.text());
+  });
+  return problems;
+}
+
+export async function signIn(page: Page, rec: Recording) {
+  await page.clock.setFixedTime(new Date(rec.meta.recordedAt));
+  await page.goto('/login');
+  await page.getByLabel('Địa chỉ email', { exact: true }).fill(rec.meta.user.email);
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('StitchContract2026!');
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  // Several readable clans open the chooser once every clan has been checked; a single one is
+  // entered directly. Either way the sidebar ends up naming the clan.
+  const name = new RegExp(rec.meta.clan);
+  const choice = page.locator('dialog[open], .clan-scope').getByRole('button', { name }).first();
+  const chosen = page.locator('aside.desktop-sidebar').getByRole('button', { name });
+  await expect(choice.or(chosen).first()).toBeVisible({ timeout: 15_000 });
+  if (await choice.isVisible()) await choice.click();
+  await expect(chosen).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.locator('main h1').first()).toBeVisible();
+}
+
+/** In-app navigation: the API session lives in memory, so a reload would sign out by design. */
+export async function go(page: Page, target: string) {
+  await page.evaluate((path) => {
+    window.history.pushState({}, '', path);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, target);
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('main .workspace-skeleton, main .page-skeleton')).toHaveCount(0, {
+    timeout: 15_000,
+  });
+}
+
+export async function expectPlainWords(page: Page, where: string) {
+  // Links shown for copying (the member or guest address of the clan page) are content.
+  const text = (await page.locator('body').innerText()).replace(/https?:\/\/\S+/g, ' ');
+  expect.soft(text.match(technicalWords)?.[0], `${where}: technical wording`).toBeUndefined();
+  expect.soft(text.match(technicalCodes)?.[0], `${where}: raw code`).toBeUndefined();
+}
+
+/** The page never grows sideways at desktop width. */
+export async function expectNoSideScroll(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+}

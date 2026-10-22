@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Check,
@@ -352,6 +352,9 @@ function Permissions() {
   );
 }
 
+/** The "Quản lý dòng họ" title before the clan has it: created on save, then given. */
+const newManagerTitle = -1;
+
 function PersonEditor({
   row,
   isMe,
@@ -361,7 +364,8 @@ function PersonEditor({
   isMe: boolean;
   onDone: (text: string) => void;
 }) {
-  const { clanId, tree } = useActiveClan();
+  const { clanId, tree, userId } = useActiveClan();
+  const client = useQueryClient();
   const roles = useClanRoles(clanId);
   const names = useAccountNames(clanId, tree?.id);
   const facts = useTreeFacts(tree?.id);
@@ -372,9 +376,29 @@ function PersonEditor({
   const link = names.links.find(
     (item) => item.targetUserId === row.userId && item.status !== 'REVOKED',
   );
+  const hasManager = roles.data?.some((item) => item.code === 'CLAN_MANAGER') ?? true;
   const saveRole = useMutation({
-    mutationFn: () => backendClanRepository.assignRole(clanId, row.userId, roleId),
+    mutationFn: async () => {
+      let id = roleId;
+      // A new clan starts with two titles; "Quản lý dòng họ" is added the first time it is given.
+      if (id === newManagerTitle) {
+        const created = await backendClanRepository.createRole(clanId, {
+          code: 'CLAN_MANAGER',
+          name: roleText('CLAN_MANAGER'),
+          description: roleHint('CLAN_MANAGER'),
+        });
+        void client.invalidateQueries({ queryKey: ['api', userId, 'clan-roles', clanId] });
+        if (!created)
+          throw new Error('Chưa thêm được chức danh “Quản lý dòng họ”. Vui lòng thử lại.');
+        // Trying again after a refused assignment gives the title just added, not a second one.
+        setRoleId(created.id);
+        id = created.id;
+      }
+      return backendClanRepository.assignRole(clanId, row.userId, id);
+    },
     onSuccess: () => onDone(`Đã cập nhật chức danh cho ${person.name}.`),
+    onError: () =>
+      void client.invalidateQueries({ queryKey: ['api', userId, 'clan-roles', clanId] }),
   });
   const createLink = useMutation({
     mutationFn: () => genealogyRepository.link(tree!.id, memberId!, row.userId),
@@ -390,7 +414,10 @@ function PersonEditor({
       onDone(`Đã gỡ liên kết hồ sơ của ${person.name}.`);
     },
   });
-  const role = roles.data?.find((item) => item.id === roleId);
+  const role =
+    roleId === newManagerTitle
+      ? { code: 'CLAN_MANAGER' }
+      : roles.data?.find((item) => item.id === roleId);
   const profile = link ? facts.facts?.byId.get(link.memberId) : undefined;
   const linkedIds = names.links
     .filter((item) => item.status !== 'REVOKED')
@@ -425,6 +452,7 @@ function PersonEditor({
                   {roleText(item.code, item.name)}
                 </option>
               ))}
+            {!hasManager && <option value={newManagerTitle}>{roleText('CLAN_MANAGER')}</option>}
           </select>
         </label>
         {role && <p className="muted">{roleHint(role.code)}</p>}

@@ -1,11 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { BookOpenText, Flag, Globe2, Network, ShieldCheck, UserRound, X } from 'lucide-react';
 import { ApiError } from '@/shared/api/client';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
-import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
+import { WorkspaceProblem, problemKind } from '@/features/backend-workspace/WorkspaceStates';
 import { MemberPicker } from '@/features/backend-members/MemberPicker';
 import { useTreeFacts } from '@/features/backend-members/queries';
 import { relationSentence } from '@/features/backend-admin/proposal-view';
@@ -19,6 +19,7 @@ import {
   outcomeTexts,
   reasonTexts,
   reasonsFor,
+  reviewBlocker,
   targetTexts,
   type ReportTarget,
   type TargetType,
@@ -94,6 +95,10 @@ const kinds: { type: TargetType; icon: typeof UserRound; note: string }[] = [
 /** No record was written for these answers, so the next attempt may use a new request. */
 const definite = new Set([400, 403, 404, 415, 422, 503]);
 const reportClosed = new ApiError('', 503, 'REPORT_POLICY_UNAVAILABLE');
+/** No answer, or a failure after the request may have been kept: resend the same request. */
+const uncertain = (error: unknown) =>
+  error instanceof ApiError &&
+  (error.status === 0 || (error.status >= 500 && !definite.has(error.status)));
 
 function sendProblem(error: unknown) {
   if (!(error instanceof ApiError)) return undefined;
@@ -390,11 +395,19 @@ export function ReportDialog({
             error={closed ? reportClosed : send.error}
             scope="phản ánh"
             compact
-            title={closed ? 'Gửi phản ánh trực tuyến đang hoàn thiện' : undefined}
+            title={
+              closed
+                ? 'Gửi phản ánh trực tuyến đang hoàn thiện'
+                : uncertain(send.error)
+                  ? 'Chưa rõ phản ánh đã được ghi nhận'
+                  : 'Chưa gửi được phản ánh'
+            }
             description={
               closed
                 ? 'Kênh tiếp nhận phản ánh của VietLineage chưa được phê duyệt nên phản ánh chưa thể gửi. Chưa có gì được ghi lại; bạn có thể báo trực tiếp với quản trị viên dòng họ.'
-                : sendProblem(send.error)
+                : uncertain(send.error)
+                  ? 'Kết nối bị gián đoạn hoặc hệ thống đang bận nên chưa nhận được xác nhận. Hãy bấm “Gửi phản ánh” lại: lần gửi lặp được nhận ra nên phản ánh không bị ghi hai lần.'
+                  : sendProblem(send.error)
             }
           />
         )}
@@ -421,20 +434,33 @@ export function ReportDialog({
 
 /**
  * The owner starts looking at a report, then closes it with an outcome. Recording a verified
- * correction needs the server's action check, which is still being completed.
+ * correction needs the server's action check, which is still being completed. A conflict reads
+ * the report again (and the list behind it) while the typed note stays in place.
  */
 export function ReviewDialog({
-  report,
+  report: initial,
   mode,
   onClose,
   onDone,
+  onChanged,
 }: {
   report: ReportDetail;
   mode: 'start' | 'conclude';
   onClose: () => void;
   onDone: (text: string) => void;
+  /** The report changed elsewhere: refresh what the page shows behind the dialog. */
+  onChanged?: () => void;
 }) {
-  const { clanId } = useActiveClan();
+  const { clanId, userId } = useActiveClan();
+  const live = useQuery({
+    queryKey: ['api', userId, 'report', clanId, initial.id, 'review', mode, initial.version],
+    queryFn: ({ signal }) => repository.detail(initial.id, clanId, signal),
+    initialData: initial,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  });
+  const report = live.data;
   const [outcome, setOutcome] = useState(closingOutcomes[0]!);
   const [note, setNote] = useState('');
   const targetVersion = report.review?.currentTargetVersion ?? 0;
@@ -450,13 +476,28 @@ export function ReviewDialog({
               'NO_VIOLATION' | 'NOT_SUBSTANTIATED' | 'INSUFFICIENT_INFORMATION',
             note: note.trim(),
           }),
-    onSuccess: () =>
+    onSuccess: () => {
+      markClean();
       onDone(
         mode === 'start'
           ? 'Đã nhận xem xét phản ánh. Người gửi sẽ thấy trạng thái “Đang xem xét”.'
           : 'Đã lưu kết quả xem xét.',
-      ),
+      );
+    },
+    onError: (error) => {
+      if (!(error instanceof ApiError) || ![404, 409].includes(error.status)) return;
+      void live.refetch();
+      onChanged?.();
+    },
   });
+  const { markClean, confirmDiscard } = useUnsavedChanges({
+    dirty: mode === 'conclude' && Boolean(note.trim()),
+    pending: run.isPending,
+    description: 'Kết luận chưa được lưu.',
+  });
+  const blocked = reviewBlocker(report, mode, userId);
+  const reloading = live.isFetching;
+  const close = () => confirmDiscard(onClose);
   const content = report.submittedContent;
   return (
     <RequestsDialog
@@ -468,7 +509,7 @@ export function ReviewDialog({
           : 'Ghi rõ kết quả kiểm tra để người gửi hiểu. Kết luận không tự sửa dữ liệu gia phả.'
       }
       busy={run.isPending}
-      onClose={onClose}
+      onClose={close}
     >
       {content && (
         <blockquote>
@@ -478,7 +519,7 @@ export function ReviewDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (mode === 'conclude' && note.trim().length < 10) return;
+          if (blocked || reloading || (mode === 'conclude' && note.trim().length < 10)) return;
           run.mutate();
         }}
       >
@@ -515,20 +556,62 @@ export function ReviewDialog({
             </p>
           </fieldset>
         )}
-        {run.isError && <WorkspaceProblem error={run.error} scope="phản ánh" compact />}
+        {run.isError && (
+          <WorkspaceProblem
+            error={run.error}
+            scope="phản ánh"
+            compact
+            title={
+              problemKind(run.error) === 'conflict'
+                ? undefined
+                : mode === 'start'
+                  ? 'Chưa nhận xem xét được'
+                  : 'Chưa lưu được kết luận'
+            }
+            description={
+              run.error instanceof ApiError && run.error.status === 403
+                ? 'Bạn không thể xử lý phản ánh này lúc này: có thể phản ánh đã do người khác xem xét hoặc liên quan đến chính bạn.'
+                : undefined
+            }
+          />
+        )}
+        {reloading ? (
+          <p className="api-report-hint" role="status">
+            Đang tải lại phản ánh…
+          </p>
+        ) : (
+          blocked && (
+            <p className="api-report-blocked" role="status">
+              {blocked}
+            </p>
+          )
+        )}
+        {live.isError && !reloading && (
+          <WorkspaceProblem
+            error={live.error}
+            scope="phản ánh"
+            compact
+            retry={() => void live.refetch()}
+          />
+        )}
         <div className="requests-dialog-actions">
           <button
             className="button button-secondary"
             type="button"
             disabled={run.isPending}
-            onClick={onClose}
+            onClick={close}
           >
             Quay lại
           </button>
           <button
             className="button button-primary"
             type="submit"
-            disabled={run.isPending || (mode === 'conclude' && note.trim().length < 10)}
+            disabled={
+              run.isPending ||
+              reloading ||
+              Boolean(blocked) ||
+              (mode === 'conclude' && note.trim().length < 10)
+            }
           >
             {run.isPending ? 'Đang lưu…' : mode === 'start' ? 'Nhận xem xét' : 'Lưu kết luận'}
           </button>

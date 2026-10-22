@@ -79,6 +79,12 @@ const codeMessages: Record<string, string> = {
   UNSUPPORTED_NOTIFICATION_CHANNEL: 'Hiện chỉ hỗ trợ thông báo trong ứng dụng.',
   RATE_LIMITED: 'Bạn thao tác quá nhanh. Vui lòng chờ một lát rồi thử lại.',
   REPORT_QUOTA_EXCEEDED: 'Bạn đã gửi nhiều phản ánh trong thời gian ngắn. Vui lòng thử lại sau.',
+  REPORT_TARGET_CHANGED:
+    'Nội dung được phản ánh vừa thay đổi nên thao tác chưa được lưu. Phản ánh đã được tải lại; phần bạn đã viết vẫn được giữ.',
+  REPORT_TARGET_UNAVAILABLE:
+    'Nội dung được phản ánh không còn hiển thị (có thể đã được ẩn hoặc xóa) nên chưa thể xử lý.',
+  REPORT_ALREADY_OPEN:
+    'Đã có một phản ánh đang chờ cho nội dung này. Hãy đợi kết quả trước khi gửi thêm.',
   EVENT_PRIVACY_HOLD: 'Sự kiện đang tạm giữ vì yêu cầu riêng tư của hồ sơ liên quan.',
 };
 const fieldLabels: Record<string, string> = {

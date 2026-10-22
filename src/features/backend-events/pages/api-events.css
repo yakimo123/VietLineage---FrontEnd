@@ -352,3 +352,283 @@
     animation: api-shimmer 1.2s linear infinite;
   }
 }
+/* Places of the clan: a sheet beside the calendar for the owner. */
+.api-place-wide {
+  grid-column: 1/-1;
+}
+.api-places-sheet {
+  inset: 0 0 0 auto;
+  width: min(560px, calc(100vw - 16px));
+  height: 100dvh;
+  max-width: none;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-dialog);
+  overflow: hidden;
+}
+.api-places-sheet::backdrop {
+  background: #05281e9e;
+}
+.api-places-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.api-places-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: start;
+  padding: 24px 24px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.api-places-head h2 {
+  margin: 2px 0 4px;
+  color: var(--green);
+  font-size: 21px;
+  line-height: 1.4;
+}
+.api-places-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.api-places-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--gold-border);
+  border-radius: 12px;
+  background: var(--gold-soft);
+  color: var(--gold-text);
+}
+.api-places-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 20px 24px 28px;
+}
+.api-places-add {
+  width: 100%;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+.api-places-notice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 16px;
+  padding: 11px 14px;
+  border: 1px solid #b7cbb6;
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.api-places-notice svg {
+  flex: none;
+  margin-top: 2px;
+}
+.api-places-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.api-places-item {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fffdf8;
+  transition:
+    border-color var(--motion-feedback, 120ms) ease-out,
+    box-shadow var(--motion-feedback, 120ms) ease-out;
+}
+.api-places-item:hover {
+  border-color: var(--gold-border);
+}
+.api-places-item.is-confirming {
+  border-color: #d9a69d;
+  box-shadow: 0 0 0 1px #d9a69d;
+}
+.api-places-item-main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+}
+.api-places-item h3 {
+  margin: 2px 0 2px;
+  color: var(--green);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.api-places-item p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.api-places-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.api-places-tags:empty {
+  display: none;
+}
+.api-places-tags span {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: 11px;
+}
+.api-places-item-actions {
+  display: flex;
+  gap: 2px;
+}
+.api-places-item-actions .button {
+  min-height: 34px;
+  padding: 6px 9px;
+  font-size: 12px;
+}
+.api-places-remove:hover:not(:disabled) {
+  color: var(--danger);
+}
+.api-places-confirm {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed #d9a69d;
+}
+.api-places-confirm > p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.api-places-confirm .inline-actions {
+  justify-content: flex-end;
+}
+.api-places-empty {
+  margin: 4px 0 0;
+  padding: 18px;
+  border: 1px dashed var(--gold-border);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: center;
+}
+.api-places-form {
+  display: grid;
+  gap: 14px;
+}
+.api-places-form .api-form-fieldset {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.api-places-form .form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.api-places-actions {
+  position: sticky;
+  bottom: -28px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  margin: 4px -24px -28px;
+  padding: 14px 24px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .api-places-sheet[open] .api-places-panel {
+    animation: api-places-in 260ms var(--ease-out, ease-out);
+  }
+  .api-places-form,
+  .api-places-confirm {
+    animation: api-place-in 200ms var(--ease-out, ease-out);
+  }
+}
+@keyframes api-places-in {
+  from {
+    transform: translateX(28px);
+  }
+  to {
+    transform: none;
+  }
+}
+@media (max-width: 640px) {
+  .api-places-form .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .api-places-item-main {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .api-places-item-actions {
+    grid-column: 1/-1;
+    justify-content: flex-end;
+  }
+}
+/* Event form: the place picker's label row and the "changed elsewhere" panel. */
+.api-place-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+.api-places-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.api-changed-elsewhere {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--gold-border);
+  border-radius: 12px;
+  background: #fdf6e7;
+}
+.api-changed-elsewhere strong {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--green);
+}
+.api-changed-elsewhere p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .api-changed-elsewhere {
+    animation: api-place-in 220ms var(--ease-out, ease-out);
+  }
+}

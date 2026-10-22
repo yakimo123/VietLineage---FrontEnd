@@ -13,6 +13,7 @@ import {
   Flag,
   Globe2,
   Hourglass,
+  LockKeyhole,
   Network,
   Plus,
   Search,
@@ -126,13 +127,18 @@ function Subject({
   facts,
   treeId,
   line,
+  hidden = false,
 }: {
   target: ReportTarget | null | undefined;
   facts: Facts;
   treeId?: number;
   line: string;
+  /** The owner may not read this report: name nothing about its subject. */
+  hidden?: boolean;
 }) {
-  const subject = subjectOf(target, facts, treeId);
+  const subject = hidden
+    ? { title: 'Nội dung được giữ kín', icon: LockKeyhole, href: undefined, person: undefined }
+    : subjectOf(target, facts, treeId);
   const Icon = subject.icon;
   return (
     <div className="requests-subject">
@@ -252,17 +258,16 @@ function QueueCard({
       </div>
       <Subject
         target={item.contentAvailable ? item.target : null}
+        hidden={!item.contentAvailable}
         facts={facts}
         treeId={treeId}
         line={`Nhận lúc ${when(item.submittedAt)}`}
       />
-      {item.contentAvailable ? (
+      {item.contentAvailable && (
         <p className="requests-report-reason">
           <b>{reasonTexts[item.reasonCode ?? ''] ?? 'Phản ánh'}.</b>{' '}
           {content?.description ?? (detail?.isPending ? 'Đang tải nội dung…' : '')}
         </p>
-      ) : (
-        <p className="requests-report-reason muted">Nội dung phản ánh đang được giữ kín.</p>
       )}
       {item.outcomeCode && (
         <div className="requests-outcome">
@@ -810,6 +815,7 @@ export function ApiRequestsPage() {
         <ReviewDialog
           report={review.report}
           mode={review.mode}
+          onChanged={refreshReports}
           onClose={() => setReview(null)}
           onDone={(text) => {
             setReview(null);

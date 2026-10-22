@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -30,6 +30,7 @@ import {
   DevelopingNote,
   WorkspaceProblem,
   WorkspaceSkeleton,
+  problemKind,
 } from '@/features/backend-workspace/WorkspaceStates';
 import { ApiAdminHeader, OwnerOnly } from '@/features/backend-admin/AdminFrame';
 import { backendWebsiteRepository as repository } from '../repository';
@@ -319,8 +320,10 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
   const refreshSite = () => {
     void client.invalidateQueries({ queryKey: ['api', userId, 'website', clanId] });
     void client.invalidateQueries({ queryKey: ['api', userId, 'site', clanId] });
-    void client.invalidateQueries({ queryKey: ['api', userId, 'site-posts', clanId] });
+    // The editor's own lists (every status) and what members read.
+    void client.invalidateQueries({ queryKey: ['api', userId, 'website-posts', clanId] });
     void client.invalidateQueries({ queryKey: ['api', userId, 'site-post-list', clanId] });
+    void client.invalidateQueries({ queryKey: ['api', userId, 'site-post', clanId] });
   };
   const save = useMutation({
     mutationFn: async () => {
@@ -352,6 +355,12 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
     },
     onError: () => refreshSite(),
   });
+  const saveProblemRef = useRef<HTMLDivElement>(null);
+  const saveFailed = save.isError && dialog === null;
+  useEffect(() => {
+    // The save bar sits at the bottom; bring the explanation next to the fields into view.
+    if (saveFailed) saveProblemRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [saveFailed, save.error]);
   const publish = useMutation({
     mutationFn: () => repository.publish(clanId, site.version, true),
     onSuccess: (next) => {
@@ -447,6 +456,23 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
               disabled={busy}
               tried={tried}
             />
+            {saveFailed && (
+              <div ref={saveProblemRef} className="api-save-problem">
+                <WorkspaceProblem
+                  error={save.error}
+                  scope="trang dòng họ"
+                  compact
+                  title={
+                    problemKind(save.error) === 'conflict' ? undefined : 'Chưa lưu được thay đổi'
+                  }
+                  description={
+                    problemKind(save.error) === 'conflict'
+                      ? 'Trang vừa được cập nhật ở nơi khác và đã được tải lại. Nội dung bạn nhập vẫn giữ nguyên; hãy đối chiếu rồi bấm “Lưu thay đổi” lần nữa.'
+                      : undefined
+                  }
+                />
+              </div>
+            )}
             {site.isPublished && (
               <p className="api-published-lock">
                 <Globe2 size={16} aria-hidden="true" />
@@ -595,7 +621,9 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
           {busy
             ? 'Đang lưu…'
             : dirty
-              ? 'Có thay đổi chưa lưu'
+              ? save.isError
+                ? 'Chưa lưu được · nội dung bạn nhập vẫn còn'
+                : 'Có thay đổi chưa lưu'
               : site.isPublished
                 ? 'Đã lưu · đang hiển thị'
                 : 'Đã lưu · chưa xuất bản'}

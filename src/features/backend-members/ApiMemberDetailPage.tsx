@@ -353,7 +353,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                 ? relationIssues
                   ? `Đã lưu hồ sơ. ${relationIssues} quan hệ gia đình chưa nối được — hãy thử lại.`
                   : 'Đã cập nhật hồ sơ.'
-                : `Đã gửi ${proposed === '1' ? 'đề xuất' : `${proposed} đề xuất`} để quản trị viên dòng họ xét duyệt. Hồ sơ chỉ thay đổi sau khi được duyệt.`}
+                : `Đã gửi ${proposed === '1' ? 'đề xuất' : `${proposed} đề xuất`} để quản trị viên dòng họ xét duyệt. Hồ sơ chỉ thay đổi sau khi được duyệt.${relationIssues ? ` ${relationIssues} quan hệ gia đình chưa gửi được — hãy thử gửi lại.` : ''}`}
           </p>
         </div>
       )}

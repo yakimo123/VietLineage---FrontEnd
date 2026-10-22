@@ -10,6 +10,7 @@ import {
   Info,
   LockKeyhole,
   Plus,
+  RefreshCw,
   Save,
   Send,
   Trash2,
@@ -18,6 +19,7 @@ import {
 import { EmptyState, PageHeading } from '@/shared/ui';
 import { apiDataRequest, ApiError, isUnavailableFeature } from '@/shared/api/client';
 import { checkImage, uploadImage } from '@/shared/api/image-upload';
+import { joinWords, rebaseFields } from '@/shared/lib/rebase';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
@@ -44,6 +46,7 @@ import { partnerWord } from './labels';
 import { TreeMissing } from './TreeMissing';
 import '@/features/members/members.css';
 import './api-members.css';
+import '@/features/backend-events/pages/api-events.css';
 
 type Gender = NonNullable<MemberCreate['gender']>;
 type Alias = MemberCreate['names'][number];
@@ -70,6 +73,23 @@ type Draft = {
 type Mode = 'create' | 'edit' | 'propose';
 
 const DEFAULT_SOURCE = 'Quản trị viên dòng họ ghi nhận';
+/** The profile itself; relations and the proposal reason are typed here only, never stored. */
+const profileFieldLabels = {
+  fullName: 'họ tên',
+  gender: 'giới tính',
+  lifeStatus: 'tình trạng',
+  hometown: 'quê quán',
+  generationLevel: 'đời thứ',
+  birth: 'ngày sinh',
+  death: 'ngày mất',
+  anniversary: 'ngày giỗ',
+  names: 'tên gọi khác',
+  unknownName: 'tên tạm',
+  biography: 'câu chuyện cuộc đời',
+  restricted: 'quyền xem hồ sơ',
+  avatarUrl: 'ảnh đại diện',
+} satisfies Partial<Record<keyof Draft, string>>;
+const profileKeys = Object.keys(profileFieldLabels) as (keyof typeof profileFieldLabels)[];
 
 function initialDraft(member: NativeMember | undefined, prefill: Partial<Draft>): Draft {
   return {
@@ -107,6 +127,12 @@ function initialDraft(member: NativeMember | undefined, prefill: Partial<Draft>)
     reason: '',
     ...prefill,
   };
+}
+
+/** What the owner typed about relations and the proposal: not part of the stored profile. */
+function relationPart(draft: Draft) {
+  const { fatherId, motherId, spouseId, relationSource, reason } = draft;
+  return { fatherId, motherId, spouseId, relationSource, reason };
 }
 
 /** Server dates rewritten in the form's own shape, so an untouched date never counts as a change. */
@@ -211,7 +237,7 @@ function relationPlans(
 
 function friendlySaveError(error: unknown) {
   if (error instanceof ApiError && error.status === 409 && error.errorCode === 'VERSION_CONFLICT')
-    return 'Hồ sơ vừa được cập nhật ở nơi khác. Hãy tải lại trang để xem bản mới rồi nhập lại thay đổi.';
+    return 'Hồ sơ vừa được cập nhật ở nơi khác nên thay đổi chưa được lưu. Nội dung bạn nhập vẫn giữ nguyên.';
   if (error instanceof ApiError && error.errorCode === 'MEMBER_ARCHIVED')
     return 'Hồ sơ đang được lưu trữ. Hãy khôi phục hồ sơ trước khi chỉnh sửa.';
   return error instanceof Error ? error.message : 'Chưa lưu được hồ sơ. Vui lòng thử lại.';
@@ -262,7 +288,8 @@ export function ApiMemberEditPage() {
     );
   if (profile.isPending || isOwner === undefined)
     return <WorkspaceSkeleton rows={5} label="Đang tải hồ sơ…" />;
-  if (profile.isError)
+  // Once loaded, a failed or newer re-read never replaces the form: the draft stays on screen.
+  if (!profile.data)
     return (
       <WorkspaceProblem
         error={profile.error}
@@ -295,10 +322,11 @@ export function ApiMemberEditPage() {
     );
   return (
     <MemberForm
-      key={`${profile.data.id}:${profile.data.version}`}
+      key={profile.data.id}
       mode={isOwner ? 'edit' : 'propose'}
       treeId={tree.id}
       member={profile.data}
+      onStale={() => void profile.refetch()}
     />
   );
 }
@@ -307,10 +335,13 @@ function MemberForm({
   mode,
   treeId,
   member,
+  onStale,
 }: {
   mode: Mode;
   treeId: number;
   member?: NativeMember;
+  /** Read the profile again after the server refused a stale save. */
+  onStale?: () => void;
 }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -340,6 +371,9 @@ function MemberForm({
     return initialDraft(member, prefill);
   });
   const [draft, setDraft] = useState(initial);
+  /** The server copy the owner started from; saves and proposals carry its version. */
+  const [base, setBase] = useState(member);
+  const [merged, setMerged] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<{ state: 'idle' | 'uploading' | 'failed'; message?: string }>({
@@ -349,6 +383,33 @@ function MemberForm({
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((previous) => ({ ...previous, [key]: value }));
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
+  // Someone else saved the profile since the form opened (seen on a re-read or after a refusal).
+  const newer = member && base && member.version > base.version ? member : null;
+  const rebased = useMemo(() => {
+    if (!newer) return null;
+    const latest = { ...initialDraft(newer, {}), ...relationPart(initial) };
+    return { latest, ...rebaseFields(initial, draft, latest, profileKeys) };
+  }, [newer, initial, draft]);
+  useEffect(() => {
+    // Nothing typed yet: simply follow the newer copy.
+    if (!newer || dirty || !rebased) return;
+    setBase(newer);
+    setInitial(rebased.latest);
+    setDraft(rebased.latest);
+  }, [newer, dirty, rebased]);
+  const blocked = Boolean(newer && dirty);
+  const takeNewer = (keepMine: boolean) => {
+    if (!newer || !rebased) return;
+    setBase(newer);
+    setInitial(rebased.latest);
+    setDraft(keepMine ? rebased.draft : rebased.latest);
+    setError('');
+    setMerged(
+      keepMine
+        ? 'Đã gộp: các mục bạn không sửa lấy theo bản mới nhất, phần bạn đã sửa được giữ. Kiểm tra lại rồi lưu.'
+        : 'Đã mở bản mới nhất; thay đổi của bạn đã được bỏ.',
+    );
+  };
   const guard = useUnsavedChanges({
     dirty: dirty || photo.state === 'uploading',
     pending: busy,
@@ -407,11 +468,12 @@ function MemberForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (submitting.current || photo.state === 'uploading') return;
+    if (submitting.current || photo.state === 'uploading' || blocked) return;
     setError('');
+    setMerged('');
     let payload: MemberCreate;
     try {
-      payload = profilePayload(draft, treeId, member);
+      payload = profilePayload(draft, treeId, base);
       relationPlans(draft, member?.id ?? 1, name, byId);
       if (mode === 'propose' && draft.reason.trim().length < 10)
         throw new Error('Hãy ghi lý do và nguồn đối chiếu (ít nhất 10 ký tự).');
@@ -440,9 +502,9 @@ function MemberForm({
         );
         return;
       }
-      const base = canonical(member, treeId);
+      const stored = canonical(base, treeId);
       const fields = changedFields(
-        base as unknown as Record<string, unknown>,
+        stored as unknown as Record<string, unknown>,
         payload as unknown as Record<string, unknown>,
       );
       delete fields.familyTreeId;
@@ -455,7 +517,7 @@ function MemberForm({
         if (Object.keys(fields).length)
           await genealogyRepository.patchMember(treeId, member!.id, {
             ...fields,
-            expectedVersion: member!.version,
+            expectedVersion: base!.version,
           });
         let failed = 0;
         for (const plan of plans) {
@@ -473,6 +535,7 @@ function MemberForm({
         return;
       }
       let sent = 0;
+      let failed = 0;
       const reason = draft.reason.trim();
       if (Object.keys(fields).length) {
         await genealogyRepository.propose(treeId, {
@@ -480,26 +543,37 @@ function MemberForm({
           targetId: member!.id,
           title: `Cập nhật hồ sơ ${member!.fullName}`,
           description: reason,
-          payload: { ...fields, expectedVersion: member!.version },
+          payload: { ...fields, expectedVersion: base!.version },
         });
         sent += 1;
       }
       for (const plan of plans) {
         const { status: _status, ...input } = plan.input;
         void _status;
-        await genealogyRepository.propose(treeId, {
-          action: 'CREATE_RELATIONSHIP',
-          title: plan.title,
-          description: reason,
-          payload: input,
-        });
-        sent += 1;
+        try {
+          await genealogyRepository.propose(treeId, {
+            action: 'CREATE_RELATIONSHIP',
+            title: plan.title,
+            description: reason,
+            payload: input,
+          });
+          sent += 1;
+        } catch (cause) {
+          // Nothing sent yet: stay on the form. Otherwise what was sent is already waiting for
+          // review, and staying would invite sending it a second time.
+          if (!sent) throw cause;
+          failed += 1;
+        }
       }
       guard.markClean();
       refresh();
-      void navigate(`/members/${member!.id}?proposed=${sent}`);
+      void navigate(
+        `/members/${member!.id}?proposed=${sent}${failed ? `&relationIssues=${failed}` : ''}`,
+      );
     } catch (cause) {
       setError(friendlySaveError(cause));
+      // Read the profile again: the newer copy and what changed appear above the buttons.
+      if (cause instanceof ApiError && cause.status === 409) onStale?.();
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -966,6 +1040,42 @@ function MemberForm({
               {error}
             </p>
           )}
+          {merged && (
+            <p className="notice" role="status">
+              {merged}
+            </p>
+          )}
+          {blocked && rebased && (
+            <div className="api-changed-elsewhere" role="status">
+              <strong>
+                <RefreshCw size={16} aria-hidden="true" /> Có bản mới hơn của hồ sơ này
+              </strong>
+              <p>
+                {rebased.theirs.length
+                  ? `Người khác vừa đổi ${joinWords(rebased.theirs.map((key) => profileFieldLabels[key]))}.`
+                  : 'Người khác vừa lưu hồ sơ này.'}{' '}
+                {rebased.both.length
+                  ? `Bạn cũng đã sửa ${joinWords(rebased.both.map((key) => profileFieldLabels[key]))}: khi gộp, phần bạn nhập được giữ.`
+                  : 'Những gì bạn đã sửa vẫn còn trên màn hình.'}
+              </p>
+              <div className="inline-actions">
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => takeNewer(true)}
+                >
+                  Gộp vào bản mới nhất
+                </button>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => takeNewer(false)}
+                >
+                  Bỏ thay đổi của tôi
+                </button>
+              </div>
+            </div>
+          )}
           <div className="member-form-actions">
             {dirty && <span className="muted">Có thay đổi chưa được lưu.</span>}
             <Link className="button button-secondary" to={back}>
@@ -974,7 +1084,7 @@ function MemberForm({
             <button
               className="button button-primary"
               type="submit"
-              disabled={busy || photo.state === 'uploading'}
+              disabled={busy || photo.state === 'uploading' || blocked}
             >
               {mode === 'propose' ? <Send size={17} /> : <Save size={17} />}
               {busy

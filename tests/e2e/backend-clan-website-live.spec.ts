@@ -1,208 +1,173 @@
-import { randomUUID } from 'node:crypto';
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import {
+  apiLogin,
+  assertOwnedLoopback,
+  call,
+  fixtureEmail,
+  register,
+  suffixOf,
+  uiLogin,
+  uiLogout,
+} from '../support/live-backend';
+import { expectNoSideScroll, go } from '../support/stitch-replay';
+
 test.skip(
   process.env.PLAYWRIGHT_BACKEND_LIVE !== 'true',
   'Opt-in isolated loopback H2 backend only; creates fictional clan/account/website records.',
 );
-test.use({ trace: 'off', video: 'off', screenshot: 'off' });
-test.setTimeout(180_000);
-const api = 'http://127.0.0.1:18081/api/v1';
-const password = 'NativeWebsiteTest2026!';
-type Account = { accessToken: string; refreshToken: string; user: { id: number } };
-type Clan = { id: number; name: string };
-test.beforeAll(({ baseURL }) => {
-  if (!['http://127.0.0.1:5210', 'http://127.0.0.1:5211'].includes(new URL(baseURL ?? '').origin))
-    throw new Error('Only owned FE 5210/5211 + H2 18081 + SMTP sink 18082 may be used.');
+test.use({
+  trace: 'off',
+  video: 'off',
+  screenshot: 'off',
+  viewport: { width: 1440, height: 1000 },
 });
-async function endpoint<T>(
-  request: APIRequestContext,
-  path: string,
-  method: 'GET' | 'POST',
-  data?: unknown,
-  token?: string,
-  expected = 200,
-): Promise<T> {
-  const response = await request.fetch(`${api}${path}`, {
-    method,
-    data,
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    maxRedirects: 0,
-  });
-  expect(response.status(), `${method} ${path} status only`).toBe(expected);
-  return ((await response.json()) as { data: T }).data;
-}
-async function login(page: Page, email: string, pass: string) {
-  await page.goto('/login');
-  await page.getByLabel('Địa chỉ email', { exact: true }).fill(email);
-  await page.getByLabel('Mật khẩu', { exact: true }).fill(pass);
-  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
-  await expect(page).toHaveURL(/\/workspace/);
-}
-async function register(request: APIRequestContext, email: string) {
-  await endpoint(
-    request,
-    '/auth/register',
-    'POST',
-    { email, password, fullName: 'Tài khoản website thử riêng' },
-    undefined,
-    201,
-  );
-  let otp = '';
-  await expect
-    .poll(
-      async () => {
-        const response = await request.get(
-          `http://127.0.0.1:18082/otp?email=${encodeURIComponent(email)}`,
-        );
-        if (response.status() !== 200) return false;
-        otp = ((await response.json()) as { otp?: string }).otp ?? '';
-        return /^\d{6}$/.test(otp);
-      },
-      { timeout: 15_000 },
-    )
-    .toBe(true);
-  await endpoint(request, '/auth/verify-email', 'POST', { email, otp });
-}
-async function signout(page: Page) {
-  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
-  await expect(page).toHaveURL(/\/login/);
+test.setTimeout(240_000);
+const password = 'NativeWebsiteTest2026!';
+test.beforeAll(({ baseURL }) => assertOwnedLoopback(baseURL));
+
+/** One row of the post list in the clan page editor. */
+const postRow = (page: Page, title: string) =>
+  page.locator('.api-post-list > li').filter({ has: page.getByRole('heading', { name: title }) });
+
+async function publishPost(page: Page, title: string, again = false) {
+  await postRow(page, title)
+    .getByRole('button', { name: again ? 'Đăng lại' : 'Đăng bài' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Đăng bài cho thành viên' });
+  const confirm = dialog.getByRole('button', { name: 'Đăng bài' });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole('checkbox', { name: /Tôi đã đọc lại bài/ }).check();
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(postRow(page, title).getByRole('button', { name: 'Ẩn bài' })).toBeVisible();
 }
 
-test('native owner clan/roles/invitation → invitee acceptance → website/post lifecycle and real private-reader, without provider bypass', async ({
+test('the owner invites, publishes the clan page and a post; the invitee joins, reads them and gets a title', async ({
   page,
   request,
 }) => {
-  const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
-  const email = `fe-${suffix}@example.test`;
-  const ownerEmail = `fe-owner-${suffix}@example.test`;
-  const ownerPassword = password;
-  await register(request, ownerEmail);
-  await register(request, email);
-  const owner = await endpoint<Account>(request, '/auth/login', 'POST', {
-    email: ownerEmail,
-    password: ownerPassword,
-  });
-  const clan = await endpoint<Clan>(
+  const ownerEmail = fixtureEmail();
+  const memberEmail = fixtureEmail();
+  const suffix = suffixOf(ownerEmail);
+  const owner = await register(request, ownerEmail, password, 'Chủ trang dòng họ thử riêng');
+  await register(request, memberEmail, password, 'Thành viên được mời thử riêng');
+  const clan = await call<{ id: number; name: string }>(
     request,
     '/clans',
     'POST',
     {
       name: `Dòng họ website ${suffix}`,
       code: `CW-${suffix}`,
-      description: 'Bản thử riêng cho FE–BE, không thay dữ liệu preview gốc.',
+      description: 'Bản thử riêng cho FE–BE, không thay dữ liệu trình diễn.',
     },
     owner.accessToken,
-    201,
   );
-  await login(page, ownerEmail, ownerPassword);
-  await page.getByRole('button', { name: clan.name, exact: false }).click();
-  await page.getByRole('button', { name: 'Dòng họ & thành viên', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Thành viên tài khoản & vai trò' })).toBeVisible();
-  await page.getByText('Thiết lập vai trò nâng cao', { exact: true }).click();
-  await page
-    .getByRole('combobox', { name: 'Loại vai trò', exact: true })
-    .selectOption('CLAN_MANAGER');
-  await page.getByLabel('Tên hiển thị', { exact: true }).fill('Quản lý nội dung kiểm thử');
-  await page.getByRole('button', { name: 'Tạo vai trò', exact: true }).click();
-  await expect(
-    page.getByText('Máy chủ đã ghi nhận thay đổi thành viên / vai trò.', { exact: true }),
-  ).toBeVisible();
-  await page.getByLabel('Email người được mời').fill(email);
-  await page.getByRole('button', { name: 'Tạo lời mời', exact: true }).click();
-  const invitation = page
-    .locator('.bc-list article')
-    .filter({ has: page.getByRole('heading', { name: email, exact: true }) });
-  await expect(invitation).toBeVisible();
-  const code = (await invitation.locator('code').innerText()).trim();
-  expect(code.length).toBeGreaterThan(0);
 
-  await page.getByRole('button', { name: 'Website dòng họ', exact: true }).click();
-  await page.getByLabel('Đường dẫn website', { exact: true }).fill(`dong-ho-${suffix}`);
-  await page.getByLabel('Tiêu đề website', { exact: true }).fill('Nơi lưu giữ ký ức gia đình');
+  // Owner: invitation code from the permissions screen.
+  await uiLogin(page, ownerEmail, password, clan.name);
+  await go(page, '/administration/permissions');
   await page
-    .getByLabel('Giới thiệu website', { exact: true })
-    .fill('Nội dung website nội bộ lưu bởi BE thật.');
-  await page.getByRole('button', { name: 'Tạo bản nháp website', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Thiết lập website', exact: true })).toBeVisible();
-  const publishSite = page.getByRole('button', {
-    name: 'Xuất bản website theo phạm vi đã chọn',
-    exact: true,
-  });
-  await expect(publishSite).toBeDisabled();
-  await page.getByRole('checkbox', { name: /Tôi đã rà soát nội dung/ }).check();
-  await publishSite.click();
-  await expect(
-    page.getByRole('button', { name: 'Ngừng xuất bản website', exact: true }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Bài viết', exact: true }).click();
-  await page.getByRole('button', { name: 'Soạn bài viết', exact: true }).click();
-  await page.getByLabel('Đường dẫn bài viết', { exact: true }).fill(`ky-uc-${suffix}`);
-  await page.getByLabel('Tiêu đề bài viết', { exact: true }).fill('Ngày đoàn viên kiểm thử');
-  await page
-    .getByLabel('Nội dung bài viết', { exact: true })
-    .fill('Bản ghi native, không chạy <script> hoặc HTML tùy ý.');
-  await page.getByRole('button', { name: 'Lưu bản nháp bài viết', exact: true }).click();
-  await expect(page.getByRole('heading', { name: /Biên tập bài #/ })).toBeVisible();
-  await page.getByRole('checkbox', { name: /Tôi đồng ý công bố bài đã lưu/ }).check();
-  await page.getByRole('button', { name: 'Xuất bản bài viết', exact: true }).click();
-  await expect(
-    page.getByRole('button', { name: 'Ẩn bài viết để chỉnh sửa', exact: true }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Ẩn bài viết để chỉnh sửa', exact: true }).click();
-  await page.getByLabel('Tiêu đề bài viết', { exact: true }).fill('Ngày đoàn viên đã chỉnh sửa');
-  await page.getByRole('button', { name: 'Lưu bản nháp bài viết', exact: true }).click();
-  await page.getByRole('checkbox', { name: /Tôi đồng ý công bố bài đã lưu/ }).check();
-  await page.getByRole('button', { name: 'Xuất bản bài viết', exact: true }).click();
-  await expect(
-    page.getByRole('button', { name: 'Ẩn bài viết để chỉnh sửa', exact: true }),
-  ).toBeVisible();
-  await signout(page);
-  await login(page, email, password);
-  await page.getByRole('button', { name: 'Tham gia / lời mời', exact: true }).click();
-  await page.getByLabel('Mã lời mời từ BE', { exact: true }).fill(code);
-  await page.getByRole('button', { name: 'Kiểm tra lời mời', exact: true }).click();
-  await expect(
-    page.getByText(`Trạng thái: PENDING · Dòng họ #${clan.id}`, { exact: true }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Xác nhận tham gia', exact: true }).click();
-  await expect(
-    page.getByText(`Trạng thái: ACCEPTED · Dòng họ #${clan.id}`, { exact: true }),
-  ).toBeVisible();
-  const changeClan = page.getByRole('button', { name: /Đổi dòng họ/ });
-  if (await changeClan.isVisible()) await changeClan.click();
-  await page.getByRole('button', { name: clan.name, exact: false }).click();
-  await page.getByRole('button', { name: 'Website dòng họ', exact: true }).click();
-  await page
-    .getByRole('button', { name: 'Đọc website theo quyền thành viên', exact: true })
+    .getByRole('button', { name: /Mời thành viên|Mời thêm/ })
+    .first()
     .click();
-  await expect(
-    page.getByRole('heading', { name: 'Nơi lưu giữ ký ức gia đình', exact: true }),
-  ).toBeVisible();
+  const invite = page.getByRole('dialog', { name: 'Mời thành viên tham gia' });
+  await invite.getByLabel('Email người được mời').fill(memberEmail);
+  await invite.getByRole('button', { name: 'Tạo lời mời' }).click();
+  const code = (await invite.locator('.api-invite-code code').innerText()).trim();
+  expect(code).toMatch(/^[A-Z0-9-]{6,}$/);
+  await invite.getByRole('button', { name: 'Xong' }).click();
+
+  // Owner: create and publish the clan page, then one post through its whole life.
+  await go(page, '/administration/public-page');
+  await page.getByLabel(/^Tên trang/).fill('Nơi lưu giữ ký ức gia đình');
+  await page.getByLabel(/^Lời giới thiệu/).fill('Nội dung trang nội bộ lưu bởi máy BE thật.');
+  await page.getByLabel('Địa chỉ trang').fill(`dong-ho-${suffix}`);
+  await page.getByRole('button', { name: 'Tạo trang dòng họ' }).click();
+  await expect(page.getByText('Chưa xuất bản', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Xuất bản cho thành viên' }).click();
+  const publishSite = page.getByRole('dialog', { name: 'Xuất bản trang dòng họ?' });
+  await expect(publishSite.getByRole('button', { name: 'Xuất bản', exact: true })).toBeDisabled();
+  await publishSite.getByRole('checkbox').check();
+  await publishSite.getByRole('button', { name: 'Xuất bản', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Gỡ xuất bản' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Viết bài mới' }).click();
+  const composer = page.getByRole('dialog', { name: 'Viết bài mới' });
+  await composer.getByLabel(/^Tiêu đề/).fill('Ngày đoàn viên kiểm thử');
+  await composer
+    .getByRole('textbox', { name: /^Nội dung/ })
+    .fill('Bản ghi gốc, không chạy <script> hoặc HTML tùy ý.');
+  await composer.getByRole('button', { name: 'Lưu bản nháp' }).click();
+  await expect(composer).toHaveCount(0);
+  await publishPost(page, 'Ngày đoàn viên kiểm thử');
+  // A published post is hidden first, edited, then published again.
+  await postRow(page, 'Ngày đoàn viên kiểm thử').getByRole('button', { name: 'Sửa' }).click();
   await page
-    .getByRole('button', { name: 'Đọc bài: Ngày đoàn viên đã chỉnh sửa', exact: true })
+    .getByRole('dialog', { name: 'Sửa bài đang hiển thị?' })
+    .getByRole('button', { name: 'Ẩn bài và sửa' })
     .click();
+  const editor = page.getByRole('dialog', { name: 'Sửa bài viết' });
+  await editor.getByLabel(/^Tiêu đề/).fill('Ngày đoàn viên đã chỉnh sửa');
+  await editor.getByRole('button', { name: 'Lưu bản nháp' }).click();
+  await expect(editor).toHaveCount(0);
+  // Saving an edit turns the post back into a draft on the server.
+  await publishPost(page, 'Ngày đoàn viên đã chỉnh sửa');
+  // Hidden without editing, it comes back with "Đăng lại".
+  await postRow(page, 'Ngày đoàn viên đã chỉnh sửa')
+    .getByRole('button', { name: 'Ẩn bài' })
+    .click();
+  await publishPost(page, 'Ngày đoàn viên đã chỉnh sửa', true);
+  await uiLogout(page);
+
+  // Invitee: join with the code, then read the page and the post as a member.
+  await uiLogin(page, memberEmail, password);
+  await go(page, `/join?code=${encodeURIComponent(code)}`);
+  const found = page.getByRole('region', { name: 'Lời mời tìm thấy' });
+  await expect(found.getByRole('heading', { name: clan.name })).toBeVisible();
+  await found.getByRole('button', { name: 'Tham gia dòng họ' }).click();
+  const accept = page.getByRole('dialog', { name: 'Xác nhận tham gia dòng họ' });
+  await accept.getByRole('checkbox').check();
+  await accept.getByRole('button', { name: 'Xác nhận tham gia' }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
   await expect(
-    page.getByText('Bản ghi native, không chạy <script> hoặc HTML tùy ý.', { exact: true }),
+    page.locator('aside.desktop-sidebar').getByRole('button', { name: new RegExp(clan.name) }),
   ).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Thiết lập website', exact: true })).toHaveCount(
-    0,
-  );
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  // Confirm the server membership persisted; no FE role selector or database shortcut.
-  const latestOwner = await endpoint<Account>(request, '/auth/login', 'POST', {
-    email: ownerEmail,
-    password: ownerPassword,
-  });
-  const memberships = await endpoint<{ content: { userId: number; status: string }[] }>(
+  await go(page, '/website');
+  await expect(
+    page.getByRole('heading', { name: 'Nơi lưu giữ ký ức gia đình', level: 1 }),
+  ).toBeVisible();
+  await page.getByRole('link', { name: /Ngày đoàn viên đã chỉnh sửa.*Đọc bài/ }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Ngày đoàn viên đã chỉnh sửa', level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByText('Bản ghi gốc, không chạy <script> hoặc HTML tùy ý.')).toBeVisible();
+  await expect(
+    page.locator('aside.desktop-sidebar').getByRole('link', { name: 'Quản trị dòng họ' }),
+  ).toHaveCount(0);
+  await expectNoSideScroll(page);
+  await uiLogout(page);
+
+  // Owner: give the new member the "Quản lý dòng họ" title (the clan does not have it yet).
+  const memberAccount = await apiLogin(request, memberEmail, password);
+  await uiLogin(page, ownerEmail, password, clan.name);
+  await go(page, '/administration/permissions');
+  // Other accounts are shown by the e-mail they were invited with.
+  await page.getByRole('row').filter({ hasText: memberEmail }).getByRole('button').click();
+  const title = page.locator('.api-person-editor').getByRole('combobox', { name: /^Chức danh/ });
+  await title.selectOption({ label: 'Quản lý dòng họ' });
+  await page.getByRole('button', { name: 'Lưu chức danh' }).click();
+  await expect(page.getByText(/Đã cập nhật chức danh/)).toBeVisible();
+  const memberships = await call<{
+    content: { userId: number; status: string; roleId: number }[];
+  }>(request, `/clans/${clan.id}/members?page=0&size=20`, 'GET', undefined, owner.accessToken);
+  const joined = memberships.content.find((row) => row.userId === memberAccount.user.id);
+  expect(joined?.status).toBe('ACTIVE');
+  const roles = await call<{ id: number; code: string }[]>(
     request,
-    `/clans/${clan.id}/members?page=0&size=20`,
+    `/clans/${clan.id}/roles`,
     'GET',
     undefined,
-    latestOwner.accessToken,
+    owner.accessToken,
   );
-  expect(
-    memberships.content.some(
-      (membership) => membership.status === 'ACTIVE' && membership.userId !== owner.user.id,
-    ),
-  ).toBe(true);
+  expect(roles.find((role) => role.id === joined?.roleId)?.code).toBe('CLAN_MANAGER');
 });

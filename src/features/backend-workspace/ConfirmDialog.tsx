@@ -1,7 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
 import { isDialogBackdropClick } from '@/shared/lib/dialog-backdrop';
-import { WorkspaceProblem } from './WorkspaceStates';
+import { WorkspaceProblem, problemKind } from './WorkspaceStates';
 
 /**
  * Asks once before an action that changes shared data. While the request runs the dialog
@@ -31,6 +31,9 @@ export function ConfirmDialog({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // Several confirmations can live on one page (publish, remove a picture…): each names itself.
+  const titleId = useId();
+  const kind = error ? problemKind(error) : null;
   useEffect(() => {
     const dialog = ref.current;
     if (open && !dialog?.open) dialog?.showModal();
@@ -40,7 +43,7 @@ export function ConfirmDialog({
     <dialog
       ref={ref}
       className="info-dialog api-confirm-dialog"
-      aria-labelledby="api-confirm-title"
+      aria-labelledby={titleId}
       onKeyDown={cycleDialogFocus}
       onCancel={(event) => {
         event.preventDefault();
@@ -53,9 +56,23 @@ export function ConfirmDialog({
         if (!pending && isDialogBackdropClick(event)) onClose();
       }}
     >
-      <h2 id="api-confirm-title">{title}</h2>
+      <h2 id={titleId}>{title}</h2>
       <div className="api-confirm-body">{children}</div>
-      {error ? <WorkspaceProblem error={error} scope="thao tác này" compact /> : null}
+      {error ? (
+        <WorkspaceProblem
+          error={error}
+          scope="thao tác này"
+          compact
+          title={
+            kind === 'other'
+              ? 'Chưa thực hiện được'
+              : kind === 'denied'
+                ? 'Bạn chưa có quyền làm việc này'
+                : undefined
+          }
+          description={kind === 'denied' && error instanceof Error ? error.message : undefined}
+        />
+      ) : null}
       <div className="inline-actions dialog-actions">
         <button
           type="button"

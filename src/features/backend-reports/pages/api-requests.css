@@ -182,6 +182,29 @@
   font-weight: 400;
   line-height: 1.7;
 }
+/* The review dialog after a refresh: why this step is not possible any more. */
+.api-report-blocked {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 1px dashed var(--gold-border);
+  border-radius: 9px;
+  background: #f7eedc80;
+  color: var(--gold-text);
+  font-size: 13px;
+  line-height: 1.75;
+  animation: api-report-blocked-in 220ms ease-out;
+}
+@keyframes api-report-blocked-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .api-report-blocked {
+    animation: none;
+  }
+}
 .api-report-count {
   color: var(--muted);
   font-size: 11px;

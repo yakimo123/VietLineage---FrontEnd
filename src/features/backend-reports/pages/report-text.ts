@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { reportTarget } from '../model';
+import type { ReportDetail, reportTarget } from '../model';
 
 export type ReportTarget = z.infer<typeof reportTarget>;
 export type TargetType = ReportTarget['type'];
@@ -66,6 +66,26 @@ export function availabilityNote(value: Availability, reader: 'reporter' | 'owne
     return 'Nội dung được phản ánh không còn hiển thị (có thể đã được xóa hoặc ẩn).';
   if (value === 'REVIEW_UNAVAILABLE')
     return 'Quản trị viên dòng họ đang tạm ngưng nên phản ánh sẽ được xem xét sau.';
+  return null;
+}
+
+/**
+ * Why the report in the review dialog can no longer take this step, once it has been read
+ * again. A "not adjusted" conclusion must describe the content as it was when review started.
+ */
+export function reviewBlocker(report: ReportDetail, mode: 'start' | 'conclude', userId: string) {
+  if (report.reviewAvailability !== 'AVAILABLE')
+    return availabilityNote(report.reviewAvailability, 'owner') ?? 'Phản ánh này chưa thể xem xét.';
+  if (mode === 'start')
+    return report.status === 'PENDING' ? null : 'Phản ánh này đã có người nhận xem xét.';
+  if (report.status !== 'REVIEWING' || String(report.review?.reviewerId) !== userId)
+    return 'Phản ánh này đã được kết luận hoặc không còn do bạn xem xét.';
+  const review = report.review;
+  if (
+    review?.reviewedTargetVersion != null &&
+    review.reviewedTargetVersion !== review.currentTargetVersion
+  )
+    return 'Nội dung được phản ánh đã thay đổi sau khi bạn nhận xem xét, nên không thể ghi kết luận “không điều chỉnh”. Ghi nhận “đã điều chỉnh theo phản ánh” đang hoàn thiện.';
   return null;
 }
 

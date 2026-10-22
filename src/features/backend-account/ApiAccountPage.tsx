@@ -19,14 +19,18 @@ import {
   X,
 } from 'lucide-react';
 import { Badge } from '@/shared/ui';
-import { ApiError } from '@/shared/api/client';
+import { ApiError, isUnavailableFeature } from '@/shared/api/client';
 import { checkImage, uploadImage } from '@/shared/api/image-upload';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useSession } from '@/features/auth/session';
 import { passwordSchema } from '@/features/auth/schemas';
 import { useApiClan, useClanDirectory } from '@/features/backend-workspace/clan-context';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
-import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
+import {
+  WorkspaceProblem,
+  WorkspaceSkeleton,
+  problemKind,
+} from '@/features/backend-workspace/WorkspaceStates';
 import { backendAccountRepository } from '@/features/backend-clan/repository';
 import type { BackendAccount } from '@/features/backend-clan/model';
 import { genealogyRepository } from '@/features/backend-genealogy/repository';
@@ -289,7 +293,14 @@ function ProfileSection({
             Email dùng để đăng nhập và nhận lời mời; hiện chưa đổi được.
           </small>
         </label>
-        {save.isError && <WorkspaceProblem error={save.error} scope="hồ sơ" compact />}
+        {save.isError && (
+          <WorkspaceProblem
+            error={save.error}
+            scope="hồ sơ"
+            compact
+            title={problemKind(save.error) === 'other' ? 'Chưa lưu được tên và ảnh' : undefined}
+          />
+        )}
         <div className="inline-actions">
           <button
             type="button"
@@ -680,6 +691,15 @@ function PhoneSection({
             title={
               send.error instanceof ApiError && send.error.status === 409
                 ? 'Số này đã được tài khoản khác xác minh'
+                : isUnavailableFeature(send.error)
+                  ? 'Xác minh qua tin nhắn đang hoàn thiện'
+                  : problemKind(send.error) === 'other'
+                    ? 'Chưa gửi được mã xác minh'
+                    : undefined
+            }
+            description={
+              isUnavailableFeature(send.error)
+                ? 'Hệ thống chưa gửi được tin nhắn nên chưa có mã nào được gửi. Số điện thoại của bạn chưa thay đổi.'
                 : undefined
             }
           />

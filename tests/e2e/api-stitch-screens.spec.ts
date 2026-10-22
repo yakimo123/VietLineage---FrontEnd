@@ -1,5 +1,15 @@
-import { readFileSync } from 'node:fs';
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import {
+  answer,
+  envelope,
+  expectPlainWords,
+  go,
+  paged,
+  recording,
+  serve,
+  signIn,
+  watchConsole,
+} from '../support/stitch-replay';
 
 /**
  * Server mode keeps the Stitch screens: same sidebar, URLs and layouts, filled from the clan API.
@@ -11,152 +21,6 @@ test.skip(
   process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true',
   'Isolated API-mode contract tests replayed from recorded fixtures, not live backend evidence.',
 );
-
-type Reply = { status: number; body: unknown };
-type Account = {
-  id: number;
-  fullName: string;
-  email: string;
-  status: string;
-  emailVerified: boolean;
-  phoneVerified: boolean;
-};
-type Recording = {
-  meta: { recordedAt: string; clan: string; user: Account };
-  reads: Record<string, Reply>;
-};
-const recording = (role: 'owner' | 'member'): Recording =>
-  JSON.parse(
-    readFileSync(new URL(`../fixtures/api-stitch/${role}.json`, import.meta.url), 'utf8'),
-  ) as Recording;
-
-const accessToken = 'stitch-contract-access';
-const envelope = (status: number, data: unknown, errorCode?: string) => ({
-  status,
-  message: status < 400 ? 'Success' : 'Contract fixture',
-  ...(errorCode ? { errorCode } : {}),
-  data,
-});
-
-/** Implementation words, raw error codes and empty values a family member should never read. */
-const technicalWords =
-  /\b(?:backend|frontend|endpoint|token|json|http|undefined|null|NaN)\b|máy chủ|phiên bản|\[object Object\]/i;
-const technicalCodes = /\b(?:BE|FE|API)\b|\b[A-Z]{2,}(?:_[A-Z0-9]+)+\b/;
-
-type Write = { method: string; path: string; headers: Record<string, string>; body: unknown };
-type Handler = (route: Route, write: Write) => Promise<void>;
-
-/**
- * Event windows carry "now" to the second (from=2026-10-21T15:54:44). The clock is pinned to
- * the recording start, so only the time of day differs; dates and fixed bounds still decide.
- */
-const readKey = (key: string) =>
-  key.replace(/(\d{4}-\d{2}-\d{2})T(?!00%3A00%3A00)\d{2}%3A\d{2}%3A\d{2}/g, '$1T~');
-
-/** Serve recorded reads; every write must be answered by the test itself. */
-async function serve(
-  page: Page,
-  rec: Recording,
-  handlers: Record<string, Handler> = {},
-  /** Extra fields in the login answer, e.g. a forged role that must grant nothing. */
-  loginExtras: Record<string, unknown> = {},
-) {
-  const misses: string[] = [];
-  const unauthorized: string[] = [];
-  const writes: Write[] = [];
-  const reads = new Map(Object.entries(rec.reads).map(([key, reply]) => [readKey(key), reply]));
-  await page.route('**/api/v1/**', async (route) => {
-    const request = route.request();
-    const url = new URL(request.url());
-    const path = url.pathname.replace(/^\/api\/v1/, '');
-    const method = request.method();
-    if (method === 'POST' && path === '/auth/login')
-      return route.fulfill({
-        status: 200,
-        json: envelope(200, {
-          accessToken,
-          refreshToken: 'stitch-contract-refresh',
-          tokenType: 'Bearer',
-          expiresIn: 3600,
-          user: { ...rec.meta.user, ...loginExtras },
-        }),
-      });
-    if (path === '/auth/logout') return route.fulfill({ status: 200, json: envelope(200, null) });
-    if (request.headers().authorization !== `Bearer ${accessToken}`)
-      unauthorized.push(`${method} ${path}`);
-    if (method !== 'GET') {
-      const write = {
-        method,
-        path,
-        headers: request.headers(),
-        body: request.postData() ? (request.postDataJSON() as unknown) : null,
-      };
-      writes.push(write);
-      const handler = handlers[`${method} ${path}`];
-      if (handler) return handler(route, write);
-      return route.fulfill({
-        status: 409,
-        json: envelope(409, null, 'CONTRACT_WRITE_NOT_EXPECTED'),
-      });
-    }
-    const reply = reads.get(readKey(`${path}${url.search}`));
-    if (!reply) {
-      misses.push(`${path}${url.search}`);
-      return route.fulfill({ status: 404, json: envelope(404, null, 'RESOURCE_NOT_FOUND') });
-    }
-    return route.fulfill({ status: reply.status, json: reply.body });
-  });
-  return { misses, unauthorized, writes };
-}
-
-function watchConsole(page: Page) {
-  const problems: string[] = [];
-  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
-  page.on('console', (message) => {
-    // A refused read is logged by the browser itself; the screen state is asserted instead.
-    if (message.type() === 'error' && !/Failed to load resource/.test(message.text()))
-      problems.push(message.text());
-  });
-  return problems;
-}
-
-async function signIn(page: Page, rec: Recording) {
-  await page.clock.setFixedTime(new Date(rec.meta.recordedAt));
-  await page.goto('/login');
-  await page.getByLabel('Địa chỉ email', { exact: true }).fill(rec.meta.user.email);
-  await page.getByLabel('Mật khẩu', { exact: true }).fill('StitchContract2026!');
-  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
-  // Several readable clans open the chooser once every clan has been checked; a single one is
-  // entered directly. Either way the sidebar ends up naming the clan.
-  const name = new RegExp(rec.meta.clan);
-  const choice = page.locator('dialog[open], .clan-scope').getByRole('button', { name }).first();
-  const chosen = page.locator('aside.desktop-sidebar').getByRole('button', { name });
-  await expect(choice.or(chosen).first()).toBeVisible({ timeout: 15_000 });
-  if (await choice.isVisible()) await choice.click();
-  await expect(chosen).toBeVisible();
-  await expect(page.locator('dialog[open]')).toHaveCount(0);
-  await expect(page.locator('main h1').first()).toBeVisible();
-}
-
-/** In-app navigation: the API session lives in memory, so a reload would sign out by design. */
-async function go(page: Page, target: string) {
-  await page.evaluate((path) => {
-    window.history.pushState({}, '', path);
-    window.dispatchEvent(new PopStateEvent('popstate'));
-  }, target);
-  await page.waitForLoadState('networkidle');
-  await expect(page.locator('main .workspace-skeleton, main .page-skeleton')).toHaveCount(0, {
-    timeout: 15_000,
-  });
-}
-
-async function expectPlainWords(page: Page, where: string) {
-  // Links shown for copying (the member or guest address of the clan page) are content.
-  const text = (await page.locator('body').innerText()).replace(/https?:\/\/\S+/g, ' ');
-  expect.soft(text.match(technicalWords)?.[0], `${where}: technical wording`).toBeUndefined();
-  expect.soft(text.match(technicalCodes)?.[0], `${where}: raw code`).toBeUndefined();
-}
 
 const sharedScreens = [
   '/dashboard',
@@ -256,14 +120,12 @@ test('a donation pledge is refused honestly while the receiving bank is unapprov
 }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   const rec = recording('member');
-  const pledges: Write[] = [];
+  const pledges: { headers: Record<string, string>; body: unknown }[] = [];
   const traffic = await serve(page, rec);
   // Registered after the replay, so it answers first; other methods fall back to the replay.
   await page.route('**/api/v1/clans/*/donation-campaigns/*/donations', async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     pledges.push({
-      method: 'POST',
-      path: new URL(route.request().url()).pathname,
       headers: route.request().headers(),
       body: route.request().postDataJSON() as unknown,
     });
@@ -312,8 +174,8 @@ test('a report keeps one request id and says the intake channel is being finishe
   const rec = recording('member');
   const bodies: Record<string, unknown>[] = [];
   const traffic = await serve(page, rec, {
-    'POST /clans/3/reports': async (route, write) => {
-      bodies.push(write.body as Record<string, unknown>);
+    'POST /clans/3/reports': async (route, call) => {
+      bodies.push(call.body as Record<string, unknown>);
       await route.fulfill({ status: 503, json: envelope(503, null, 'REPORT_POLICY_UNAVAILABLE') });
     },
   });
@@ -339,6 +201,75 @@ test('a report keeps one request id and says the intake channel is being finishe
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
   );
   await expectPlainWords(page, 'report refusal');
+  expect(traffic.misses).toEqual([]);
+});
+
+test('a proposal sent in parts never sends the accepted part twice', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const rec = recording('member');
+  const graphKey = '/family-trees/3/graph?maxNodes=500&maxEdges=1500&direction=FAMILY&depth=20';
+  const graph = (rec.reads[graphKey]!.body as { data: { nodes: Record<string, unknown>[] } }).data;
+  // The husband's profile is already in the tree but not yet linked to his wife.
+  const husband = {
+    ...graph.nodes.find((node) => node.id === 15)!,
+    id: 30,
+    fullName: 'Phan Văn Tài',
+    birthYear: 1974,
+    earliestBirth: '1974-01-01',
+    latestBirth: '1974-12-31',
+  };
+  const proposals: Record<string, unknown>[] = [];
+  const traffic = await serve(page, rec, {
+    [`GET ${graphKey}`]: (route) =>
+      route.fulfill({ json: envelope(200, { ...graph, nodes: [...graph.nodes, husband] }) }),
+    // Her profile page lists sources; none were recorded for her.
+    'GET /family-trees/3/evidence?memberId=16&page=0&size=20': answer(200, paged([])),
+    'POST /family-trees/3/proposals': async (route, call) => {
+      const body = call.body as Record<string, unknown>;
+      proposals.push(body);
+      // The profile change is accepted for review; the marriage is refused.
+      if (proposals.length > 1)
+        return route.fulfill({ status: 404, json: envelope(404, null, 'RESOURCE_NOT_FOUND') });
+      await route.fulfill({
+        status: 201,
+        json: envelope(201, {
+          id: 40,
+          version: 0,
+          treeId: 3,
+          proposerId: rec.meta.user.id,
+          action: body.action,
+          targetId: body.targetId,
+          title: body.title,
+          description: body.description,
+          status: 'PENDING',
+          payloadJson: JSON.stringify(body.payload),
+        }),
+      });
+    },
+  });
+  await signIn(page, rec);
+  await go(page, '/members/16/edit');
+  await page.getByLabel('Quê quán', { exact: true }).fill('Thạch Hà, Hà Tĩnh');
+  const spouse = page.getByRole('combobox', { name: 'Vợ/chồng', exact: true });
+  await spouse.fill('Phan Văn');
+  await page.getByRole('option', { name: /Phan Văn Tài/ }).click();
+  await page.getByLabel('Lý do chỉnh sửa *').fill('Theo sổ hộ khẩu và giấy đăng ký kết hôn.');
+  await page.getByRole('button', { name: /Gửi đề xuất/ }).click();
+  await expect(page).toHaveURL(/\/members\/16\?proposed=1&relationIssues=1$/);
+  await expect(page.locator('.members-notice[role="status"]')).toContainText(
+    'Đã gửi đề xuất để quản trị viên dòng họ xét duyệt. Hồ sơ chỉ thay đổi sau khi được duyệt. 1 quan hệ gia đình chưa gửi được — hãy thử gửi lại.',
+  );
+  expect(proposals).toHaveLength(2);
+  expect(proposals[0]).toMatchObject({
+    action: 'PATCH_MEMBER',
+    targetId: 16,
+    payload: { hometown: 'Thạch Hà, Hà Tĩnh', expectedVersion: expect.any(Number) },
+  });
+  expect(proposals[1]).toMatchObject({
+    action: 'CREATE_RELATIONSHIP',
+    payload: { fromMemberId: 16, toMemberId: 30, relationshipType: 'SPOUSE' },
+  });
+  await expectPlainWords(page, 'proposal sent in parts');
   expect(traffic.misses).toEqual([]);
 });
 

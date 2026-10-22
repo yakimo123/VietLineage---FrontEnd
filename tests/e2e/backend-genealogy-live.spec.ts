@@ -1,332 +1,375 @@
-import { randomUUID } from 'node:crypto';
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext } from '@playwright/test';
+import {
+  assertOwnedLoopback,
+  call,
+  fixtureEmail,
+  register,
+  suffixOf,
+  uiLogin,
+  uiLogout,
+  type Tokens,
+} from '../support/live-backend';
+import { expectNoSideScroll, go } from '../support/stitch-replay';
+
 test.skip(
   process.env.PLAYWRIGHT_BACKEND_LIVE !== 'true',
   'Opt-in only, writes fictional fixtures to the separately owned loopback H2 BE.',
 );
-test.use({ trace: 'off', video: 'off', screenshot: 'off' });
-test.setTimeout(120_000);
-const origin = 'http://127.0.0.1:18081';
-const email = 'fe-preview-owner@example.test';
-const password = 'TestVietLineage2026!';
-type Tokens = { accessToken: string; user: { id: number } };
+test.use({
+  trace: 'off',
+  video: 'off',
+  screenshot: 'off',
+  viewport: { width: 1440, height: 1000 },
+});
+test.setTimeout(180_000);
+const password = 'NativeGenealogyTest2026!';
 type Member = {
   id: number;
   version: number;
-  hometown?: string;
-  birthDate?: { precision: string; year: number; day?: number };
+  fullName: string;
+  hometown?: string | null;
+  birthDate?: { precision: string; year: number; month?: number | null; day?: number | null };
   names: { value: string }[];
 };
-async function call<T>(
-  request: APIRequestContext,
-  path: string,
-  token: string,
-  method = 'GET',
-  data?: unknown,
-  expected = method === 'POST' ? 201 : 200,
-): Promise<T> {
-  const response = await request.fetch(`${origin}/api/v1${path}`, {
-    method,
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    ...(data === undefined ? {} : { data }),
-    maxRedirects: 0,
-  });
-  expect(response.status(), `${method} ${path} real HTTP status`).toBe(expected);
-  return ((await response.json()) as { data: T }).data;
-}
+test.beforeAll(({ baseURL }) => assertOwnedLoopback(baseURL));
+
+/** A fresh owner with one clan and tree holding a father, a mother and their child. */
 async function setup(request: APIRequestContext) {
-  const tokens = await call<Tokens>(request, '/auth/login', '', 'POST', { email, password }, 200);
-  const label = `FE genealogy ${randomUUID().slice(0, 8)}`;
-  const clan = await call<{ id: number }>(request, '/clans', tokens.accessToken, 'POST', {
-    name: label,
-    code: `FE-${randomUUID().slice(0, 8).toUpperCase()}`,
-    description: 'Dữ liệu giả kiểm thử native genealogy, không gia phả thật.',
-  });
-  const tree = await call<{ id: number }>(request, '/family-trees', tokens.accessToken, 'POST', {
-    clanId: clan.id,
-    name: `${label} tree`,
-  });
-  async function person(fullName: string, year: number, gender = 'UNKNOWN') {
-    return call<Member>(request, '/family-members', tokens.accessToken, 'POST', {
-      familyTreeId: tree.id,
-      fullName,
-      gender,
-      lifeStatus: 'ALIVE',
-      visibility: 'MEMBERS_ONLY',
-      birthDate: { calendar: 'SOLAR', precision: 'YEAR', qualifier: 'EXACT', year },
-      names: [],
-    });
-  }
+  const ownerEmail = fixtureEmail();
+  const suffix = suffixOf(ownerEmail);
+  const owner = await register(request, ownerEmail, password, 'Chủ gia phả kiểm thử riêng');
+  const clan = await call<{ id: number; name: string }>(
+    request,
+    '/clans',
+    'POST',
+    {
+      name: `Dòng họ gia phả ${suffix}`,
+      code: `GP-${suffix}`,
+      description: 'Dữ liệu giả kiểm thử gia phả, không phải gia phả thật.',
+    },
+    owner.accessToken,
+  );
+  const tree = await call<{ id: number }>(
+    request,
+    '/family-trees',
+    'POST',
+    { clanId: clan.id, name: `Gia phả kiểm thử ${suffix}` },
+    owner.accessToken,
+  );
+  const person = (fullName: string, year: number, gender = 'UNKNOWN') =>
+    call<Member>(
+      request,
+      '/family-members',
+      'POST',
+      {
+        familyTreeId: tree.id,
+        fullName,
+        gender,
+        lifeStatus: 'ALIVE',
+        visibility: 'MEMBERS_ONLY',
+        birthDate: { calendar: 'SOLAR', precision: 'YEAR', qualifier: 'EXACT', year },
+        names: [],
+      },
+      owner.accessToken,
+    );
   const father = await person('Nguyễn Cha — hồ sơ thử', 1940, 'MALE');
   const mother = await person('Trần Mẹ — hồ sơ thử', 1945, 'FEMALE');
-  const child = await person('Nguyễn Con — hồ sơ thử', 1970);
-  return { tokens, label, clan, tree, father, mother, child };
+  const child = await person('Nguyễn Con — hồ sơ thử', 1970, 'MALE');
+  return { ownerEmail, owner, clan, tree, father, mother, child, suffix };
 }
-async function open(page: Page, label: string) {
-  await page.goto('/login');
-  await page.getByLabel('Địa chỉ email', { exact: true }).fill(email);
-  await page.getByLabel('Mật khẩu', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
-  await expect(page).toHaveURL(/\/workspace$/);
-  const clan = page.getByRole('button').filter({ has: page.getByText(label, { exact: true }) });
-  await clan.click();
-  await page
-    .getByRole('button')
-    .filter({ has: page.getByText(`${label} tree`, { exact: true }) })
-    .click();
-  await page.getByRole('button', { name: 'Hồ sơ, quan hệ & duyệt thay đổi', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Gìn giữ từng mối liên hệ' })).toBeVisible();
-}
-async function personCard(page: Page, fullName: string) {
-  await page
-    .locator('.bg-record')
-    .filter({ has: page.getByText(fullName, { exact: true }) })
-    .click();
-}
-test.beforeAll(async ({ baseURL }) => {
-  if (
-    !baseURL ||
-    !['http://127.0.0.1:5210', 'http://127.0.0.1:5211'].includes(new URL(baseURL).origin)
-  )
-    throw new Error('Genealogy live tests require explicit owned loopback FE ports and H2 only.');
-});
-test('native UI writes structured profiles, owner parentage and real proposal approval/history', async ({
+
+const parentOf = (
+  request: APIRequestContext,
+  owner: Tokens,
+  treeId: number,
+  parent: Member,
+  child: Member,
+  parentRole: 'FATHER' | 'MOTHER',
+) =>
+  call(
+    request,
+    `/family-trees/${treeId}/relationships`,
+    'POST',
+    {
+      fromMemberId: parent.id,
+      toMemberId: child.id,
+      relationshipType: 'PARENT_CHILD',
+      parentageKind: 'BIOLOGICAL',
+      parentRole,
+      sourceNote: 'Dữ liệu giả kiểm thử quan hệ',
+      status: 'ACCEPTED',
+    },
+    owner.accessToken,
+  );
+
+test('the owner records a year-only profile with a mother; a member proposes, the owner approves', async ({
   page,
   request,
 }) => {
   const fixture = await setup(request);
-  await open(page, fixture.label);
-  await page.getByRole('button', { name: 'Thêm hồ sơ — chủ sở hữu', exact: true }).click();
-  const form = page.getByRole('form', { name: 'Tạo hồ sơ gia phả' });
-  await form.getByLabel('Họ tên', { exact: true }).fill('Nguyễn Mới — kiểm thử UI');
-  await form.getByLabel('Tình trạng cuộc đời').selectOption('ALIVE');
-  const birth = form
-    .locator('fieldset.bg-date')
-    .filter({ has: page.getByText('Ngày sinh', { exact: true }) });
-  await birth.getByRole('checkbox', { name: 'Có dữ kiện ngày' }).check();
-  await birth.getByLabel('Năm', { exact: true }).fill('2000');
-  await form.getByRole('button', { name: 'Thêm tên khác' }).click();
-  await form.getByLabel('Tên khác 1', { exact: true }).fill('Bí danh thử');
-  await form.getByLabel('Ghi nguồn tên').fill('Sổ giả trong test');
+  const memberEmail = fixtureEmail();
+  const member = await register(request, memberEmail, password, 'Thành viên đề xuất thử riêng');
+  await call(
+    request,
+    `/clans/${fixture.clan.id}/members`,
+    'POST',
+    { userId: member.user.id },
+    fixture.owner.accessToken,
+  );
+
+  await uiLogin(page, fixture.ownerEmail, password, fixture.clan.name);
+  await go(page, '/members/new');
+  await page.getByLabel('Họ và tên *', { exact: true }).fill('Nguyễn Mới — kiểm thử UI');
+  await page.getByLabel('Ngày sinh: năm').fill('2000');
+  await page.getByRole('button', { name: 'Thêm tên gọi khác' }).click();
+  await page.locator('.api-alias-row').getByLabel('Tên', { exact: true }).fill('Bí danh thử');
+  const mother = page.getByRole('combobox', { name: 'Mẹ', exact: true });
+  await mother.click();
+  await mother.fill('Trần Mẹ');
+  await page.getByRole('option', { name: /Trần Mẹ — hồ sơ thử/ }).click();
   const creating = page.waitForResponse(
     (r) =>
       new URL(r.url()).pathname === '/api/v1/family-members' && r.request().method() === 'POST',
   );
-  await form.getByRole('button', { name: 'Lưu hồ sơ lên máy chủ' }).click();
-  const createdResponse = await creating;
-  expect(createdResponse.status()).toBe(201);
-  const created = ((await createdResponse.json()) as { data: Member }).data;
+  await page.getByRole('button', { name: 'Lưu thành viên' }).click();
+  const created = ((await (await creating).json()) as { data: Member }).data;
+  await expect(page).toHaveURL(new RegExp(`/members/${created.id}\\?created=1$`));
   expect(created.birthDate).toMatchObject({ precision: 'YEAR', year: 2000 });
-  expect(created.birthDate?.day).toBeFalsy();
-  expect(created.names.map((n) => n.value)).toContain('Bí danh thử');
-  await personCard(page, 'Nguyễn Mới — kiểm thử UI');
-  await page.getByRole('button', { name: 'Chỉnh sửa / đề xuất', exact: true }).click();
-  const edit = page.getByRole('form', { name: 'Chỉnh sửa hồ sơ từ máy chủ' });
-  await edit.getByLabel('Quê quán', { exact: true }).fill('Quảng Nam — qua đề xuất UI');
-  await edit.getByLabel('Tiêu đề đề xuất').fill('Đối chiếu quê quán kiểm thử');
-  await edit
-    .getByLabel('Lý do / nguồn đối chiếu')
-    .fill('Nguồn hoàn toàn giả để kiểm thử workflow.');
-  const sending = page.waitForResponse(
-    (r) =>
-      new URL(r.url()).pathname === `/api/v1/family-trees/${fixture.tree.id}/proposals` &&
-      r.request().method() === 'POST',
+  expect(created.birthDate?.day ?? null).toBeNull();
+  expect(created.names.map((name) => name.value)).toContain('Bí danh thử');
+  const graph = await call<{ edges: { fromMemberId: number; toMemberId: number; role: string }[] }>(
+    request,
+    `/family-trees/${fixture.tree.id}/graph?maxNodes=500&maxEdges=1500&direction=FAMILY&depth=20`,
+    'GET',
+    undefined,
+    fixture.owner.accessToken,
   );
-  await edit.getByRole('button', { name: 'Gửi đề xuất', exact: true }).click();
-  expect((await sending).status()).toBe(201);
-  await page.getByRole('button', { name: 'Đề xuất & duyệt', exact: true }).click();
-  await page.locator('.bg-record').filter({ hasText: 'Đối chiếu quê quán kiểm thử' }).click();
-  await page.getByLabel('Lý do quyết định').fill('Đã đối chiếu nguồn thử, đồng ý.');
-  const review = page.waitForResponse(
-    (r) => new URL(r.url()).pathname.endsWith('/review') && r.request().method() === 'POST',
+  expect(graph.edges).toContainEqual(
+    expect.objectContaining({
+      fromMemberId: fixture.mother.id,
+      toMemberId: created.id,
+      role: 'MOTHER',
+    }),
   );
-  await page.getByRole('button', { name: 'Duyệt & áp dụng lên cây' }).click();
-  expect((await review).status()).toBe(200);
+  await uiLogout(page);
+
+  // A member cannot change the tree directly: the same form sends a proposal.
+  await uiLogin(page, memberEmail, password, fixture.clan.name);
+  await go(page, `/members/${created.id}/edit`);
+  await expect(page.getByRole('heading', { name: 'Đề xuất cập nhật hồ sơ' })).toBeVisible();
+  await page.getByLabel('Quê quán', { exact: true }).fill('Quảng Nam — qua đề xuất UI');
+  await page
+    .getByLabel('Lý do chỉnh sửa *')
+    .fill('Nguồn hoàn toàn giả để kiểm thử quy trình duyệt.');
+  await page.getByRole('button', { name: 'Gửi đề xuất' }).click();
+  await expect(page).toHaveURL(new RegExp(`/members/${created.id}\\?proposed=1$`));
+  const untouched = await call<Member>(
+    request,
+    `/family-members/${created.id}`,
+    'GET',
+    undefined,
+    fixture.owner.accessToken,
+  );
+  expect(untouched.hometown ?? null).toBeNull();
+  await uiLogout(page);
+
+  await uiLogin(page, fixture.ownerEmail, password, fixture.clan.name);
+  await go(page, '/administration/approvals');
+  await page.getByRole('button', { name: 'Phê duyệt' }).first().click();
+  const decision = page.getByRole('dialog', { name: 'Xác nhận phê duyệt' });
+  await decision.getByRole('checkbox').check();
+  await decision.getByRole('button', { name: 'Xác nhận phê duyệt' }).click();
+  await expect(page.getByText(/Đã duyệt đề xuất/)).toBeVisible();
   const updated = await call<Member>(
     request,
     `/family-members/${created.id}`,
-    fixture.tokens.accessToken,
+    'GET',
+    undefined,
+    fixture.owner.accessToken,
   );
   expect(updated.hometown).toBe('Quảng Nam — qua đề xuất UI');
   expect(updated.birthDate).toMatchObject({ precision: 'YEAR', year: 2000 });
-  await page.getByRole('button', { name: 'Quan hệ', exact: true }).click();
-  await page.getByRole('button', { name: 'Thêm quan hệ', exact: true }).click();
-  const relationship = page.getByRole('form', { name: 'Biên tập quan hệ gia phả' });
-  await relationship.getByLabel('Mã người đầu / cha mẹ').fill(String(fixture.mother.id));
-  await relationship.getByLabel('Mã người sau / con').fill(String(fixture.child.id));
-  await relationship.getByLabel('Vai trò cha mẹ').selectOption('MOTHER');
-  await relationship
-    .getByLabel('Nguồn xác nhận quan hệ')
-    .fill('Gia phả giả kiểm thử đúng mẹ của con.');
-  await relationship.getByLabel('Cách gửi').selectOption('direct');
-  const edgeSave = page.waitForResponse(
-    (r) => new URL(r.url()).pathname.endsWith('/relationships') && r.request().method() === 'POST',
+  const history = await call<{ content: { action?: string; entityId?: number }[] }>(
+    request,
+    `/family-trees/${fixture.tree.id}/history?page=0&size=20`,
+    'GET',
+    undefined,
+    fixture.owner.accessToken,
   );
-  await relationship.getByRole('button', { name: 'Lưu quan hệ lên máy chủ' }).click();
-  expect((await edgeSave).status()).toBe(201);
-  await expect(page.getByRole('cell').filter({ hasText: 'MOTHER · BIOLOGICAL' })).toBeVisible();
-  await page.getByRole('button', { name: 'Lịch sử', exact: true }).click();
-  await expect(page.getByText(/REVIEW|APPROV/).first()).toBeVisible();
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2,
-  );
-  expect(overflow).toBe(false);
+  expect(history.content.length).toBeGreaterThan(0);
+  await go(page, `/members/${created.id}`);
+  await expect(page.locator('main')).toContainText('Quảng Nam — qua đề xuất UI');
+  await expect(page.locator('main')).toContainText('Năm 2000');
+  await expectNoSideScroll(page);
 });
-test('native UI retains a version-conflict draft and blocks accidental local navigation', async ({
+
+test('a stale profile save keeps the typed text, guards leaving, and merges on request', async ({
   page,
   request,
 }) => {
   const fixture = await setup(request);
-  await open(page, fixture.label);
-  await personCard(page, 'Nguyễn Cha — hồ sơ thử');
-  await page.getByRole('button', { name: 'Chỉnh sửa / đề xuất', exact: true }).click();
-  const edit = page.getByRole('form', { name: 'Chỉnh sửa hồ sơ từ máy chủ' });
-  await edit.getByLabel('Cách gửi').selectOption('direct');
-  await edit.getByLabel('Quê quán', { exact: true }).fill('Bản nhập phải được giữ');
-  await call(request, `/family-members/${fixture.father.id}`, fixture.tokens.accessToken, 'PATCH', {
-    expectedVersion: fixture.father.version,
-    hometown: 'Bản cập nhật khác trên server',
-  });
+  await uiLogin(page, fixture.ownerEmail, password, fixture.clan.name);
+  await go(page, `/members/${fixture.father.id}/edit`);
+  const hometown = page.getByLabel('Quê quán', { exact: true });
+  await hometown.fill('Bản nhập phải được giữ');
+  // Another administrator saves first.
+  await call(
+    request,
+    `/family-members/${fixture.father.id}`,
+    'PATCH',
+    { expectedVersion: fixture.father.version, hometown: 'Bản cập nhật khác trên server' },
+    fixture.owner.accessToken,
+  );
   const save = page.waitForResponse(
     (r) =>
       new URL(r.url()).pathname === `/api/v1/family-members/${fixture.father.id}` &&
       r.request().method() === 'PATCH',
   );
-  await edit.getByRole('button', { name: 'Lưu hồ sơ lên máy chủ' }).click();
+  await page.getByRole('button', { name: 'Lưu thay đổi' }).click();
   expect((await save).status()).toBe(409);
-  await expect(edit.getByLabel('Quê quán', { exact: true })).toHaveValue('Bản nhập phải được giữ');
-  await expect(page.getByRole('alert')).toContainText('không tự ghi đè');
-  await page.getByRole('button', { name: 'Quan hệ', exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.getByRole('button', { name: 'Tiếp tục chỉnh sửa', exact: true }).click();
-  await expect(edit.getByLabel('Quê quán', { exact: true })).toHaveValue('Bản nhập phải được giữ');
+  await expect(page.locator('.member-create-form [role="alert"]')).toContainText(
+    'vừa được cập nhật ở nơi khác',
+  );
+  await expect(hometown).toHaveValue('Bản nhập phải được giữ');
+  const panel = page.locator('.api-changed-elsewhere');
+  await expect(panel).toContainText('Bạn cũng đã sửa quê quán');
+  await expect(page.getByRole('button', { name: 'Lưu thay đổi' })).toBeDisabled();
+  // Leaving asks first.
+  await page.locator('aside.desktop-sidebar').getByRole('link', { name: 'Cây gia phả' }).click();
+  const leave = page.getByRole('dialog', { name: 'Rời trang khi chưa lưu?' });
+  await expect(leave).toBeVisible();
+  await leave.getByRole('button', { name: 'Tiếp tục chỉnh sửa' }).click();
+  await expect(hometown).toHaveValue('Bản nhập phải được giữ');
   const server = await call<Member>(
     request,
     `/family-members/${fixture.father.id}`,
-    fixture.tokens.accessToken,
+    'GET',
+    undefined,
+    fixture.owner.accessToken,
   );
   expect(server.hometown).toBe('Bản cập nhật khác trên server');
+  // Merging keeps the owner's own text for the field both changed, then saves on the newer copy.
+  await panel.getByRole('button', { name: 'Gộp vào bản mới nhất' }).click();
+  await expect(hometown).toHaveValue('Bản nhập phải được giữ');
+  await page.getByRole('button', { name: 'Lưu thay đổi' }).click();
+  await expect(page).toHaveURL(new RegExp(`/members/${fixture.father.id}\\?updated=1$`));
+  const merged = await call<Member>(
+    request,
+    `/family-members/${fixture.father.id}`,
+    'GET',
+    undefined,
+    fixture.owner.accessToken,
+  );
+  expect(merged.hometown).toBe('Bản nhập phải được giữ');
+  expect(merged.version).toBe(server.version + 1);
 });
 
-test('native advanced UI persists evidence, self-confirmed account link, sibling order and explicit privacy workflow', async ({
+test('sources, a self-confirmed account link, birth order, tree rules and an erasure request persist', async ({
   page,
   request,
 }) => {
   const fixture = await setup(request);
+  const { owner, tree, father, child } = fixture;
   const sibling = await call<Member>(
     request,
     '/family-members',
-    fixture.tokens.accessToken,
     'POST',
-    {
-      familyTreeId: fixture.tree.id,
-      fullName: 'Nguyễn Em — hồ sơ thử',
-      lifeStatus: 'ALIVE',
-      names: [],
-    },
+    { familyTreeId: tree.id, fullName: 'Nguyễn Em — hồ sơ thử', lifeStatus: 'ALIVE', names: [] },
+    owner.accessToken,
   );
-  for (const child of [fixture.child, sibling])
-    await call(
-      request,
-      `/family-trees/${fixture.tree.id}/relationships`,
-      fixture.tokens.accessToken,
-      'POST',
-      {
-        fromMemberId: fixture.father.id,
-        toMemberId: child.id,
-        relationshipType: 'PARENT_CHILD',
-        parentageKind: 'BIOLOGICAL',
-        parentRole: 'FATHER',
-        sourceNote: 'Dữ liệu giả thử thứ bậc',
-        status: 'ACCEPTED',
-      },
-    );
-  await open(page, fixture.label);
-  await page.getByRole('button', { name: 'Nguồn tư liệu', exact: true }).click();
-  await page.getByRole('button', { name: 'Thêm nguồn', exact: true }).click();
-  const evidenceForm = page
-    .locator('form')
-    .filter({ has: page.getByRole('heading', { name: 'Thêm nguồn tư liệu', exact: true }) });
-  await evidenceForm.getByLabel('Mã hồ sơ', { exact: true }).fill(String(fixture.father.id));
-  await evidenceForm.getByLabel('Tiêu đề nguồn').fill('Sổ gia phả giả kiểm thử');
-  await evidenceForm.getByLabel('Loại nguồn').fill('Sổ gia phả giả');
-  const createEvidence = page.waitForResponse(
-    (r) =>
-      new URL(r.url()).pathname === `/api/v1/family-trees/${fixture.tree.id}/evidence` &&
-      r.request().method() === 'POST',
-  );
-  await evidenceForm.getByRole('button', { name: 'Lưu nguồn — chủ sở hữu' }).click();
-  expect((await createEvidence).status()).toBe(201);
+  await parentOf(request, owner, tree.id, father, child, 'FATHER');
+  await parentOf(request, owner, tree.id, father, sibling, 'FATHER');
+  const read = <T>(path: string) => call<T>(request, path, 'GET', undefined, owner.accessToken);
+  await uiLogin(page, fixture.ownerEmail, password, fixture.clan.name);
+
+  // A source for the father's profile.
+  await go(page, `/family-records?member=${father.id}&tab=sources`);
+  await page.getByRole('button', { name: 'Thêm nguồn tư liệu' }).first().click();
+  const source = page.getByRole('dialog', { name: /Thêm nguồn tư liệu/ });
+  await source.getByLabel('Tên nguồn *').fill('Sổ gia phả giả kiểm thử');
+  await source.getByRole('button', { name: 'Thêm nguồn' }).click();
   await expect(page.getByRole('heading', { name: 'Sổ gia phả giả kiểm thử' })).toBeVisible();
-  await page.getByRole('button', { name: 'Liên kết tài khoản', exact: true }).click();
-  await page.getByLabel('Mã hồ sơ gia phả', { exact: true }).fill(String(fixture.child.id));
-  await page.getByLabel('Mã tài khoản đích đang active').fill(String(fixture.tokens.user.id));
-  const link = page.waitForResponse(
-    (r) => new URL(r.url()).pathname.endsWith('/account-links') && r.request().method() === 'POST',
+  const evidence = await read<{ content: { title: string }[] }>(
+    `/family-trees/${tree.id}/evidence?memberId=${father.id}&page=0&size=20`,
   );
-  await page.getByRole('button', { name: 'Gửi đề nghị liên kết', exact: true }).click();
-  expect((await link).status()).toBe(201);
-  const confirm = page.waitForResponse(
-    (r) => new URL(r.url()).pathname.endsWith('/confirm') && r.request().method() === 'POST',
-  );
-  await page.getByRole('button', { name: 'Tài khoản đích xác nhận', exact: true }).click();
-  expect((await confirm).status()).toBe(200);
-  await expect(page.getByRole('cell', { name: /^CONFIRMED/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Thứ bậc', exact: true }).click();
-  await page.getByLabel('Mã cha/mẹ chung').fill(String(fixture.father.id));
-  await page.getByLabel('Mã người lớn hơn').fill(String(fixture.child.id));
-  await page.getByLabel('Mã người nhỏ hơn').fill(String(sibling.id));
-  await page.getByLabel('Nguồn thứ bậc').fill('Sổ giả kiểm thử ghi con trưởng trước con thứ');
-  const order = page.waitForResponse(
-    (r) => new URL(r.url()).pathname.endsWith('/sibling-orders') && r.request().method() === 'POST',
-  );
-  await page.getByRole('button', { name: 'Lưu ghi nhận thứ bậc', exact: true }).click();
-  expect((await order).status()).toBe(201);
-  await expect(
-    page.getByText(`#${fixture.child.id} lớn hơn #${sibling.id}`, { exact: true }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Quy tắc cây', exact: true }).click();
-  await page.getByLabel('Bộ từ xưng hô').selectOption('SOUTHERN');
-  await page.getByLabel('Giỗ tháng nhuận').selectOption('LEAP_ONLY');
-  const settings = page.waitForResponse(
-    (r) => new URL(r.url()).pathname.endsWith('/settings') && r.request().method() === 'PATCH',
-  );
-  await page.getByRole('button', { name: 'Lưu quy tắc lên máy chủ' }).click();
-  expect((await settings).status()).toBe(200);
-  const tree = await call<{ kinshipVocabulary: string; anniversaryLeapPolicy: string }>(
-    request,
-    `/family-trees/${fixture.tree.id}`,
-    fixture.tokens.accessToken,
-  );
-  expect(tree.kinshipVocabulary).toBe('SOUTHERN');
-  expect(tree.anniversaryLeapPolicy).toBe('LEAP_ONLY');
-  await page.getByRole('button', { name: 'Riêng tư', exact: true }).click();
-  await page.getByLabel('Mã hồ sơ', { exact: true }).fill(String(sibling.id));
+  expect(evidence.content.map((item) => item.title)).toContain('Sổ gia phả giả kiểm thử');
+
+  // The owner links their own account to the child's profile, then confirms it as that person.
+  await go(page, '/administration/permissions');
   await page
-    .getByLabel('Lý do yêu cầu')
-    .fill('Hồ sơ hoàn toàn giả để kiểm thử quy trình gỡ định danh.');
-  const privacy = page.waitForResponse(
-    (r) =>
-      new URL(r.url()).pathname.endsWith('/privacy-requests') && r.request().method() === 'POST',
+    .getByRole('button', { name: /\(bạn\)/ })
+    .first()
+    .click();
+  const picker = page.getByRole('combobox', { name: 'Chọn hồ sơ' });
+  await picker.click();
+  await picker.fill('Nguyễn Con');
+  await page.getByRole('option', { name: /Nguyễn Con — hồ sơ thử/ }).click();
+  await page.getByRole('button', { name: 'Gửi liên kết để xác nhận' }).click();
+  await expect(page.getByText('Đang chờ người dùng xác nhận')).toBeVisible();
+  await go(page, '/account');
+  await page.getByRole('button', { name: 'Đúng là tôi' }).click();
+  await expect(page.getByText(/Đã xác nhận liên kết/).first()).toBeVisible();
+  const links = await read<{ content: { memberId: number; status: string }[] }>(
+    `/family-trees/${tree.id}/account-links?page=0&size=20`,
   );
-  await page.getByRole('button', { name: 'Gửi yêu cầu riêng tư', exact: true }).click();
-  expect((await privacy).status()).toBe(201);
+  expect(links.content).toContainEqual(
+    expect.objectContaining({ memberId: child.id, status: 'CONFIRMED' }),
+  );
+
+  // Birth order between the two children, with its source.
+  await go(page, `/family-records?member=${father.id}`);
+  await page.getByRole('button', { name: 'Ghi thứ bậc' }).click();
+  const order = page.getByRole('dialog', { name: /Ghi thứ bậc giữa các con/ });
+  await order.getByLabel('Người sinh trước').selectOption({ label: child.fullName });
+  await order.getByLabel('Người sinh sau').selectOption({ label: sibling.fullName });
+  await order.getByLabel('Nguồn ghi nhận *').fill('Sổ giả kiểm thử ghi con trưởng trước con thứ');
+  await order.getByRole('button', { name: 'Lưu thứ bậc' }).click();
+  await expect(page.getByText('Đã ghi thứ bậc giữa các con.')).toBeVisible();
+  const orders = await read<{ content: { olderMemberId: number; youngerMemberId: number }[] }>(
+    `/family-trees/${tree.id}/sibling-orders?page=0&size=20`,
+  );
+  expect(orders.content).toContainEqual(
+    expect.objectContaining({ olderMemberId: child.id, youngerMemberId: sibling.id }),
+  );
+
+  // Family rules for kinship words and leap-month anniversaries.
+  await go(page, '/settings/privacy');
   await page
-    .locator('.bg-record')
-    .filter({ hasText: `hồ sơ #${sibling.id}` })
+    .getByRole('radiogroup', { name: 'Từ ngữ theo vùng miền' })
+    .getByRole('radio', { name: 'Miền Nam' })
     .click();
   await page
-    .getByRole('checkbox', {
-      name: 'Tôi đã xử lý các bản sao bên ngoài theo trách nhiệm của mình.',
-    })
-    .check();
-  await page
-    .getByLabel('Nhập REMOVE_DIRECT_IDENTIFIERS để xác nhận')
-    .fill('REMOVE_DIRECT_IDENTIFIERS');
-  const process = page.waitForResponse(
-    (r) => new URL(r.url()).pathname.endsWith('/process') && r.request().method() === 'POST',
+    .getByRole('radiogroup', { name: 'Giỗ tháng nhuận' })
+    .getByText('Chỉ làm vào tháng nhuận')
+    .click();
+  await page.getByRole('button', { name: 'Lưu quy ước' }).click();
+  await expect(page.getByText(/Đã lưu quy ước/)).toBeVisible();
+  const rules = await read<{ kinshipVocabulary: string; anniversaryLeapPolicy: string }>(
+    `/family-trees/${tree.id}`,
   );
-  await page.getByRole('button', { name: 'Yêu cầu server gỡ định danh trực tiếp' }).click();
-  expect((await process).status()).toBe(200);
-  await expect(page.getByRole('status')).toContainText('COMPLETED');
+  expect(rules).toMatchObject({
+    kinshipVocabulary: 'SOUTHERN',
+    anniversaryLeapPolicy: 'LEAP_ONLY',
+  });
+
+  // An erasure request, then the owner carries it out after typing the name.
+  await go(page, `/family-records?member=${sibling.id}&tab=privacy`);
+  await page.getByRole('button', { name: 'Yêu cầu xóa thông tin' }).click();
+  const ask = page.getByRole('dialog', { name: /Yêu cầu xóa thông tin định danh/ });
+  await ask.getByLabel('Lý do *').fill('Hồ sơ hoàn toàn giả để kiểm thử quy trình gỡ định danh.');
+  await ask.getByRole('checkbox').check();
+  await ask.getByRole('button', { name: 'Gửi yêu cầu' }).click();
+  await expect(page.getByText(/Đã gửi yêu cầu/)).toBeVisible();
+  await page.getByRole('button', { name: 'Xử lý yêu cầu' }).click();
+  const erase = page.getByRole('dialog', { name: /Xóa thông tin định danh/ });
+  await erase.getByRole('checkbox').check();
+  await erase.getByLabel(/Gõ đúng họ tên/).fill(sibling.fullName);
+  await erase.getByRole('button', { name: 'Xóa thông tin' }).click();
+  await expect(page.getByText('Đã xóa thông tin định danh của hồ sơ.')).toBeVisible();
+  const requests = await read<{ content: { memberId: number; status: string }[] }>(
+    `/family-trees/${tree.id}/privacy-requests?page=0&size=20`,
+  );
+  expect(requests.content).toContainEqual(
+    expect.objectContaining({ memberId: sibling.id, status: 'COMPLETED' }),
+  );
 });

@@ -71,7 +71,8 @@ export function useTreeFacts(treeId: number | undefined) {
       byId: new Map(graph.data.nodes.map((node) => [node.id, node])),
     };
   }, [graph.data]);
-  return { ...graph, facts };
+  // A clan without a family tree has nothing to wait for (the disabled read stays "pending").
+  return { ...graph, isPending: treeId !== undefined && graph.isPending, facts };
 }
 
 /** After a write every screen of this account reloads what it shows from the server. */

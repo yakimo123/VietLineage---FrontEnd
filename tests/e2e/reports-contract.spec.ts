@@ -1,17 +1,28 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import {
+  answer,
+  envelope,
+  expectNoSideScroll,
+  expectPlainWords,
+  go,
+  paged,
+  recording,
+  serve,
+  signIn,
+  type Handler,
+} from '../support/stitch-replay';
 
+/**
+ * Reports on the Stitch "Yêu cầu & phản ánh" screen. Reads of the fictional demo clan are
+ * replayed (tests/fixtures/api-stitch/owner.json); each test answers the report calls itself.
+ * Intercepted contracts only: not evidence that the report policy is approved.
+ */
 test.skip(
   process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true',
   'API-mode intercepted contracts only; not live policy approval.',
 );
-const user = {
-  id: 42,
-  email: 'fe-reports-contract@example.test',
-  fullName: 'Người kiểm thử phản ánh',
-  status: 'ACTIVE',
-  emailVerified: true,
-  phoneVerified: false,
-};
+
+const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const receipt = {
   id: 30,
   version: 2,
@@ -20,163 +31,198 @@ const receipt = {
   updatedAt: '2026-10-20T08:00:00Z',
   reviewAvailability: 'INDEPENDENT_REVIEW_REQUIRED',
 };
-const pageData = (content: unknown[]) => ({
-  content,
-  pageNumber: 0,
-  pageSize: 12,
-  totalElements: content.length,
-  totalPages: content.length ? 1 : 0,
-  last: true,
-});
-const reply = (route: Route, data: unknown, status = 200) =>
-  route.fulfill({ status, json: { status, data } });
-async function setup(page: Page, available = false) {
-  const writes: { path: string; body: Record<string, unknown> }[] = [];
-  const reads: string[] = [];
-  await page.route('**/api/v1/**', async (route) => {
-    const request = route.request(),
-      path = new URL(request.url()).pathname.replace('/api/v1', ''),
-      method = request.method();
-    if (path === '/auth/login')
-      return reply(route, {
-        accessToken: 'report-contract-only',
-        refreshToken: 'report-refresh-only',
-        tokenType: 'Bearer',
-        expiresIn: 3600,
-        user,
-      });
-    expect(request.headers().authorization).toBe('Bearer report-contract-only');
-    if (path === '/users/me') return reply(route, user);
-    if (path === '/clans')
-      return reply(
-        route,
-        pageData([{ id: 8, name: 'Dòng họ kiểm thử phản ánh', code: 'REPORT-TEST' }]),
-      );
-    if (path === '/family-trees') return reply(route, pageData([]));
-    if (method === 'GET') reads.push(path);
-    if (path === '/reports/me' || (path === '/clans/8/reports' && method === 'GET'))
-      return reply(
-        route,
-        pageData([
-          {
-            ...receipt,
-            status: available ? 'REVIEWING' : 'PENDING',
-            reviewAvailability: available ? 'AVAILABLE' : receipt.reviewAvailability,
-            contentAvailable: available,
-          },
-        ]),
-      );
-    if (path === '/reports/me/30' || path === '/clans/8/reports/30')
-      return reply(route, {
-        ...receipt,
-        status: available ? 'REVIEWING' : 'PENDING',
-        reviewAvailability: available ? 'AVAILABLE' : receipt.reviewAvailability,
-        ...(available
-          ? {
-              submittedContent: {
-                target: { type: 'CLAN_WEBSITE' },
-                reasonCode: 'CONTENT_INACCURACY',
-                description: 'Tư liệu cần đối chiếu độc lập.',
-                concernsOwner: false,
-              },
-              review: { reviewerId: 42, currentTargetVersion: 7, reviewedTargetVersion: 7 },
-            }
-          : {}),
-      });
-    if (path.endsWith('/history')) return reply(route, []);
-    if (method === 'POST' && path === '/clans/8/reports') {
-      writes.push({ path, body: request.postDataJSON() });
-      return route.fulfill({
-        status: 503,
-        json: { status: 503, errorCode: 'REPORT_POLICY_UNAVAILABLE' },
-      });
-    }
-    if (method === 'POST' && path.endsWith('/conclusion')) {
-      writes.push({ path, body: request.postDataJSON() });
-      return route.fulfill({
-        status: 409,
-        json: { status: 409, errorCode: 'REPORT_TARGET_CHANGED' },
-      });
-    }
-    return route.fulfill({ status: 404, json: { status: 404 } });
-  });
-  await page.goto('/login');
-  await page.getByLabel('Địa chỉ email', { exact: true }).fill(user.email);
-  await page.getByLabel('Mật khẩu', { exact: true }).fill('ReportContract2026!');
-  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
-  await expect(page).toHaveURL(/\/workspace/);
-  await page.getByRole('button', { name: 'Dòng họ kiểm thử phản ánh', exact: false }).click();
-  await page.getByRole('button', { name: 'Phản ánh & xử lý', exact: true }).click();
-  await expect(
-    page.getByRole('heading', { name: 'Phản ánh & kiểm tra độc lập', exact: true }),
-  ).toBeVisible();
-  return { writes, reads };
-}
+const privateWords = 'Tư liệu cần đối chiếu độc lập.';
 
-test('report policy 503 keeps content and UUID for retry, and never claims submitted', async ({
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+});
+
+test('a report keeps its words and request through an unclear failure and never claims it was sent', async ({
   page,
 }) => {
-  const state = await setup(page);
+  const rec = recording('owner');
+  const bodies: Record<string, unknown>[] = [];
+  const traffic = await serve(page, rec, {
+    // The clan page exists for members, so it can be the subject of a report.
+    'GET /clans/3/website/content': answer(200, {
+      slug: 'ho-le-dinh-trinh-dien',
+      title: 'Họ Lê Đình — Tiên Điền',
+      description: 'Trang nội bộ của dòng họ.',
+      theme: 'DEFAULT',
+    }),
+    'POST /clans/3/reports': async (route, call) => {
+      bodies.push(call.body as Record<string, unknown>);
+      // First an answer that leaves it unknown whether anything was kept, then the closed gate.
+      await (bodies.length === 1
+        ? route.fulfill({ status: 500, json: envelope(500, null, 'REPORT_INTERNAL_ERROR') })
+        : route.fulfill({ status: 503, json: envelope(503, null, 'REPORT_POLICY_UNAVAILABLE') }));
+    },
+  });
+  await signIn(page, rec);
+  await go(page, '/requests');
   await page.getByRole('button', { name: 'Gửi phản ánh', exact: true }).click();
-  await page
-    .getByRole('textbox', { name: 'Mô tả cụ thể (10–4.000 ký tự)', exact: true })
-    .fill('Tài liệu lịch sử này cần được đối chiếu.');
-  await page.getByRole('button', { name: 'Gửi lên máy chủ', exact: true }).click();
-  await expect(page.getByRole('alert')).toBeVisible();
-  await expect(
-    page.getByRole('textbox', { name: 'Mô tả cụ thể (10–4.000 ký tự)', exact: true }),
-  ).toHaveValue('Tài liệu lịch sử này cần được đối chiếu.');
-  await page.getByRole('button', { name: 'Gửi lên máy chủ', exact: true }).click();
-  await expect.poll(() => state.writes.length).toBe(2);
-  expect(state.writes[0]!.body).toEqual(state.writes[1]!.body);
-  expect(state.writes[0]!.body.target).toEqual({ type: 'CLAN_WEBSITE' });
-  expect(state.writes[0]!.body.requestId).toMatch(/^[\da-f-]{36}$/);
-  await expect(page.getByText('Máy chủ đã xác nhận thao tác.', { exact: true })).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-});
-
-test('unavailable review hides private content, does not request history or expose actions', async ({
-  page,
-}) => {
-  const state = await setup(page);
-  await page.getByRole('button', { name: 'Hàng đợi chủ sở hữu', exact: true }).click();
-  await page.getByRole('button', { name: /Phản ánh #30/ }).click();
-  await expect(
-    page.getByRole('heading', { name: 'Chi tiết phản ánh #30', exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText('Cần người kiểm tra độc lập', { exact: false }).last()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Nhận xem xét', exact: true })).toHaveCount(0);
-  await expect(page.getByText('Tư liệu cần đối chiếu độc lập.', { exact: true })).toHaveCount(0);
-  expect(state.reads.some((path) => path.endsWith('/history'))).toBe(false);
-});
-
-test('target-version conflict preserves conclusion and guards status filter draft loss', async ({
-  page,
-}) => {
-  const state = await setup(page, true);
-  await page.getByRole('button', { name: 'Hàng đợi chủ sở hữu', exact: true }).click();
-  await page.getByRole('button', { name: /Phản ánh #30/ }).click();
-  await page
-    .getByRole('textbox', { name: 'Ghi chú (10–2.000 ký tự)', exact: true })
-    .fill('Chưa đủ chứng cứ để kết luận chính xác.');
-  await page.getByRole('button', { name: 'Gửi kết luận để BE kiểm tra', exact: true }).click();
-  await expect(page.getByRole('alert')).toBeVisible();
-  await expect(
-    page.getByRole('textbox', { name: 'Ghi chú (10–2.000 ký tự)', exact: true }),
-  ).toHaveValue('Chưa đủ chứng cứ để kết luận chính xác.');
-  expect(state.writes[0]!.body).toEqual({
-    expectedVersion: 2,
-    expectedTargetVersion: 7,
-    decision: 'REJECTED',
-    outcomeCode: 'INSUFFICIENT_INFORMATION',
-    note: 'Chưa đủ chứng cứ để kết luận chính xác.',
+  const dialog = page.locator('dialog[open]');
+  await dialog.getByText('Trang dòng họ', { exact: true }).click();
+  await expect(dialog.getByRole('radio', { name: /Trang dòng họ/ })).toBeChecked();
+  const words = dialog.getByLabel('Điều bạn thấy chưa đúng');
+  await words.fill('Tài liệu lịch sử này cần được đối chiếu.');
+  await dialog.getByRole('button', { name: 'Gửi phản ánh', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Chưa rõ phản ánh đã được ghi nhận');
+  await expect(words).toHaveValue('Tài liệu lịch sử này cần được đối chiếu.');
+  await expectPlainWords(page, 'unclear report failure');
+  await dialog.getByRole('button', { name: 'Gửi phản ánh', exact: true }).click();
+  await expect.poll(() => bodies.length).toBe(2);
+  // The retry is the very same request, so the server can recognise it instead of keeping two.
+  expect(bodies[0]).toEqual(bodies[1]);
+  expect(bodies[0]).toMatchObject({
+    target: { type: 'CLAN_WEBSITE' },
+    reasonCode: 'CONTENT_INACCURACY',
+    description: 'Tài liệu lịch sử này cần được đối chiếu.',
+    concernsOwner: false,
   });
-  expect(state.writes[0]!.body).not.toHaveProperty('actionReference');
-  await page
-    .getByRole('combobox', { name: 'Lọc trạng thái', exact: true })
-    .selectOption('REJECTED');
-  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(String(bodies[0]!.requestId)).toMatch(uuidV4);
+  await expect(dialog.getByText('Gửi phản ánh trực tuyến đang hoàn thiện')).toBeVisible();
+  await expect(words).toHaveValue('Tài liệu lịch sử này cần được đối chiếu.');
+  await expect(dialog.getByRole('button', { name: 'Gửi phản ánh', exact: true })).toHaveCount(0);
+  await expect(page.getByText(/Đã gửi phản ánh/)).toHaveCount(0);
+  await expectPlainWords(page, 'closed report intake');
+  await expectNoSideScroll(page);
+  // Reopening shows the known state at once instead of inviting another doomed attempt.
+  await dialog.getByRole('button', { name: 'Đóng', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Gửi phản ánh', exact: true }).click();
   await expect(
-    page.getByRole('textbox', { name: 'Ghi chú (10–2.000 ký tự)', exact: true }),
-  ).toHaveValue('Chưa đủ chứng cứ để kết luận chính xác.');
+    page.locator('dialog[open]').getByText('Gửi phản ánh trực tuyến đang hoàn thiện'),
+  ).toBeVisible();
+  await expect(page.locator('dialog[open]').getByLabel('Điều bạn thấy chưa đúng')).toBeHidden();
+  expect(bodies).toHaveLength(2);
+  expect(traffic.misses).toEqual([]);
+});
+
+test('a report waiting for an independent reviewer stays private and offers no owner action', async ({
+  page,
+}) => {
+  const rec = recording('owner');
+  const traffic = await serve(page, rec, {
+    'GET /clans/3/reports': answer(200, paged([{ ...receipt, contentAvailable: false }], 12)),
+  });
+  await signIn(page, rec);
+  await go(page, '/requests');
+  await page.getByRole('button', { name: 'Phản ánh về dòng họ', exact: true }).click();
+  const card = page.locator('.requests-report').filter({ hasText: 'Phản ánh về dòng họ' });
+  await expect(card).toHaveCount(1);
+  await expect(card.getByRole('heading', { name: 'Nội dung được giữ kín' })).toBeVisible();
+  await expect(card.getByText(/cần người kiểm duyệt độc lập/)).toBeVisible();
+  await expect(card.getByText('Chờ xem xét')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nhận xem xét' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Kết luận' })).toHaveCount(0);
+  await expect(page.getByText(privateWords)).toHaveCount(0);
+  // Neither the private detail nor its history is asked for.
+  const reads = traffic.calls.map((call) => call.path);
+  expect(reads).not.toContain('/clans/3/reports/30');
+  expect(reads.some((path) => /\/reports\/\d+\/history$/.test(path))).toBe(false);
+  await expectPlainWords(page, 'private report');
+  expect(traffic.writes).toEqual([]);
+  expect(traffic.misses).toEqual([]);
+});
+
+test('a conclusion refused because the content changed keeps the note and is not retried blindly', async ({
+  page,
+}) => {
+  const rec = recording('owner');
+  let changed = false;
+  const open = {
+    ...receipt,
+    status: 'REVIEWING',
+    reviewAvailability: 'AVAILABLE',
+    updatedAt: '2026-10-20T09:00:00Z',
+  };
+  const detail: Handler = (route) =>
+    route.fulfill({
+      json: envelope(200, {
+        ...open,
+        submittedContent: {
+          target: { type: 'CLAN_WEBSITE' },
+          reasonCode: 'CONTENT_INACCURACY',
+          description: privateWords,
+          concernsOwner: false,
+        },
+        review: {
+          reviewerId: rec.meta.user.id,
+          startedAt: '2026-10-20T09:00:00Z',
+          submittedTargetVersion: 7,
+          reviewedTargetVersion: 7,
+          // The clan page was edited while the conclusion was being written.
+          currentTargetVersion: changed ? 8 : 7,
+        },
+      }),
+    });
+  const conclusions: Record<string, unknown>[] = [];
+  const traffic = await serve(page, rec, {
+    'GET /clans/3/reports': answer(
+      200,
+      paged(
+        [
+          {
+            ...open,
+            contentAvailable: true,
+            target: { type: 'CLAN_WEBSITE' },
+            reasonCode: 'CONTENT_INACCURACY',
+          },
+        ],
+        12,
+      ),
+    ),
+    'GET /clans/3/reports/30': detail,
+    'POST /clans/3/reports/30/conclusion': async (route, call) => {
+      conclusions.push(call.body as Record<string, unknown>);
+      changed = true;
+      await route.fulfill({ status: 409, json: envelope(409, null, 'REPORT_TARGET_CHANGED') });
+    },
+  });
+  await signIn(page, rec);
+  await go(page, '/requests');
+  await page.getByRole('button', { name: 'Phản ánh về dòng họ', exact: true }).click();
+  await expect(page.getByText(privateWords)).toBeVisible();
+  await page.getByRole('button', { name: 'Kết luận', exact: true }).click();
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog.getByRole('heading', { name: 'Kết luận phản ánh' })).toBeVisible();
+  await dialog.getByLabel('Kết quả').selectOption({ label: 'Cần thêm thông tin để xem xét.' });
+  const note = dialog.getByLabel('Ghi chú cho người gửi');
+  await note.fill('Chưa đủ chứng cứ để kết luận chính xác.');
+  await dialog.getByRole('button', { name: 'Lưu kết luận' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Nội dung được phản ánh vừa thay đổi');
+  await expect(note).toHaveValue('Chưa đủ chứng cứ để kết luận chính xác.');
+  expect(conclusions).toEqual([
+    {
+      expectedVersion: 2,
+      expectedTargetVersion: 7,
+      decision: 'REJECTED',
+      outcomeCode: 'INSUFFICIENT_INFORMATION',
+      note: 'Chưa đủ chứng cứ để kết luận chính xác.',
+    },
+  ]);
+  expect(conclusions[0]).not.toHaveProperty('actionReference');
+  // Read again: the content moved on after review started, so "not adjusted" cannot be saved.
+  await expect(dialog.getByRole('status')).toContainText(
+    'không thể ghi kết luận “không điều chỉnh”',
+  );
+  await expect(dialog.getByRole('button', { name: 'Lưu kết luận' })).toBeDisabled();
+  await expect(note).toHaveValue('Chưa đủ chứng cứ để kết luận chính xác.');
+  await expectPlainWords(page, 'conclusion conflict');
+  // Closing with a written note asks first; staying keeps every word.
+  await page.keyboard.press('Escape');
+  const confirm = page.getByRole('dialog', { name: 'Bỏ thay đổi chưa lưu?' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Tiếp tục chỉnh sửa' }).click();
+  await expect(note).toHaveValue('Chưa đủ chứng cứ để kết luận chính xác.');
+  await dialog.getByRole('button', { name: 'Quay lại' }).click();
+  await confirm.getByRole('button', { name: 'Bỏ thay đổi' }).click();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  expect(conclusions).toHaveLength(1);
+  // The list behind the dialog was read again after the refusal.
+  expect(
+    traffic.calls.filter((call) => call.method === 'GET' && call.path === '/clans/3/reports')
+      .length,
+  ).toBeGreaterThan(1);
+  expect(traffic.misses).toEqual([]);
 });
