@@ -1,4 +1,9 @@
-/** Layout placeholders, never fabricated records or progress. Intentionally static. */
+import { useRevealSuccessor } from '@/shared/lib/motion';
+
+/**
+ * Layout placeholders, never fabricated records or progress. Intentionally static; the content
+ * that replaces it fades in.
+ */
 export function PageSkeleton({
   variant,
   label,
@@ -8,8 +13,10 @@ export function PageSkeleton({
   label: string;
   heading?: boolean;
 }) {
+  const ref = useRevealSuccessor<HTMLElement>();
   return (
     <section
+      ref={ref}
       className={`content-skeleton content-skeleton--${variant}`}
       role="status"
       aria-busy="true"

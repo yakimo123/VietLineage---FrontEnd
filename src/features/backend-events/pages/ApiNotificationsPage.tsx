@@ -12,7 +12,7 @@ import {
   Settings,
   Users,
 } from 'lucide-react';
-import { Badge, EmptyState, PageHeading } from '@/shared/ui';
+import { Badge, EmptyState, PageHeading, SavedMark } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
 import { useConfirmNavigation, useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useApiClan, useClanDirectory } from '@/features/backend-workspace/clan-context';
@@ -243,7 +243,7 @@ function Preferences() {
           </button>
           {save.isSuccess && !dirty && (
             <p className="notification-feedback" role="status">
-              Đã lưu cài đặt thông báo.
+              <SavedMark size={17} /> Đã lưu cài đặt thông báo.
             </p>
           )}
           {save.isError && (

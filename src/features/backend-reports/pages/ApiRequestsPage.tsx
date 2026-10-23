@@ -20,7 +20,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { Avatar, Badge, EmptyState, PageHeading } from '@/shared/ui';
+import { Avatar, Badge, EmptyState, PageHeading, SavedMark } from '@/shared/ui';
 import { formatServerDateTime } from '@/features/backend-clan/model';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
@@ -552,8 +552,8 @@ export function ApiRequestsPage() {
         }
       />
       {notice && (
-        <div className="api-request-notice" role="status">
-          <CheckCheck size={19} aria-hidden="true" />
+        <div key={notice} className="api-request-notice" role="status">
+          <SavedMark size={20} />
           <p>{notice}</p>
           <button
             type="button"

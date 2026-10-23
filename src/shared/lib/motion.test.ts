@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { preferredScrollBehavior } from './motion';
+import { motionAllowed, preferredScrollBehavior } from './motion';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -15,5 +15,22 @@ describe('explicit scrolling motion preference', () => {
     expect(preferredScrollBehavior()).toBe('auto');
     vi.stubGlobal('window', {});
     expect(preferredScrollBehavior()).toBe('auto');
+  });
+});
+
+describe('script animation gate', () => {
+  const element = { prototype: { animate: () => undefined } };
+  it.each([true, false])('follows the reduced-motion preference: %s', (reduce) => {
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: reduce }) });
+    vi.stubGlobal('Element', element);
+    expect(motionAllowed()).toBe(!reduce);
+  });
+  it('stays still when the browser cannot animate or report the preference', () => {
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal('Element', { prototype: {} });
+    expect(motionAllowed()).toBe(false);
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('Element', element);
+    expect(motionAllowed()).toBe(false);
   });
 });

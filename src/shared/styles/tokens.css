@@ -26,6 +26,39 @@
   font-weight: 700;
   font-display: swap;
 }
+/* Be Vietnam Pro's digits on one width (scripts/build-figures-font.py), for figures that line up. */
+@font-face {
+  font-family: 'VietLineage Figures';
+  src: url('/assets/vl-figures-400.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0030-0039;
+}
+@font-face {
+  font-family: 'VietLineage Figures';
+  src: url('/assets/vl-figures-500.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+0030-0039;
+}
+@font-face {
+  font-family: 'VietLineage Figures';
+  src: url('/assets/vl-figures-600.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0030-0039;
+}
+@font-face {
+  font-family: 'VietLineage Figures';
+  src: url('/assets/vl-figures-700.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0030-0039;
+}
 :root {
   font-family: 'Be Vietnam Pro', Arial, sans-serif;
   color: #24231f;
@@ -71,4 +104,6 @@
   --shadow-heritage: 0 6px 18px rgb(64 45 17 / 10%);
   --radius: 12px;
   --text-meta: 12px;
+  /* Tables, counters and amounts: same-width digits, everything else Be Vietnam Pro. */
+  --font-figures: 'VietLineage Figures', 'Be Vietnam Pro', Arial, sans-serif;
 }

@@ -189,7 +189,7 @@
 }
 .privacy-visibility-option:has(input:focus-visible),
 .privacy-toggle-row:has(input:focus-visible) {
-  outline: 3px solid #b78a41;
+  outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
 }
 .privacy-visibility-option > input {

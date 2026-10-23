@@ -4,7 +4,7 @@
   --bke-muted: #65706a;
   color: #193c30;
   min-width: 0;
-  animation: bke-reveal 250ms ease-out both;
+  animation: vl-rise var(--motion-route) var(--ease-out) both;
 }
 .bke-header {
   display: flex;
@@ -243,7 +243,7 @@
 .bke-field input:focus,
 .bke-field select:focus,
 .bke-field textarea:focus {
-  outline: 2px solid #b58b43;
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-color: #8b722e;
 }
@@ -333,7 +333,7 @@
   border-radius: 50%;
   border: 2px solid #e2d5b8;
   border-top-color: #33634b;
-  animation: bke-spin 1s linear infinite;
+  animation: spin 1s linear infinite;
 }
 .bke-scope-options {
   border-top: 1px solid #e5dece;
@@ -463,26 +463,11 @@
   color: var(--bke-muted);
 }
 .bke button:focus-visible {
-  outline: 3px solid #b88a3c;
+  outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
 }
 .bke button:disabled {
   cursor: not-allowed;
-}
-@keyframes bke-reveal {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-@keyframes bke-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 @media (max-width: 1100px) {
   .bke-layout,

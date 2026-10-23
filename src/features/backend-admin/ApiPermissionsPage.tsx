@@ -14,7 +14,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import { Badge, EmptyState } from '@/shared/ui';
+import { Badge, EmptyState, SavedMark } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
 import { useSession } from '@/features/auth/session';
 import { AdminDialog } from '@/features/administration/components';
@@ -133,8 +133,8 @@ function Permissions() {
         }
       />
       {feedback && (
-        <p className="admin-feedback" role="status">
-          {feedback}
+        <p key={feedback} className="admin-feedback" role="status">
+          <SavedMark size={18} /> {feedback}
         </p>
       )}
       <section className="card admin-term-card">
@@ -503,25 +503,6 @@ function PersonEditor({
               <Unlink size={16} aria-hidden="true" />
               Gỡ liên kết
             </button>
-            <ConfirmDialog
-              open={confirmRevoke}
-              title="Gỡ liên kết hồ sơ?"
-              confirmLabel="Gỡ liên kết"
-              danger
-              pending={revoke.isPending}
-              error={revoke.isError ? revoke.error : undefined}
-              onConfirm={() => revoke.mutate()}
-              onClose={() => {
-                setConfirmRevoke(false);
-                revoke.reset();
-              }}
-            >
-              <p>
-                Tài khoản {person.email ?? person.name} sẽ không còn gắn với hồ sơ{' '}
-                {profile?.fullName ?? 'này'} trong cây gia phả. Hồ sơ vẫn giữ nguyên và có thể liên
-                kết lại sau.
-              </p>
-            </ConfirmDialog>
           </>
         ) : (
           <>
@@ -563,6 +544,28 @@ function PersonEditor({
           </>
         )}
       </div>
+      {/* Outside the block above, so the block's text styles never reach the dialog. */}
+      {tree && link && (
+        <ConfirmDialog
+          open={confirmRevoke}
+          title="Gỡ liên kết hồ sơ?"
+          confirmLabel="Gỡ liên kết"
+          danger
+          pending={revoke.isPending}
+          error={revoke.isError ? revoke.error : undefined}
+          onConfirm={() => revoke.mutate()}
+          onClose={() => {
+            setConfirmRevoke(false);
+            revoke.reset();
+          }}
+        >
+          <p>
+            Tài khoản {person.email ?? person.name} sẽ không còn gắn với hồ sơ{' '}
+            {profile?.fullName ?? 'này'} trong cây gia phả. Hồ sơ vẫn giữ nguyên và có thể liên kết
+            lại sau.
+          </p>
+        </ConfirmDialog>
+      )}
     </section>
   );
 }

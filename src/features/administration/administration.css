@@ -346,7 +346,7 @@
   opacity: 0;
 }
 .admin-file-label:focus-within {
-  outline: 3px solid #b78a41;
+  outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
 }
 .admin-term-card {
@@ -835,6 +835,7 @@
 .admin-activity-table time {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  font-family: var(--font-figures);
 }
 .admin-table-detail {
   display: flex;

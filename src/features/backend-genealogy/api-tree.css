@@ -230,8 +230,52 @@
   border: 1.5px dashed #b9ab8f;
   border-radius: 3px;
 }
+.genealogy-legend > span.api-legend-bloodline > i {
+  border-top: 3px solid var(--gold-accent);
+  border-radius: 2px;
+}
 .genealogy-legend > span.api-legend-alive > b {
   background: #012d1d;
+}
+/* Dòng trực hệ: gold ink from the chosen person up to the founder, over the usual lines. */
+.api-tree-bloodline path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.api-tree-bloodline-glow {
+  stroke: rgb(198 146 46 / 22%);
+  stroke-width: 9;
+}
+.api-tree-bloodline-ink {
+  stroke: var(--gold-accent);
+  stroke-width: 3;
+}
+.api-tree-person.is-bloodline:not(.tree-person--focus),
+.api-tree-reference.is-bloodline {
+  border-color: var(--gold-accent);
+  box-shadow: 0 0 0 3px rgb(198 146 46 / 24%);
+}
+.api-tree-bloodline-note {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: left;
+}
+.api-tree-bloodline-note > i {
+  flex: none;
+  width: 16px;
+  border-top: 3px solid var(--gold-accent);
+  border-radius: 2px;
+  transform: translateY(-3px);
+}
+.api-tree-bloodline-note strong {
+  color: var(--ink);
+  font-weight: 600;
 }
 .genealogy-legend > span.api-legend-deceased > b {
   background: #a5a49a;
@@ -347,15 +391,59 @@
       stroke-width var(--motion-selection) ease-out;
   }
   .api-tree-canvas {
-    animation: api-tree-enter var(--motion-route) var(--ease-out) both;
+    animation: vl-fade var(--motion-route) var(--ease-out) both;
+  }
+  /* The ink runs from the chosen person upwards; each ancestor lights up as it arrives. */
+  .api-tree-bloodline path {
+    stroke-dasharray: 1 1;
+    animation: api-tree-ink calc(160ms + var(--bloodline-steps, 1) * 150ms) var(--ease-out) both;
+  }
+  .api-tree-person.is-bloodline,
+  .api-tree-reference.is-bloodline {
+    transition-delay: calc(var(--bloodline-order, 0) * 150ms);
+  }
+  /* First open: the tree grows one generation after another, lines drawn down like ink. */
+  .api-tree-canvas.is-growing {
+    animation: none;
+  }
+  .api-tree-canvas.is-growing .api-tree-person,
+  .api-tree-canvas.is-growing .api-tree-reference {
+    animation: vl-rise 420ms var(--ease-out) backwards;
+    animation-delay: calc(var(--row, 0) * 120ms);
+  }
+  .api-tree-canvas.is-growing .api-tree-heart,
+  .api-tree-canvas.is-growing .api-tree-ring,
+  .api-tree-canvas.is-growing .tree-coparent-line,
+  .api-tree-canvas.is-growing .tree-lineage--adoptive,
+  .api-tree-canvas.is-growing .tree-marriage-line.is-ended {
+    animation: vl-fade 320ms ease-out backwards;
+    animation-delay: calc(var(--row, 0) * 120ms + 200ms);
+  }
+  .api-tree-canvas.is-growing .tree-connectors path[pathLength] {
+    stroke-dasharray: 1 1;
+    animation: api-tree-ink 360ms var(--ease-out) backwards;
+    animation-delay: calc(var(--row, 0) * 120ms + 160ms);
+  }
+  .api-tree-canvas.is-growing .tree-connectors path[data-tree-child] {
+    animation-delay: calc(var(--row, 0) * 120ms + 280ms);
+  }
+  /* Choosing someone else: the profile panel settles in instead of switching abruptly. */
+  .api-tree-page .genealogy-member-panel > * {
+    animation: vl-rise 260ms var(--ease-out) backwards;
+  }
+  .api-tree-page .genealogy-member-panel > :nth-child(2) {
+    animation-delay: 40ms;
+  }
+  .api-tree-page .genealogy-member-panel > :nth-child(n + 3) {
+    animation-delay: 80ms;
   }
 }
-@keyframes api-tree-enter {
+@keyframes api-tree-ink {
   from {
-    opacity: 0;
+    stroke-dashoffset: 1;
   }
   to {
-    opacity: 1;
+    stroke-dashoffset: 0;
   }
 }
 @media (max-width: 900px) {

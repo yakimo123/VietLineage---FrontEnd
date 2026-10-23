@@ -13,6 +13,8 @@ test.skip(
   process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true',
   'Isolated API-mode intercepted contracts, not live backend or production-ACL evidence.',
 );
+// Geometry is measured on the settled drawing; the tree's motion has its own spec.
+test.use({ reducedMotion: 'reduce' });
 
 test('Stitch tree preserves historical partners, exact parentage and year-only dates without desktop overflow', async ({
   page,

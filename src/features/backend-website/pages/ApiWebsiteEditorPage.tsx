@@ -2,11 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Check,
-  Copy,
   Eye,
   Globe2,
-  KeyRound,
   LayoutTemplate,
   Link as LinkIcon,
   LockKeyhole,
@@ -20,7 +17,7 @@ import {
   Undo2,
   Users,
 } from 'lucide-react';
-import { Badge } from '@/shared/ui';
+import { Badge, SavedMark } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { AdminDialog } from '@/features/administration/components';
@@ -34,10 +31,18 @@ import {
 } from '@/features/backend-workspace/WorkspaceStates';
 import { ApiAdminHeader, OwnerOnly } from '@/features/backend-admin/AdminFrame';
 import { backendWebsiteRepository as repository } from '../repository';
-import type { BackendWebsite } from '../model';
+import { audienceReaders, audienceShort, type BackendWebsite } from '../model';
+import { rememberCodesEnded } from '../code-reset';
 import { useManagedPosts, useManagedWebsite } from '../queries';
 import { SitePreview, type PreviewMode } from './SitePreview';
 import { WebsitePosts } from './WebsitePosts';
+import {
+  AccessCodes,
+  AudienceSection,
+  CopyButton,
+  GuestAddress,
+  publishAcknowledgement,
+} from './WebsiteSharing';
 import { slugProblem, slugify } from './website-text';
 import './api-website.css';
 
@@ -80,29 +85,6 @@ function Editor() {
         <CreateWebsite />
       )}
     </div>
-  );
-}
-
-function CopyLink({ text }: { text: string }) {
-  const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle');
-  return (
-    <button
-      type="button"
-      className="button button-secondary"
-      onClick={() =>
-        void navigator.clipboard
-          ?.writeText(text)
-          .then(() => setState('done'))
-          .catch(() => setState('failed'))
-      }
-    >
-      {state === 'done' ? (
-        <Check size={15} aria-hidden="true" />
-      ) : (
-        <Copy size={15} aria-hidden="true" />
-      )}
-      {state === 'done' ? 'Đã sao chép' : state === 'failed' ? 'Hãy chọn và sao chép' : 'Sao chép'}
-    </button>
   );
 }
 
@@ -324,7 +306,12 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
     void client.invalidateQueries({ queryKey: ['api', userId, 'website-posts', clanId] });
     void client.invalidateQueries({ queryKey: ['api', userId, 'site-post-list', clanId] });
     void client.invalidateQueries({ queryKey: ['api', userId, 'site-post', clanId] });
+    void client.invalidateQueries({ queryKey: ['api', userId, 'website-codes', clanId] });
   };
+  // Taking a page shared by code down ends every code given out so far.
+  const codesEnd = () =>
+    site.visibility === 'PROTECTED' ? rememberCodesEnded(userId, clanId) : Promise.resolve();
+  const audience = site.visibility;
   const save = useMutation({
     mutationFn: async () => {
       const input = {
@@ -335,6 +322,7 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
       if (!site.isPublished) return repository.update(clanId, site.version, input);
       // A published page is read-only on the server: take it down, save, and put it back at once.
       const hidden = await repository.unpublish(clanId, site.version);
+      await codesEnd();
       let updated: BackendWebsite;
       try {
         updated = await repository.update(clanId, hidden.version, input);
@@ -349,7 +337,11 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
       markClean();
       setDialog(null);
       setFeedback({
-        text: site.isPublished ? 'Đã lưu và xuất bản lại trang dòng họ.' : 'Đã lưu thay đổi.',
+        text: site.isPublished
+          ? audience === 'PROTECTED'
+            ? 'Đã lưu và xuất bản lại trang dòng họ. Mã truy cập cũ đã hết hiệu lực; hãy tạo mã mới cho khách.'
+            : 'Đã lưu và xuất bản lại trang dòng họ.'
+          : 'Đã lưu thay đổi.',
       });
       refreshSite();
     },
@@ -367,18 +359,32 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
       remember(next);
       setDialog(null);
       setFeedback({
-        text: 'Đã xuất bản trang dòng họ. Thành viên đang hoạt động có thể xem ngay.',
+        text:
+          audience === 'PRIVATE'
+            ? 'Đã xuất bản trang dòng họ. Thành viên đang hoạt động có thể xem ngay.'
+            : audience === 'PROTECTED'
+              ? 'Đã xuất bản trang dòng họ. Tạo mã truy cập ở mục “Địa chỉ trang” để mời khách.'
+              : 'Đã xuất bản trang dòng họ. Ai có địa chỉ trang đều đọc được ngay.',
       });
       refreshSite();
     },
   });
   const unpublish = useMutation({
-    mutationFn: () => repository.unpublish(clanId, site.version),
+    mutationFn: async () => {
+      const next = await repository.unpublish(clanId, site.version);
+      await codesEnd();
+      return next;
+    },
     onSuccess: (next) => {
       remember(next);
       setDialog(null);
       setFeedback({
-        text: 'Đã gỡ xuất bản. Trang và bài viết tạm ẩn với thành viên; nội dung vẫn được giữ.',
+        text:
+          audience === 'PRIVATE'
+            ? 'Đã gỡ xuất bản. Trang và bài viết tạm ẩn với thành viên; nội dung vẫn được giữ.'
+            : `Đã gỡ xuất bản. Trang và bài viết tạm ẩn với thành viên và khách; nội dung vẫn được giữ.${
+                audience === 'PROTECTED' ? ' Mã truy cập đã cấp không còn dùng được.' : ''
+              }`,
       });
       refreshSite();
     },
@@ -401,10 +407,11 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
     <>
       {feedback && (
         <p
+          key={feedback.text}
           className={`admin-feedback ${feedback.error ? 'admin-feedback-error' : ''}`}
           role="status"
         >
-          {feedback.text}
+          {!feedback.error && <SavedMark size={18} />} {feedback.text}
         </p>
       )}
       <section className="card api-website-status">
@@ -415,13 +422,23 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
           <h2>
             {site.title}
             <Badge tone={site.isPublished ? 'green' : 'gold'}>
-              {site.isPublished ? 'Đang hiển thị cho thành viên' : 'Chưa xuất bản'}
+              {!site.isPublished
+                ? 'Chưa xuất bản'
+                : audience === 'PRIVATE'
+                  ? 'Đang hiển thị cho thành viên'
+                  : audience === 'PROTECTED'
+                    ? 'Đang hiển thị · khách cần mã'
+                    : 'Đang hiển thị công khai'}
             </Badge>
           </h2>
           <p>
-            {site.isPublished
-              ? 'Thành viên đang hoạt động của dòng họ đăng nhập là đọc được trang và các bài đã đăng.'
-              : 'Chỉ quản trị viên thấy trang này. Xuất bản khi lời giới thiệu và bài viết đã sẵn sàng.'}
+            {!site.isPublished
+              ? 'Chỉ quản trị viên thấy trang này. Xuất bản khi lời giới thiệu và bài viết đã sẵn sàng.'
+              : audience === 'PRIVATE'
+                ? 'Thành viên đang hoạt động của dòng họ đăng nhập là đọc được trang và các bài đã đăng.'
+                : audience === 'PROTECTED'
+                  ? 'Thành viên đăng nhập để đọc; khách đọc được trang và các bài đã đăng sau khi nhập mã truy cập do dòng họ cấp.'
+                  : 'Bất kỳ ai có địa chỉ trang đều đọc được trang và các bài đã đăng; thành viên vẫn đọc như cũ.'}
           </p>
         </div>
         <dl>
@@ -431,7 +448,7 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
           </div>
           <div>
             <dt>Ai được xem</dt>
-            <dd>Nội bộ dòng họ</dd>
+            <dd>{audienceShort[audience]}</dd>
           </div>
         </dl>
       </section>
@@ -478,6 +495,7 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
                 <Globe2 size={16} aria-hidden="true" />
                 Trang đang hiển thị. Khi lưu thay đổi, trang được gỡ trong giây lát rồi xuất bản lại
                 với nội dung mới.
+                {audience === 'PROTECTED' && ' Mã truy cập đã cấp sẽ hết hiệu lực.'}
               </p>
             )}
           </EditorSection>
@@ -499,33 +517,16 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
             title="Ai được xem trang"
             icon={<Users size={23} aria-hidden="true" />}
           >
-            <fieldset className="api-audience-grid">
-              <legend className="sr-only">Phạm vi hiển thị</legend>
-              <label className="api-audience-card is-selected">
-                <input type="radio" name="website-audience" checked readOnly />
-                <Users size={20} aria-hidden="true" />
-                <strong>Nội bộ dòng họ</strong>
-                <small>Thành viên đang hoạt động đăng nhập để xem.</small>
-              </label>
-              <label className="api-audience-card is-disabled">
-                <input type="radio" name="website-audience" disabled />
-                <Globe2 size={20} aria-hidden="true" />
-                <strong>Công khai</strong>
-                <small>Ai có địa chỉ trang cũng xem được.</small>
-                <Badge tone="gold">Đang hoàn thiện</Badge>
-              </label>
-              <label className="api-audience-card is-disabled">
-                <input type="radio" name="website-audience" disabled />
-                <KeyRound size={20} aria-hidden="true" />
-                <strong>Bằng mã truy cập</strong>
-                <small>Khách cần mã do dòng họ cấp.</small>
-                <Badge tone="gold">Đang hoàn thiện</Badge>
-              </label>
-            </fieldset>
-            <p className="muted small">
-              Chia sẻ trang ra ngoài dòng họ đang được hoàn thiện cùng chính sách bảo vệ thông tin
-              người đang sống.
-            </p>
+            <AudienceSection
+              site={site}
+              publishedCount={published.data?.pages[0]?.totalElements}
+              busy={busy}
+              onChanged={(next, text) => {
+                remember(next);
+                setFeedback({ text });
+                refreshSite();
+              }}
+            />
           </EditorSection>
           <EditorSection
             number={4}
@@ -546,20 +547,14 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
                       : 'Liên kết hoạt động sau khi trang được xuất bản.'}
                   </small>
                 </div>
-                <CopyLink text={memberLink} />
+                <CopyButton text={memberLink} />
               </div>
-              <div className="api-link-row">
-                <div>
-                  <strong>
-                    <Globe2 size={15} aria-hidden="true" />
-                    Địa chỉ công khai
-                    <Badge tone="gold">Đang hoàn thiện</Badge>
-                  </strong>
-                  <code>{publicLink}</code>
-                  <small>Dùng được khi chia sẻ ra ngoài dòng họ được mở.</small>
-                </div>
-              </div>
+              <GuestAddress site={site} link={publicLink} />
             </div>
+            {audience === 'PROTECTED' && (
+              // A new page state (taken down, saved, readers changed) clears a code shown once.
+              <AccessCodes key={site.version} site={site} link={publicLink} />
+            )}
           </EditorSection>
           <EditorSection
             number={5}
@@ -671,7 +666,7 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
               onClick={() => setDialog('publish')}
             >
               <Globe2 size={16} aria-hidden="true" />
-              Xuất bản cho thành viên
+              {audience === 'PRIVATE' ? 'Xuất bản cho thành viên' : 'Xuất bản trang'}
             </button>
           )}
         </div>
@@ -704,8 +699,11 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
         }}
       >
         <p>
-          Thành viên sẽ tạm không xem được trang và các bài viết. Nội dung vẫn được giữ nguyên; bạn
-          có thể xuất bản lại bất cứ lúc nào.
+          {audience === 'PRIVATE'
+            ? 'Thành viên sẽ tạm không xem được trang và các bài viết.'
+            : 'Thành viên và khách sẽ tạm không xem được trang và các bài viết.'}
+          {audience === 'PROTECTED' && ' Mã truy cập đã cấp sẽ hết hiệu lực.'} Nội dung vẫn được giữ
+          nguyên; bạn có thể xuất bản lại bất cứ lúc nào.
         </p>
       </ConfirmDialog>
     </>
@@ -738,8 +736,14 @@ function PublishSiteDialog({
         <strong>{site.title}</strong>
         <span>
           {republish
-            ? 'Trang sẽ được gỡ trong giây lát rồi xuất bản lại với tên và lời giới thiệu mới.'
-            : 'Trang cùng các bài đã đăng sẽ hiển thị cho thành viên đang hoạt động của dòng họ.'}
+            ? `Trang sẽ được gỡ trong giây lát rồi xuất bản lại với tên và lời giới thiệu mới.${
+                site.visibility === 'PROTECTED'
+                  ? ' Mã truy cập đã cấp sẽ hết hiệu lực; hãy tạo mã mới cho khách.'
+                  : ''
+              }`
+            : site.visibility === 'PRIVATE'
+              ? 'Trang cùng các bài đã đăng sẽ hiển thị cho thành viên đang hoạt động của dòng họ.'
+              : `Trang cùng các bài đã đăng sẽ hiển thị với ${audienceReaders[site.visibility]}.`}
         </span>
       </div>
       <label className="checkbox-row">
@@ -749,10 +753,7 @@ function PublishSiteDialog({
           disabled={pending}
           onChange={(event) => setAcknowledged(event.target.checked)}
         />
-        <span>
-          Tôi hiểu trang hiển thị với mọi thành viên đang hoạt động của dòng họ và đã kiểm tra không
-          có thông tin riêng tư của người đang sống.
-        </span>
+        <span>{publishAcknowledgement(site.visibility)}</span>
       </label>
       {Boolean(error) && <WorkspaceProblem error={error} scope="trang dòng họ" compact />}
       <div className="admin-footer-actions">

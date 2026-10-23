@@ -71,6 +71,8 @@ export type Traffic = {
 /**
  * Serve recorded reads. A handler keyed `METHOD /path?query` or `METHOD /path` answers first
  * (reads included, to change one answer); a write without a handler is refused with 409.
+ * Guest reads (`/public/…`) must go without the sign-in header; unless a test answers them, they
+ * meet the recorded server's default: sharing outside the clan switched off (503).
  */
 export async function serve(
   page: Page,
@@ -98,7 +100,9 @@ export async function serve(
         }),
       });
     if (path === '/auth/logout') return route.fulfill({ status: 200, json: envelope(200, null) });
-    if (request.headers().authorization !== `Bearer ${accessToken}`)
+    const guest = path.startsWith('/public/');
+    const authorization = request.headers().authorization;
+    if (guest ? authorization !== undefined : authorization !== `Bearer ${accessToken}`)
       traffic.unauthorized.push(`${method} ${path}`);
     const call: Call = {
       method,
@@ -111,6 +115,11 @@ export async function serve(
     if (method !== 'GET') traffic.writes.push(call);
     const handler = handlers[`${method} ${path}${url.search}`] ?? handlers[`${method} ${path}`];
     if (handler) return handler(route, call);
+    if (guest && method === 'GET')
+      return route.fulfill({
+        status: 503,
+        json: envelope(503, null, 'WEBSITE_SHARING_UNAVAILABLE'),
+      });
     if (method !== 'GET')
       return route.fulfill({
         status: 409,

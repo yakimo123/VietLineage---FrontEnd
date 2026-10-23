@@ -475,6 +475,25 @@ button[aria-busy='true'] {
   text-align: left;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
+  font-family: var(--font-figures);
+}
+/* Counters and amounts read at a glance or updated in place: digits on one width. */
+:is(
+  .members-summary strong,
+  .members-result-count,
+  .member-profile-completion > div > span,
+  .member-life-timeline time,
+  .subscription-usage p,
+  .subscription-plan-price,
+  .admin-stat > strong,
+  .requests-metrics strong,
+  .fr-metrics strong,
+  .donation-metrics > article > strong,
+  .donation-campaign-amount,
+  .donation-campaign-meta
+) {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-figures);
 }
 .data-table th,
 .data-table td {
@@ -560,8 +579,25 @@ button[aria-busy='true'] {
   margin-top: 4px;
 }
 .sidebar nav {
+  position: relative;
   display: grid;
   gap: 8px;
+}
+.sidebar nav > .nav-item {
+  position: relative;
+}
+/* The highlight that glides between sidebar items (see StitchShell); hidden at rest. */
+.nav-glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 46px;
+  border-radius: 8px;
+  background: var(--green);
+  box-shadow: inset 3px 0 0 var(--gold-accent);
+  opacity: 0;
+  pointer-events: none;
 }
 .nav-item {
   display: flex;
@@ -940,11 +976,62 @@ button[aria-busy='true'] {
   .main-content > :not(.page-loading) {
     animation: workspace-content-enter var(--motion-route) var(--ease-out);
   }
-  dialog[open]:not(.navigation-dialog):not(.admin-dialog-drawer) {
-    animation: dialog-content-enter var(--motion-dialog) var(--ease-out);
-  }
   .icon-button {
     transition: background-color var(--motion-feedback) ease-out;
+  }
+  /* Dialogs rise in and settle back out; the backdrop fades with them. A dialog its page
+     removes on close fades out first when it marks itself closing (useDialogExit). */
+  dialog:not(.navigation-dialog):not(.admin-dialog-drawer) {
+    transition:
+      opacity var(--motion-dialog) var(--ease-out),
+      translate var(--motion-dialog) var(--ease-out),
+      scale var(--motion-dialog) var(--ease-out),
+      overlay var(--motion-dialog) allow-discrete,
+      display var(--motion-dialog) allow-discrete;
+  }
+  dialog:not([open]):not(.navigation-dialog):not(.admin-dialog-drawer),
+  dialog[data-closing] {
+    opacity: 0;
+  }
+  /* A side sheet (.is-sheet) slides its own panel instead of rising. */
+  dialog:not([open]):not(.navigation-dialog):not(.admin-dialog-drawer):not(.is-sheet),
+  dialog[data-closing]:not(.is-sheet) {
+    translate: 0 8px;
+    scale: 0.98;
+  }
+  @starting-style {
+    dialog[open]:not(.navigation-dialog):not(.admin-dialog-drawer) {
+      opacity: 0;
+    }
+    dialog[open]:not(.navigation-dialog):not(.admin-dialog-drawer):not(.is-sheet) {
+      translate: 0 8px;
+      scale: 0.98;
+    }
+  }
+  /* One entrance for every dialog: older per-screen keyframes would stack on the transition. */
+  dialog[open]:not(.navigation-dialog):not(.admin-dialog-drawer) {
+    animation: none;
+  }
+  dialog::backdrop {
+    transition:
+      opacity var(--motion-dialog) ease-out,
+      overlay var(--motion-dialog) allow-discrete,
+      display var(--motion-dialog) allow-discrete;
+  }
+  dialog:not([open])::backdrop,
+  dialog[data-closing]::backdrop {
+    opacity: 0;
+  }
+  @starting-style {
+    dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+  /* While the sidebar highlight glides, the new item waits for it before lighting up. */
+  .sidebar nav[data-gliding] > .nav-item.active {
+    background: transparent;
+    box-shadow: none;
+    transition: color 120ms ease-out 180ms;
   }
 }
 /* Opacity only: measured family-tree ports stay fixed while the page enters. */
@@ -956,12 +1043,91 @@ button[aria-busy='true'] {
     opacity: 1;
   }
 }
-@keyframes dialog-content-enter {
+/* The shared motion vocabulary: every entrance in the server-connected app uses one of these
+   with the duration tokens, so the whole product moves the same way. */
+@keyframes vl-fade {
   from {
     opacity: 0;
   }
-  to {
-    opacity: 1;
+}
+@keyframes vl-rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+/* A list or note opening just below its trigger. */
+@keyframes vl-drop {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+/* A side sheet arriving from the right edge. */
+@keyframes vl-sheet {
+  from {
+    translate: 28px 0;
+  }
+}
+/* Usage and progress bars fill up to their value as they appear (scale only, no layout). */
+.subscription-meter > i,
+.donation-progress > i {
+  transform-origin: 0 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .subscription-meter > i,
+  .donation-progress > i {
+    animation: vl-fill 900ms var(--ease-out) 160ms backwards;
+  }
+}
+@keyframes vl-fill {
+  from {
+    scale: 0 1;
+  }
+}
+/* The “saved” tick beside a confirmation (SavedMark): a soft ring, a tick drawn once. */
+.saved-mark {
+  flex: none;
+  display: inline-block;
+  vertical-align: -0.24em;
+  color: var(--success);
+  overflow: visible;
+}
+.saved-mark-ring {
+  fill: currentColor;
+  fill-opacity: 0.12;
+  stroke: currentColor;
+  stroke-opacity: 0.45;
+  stroke-width: 1.3;
+}
+.saved-mark-tick {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .saved-mark-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: vl-mark-ring 320ms var(--ease-out) backwards;
+  }
+  .saved-mark-tick {
+    animation: vl-mark-tick 380ms var(--ease-out) 140ms backwards;
+  }
+}
+@keyframes vl-mark-ring {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+@keyframes vl-mark-tick {
+  from {
+    stroke-dashoffset: 1;
   }
 }
 @media (max-width: 1100px) {

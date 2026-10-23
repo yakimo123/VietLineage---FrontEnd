@@ -91,6 +91,51 @@ export const audienceLabels = {
   PUBLIC: 'Công khai với khách',
   PROTECTED: 'Bảo vệ bằng mã truy cập',
 };
+export type Audience = BackendWebsite['visibility'];
+/** Who reads the page and its posts for each choice (members always can, once it is published). */
+export const audienceReaders: Record<Audience, string> = {
+  PRIVATE: 'mọi thành viên đang hoạt động của dòng họ',
+  PROTECTED: 'thành viên dòng họ và người ngoài có mã truy cập do dòng họ cấp',
+  PUBLIC: 'bất kỳ ai có địa chỉ trang, cùng các thành viên dòng họ',
+};
+/** Short form for the status card. */
+export const audienceShort: Record<Audience, string> = {
+  PRIVATE: 'Nội bộ dòng họ',
+  PROTECTED: 'Người có mã truy cập',
+  PUBLIC: 'Công khai',
+};
+/** A guest access code may be used up to this many times (server rule). */
+export const MAX_CODE_USES = 1000;
+/** How long a guest may read after entering a code (server rule, minutes). */
+export const GRANT_MINUTES = 15;
+/**
+ * Pull the 43-character code out of whatever was pasted, often the whole invitation. A one-line
+ * field drops the invitation's line breaks, so the code may run into the next word; the label in
+ * front of it still marks where it starts.
+ */
+export function codeFrom(text: string) {
+  const trimmed = text.trim();
+  if (/^[A-Za-z0-9_-]{43}$/.test(trimmed)) return trimmed;
+  return (
+    trimmed.match(/(?:^|[^A-Za-z0-9_-])([A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])/)?.[1] ??
+    trimmed.match(/mã truy cập\s*:\s*([A-Za-z0-9_-]{43})/i)?.[1] ??
+    trimmed
+  );
+}
+export type AccessCode = z.infer<typeof codeSchema>;
+/**
+ * Where an access code stands, for the owner's list. `endedAt` is the issue time of the newest
+ * code known to exist when the page was last taken down or changed readers: the server ends every
+ * code issued up to then, although its list still records them as active.
+ */
+export function codeState(code: AccessCode, now = Date.now(), endedAt?: string | null) {
+  if (!code.isActive) return 'revoked' as const;
+  if (code.expiresAt && Date.parse(code.expiresAt) <= now) return 'expired' as const;
+  if (code.maxUses != null && (code.usedCount ?? 0) >= code.maxUses) return 'used' as const;
+  if (endedAt && code.issuedAt && Date.parse(code.issuedAt) <= Date.parse(endedAt))
+    return 'ended' as const;
+  return 'active' as const;
+}
 export const postStatusLabels = {
   DRAFT: 'Bản nháp',
   PUBLISHED: 'Đã xuất bản',

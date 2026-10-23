@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -17,7 +17,18 @@ import { Brand } from '@/shared/ui';
 import { useSession } from '@/features/auth/session';
 import { isMockMode } from '@/shared/config/env';
 import { useScrollReveal } from '@/shared/lib/use-scroll-reveal';
+import { homeRevealChoreography, startHomeOpening } from './home-motion';
 import './home.css';
+
+/** Each word in its own box, so the heading can rise line by line (it wraps like plain text). */
+function Words({ text }: { text: string }) {
+  return text.split(' ').map((word, index) => (
+    <Fragment key={index}>
+      {index > 0 && ' '}
+      <span className="home-word">{word}</span>
+    </Fragment>
+  ));
+}
 
 function FamilyIllustration({ compact = false }: { compact?: boolean }) {
   return (
@@ -41,7 +52,7 @@ function FamilyIllustration({ compact = false }: { compact?: boolean }) {
 }
 
 export function HomePage() {
-  const revealRef = useScrollReveal<HTMLDivElement>();
+  const revealRef = useScrollReveal<HTMLDivElement>(undefined, homeRevealChoreography);
   const { session } = useSession();
   // Server accounts choose their clan inside the app, so they always start from the dashboard.
   const startPath = session
@@ -55,6 +66,11 @@ export function HomePage() {
   const menuButton = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
   const closeMenu = () => setMenuOpen(false);
+  // Before the first paint, so the opening never flashes the finished page first.
+  useLayoutEffect(
+    () => (revealRef.current ? startHomeOpening(revealRef.current) : undefined),
+    [revealRef],
+  );
   useEffect(() => {
     // Cold fragment links arrive before the lazy page/font layout is ready.
     const target = document.getElementById(window.location.hash.slice(1));
@@ -139,7 +155,10 @@ export function HomePage() {
           <div className="home-hero-copy" data-reveal="">
             <p className="home-heritage-badge">DI SẢN GIA ĐÌNH · ĐƯỢC LƯU GIỮ QUA THẾ HỆ</p>
             <h1>
-              Mỗi gia đình là một <span>câu chuyện đáng được lưu truyền</span>
+              <Words text="Mỗi gia đình là một" />{' '}
+              <span className="home-hero-mark">
+                <Words text="câu chuyện đáng được lưu truyền" />
+              </span>
             </h1>
             <p className="home-hero-description">
               Xây dựng gia phả, lưu giữ ảnh xưa và truyền đạt giá trị cốt lõi của dòng họ cho thế hệ

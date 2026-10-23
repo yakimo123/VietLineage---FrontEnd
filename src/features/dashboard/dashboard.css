@@ -57,6 +57,7 @@
   font-size: 44px;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
+  font-family: var(--font-figures);
 }
 .dashboard-stat > p > span {
   font-size: 14px;
@@ -292,6 +293,7 @@
   font-size: 24px;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
+  font-family: var(--font-figures);
 }
 .dashboard-events h3 {
   font-size: 15px;
@@ -395,6 +397,7 @@
   font-size: 11px;
   color: var(--gold-text);
   font-variant-numeric: tabular-nums;
+  font-family: var(--font-figures);
 }
 .dashboard-memory-preview {
   border-top: 1px solid var(--border);

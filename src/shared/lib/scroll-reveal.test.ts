@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { observeScrollReveals } from './scroll-reveal';
+import { markRevealed, observeScrollReveals } from './scroll-reveal';
 
 function environment(reduce = false) {
   const animation = { cancel: vi.fn(), onfinish: null, oncancel: null };
@@ -44,7 +44,13 @@ function environment(reduce = false) {
   };
   vi.stubGlobal('window', windowStub);
   vi.stubGlobal('document', documentStub);
-  const cleanup = () => observeScrollReveals(root as unknown as HTMLElement);
+  const extra = {
+    cancel: vi.fn(),
+    addEventListener: vi.fn(),
+  };
+  const onReveal = vi.fn(() => [extra as unknown as Animation]);
+  const cleanup = (choreography = false) =>
+    observeScrollReveals(root as unknown as HTMLElement, choreography ? { onReveal } : {});
   const intersect = (visible = true) =>
     notify(
       [{ target: element, isIntersecting: visible } as unknown as IntersectionObserverEntry],
@@ -54,6 +60,8 @@ function environment(reduce = false) {
     root,
     element,
     animation,
+    extra,
+    onReveal,
     preference,
     observer,
     documentStub,
@@ -223,5 +231,69 @@ describe('progressive public-page reveal', () => {
     expect(() => fixture.cleanup()()).not.toThrow();
     vi.stubGlobal('window', {});
     expect(() => fixture.cleanup()()).not.toThrow();
+  });
+
+  it('adds a block’s own choreography after its reveal and settles it with the block', () => {
+    class FocusNode {}
+    vi.stubGlobal('Node', FocusNode);
+    const fixture = environment();
+    const stop = fixture.cleanup(true);
+    fixture.intersect();
+    expect(fixture.onReveal).toHaveBeenCalledWith(fixture.element);
+    expect(fixture.element.animate).toHaveBeenCalledOnce();
+    expect(fixture.extra.addEventListener).toHaveBeenCalledWith('finish', expect.any(Function));
+    // Focus entering the block settles its own reveal and the extra motion together.
+    fixture.element.contains.mockReturnValue(true);
+    fixture.root.addEventListener.mock.calls[0][1]({ target: new FocusNode() });
+    expect(fixture.animation.cancel).toHaveBeenCalledOnce();
+    expect(fixture.extra.cancel).toHaveBeenCalledOnce();
+    stop();
+    expect(fixture.extra.cancel).toHaveBeenCalledOnce();
+  });
+
+  it('settles choreography when the page hides, on reduced motion and on cleanup', () => {
+    const hidden = environment();
+    hidden.cleanup(true);
+    hidden.intersect();
+    hidden.documentStub.hidden = true;
+    hidden.documentStub.addEventListener.mock.calls[0][1]();
+    expect(hidden.extra.cancel).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+
+    const reduced = environment();
+    reduced.cleanup(true);
+    reduced.intersect();
+    reduced.preference.matches = true;
+    reduced.preference.addEventListener.mock.calls[0][1]();
+    expect(reduced.extra.cancel).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+
+    const removed = environment();
+    const stop = removed.cleanup(true);
+    removed.intersect();
+    stop();
+    expect(removed.extra.cancel).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the block revealing when its choreography fails', () => {
+    const fixture = environment();
+    fixture.onReveal.mockImplementation(() => {
+      throw new Error('unsupported');
+    });
+    const stop = fixture.cleanup(true);
+    expect(() => fixture.intersect()).not.toThrow();
+    expect(fixture.element.animate).toHaveBeenCalledOnce();
+    stop();
+  });
+
+  it('leaves a block alone once the page has shown it itself', () => {
+    const fixture = environment();
+    markRevealed(fixture.element as unknown as Element);
+    const stop = fixture.cleanup(true);
+    fixture.intersect();
+    expect(fixture.observer.unobserve).toHaveBeenCalledWith(fixture.element);
+    expect(fixture.element.animate).not.toHaveBeenCalled();
+    expect(fixture.onReveal).not.toHaveBeenCalled();
+    stop();
   });
 });

@@ -5,7 +5,6 @@ import {
   ArrowRight,
   BookOpen,
   CalendarDays,
-  Check,
   ChevronRight,
   Clock3,
   Download,
@@ -22,7 +21,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { Avatar, Badge, EmptyState, PageHeading } from '@/shared/ui';
+import { Avatar, Badge, EmptyState, PageHeading, SavedMark } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
 import { nextTabIndex } from '@/shared/lib/tab-navigation';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
@@ -234,8 +233,8 @@ function Records({ treeId }: { treeId: number }) {
         ))}
       </section>
       {notice && (
-        <p className="fr-success" role="status">
-          <Check size={18} aria-hidden="true" />
+        <p key={notice} className="fr-success" role="status">
+          <SavedMark size={19} />
           <span>{notice}</span>
           <button
             type="button"

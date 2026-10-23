@@ -14,7 +14,7 @@ import {
   Save,
   Shield,
 } from 'lucide-react';
-import { Badge } from '@/shared/ui';
+import { Badge, SavedMark } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
 import { checkImage, uploadImage } from '@/shared/api/image-upload';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
@@ -406,7 +406,7 @@ function ClanSection({ owner }: { owner: boolean }) {
           <div className="inline-actions">
             {saved && !dirty && (
               <span className="api-settings-saved" role="status">
-                <Check size={15} aria-hidden="true" /> Đã lưu
+                <SavedMark size={16} /> Đã lưu
               </span>
             )}
             <button
@@ -705,7 +705,17 @@ function TreeSettingsForm({
       {owner && (
         <footer className="privacy-action-bar api-settings-bar">
           <span role="status" aria-live="polite">
-            {save.isPending ? 'Đang lưu…' : message || (dirty ? 'Có thay đổi chưa lưu' : 'Đã lưu')}
+            {save.isPending ? (
+              'Đang lưu…'
+            ) : message ? (
+              <span key={message} className="api-settings-bar-saved">
+                <SavedMark size={16} /> {message}
+              </span>
+            ) : dirty ? (
+              'Có thay đổi chưa lưu'
+            ) : (
+              'Đã lưu'
+            )}
           </span>
           {save.isError && <WorkspaceProblem error={save.error} scope="quy ước" compact />}
           <div className="inline-actions">

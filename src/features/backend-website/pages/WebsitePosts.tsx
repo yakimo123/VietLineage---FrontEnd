@@ -11,7 +11,7 @@ import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { formatServerDateTime } from '@/features/backend-clan/model';
 import { backendWebsiteRepository as repository } from '../repository';
-import { postStatusLabels, type BackendPost, type BackendWebsite } from '../model';
+import { audienceReaders, postStatusLabels, type BackendPost, type BackendWebsite } from '../model';
 import { useManagedPosts } from '../queries';
 import { postSlug } from './website-text';
 
@@ -130,7 +130,7 @@ export function WebsitePosts({
                   {post.status === 'PUBLISHED' && post.publishedAt
                     ? `Đăng lúc ${formatServerDateTime(post.publishedAt)}`
                     : post.status === 'HIDDEN'
-                      ? 'Thành viên không thấy bài này cho tới khi đăng lại.'
+                      ? `${site.visibility === 'PRIVATE' ? 'Thành viên' : 'Người xem trang'} không thấy bài này cho tới khi đăng lại.`
                       : 'Chỉ quản trị viên thấy bản nháp.'}
                 </p>
               </div>
@@ -278,18 +278,33 @@ export function WebsitePosts({
       >
         <p>
           Bài đã đăng cần tạm ẩn trước khi sửa. Sau khi lưu, bài thành bản nháp; chọn “Đăng bài” để
-          thành viên đọc nội dung mới.
+          {site.visibility === 'PRIVATE' ? ' thành viên' : ' người xem trang'} đọc nội dung mới.
         </p>
       </ConfirmDialog>
     </>
   );
 }
 
+/** Who will read a post once it is published, for the page's current readers. */
 function audienceLine(site: BackendWebsite) {
+  const readers =
+    site.visibility === 'PRIVATE'
+      ? 'mọi thành viên đang hoạt động'
+      : audienceReaders[site.visibility];
   return site.isPublished
-    ? 'Bài viết sẽ hiện ngay trên trang dòng họ cho mọi thành viên đang hoạt động.'
-    : 'Trang dòng họ chưa xuất bản: bài sẽ hiện cho mọi thành viên đang hoạt động khi trang được xuất bản.';
+    ? `Bài viết sẽ hiện ngay trên trang dòng họ cho ${readers}.`
+    : `Trang dòng họ chưa xuất bản: bài sẽ hiện cho ${readers} khi trang được xuất bản.`;
 }
+const postAgreement = {
+  PRIVATE: 'Tôi đã đọc lại bài và đồng ý để mọi thành viên trong dòng họ cùng xem.',
+  PROTECTED: 'Tôi đã đọc lại bài và đồng ý để thành viên dòng họ và người có mã truy cập cùng xem.',
+  PUBLIC: 'Tôi đã đọc lại bài và đồng ý để bất kỳ ai có địa chỉ trang cùng xem.',
+};
+const sharedWith = {
+  PRIVATE: 'chia sẻ trong dòng họ',
+  PROTECTED: 'chia sẻ với thành viên và người có mã truy cập',
+  PUBLIC: 'chia sẻ công khai',
+};
 
 function PublishPostDialog({
   site,
@@ -309,7 +324,13 @@ function PublishPostDialog({
     onSuccess: (saved) => onDone(`Đã đăng bài “${saved.title}”.`),
   });
   return (
-    <AdminDialog title="Đăng bài cho thành viên" onClose={onClose} busy={publish.isPending}>
+    <AdminDialog
+      title={
+        site.visibility === 'PRIVATE' ? 'Đăng bài cho thành viên' : 'Đăng bài lên trang dòng họ'
+      }
+      onClose={onClose}
+      busy={publish.isPending}
+    >
       <div className="api-decision-summary">
         <strong>{post.title}</strong>
         <span>{audienceLine(site)}</span>
@@ -321,7 +342,7 @@ function PublishPostDialog({
           disabled={publish.isPending}
           onChange={(event) => setAcknowledged(event.target.checked)}
         />
-        <span>Tôi đã đọc lại bài và đồng ý để mọi thành viên trong dòng họ cùng xem.</span>
+        <span>{postAgreement[site.visibility]}</span>
       </label>
       {publish.isError && <WorkspaceProblem error={publish.error} scope="bài viết" compact />}
       <div className="admin-footer-actions">
@@ -542,12 +563,16 @@ function ComposerForm({
                 onChange={(event) => setPublishNow(event.target.checked)}
               />
               <span>
-                <strong>Đăng ngay cho thành viên đọc</strong>
+                <strong>
+                  {site.visibility === 'PRIVATE'
+                    ? 'Đăng ngay cho thành viên đọc'
+                    : 'Đăng ngay lên trang dòng họ'}
+                </strong>
               </span>
             </label>
             <p>
               {publishNow
-                ? `${audienceLine(site)} Đánh dấu ô này nghĩa là bạn đã đọc lại bài và đồng ý chia sẻ trong dòng họ.`
+                ? `${audienceLine(site)} Đánh dấu ô này nghĩa là bạn đã đọc lại bài và đồng ý ${sharedWith[site.visibility]}.`
                 : 'Bài được lưu thành bản nháp, chỉ quản trị viên thấy. Bạn có thể đăng sau.'}
             </p>
           </div>

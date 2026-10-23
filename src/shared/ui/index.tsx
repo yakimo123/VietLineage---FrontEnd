@@ -3,6 +3,7 @@ import { SearchX, LoaderCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export { PageSkeleton } from './PageSkeleton';
+export { SavedMark } from './SavedMark';
 
 export function Brand() {
   return (

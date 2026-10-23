@@ -440,7 +440,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .clan-card-list > li {
-    animation: api-rise var(--motion-reveal) var(--ease-out) both;
+    animation: vl-rise var(--motion-reveal) var(--ease-out) both;
     animation-delay: calc(min(var(--stagger, 0), 8) * 45ms);
   }
   .workspace-skeleton-block i,
@@ -460,16 +460,6 @@
   .clan-onboarding-card:hover {
     transform: translateY(-1px);
     box-shadow: var(--shadow-panel);
-  }
-}
-@keyframes api-rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
   }
 }
 @keyframes api-shimmer {

@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   UserRound,
 } from 'lucide-react';
-import { Badge, EmptyState } from '@/shared/ui';
+import { Badge, EmptyState, SavedMark } from '@/shared/ui';
 import { apiDataRequest } from '@/shared/api/client';
 import { nextTabIndex } from '@/shared/lib/tab-navigation';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
@@ -343,7 +343,11 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
       </Link>
       {(created || updated || proposed) && (
         <div className="members-notice" role="status">
-          <ShieldCheck size={18} aria-hidden="true" />
+          {proposed && !created && !updated ? (
+            <ShieldCheck size={18} aria-hidden="true" />
+          ) : (
+            <SavedMark size={19} />
+          )}
           <p>
             {created
               ? relationIssues
@@ -719,20 +723,23 @@ function OwnerTools({
     if (!open && dialog.current?.open) dialog.current.close();
   }, [open]);
   return (
-    <section className="card member-section api-owner-tools">
-      <h2>
-        <ShieldCheck size={21} />
-        Quản lý hồ sơ
-      </h2>
-      <p>
-        {member.archived
-          ? 'Hồ sơ đang được lưu trữ: thành viên dòng họ không thấy hồ sơ này. Khôi phục để hiển thị lại.'
-          : 'Lưu trữ để ẩn hồ sơ khỏi thành viên mà không xóa dữ liệu. Có thể khôi phục bất cứ lúc nào.'}
-      </p>
-      <button type="button" className="button button-secondary" onClick={() => setOpen(true)}>
-        {member.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
-        {member.archived ? 'Khôi phục hồ sơ' : 'Lưu trữ hồ sơ'}
-      </button>
+    <>
+      <section className="card member-section api-owner-tools">
+        <h2>
+          <ShieldCheck size={21} />
+          Quản lý hồ sơ
+        </h2>
+        <p>
+          {member.archived
+            ? 'Hồ sơ đang được lưu trữ: thành viên dòng họ không thấy hồ sơ này. Khôi phục để hiển thị lại.'
+            : 'Lưu trữ để ẩn hồ sơ khỏi thành viên mà không xóa dữ liệu. Có thể khôi phục bất cứ lúc nào.'}
+        </p>
+        <button type="button" className="button button-secondary" onClick={() => setOpen(true)}>
+          {member.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
+          {member.archived ? 'Khôi phục hồ sơ' : 'Lưu trữ hồ sơ'}
+        </button>
+      </section>
+      {/* Beside the section, so the section’s title and text styles never reach the dialog. */}
       <dialog
         ref={dialog}
         className="info-dialog"
@@ -774,6 +781,6 @@ function OwnerTools({
           </button>
         </div>
       </dialog>
-    </section>
+    </>
   );
 }

@@ -211,7 +211,7 @@ function PostReader({ clanId, slug }: { clanId: number; slug: string }) {
             ))}
           </div>
           <footer>
-            <span>Bài viết của dòng họ, chỉ thành viên đọc được.</span>
+            <span>Bài viết đăng trên trang dòng họ.</span>
             <Link className="text-link" to="/website">
               Xem các bài khác
               <ArrowRight size={15} aria-hidden="true" />

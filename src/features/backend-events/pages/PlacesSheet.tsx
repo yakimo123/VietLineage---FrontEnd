@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCheck, LockKeyhole, MapPin, Navigation, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { LockKeyhole, MapPin, Navigation, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { ApiError } from '@/shared/api/client';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { useDialogExit } from '@/shared/lib/dialog-exit';
 import { isDialogBackdropClick } from '@/shared/lib/dialog-backdrop';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
@@ -20,6 +21,7 @@ import {
   type PlaceDraft,
 } from './place-draft';
 import { useLocations } from './queries';
+import { SavedMark } from '@/shared/ui';
 
 type Mode = { kind: 'list' } | { kind: 'new' } | { kind: 'edit'; place: ServerLocation };
 
@@ -90,8 +92,9 @@ export function PlacesSheet({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
+  const exit = useDialogExit(onClose);
   const close = () => {
-    if (!busy) confirmDiscard(onClose);
+    if (!busy) confirmDiscard(exit.requestClose);
   };
   const open = (next: Mode) => {
     setNotice('');
@@ -113,7 +116,9 @@ export function PlacesSheet({ onClose }: { onClose: () => void }) {
   return (
     <dialog
       ref={ref}
-      className="api-places-sheet"
+      className="api-places-sheet is-sheet"
+      data-closing={exit.closing ? '' : undefined}
+      inert={exit.closing || undefined}
       aria-labelledby={titleId}
       aria-busy={busy}
       onKeyDown={cycleDialogFocus}
@@ -156,8 +161,8 @@ export function PlacesSheet({ onClose }: { onClose: () => void }) {
         </header>
         <div className="api-places-body">
           {notice && mode.kind === 'list' && (
-            <p className="api-places-notice" role="status">
-              <CheckCheck size={17} aria-hidden="true" />
+            <p key={notice} className="api-places-notice" role="status">
+              <SavedMark size={18} />
               <span>{notice}</span>
             </p>
           )}

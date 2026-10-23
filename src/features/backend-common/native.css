@@ -2,7 +2,7 @@
   min-width: 0;
   padding: 24px 0;
   border-top: 1px solid var(--border);
-  animation: native-reveal var(--motion-route) var(--ease-out) both;
+  animation: vl-fade var(--motion-route) var(--ease-out) both;
 }
 .native-section-heading {
   display: flex;
@@ -64,7 +64,7 @@
   font-size: 13px;
 }
 .native-loading svg {
-  animation: native-spin 1.1s linear infinite;
+  animation: spin 1.1s linear infinite;
 }
 .native-empty {
   padding: 28px 18px;
@@ -290,19 +290,6 @@
   color: var(--green);
   margin: 0;
   overflow-wrap: anywhere;
-}
-@keyframes native-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes native-reveal {
-  from {
-    opacity: 0.2;
-  }
-  to {
-    opacity: 1;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .native-section,

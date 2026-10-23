@@ -18,6 +18,7 @@ import {
 import { Badge, PageHeading } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { useDialogExit } from '@/shared/lib/dialog-exit';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { clearReconciledCommand, financialCommand } from '@/features/backend-donations/idempotency';
@@ -234,6 +235,7 @@ function CheckoutDialog({
   const { clanId, userId } = useActiveClan();
   const queryClient = useQueryClient();
   const ref = useRef<HTMLDialogElement>(null);
+  const { requestClose, exitProps } = useDialogExit(onClose);
   const [accepted, setAccepted] = useState(false);
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
@@ -288,12 +290,13 @@ function CheckoutDialog({
   return (
     <dialog
       className="subscription-dialog"
+      {...exitProps}
       ref={ref}
       aria-labelledby="api-subscription-checkout-title"
       onKeyDown={cycleDialogFocus}
       onCancel={(event) => {
         event.preventDefault();
-        if (!busy) onClose();
+        if (!busy) requestClose();
       }}
     >
       <div className="subscription-dialog-top">
@@ -305,7 +308,7 @@ function CheckoutDialog({
           type="button"
           aria-label="Đóng hộp thoại mua gói"
           disabled={busy}
-          onClick={onClose}
+          onClick={requestClose}
         >
           <X size={21} />
         </button>
@@ -351,7 +354,12 @@ function CheckoutDialog({
         </p>
       )}
       <div className="subscription-dialog-actions">
-        <button className="button button-secondary" type="button" disabled={busy} onClick={onClose}>
+        <button
+          className="button button-secondary"
+          type="button"
+          disabled={busy}
+          onClick={requestClose}
+        >
           Để sau
         </button>
         <button

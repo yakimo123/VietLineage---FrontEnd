@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   BookOpen,
-  CheckCheck,
   CircleDashed,
   Clock3,
   HandHeart,
@@ -17,7 +16,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { Badge, EmptyState, PageHeading } from '@/shared/ui';
+import { Badge, EmptyState, PageHeading, SavedMark } from '@/shared/ui';
 import { formatServerDateTime } from '@/features/backend-clan/model';
 import { vietnamWallClock } from '@/features/backend-events/model';
 import { useEventDetail } from '@/features/backend-events/pages/queries';
@@ -177,8 +176,8 @@ export function ApiDonationsPage() {
         }
       />
       {notice && (
-        <div className="donation-notice" role="status">
-          <CheckCheck size={19} aria-hidden="true" />
+        <div key={notice} className="donation-notice" role="status">
+          <SavedMark size={20} />
           <p>{notice}</p>
           <button
             type="button"

@@ -65,9 +65,14 @@ test('desktop content and dialog use brief non-looping motion without moving tre
     .getByRole('button', { name: 'Hỗ trợ', exact: true })
     .click();
   const dialog = page.getByRole('dialog', { name: 'Hỗ trợ VietLineage', exact: true });
-  await expect(dialog).toHaveCSS('animation-name', 'dialog-content-enter');
-  await expect(dialog).toHaveCSS('animation-duration', '0.18s');
-  await expect(dialog).toHaveCSS('animation-iteration-count', '1');
+  // Dialogs settle in and out with one brief transition (opacity, rise, scale), never a loop.
+  await expect(dialog).toHaveCSS('animation-name', 'none');
+  await expect(dialog).toHaveCSS(
+    'transition-property',
+    'opacity, translate, scale, overlay, display',
+  );
+  await expect(dialog).toHaveCSS('transition-duration', '0.18s, 0.18s, 0.18s, 0.18s, 0.18s');
+  await expect(dialog).toHaveCSS('opacity', '1');
   await page.keyboard.press('Escape');
   await page.goto('/tree');
   const card = page.locator('.tree-person').first();

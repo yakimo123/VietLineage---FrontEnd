@@ -13,7 +13,7 @@ import {
   Search,
   XCircle,
 } from 'lucide-react';
-import { Badge, EmptyState } from '@/shared/ui';
+import { Badge, EmptyState, SavedMark } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
 import { AdminDialog } from '@/features/administration/components';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
@@ -138,8 +138,8 @@ function Approvals({ treeId }: { treeId: number }) {
         }
       />
       {feedback && (
-        <p className="admin-feedback" role="status">
-          {feedback}
+        <p key={feedback} className="admin-feedback" role="status">
+          <SavedMark size={18} /> {feedback}
         </p>
       )}
       <div className="admin-status-tabs" role="tablist" aria-label="Trạng thái phê duyệt">

@@ -113,6 +113,7 @@
   font-weight: 700;
   color: #012d1d;
   font-variant-numeric: tabular-nums;
+  font-family: var(--font-figures);
 }
 .event-metric-value small {
   font-size: 12px;
@@ -297,6 +298,7 @@
   display: grid;
   place-items: center;
   font-variant-numeric: tabular-nums;
+  font-family: var(--font-figures);
   color: #163c2e;
   align-self: flex-start;
   margin-left: -2px;

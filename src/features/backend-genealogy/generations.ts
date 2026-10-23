@@ -8,6 +8,8 @@ export type TreeGenerations = {
   of: Map<number, number>;
   /** Highest generation reached from the founder. */
   count: number;
+  /** Numbered through a partner or the other parent of a child, not by descent. */
+  joined: Set<number>;
 };
 
 type GraphFacts = Pick<BackendGraph, 'nodes' | 'edges'>;
@@ -57,7 +59,7 @@ export function treeGenerations(graph: GraphFacts): TreeGenerations {
   const founder = ranked[0]?.node ?? null;
   const of = new Map<number, number>();
   // Without any recorded parent→child link everyone shown still forms one generation.
-  if (!founder) return { founder: null, of, count: graph.nodes.length ? 1 : 0 };
+  if (!founder) return { founder: null, of, count: graph.nodes.length ? 1 : 0, joined: new Set() };
 
   // Breadth first: the shortest recorded line decides the number when two lines meet.
   of.set(founder.id, 1);
@@ -108,7 +110,8 @@ export function treeGenerations(graph: GraphFacts): TreeGenerations {
     coParents.set(other, Math.min(coParents.get(other) ?? generation, generation));
   }
   coParents.forEach((generation, id) => of.set(id, generation));
-  return { founder, of, count: Math.max(0, ...of.values()) };
+  const joined = new Set([...married.keys(), ...coParents.keys()]);
+  return { founder, of, count: Math.max(0, ...of.values()), joined };
 }
 
 /** A recorded “Đời thứ” on the profile wins over the number derived from the drawing. */

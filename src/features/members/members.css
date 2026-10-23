@@ -1126,7 +1126,7 @@
   color: #667067;
 }
 .member-portrait-upload:focus-within {
-  outline: 2px solid #9a6a2f;
+  outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
 .member-detail-tabs > button {
@@ -1241,7 +1241,7 @@
   border-radius: 8px;
 }
 .member-spouse-trigger:focus-within {
-  outline: 2px solid var(--green);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .member-spouse-trigger .input {

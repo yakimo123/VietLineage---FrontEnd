@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { CircleCheck, CircleDashed, HandHeart, Landmark, X } from 'lucide-react';
 import { ApiError } from '@/shared/api/client';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { useDialogExit } from '@/shared/lib/dialog-exit';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
@@ -18,12 +19,15 @@ export function DonationDialog({
   title,
   eyebrow = 'ĐÓNG GÓP DÒNG HỌ',
   busy = false,
+  closing = false,
   onClose,
   children,
 }: {
   title: string;
   eyebrow?: string;
   busy?: boolean;
+  /** Settling out before the page removes it (useDialogExit in the caller). */
+  closing?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -44,6 +48,8 @@ export function DonationDialog({
       className="donation-dialog"
       aria-labelledby={titleId}
       aria-busy={busy}
+      data-closing={closing ? '' : undefined}
+      inert={closing || undefined}
       onKeyDown={cycleDialogFocus}
       onCancel={(event) => {
         event.preventDefault();
@@ -95,6 +101,7 @@ export function DonateDialog({
   /** Called when online pledging is still closed for this clan (bank policy not approved). */
   onUnavailable: () => void;
 }) {
+  const exit = useDialogExit(onClose);
   const { clanId, userId } = useActiveClan();
   const [amount, setAmount] = useState('');
   const [message, setMessage] = useState('');
@@ -151,9 +158,10 @@ export function DonateDialog({
   const value = Number(amount);
   return (
     <DonationDialog
+      closing={exit.closing}
       title="Chung tay với đợt đóng góp"
       busy={busy}
-      onClose={() => (unavailable ? onClose() : confirmDiscard(onClose))}
+      onClose={() => (unavailable ? exit.requestClose() : confirmDiscard(exit.requestClose))}
     >
       <p className="donation-dialog-intro">
         <strong>{campaign.name}</strong>
@@ -263,7 +271,7 @@ export function DonateDialog({
             type="button"
             className="button button-secondary"
             disabled={busy}
-            onClick={() => (unavailable ? onClose() : confirmDiscard(onClose))}
+            onClick={() => (unavailable ? exit.requestClose() : confirmDiscard(exit.requestClose))}
           >
             {unavailable ? 'Đóng' : 'Để sau'}
           </button>
@@ -307,6 +315,7 @@ export function CampaignDialog({
   onClose: () => void;
   onSaved: (saved: Campaign, text: string) => void;
 }) {
+  const exit = useDialogExit(onClose);
   const { clanId } = useActiveClan();
   // The campaign keeps a snapshot of the account; it matches only while the account is unchanged.
   const currentFund = campaign?.fundAccountVersionId
@@ -362,10 +371,11 @@ export function CampaignDialog({
     draft.eventId && !eventOptions.some((item) => String(item.id) === draft.eventId);
   return (
     <DonationDialog
+      closing={exit.closing}
       title={campaign ? 'Sửa đợt đóng góp' : 'Tạo đợt đóng góp'}
       eyebrow="QUẢN TRỊ ĐÓNG GÓP"
       busy={busy}
-      onClose={() => confirmDiscard(onClose)}
+      onClose={() => confirmDiscard(exit.requestClose)}
     >
       <p className="donation-dialog-intro">
         {locked
@@ -537,7 +547,7 @@ export function CampaignDialog({
             type="button"
             className="button button-secondary"
             disabled={busy}
-            onClick={() => confirmDiscard(onClose)}
+            onClick={() => confirmDiscard(exit.requestClose)}
           >
             Hủy
           </button>
@@ -560,6 +570,7 @@ export function FundDialog({
   onClose: () => void;
   onSaved: (text: string) => void;
 }) {
+  const exit = useDialogExit(onClose);
   const { clanId } = useActiveClan();
   const [bank, setBank] = useState(fund?.bankSource ?? '');
   const [account, setAccount] = useState(fund?.accountNumber ?? '');
@@ -599,10 +610,11 @@ export function FundDialog({
   });
   return (
     <DonationDialog
+      closing={exit.closing}
       title={fund ? 'Sửa tài khoản nhận' : 'Thêm tài khoản nhận đóng góp'}
       eyebrow="QUẢN TRỊ ĐÓNG GÓP"
       busy={busy}
-      onClose={() => confirmDiscard(onClose)}
+      onClose={() => confirmDiscard(exit.requestClose)}
     >
       <p className="donation-dialog-intro">
         Người đóng góp chuyển khoản thẳng vào tài khoản này; VietLineage không giữ tiền. Thông tin
@@ -684,7 +696,7 @@ export function FundDialog({
             type="button"
             className="button button-secondary"
             disabled={busy}
-            onClick={() => confirmDiscard(onClose)}
+            onClick={() => confirmDiscard(exit.requestClose)}
           >
             Hủy
           </button>
@@ -712,6 +724,7 @@ export function CampaignStateDialog({
   onClose: () => void;
   onDone: (text: string) => void;
 }) {
+  const exit = useDialogExit(onClose);
   const { clanId } = useActiveClan();
   const [reason, setReason] = useState('');
   const run = useMutation({
@@ -741,10 +754,11 @@ export function CampaignStateDialog({
         : 'Hủy đợt đóng góp?';
   return (
     <DonationDialog
+      closing={exit.closing}
       title={title}
       eyebrow="QUẢN TRỊ ĐÓNG GÓP"
       busy={run.isPending}
-      onClose={onClose}
+      onClose={exit.requestClose}
     >
       <p className="donation-dialog-intro">
         <strong>{campaign.name}</strong> —{' '}
@@ -798,7 +812,7 @@ export function CampaignStateDialog({
             type="button"
             className="button button-secondary"
             disabled={run.isPending}
-            onClick={onClose}
+            onClick={exit.requestClose}
           >
             Để sau
           </button>

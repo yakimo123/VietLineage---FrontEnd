@@ -18,7 +18,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { Badge } from '@/shared/ui';
+import { Badge, SavedMark } from '@/shared/ui';
 import { ApiError, isUnavailableFeature } from '@/shared/api/client';
 import { checkImage, uploadImage } from '@/shared/api/image-upload';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
@@ -83,10 +83,11 @@ function Account({ account }: { account: BackendAccount }) {
       </header>
       {feedback && (
         <p
+          key={feedback.text}
           className={`privacy-feedback api-account-feedback ${feedback.error ? 'privacy-feedback-error' : ''}`}
           role={feedback.error ? 'alert' : 'status'}
         >
-          {feedback.text}
+          {!feedback.error && <SavedMark size={18} />} {feedback.text}
         </p>
       )}
       <div className="privacy-layout">

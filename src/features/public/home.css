@@ -192,7 +192,7 @@
   margin: 0 0 24px;
   text-wrap: balance;
 }
-.home-hero h1 > span {
+.home-hero h1 > .home-hero-mark {
   color: #a45f16;
   position: relative;
   /* Stitch's gold underline follows the highlighted phrase across wrapped lines. */
@@ -201,6 +201,15 @@
   text-decoration-thickness: 0.085em;
   text-underline-offset: 0.11em;
   text-decoration-skip-ink: none;
+}
+.home-word {
+  display: inline-block;
+}
+/* Words are their own boxes (for the opening), so each carries the phrase's underline. */
+.home-hero-mark > .home-word {
+  text-decoration: inherit;
+  text-underline-offset: inherit;
+  text-decoration-skip-ink: inherit;
 }
 .home-hero-description {
   font-size: 17px;

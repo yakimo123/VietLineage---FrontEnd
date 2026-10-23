@@ -122,6 +122,7 @@
 }
 .api-fund-list span {
   font-variant-numeric: tabular-nums;
+  font-family: var(--font-figures);
   font-size: 12px;
   color: var(--ink);
   letter-spacing: 0.02em;

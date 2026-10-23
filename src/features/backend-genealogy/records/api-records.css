@@ -74,7 +74,7 @@
 .api-records-page .fr-main-panel {
   display: grid;
   gap: 19px;
-  animation: fr-enter var(--motion-route) var(--ease-out) both;
+  animation: vl-rise var(--motion-route) var(--ease-out) both;
 }
 .api-records-page .fr-main-panel > .fr-section-heading,
 .api-records-page .fr-main-panel > .fr-parentage,
@@ -241,7 +241,7 @@
 .api-source-card,
 .api-candidate-card {
   padding: 19px 21px;
-  animation: fr-enter var(--motion-route) var(--ease-out) both;
+  animation: vl-rise var(--motion-route) var(--ease-out) both;
 }
 .api-source-head,
 .api-candidate-head {

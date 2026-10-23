@@ -14,7 +14,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import { Badge } from '@/shared/ui';
+import { Badge, SavedMark } from '@/shared/ui';
 import { downloadAdministrationText } from '@/features/administration/components';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { DevelopingNote, WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
@@ -99,10 +99,11 @@ function Overview() {
       />
       {feedback && (
         <p
+          key={feedback.text}
           className={`admin-feedback ${feedback.error ? 'admin-feedback-error' : ''}`}
           role={feedback.error ? 'alert' : 'status'}
         >
-          {feedback.text}
+          {!feedback.error && <SavedMark size={18} />} {feedback.text}
         </p>
       )}
       <section className="admin-stat-grid" aria-label="Tổng quan quản trị">

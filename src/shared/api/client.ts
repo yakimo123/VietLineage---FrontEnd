@@ -42,7 +42,9 @@ export function isUnavailableFeature(error: unknown) {
 }
 const codeMessages: Record<string, string> = {
   WEBSITE_SHARING_UNAVAILABLE:
-    'Chia sẻ website ra ngoài dòng họ đang được hoàn thiện. Nội dung vẫn ở chế độ nội bộ, chưa được công bố.',
+    'Hệ thống chưa bật việc chia sẻ trang dòng họ theo cách này, nên thao tác chưa được thực hiện.',
+  WEBSITE_ACCESS_LIMIT:
+    'Trang dòng họ đang nhận nhiều lượt mở cùng lúc. Hãy chờ khoảng một phút rồi thử lại.',
   REPORT_POLICY_UNAVAILABLE:
     'Kênh tiếp nhận phản ánh đang được hoàn thiện. Phản ánh của bạn chưa được gửi.',
   REPORT_STORE_UNAVAILABLE: 'Kho lưu phản ánh đang được hoàn thiện. Chưa có dữ liệu nào được ghi.',

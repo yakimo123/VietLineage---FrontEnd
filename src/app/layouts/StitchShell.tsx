@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronRight, HelpCircle, LogOut, Menu, X, type LucideIcon } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -7,6 +7,7 @@ import { Avatar, Brand, PageLoading } from '@/shared/ui';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
 import { isDialogBackdropClick } from '@/shared/lib/dialog-backdrop';
 import { useConfirmNavigation } from '@/shared/lib/use-unsaved-changes';
+import { MOTION_EASE, motionAllowed } from '@/shared/lib/motion';
 
 export type ShellNavItem = {
   to: string;
@@ -18,6 +19,35 @@ export type ShellNavItem = {
   note?: string;
 };
 export type ShellBreadcrumb = { label: string; to: string };
+
+type NavBox = { top: number; height: number };
+/**
+ * The highlight of the chosen sidebar item glides from the previous item to the new one; the new
+ * item takes over its own highlight once the glide arrives (`data-gliding` on the list).
+ */
+function glideNavigation(nav: HTMLElement, glide: HTMLElement, from: NavBox, to: HTMLElement) {
+  const token = String(Date.now() + Math.random());
+  nav.dataset.gliding = token;
+  glide.getAnimations().forEach((animation) => animation.cancel());
+  // Items may be wider than the list (a long label with its note); match them exactly.
+  glide.style.left = `${to.offsetLeft}px`;
+  glide.style.width = `${to.offsetWidth}px`;
+  const animation = glide.animate(
+    [
+      { opacity: 1, transform: `translateY(${from.top}px)`, height: `${from.height}px` },
+      { opacity: 1, transform: `translateY(${to.offsetTop}px)`, height: `${to.offsetHeight}px` },
+    ],
+    { duration: 300, easing: MOTION_EASE, fill: 'forwards' },
+  );
+  const settle = () => {
+    if (nav.dataset.gliding === token) delete nav.dataset.gliding;
+  };
+  animation.finished.then(() => {
+    settle();
+    // The item's own highlight fades in over the glide, then the glide steps away.
+    window.setTimeout(() => animation.cancel(), 220);
+  }, settle);
+}
 
 /**
  * The Stitch application frame shared by the local demo and the server-connected app, so both
@@ -58,6 +88,8 @@ export function StitchShell({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const menuRef = useRef<HTMLDialogElement>(null);
   const mainRef = useRef<HTMLElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const lastActive = useRef<NavBox | null>(null);
   const previousPath = useRef<string | null>(null);
   const { signOut, session } = useSession();
   const queryClient = useQueryClient();
@@ -90,6 +122,17 @@ export function StitchShell({
     const frame = requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(frame);
   }, [pageIdentity, title]);
+  const navigationKey = navigation.map((item) => `${item.to}${item.inactive ? '!' : ''}`).join('|');
+  useLayoutEffect(() => {
+    const nav = sidebarRef.current?.querySelector<HTMLElement>('nav');
+    const glide = nav?.querySelector<HTMLElement>(':scope > .nav-glide');
+    const active = nav?.querySelector<HTMLElement>(':scope > .nav-item.active');
+    const from = lastActive.current;
+    lastActive.current = active ? { top: active.offsetTop, height: active.offsetHeight } : null;
+    if (!nav || !glide || !active || !from || from.top === active.offsetTop || !motionAllowed())
+      return;
+    glideNavigation(nav, glide, from, active);
+  }, [pathname, navigationKey]);
   useEffect(() => {
     const menu = menuRef.current;
     if (!menuOpen) {
@@ -128,6 +171,7 @@ export function StitchShell({
       </div>
       {sidebarLead}
       <nav aria-label="Điều hướng chính">
+        <span className="nav-glide" aria-hidden="true" />
         {navigation.map(({ to, label, icon: Icon, inactive, note }) => (
           <NavLink
             key={to}
@@ -187,7 +231,9 @@ export function StitchShell({
       <a href="#main-content" className="skip-link">
         Đến nội dung chính
       </a>
-      <aside className="sidebar desktop-sidebar">{sidebarContent}</aside>
+      <aside ref={sidebarRef} className="sidebar desktop-sidebar">
+        {sidebarContent}
+      </aside>
       <dialog
         id="mobile-navigation"
         ref={menuRef}

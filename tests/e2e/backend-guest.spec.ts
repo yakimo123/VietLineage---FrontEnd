@@ -45,7 +45,8 @@ test('shared member link has a safe Stitch guest frame, not a demo or private-me
 for (const [status, errorCode, heading] of [
   [503, 'WEBSITE_SHARING_UNAVAILABLE', 'Trang dòng họ chưa mở cho khách'],
   [403, 'ACCESS_DENIED', 'Trang này chỉ dành cho thành viên'],
-  [404, 'NOT_FOUND', 'Không tìm thấy trang dòng họ'],
+  // Not found is also what a page shared by code answers without a code: the guest may enter one.
+  [404, 'NOT_FOUND', 'Mở trang dòng họ'],
 ] as const) {
   test(`guest website handles ${status} without substituting a demo clan`, async ({ page }) => {
     const requests: string[] = [];
@@ -132,4 +133,152 @@ test('guest posts load the next page and retain visible articles on a retryable 
     fullPage: true,
   });
   expect(errors).toEqual([]);
+});
+
+const CODE = 'Hq7v-R2mXw9TzL4pN8sJd6fHb3yGc5aEu1oWi_PlQrS';
+const GUEST = '/api/v1/public/clan-websites/ho-le-dinh';
+
+test('a guest enters the code a clan sent, reads the page for a while, then is asked again', async ({
+  page,
+}) => {
+  const calls: { method: string; path: string; grant?: string; signIn?: string; body?: unknown }[] =
+    [];
+  let tries = 0;
+  // 10:00 in Vietnam; a reading window lasts until 10:15.
+  await page.clock.install({ time: new Date('2026-10-23T03:00:00Z') });
+  await page.route('**/api/v1/**', (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const headers = request.headers();
+    const body = request.postData() ? (request.postDataJSON() as { code?: string }) : undefined;
+    calls.push({
+      method: request.method(),
+      path: `${url.pathname}${url.search}`,
+      grant: headers['x-website-access-token'],
+      signIn: headers.authorization,
+      body,
+    });
+    if (request.method() === 'POST' && url.pathname === `${GUEST}/access`) {
+      tries += 1;
+      if (tries === 2)
+        return route.fulfill({
+          status: 429,
+          json: { status: 429, errorCode: 'WEBSITE_ACCESS_LIMIT' },
+        });
+      if (body?.code !== CODE)
+        return route.fulfill({
+          status: 404,
+          json: { status: 404, errorCode: 'RESOURCE_NOT_FOUND' },
+        });
+      return route.fulfill({
+        json: {
+          status: 200,
+          data: { accessToken: 'reading-window-1', expiresAt: '2026-10-23T03:15:00Z' },
+        },
+      });
+    }
+    // Without a valid window the server answers as if the page did not exist.
+    if (headers['x-website-access-token'] !== 'reading-window-1')
+      return route.fulfill({ status: 404, json: { status: 404, errorCode: 'RESOURCE_NOT_FOUND' } });
+    if (url.pathname === GUEST)
+      return route.fulfill({
+        json: {
+          status: 200,
+          data: {
+            slug: 'ho-le-dinh',
+            title: 'Họ Lê Đình — dữ liệu kiểm thử',
+            description: 'Câu chuyện gia đình từ dữ liệu thử.',
+            theme: 'DEFAULT',
+          },
+        },
+      });
+    if (url.pathname === `${GUEST}/posts`)
+      return route.fulfill({
+        json: {
+          status: 200,
+          data: {
+            content: [
+              {
+                slug: 'cau-chuyen-1',
+                title: 'Câu chuyện thứ 1',
+                excerpt: 'Một bài viết của dòng họ.',
+                publishedAt: '2026-10-21T09:00:00Z',
+              },
+            ],
+            pageNumber: 0,
+            pageSize: 10,
+            totalElements: 1,
+            totalPages: 1,
+            last: true,
+          },
+        },
+      });
+    return route.fulfill({ status: 404, json: { errorCode: 'UNEXPECTED_TEST_REQUEST' } });
+  });
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/families/ho-le-dinh');
+  await expect(page.getByRole('heading', { name: 'Mở trang dòng họ' })).toBeVisible();
+  // The field's name also carries its explanation once one is shown.
+  const field = page.getByLabel('Mã truy cập');
+  const open = page.getByRole('button', { name: 'Mở trang', exact: true });
+  const exchanges = () => calls.filter((call) => call.method === 'POST');
+
+  // A malformed code is explained on the spot, without asking the server.
+  await field.fill('abc-123');
+  await open.click();
+  await expect(page.getByText(/Mã truy cập gồm 43 chữ cái/)).toBeVisible();
+  expect(exchanges()).toHaveLength(0);
+  // A wrong code, then too many tries, are each said plainly.
+  await field.fill('Z'.repeat(43));
+  await open.click();
+  await expect(page.getByRole('alert')).toContainText('Mã chưa đúng, đã hết hạn');
+  await field.fill(CODE);
+  await open.click();
+  await expect(page.getByRole('alert')).toContainText('chờ khoảng một phút');
+  // The whole invitation may be pasted: only the code is kept.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.evaluate(
+    (code) =>
+      navigator.clipboard.writeText(
+        `Mời bạn xem trang dòng họ “Họ Lê Đình”: http://127.0.0.1/families/ho-le-dinh\nMã truy cập: ${code}\nMã dùng được 20 lần.`,
+      ),
+    CODE,
+  );
+  await field.fill('');
+  await field.focus();
+  await page.keyboard.press('ControlOrMeta+V');
+  await expect(field).toHaveValue(CODE);
+  await open.click();
+
+  await expect(page.getByRole('heading', { name: 'Họ Lê Đình — dữ liệu kiểm thử' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Câu chuyện thứ 1' })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Bạn đang xem bằng mã truy cập' }),
+  ).toContainText('đến 10:15');
+  expect(exchanges().map((call) => call.body)).toEqual([
+    { code: 'Z'.repeat(43) },
+    { code: CODE },
+    { code: CODE },
+  ]);
+  // Reads carry the window in its own header only: never a sign-in, never the address.
+  expect(calls.every((call) => call.signIn === undefined)).toBe(true);
+  expect(
+    calls.filter((call) => call.grant === 'reading-window-1').map((call) => call.path),
+  ).toEqual(expect.arrayContaining([GUEST, `${GUEST}/posts?page=0&size=10`]));
+  expect(calls.some((call) => /reading-window|Hq7v/.test(call.path))).toBe(false);
+  expect(page.url()).toBe(`${new URL(page.url()).origin}/families/ho-le-dinh`);
+  const kept = await page.evaluate(
+    () => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }),
+  );
+  expect(kept).not.toContain('reading-window-1');
+  expect(kept).not.toContain(CODE);
+  await expectContained(page);
+
+  // At the end of the window the page asks for the code again and shows nothing more.
+  await page.clock.fastForward('15:01');
+  await expect(page.getByRole('heading', { name: 'Cần nhập lại mã truy cập' })).toBeVisible();
+  await expect(page.getByText('Câu chuyện thứ 1')).toHaveCount(0);
+  await expect(page.getByLabel('Mã truy cập')).toHaveValue('');
+  await expectContained(page);
 });

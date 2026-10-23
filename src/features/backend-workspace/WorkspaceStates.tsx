@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Hammer, KeyRound, LockKeyhole, RefreshCw, SearchX, WifiOff } from 'lucide-react';
 import { ApiError, isUnavailableFeature } from '@/shared/api/client';
+import { useRevealSuccessor } from '@/shared/lib/motion';
 import './api-shell.css';
 
 /** Shape-matching placeholders; the shimmer stops under prefers-reduced-motion. */
@@ -13,8 +14,10 @@ export function WorkspaceSkeleton({
   label?: string;
   variant?: 'rows' | 'cards';
 }) {
+  // The content that replaces the placeholder fades in.
+  const ref = useRevealSuccessor<HTMLDivElement>();
   return (
-    <div className={`workspace-skeleton workspace-skeleton--${variant}`} role="status">
+    <div ref={ref} className={`workspace-skeleton workspace-skeleton--${variant}`} role="status">
       <span className="sr-only">{label}</span>
       {Array.from({ length: rows }, (_, index) => (
         <span key={index} className="workspace-skeleton-block" aria-hidden="true">

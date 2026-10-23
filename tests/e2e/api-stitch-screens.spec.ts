@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import {
   answer,
   envelope,
@@ -155,6 +155,50 @@ test('member: the same screens open, while owner tools stay hidden without owner
   expect(traffic.unauthorized, 'reads without the session token').toEqual([]);
   expect(traffic.writes.map((write) => `${write.method} ${write.path}`)).toEqual([]);
   expect(problems).toEqual([]);
+});
+
+test('a confirmation opened from a styled section still reads like every other dialog', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const rec = recording('owner');
+  await serve(page, rec, subscriptionReads(true));
+  await signIn(page, rec);
+  // The section's own title, text and button colours must not reach the dialog opened from it
+  // (the deactivation answer once turned red on red and could not be read).
+  const expectOwnLook = async (dialog: Locator, answer: string) => {
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('heading', { level: 2 })).toHaveCSS('font-size', '23px');
+    await expect(dialog.getByRole('heading', { level: 2 })).toHaveCSS('color', 'rgb(1, 45, 29)');
+    await expect(dialog.locator('p').first()).toHaveCSS('font-size', '14px');
+    await expect(dialog.getByRole('button', { name: answer })).toHaveCSS(
+      'color',
+      'rgb(255, 255, 255)',
+    );
+    await expect(dialog.getByRole('button', { name: 'Để sau' })).toHaveCSS(
+      'color',
+      'rgb(1, 45, 29)',
+    );
+    await dialog.getByRole('button', { name: 'Để sau' }).click();
+    await expect(dialog).toBeHidden();
+  };
+
+  await go(page, '/account');
+  await page.getByRole('button', { name: 'Vô hiệu hóa tài khoản' }).click();
+  await expectOwnLook(
+    page.getByRole('dialog', { name: 'Vô hiệu hóa tài khoản?' }),
+    'Nhập đúng email để tiếp tục',
+  );
+
+  await go(page, '/administration/permissions');
+  await page.getByRole('button', { name: /Lê Thị Ngọc/ }).click();
+  await page.getByRole('button', { name: 'Gỡ liên kết', exact: true }).click();
+  await expectOwnLook(page.getByRole('dialog', { name: 'Gỡ liên kết hồ sơ?' }), 'Gỡ liên kết');
+
+  await go(page, '/members/9');
+  await page.getByRole('tab', { name: 'Hồ sơ', exact: true }).click();
+  await page.getByRole('button', { name: 'Lưu trữ hồ sơ' }).click();
+  await expectOwnLook(page.getByRole('dialog', { name: 'Lưu trữ hồ sơ?' }), 'Lưu trữ');
 });
 
 test('a donation pledge is refused honestly while the receiving bank is unapproved', async ({

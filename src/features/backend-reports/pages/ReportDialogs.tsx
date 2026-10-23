@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { BookOpenText, Flag, Globe2, Network, ShieldCheck, UserRound, X } from 'lucide-react';
 import { ApiError } from '@/shared/api/client';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { useDialogExit } from '@/shared/lib/dialog-exit';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, problemKind } from '@/features/backend-workspace/WorkspaceStates';
@@ -32,6 +33,7 @@ export function RequestsDialog({
   title,
   intro,
   busy = false,
+  closing = false,
   onClose,
   children,
 }: {
@@ -40,6 +42,8 @@ export function RequestsDialog({
   title: string;
   intro?: ReactNode;
   busy?: boolean;
+  /** Settling out before the page removes it (useDialogExit in the caller). */
+  closing?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -60,6 +64,8 @@ export function RequestsDialog({
       className="requests-dialog"
       aria-labelledby={titleId}
       aria-busy={busy}
+      data-closing={closing ? '' : undefined}
+      inert={closing || undefined}
       onKeyDown={cycleDialogFocus}
       onCancel={(event) => {
         event.preventDefault();
@@ -127,6 +133,7 @@ export function ReportDialog({
   onSent: (text: string) => void;
   onClosedChannel: () => void;
 }) {
+  const exit = useDialogExit(onClose);
   const { clanId, tree } = useActiveClan();
   const facts = useTreeFacts(tree?.id);
   const site = useSiteContent(clanId);
@@ -231,12 +238,13 @@ export function ReportDialog({
   const length = description.trim().length;
   return (
     <RequestsDialog
+      closing={exit.closing}
       icon={<Flag size={24} />}
       eyebrow="Cùng gìn giữ thông tin chính xác"
       title="Gửi phản ánh"
       intro="Báo điều bạn thấy chưa đúng để quản trị viên dòng họ kiểm tra. Phản ánh không tự sửa hồ sơ hay cây gia phả."
       busy={send.isPending}
-      onClose={() => (closed ? onClose() : confirmDiscard(onClose))}
+      onClose={() => (closed ? exit.requestClose() : confirmDiscard(exit.requestClose))}
     >
       <form
         noValidate
@@ -416,7 +424,7 @@ export function ReportDialog({
             className="button button-secondary"
             type="button"
             disabled={send.isPending}
-            onClick={() => (closed ? onClose() : confirmDiscard(onClose))}
+            onClick={() => (closed ? exit.requestClose() : confirmDiscard(exit.requestClose))}
           >
             {closed ? 'Đóng' : 'Để sau'}
           </button>
@@ -451,6 +459,7 @@ export function ReviewDialog({
   /** The report changed elsewhere: refresh what the page shows behind the dialog. */
   onChanged?: () => void;
 }) {
+  const exit = useDialogExit(onClose);
   const { clanId, userId } = useActiveClan();
   const live = useQuery({
     queryKey: ['api', userId, 'report', clanId, initial.id, 'review', mode, initial.version],
@@ -497,10 +506,11 @@ export function ReviewDialog({
   });
   const blocked = reviewBlocker(report, mode, userId);
   const reloading = live.isFetching;
-  const close = () => confirmDiscard(onClose);
+  const close = () => confirmDiscard(exit.requestClose);
   const content = report.submittedContent;
   return (
     <RequestsDialog
+      closing={exit.closing}
       icon={<ShieldCheck size={24} />}
       title={mode === 'start' ? 'Nhận xem xét phản ánh' : 'Kết luận phản ánh'}
       intro={

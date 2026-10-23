@@ -108,7 +108,7 @@
   border: 1px dashed var(--gold-border);
   border-radius: 10px;
   background: #fffaf0;
-  animation: api-account-rise 220ms var(--ease-out, ease-out);
+  animation: vl-rise var(--motion-route) var(--ease-out);
 }
 .api-account-otp p {
   margin: 0;
@@ -162,7 +162,7 @@
   border: 1px solid #c3d7bc;
   border-radius: 12px;
   background: #f4f8f1;
-  animation: api-account-rise 220ms var(--ease-out, ease-out);
+  animation: vl-rise var(--motion-route) var(--ease-out);
 }
 .api-account-link.is-pending {
   border-color: var(--gold-border);
@@ -234,7 +234,8 @@
   border-color: #e5c5ba;
   background: #fff8f4;
 }
-.api-account-danger h2 {
+/* The section’s own title, text and button; the confirmation dialog inside keeps its look. */
+.api-account-danger > h2 {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -242,25 +243,15 @@
   color: #93352a;
   font-size: 15px;
 }
-.api-account-danger p {
+.api-account-danger > p {
   margin: 0;
   color: #6b4a42;
   font-size: 12px;
   line-height: 1.7;
 }
-.api-account-danger .button {
+.api-account-danger > .button {
   justify-self: start;
   color: #93352a;
-}
-@keyframes api-account-rise {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .api-account-otp,

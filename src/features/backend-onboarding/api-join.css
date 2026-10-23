@@ -3,7 +3,7 @@
 .api-join-results {
   display: grid;
   gap: 14px;
-  animation: api-join-rise 260ms var(--ease-out, ease-out);
+  animation: vl-rise var(--motion-route) var(--ease-out);
 }
 .api-join-mine h2 {
   display: flex;
@@ -107,7 +107,7 @@
   letter-spacing: 0.14em;
 }
 .api-join-invite {
-  animation: api-join-rise 260ms var(--ease-out, ease-out);
+  animation: vl-rise var(--motion-route) var(--ease-out);
 }
 .api-join-invite .api-join-description {
   display: block;
@@ -134,16 +134,6 @@
   color: #667067;
   font-size: 12px;
   font-weight: 400;
-}
-@keyframes api-join-rise {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .api-join-mine,

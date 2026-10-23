@@ -57,7 +57,15 @@ export type PartnerLink = {
 };
 /** Two parents of a shared child who are not recorded as married. */
 export type CoParentLink = { ids: [number, number]; path: string; ring: { x: number; y: number } };
-export type FamilyDrop = { childId: number; path: string; adoptive: boolean; reference: boolean };
+export type FamilyDrop = {
+  childId: number;
+  path: string;
+  adoptive: boolean;
+  reference: boolean;
+  /** Centre of the child's card (or reference card) and the top of its row. */
+  x: number;
+  top: number;
+};
 export type FamilyLine = {
   id: string;
   parentIds: number[];
@@ -65,6 +73,10 @@ export type FamilyLine = {
   /** Stem(s) from the parents and the sibling line. */
   trunk: string;
   drops: FamilyDrop[];
+  /** Height of the sibling line. */
+  busY: number;
+  /** Where each stem leaves the parents: under the heart (both parents) or under one card. */
+  stems: { x: number; y: number; parentIds: number[] }[];
 };
 export type FamilyLayout = {
   people: PlacedPerson[];
@@ -782,6 +794,7 @@ export function layoutFamily(
         ...line.sources.map((source) => `M ${source.x} ${source.y} V ${busY}`),
         `M ${line.from} ${busY} H ${line.to}`,
       ].join(' ');
+      const childTop = rowTop(household.depth + 1);
       families.push({
         id: `${household.key}:${line.parents.join('-')}`,
         parentIds: line.parents,
@@ -789,9 +802,16 @@ export function layoutFamily(
         trunk,
         drops: line.targets.map(({ item, x }) => ({
           childId: item.personId,
-          path: `M ${x} ${busY} V ${rowTop(household.depth + 1)}`,
+          path: `M ${x} ${busY} V ${childTop}`,
           adoptive: item.adoptive,
           reference: !item.household,
+          x,
+          top: childTop,
+        })),
+        busY,
+        stems: line.sources.map((source, sourceIndex) => ({
+          ...source,
+          parentIds: line.sources.length === 1 ? line.parents : [line.parents[sourceIndex]!],
         })),
       });
     });

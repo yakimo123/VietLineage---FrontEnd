@@ -192,13 +192,7 @@
   color: var(--gold-text);
   font-size: 13px;
   line-height: 1.75;
-  animation: api-report-blocked-in 220ms ease-out;
-}
-@keyframes api-report-blocked-in {
-  from {
-    opacity: 0;
-    transform: translateY(-3px);
-  }
+  animation: vl-drop var(--motion-route) ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
   .api-report-blocked {

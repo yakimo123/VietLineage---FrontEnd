@@ -319,6 +319,7 @@
   color: var(--clan-heading-ink, #012d1d);
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
+  font-family: var(--font-figures);
 }
 .clan-stat-strip > div:nth-child(3) > strong {
   font-size: 19px;
@@ -1701,7 +1702,7 @@
   backdrop-filter: blur(4px);
 }
 .clan-public-shell :is(.clan-tree-card, .clan-heritage-grid > button):focus-visible {
-  outline: 3px solid #9a6a2f;
+  outline: 3px solid var(--focus-ring);
   outline-offset: 4px;
 }
 .clan-tree-card:is(:hover, :focus-visible) {

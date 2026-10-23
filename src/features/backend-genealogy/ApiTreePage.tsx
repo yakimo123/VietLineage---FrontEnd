@@ -1,4 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  Component,
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -24,7 +35,15 @@ import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import { clanShortName } from '@/features/backend-workspace/ClanChooser';
 import { ApiFamilyCanvas, memberDomId } from './ApiFamilyCanvas';
 import { lifeLabels } from './tree-text';
-import { familyOf, layoutFamily } from './family-layout';
+import { familyOf, layoutFamily, type FamilyLayout } from './family-layout';
+import { bloodlineToFounder, type Bloodline } from './bloodline';
+import {
+  GROWTH_CARD_LIMIT,
+  motionAllowed,
+  playRearrange,
+  playZoom,
+  snapshotCards,
+} from './tree-motion';
 import { treeGenerations } from './generations';
 import { lifeYears } from './lineage';
 import { useMyProfileLink, useSiblingOrders, useTreeGraph, type GraphScope } from './queries';
@@ -32,7 +51,11 @@ import { labels } from './model';
 import '@/features/genealogy/genealogy.css';
 import './api-tree.css';
 
-function centerSelected(viewport: HTMLDivElement | null, focusId: number | null) {
+function centerSelected(
+  viewport: HTMLDivElement | null,
+  focusId: number | null,
+  behavior: ScrollBehavior = scrollBehavior(),
+) {
   if (!viewport || focusId === null) return;
   const node = document.getElementById(memberDomId(focusId));
   if (!node) return;
@@ -55,9 +78,62 @@ function centerSelected(viewport: HTMLDivElement | null, focusId: number | null)
         viewport.clientHeight / 2 +
         nodeRect.height / 2,
     ),
-    behavior: scrollBehavior(),
+    behavior,
   });
 }
+
+/** Trees already grown in this page session: the growth plays on the first open only. */
+const grownTrees = new Set<string>();
+
+type RearrangeProps = {
+  layout: FamilyLayout;
+  zoom: number;
+  /** False while the first-open growth plays: cards are already animating in. */
+  animate: boolean;
+  viewport: RefObject<HTMLDivElement | null>;
+  /** Re-centres on the chosen person, before the new positions are measured. */
+  onPlaced: () => void;
+  children: ReactNode;
+};
+type RearrangeSnapshot = { boxes: Map<string, DOMRect> | null };
+/**
+ * Keeps the drawing readable when a new layout replaces it: reads the cards' screen boxes just
+ * before React swaps the drawing, lets the page re-centre, then glides the cards from where they
+ * were. A class component because only getSnapshotBeforeUpdate runs before the DOM changes.
+ */
+class Rearrange extends Component<RearrangeProps> {
+  componentDidMount() {
+    this.props.onPlaced();
+  }
+  getSnapshotBeforeUpdate(previous: Readonly<RearrangeProps>): RearrangeSnapshot | null {
+    if (previous.layout === this.props.layout) return null;
+    const viewport = this.props.viewport.current;
+    return {
+      boxes: this.props.animate && viewport && motionAllowed() ? snapshotCards(viewport) : null,
+    };
+  }
+  componentDidUpdate(
+    _previous: Readonly<RearrangeProps>,
+    _state: unknown,
+    snapshot: RearrangeSnapshot | null,
+  ) {
+    if (!snapshot) return;
+    this.props.onPlaced();
+    const viewport = this.props.viewport.current;
+    if (snapshot.boxes && viewport) playRearrange(viewport, snapshot.boxes, this.props.zoom);
+  }
+  render() {
+    return this.props.children;
+  }
+}
+
+type ZoomIntent = {
+  from: number;
+  /** Screen point kept still (the middle of the view); null when fitting the whole tree. */
+  screen: { x: number; y: number } | null;
+  /** The drawing point under `screen`, in the drawing's own pixels. */
+  point: { x: number; y: number } | null;
+};
 const partnerStates: Record<string, string> = labels.partnership;
 const isPartial = (graph: BackendGraph) =>
   graph.limitReached || graph.hasMore || graph.completeness === 'LIMIT_REACHED';
@@ -157,9 +233,103 @@ function TreeWorkspace({
     () => [...(nodes ?? [])].sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi')),
     [nodes],
   );
+  // A new person glides into the middle; a new drawing re-centres at once (see Rearrange).
   useEffect(() => {
     centerSelected(canvas.current, focusId);
-  }, [focusId, layout]);
+  }, [focusId]);
+  // The first open of the whole tree in this session grows it one generation after another.
+  const [growth, setGrowth] = useState<'unknown' | 'on' | 'off'>('unknown');
+  if (growth === 'unknown' && layout && !updating) {
+    const grow =
+      scopeMode === 'all' &&
+      !partialGraph &&
+      layout.people.length > 0 &&
+      layout.people.length <= GROWTH_CARD_LIMIT &&
+      !grownTrees.has(`${userId}:${treeId}`) &&
+      motionAllowed();
+    setGrowth(grow ? 'on' : 'off');
+  }
+  const growing = growth === 'on';
+  const rows = layout ? Math.max(0, ...layout.people.map((person) => person.depth)) : 0;
+  useEffect(() => {
+    if (!growing) return;
+    grownTrees.add(`${userId}:${treeId}`);
+    let ended = false;
+    const end = () => {
+      if (ended) return;
+      ended = true;
+      setGrowth('off');
+    };
+    // Ends once the drawing's own animations have played (a slow device included), or at the
+    // latest a few seconds later.
+    const latest = window.setTimeout(end, rows * 120 + 4000);
+    const frame = window.requestAnimationFrame(() => {
+      const playing =
+        canvas.current?.querySelector('.api-tree-canvas')?.getAnimations({ subtree: true }) ?? [];
+      if (playing.length) void Promise.allSettled(playing.map((item) => item.finished)).then(end);
+      else end();
+    });
+    return () => {
+      ended = true;
+      window.clearTimeout(latest);
+      window.cancelAnimationFrame(frame);
+    };
+  }, [growing, rows, treeId, userId]);
+  // Dòng trực hệ of the chosen person, up to the founder (or the highest ancestor shown).
+  const bloodline = useMemo<Bloodline | null>(() => {
+    if (!numbered || focusId === null || !graph.data) return null;
+    const line = bloodlineToFounder(
+      graph.data,
+      { of: numbered.of, joined: numbered.joined, founderId: numbered.founder?.id ?? null },
+      focusId,
+    );
+    return line.steps.length ? line : null;
+  }, [numbered, focusId, graph.data]);
+  const lineTop = bloodline ? nodes?.find((node) => node.id === bloodline.ids.at(-1)) : undefined;
+  // Zoom keeps the middle of the view still and scales the drawing from its previous size.
+  const zoomIntent = useRef<ZoomIntent | null>(null);
+  const zoomTo = (next: number, fit = false) => {
+    const viewport = canvas.current;
+    if (next === zoom) {
+      if (fit) viewport?.scrollTo({ left: 0, top: 0, behavior: scrollBehavior() });
+      return;
+    }
+    const drawing = viewport?.querySelector<HTMLElement>('.api-tree-canvas');
+    if (viewport && drawing) {
+      const box = viewport.getBoundingClientRect();
+      const screen = {
+        x: box.left + viewport.clientLeft + viewport.clientWidth / 2,
+        y: box.top + viewport.clientTop + viewport.clientHeight / 2,
+      };
+      const rect = drawing.getBoundingClientRect();
+      zoomIntent.current = fit
+        ? { from: zoom, screen: null, point: null }
+        : {
+            from: zoom,
+            screen,
+            point: { x: (screen.x - rect.left) / zoom, y: (screen.y - rect.top) / zoom },
+          };
+    }
+    setZoom(next);
+  };
+  useLayoutEffect(() => {
+    const intent = zoomIntent.current;
+    zoomIntent.current = null;
+    const viewport = canvas.current;
+    const drawing = viewport?.querySelector<HTMLElement>('.api-tree-canvas');
+    if (!intent || !viewport || !drawing) return;
+    if (intent.screen && intent.point) {
+      const rect = drawing.getBoundingClientRect();
+      viewport.scrollLeft += rect.left + intent.point.x * zoom - intent.screen.x;
+      viewport.scrollTop += rect.top + intent.point.y * zoom - intent.screen.y;
+    } else viewport.scrollTo({ left: 0, top: 0, behavior: 'instant' });
+    if (!motionAllowed()) return;
+    const rect = drawing.getBoundingClientRect();
+    const origin = intent.screen
+      ? `${((intent.screen.x - rect.left) / rect.width) * 100}% ${((intent.screen.y - rect.top) / rect.height) * 100}%`
+      : '50% 50%';
+    playZoom(drawing, intent.from / zoom, origin);
+  }, [zoom]);
   const family = selected && graph.data ? familyOf(graph.data, selected.id) : null;
   // Under the account's key so saving a profile elsewhere refreshes this panel too.
   const detail = useQuery({
@@ -307,9 +477,7 @@ function TreeWorkspace({
                   type="button"
                   aria-label="Thu nhỏ cây"
                   disabled={zoom <= 0.3}
-                  onClick={() =>
-                    setZoom((value) => Math.max(0.3, Math.round((value - 0.1) * 10) / 10))
-                  }
+                  onClick={() => zoomTo(Math.max(0.3, Math.round((zoom - 0.1) * 10) / 10))}
                 >
                   <Minus size={15} />
                 </button>
@@ -318,9 +486,7 @@ function TreeWorkspace({
                   type="button"
                   aria-label="Phóng to cây"
                   disabled={zoom >= 1.5}
-                  onClick={() =>
-                    setZoom((value) => Math.min(1.5, Math.round((value + 0.1) * 10) / 10))
-                  }
+                  onClick={() => zoomTo(Math.min(1.5, Math.round((zoom + 0.1) * 10) / 10))}
                 >
                   <Plus size={15} />
                 </button>
@@ -341,8 +507,7 @@ function TreeWorkspace({
                     parseFloat(style.paddingTop) -
                     parseFloat(style.paddingBottom);
                   const next = Math.min(1, width / layout.width, height / layout.height);
-                  setZoom(Math.max(0.15, Math.floor(next * 100) / 100));
-                  viewport.scrollTo({ left: 0, top: 0, behavior: scrollBehavior() });
+                  zoomTo(Math.max(0.15, Math.floor(next * 100) / 100), true);
                 }}
               >
                 <Maximize size={15} />
@@ -384,7 +549,8 @@ function TreeWorkspace({
                 cuộc hôn phối. Mỗi người con được nối từ đúng cặp cha mẹ đã ghi nhận và xếp theo thứ
                 bậc anh em. Nét đứt là quan hệ nuôi dưỡng hoặc pháp lý. Người thuộc hai gia đình
                 (như con gái đã lấy chồng) có thẻ đầy đủ ở một nơi; nơi còn lại là thẻ viền đứt, bấm
-                vào để tới thẻ đầy đủ.
+                vào để tới thẻ đầy đủ. Khi chọn một người, nét vàng nối người đó lên tổ tiên theo
+                dòng trực hệ.
                 {numbered?.founder &&
                   ` “Đời thứ” tính từ ${numbered.founder.fullName}, người đứng đầu cây; người kết hôn vào dòng họ mang đời của vợ hoặc chồng, còn gia đình bên thông gia không đánh số đời.`}
               </p>
@@ -415,6 +581,12 @@ function TreeWorkspace({
                   <span className="api-legend-reference">
                     <i />
                     Đã có ở nhánh khác
+                  </span>
+                )}
+                {bloodline && !growing && (
+                  <span className="api-legend-bloodline">
+                    <i />
+                    Dòng trực hệ
                   </span>
                 )}
                 <span className="api-legend-alive">
@@ -489,13 +661,23 @@ function TreeWorkspace({
                   }}
                 >
                   {layout && (
-                    <ApiFamilyCanvas
+                    <Rearrange
                       layout={layout}
-                      focusId={focusId}
-                      onSelect={select}
                       zoom={zoom}
-                      generations={numbered?.of ?? null}
-                    />
+                      animate={!growing}
+                      viewport={canvas}
+                      onPlaced={() => centerSelected(canvas.current, focusId, 'instant')}
+                    >
+                      <ApiFamilyCanvas
+                        layout={layout}
+                        focusId={focusId}
+                        onSelect={select}
+                        zoom={zoom}
+                        generations={numbered?.of ?? null}
+                        bloodline={growing ? null : bloodline}
+                        growing={growing}
+                      />
+                    </Rearrange>
                   )}
                 </div>
                 {updating && (
@@ -511,7 +693,8 @@ function TreeWorkspace({
             </div>
             <aside className="genealogy-member-panel">
               {selected ? (
-                <>
+                // Keyed by person, so the panel settles in afresh for each choice.
+                <Fragment key={selected.id}>
                   <div className="genealogy-selected-avatar">
                     <Avatar name={selected.fullName} size="lg" />
                     <h2>{selected.fullName}</h2>
@@ -528,6 +711,15 @@ function TreeWorkspace({
                       )}
                       {selected.archived && <Badge tone="neutral">Đã lưu trữ</Badge>}
                     </div>
+                    {bloodline && lineTop && !growing && (
+                      <p className="api-tree-bloodline-note">
+                        <i aria-hidden="true" />
+                        <span>
+                          Nét vàng là dòng trực hệ tới <strong>{lineTop.fullName}</strong>
+                          {lineTop.id === numbered?.founder?.id ? ', người đứng đầu cây' : ''}.
+                        </span>
+                      </p>
+                    )}
                   </div>
                   <div className="genealogy-panel-facts">
                     <h3>Thông tin gia đình</h3>
@@ -637,7 +829,7 @@ function TreeWorkspace({
                       Chỉnh sửa hồ sơ
                     </Link>
                   )}
-                </>
+                </Fragment>
               ) : (
                 <div className="genealogy-panel-empty">
                   <Users size={32} />

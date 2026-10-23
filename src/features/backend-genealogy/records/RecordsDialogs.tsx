@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, GitMerge, ShieldCheck, X } from 'lucide-re
 import { ApiError } from '@/shared/api/client';
 import { Avatar } from '@/shared/ui';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { useDialogExit } from '@/shared/lib/dialog-exit';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import type { BackendNode } from '@/features/backend-workspace/model';
@@ -38,6 +39,7 @@ export function RecordDialog({
   title,
   subtitle,
   busy = false,
+  closing = false,
   onClose,
   onSubmit,
   footer,
@@ -47,6 +49,8 @@ export function RecordDialog({
   title: string;
   subtitle?: string;
   busy?: boolean;
+  /** Settling out before the page removes it (useDialogExit in the caller). */
+  closing?: boolean;
   onClose: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   footer: ReactNode;
@@ -69,6 +73,8 @@ export function RecordDialog({
       className="fr-dialog"
       aria-labelledby={titleId}
       aria-busy={busy}
+      data-closing={closing ? '' : undefined}
+      inert={closing || undefined}
       onKeyDown={cycleDialogFocus}
       onCancel={(event) => {
         event.preventDefault();
@@ -148,6 +154,7 @@ export function EvidenceDialog({
   onClose: () => void;
   onSaved: (text: string) => void;
 }) {
+  const exit = useDialogExit(onClose);
   const [title, setTitle] = useState(evidence?.title ?? '');
   const [sourceType, setSourceType] = useState(evidence?.sourceType ?? 'GIA_PHA');
   const [description, setDescription] = useState(evidence?.description ?? '');
@@ -226,11 +233,12 @@ export function EvidenceDialog({
   const knownType = sourceTypes.some((type) => type.code === sourceType);
   return (
     <RecordDialog
+      closing={exit.closing}
       eyebrow="NGUỒN TƯ LIỆU"
       title={evidence ? 'Sửa nguồn tư liệu' : 'Thêm nguồn tư liệu'}
       subtitle={person.fullName}
       busy={busy}
-      onClose={() => confirmDiscard(onClose)}
+      onClose={() => confirmDiscard(exit.requestClose)}
       onSubmit={submit}
       footer={
         <>
@@ -238,7 +246,7 @@ export function EvidenceDialog({
             type="button"
             className="button button-secondary"
             disabled={busy}
-            onClick={() => confirmDiscard(onClose)}
+            onClick={() => confirmDiscard(exit.requestClose)}
           >
             Hủy
           </button>
@@ -366,6 +374,7 @@ export function SiblingDialog({
   onClose: () => void;
   onSaved: (text: string) => void;
 }) {
+  const exit = useDialogExit(onClose);
   const [older, setOlder] = useState<number | ''>(kids[0]?.id ?? '');
   const [younger, setYounger] = useState<number | ''>(kids[1]?.id ?? '');
   const [note, setNote] = useState('');
@@ -385,11 +394,12 @@ export function SiblingDialog({
   const name = (id: number | '') => kids.find((kid) => kid.id === id)?.fullName ?? '';
   return (
     <RecordDialog
+      closing={exit.closing}
       eyebrow="THỨ BẬC ANH CHỊ EM"
       title="Ghi thứ bậc giữa các con"
       subtitle={`Các con của ${parent.fullName}`}
       busy={save.isPending}
-      onClose={onClose}
+      onClose={exit.requestClose}
       onSubmit={(event) => {
         event.preventDefault();
         if (!older || !younger || older === younger)
@@ -400,7 +410,7 @@ export function SiblingDialog({
       }}
       footer={
         <>
-          <button type="button" className="button button-secondary" onClick={onClose}>
+          <button type="button" className="button button-secondary" onClick={exit.requestClose}>
             Hủy
           </button>
           <button type="submit" className="button button-primary" disabled={save.isPending}>
@@ -484,6 +494,7 @@ export function PrivacyRequestDialog({
   onClose: () => void;
   onSaved: (text: string) => void;
 }) {
+  const exit = useDialogExit(onClose);
   const [reason, setReason] = useState('');
   const [agreed, setAgreed] = useState(false);
   const send = useMutation({
@@ -493,18 +504,19 @@ export function PrivacyRequestDialog({
   });
   return (
     <RecordDialog
+      closing={exit.closing}
       eyebrow="QUYỀN RIÊNG TƯ"
       title="Yêu cầu xóa thông tin định danh"
       subtitle={self ? `${person.fullName} · hồ sơ của bạn` : person.fullName}
       busy={send.isPending}
-      onClose={onClose}
+      onClose={exit.requestClose}
       onSubmit={(event) => {
         event.preventDefault();
         if (reason.trim() && agreed) send.mutate();
       }}
       footer={
         <>
-          <button type="button" className="button button-secondary" onClick={onClose}>
+          <button type="button" className="button button-secondary" onClick={exit.requestClose}>
             Để sau
           </button>
           <button
@@ -561,6 +573,7 @@ export function PrivacyProcessDialog({
   onClose: () => void;
   onSaved: (result: Privacy) => void;
 }) {
+  const exit = useDialogExit(onClose);
   const [typed, setTyped] = useState('');
   const [copies, setCopies] = useState(false);
   const run = useMutation({
@@ -579,18 +592,19 @@ export function PrivacyProcessDialog({
   const continuing = request.status === 'PROCESSING';
   return (
     <RecordDialog
+      closing={exit.closing}
       eyebrow="QUYỀN RIÊNG TƯ · KHÔNG THỂ HOÀN TÁC"
       title={continuing ? 'Hoàn tất xóa thông tin' : 'Xóa thông tin định danh'}
       subtitle={person.fullName}
       busy={run.isPending}
-      onClose={onClose}
+      onClose={exit.requestClose}
       onSubmit={(event) => {
         event.preventDefault();
         if (continuing || matches) run.mutate();
       }}
       footer={
         <>
-          <button type="button" className="button button-secondary" onClick={onClose}>
+          <button type="button" className="button button-secondary" onClick={exit.requestClose}>
             Quay lại
           </button>
           <button
@@ -671,6 +685,7 @@ export function DuplicateDialog({
   onDone: (text: string) => void;
   onMerged: (targetId: number, text: string) => void;
 }) {
+  const exit = useDialogExit(onClose);
   const preview = useDuplicatePreview(treeId, person.id, other.id);
   const [merging, setMerging] = useState<'later' | 'now' | null>(null);
   const decide = useMutation({
@@ -711,15 +726,16 @@ export function DuplicateDialog({
     current !== { REOPEN: 'PENDING', DISMISS: 'REJECTED', CONFIRM: 'CONFIRMED' }[action];
   return (
     <RecordDialog
+      closing={exit.closing}
       eyebrow="RÀ SOÁT HỒ SƠ TRÙNG"
       title="Đây có phải cùng một người?"
       subtitle="Chỉ ghi nhận kết luận, chưa gộp hay thay đổi hồ sơ nào."
       busy={decide.isPending}
-      onClose={onClose}
+      onClose={exit.requestClose}
       onSubmit={(event) => event.preventDefault()}
       footer={
         <>
-          <button type="button" className="button button-secondary" onClick={onClose}>
+          <button type="button" className="button button-secondary" onClick={exit.requestClose}>
             Đóng
           </button>
           {offer('REOPEN') && (
@@ -826,6 +842,7 @@ function MergeDialog({
   onClose: () => void;
   onMerged: (targetId: number, text: string) => void;
 }) {
+  const exit = useDialogExit(onClose);
   const [keep, setKeep] = useState(person.id);
   const [take, setTake] = useState<string[]>([]);
   const [agreed, setAgreed] = useState(false);
@@ -870,18 +887,19 @@ function MergeDialog({
   const needsRevoke = Boolean(preview?.consentRevocationRequired);
   return (
     <RecordDialog
+      closing={exit.closing}
       eyebrow="GỘP HỒ SƠ · KHÔNG THỂ HOÀN TÁC"
       title="Gộp hai hồ sơ"
       subtitle="Chọn hồ sơ giữ lại và thông tin muốn lấy từ hồ sơ còn lại."
       busy={merge.isPending}
-      onClose={onClose}
+      onClose={exit.requestClose}
       onSubmit={(event) => {
         event.preventDefault();
         if (preview && agreed && !blocked && (!needsRevoke || revoke)) merge.mutate();
       }}
       footer={
         <>
-          <button type="button" className="button button-secondary" onClick={onClose}>
+          <button type="button" className="button button-secondary" onClick={exit.requestClose}>
             Để sau
           </button>
           <button

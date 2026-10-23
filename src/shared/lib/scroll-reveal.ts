@@ -1,5 +1,24 @@
+/**
+ * Extra one-shot motion inside a block as it reveals (e.g. an illustration drawing its lines).
+ * Returned animations are cancelled with the block's own: on focus, when the page is hidden,
+ * when reduced motion is requested and on cleanup.
+ */
+export type RevealChoreography = (element: HTMLElement) => Animation[] | void;
+
+const shownByPage = new WeakSet<Element>();
+/**
+ * For a page that already animates a marked block itself (e.g. in its opening): the scroll
+ * reveal then leaves that block alone instead of playing a second entrance.
+ */
+export function markRevealed(element: Element) {
+  shownByPage.add(element);
+}
+
 /** Progressive enhancement: content is visible without this controller or browser APIs. */
-export function observeScrollReveals(root: HTMLElement): () => void {
+export function observeScrollReveals(
+  root: HTMLElement,
+  options: { onReveal?: RevealChoreography } = {},
+): () => void {
   if (
     typeof window === 'undefined' ||
     typeof window.matchMedia !== 'function' ||
@@ -18,7 +37,18 @@ export function observeScrollReveals(root: HTMLElement): () => void {
     ? Math.min(560, Math.max(420, configuredDuration))
     : 520;
 
-  const active = new Map<HTMLElement, Animation>();
+  /** Running animations of each revealing block: its own first, then its choreography. */
+  const active = new Map<HTMLElement, Set<Animation>>();
+  const track = (element: HTMLElement, animation: Animation) => {
+    const running = active.get(element) ?? new Set<Animation>();
+    active.set(element, running);
+    running.add(animation);
+    const release = () => {
+      running.delete(animation);
+      if (!running.size && active.get(element) === running) active.delete(element);
+    };
+    return release;
+  };
   const revealed = new WeakSet<HTMLElement>();
   let stopped = false;
   const observer = new window.IntersectionObserver(
@@ -30,6 +60,7 @@ export function observeScrollReveals(root: HTMLElement): () => void {
         revealed.add(element);
         observer.unobserve(element);
         if (
+          shownByPage.has(element) ||
           preference.matches ||
           !root.contains(element) ||
           element.contains(document.activeElement) ||
@@ -70,18 +101,30 @@ export function observeScrollReveals(root: HTMLElement): () => void {
             easing: 'cubic-bezier(.22, 1, .36, 1)',
             fill: 'backwards',
           });
-          active.set(element, animation);
-          animation.onfinish = animation.oncancel = () => active.delete(element);
+          animation.onfinish = animation.oncancel = track(element, animation);
         } catch {
           // Animation is optional; never leave content hidden if the browser rejects it.
+          continue;
+        }
+        try {
+          for (const animation of options.onReveal?.(element) ?? []) {
+            const release = track(element, animation);
+            animation.addEventListener('finish', release);
+            animation.addEventListener('cancel', release);
+          }
+        } catch {
+          // The block itself is already revealing; its extra motion is optional.
         }
       }
     },
     { threshold: 0.08 },
   );
 
+  const cancel = (running: Set<Animation>) => {
+    for (const animation of [...running]) animation.cancel();
+  };
   const cancelAnimations = () => {
-    for (const animation of active.values()) animation.cancel();
+    for (const running of [...active.values()]) cancel(running);
     active.clear();
   };
   const onPreferenceChange = () => {
@@ -91,9 +134,9 @@ export function observeScrollReveals(root: HTMLElement): () => void {
     cancelAnimations();
   };
   const onFocus = (event: FocusEvent) => {
-    for (const [element, animation] of active) {
+    for (const [element, running] of [...active]) {
       if (event.target instanceof Node && element.contains(event.target)) {
-        animation.cancel();
+        cancel(running);
         active.delete(element);
       }
     }

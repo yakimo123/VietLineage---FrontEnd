@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   Ban,
   CalendarDays,
-  CheckCheck,
   Clock3,
   Copy,
   Info,
@@ -17,7 +16,7 @@ import {
   UserRound,
   Users,
 } from 'lucide-react';
-import { Badge, EmptyState } from '@/shared/ui';
+import { Badge, EmptyState, SavedMark } from '@/shared/ui';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import {
@@ -156,7 +155,7 @@ export function ApiEventDetailPage() {
       </div>
       {params.get('saved') === '1' && (
         <p className="notice" role="status">
-          <CheckCheck size={16} aria-hidden="true" /> Đã lưu sự kiện.
+          <SavedMark size={18} /> Đã lưu sự kiện.
         </p>
       )}
       {event.status === 'DRAFT' && (

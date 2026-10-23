@@ -17,6 +17,7 @@ import {
 import { Brand } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { useDialogExit } from '@/shared/lib/dialog-exit';
 import { isDialogBackdropClick } from '@/shared/lib/dialog-backdrop';
 import { useConfirmNavigation, useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useSession } from '@/features/auth/session';
@@ -558,13 +559,16 @@ function JoinDialog({
     if (dialog && !dialog.open) dialog.showModal();
     return () => dialog?.close();
   }, []);
+  const exit = useDialogExit(onClose);
   const close = () => {
-    if (!busy) onClose();
+    if (!busy) exit.requestClose();
   };
   return (
     <dialog
       ref={ref}
       className="join-dialog"
+      data-closing={exit.closing ? '' : undefined}
+      inert={exit.closing || undefined}
       aria-labelledby="api-join-dialog-title"
       aria-busy={busy}
       onKeyDown={cycleDialogFocus}
