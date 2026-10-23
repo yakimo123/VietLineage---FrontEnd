@@ -165,6 +165,13 @@ test('heritage viewer keeps inner clicks open and dialog motion preserves its po
   await expect(viewer).toBeVisible();
   await page.mouse.click(bounds!.x - 12, bounds!.y + bounds!.height / 2);
   await expect(viewer).not.toBeVisible();
+  // The closing fade keeps running a moment after the viewer is gone; let it end before the
+  // preference changes, so the check below only sees the reopening.
+  await expect
+    .poll(() =>
+      page.locator('dialog.heritage-dialog').evaluate((dialog) => dialog.getAnimations().length),
+    )
+    .toBe(0);
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.getByRole('button', { name: 'Xem ảnh Khoảnh khắc dâng lễ', exact: true }).click();

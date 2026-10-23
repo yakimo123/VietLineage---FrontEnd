@@ -100,6 +100,7 @@
   --motion-route: 220ms;
   --motion-dialog: 180ms;
   --motion-reveal: 520ms;
+  --motion-morph: 420ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --shadow-heritage: 0 6px 18px rgb(64 45 17 / 10%);
   --radius: 12px;

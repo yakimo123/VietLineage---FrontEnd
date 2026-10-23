@@ -16,7 +16,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { Badge, EmptyState, SavedMark } from '@/shared/ui';
-import { apiDataRequest } from '@/shared/api/client';
+import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { nextTabIndex } from '@/shared/lib/tab-navigation';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
 import {
@@ -31,12 +31,7 @@ import {
   WorkspaceSkeleton,
 } from '@/features/backend-workspace/WorkspaceStates';
 import type { BackendEdge, BackendNode } from '@/features/backend-workspace/model';
-import {
-  nameTypeLabel,
-  nativeMemberSchema,
-  serverId,
-  type NativeMember,
-} from '@/features/backend-genealogy/model';
+import { nameTypeLabel, type NativeMember } from '@/features/backend-genealogy/model';
 import { genealogyRepository } from '@/features/backend-genealogy/repository';
 import { familyOf } from '@/features/backend-genealogy/family-layout';
 import { lifeYears } from '@/features/backend-genealogy/lineage';
@@ -44,6 +39,8 @@ import { useMyProfileLink } from '@/features/backend-genealogy/queries';
 import { useMemberEvidence, useTreeFacts } from './queries';
 import { describeAnniversary, describeDate } from './date-draft';
 import { PersonPortrait } from './PersonPortrait';
+import { memberProfileQuery, useMemberIntent } from './member-query';
+import { intentProps } from '@/shared/lib/intent';
 import {
   childWord,
   genderLabels,
@@ -156,9 +153,7 @@ export function ApiMemberDetailPage() {
   const memberId = /^[1-9]\d{0,15}$/.test(raw ?? '') ? Number(raw) : null;
   const { tree, trees, setTreeId, userId } = useActiveClan();
   const profile = useQuery({
-    queryKey: ['api', userId, 'member', memberId],
-    queryFn: ({ signal }) =>
-      apiDataRequest(`/family-members/${serverId.parse(memberId)}`, nativeMemberSchema, { signal }),
+    ...memberProfileQuery(userId, memberId),
     enabled: memberId !== null,
     retry: false,
     staleTime: 10_000,
@@ -221,6 +216,7 @@ export function ApiMemberDetailPage() {
 function MemberProfile({ member, treeId }: { member: NativeMember; treeId: number }) {
   const { clan, tree, isOwner, refresh } = useActiveClan();
   const owner = isOwner === true;
+  const warm = useMemberIntent();
   const [searchParams, setSearchParams] = useSearchParams();
   const facts = useTreeFacts(treeId);
   const myLink = useMyProfileLink(treeId);
@@ -261,13 +257,23 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
   const relativeCards = (compact = false) =>
     relatives.length ? (
       <div className="member-relative-grid">
-        {relatives.map((relative) => (
+        {relatives.map((relative, index) => (
           <Link
             className={`member-relative${relative.ended ? ' is-ended' : ''}`}
             to={`/members/${relative.node.id}`}
             key={`${relative.edge.id}-${relative.node.id}`}
+            {...intentProps(() => warm(relative.node.id))}
           >
-            <PersonPortrait name={relative.node.fullName} />
+            {/* A relative listed twice (two marriages…) carries its portrait from the first card. */}
+            <Shared
+              name={
+                relatives.findIndex((item) => item.node.id === relative.node.id) === index
+                  ? sharedName.portrait(relative.node.id)
+                  : null
+              }
+            >
+              <PersonPortrait name={relative.node.fullName} />
+            </Shared>
             <div>
               <span>{relative.label}</span>
               <strong>{relative.node.fullName}</strong>
@@ -395,7 +401,9 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
       )}
       <section className="member-profile card">
         <div className="member-profile-body">
-          <PersonPortrait name={member.fullName} url={member.avatarUrl} size="lg" />
+          <Shared name={sharedName.portrait(member.id)}>
+            <PersonPortrait name={member.fullName} url={member.avatarUrl} size="lg" />
+          </Shared>
           <div className="member-profile-title">
             <div className="inline-actions">
               <Badge tone={lifeTone(member.lifeStatus)}>{lifeStatusText(member.lifeStatus)}</Badge>
@@ -406,7 +414,11 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
               )}
             </div>
             <h1>
-              {member.unknownName ? `${member.fullName} (chưa rõ tên thật)` : member.fullName}
+              <Shared name={sharedName.person(member.id)}>
+                <span className="vt-text">
+                  {member.unknownName ? `${member.fullName} (chưa rõ tên thật)` : member.fullName}
+                </span>
+              </Shared>
             </h1>
             <p>
               {clan.name}

@@ -1,9 +1,26 @@
-import { lazy } from 'react';
+import { lazy, useState, type ComponentType } from 'react';
 import { Navigate, Route } from 'react-router-dom';
+import { registerScreens } from '@/shared/lib/screen-preload';
 import { ApiAppLayout } from '../layouts/ApiAppLayout';
 
-const page = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
-  lazy(() => load().then((module) => ({ default: module[name] })));
+type Screen = ComponentType & { load: () => Promise<ComponentType> };
+/**
+ * A screen whose code is fetched on first use. Once the code is here (visited before, or fetched
+ * when a link to it was hovered) it renders at once instead of suspending, so a route change is
+ * a single update the browser can animate from one screen to the next (view transitions).
+ */
+const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K): Screen => {
+  let ready: ComponentType | undefined;
+  const loadScreen = () => load().then((module) => (ready = module[name]));
+  const Lazy = lazy(() => loadScreen().then((component) => ({ default: component })));
+  const Page = () => {
+    // Chosen once per visit: switching from the lazy wrapper to the loaded screen mid-visit
+    // would remount the page.
+    const [{ Component }] = useState(() => ({ Component: (ready ?? Lazy) as ComponentType }));
+    return <Component />;
+  };
+  return Object.assign(Page, { load: loadScreen });
+};
 
 const ApiDashboardPage = page(
   () => import('@/features/backend-workspace/ApiDashboardPage'),
@@ -83,8 +100,39 @@ const ApiSubscriptionPage = page(
 );
 const ApiJoinPage = page(() => import('@/features/backend-onboarding/ApiJoinPage'), 'ApiJoinPage');
 
+/** Screens inside the app frame, in route order (static paths before parameters). */
+const framedScreens: ReadonlyArray<readonly [string, Screen]> = [
+  ['/dashboard', ApiDashboardPage],
+  ['/tree', ApiTreePage],
+  ['/members', ApiMembersPage],
+  ['/members/new', ApiMemberCreatePage],
+  ['/members/:memberId', ApiMemberDetailPage],
+  ['/members/:memberId/edit', ApiMemberEditPage],
+  ['/relationships', ApiRelationshipPage],
+  ['/family-records', ApiFamilyRecordsPage],
+  ['/events', ApiEventsPage],
+  ['/events/new', ApiEventCreatePage],
+  ['/events/:eventId', ApiEventDetailPage],
+  ['/events/:eventId/edit', ApiEventEditPage],
+  ['/heritage', ApiHeritagePage],
+  ['/heritage/restore', ApiRestorationPage],
+  ['/notifications', ApiNotificationsPage],
+  ['/requests', ApiRequestsPage],
+  ['/donations', ApiDonationsPage],
+  ['/subscription', ApiSubscriptionPage],
+  ['/administration', ApiAdministrationPage],
+  ['/administration/permissions', ApiPermissionsPage],
+  ['/administration/approvals', ApiApprovalsPage],
+  ['/administration/activity', ApiActivityPage],
+  ['/administration/public-page', ApiWebsiteEditorPage],
+  ['/website', ApiWebsitePage],
+  ['/settings/privacy', ApiSettingsPage],
+  ['/account', ApiAccountPage],
+];
+
 /** Server-connected routes: the same Stitch URLs and frame as the local demo. */
 export function apiAppRoutes() {
+  registerScreens(framedScreens);
   return (
     <>
       <Route path="/workspace/*" element={<Navigate to="/dashboard" replace />} />
@@ -92,32 +140,9 @@ export function apiAppRoutes() {
       <Route path="/join" element={<ApiJoinPage />} />
       <Route path="/families/:familySlug/join" element={<Navigate to="/join" replace />} />
       <Route element={<ApiAppLayout />}>
-        <Route path="/dashboard" element={<ApiDashboardPage />} />
-        <Route path="/tree" element={<ApiTreePage />} />
-        <Route path="/members" element={<ApiMembersPage />} />
-        <Route path="/members/new" element={<ApiMemberCreatePage />} />
-        <Route path="/members/:memberId" element={<ApiMemberDetailPage />} />
-        <Route path="/members/:memberId/edit" element={<ApiMemberEditPage />} />
-        <Route path="/relationships" element={<ApiRelationshipPage />} />
-        <Route path="/family-records" element={<ApiFamilyRecordsPage />} />
-        <Route path="/events" element={<ApiEventsPage />} />
-        <Route path="/events/new" element={<ApiEventCreatePage />} />
-        <Route path="/events/:eventId" element={<ApiEventDetailPage />} />
-        <Route path="/events/:eventId/edit" element={<ApiEventEditPage />} />
-        <Route path="/heritage" element={<ApiHeritagePage />} />
-        <Route path="/heritage/restore" element={<ApiRestorationPage />} />
-        <Route path="/notifications" element={<ApiNotificationsPage />} />
-        <Route path="/requests" element={<ApiRequestsPage />} />
-        <Route path="/donations" element={<ApiDonationsPage />} />
-        <Route path="/subscription" element={<ApiSubscriptionPage />} />
-        <Route path="/administration" element={<ApiAdministrationPage />} />
-        <Route path="/administration/permissions" element={<ApiPermissionsPage />} />
-        <Route path="/administration/approvals" element={<ApiApprovalsPage />} />
-        <Route path="/administration/activity" element={<ApiActivityPage />} />
-        <Route path="/administration/public-page" element={<ApiWebsiteEditorPage />} />
-        <Route path="/website" element={<ApiWebsitePage />} />
-        <Route path="/settings/privacy" element={<ApiSettingsPage />} />
-        <Route path="/account" element={<ApiAccountPage />} />
+        {framedScreens.map(([path, Screen]) => (
+          <Route key={path} path={path} element={<Screen />} />
+        ))}
       </Route>
     </>
   );

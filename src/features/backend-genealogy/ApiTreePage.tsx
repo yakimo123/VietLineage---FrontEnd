@@ -28,6 +28,9 @@ import {
 } from 'lucide-react';
 import { Avatar, Badge, EmptyState, PageSkeleton } from '@/shared/ui';
 import { preferredScrollBehavior as scrollBehavior } from '@/shared/lib/motion';
+import { intentProps } from '@/shared/lib/intent';
+import { Shared, sharedName } from '@/shared/lib/shared-transition';
+import { useMemberIntent } from '@/features/backend-members/member-query';
 import { useActiveClan, apiKeys } from '@/features/backend-workspace/clan-context';
 import { backendWorkspaceRepository } from '@/features/backend-workspace/repository';
 import { formatGenealogyDate, type BackendGraph } from '@/features/backend-workspace/model';
@@ -173,6 +176,7 @@ function TreeWorkspace({
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { userId } = useActiveClan();
+  const warm = useMemberIntent();
   const requestedFocus = Number(searchParams.get('focus'));
   const [scopeMode, setScopeMode] = useState<'all' | GraphScope['direction']>('all');
   const [depth, setDepth] = useState(3);
@@ -696,8 +700,15 @@ function TreeWorkspace({
                 // Keyed by person, so the panel settles in afresh for each choice.
                 <Fragment key={selected.id}>
                   <div className="genealogy-selected-avatar">
-                    <Avatar name={selected.fullName} size="lg" />
-                    <h2>{selected.fullName}</h2>
+                    {/* The chosen person's portrait and name travel to their profile. */}
+                    <Shared name={sharedName.portrait(selected.id)}>
+                      <Avatar name={selected.fullName} size="lg" />
+                    </Shared>
+                    <h2>
+                      <Shared name={sharedName.person(selected.id)}>
+                        <span className="vt-text">{selected.fullName}</span>
+                      </Shared>
+                    </h2>
                     <p>{lifeYears(selected)}</p>
                     <div className="inline-actions">
                       {numbered?.of.has(selected.id) && (
@@ -812,7 +823,11 @@ function TreeWorkspace({
                         )}
                     </dl>
                   </div>
-                  <Link className="button button-primary" to={`/members/${selected.id}`}>
+                  <Link
+                    className="button button-primary"
+                    to={`/members/${selected.id}`}
+                    {...intentProps(() => warm(selected.id))}
+                  >
                     Xem hồ sơ chi tiết
                     <ArrowRight size={16} />
                   </Link>

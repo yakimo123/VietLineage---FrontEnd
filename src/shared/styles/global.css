@@ -1069,6 +1069,44 @@ button[aria-busy='true'] {
     translate: 28px 0;
   }
 }
+/* Shared elements (đợt 5): a portrait, a name or a title travels from one screen to its place on
+   the next — React <ViewTransition name> handing the element to the browser's view transitions. */
+::view-transition-group(.vt-morph) {
+  animation-duration: var(--motion-morph);
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-old(.vt-morph),
+::view-transition-new(.vt-morph) {
+  animation-duration: var(--motion-morph);
+}
+/* Changing screen: the screen being left fades out quickly where it was, under the new one,
+   which makes its usual entrance (.main-content > *) live inside the transition; travelling
+   portraits and titles fly above both. */
+::view-transition-group(.vt-page-out) {
+  z-index: 1;
+}
+::view-transition-group(.vt-page-in) {
+  z-index: 2;
+}
+::view-transition-group(.vt-morph) {
+  z-index: 3;
+}
+::view-transition-old(.vt-page-out) {
+  animation: vl-fade-out 140ms ease-out both;
+}
+::view-transition-new(.vt-page-in) {
+  animation: none;
+}
+@keyframes vl-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+/* A travelling name hugs its text (one box, never split across lines), so the old and the new
+   picture of it line up while it grows or shrinks. */
+.vt-text {
+  display: inline-block;
+}
 /* Usage and progress bars fill up to their value as they appear (scale only, no layout). */
 .subscription-meter > i,
 .donation-progress > i {
@@ -1211,6 +1249,11 @@ button[aria-busy='true'] {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
   *,
   *::before,

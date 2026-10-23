@@ -87,10 +87,14 @@ function pageServer(
   const bump = (patch: Partial<Site>) =>
     (state.site = { ...state.site, ...patch, version: state.site.version + 1 });
   const revoke: Record<string, Handler> = {};
-  for (const id of [5, 6, 7])
+  for (const id of [4, 5, 6, 7])
     revoke[`POST /clans/3/website/access-codes/${id}/revoke`] = (route, call) => {
       log(call);
       const code = state.codes.find((item) => item.id === id)!;
+      // Like the server: the version must be current and the code still active.
+      if ((call.body as { version: number }).version !== code.version)
+        return refuse(route, 409, 'WEBSITE_VERSION_CONFLICT');
+      if (!code.isActive) return refuse(route, 409, 'WEBSITE_STATE_CONFLICT');
       Object.assign(code, { isActive: false, version: code.version + 1 });
       return ok(route, code);
     };
@@ -297,6 +301,45 @@ test('a new code is shown once with an invitation to copy, counted, and revoked 
   });
   await expectPlainWords(page, 'access codes');
   await expectNoSideScroll(page);
+  expect(traffic.misses).toEqual([]);
+  expect(traffic.unauthorized).toEqual([]);
+});
+
+test('a code a guest used while the owner was looking is still revoked in one go', async ({
+  page,
+}) => {
+  const server = pageServer(
+    { isPublished: true, visibility: 'PROTECTED' },
+    {
+      codes: [
+        {
+          id: 4,
+          version: 0,
+          trustedIssuance: true,
+          isActive: true,
+          maxUses: 20,
+          usedCount: 0,
+          issuedAt: NOW,
+          expiresAt: '2026-10-29T02:00:00.000000Z',
+        },
+      ],
+    },
+  );
+  const traffic = await openEditor(page, server);
+  const row = page.locator('.api-code-list > li').filter({ hasText: 'Mã #4' });
+  await expect(row).toContainText('Đã dùng 0/20 lượt');
+  // A guest enters the code meanwhile: on the server the code moves on to its next version.
+  Object.assign(server.state.codes[0]!, { usedCount: 1, version: 1 });
+  await row.getByRole('button', { name: 'Thu hồi' }).click();
+  const ask = page.getByRole('dialog', { name: 'Thu hồi mã #4?' });
+  await ask.getByRole('button', { name: 'Thu hồi mã' }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(row).toContainText('Đã thu hồi');
+  await expect(row).toContainText('Đã dùng 1/20 lượt');
+  expect(server.state.writes).toEqual([
+    { call: 'POST /clans/3/website/access-codes/4/revoke', body: { version: 0 } },
+    { call: 'POST /clans/3/website/access-codes/4/revoke', body: { version: 1 } },
+  ]);
   expect(traffic.misses).toEqual([]);
   expect(traffic.unauthorized).toEqual([]);
 });

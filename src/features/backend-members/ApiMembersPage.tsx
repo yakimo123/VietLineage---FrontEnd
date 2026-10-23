@@ -12,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Badge, EmptyState, PageHeading } from '@/shared/ui';
+import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { clanShortName } from '@/features/backend-workspace/ClanChooser';
@@ -20,6 +21,8 @@ import { familyHint } from './family-hint';
 import { useMemberTotal, type MemberSearchFilters } from '@/features/backend-genealogy/queries';
 import { useMemberSearch, useTreeFacts, MEMBERS_PAGE_SIZE } from './queries';
 import { PersonPortrait } from './PersonPortrait';
+import { useMemberIntent } from './member-query';
+import { intentProps } from '@/shared/lib/intent';
 import { TreeMissing } from './TreeMissing';
 import { genderLabels, lifeTone, lifeStatusText } from './labels';
 import '@/features/members/members.css';
@@ -36,6 +39,7 @@ export function ApiMembersPage() {
 
 function MembersDirectory({ treeId }: { treeId: number }) {
   const { clan, isOwner } = useActiveClan();
+  const warm = useMemberIntent();
   const owner = isOwner === true;
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
@@ -360,10 +364,20 @@ function MembersDirectory({ treeId }: { treeId: number }) {
                 {rows.map(({ row, generation: number, years, family }) => (
                   <tr key={row.id} className={row.archived ? 'is-archived' : undefined}>
                     <td>
-                      <Link className="members-table-person" to={`/members/${row.id}`}>
-                        <PersonPortrait name={row.fullName} url={row.avatarUrl} />
+                      <Link
+                        className="members-table-person"
+                        to={`/members/${row.id}`}
+                        {...intentProps(() => warm(row.id))}
+                      >
+                        <Shared name={sharedName.portrait(row.id)}>
+                          <PersonPortrait name={row.fullName} url={row.avatarUrl} />
+                        </Shared>
                         <span>
-                          <strong>{row.fullName}</strong>
+                          <strong>
+                            <Shared name={sharedName.person(row.id)}>
+                              <span className="vt-text">{row.fullName}</span>
+                            </Shared>
+                          </strong>
                           <small
                             className={row.matchedBy === 'ALIAS' ? 'api-match-note' : undefined}
                           >
@@ -390,6 +404,7 @@ function MembersDirectory({ treeId }: { treeId: number }) {
                         className="members-table-action"
                         to={`/members/${row.id}`}
                         aria-label={`Xem hồ sơ ${row.fullName}`}
+                        {...intentProps(() => warm(row.id))}
                       >
                         Xem hồ sơ
                         <ArrowUpRight size={15} />
@@ -418,9 +433,16 @@ function MembersDirectory({ treeId }: { treeId: number }) {
             aria-busy={search.isFetching}
           >
             {rows.map(({ row, generation: number, years }) => (
-              <Link to={`/members/${row.id}`} className="member-card card" key={row.id}>
+              <Link
+                to={`/members/${row.id}`}
+                className="member-card card"
+                key={row.id}
+                {...intentProps(() => warm(row.id))}
+              >
                 <div className="member-card-top">
-                  <PersonPortrait name={row.fullName} url={row.avatarUrl} size="lg" />
+                  <Shared name={sharedName.portrait(row.id)}>
+                    <PersonPortrait name={row.fullName} url={row.avatarUrl} size="lg" />
+                  </Shared>
                   <Badge tone={lifeTone(row.lifeStatus)}>{lifeStatusText(row.lifeStatus)}</Badge>
                 </div>
                 <div className="member-card-main">
@@ -431,7 +453,11 @@ function MembersDirectory({ treeId }: { treeId: number }) {
                         ? 'ĐÃ LƯU TRỮ'
                         : 'CHƯA XÁC ĐỊNH ĐỜI'}
                   </span>
-                  <h2>{row.fullName}</h2>
+                  <h2>
+                    <Shared name={sharedName.person(row.id)}>
+                      <span className="vt-text">{row.fullName}</span>
+                    </Shared>
+                  </h2>
                   <p>
                     {years} <span>·</span> {genderLabels[row.gender ?? 'UNKNOWN'] ?? 'Chưa rõ'}
                   </p>

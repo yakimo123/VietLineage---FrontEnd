@@ -1,5 +1,6 @@
 import {
   createContext,
+  startTransition,
   useCallback,
   useContext,
   useEffect,
@@ -166,11 +167,17 @@ function ScopedProvider({ userId, children }: { userId: string; children: ReactN
   const choose = useCallback(
     (next: number) => {
       writeId(clanKey(userId), next);
-      setClanId(next);
-      setChosenTree(readId(treeKey(userId, next)));
       setChooserOpen(false);
+      const open = () => {
+        setClanId(next);
+        setChosenTree(readId(treeKey(userId, next)));
+      };
+      // Moving from one clan to another is a React transition, so the screen being left fades
+      // out under the next clan's (view transitions). The first clan opens at once.
+      if (clanId === null) open();
+      else startTransition(open);
     },
-    [userId],
+    [clanId, userId],
   );
   // With no stored choice, open the only clan this account can read.
   useEffect(() => {

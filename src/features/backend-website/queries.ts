@@ -1,6 +1,7 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, isUnavailableFeature } from '@/shared/api/client';
 import { useApiClan } from '@/features/backend-workspace/clan-context';
+import { preloadScreen } from '@/shared/lib/screen-preload';
 import { backendWebsiteRepository as repository } from './repository';
 
 /** A missing website answers 404; that is “not created yet”, not a failure. */
@@ -43,22 +44,22 @@ export function useManagedPosts(
   });
 }
 
+const siteContentQuery = (userId: string, clanId: number) => ({
+  queryKey: ['api', userId, 'site', clanId] as const,
+  queryFn: async ({ signal }: { signal?: AbortSignal }) => {
+    try {
+      return await repository.content(clanId, signal);
+    } catch (error) {
+      if (isMissing(error)) return null;
+      throw error;
+    }
+  },
+});
+
 /** What members read: only a published website answers; otherwise null. */
 export function useSiteContent(clanId: number) {
   const { userId } = useApiClan();
-  return useQuery({
-    queryKey: ['api', userId, 'site', clanId],
-    queryFn: async ({ signal }) => {
-      try {
-        return await repository.content(clanId, signal);
-      } catch (error) {
-        if (isMissing(error)) return null;
-        throw error;
-      }
-    },
-    retry: false,
-    staleTime: 30_000,
-  });
+  return useQuery({ ...siteContentQuery(userId, clanId), retry: false, staleTime: 30_000 });
 }
 
 export function useSitePosts(clanId: number, enabled: boolean) {
@@ -74,15 +75,33 @@ export function useSitePosts(clanId: number, enabled: boolean) {
   });
 }
 
+const sitePostQuery = (userId: string, clanId: number, slug: string | null) => ({
+  queryKey: ['api', userId, 'site-post', clanId, slug] as const,
+  queryFn: ({ signal }: { signal?: AbortSignal }) => repository.contentPost(clanId, slug!, signal),
+});
+
 export function useSitePost(clanId: number, slug: string | null) {
   const { userId } = useApiClan();
   return useQuery({
-    queryKey: ['api', userId, 'site-post', clanId, slug],
-    queryFn: ({ signal }) => repository.contentPost(clanId, slug!, signal),
+    ...sitePostQuery(userId, clanId, slug),
     enabled: Boolean(slug),
     retry: false,
     staleTime: 30_000,
   });
+}
+
+/**
+ * Warms a post on intent (with the clan page it opens in), so it opens ready and its title can
+ * travel from the card.
+ */
+export function useSitePostIntent(clanId: number) {
+  const client = useQueryClient();
+  const { userId } = useApiClan();
+  return (slug: string) => {
+    preloadScreen('/website');
+    void client.prefetchQuery({ ...siteContentQuery(userId, clanId), staleTime: 30_000 });
+    void client.prefetchQuery({ ...sitePostQuery(userId, clanId, slug), staleTime: 30_000 });
+  };
 }
 
 /**
@@ -117,7 +136,10 @@ export function useSharingOpen(slug: string) {
   });
 }
 
-/** Owner list of guest access codes (metadata only: a code itself is shown once, at creation). */
+/**
+ * Owner list of guest access codes (metadata only: a code itself is shown once, at creation).
+ * Guests use codes while the owner watches, so the counts are read again every half minute.
+ */
 export function useAccessCodes(clanId: number, enabled: boolean) {
   const { userId } = useApiClan();
   return useInfiniteQuery({
@@ -128,5 +150,6 @@ export function useAccessCodes(clanId: number, enabled: boolean) {
     enabled,
     retry: false,
     staleTime: 10_000,
+    refetchInterval: 30_000,
   });
 }

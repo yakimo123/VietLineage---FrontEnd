@@ -16,6 +16,8 @@ import {
   Users,
 } from 'lucide-react';
 import { Badge, EmptyState } from '@/shared/ui';
+import { intentProps } from '@/shared/lib/intent';
+import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { foldVietnamese } from '@/features/backend-members/MemberPicker';
@@ -36,7 +38,13 @@ import {
   timeState,
   type TimeState,
 } from './event-facts';
-import { nowAndLater, useEventCount, useLocations, useMonthEvents } from './queries';
+import {
+  nowAndLater,
+  useEventCount,
+  useEventIntent,
+  useLocations,
+  useMonthEvents,
+} from './queries';
 import { PlacesSheet } from './PlacesSheet';
 import '@/features/events/events.css';
 import './api-events.css';
@@ -57,9 +65,11 @@ function EventCard({
   location,
   memberName,
   now,
+  warm,
 }: {
   event: ServerEvent;
   owner: boolean;
+  warm: (eventId: number) => void;
   location?: ServerLocation;
   memberName?: string;
   now: string;
@@ -77,7 +87,11 @@ function EventCard({
         <Badge tone={badge.tone}>{badge.label}</Badge>
       </div>
       <h3>
-        <Link to={`/events/${event.id}`}>{event.name}</Link>
+        <Link to={`/events/${event.id}`} {...intentProps(() => warm(event.id))}>
+          <Shared name={sharedName.event(event.id)}>
+            <span className="vt-text">{event.name}</span>
+          </Shared>
+        </Link>
       </h3>
       <p className="event-card-time">
         <CalendarDays size={17} aria-hidden="true" />
@@ -98,7 +112,11 @@ function EventCard({
         </p>
       )}
       <div className="event-card-footer">
-        <Link className="button button-secondary" to={`/events/${event.id}`}>
+        <Link
+          className="button button-secondary"
+          to={`/events/${event.id}`}
+          {...intentProps(() => warm(event.id))}
+        >
           Xem chi tiết
         </Link>
         {owner && event.status !== 'CANCELLED' && (
@@ -118,12 +136,14 @@ function MonthCalendar({
   items,
   onChangeMonth,
   onToday,
+  warm,
 }: {
   year: number;
   month: number;
   items: ServerEvent[];
   onChangeMonth: (offset: number) => void;
   onToday: () => void;
+  warm: (eventId: number) => void;
 }) {
   const firstWeekday = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -195,6 +215,7 @@ function MonthCalendar({
                     className={`event-calendar-link event-calendar-link-${state}${event.status === 'DRAFT' ? ' is-draft' : ''}`}
                     key={event.id}
                     to={`/events/${event.id}`}
+                    {...intentProps(() => warm(event.id))}
                     title={event.name}
                     aria-label={`${event.name} · ${pad(date.getUTCDate())}/${pad(month)}/${year}${startsToday && event.startTime ? ` · ${event.startTime.slice(11, 16)}` : ''}`}
                   >
@@ -226,6 +247,7 @@ function MonthCalendar({
 
 export function ApiEventsPage() {
   const { clan, clanId, isOwner, tree } = useActiveClan();
+  const warm = useEventIntent(clanId);
   const owner = isOwner === true;
   const [params, setParams] = useSearchParams();
   const { year, month } = parseMonth(params.get('month'));
@@ -485,6 +507,7 @@ export function ApiEventsPage() {
         <div className={view === 'calendar' ? 'event-calendar-layout' : 'event-list-layout'}>
           {view === 'calendar' && (
             <MonthCalendar
+              warm={warm}
               year={year}
               month={month}
               items={filtered}
@@ -518,6 +541,7 @@ export function ApiEventsPage() {
                     key={event.id}
                     event={event}
                     owner={owner}
+                    warm={warm}
                     now={now}
                     location={
                       event.locationId ? locations.data?.byId.get(event.locationId) : undefined

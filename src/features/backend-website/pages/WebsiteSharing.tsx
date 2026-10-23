@@ -24,6 +24,7 @@ import {
 } from '@/features/backend-workspace/WorkspaceStates';
 import { backendWebsiteRepository as repository } from '../repository';
 import { codesEndedAt, rememberCodesEnded } from '../code-reset';
+import { revokeCode } from '../revoke-code';
 import {
   GRANT_MINUTES,
   MAX_CODE_USES,
@@ -414,12 +415,10 @@ export function AccessCodes({ site, link }: { site: BackendWebsite; link: string
     },
   });
   const revoke = useMutation({
-    mutationFn: (code: { id: number; version: number }) =>
-      repository.revokeCode(clanId, code.id, code.version),
-    onSuccess: () => {
-      setRevoking(null);
-      refresh();
-    },
+    mutationFn: (code: { id: number; version: number }) => revokeCode(clanId, code),
+    onSuccess: () => setRevoking(null),
+    // Show the codes as the server now holds them, whatever the answer was.
+    onSettled: refresh,
   });
   if (!site.isPublished)
     return (

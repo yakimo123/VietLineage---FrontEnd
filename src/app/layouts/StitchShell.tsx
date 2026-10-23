@@ -8,6 +8,9 @@ import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
 import { isDialogBackdropClick } from '@/shared/lib/dialog-backdrop';
 import { useConfirmNavigation } from '@/shared/lib/use-unsaved-changes';
 import { MOTION_EASE, motionAllowed } from '@/shared/lib/motion';
+import { preloadScreen } from '@/shared/lib/screen-preload';
+import { intentProps } from '@/shared/lib/intent';
+import { ScreenTransition } from '@/shared/lib/shared-transition';
 
 export type ShellNavItem = {
   to: string;
@@ -112,9 +115,13 @@ export function StitchShell({
     }
   }
 
+  // Before the browser takes the picture of the new screen (view transitions), so a shared
+  // portrait lands where it will stay.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pageIdentity]);
   useEffect(() => {
     document.title = `${title} · VietLineage`;
-    window.scrollTo(0, 0);
     const changed = previousPath.current !== null && previousPath.current !== pageIdentity;
     previousPath.current = pageIdentity;
     if (!changed) return;
@@ -179,6 +186,7 @@ export function StitchShell({
             className={({ isActive }) => `nav-item ${isActive && !inactive ? 'active' : ''}`}
             to={to}
             onClick={close}
+            {...intentProps(() => preloadScreen(to))}
           >
             <Icon size={21} />
             <span>{label}</span>
@@ -282,9 +290,12 @@ export function StitchShell({
           tabIndex={-1}
         >
           {children ?? (
-            <Suspense key={pathname} fallback={<PageLoading embedded />}>
-              <Outlet key={outletKey ?? session?.user.id} />
-            </Suspense>
+            // Each screen is its own view transition (none with reduced motion).
+            <ScreenTransition key={`${pathname}|${outletKey ?? session?.user.id ?? ''}`}>
+              <Suspense fallback={<PageLoading embedded />}>
+                <Outlet key={outletKey ?? session?.user.id} />
+              </Suspense>
+            </ScreenTransition>
           )}
         </main>
       </div>

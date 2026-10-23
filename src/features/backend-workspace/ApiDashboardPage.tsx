@@ -16,6 +16,8 @@ import {
   Users,
 } from 'lucide-react';
 import { Avatar, PageHeading } from '@/shared/ui';
+import { intentProps } from '@/shared/lib/intent';
+import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { useSession } from '@/features/auth/session';
 import { backendEventsRepository } from '@/features/backend-events/repository';
 import {
@@ -25,7 +27,10 @@ import {
   vietnamWallClock,
 } from '@/features/backend-events/model';
 import { useReminderEvent } from '@/features/backend-events/reminders';
+import { useEventIntent } from '@/features/backend-events/pages/queries';
+import { useMemberIntent } from '@/features/backend-members/member-query';
 import { backendWebsiteRepository } from '@/features/backend-website/repository';
+import { useSitePostIntent } from '@/features/backend-website/queries';
 import { formatServerDateTime } from '@/features/backend-clan/model';
 import {
   genealogyApi,
@@ -87,6 +92,9 @@ function Stat({
 export function ApiDashboardPage() {
   const { session } = useSession();
   const { clan, clanId, trees, tree, isOwner, userId } = useActiveClan();
+  const warmEvent = useEventIntent(clanId);
+  const warmMember = useMemberIntent();
+  const warmPost = useSitePostIntent(clanId);
   const [lineageSide, setLineageSide] = useState<LineageSide>('paternal');
   const [now] = useState(() => new Date());
   const totals = useQueries({
@@ -360,12 +368,20 @@ export function ApiDashboardPage() {
               </div>
               <div className="dashboard-activity">
                 {site.data?.content.slice(0, 3).map((post) => (
-                  <Link to={`/website?post=${encodeURIComponent(post.slug)}`} key={post.slug}>
+                  <Link
+                    to={`/website?post=${encodeURIComponent(post.slug)}`}
+                    key={post.slug}
+                    {...intentProps(() => warmPost(post.slug))}
+                  >
                     <div className="dashboard-activity-marker">
                       <Newspaper size={16} />
                     </div>
                     <div>
-                      <h3>{post.title}</h3>
+                      <h3>
+                        <Shared name={sharedName.post(post.slug)}>
+                          <span className="vt-text">{post.title}</span>
+                        </Shared>
+                      </h3>
                       {post.excerpt && <p>{post.excerpt}</p>}
                       <small>
                         Bài viết của dòng họ
@@ -410,13 +426,21 @@ export function ApiDashboardPage() {
               {upcoming.data?.content.map((event) => {
                 const date = eventDateParts(event.startTime);
                 return (
-                  <Link key={event.id} to={`/events/${event.id}`}>
+                  <Link
+                    key={event.id}
+                    to={`/events/${event.id}`}
+                    {...intentProps(() => warmEvent(event.id))}
+                  >
                     <div className="dashboard-event-date">
                       <span>{date ? `THÁNG ${date.month}` : 'CHƯA'}</span>
                       <strong>{date?.day ?? '—'}</strong>
                     </div>
                     <div>
-                      <h3>{event.name}</h3>
+                      <h3>
+                        <Shared name={sharedName.event(event.id)}>
+                          <span className="vt-text">{event.name}</span>
+                        </Shared>
+                      </h3>
                       <p>{formatEventLong(event.startTime)}</p>
                       <small>{typeLabels[event.type]}</small>
                     </div>
@@ -468,10 +492,17 @@ export function ApiDashboardPage() {
                   key={member.id}
                   to={`/members/${member.id}`}
                   aria-current={member.id === personal?.id ? 'true' : undefined}
+                  {...intentProps(() => warmMember(member.id))}
                 >
-                  <Avatar name={member.fullName} />
+                  <Shared name={sharedName.portrait(member.id)}>
+                    <Avatar name={member.fullName} />
+                  </Shared>
                   <div>
-                    <strong>{member.fullName}</strong>
+                    <strong>
+                      <Shared name={sharedName.person(member.id)}>
+                        <span className="vt-text">{member.fullName}</span>
+                      </Shared>
+                    </strong>
                     <small>
                       {lifeYears(member)}
                       {member.id === personal?.id ? ' · Bạn' : ''}

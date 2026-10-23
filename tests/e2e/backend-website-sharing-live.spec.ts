@@ -157,16 +157,14 @@ test('the owner shares the page by code; a guest reads it until the code is revo
   await expect(guest.getByText('Nội dung bài viết cho khách đọc thử.')).toBeVisible();
   await expectNoSideScroll(guest);
 
-  // Owner (signed in afresh, so the list is read again): the use is counted; revoking stops it.
-  await uiLogin(page, ownerEmail, password, clan.name);
-  await go(page, '/administration/public-page');
-  await expect(codeRow(page, first.id)).toContainText('Đã dùng 1/2 lượt');
+  // Owner, still on the list read before the guest came: revoking works in one go (the use
+  // changed the code on the server), then the list shows the use and the revocation.
   await codeRow(page, first.id).getByRole('button', { name: 'Thu hồi' }).click();
-  await page
-    .getByRole('dialog', { name: `Thu hồi mã #${first.id}?` })
-    .getByRole('button', { name: 'Thu hồi mã' })
-    .click();
+  const revoke = page.getByRole('dialog', { name: `Thu hồi mã #${first.id}?` });
+  await revoke.getByRole('button', { name: 'Thu hồi mã' }).click();
+  await expect(revoke).toHaveCount(0);
   await expect(codeRow(page, first.id)).toContainText('Đã thu hồi');
+  await expect(codeRow(page, first.id)).toContainText('Đã dùng 1/2 lượt');
   await enterCode(guest, slug, first.secret);
   await expect(guest.getByRole('alert')).toContainText('Mã chưa đúng, đã hết hạn');
 

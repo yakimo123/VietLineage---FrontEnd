@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/shared/api/client';
 import { codeFrom, codeState, type AccessCode } from './model';
 
-const codes = vi.hoisted(() => vi.fn());
-vi.mock('./repository', () => ({ backendWebsiteRepository: { codes } }));
+const { codes, revoke } = vi.hoisted(() => ({ codes: vi.fn(), revoke: vi.fn() }));
+vi.mock('./repository', () => ({ backendWebsiteRepository: { codes, revokeCode: revoke } }));
 const { codesEndedAt, rememberCodesEnded } = await import('./code-reset');
 const { sharingFromRefusal } = await import('./queries');
+const { revokeCode } = await import('./revoke-code');
 
 const CODE = 'Ab3_dE-fGh1JkLmNoPqRsTuVwXyZ0123456789abcd'.padEnd(43, 'x').slice(0, 43);
 const code = (patch: Partial<AccessCode> = {}): AccessCode => ({
@@ -114,5 +115,51 @@ describe('codes ended by taking the page down', () => {
     codes.mockResolvedValueOnce({ content: [code({ issuedAt: '2026-10-23T04:30:00Z' })] });
     await rememberCodesEnded('42', 9);
     expect(codesEndedAt('42', 9)).toBe('2026-10-23T04:30:00Z');
+  });
+});
+
+describe('revoking a code the owner sees', () => {
+  const page = (content: AccessCode[], last = true) => ({ content, last });
+  beforeEach(() => {
+    codes.mockReset();
+    revoke.mockReset();
+  });
+
+  it('revokes at once when nothing changed', async () => {
+    revoke.mockResolvedValueOnce(code({ isActive: false, version: 1 }));
+    await expect(revokeCode(3, { id: 7, version: 0 })).resolves.toMatchObject({ isActive: false });
+    expect(revoke).toHaveBeenCalledExactlyOnceWith(3, 7, 0);
+    expect(codes).not.toHaveBeenCalled();
+  });
+
+  it('revokes the code as it now stands after a guest used it', async () => {
+    revoke.mockRejectedValueOnce(new ApiError('changed', 409, 'WEBSITE_VERSION_CONFLICT'));
+    codes
+      .mockResolvedValueOnce(page([code({ id: 9 })], false))
+      .mockResolvedValueOnce(page([code({ id: 7, version: 2, usedCount: 4 })]));
+    revoke.mockResolvedValueOnce(code({ isActive: false, version: 3, usedCount: 4 }));
+    await expect(revokeCode(3, { id: 7, version: 0 })).resolves.toMatchObject({ version: 3 });
+    expect(codes.mock.calls).toEqual([
+      [3, 0],
+      [3, 1],
+    ]);
+    expect(revoke).toHaveBeenLastCalledWith(3, 7, 2);
+  });
+
+  it('leaves a code that is already revoked as it is', async () => {
+    revoke.mockRejectedValueOnce(new ApiError('state', 409, 'WEBSITE_STATE_CONFLICT'));
+    codes.mockResolvedValueOnce(page([code({ isActive: false, version: 1 })]));
+    await expect(revokeCode(3, { id: 7, version: 0 })).resolves.toMatchObject({ isActive: false });
+    expect(revoke).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports other refusals, and a code that is no longer listed', async () => {
+    const denied = new ApiError('denied', 403, 'ACCESS_DENIED');
+    revoke.mockRejectedValueOnce(denied);
+    await expect(revokeCode(3, { id: 7, version: 0 })).rejects.toBe(denied);
+    const conflict = new ApiError('changed', 409, 'WEBSITE_VERSION_CONFLICT');
+    revoke.mockRejectedValueOnce(conflict);
+    codes.mockResolvedValueOnce(page([code({ id: 9 })]));
+    await expect(revokeCode(3, { id: 7, version: 0 })).rejects.toBe(conflict);
   });
 });

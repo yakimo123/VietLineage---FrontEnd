@@ -27,6 +27,7 @@ import {
 } from '@/features/backend-workspace/WorkspaceStates';
 import { useTreeFacts } from '@/features/backend-members/queries';
 import { backendEventsRepository as repository } from '../repository';
+import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { eventDateParts, formatEventLong } from '../model';
 import { eventBadge, eventTypeLabels, locationLine, timeRangeLabel } from './event-facts';
 import { useEventDetail, useLocations } from './queries';
@@ -194,7 +195,11 @@ export function ApiEventDetailPage() {
             </span>
             <Badge tone={badge.tone}>{badge.label}</Badge>
           </div>
-          <h1>{event.name}</h1>
+          <h1>
+            <Shared name={sharedName.event(event.id)}>
+              <span className="vt-text">{event.name}</span>
+            </Shared>
+          </h1>
           <p>
             {intro ||
               (memorial

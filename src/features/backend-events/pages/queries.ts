@@ -1,4 +1,5 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { preloadScreen } from '@/shared/lib/screen-preload';
 import { useApiClan } from '@/features/backend-workspace/clan-context';
 import { backendEventsRepository as repository } from '../repository';
 import { vietnamWallClock, type EventType, type ServerLocation } from '../model';
@@ -67,13 +68,30 @@ export function useLocations(clanId: number) {
   });
 }
 
+const eventDetailQuery = (userId: string, clanId: number, eventId: number | null) => ({
+  queryKey: ['api', userId, 'event', clanId, eventId] as const,
+  queryFn: ({ signal }: { signal?: AbortSignal }) => repository.detail(clanId, eventId!, signal),
+});
+
 export function useEventDetail(clanId: number, eventId: number | null) {
   const { userId } = useApiClan();
   return useQuery({
-    queryKey: ['api', userId, 'event', clanId, eventId],
-    queryFn: ({ signal }) => repository.detail(clanId, eventId!, signal),
+    ...eventDetailQuery(userId, clanId, eventId),
     enabled: eventId !== null,
     retry: false,
     staleTime: 10_000,
   });
+}
+
+/**
+ * Warms an event and its screen on intent (pointer, focus, press on a link to it), so the event
+ * opens ready and its title can travel from the card to the page.
+ */
+export function useEventIntent(clanId: number) {
+  const client = useQueryClient();
+  const { userId } = useApiClan();
+  return (eventId: number) => {
+    preloadScreen(`/events/${eventId}`);
+    void client.prefetchQuery({ ...eventDetailQuery(userId, clanId, eventId), staleTime: 10_000 });
+  };
 }

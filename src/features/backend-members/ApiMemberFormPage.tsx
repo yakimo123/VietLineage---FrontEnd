@@ -17,11 +17,12 @@ import {
   UserRound,
 } from 'lucide-react';
 import { EmptyState, PageHeading } from '@/shared/ui';
-import { apiDataRequest, ApiError, isUnavailableFeature } from '@/shared/api/client';
+import { ApiError, isUnavailableFeature } from '@/shared/api/client';
 import { checkImage, uploadImage } from '@/shared/api/image-upload';
 import { joinWords, rebaseFields } from '@/shared/lib/rebase';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
+import { memberProfileQuery } from './member-query';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import type { BackendNode } from '@/features/backend-workspace/model';
 import {
@@ -30,9 +31,7 @@ import {
   nameTypeLabel,
   nameTypeLabels,
   nameTypes,
-  nativeMemberSchema,
   savableNames,
-  serverId,
   type AliasDraft,
   type MemberCreate,
   type NativeMember,
@@ -273,9 +272,7 @@ export function ApiMemberEditPage() {
   const memberId = /^[1-9]\d{0,15}$/.test(raw ?? '') ? Number(raw) : null;
   const { tree, isOwner, userId } = useActiveClan();
   const profile = useQuery({
-    queryKey: ['api', userId, 'member', memberId],
-    queryFn: ({ signal }) =>
-      apiDataRequest(`/family-members/${serverId.parse(memberId)}`, nativeMemberSchema, { signal }),
+    ...memberProfileQuery(userId, memberId),
     enabled: memberId !== null,
     retry: false,
     staleTime: 0,

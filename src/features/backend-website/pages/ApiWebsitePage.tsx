@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -13,7 +13,15 @@ import { EmptyState, PageHeading } from '@/shared/ui';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { formatServerDateTime } from '@/features/backend-clan/model';
-import { isMissing, useSiteContent, useSitePost, useSitePosts } from '../queries';
+import {
+  isMissing,
+  useSiteContent,
+  useSitePost,
+  useSitePostIntent,
+  useSitePosts,
+} from '../queries';
+import { intentProps } from '@/shared/lib/intent';
+import { ScreenTransition, Shared, sharedName } from '@/shared/lib/shared-transition';
 import { paragraphs, readingMinutes, summaryOf } from './website-text';
 import './api-website.css';
 
@@ -26,6 +34,7 @@ export function ApiWebsitePage() {
   const slug = params.get('post');
   const site = useSiteContent(clanId);
   const posts = useSitePosts(clanId, Boolean(site.data));
+  const warm = useSitePostIntent(clanId);
   if (site.isPending)
     return <WorkspaceSkeleton rows={4} variant="cards" label="Đang mở trang dòng họ…" />;
   if (site.isError)
@@ -68,109 +77,123 @@ export function ApiWebsitePage() {
         </section>
       </div>
     );
-  if (slug) return <PostReader clanId={clanId} slug={slug} />;
+  // The page and an article read like two screens: the one left fades out under the other.
+  if (slug)
+    return (
+      <ScreenTransition key={`post:${slug}`}>
+        <PostReader clanId={clanId} slug={slug} />
+      </ScreenTransition>
+    );
   const list = posts.data?.pages.flatMap((page) => page.content) ?? [];
   return (
-    <div className="api-site">
-      <section className="api-site-hero">
-        <img src="/assets/stitch-hero-temple.jpg" alt="" fetchPriority="high" />
-        <div className="api-site-couplet" aria-hidden="true">
-          Tổ tông công đức thiên niên thịnh
-        </div>
-        <div className="api-site-hero-inner">
-          <small>TRANG DÒNG HỌ · {clan.name.toLocaleUpperCase('vi')}</small>
-          <h1>{site.data.title}</h1>
-          <p>{site.data.description}</p>
-          <div className="inline-actions">
-            <a className="button button-primary" href="#bai-viet">
-              <BookOpen size={17} aria-hidden="true" />
-              Đọc bài viết
-            </a>
-            <Link className="button button-secondary" to="/tree">
-              <GitFork size={17} aria-hidden="true" />
-              Xem cây gia phả
+    <ScreenTransition key="page">
+      <div className="api-site">
+        <section className="api-site-hero">
+          <img src="/assets/stitch-hero-temple.jpg" alt="" fetchPriority="high" />
+          <div className="api-site-couplet" aria-hidden="true">
+            Tổ tông công đức thiên niên thịnh
+          </div>
+          <div className="api-site-hero-inner">
+            <small>TRANG DÒNG HỌ · {clan.name.toLocaleUpperCase('vi')}</small>
+            <h1>{site.data.title}</h1>
+            <p>{site.data.description}</p>
+            <div className="inline-actions">
+              <a className="button button-primary" href="#bai-viet">
+                <BookOpen size={17} aria-hidden="true" />
+                Đọc bài viết
+              </a>
+              <Link className="button button-secondary" to="/tree">
+                <GitFork size={17} aria-hidden="true" />
+                Xem cây gia phả
+              </Link>
+              {isOwner && (
+                <Link className="button button-secondary" to="/administration/public-page">
+                  <PenLine size={17} aria-hidden="true" />
+                  Chỉnh sửa trang
+                </Link>
+              )}
+            </div>
+          </div>
+          <div className="api-site-couplet" aria-hidden="true">
+            Tử tôn hiếu kính vạn đại vinh
+          </div>
+        </section>
+        <section id="bai-viet" className="api-site-section" aria-labelledby="site-posts-title">
+          <div className="api-site-section-heading">
+            <div>
+              <p className="eyebrow">NHỊP SỐNG DÒNG HỌ</p>
+              <h2 id="site-posts-title">Bài viết của dòng họ</h2>
+            </div>
+            <Link className="text-link" to="/events">
+              <CalendarDays size={16} aria-hidden="true" />
+              Lịch sự kiện sắp tới
             </Link>
-            {isOwner && (
-              <Link className="button button-secondary" to="/administration/public-page">
-                <PenLine size={17} aria-hidden="true" />
-                Chỉnh sửa trang
-              </Link>
-            )}
           </div>
-        </div>
-        <div className="api-site-couplet" aria-hidden="true">
-          Tử tôn hiếu kính vạn đại vinh
-        </div>
-      </section>
-      <section id="bai-viet" className="api-site-section" aria-labelledby="site-posts-title">
-        <div className="api-site-section-heading">
-          <div>
-            <p className="eyebrow">NHỊP SỐNG DÒNG HỌ</p>
-            <h2 id="site-posts-title">Bài viết của dòng họ</h2>
-          </div>
-          <Link className="text-link" to="/events">
-            <CalendarDays size={16} aria-hidden="true" />
-            Lịch sự kiện sắp tới
-          </Link>
-        </div>
-        {posts.isPending ? (
-          <WorkspaceSkeleton rows={3} variant="cards" label="Đang tải bài viết…" />
-        ) : posts.isError ? (
-          <WorkspaceProblem
-            error={posts.error}
-            scope="bài viết"
-            compact
-            retry={() => void posts.refetch()}
-          />
-        ) : list.length ? (
-          <div className="api-site-posts">
-            {list.map((post, index) => (
-              <Link
-                key={post.slug}
-                className="api-site-post-card"
-                style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
-                to={`/website?post=${encodeURIComponent(post.slug)}`}
-              >
-                <small>{dateOnly(post.publishedAt) ?? 'Bài viết'}</small>
-                <h3>{post.title}</h3>
-                {summaryOf(post.excerpt) && <p>{summaryOf(post.excerpt)}</p>}
-                <span>
-                  Đọc bài
-                  <ArrowRight size={15} aria-hidden="true" />
-                </span>
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <section className="card">
-            <EmptyState
-              title="Chưa có bài viết nào"
-              description={
-                isOwner
-                  ? 'Đăng bài đầu tiên ở mục Trang dòng họ trong khu quản trị.'
-                  : 'Ban quản trị chưa đăng bài viết nào. Hãy quay lại sau nhé.'
-              }
+          {posts.isPending ? (
+            <WorkspaceSkeleton rows={3} variant="cards" label="Đang tải bài viết…" />
+          ) : posts.isError ? (
+            <WorkspaceProblem
+              error={posts.error}
+              scope="bài viết"
+              compact
+              retry={() => void posts.refetch()}
             />
-          </section>
-        )}
-        {posts.hasNextPage && (
-          <button
-            type="button"
-            className="button button-secondary"
-            disabled={posts.isFetchingNextPage}
-            onClick={() => void posts.fetchNextPage()}
-          >
-            {posts.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm bài viết'}
-          </button>
-        )}
-      </section>
-    </div>
+          ) : list.length ? (
+            <div className="api-site-posts">
+              {list.map((post, index) => (
+                <Link
+                  key={post.slug}
+                  className="api-site-post-card"
+                  style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
+                  to={`/website?post=${encodeURIComponent(post.slug)}`}
+                  {...intentProps(() => warm(post.slug))}
+                >
+                  <small>{dateOnly(post.publishedAt) ?? 'Bài viết'}</small>
+                  <h3>
+                    <Shared name={sharedName.post(post.slug)}>
+                      <span className="vt-text">{post.title}</span>
+                    </Shared>
+                  </h3>
+                  {summaryOf(post.excerpt) && <p>{summaryOf(post.excerpt)}</p>}
+                  <span>
+                    Đọc bài
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </span>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <section className="card">
+              <EmptyState
+                title="Chưa có bài viết nào"
+                description={
+                  isOwner
+                    ? 'Đăng bài đầu tiên ở mục Trang dòng họ trong khu quản trị.'
+                    : 'Ban quản trị chưa đăng bài viết nào. Hãy quay lại sau nhé.'
+                }
+              />
+            </section>
+          )}
+          {posts.hasNextPage && (
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={posts.isFetchingNextPage}
+              onClick={() => void posts.fetchNextPage()}
+            >
+              {posts.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm bài viết'}
+            </button>
+          )}
+        </section>
+      </div>
+    </ScreenTransition>
   );
 }
 
 function PostReader({ clanId, slug }: { clanId: number; slug: string }) {
   const post = useSitePost(clanId, slug);
-  useEffect(() => {
+  // Before the new screen is pictured (view transitions), so the title lands where it stays.
+  useLayoutEffect(() => {
     window.scrollTo({ top: 0 });
   }, [slug]);
   return (
@@ -202,7 +225,11 @@ function PostReader({ clanId, slug }: { clanId: number; slug: string }) {
               {dateOnly(post.data.publishedAt) ?? 'Bài viết'} · {readingMinutes(post.data.content)}{' '}
               phút đọc
             </small>
-            <h1>{post.data.title}</h1>
+            <h1>
+              <Shared name={sharedName.post(slug)}>
+                <span className="vt-text">{post.data.title}</span>
+              </Shared>
+            </h1>
             {post.data.excerpt?.trim() && <p className="api-site-lead">{post.data.excerpt}</p>}
           </header>
           <div className="api-site-article-body">
