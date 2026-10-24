@@ -14,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { Badge, EmptyState, SavedMark } from '@/shared/ui';
+import { useGlide } from '@/shared/lib/glide';
 import { ApiError } from '@/shared/api/client';
 import { AdminDialog } from '@/features/administration/components';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
@@ -86,6 +87,7 @@ function Approvals({ treeId }: { treeId: number }) {
   const facts = useTreeFacts(treeId);
   const names = useAccountNames(clanId, treeId);
   const [tab, setTab] = useState<Tab>('PENDING');
+  const tabGlide = useGlide<HTMLDivElement>(tab);
   const [search, setSearch] = useState('');
   const [type, setType] = useState('all');
   const [sender, setSender] = useState('all');
@@ -142,7 +144,12 @@ function Approvals({ treeId }: { treeId: number }) {
           <SavedMark size={18} /> {feedback}
         </p>
       )}
-      <div className="admin-status-tabs" role="tablist" aria-label="Trạng thái phê duyệt">
+      <div
+        ref={tabGlide.ref}
+        className="admin-status-tabs"
+        role="tablist"
+        aria-label="Trạng thái phê duyệt"
+      >
         {tabs.map(({ value, label }) => (
           <button
             key={value}
@@ -156,6 +163,7 @@ function Approvals({ treeId }: { treeId: number }) {
             <span>{all.filter((item) => item.status === value).length}</span>
           </button>
         ))}
+        {tabGlide.pill}
       </div>
       <section className="card admin-filter-bar">
         <label className="admin-search">

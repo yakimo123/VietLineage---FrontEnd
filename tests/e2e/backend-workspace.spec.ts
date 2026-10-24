@@ -324,7 +324,17 @@ test('Stitch relationship lookup uses the server result and both directional ter
   await expect(
     page.locator('.relationship-comparison-person').filter({ hasText: 'Nguyễn Gia Bảo' }),
   ).toContainText('Lê Thị Lan');
-  expect(state.requests.filter((request) => request.path.endsWith('/kinship'))).toHaveLength(1);
+  // Along the path each person says how the first one calls them: the father is asked for too.
+  await expect(page.locator('.relationship-path .relationship-calls')).toHaveText([
+    'Người thứ nhất',
+    'gọi là Cha',
+    'gọi là Em trai cùng cha khác mẹ',
+  ]);
+  const asked = state.requests.filter((request) => request.path.endsWith('/kinship'));
+  expect(asked.map((request) => new URLSearchParams(request.query).get('toMemberId'))).toEqual([
+    '5',
+    '1',
+  ]);
   expect(writesOf(state)).toEqual([]);
   expect(state.unknown).toEqual([]);
 });

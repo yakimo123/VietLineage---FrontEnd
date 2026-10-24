@@ -18,6 +18,7 @@ import { Badge, SavedMark } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
 import { checkImage, uploadImage } from '@/shared/api/image-upload';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
+import { useGlide } from '@/shared/lib/glide';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import type { BackendTree } from '@/features/backend-workspace/model';
@@ -489,6 +490,8 @@ function TreeSettingsForm({
   const { refresh } = useActiveClan();
   const saved = draftOf(tree);
   const [draft, setDraft] = useState(saved);
+  const vocabularyGlide = useGlide<HTMLDivElement>(draft.kinshipVocabulary);
+  const juniorGlide = useGlide<HTMLDivElement>(draft.kinshipJuniorAddress);
   const changes: Record<string, unknown> = {};
   for (const key of [
     'kinshipPolicy',
@@ -561,7 +564,12 @@ function TreeSettingsForm({
           <div className="api-settings-pair">
             <div className="privacy-field">
               <span className="api-settings-label">Từ ngữ theo vùng miền</span>
-              <div className="api-segmented" role="radiogroup" aria-label="Từ ngữ theo vùng miền">
+              <div
+                ref={vocabularyGlide.ref}
+                className="api-segmented"
+                role="radiogroup"
+                aria-label="Từ ngữ theo vùng miền"
+              >
                 {vocabularies.map((item) => (
                   <button
                     key={item.value}
@@ -573,11 +581,17 @@ function TreeSettingsForm({
                     {item.label}
                   </button>
                 ))}
+                {vocabularyGlide.pill}
               </div>
             </div>
             <div className="privacy-field">
               <span className="api-settings-label">Người lớn gọi người nhỏ tuổi là</span>
-              <div className="api-segmented" role="radiogroup" aria-label="Cách gọi người nhỏ tuổi">
+              <div
+                ref={juniorGlide.ref}
+                className="api-segmented"
+                role="radiogroup"
+                aria-label="Cách gọi người nhỏ tuổi"
+              >
                 {[
                   { value: 'CHAU', label: 'Cháu' },
                   { value: 'CON', label: 'Con' },
@@ -592,6 +606,7 @@ function TreeSettingsForm({
                     {item.label}
                   </button>
                 ))}
+                {juniorGlide.pill}
               </div>
             </div>
           </div>

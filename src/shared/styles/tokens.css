@@ -102,9 +102,70 @@
   --motion-reveal: 520ms;
   --motion-morph: 420ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Springs, where CSS linear() exists (below); otherwise the usual ease-out. --ease-spring
+     barely passes its target before settling (a gliding highlight); --ease-bounce comes back
+     with a little give (a released button, a switch knob). */
+  --ease-spring: var(--ease-out);
+  --ease-bounce: var(--ease-out);
   --shadow-heritage: 0 6px 18px rgb(64 45 17 / 10%);
   --radius: 12px;
   --text-meta: 12px;
   /* Tables, counters and amounts: same-width digits, everything else Be Vietnam Pro. */
   --font-figures: 'VietLineage Figures', 'Be Vietnam Pro', Arial, sans-serif;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(
+      0,
+      0.047 4.2%,
+      0.161 8.3%,
+      0.306 12.5%,
+      0.458 16.7%,
+      0.601 20.8%,
+      0.726 25%,
+      0.828 29.2%,
+      0.907 33.3%,
+      0.965 37.5%,
+      1.005 41.7%,
+      1.029 45.8%,
+      1.042 50%,
+      1.046 54.2%,
+      1.045 58.3%,
+      1.04 62.5%,
+      1.033 66.7%,
+      1.026 70.8%,
+      1.02 75%,
+      1.014 79.2%,
+      1.009 83.3%,
+      1.005 87.5%,
+      1.002 91.7%,
+      1
+    );
+    --ease-bounce: linear(
+      0,
+      0.09 4.2%,
+      0.298 8.3%,
+      0.547 12.5%,
+      0.779 16.7%,
+      0.963 20.8%,
+      1.085 25%,
+      1.148 29.2%,
+      1.163 33.3%,
+      1.145 37.5%,
+      1.11 41.7%,
+      1.069 45.8%,
+      1.032 50%,
+      1.003 54.2%,
+      0.985 58.3%,
+      0.975 62.5%,
+      0.974 66.7%,
+      0.977 70.8%,
+      0.983 75%,
+      0.989 79.2%,
+      0.995 83.3%,
+      1 87.5%,
+      1.003 91.7%,
+      1
+    );
+  }
 }

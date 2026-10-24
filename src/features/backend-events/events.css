@@ -404,6 +404,7 @@
 }
 .bke-check input {
   accent-color: #245a3b;
+  --vl-check: #245a3b;
   width: 18px;
   height: 18px;
 }

@@ -11,6 +11,7 @@ import {
 import { Link, useSearchParams } from 'react-router-dom';
 import { Avatar, Badge, EmptyState } from '@/shared/ui';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
+import { useGlide } from '@/shared/lib/glide';
 import { useSession } from '@/features/auth/session';
 import {
   useMemberProposals,
@@ -45,6 +46,7 @@ export function ApprovalsPage() {
   const memberMutation = useReviewMemberProposal();
   const [params] = useSearchParams();
   const [status, setStatus] = useState<ReviewStatus>('pending');
+  const tabGlide = useGlide<HTMLDivElement>(status);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [senderFilter, setSenderFilter] = useState('all');
@@ -242,7 +244,12 @@ export function ApprovalsPage() {
           </button>
         </div>
       )}
-      <div className="admin-status-tabs" role="tablist" aria-label="Trạng thái phê duyệt">
+      <div
+        ref={tabGlide.ref}
+        className="admin-status-tabs"
+        role="tablist"
+        aria-label="Trạng thái phê duyệt"
+      >
         {reviewStatuses.map((value, index) => (
           <button
             key={value}
@@ -275,6 +282,7 @@ export function ApprovalsPage() {
             <span>{proposals.filter((proposal) => proposal.status === value).length}</span>
           </button>
         ))}
+        {tabGlide.pill}
       </div>
       <section className="card admin-filter-bar">
         <label className="admin-search">

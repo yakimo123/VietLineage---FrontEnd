@@ -26,6 +26,7 @@ import { Avatar, Badge, EmptyState, PageHeading, PageLoading, PageSkeleton } fro
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
 import { isDialogBackdropClick } from '@/shared/lib/dialog-backdrop';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
+import { useGlide } from '@/shared/lib/glide';
 import { correctionInputSchema, correctionStatusLabels } from './model';
 import type { CorrectionInput, CorrectionReport, CorrectionState } from './model';
 import { useCorrectionAction, useCorrectionReports } from './repository';
@@ -602,6 +603,7 @@ export function RequestsPage() {
     (proposal) => proposal.submittedBy?.id === user?.id,
   );
   const activeTab = tab === 'queue' && !admin ? 'mine' : tab;
+  const tabGlide = useGlide<HTMLDivElement>(activeTab);
   const reportsQuery = activeTab === 'queue' ? queue : mine;
   const reports = reportsQuery.data?.reports ?? [];
   const filteredReports = reports.filter(
@@ -754,7 +756,7 @@ export function RequestsPage() {
         </div>
       )}
       <section className="card requests-workspace">
-        <div className="requests-tabs" role="group" aria-label="Loại đóng góp">
+        <div ref={tabGlide.ref} className="requests-tabs" role="group" aria-label="Loại đóng góp">
           <button
             type="button"
             aria-pressed={activeTab === 'mine'}
@@ -781,6 +783,7 @@ export function RequestsPage() {
               Hàng đợi quản trị
             </button>
           )}
+          {tabGlide.pill}
         </div>
         <div className="requests-toolbar">
           <label className="requests-search">

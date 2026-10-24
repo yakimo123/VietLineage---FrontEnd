@@ -290,8 +290,42 @@ export async function stitchContracts(page: Page, owner = false): Promise<Stitch
       return reply(route, pagination([]));
     if (path === '/family-trees/11/kinship') {
       expect(url.searchParams.get('fromMemberId')).toBe('4');
-      expect(url.searchParams.get('toMemberId')).toBe('5');
       expect(url.searchParams.get('mode')).toBe('BLOOD');
+      // The father on the way: how the first person calls him, shown along the path.
+      if (url.searchParams.get('toMemberId') === '1')
+        return reply(route, {
+          treeId: 11,
+          graphVersion: 7,
+          fromMemberId: 4,
+          toMemberId: 1,
+          mode: 'BLOOD',
+          status: 'RESOLVED',
+          ruleSetVersion: 'v2',
+          limitReached: false,
+          relations: [
+            {
+              type: 'PARENT',
+              basis: 'BLOOD',
+              fromCallsTo: 'Cha',
+              toCallsFrom: 'Con trai',
+              commonAncestorIds: [1],
+              paths: [
+                {
+                  commonAncestorId: 1,
+                  fromMembers: [4, 1],
+                  toMembers: [1],
+                  edgeIds: [103],
+                  temporalState: 'CURRENT',
+                },
+              ],
+              missingFacts: [],
+              explanationsTruncated: false,
+              temporalState: 'NOT_APPLICABLE',
+            },
+          ],
+          pathNodes: people.filter((person) => [1, 4].includes(person.id)),
+        });
+      expect(url.searchParams.get('toMemberId')).toBe('5');
       return reply(route, {
         treeId: 11,
         graphVersion: 7,

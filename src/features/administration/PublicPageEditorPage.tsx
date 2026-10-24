@@ -24,6 +24,7 @@ import { Link } from 'react-router-dom';
 import { Badge } from '@/shared/ui';
 import { preferredScrollBehavior } from '@/shared/lib/motion';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
+import { useGlide } from '@/shared/lib/glide';
 import { QrImage, copyPublicLink } from '@/features/public/QrImage';
 import {
   AdministrationFeedback,
@@ -193,6 +194,7 @@ function PublicEditorForm({
   const [published, setPublished] = useState(() => structuredClone(initiallyPublished));
   const [errors, setErrors] = useState<EditorError[]>([]);
   const [previewMode, setPreviewMode] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const sizeGlide = useGlide<HTMLDivElement>(previewMode);
   const [previewExpanded, setPreviewExpanded] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
@@ -903,7 +905,7 @@ function PublicEditorForm({
           <div className="public-editor-preview-sticky">
             <div className="public-editor-preview-header">
               <h2>Xem trước trực tiếp</h2>
-              <div role="group" aria-label="Kích thước xem trước">
+              <div ref={sizeGlide.ref} role="group" aria-label="Kích thước xem trước">
                 {(
                   [
                     { key: 'desktop', label: 'Máy tính', icon: Monitor },
@@ -921,6 +923,7 @@ function PublicEditorForm({
                     <Icon size={18} />
                   </button>
                 ))}
+                {sizeGlide.pill}
               </div>
             </div>
             <div className="public-editor-preview-scroll">

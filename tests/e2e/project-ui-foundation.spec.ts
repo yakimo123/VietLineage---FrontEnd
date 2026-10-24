@@ -48,12 +48,27 @@ test('shared buttons keep their hit boxes fixed during pointer feedback and navi
   const action = page
     .locator('.desktop-sidebar')
     .getByRole('link', { name: 'Thêm thành viên', exact: true });
+  await action.scrollIntoViewIfNeeded();
   const before = (await action.boundingBox())!;
-  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  // Pressed near its edge: the button may look a little smaller (đợt 7), but the area answering
+  // the pointer stays its whole resting box, so letting go there still opens the link.
+  await page.mouse.move(before.x + 1, before.y + before.height / 2);
   await page.mouse.down();
   await expect(action).toHaveCSS('transform', 'none');
-  const after = (await action.boundingBox())!;
-  expect(after).toEqual(before);
+  const answering = await action.evaluate(
+    (element, box) =>
+      [
+        [box.x + box.width / 2, box.y + 0.6],
+        [box.x + box.width / 2, box.y + box.height - 0.6],
+        [box.x + 0.6, box.y + box.height / 2],
+        [box.x + box.width - 0.6, box.y + box.height / 2],
+      ]
+        // Only points on screen can be checked (the sidebar may end a fraction of a pixel below).
+        .map(([x, y]) => [x!, Math.min(y!, innerHeight - 0.6)])
+        .map(([x, y]) => element.contains(document.elementFromPoint(x!, y!))),
+    before,
+  );
+  expect(answering).toEqual([true, true, true, true]);
   await page.mouse.up();
   await expect(page).toHaveURL(/\/members\/new$/);
   const input = page.getByLabel('Họ và tên *', { exact: true });

@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { ArrowLeftRight, Download, GitFork, Info, Search, UserRound } from 'lucide-react';
 import { Avatar, Badge, EmptyState, PageHeading } from '@/shared/ui';
+import { useGlide } from '@/shared/lib/glide';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { backendWorkspaceRepository } from '@/features/backend-workspace/repository';
@@ -33,10 +34,23 @@ type Mode = 'BLOOD' | 'FAMILY';
 const idParam = (value: string | null) =>
   value && /^[1-9]\d{0,15}$/.test(value) ? Number(value) : null;
 
+type KinshipAnswer = Awaited<ReturnType<typeof backendWorkspaceRepository.kinship>>;
+/** Current relations before historical ones, then the shortest walk first. */
+function rankRelations(answer: KinshipAnswer | undefined) {
+  const temporal = (state?: string | null) =>
+    state === 'HISTORICAL' || state === 'INACTIVE' ? 1 : 0;
+  const length = (relation: KinshipAnswer['relations'][number]) =>
+    Math.min(99, ...relation.paths.map((path) => walkOf(path).length));
+  return [...(answer?.relations ?? [])].sort(
+    (a, b) => temporal(a.temporalState) - temporal(b.temporalState) || length(a) - length(b),
+  );
+}
+
 export function ApiRelationshipPage() {
   const { tree, clan } = useActiveClan();
   const [params, setParams] = useSearchParams();
   const generationsView = params.get('view') === 'generations';
+  const viewGlide = useGlide<HTMLDivElement>(generationsView);
   const facts = useTreeFacts(tree?.id);
   if (!tree) return <TreeMissing title="Tìm kiếm quan hệ" />;
   const switchView = (generations: boolean) => {
@@ -55,13 +69,14 @@ export function ApiRelationshipPage() {
             : 'Tra cứu mối liên hệ huyết thống hoặc hôn phối giữa hai thành viên trong gia phả.'
         }
         actions={
-          <div className="relationship-view-tabs">
+          <div ref={viewGlide.ref} className="relationship-view-tabs">
             <button type="button" aria-pressed={!generationsView} onClick={() => switchView(false)}>
               Quan hệ giữa hai người
             </button>
             <button type="button" aria-pressed={generationsView} onClick={() => switchView(true)}>
               Tra cứu Đời & Thế hệ
             </button>
+            {viewGlide.pill}
           </div>
         }
       />
@@ -99,6 +114,7 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
   const requestedFrom = idParam(params.get('from'));
   const requestedTo = idParam(params.get('to'));
   const mode: Mode = params.get('mode') === 'family' ? 'FAMILY' : 'BLOOD';
+  const modeGlide = useGlide<HTMLDivElement>(mode);
   const [fromId, setFromId] = useState(requestedFrom);
   const [toId, setToId] = useState(requestedTo);
   useEffect(() => {
@@ -137,21 +153,37 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
   }, [answer, facts.byId]);
   const from = requestedFrom ? people.get(requestedFrom) : undefined;
   const to = requestedTo ? people.get(requestedTo) : undefined;
-  const relations = useMemo(() => {
-    const temporal = (state?: string | null) =>
-      state === 'HISTORICAL' || state === 'INACTIVE' ? 1 : 0;
-    const length = (relation: NonNullable<typeof answer>['relations'][number]) =>
-      Math.min(99, ...relation.paths.map((path) => walkOf(path).length));
-    return [...(answer?.relations ?? [])].sort(
-      (a, b) => temporal(a.temporalState) - temporal(b.temporalState) || length(a) - length(b),
-    );
-  }, [answer]);
+  const relations = useMemo(() => rankRelations(answer), [answer]);
   const best = relations[0];
   const walk = best?.paths.length
     ? walkOf([...best.paths].sort((a, b) => walkOf(a).length - walkOf(b).length)[0]!)
         .map((id) => people.get(id))
         .filter((node): node is BackendNode => Boolean(node))
     : [];
+  // How the first person calls each one along the path: the server's own answer for each pair
+  // (the last one is the result above), asked the same way as the result.
+  const asked: Mode = viaMarriage ? 'FAMILY' : 'BLOOD';
+  const between = walk.slice(1, -1);
+  const callsAlong = useQueries({
+    queries: between.map((person) => ({
+      queryKey: ['api', userId, 'kinship', treeId, requestedFrom, person.id, asked],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        backendWorkspaceRepository.kinship(
+          treeId,
+          { fromMemberId: requestedFrom!, toMemberId: person.id, mode: asked, asOf: '' },
+          signal,
+        ),
+      enabled: requestedFrom !== null,
+      retry: false,
+      staleTime: 60_000,
+    })),
+  });
+  const callAlong = (index: number) => {
+    if (index === 0) return '';
+    if (index === walk.length - 1) return callsTo;
+    const relation = rankRelations(callsAlong[index - 1]?.data)[0];
+    return relation ? readableKinship(relation.fromCallsTo, walk[index]) : '';
+  };
   const generation = (id: number) => facts.generations.of.get(id);
   const submit = (next: { from?: number | null; to?: number | null; mode?: Mode }) => {
     const query = new URLSearchParams(params);
@@ -251,7 +283,12 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
           />
         </div>
         <div className="relationship-form-actions">
-          <div className="api-segmented" role="radiogroup" aria-label="Phạm vi liên kết">
+          <div
+            ref={modeGlide.ref}
+            className="api-segmented"
+            role="radiogroup"
+            aria-label="Phạm vi liên kết"
+          >
             <button
               type="button"
               role="radio"
@@ -268,6 +305,7 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
             >
               Gồm cả hôn nhân
             </button>
+            {modeGlide.pill}
           </div>
           <div>
             <button
@@ -361,28 +399,51 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
                   <GitFork size={20} />
                   Đường dẫn quan hệ
                 </h3>
+                <p className="relationship-path-note">
+                  Mỗi bước ghi người kế tiếp là gì của người trước; “gọi là” là cách {from.fullName}{' '}
+                  gọi người đó.
+                </p>
                 <div className="relationship-path-scroll">
-                  <ol className="relationship-path">
-                    {walk.map((person, index) => (
-                      <li key={`${person.id}-${index}`}>
-                        {index > 0 && (
-                          <span className="relationship-step-label">
-                            {stepLabel(facts.graph, walk[index - 1]!, person)}
-                            <span />
-                          </span>
-                        )}
-                        <Link
-                          className={`relationship-person${index === 0 || index === walk.length - 1 ? ' relationship-person-end' : ''}`}
-                          to={`/members/${person.id}`}
+                  {/* Drawn one step at a time like ink; a new result draws afresh. */}
+                  <ol
+                    className="relationship-path relationship-path--ink"
+                    key={`${from.id}-${to.id}-${asked}`}
+                  >
+                    {walk.map((person, index) => {
+                      const call = callAlong(index);
+                      return (
+                        <li
+                          key={`${person.id}-${index}`}
+                          style={{ '--step': index } as CSSProperties}
                         >
-                          <strong>{person.fullName}</strong>
-                          <small>
-                            {generation(person.id) ? `Đời thứ ${generation(person.id)} · ` : ''}
-                            {lifeYears(person)}
-                          </small>
-                        </Link>
-                      </li>
-                    ))}
+                          {index > 0 && (
+                            <span className="relationship-step-label">
+                              {stepLabel(facts.graph, walk[index - 1]!, person)}
+                              <span />
+                            </span>
+                          )}
+                          <Link
+                            className={`relationship-person${index === 0 || index === walk.length - 1 ? ' relationship-person-end' : ''}`}
+                            to={`/members/${person.id}`}
+                          >
+                            <strong>{person.fullName}</strong>
+                            <small>
+                              {generation(person.id) ? `Đời thứ ${generation(person.id)} · ` : ''}
+                              {lifeYears(person)}
+                            </small>
+                            {index === 0 ? (
+                              <span className="relationship-calls is-self">Người thứ nhất</span>
+                            ) : (
+                              call && (
+                                <span className="relationship-calls">
+                                  gọi là <b>{call}</b>
+                                </span>
+                              )
+                            )}
+                          </Link>
+                        </li>
+                      );
+                    })}
                   </ol>
                 </div>
               </>
@@ -517,6 +578,7 @@ function GenerationLookup({ facts }: { facts: Facts }) {
     anchorId: number;
   } | null>(null);
   const [side, setSide] = useState<Side>('paternal');
+  const sideGlide = useGlide<HTMLDivElement>(side);
   const [status, setStatus] = useState('all');
   const select = (id: number | null) => {
     const next = new URLSearchParams(params);
@@ -798,7 +860,11 @@ function GenerationLookup({ facts }: { facts: Facts }) {
               </Link>
             </div>
           </section>
-          <div className="generation-side-tabs" aria-label="Tuyến huyết thống đang xem">
+          <div
+            ref={sideGlide.ref}
+            className="generation-side-tabs"
+            aria-label="Tuyến huyết thống đang xem"
+          >
             {applied && (
               <button
                 type="button"
@@ -832,6 +898,7 @@ function GenerationLookup({ facts }: { facts: Facts }) {
                 Bên ngoại – Họ mẹ<small>Bắt đầu từ hồ sơ mẹ đã ghi nhận</small>
               </span>
             </button>
+            {sideGlide.pill}
           </div>
           <div className="generation-stat-grid">
             <section className="card">

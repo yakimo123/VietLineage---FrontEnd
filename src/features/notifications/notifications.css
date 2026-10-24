@@ -297,8 +297,10 @@
   border: 0;
   flex: none;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background-color 200ms ease-out;
 }
+/* The knob has some weight: it stretches a little under the finger, then slides across and
+   settles with a small give. */
 .notification-preference input::after {
   content: '';
   position: absolute;
@@ -308,13 +310,21 @@
   border-radius: 99px;
   left: 3px;
   top: 3px;
-  transition: transform 0.15s;
+  transition:
+    transform 420ms var(--ease-bounce),
+    width 160ms var(--ease-out);
 }
 .notification-preference input:checked {
   background: var(--green);
 }
 .notification-preference input:checked::after {
   transform: translateX(15px);
+}
+.notification-preference input:active:not(:disabled)::after {
+  width: 19px;
+}
+.notification-preference input:checked:active:not(:disabled)::after {
+  transform: translateX(11px);
 }
 @media (prefers-reduced-motion: reduce) {
   .notification-preference input,

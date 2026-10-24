@@ -14,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Badge, EmptyState, PageLoading } from '@/shared/ui';
+import { useGlide } from '@/shared/lib/glide';
 import { useSession } from '@/features/auth/session';
 import { canManageContent } from '@/features/auth/access';
 import { eventParticipantId } from './access';
@@ -222,6 +223,7 @@ export function EventsPage() {
   const query = useEvents();
   const events = query.data ?? [];
   const [view, setView] = useState<'calendar' | 'list'>('calendar');
+  const viewGlide = useGlide<HTMLDivElement>(view);
   const [month, setMonth] = useState(EVENT_DEMO_MONTH);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<EventStatus | 'all' | 'draft'>('all');
@@ -336,7 +338,7 @@ export function EventsPage() {
       </div>
       <div className="event-toolbar card">
         <div className="event-toolbar-main">
-          <div className="event-view-toggle" aria-label="Cách hiển thị sự kiện">
+          <div ref={viewGlide.ref} className="event-view-toggle" aria-label="Cách hiển thị sự kiện">
             <button
               type="button"
               aria-pressed={view === 'calendar'}
@@ -349,6 +351,7 @@ export function EventsPage() {
               <LayoutList size={17} aria-hidden="true" />
               Danh sách
             </button>
+            {viewGlide.pill}
           </div>
           <label className="event-search">
             <Search size={17} aria-hidden="true" />

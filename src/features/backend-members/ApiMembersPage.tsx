@@ -12,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Badge, EmptyState, PageHeading } from '@/shared/ui';
+import { useGlide } from '@/shared/lib/glide';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
@@ -49,6 +50,7 @@ function MembersDirectory({ treeId }: { treeId: number }) {
   const archived = owner && params.get('archived') === '1';
   const page = Math.max(0, (Number(params.get('page')) || 1) - 1);
   const view = params.get('view') === 'grid' ? 'grid' : 'list';
+  const viewGlide = useGlide<HTMLDivElement>(view);
   const [text, setText] = useState(q);
 
   const update = (patch: Record<string, string | null>, keepPage = false) =>
@@ -291,7 +293,7 @@ function MembersDirectory({ treeId }: { treeId: number }) {
                 : 'Tra cứu theo thông tin đã ghi nhận trong hồ sơ'}
           </span>
         </div>
-        <div className="members-view-toggle" aria-label="Kiểu hiển thị">
+        <div ref={viewGlide.ref} className="members-view-toggle" aria-label="Kiểu hiển thị">
           <button
             type="button"
             aria-label="Hiển thị dạng danh sách"
@@ -308,6 +310,7 @@ function MembersDirectory({ treeId }: { treeId: number }) {
           >
             <LayoutGrid size={19} />
           </button>
+          {viewGlide.pill}
         </div>
       </div>
       {search.isError ? (

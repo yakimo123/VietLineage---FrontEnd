@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ArrowUpRight, LayoutGrid, List, MapPin, Plus, Search, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge, EmptyState, PageHeading, PageLoading } from '@/shared/ui';
+import { useGlide } from '@/shared/lib/glide';
 import { MemberPortrait } from './MemberPortrait';
 import { formatLifeYears, matchesMemberSearch } from './data';
 import { useMembers } from './repository';
@@ -16,6 +17,7 @@ export function MembersPage() {
   const [status, setStatus] = useState('all');
   const [gender, setGender] = useState('all');
   const [view, setView] = useState<'grid' | 'list'>('list');
+  const viewGlide = useGlide<HTMLDivElement>(view);
   const generations = [...new Set(members.map((member) => member.generation))].sort(
     (a, b) => a - b,
   );
@@ -187,7 +189,7 @@ export function MembersPage() {
                 : 'Tra cứu theo thông tin đã ghi nhận trong hồ sơ'}
             </span>
           </div>
-          <div className="members-view-toggle" aria-label="Kiểu hiển thị">
+          <div ref={viewGlide.ref} className="members-view-toggle" aria-label="Kiểu hiển thị">
             <button
               type="button"
               aria-label="Hiển thị dạng danh sách"
@@ -204,6 +206,7 @@ export function MembersPage() {
             >
               <LayoutGrid size={19} />
             </button>
+            {viewGlide.pill}
           </div>
         </div>
         {members.length === 0 ? (

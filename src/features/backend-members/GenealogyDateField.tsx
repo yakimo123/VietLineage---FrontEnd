@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { RotateCcw } from 'lucide-react';
+import { useGlide } from '@/shared/lib/glide';
 import { describeDate, emptyDateDraft, type DateDraft } from './date-draft';
 
 /**
@@ -24,6 +25,7 @@ export function GenealogyDateField({
   const id = useId();
   const set = (patch: Partial<DateDraft>) => onChange({ ...value, ...patch });
   const errorId = error ? `${id}-error` : undefined;
+  const calendarGlide = useGlide<HTMLDivElement>(value.calendar);
   if (value.keep)
     return (
       <fieldset className="api-date-field" disabled={disabled}>
@@ -51,7 +53,12 @@ export function GenealogyDateField({
     >
       <legend>{label}</legend>
       <div className="api-date-row">
-        <div className="api-segmented" role="radiogroup" aria-label={`${label}: loại lịch`}>
+        <div
+          ref={calendarGlide.ref}
+          className="api-segmented"
+          role="radiogroup"
+          aria-label={`${label}: loại lịch`}
+        >
           {(['SOLAR', 'LUNAR'] as const).map((calendar) => (
             <button
               key={calendar}
@@ -73,6 +80,7 @@ export function GenealogyDateField({
               {calendar === 'SOLAR' ? 'Dương lịch' : 'Âm lịch'}
             </button>
           ))}
+          {calendarGlide.pill}
         </div>
         <div className="api-date-parts">
           <label>

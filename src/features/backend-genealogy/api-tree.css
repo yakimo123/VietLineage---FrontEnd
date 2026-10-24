@@ -277,6 +277,51 @@
   color: var(--ink);
   font-weight: 600;
 }
+/* Exploring (đợt 6): while the pointer or keyboard focus rests on a person, their parents,
+   partners and children light up in gold with the lines that join them; everyone else steps
+   back. Nothing moves with reduced motion, but the highlight is the same. */
+.api-tree-canvas.is-exploring .api-tree-person:not(.is-kin, .is-explored),
+.api-tree-canvas.is-exploring .api-tree-reference:not(.is-kin),
+.api-tree-canvas.is-exploring .api-tree-heart:not(.is-kin),
+.api-tree-canvas.is-exploring .api-tree-ring:not(.is-kin) {
+  opacity: 0.38;
+}
+.api-tree-canvas.is-exploring .tree-connectors > :not(.api-tree-kin) {
+  opacity: 0.22;
+}
+.api-tree-person.is-kin:not(.tree-person--focus),
+.api-tree-reference.is-kin {
+  border-color: var(--gold-accent);
+  box-shadow: 0 0 0 3px rgb(198 146 46 / 26%);
+}
+.api-tree-kin path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.api-tree-kin-glow {
+  stroke: rgb(198 146 46 / 20%);
+  stroke-width: 8;
+}
+.api-tree-kin-ink {
+  stroke: var(--gold-accent);
+  stroke-width: 2.5;
+}
+/* Someone just found (by name, a reference card or a link): a gold ring glows once around them
+   once the view has flown there. Not drawn at all with reduced motion. */
+.api-tree-reveal {
+  position: absolute;
+  z-index: 3;
+  /* 4px clear of the card all round: padding 4 + border 2 outside the card's box. */
+  margin: -6px 0 0 -6px;
+  padding: 4px;
+  border: 2px solid var(--gold-accent);
+  border-radius: 12px;
+  box-shadow: 0 0 18px rgb(198 146 46 / 45%);
+  box-sizing: content-box;
+  opacity: 0;
+  pointer-events: none;
+}
 .genealogy-legend > span.api-legend-deceased > b {
   background: #a5a49a;
 }
@@ -378,17 +423,36 @@
   margin-bottom: 12px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .api-tree-person {
+  .api-tree-person,
+  .api-tree-reference {
     transition:
       background-color var(--motion-selection) ease-out,
       border-color var(--motion-selection) ease-out,
-      box-shadow var(--motion-selection) ease-out;
+      box-shadow var(--motion-selection) ease-out,
+      opacity 160ms ease-out;
   }
-  .tree-lineage,
-  .tree-marriage-line {
+  .api-tree-heart,
+  .api-tree-ring,
+  .tree-connectors > * {
+    transition: opacity 160ms ease-out;
+  }
+  .tree-connectors > .tree-lineage,
+  .tree-connectors > .tree-marriage-line {
     transition:
       stroke var(--motion-selection) ease-out,
-      stroke-width var(--motion-selection) ease-out;
+      stroke-width var(--motion-selection) ease-out,
+      opacity 160ms ease-out;
+  }
+  .api-tree-reveal {
+    animation: api-tree-reveal 900ms var(--ease-out) 320ms both;
+  }
+  /* Exploring: the ink spreads from the person to each relative. */
+  .api-tree-kin-ink {
+    stroke-dasharray: 1 1;
+    animation: api-tree-ink 300ms var(--ease-out) both;
+  }
+  .api-tree-kin-glow {
+    animation: vl-fade 220ms ease-out both;
   }
   .api-tree-canvas {
     animation: vl-fade var(--motion-route) var(--ease-out) both;
@@ -400,7 +464,10 @@
   }
   .api-tree-person.is-bloodline,
   .api-tree-reference.is-bloodline {
-    transition-delay: calc(var(--bloodline-order, 0) * 150ms);
+    /* Only the gold arrives in turn; stepping back while exploring is immediate. */
+    transition-delay:
+      calc(var(--bloodline-order, 0) * 150ms), calc(var(--bloodline-order, 0) * 150ms),
+      calc(var(--bloodline-order, 0) * 150ms), 0ms;
   }
   /* First open: the tree grows one generation after another, lines drawn down like ink. */
   .api-tree-canvas.is-growing {
@@ -436,6 +503,20 @@
   }
   .api-tree-page .genealogy-member-panel > :nth-child(n + 3) {
     animation-delay: 80ms;
+  }
+}
+@keyframes api-tree-reveal {
+  0% {
+    opacity: 0;
+    scale: 0.96;
+  }
+  30% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.16;
   }
 }
 @keyframes api-tree-ink {

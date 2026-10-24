@@ -378,7 +378,7 @@ test('taking the page down ends the codes given out so far, and the list says so
   );
   await expect(page.getByText('Xuất bản trang để tạo mã truy cập cho khách.')).toBeVisible();
   await page.getByRole('button', { name: 'Xuất bản trang', exact: true }).click();
-  const publish = page.getByRole('dialog', { name: 'Xuất bản trang dòng họ?' });
+  const publish = page.getByRole('dialog', { name: 'Xuất bản trang dòng họ?', exact: true });
   await expect(publish).toContainText('thành viên dòng họ và người ngoài có mã truy cập');
   await publish.getByRole('checkbox', { name: /cả người ngoài có mã truy cập/ }).check();
   await publish.getByRole('button', { name: 'Xuất bản', exact: true }).click();

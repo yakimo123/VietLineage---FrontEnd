@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { Avatar, Badge, EmptyState, PageHeading, SavedMark } from '@/shared/ui';
+import { useGlide } from '@/shared/lib/glide';
 import { formatServerDateTime } from '@/features/backend-clan/model';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
@@ -458,6 +459,7 @@ export function ApiRequestsPage() {
     (proposal) => String(proposal.proposerId) === userId,
   );
   const activeTab: Tab = tab === 'queue' && !owner ? 'mine' : tab;
+  const tabGlide = useGlide<HTMLDivElement>(activeTab);
 
   const words = foldVietnamese(search);
   const matches = (text: string) => !words || foldVietnamese(text).includes(words);
@@ -616,7 +618,7 @@ export function ApiRequestsPage() {
         </div>
       </div>
       <section className="card requests-workspace">
-        <div className="requests-tabs" role="group" aria-label="Loại đóng góp">
+        <div ref={tabGlide.ref} className="requests-tabs" role="group" aria-label="Loại đóng góp">
           <button
             type="button"
             aria-pressed={activeTab === 'mine'}
@@ -643,6 +645,7 @@ export function ApiRequestsPage() {
               Phản ánh về dòng họ
             </button>
           )}
+          {tabGlide.pill}
         </div>
         <div className="requests-toolbar">
           <label className="requests-search">

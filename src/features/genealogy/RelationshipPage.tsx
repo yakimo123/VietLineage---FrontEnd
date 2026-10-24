@@ -5,6 +5,7 @@ import { formatLifeYears } from '@/features/members/data';
 import { useMembers } from '@/features/members/repository';
 import type { Member } from '@/features/members/types';
 import { Avatar, Badge, EmptyState, PageHeading } from '@/shared/ui';
+import { useGlide } from '@/shared/lib/glide';
 import { findRelationship } from './relationship';
 import { GenerationLookup } from './GenerationLookup';
 import { useSession } from '@/features/auth/session';
@@ -86,6 +87,7 @@ export function RelationshipPage() {
   const from = members.find((member) => member.id === fromId);
   const to = members.find((member) => member.id === toId);
   const generationsView = searchParams.get('view') === 'generations';
+  const viewGlide = useGlide<HTMLDivElement>(generationsView);
   const reset = () => {
     setFromId('');
     setToId('');
@@ -136,7 +138,7 @@ export function RelationshipPage() {
             : 'Tra cứu mối liên hệ huyết thống hoặc hôn phối giữa hai thành viên trong gia phả.'
         }
         actions={
-          <div className="relationship-view-tabs">
+          <div ref={viewGlide.ref} className="relationship-view-tabs">
             <button
               type="button"
               aria-pressed={!generationsView}
@@ -151,6 +153,7 @@ export function RelationshipPage() {
             >
               Tra cứu Đời & Thế hệ
             </button>
+            {viewGlide.pill}
           </div>
         }
       />

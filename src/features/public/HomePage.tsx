@@ -252,7 +252,7 @@ export function HomePage() {
                 <ArrowRight size={17} />
               </Link>
             </div>
-            <div className="home-chapter-art home-tree-art">
+            <div className="home-chapter-art home-tree-art" data-spotlight="">
               <span className="home-art-label">
                 <GitFork size={14} aria-hidden="true" />
                 Kết nối qua từng thế hệ
@@ -274,7 +274,7 @@ export function HomePage() {
                 <ArrowRight size={17} />
               </Link>
             </div>
-            <div className="home-chapter-art home-library-art">
+            <div className="home-chapter-art home-library-art" data-spotlight="">
               <div className="home-library-stack">
                 <div className="home-old-document">
                   <span>GIA PHẢ</span>
@@ -316,7 +316,7 @@ export function HomePage() {
                 <ArrowRight size={17} />
               </Link>
             </div>
-            <div className="home-chapter-art home-events-art">
+            <div className="home-chapter-art home-events-art" data-spotlight="">
               <div className="home-mini-calendar">
                 <div>
                   <strong>Tháng 9, 2026</strong>
@@ -499,7 +499,7 @@ export function HomePage() {
                 </div>
               </div>
             </div>
-            <div className="home-security-card">
+            <div className="home-security-card" data-spotlight="">
               <LockKeyhole size={62} />
               <h3>Gìn giữ trong tin cậy</h3>
               <p>

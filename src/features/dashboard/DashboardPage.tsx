@@ -18,6 +18,7 @@ import { heritageItems } from '@/features/heritage/heritage-data';
 import { useMembers } from '@/features/members/repository';
 import { Avatar, EmptyState, PageHeading, PageSkeleton } from '@/shared/ui';
 import { isMockMode } from '@/shared/config/env';
+import { useGlide } from '@/shared/lib/glide';
 import { useSession } from '@/features/auth/session';
 import { canManageClan } from '@/features/auth/access';
 import { canCreateMember } from '@/features/members/access';
@@ -29,6 +30,7 @@ import './dashboard.css';
 export function DashboardPage() {
   const { session } = useSession();
   const [lineageSide, setLineageSide] = useState<LineageSide>('paternal');
+  const sideGlide = useGlide<HTMLDivElement>(lineageSide);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
@@ -143,7 +145,7 @@ export function DashboardPage() {
             note: 'Không bao gồm tệp cá nhân trên thiết bị',
           },
         ].map(({ icon: Icon, label, value, unit, note }) => (
-          <div className="card dashboard-stat" key={label}>
+          <div className="card dashboard-stat" data-spotlight="" key={label}>
             <div>
               <span>{label}</span>
               <Icon size={22} />
@@ -265,7 +267,11 @@ export function DashboardPage() {
             </div>
             {personalMember && (
               <>
-                <div className="dashboard-lineage-options" aria-label="Chọn bên nội hoặc bên ngoại">
+                <div
+                  ref={sideGlide.ref}
+                  className="dashboard-lineage-options"
+                  aria-label="Chọn bên nội hoặc bên ngoại"
+                >
                   {(
                     [
                       ['paternal', 'Bên nội'],
@@ -281,6 +287,7 @@ export function DashboardPage() {
                       {label}
                     </button>
                   ))}
+                  {sideGlide.pill}
                 </div>
                 <p className="dashboard-lineage-note">
                   Theo liên kết {lineageSide === 'paternal' ? 'cha' : 'mẹ, rồi cha của mẹ'} đã ghi

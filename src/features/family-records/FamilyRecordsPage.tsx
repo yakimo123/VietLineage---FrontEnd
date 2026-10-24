@@ -26,6 +26,7 @@ import { Avatar, Badge, EmptyState, PageHeading, PageLoading } from '@/shared/ui
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { nextTabIndex } from '@/shared/lib/tab-navigation';
+import { useGlide } from '@/shared/lib/glide';
 import { unknownDate } from './data';
 import { familyRecordsRepository } from './repository';
 import {
@@ -92,6 +93,7 @@ export function FamilyRecordsPage() {
   const [feedback, setFeedback] = useState('');
   const [reviewing, setReviewing] = useState<FamilyProposal | null>(null);
   const tab = tabs.find((item) => item.id === params.get('tab'))?.id ?? 'family';
+  const tabGlide = useGlide<HTMLDivElement>(tab);
   const record = query.data?.snapshot;
   const requestedPerson = params.get('person');
   const person = requestedPerson
@@ -270,7 +272,12 @@ export function FamilyRecordsPage() {
               <span>Quyền trong cây đang mở</span>
             </div>
           </div>
-          <div className="fr-tabs" role="tablist" aria-label="Nội dung hồ sơ mở rộng">
+          <div
+            ref={tabGlide.ref}
+            className="fr-tabs"
+            role="tablist"
+            aria-label="Nội dung hồ sơ mở rộng"
+          >
             {tabs.map((item, index) => (
               <button
                 key={item.id}
@@ -302,6 +309,7 @@ export function FamilyRecordsPage() {
                   )}
               </button>
             ))}
+            {tabGlide.pill}
           </div>
           <div className="fr-layout">
             <section

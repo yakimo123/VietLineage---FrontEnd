@@ -5,6 +5,7 @@ import { Eye, EyeOff, FilePlus2, Newspaper, PenLine, Send, Trash2 } from 'lucide
 import { Badge } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
+import { useGlide } from '@/shared/lib/glide';
 import { AdminDialog } from '@/features/administration/components';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
@@ -53,6 +54,7 @@ export function WebsitePosts({
 }) {
   const { clanId } = useActiveClan();
   const [status, setStatus] = useState<Status>('');
+  const filterGlide = useGlide<HTMLDivElement>(status);
   const lists = {
     '': useManagedPosts(clanId, ''),
     DRAFT: useManagedPosts(clanId, 'DRAFT'),
@@ -88,7 +90,12 @@ export function WebsitePosts({
   return (
     <>
       <div className="api-post-toolbar">
-        <div className="api-segmented" role="radiogroup" aria-label="Lọc bài viết">
+        <div
+          ref={filterGlide.ref}
+          className="api-segmented"
+          role="radiogroup"
+          aria-label="Lọc bài viết"
+        >
           {filters.map((item) => (
             <button
               key={item.value || 'all'}
@@ -101,6 +108,7 @@ export function WebsitePosts({
               {count(item.value) !== undefined && <span>{count(item.value)}</span>}
             </button>
           ))}
+          {filterGlide.pill}
         </div>
         <button type="button" className="button button-primary" onClick={() => setComposer({})}>
           <FilePlus2 size={16} aria-hidden="true" />

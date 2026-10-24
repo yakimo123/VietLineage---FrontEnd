@@ -20,6 +20,7 @@ import { useSession } from '@/features/auth/session';
 import { canEditMember } from './access';
 import { PersonalProfileDetails } from './PersonalProfileDetails';
 import { nextTabIndex } from '@/shared/lib/tab-navigation';
+import { useGlide } from '@/shared/lib/glide';
 import { memberProfileTabs, resolveProfileTab, type MemberProfileTab } from './profile-tabs';
 
 export function MemberDetailPage() {
@@ -29,6 +30,7 @@ export function MemberDetailPage() {
   const { data: members = [], isPending, isError, refetch } = useMembers();
   const member = members.find((person) => person.id === memberId);
   const tab = resolveProfileTab(searchParams.get('tab'), Boolean(member?.deathDate));
+  const tabGlide = useGlide<HTMLDivElement>(tab);
   function setTab(value: MemberProfileTab) {
     const next = new URLSearchParams(searchParams);
     next.set('tab', value);
@@ -183,7 +185,12 @@ export function MemberDetailPage() {
         <PersonalProfileDetails key={member.id} member={member} members={members} />
       ) : (
         <>
-          <div className="member-detail-tabs" role="tablist" aria-label="Nội dung hồ sơ">
+          <div
+            ref={tabGlide.ref}
+            className="member-detail-tabs"
+            role="tablist"
+            aria-label="Nội dung hồ sơ"
+          >
             {memberProfileTabs.map((item, index) => (
               <button
                 key={item.key}
@@ -206,6 +213,7 @@ export function MemberDetailPage() {
                 {item.label}
               </button>
             ))}
+            {tabGlide.pill}
           </div>
           <div
             key={`${member.id}-${tab}`}

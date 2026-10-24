@@ -559,3 +559,55 @@ img.avatar {
   background: #e6dfd0 !important;
   color: var(--muted) !important;
 }
+
+/* ---------- relationship path (đợt 6) ---------- */
+/* Drawn one step at a time like ink: a person, the gold line to the next one with what they are
+   to the previous, then that person with how the first person calls them. */
+.relationship-path-note {
+  margin: -6px 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.relationship-path--ink .relationship-step-label > span {
+  background: var(--gold-accent);
+}
+.relationship-calls {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.relationship-calls b {
+  color: var(--green);
+  font-weight: 700;
+}
+.relationship-calls.is-self {
+  background: var(--green-soft);
+  color: var(--green);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .relationship-path--ink > li > .relationship-person {
+    animation: vl-rise 320ms var(--ease-out) backwards;
+    animation-delay: calc(var(--step, 0) * 420ms);
+  }
+  .relationship-path--ink .relationship-step-label {
+    animation: vl-fade 240ms ease-out backwards;
+    animation-delay: calc(var(--step, 1) * 420ms - 220ms);
+  }
+  .relationship-path--ink .relationship-step-label > span {
+    transform-origin: left center;
+    animation: vl-fill 300ms var(--ease-out) backwards;
+    animation-delay: calc(var(--step, 1) * 420ms - 300ms);
+  }
+  .relationship-calls {
+    animation: vl-fade 240ms ease-out backwards;
+  }
+}

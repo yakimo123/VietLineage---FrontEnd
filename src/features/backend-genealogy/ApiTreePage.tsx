@@ -38,7 +38,13 @@ import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import { clanShortName } from '@/features/backend-workspace/ClanChooser';
 import { ApiFamilyCanvas, memberDomId } from './ApiFamilyCanvas';
 import { lifeLabels } from './tree-text';
-import { familyOf, layoutFamily, type FamilyLayout } from './family-layout';
+import {
+  CARD_HEIGHT,
+  CARD_WIDTH,
+  familyOf,
+  layoutFamily,
+  type FamilyLayout,
+} from './family-layout';
 import { bloodlineToFounder, type Bloodline } from './bloodline';
 import {
   GROWTH_CARD_LIMIT,
@@ -233,6 +239,24 @@ function TreeWorkspace({
       },
       { replace: true },
     );
+  // Someone reached by name (the search box, a name in the panel, a reference card) or by a link
+  // from another screen glows once where they stand, after the view has flown there; from far
+  // out the view first zooms in on them.
+  const [reveal, setReveal] = useState<{ id: number; key: number } | null>(null);
+  const find = (id: number) => {
+    zoomOnto(id);
+    select(id);
+    // The drawing itself comes fully into the window, so the person it centres is in sight.
+    canvas.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
+    if (motionAllowed()) setReveal({ id, key: Date.now() });
+  };
+  const arrival = useRef(focusFromUrl);
+  if (arrival.current !== null && layout && !updating) {
+    const id = arrival.current;
+    arrival.current = null;
+    if (motionAllowed() && layout.people.some((person) => person.node.id === id))
+      setReveal({ id, key: Date.now() });
+  }
   const sortedNodes = useMemo(
     () => [...(nodes ?? [])].sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi')),
     [nodes],
@@ -315,6 +339,22 @@ function TreeWorkspace({
           };
     }
     setZoom(next);
+  };
+  // From far out (below 75 %), finding someone zooms back to full size centred on them.
+  const zoomOnto = (id: number) => {
+    const viewport = canvas.current;
+    const person = layout?.people.find((item) => item.node.id === id);
+    if (zoom >= 0.75 || !viewport || !person) return;
+    const box = viewport.getBoundingClientRect();
+    zoomIntent.current = {
+      from: zoom,
+      screen: {
+        x: box.left + viewport.clientLeft + viewport.clientWidth / 2,
+        y: box.top + viewport.clientTop + viewport.clientHeight / 2,
+      },
+      point: { x: person.x + CARD_WIDTH / 2, y: person.y + CARD_HEIGHT / 2 },
+    };
+    setZoom(1);
   };
   useLayoutEffect(() => {
     const intent = zoomIntent.current;
@@ -429,7 +469,7 @@ function TreeWorkspace({
                 aria-label="Tìm thành viên trên cây"
                 id="api-tree-focus"
                 value={selected?.id ?? ''}
-                onChange={(event) => event.target.value && select(Number(event.target.value))}
+                onChange={(event) => event.target.value && find(Number(event.target.value))}
               >
                 <option value="">Tìm theo tên thành viên…</option>
                 {sortedNodes.map((node) => (
@@ -554,7 +594,8 @@ function TreeWorkspace({
                 bậc anh em. Nét đứt là quan hệ nuôi dưỡng hoặc pháp lý. Người thuộc hai gia đình
                 (như con gái đã lấy chồng) có thẻ đầy đủ ở một nơi; nơi còn lại là thẻ viền đứt, bấm
                 vào để tới thẻ đầy đủ. Khi chọn một người, nét vàng nối người đó lên tổ tiên theo
-                dòng trực hệ.
+                dòng trực hệ. Trỏ chuột vào một người (hoặc dùng phím Tab tới thẻ của họ) để thấy
+                cha mẹ, vợ chồng và con của họ sáng viền vàng; những người khác mờ đi.
                 {numbered?.founder &&
                   ` “Đời thứ” tính từ ${numbered.founder.fullName}, người đứng đầu cây; người kết hôn vào dòng họ mang đời của vợ hoặc chồng, còn gia đình bên thông gia không đánh số đời.`}
               </p>
@@ -676,6 +717,9 @@ function TreeWorkspace({
                         layout={layout}
                         focusId={focusId}
                         onSelect={select}
+                        onFind={find}
+                        reveal={reveal}
+                        onRevealed={() => setReveal(null)}
                         zoom={zoom}
                         generations={numbered?.of ?? null}
                         bloodline={growing ? null : bloodline}
@@ -692,7 +736,8 @@ function TreeWorkspace({
                 )}
               </div>
               <p className="genealogy-canvas-hint" id="api-tree-canvas-hint">
-                Chọn thành viên để xem hồ sơ · Kéo nền hoặc dùng phím mũi tên để di chuyển cây
+                Trỏ vào một người để thấy cha mẹ, vợ chồng và con · Chọn để xem hồ sơ · Kéo nền hoặc
+                dùng phím mũi tên để di chuyển cây
               </p>
             </div>
             <aside className="genealogy-member-panel">
@@ -742,7 +787,7 @@ function TreeWorkspace({
                             <dt>{role === 'FATHER' ? 'Cha' : 'Mẹ'}</dt>
                             <dd>
                               {parent ? (
-                                <button type="button" onClick={() => select(parent.node.id)}>
+                                <button type="button" onClick={() => find(parent.node.id)}>
                                   {parent.node.fullName}
                                   {parent.edge.kind && parent.edge.kind !== 'BIOLOGICAL'
                                     ? ' (nuôi)'
@@ -775,7 +820,7 @@ function TreeWorkspace({
                             ? family.partners.map((item, index) => (
                                 <span key={item.edge.id}>
                                   {index > 0 && ', '}
-                                  <button type="button" onClick={() => select(item.node.id)}>
+                                  <button type="button" onClick={() => find(item.node.id)}>
                                     {item.node.fullName}
                                   </button>
                                   {item.edge.partnershipState &&
@@ -794,7 +839,7 @@ function TreeWorkspace({
                             ? family.children.map((item, index) => (
                                 <span key={item.edge.id}>
                                   {index > 0 && ', '}
-                                  <button type="button" onClick={() => select(item.node.id)}>
+                                  <button type="button" onClick={() => find(item.node.id)}>
                                     {item.node.fullName}
                                   </button>
                                 </span>

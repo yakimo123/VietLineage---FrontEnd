@@ -475,6 +475,7 @@ export function SubscriptionPage() {
             return (
               <article
                 className={`card subscription-plan ${item.featured ? 'subscription-plan-featured' : ''}`}
+                data-spotlight=""
                 key={item.id}
               >
                 {item.featured && (

@@ -141,13 +141,13 @@ test('publishing needs an explicit acknowledgement and keeps the page inside the
   await expect(page.getByText('Chưa xuất bản', { exact: true })).toBeVisible();
   // Opening and leaving the dialog sends nothing.
   await page.getByRole('button', { name: 'Xuất bản cho thành viên' }).click();
-  let dialog = page.getByRole('dialog', { name: 'Xuất bản trang dòng họ?' });
+  let dialog = page.getByRole('dialog', { name: 'Xuất bản trang dòng họ?', exact: true });
   await expect(dialog.getByRole('button', { name: 'Xuất bản', exact: true })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Để sau' }).click();
   await expect(dialog).toHaveCount(0);
   expect(server.state.commands).toEqual([]);
   await page.getByRole('button', { name: 'Xuất bản cho thành viên' }).click();
-  dialog = page.getByRole('dialog', { name: 'Xuất bản trang dòng họ?' });
+  dialog = page.getByRole('dialog', { name: 'Xuất bản trang dòng họ?', exact: true });
   const publish = dialog.getByRole('button', { name: 'Xuất bản', exact: true });
   await expect(publish).toBeDisabled();
   await dialog.getByRole('checkbox', { name: /Tôi hiểu trang hiển thị/ }).check();

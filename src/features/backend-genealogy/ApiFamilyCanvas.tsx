@@ -1,7 +1,8 @@
-import { useMemo, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { CornerDownRight, Heart, HeartCrack } from 'lucide-react';
 import { Avatar } from '@/shared/ui';
 import { bloodlineInk, type Bloodline } from './bloodline';
+import { kinOf } from './kin';
 import { CARD_HEIGHT, CARD_WIDTH, PADDING, ROW_GAP, type FamilyLayout } from './family-layout';
 import { lifeYears } from './lineage';
 import { cardCaption, referenceWhere, statusDotClass } from './tree-text';
@@ -13,6 +14,10 @@ const vars = (values: Record<string, number>) =>
   Object.fromEntries(
     Object.entries(values).map(([key, value]) => [`--${key}`, value]),
   ) as CSSProperties;
+/** How long the pointer stays on a card before its family lights up (a sweep lights nothing). */
+const EXPLORE_DELAY = 70;
+const cardOf = (target: EventTarget | null) =>
+  target instanceof Element ? target.closest<HTMLElement>('[data-person-id]') : null;
 /** Row of a drawing position (0 = the top row), which paces the first-open growth. */
 const rowAt = (y: number) => Math.max(0, Math.round((y - PADDING) / (CARD_HEIGHT + ROW_GAP)));
 
@@ -21,6 +26,9 @@ export function ApiFamilyCanvas({
   layout,
   focusId,
   onSelect,
+  onFind = onSelect,
+  reveal = null,
+  onRevealed,
   zoom,
   generations = null,
   bloodline = null,
@@ -29,6 +37,11 @@ export function ApiFamilyCanvas({
   layout: FamilyLayout;
   focusId: number | null;
   onSelect: (id: number) => void;
+  /** A reference card leads to the person's full card elsewhere on the drawing. */
+  onFind?: (id: number) => void;
+  /** Someone just found: a gold ring glows once around their card. */
+  reveal?: { id: number; key: number } | null;
+  onRevealed?: () => void;
   zoom: number;
   /** “Đời thứ” per person, from the whole tree; null while it cannot be counted reliably. */
   generations?: ReadonlyMap<number, number> | null;
@@ -59,6 +72,32 @@ export function ApiFamilyCanvas({
     () => (bloodline ? bloodlineInk(layout, bloodline) : null),
     [bloodline, layout],
   );
+  // Exploring: while the pointer (or keyboard focus) rests on a card, that person's parents,
+  // partners and children light up in gold with the lines that join them; the rest steps back.
+  // Tied to the drawing it was made on, so a new drawing starts plain.
+  const [explored, setExplored] = useState<{ layout: FamilyLayout; id: number } | null>(null);
+  const exploring = explored?.layout === layout ? explored.id : null;
+  const wait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(wait.current), []);
+  const explore = (id: number | null, delay = EXPLORE_DELAY) => {
+    clearTimeout(wait.current);
+    wait.current = setTimeout(
+      () =>
+        setExplored((current) =>
+          id === null
+            ? null
+            : current?.layout === layout && current.id === id
+              ? current
+              : { layout, id },
+        ),
+      delay,
+    );
+  };
+  const kin = useMemo(
+    () => (exploring === null ? null : kinOf(layout, exploring)),
+    [exploring, layout],
+  );
+  const revealed = reveal ? layout.people.find((person) => person.node.id === reveal.id) : null;
   const depthOf = useMemo(
     () => new Map(layout.people.map((person) => [person.node.id, person.depth])),
     [layout],
@@ -68,8 +107,24 @@ export function ApiFamilyCanvas({
   const drawn = growing ? { pathLength: 1 } : {};
   return (
     <div
-      className={`genealogy-tree-scale api-tree-canvas${growing ? ' is-growing' : ''}`}
+      className={`genealogy-tree-scale api-tree-canvas${growing ? ' is-growing' : ''}${
+        kin ? ' is-exploring' : ''
+      }`}
       style={{ zoom, width: layout.width, height: layout.height }}
+      onPointerOver={(event) => {
+        // Not while a finger taps or the drawing is dragged: only a resting pointer explores.
+        if (event.pointerType === 'touch' || event.buttons) return;
+        const card = cardOf(event.target);
+        explore(card ? Number(card.dataset.personId) : null);
+      }}
+      onPointerLeave={() => explore(null)}
+      onFocus={(event) => {
+        const card = cardOf(event.target);
+        if (card) explore(Number(card.dataset.personId), 0);
+      }}
+      onBlur={(event) => {
+        if (!cardOf(event.relatedTarget)) explore(null, 0);
+      }}
     >
       <svg
         className="tree-connectors"
@@ -130,13 +185,26 @@ export function ApiFamilyCanvas({
             <path className="api-tree-bloodline-ink" d={ink.d} pathLength={1} />
           </g>
         )}
+        {kin && kin.paths.length > 0 && (
+          // Keyed by the person, so moving to someone else spreads the ink afresh from them.
+          <g key={exploring} className="api-tree-kin">
+            <path className="api-tree-kin-glow" d={kin.paths.join(' ')} />
+            {kin.paths.map((d, index) => (
+              <path key={index} className="api-tree-kin-ink" d={d} pathLength={1} />
+            ))}
+          </g>
+        )}
       </svg>
       {layout.partners
         .filter((partner) => partner.heart)
         .map((partner) => (
           <span
             key={partner.id}
-            className={`api-tree-heart${partner.ended ? ' is-ended' : ''}`}
+            className={`api-tree-heart${partner.ended ? ' is-ended' : ''}${
+              exploring !== null && (partner.fromId === exploring || partner.toId === exploring)
+                ? ' is-kin'
+                : ''
+            }`}
             style={{
               left: partner.heart!.x,
               top: partner.heart!.y,
@@ -150,7 +218,9 @@ export function ApiFamilyCanvas({
       {layout.coParents.map((link) => (
         <span
           key={link.ids.join('-')}
-          className="api-tree-ring"
+          className={`api-tree-ring${
+            exploring !== null && link.ids.includes(exploring) ? ' is-kin' : ''
+          }`}
           style={{
             left: link.ring.x,
             top: link.ring.y,
@@ -169,11 +239,12 @@ export function ApiFamilyCanvas({
             id={memberDomId(node.id)}
             type="button"
             data-motion-key={`p:${node.id}`}
+            data-person-id={node.id}
             className={`tree-person api-tree-person${focused ? ' tree-person--focus' : ''}${
               related.has(node.id) ? ' is-related' : ''
             }${lineOrder !== undefined ? ' is-bloodline' : ''}${
               node.gender === 'FEMALE' ? ' is-female' : ''
-            }`}
+            }${kin?.ids.has(node.id) ? ' is-kin' : ''}${node.id === exploring ? ' is-explored' : ''}`}
             style={{
               left: x,
               top: y,
@@ -210,7 +281,11 @@ export function ApiFamilyCanvas({
             data-motion-key={`r:${reference.key}`}
             className={`tree-person api-tree-reference${
               reference.node.id === focusId ? ' is-target' : ''
-            }${ink?.references.has(reference.key) ? ' is-bloodline' : ''}`}
+            }${ink?.references.has(reference.key) ? ' is-bloodline' : ''}${
+              kin && (kin.ids.has(reference.node.id) || reference.node.id === exploring)
+                ? ' is-kin'
+                : ''
+            }`}
             style={{
               left: reference.x,
               top: reference.y,
@@ -220,7 +295,7 @@ export function ApiFamilyCanvas({
             }}
             aria-label={`${reference.node.fullName}, ${where.toLowerCase()}. Đến thẻ đầy đủ trên cây`}
             title="Đến thẻ đầy đủ trên cây"
-            onClick={() => onSelect(reference.node.id)}
+            onClick={() => onFind(reference.node.id)}
           >
             <Avatar name={reference.node.fullName} />
             <span className="tree-person-copy">
@@ -233,6 +308,15 @@ export function ApiFamilyCanvas({
           </button>
         );
       })}
+      {revealed && (
+        <span
+          key={reveal!.key}
+          className="api-tree-reveal"
+          style={{ left: revealed.x, top: revealed.y, width: CARD_WIDTH, height: CARD_HEIGHT }}
+          aria-hidden="true"
+          onAnimationEnd={() => onRevealed?.()}
+        />
+      )}
     </div>
   );
 }

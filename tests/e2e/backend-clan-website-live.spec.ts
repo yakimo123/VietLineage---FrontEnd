@@ -85,7 +85,7 @@ test('the owner invites, publishes the clan page and a post; the invitee joins, 
   await page.getByRole('button', { name: 'Tạo trang dòng họ' }).click();
   await expect(page.getByText('Chưa xuất bản', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Xuất bản cho thành viên' }).click();
-  const publishSite = page.getByRole('dialog', { name: 'Xuất bản trang dòng họ?' });
+  const publishSite = page.getByRole('dialog', { name: 'Xuất bản trang dòng họ?', exact: true });
   await expect(publishSite.getByRole('button', { name: 'Xuất bản', exact: true })).toBeDisabled();
   await publishSite.getByRole('checkbox').check();
   await publishSite.getByRole('button', { name: 'Xuất bản', exact: true }).click();

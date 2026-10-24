@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { Avatar, Badge, EmptyState, PageHeading, SavedMark } from '@/shared/ui';
+import { useGlide } from '@/shared/lib/glide';
 import { ApiError } from '@/shared/api/client';
 import { nextTabIndex } from '@/shared/lib/tab-navigation';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
@@ -324,6 +325,7 @@ function PersonRecords({
   const kids = childrenOf(facts.graph, person.id);
   const generation = facts.generations.of.get(person.id);
   const shown = tabs.filter((item) => !item.owner || owner);
+  const tabGlide = useGlide<HTMLDivElement>(tab);
   const birth = describeDate(profile.data?.birthDate, profile.data?.dateOfBirth);
   const death = describeDate(profile.data?.deathDate, profile.data?.dateOfDeath);
   const relations: RelationOption[] = facts.graph.edges
@@ -388,7 +390,12 @@ function PersonRecords({
           <span>Quyền của bạn trong cây</span>
         </div>
       </div>
-      <div className="fr-tabs" role="tablist" aria-label="Nội dung hồ sơ mở rộng">
+      <div
+        ref={tabGlide.ref}
+        className="fr-tabs"
+        role="tablist"
+        aria-label="Nội dung hồ sơ mở rộng"
+      >
         {shown.map((item, index) => (
           <button
             key={item.id}
@@ -416,6 +423,7 @@ function PersonRecords({
             )}
           </button>
         ))}
+        {tabGlide.pill}
       </div>
       <div className="fr-layout">
         <section

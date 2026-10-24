@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { formatLifeYears } from '@/features/members/data';
 import type { Member } from '@/features/members/types';
 import { Avatar, Badge } from '@/shared/ui';
+import { useGlide } from '@/shared/lib/glide';
 import {
   descendantLevels,
   filterGenerationMembers,
@@ -38,6 +39,7 @@ export function GenerationLookup({
   }));
   const [applied, setApplied] = useState<GenerationFilters | null>(null);
   const [side, setSide] = useState<LineageSide | 'search'>('paternal');
+  const sideGlide = useGlide<HTMLDivElement>(side);
   const [status, setStatus] = useState('all');
   const member = members.find((person) => person.id === selectedId);
   const lineage =
@@ -275,7 +277,11 @@ export function GenerationLookup({
               </Link>
             </div>
           </section>
-          <div className="generation-side-tabs" aria-label="Tuyến huyết thống đang xem">
+          <div
+            ref={sideGlide.ref}
+            className="generation-side-tabs"
+            aria-label="Tuyến huyết thống đang xem"
+          >
             {applied && (
               <button
                 type="button"
@@ -311,6 +317,7 @@ export function GenerationLookup({
                 Bên ngoại – Họ mẹ<small>Bắt đầu từ hồ sơ mẹ đã ghi nhận</small>
               </span>
             </button>
+            {sideGlide.pill}
           </div>
           <div className="generation-stat-grid">
             <section className="card">

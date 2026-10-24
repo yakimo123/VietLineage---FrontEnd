@@ -176,7 +176,7 @@ test('the owner shares the page by code; a guest reads it until the code is revo
     .getByRole('button', { name: 'Gỡ xuất bản' })
     .click();
   await page.getByRole('button', { name: 'Xuất bản trang', exact: true }).click();
-  const publishSite = page.getByRole('dialog', { name: 'Xuất bản trang dòng họ?' });
+  const publishSite = page.getByRole('dialog', { name: 'Xuất bản trang dòng họ?', exact: true });
   await publishSite.getByRole('checkbox').check();
   await publishSite.getByRole('button', { name: 'Xuất bản', exact: true }).click();
   await expect(codeRow(page, second.id)).toContainText('Hết hiệu lực');

@@ -16,6 +16,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Badge, EmptyState } from '@/shared/ui';
+import { useGlide } from '@/shared/lib/glide';
 import { intentProps } from '@/shared/lib/intent';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
@@ -252,6 +253,7 @@ export function ApiEventsPage() {
   const [params, setParams] = useSearchParams();
   const { year, month } = parseMonth(params.get('month'));
   const view = params.get('view') === 'list' ? 'list' : 'calendar';
+  const viewGlide = useGlide<HTMLDivElement>(view);
   const type = (params.get('type') ?? 'all') as EventType | 'all';
   const status = (params.get('status') ?? 'all') as StatusFilter;
   const [search, setSearch] = useState('');
@@ -411,7 +413,7 @@ export function ApiEventsPage() {
       </div>
       <div className="event-toolbar card">
         <div className="event-toolbar-main">
-          <div className="event-view-toggle" aria-label="Cách hiển thị sự kiện">
+          <div ref={viewGlide.ref} className="event-view-toggle" aria-label="Cách hiển thị sự kiện">
             <button
               type="button"
               aria-pressed={view === 'calendar'}
@@ -428,6 +430,7 @@ export function ApiEventsPage() {
               <LayoutList size={17} aria-hidden="true" />
               Danh sách
             </button>
+            {viewGlide.pill}
           </div>
           <label className="event-search">
             <Search size={17} aria-hidden="true" />

@@ -18,6 +18,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Badge, SavedMark } from '@/shared/ui';
+import { useGlide } from '@/shared/lib/glide';
 import { ApiError } from '@/shared/api/client';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { AdminDialog } from '@/features/administration/components';
@@ -291,6 +292,7 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
   const [description, setDescription] = useState(site.description);
   const [tried, setTried] = useState(false);
   const [mode, setMode] = useState<PreviewMode>('desktop');
+  const sizeGlide = useGlide<HTMLDivElement>(mode);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean } | null>(null);
   const [dialog, setDialog] = useState<'publish' | 'republish' | 'unpublish' | null>(null);
   const published = useManagedPosts(clanId, 'PUBLISHED');
@@ -574,7 +576,7 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
           <div className="public-editor-preview-sticky">
             <div className="public-editor-preview-header">
               <h2>Xem trước trực tiếp</h2>
-              <div role="group" aria-label="Kích thước xem trước">
+              <div ref={sizeGlide.ref} role="group" aria-label="Kích thước xem trước">
                 {(
                   [
                     { key: 'desktop', label: 'Máy tính', icon: Monitor },
@@ -593,6 +595,7 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
                     <Icon size={18} aria-hidden="true" />
                   </button>
                 ))}
+                {sizeGlide.pill}
               </div>
             </div>
             <div className="public-editor-preview-scroll">

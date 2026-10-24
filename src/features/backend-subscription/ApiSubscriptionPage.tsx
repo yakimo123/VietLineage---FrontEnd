@@ -547,7 +547,7 @@ export function ApiSubscriptionPage() {
               const renew = runningPaid === plan.code;
               const blockedBySwitch = runningPaid !== null && !renew;
               return (
-                <article className="card subscription-plan" key={plan.code}>
+                <article className="card subscription-plan" data-spotlight="" key={plan.code}>
                   <span className="subscription-plan-icon">
                     <Crown size={23} aria-hidden="true" />
                   </span>

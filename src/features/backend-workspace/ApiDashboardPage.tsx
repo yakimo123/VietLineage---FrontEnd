@@ -16,6 +16,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Avatar, PageHeading } from '@/shared/ui';
+import { useGlide } from '@/shared/lib/glide';
 import { intentProps } from '@/shared/lib/intent';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { useSession } from '@/features/auth/session';
@@ -67,7 +68,7 @@ function Stat({
   state: StatState;
 }) {
   return (
-    <div className="card dashboard-stat" aria-busy={state === 'pending'}>
+    <div className="card dashboard-stat" data-spotlight="" aria-busy={state === 'pending'}>
       <div>
         <span>{label}</span>
         <Icon size={22} />
@@ -96,6 +97,7 @@ export function ApiDashboardPage() {
   const warmMember = useMemberIntent();
   const warmPost = useSitePostIntent(clanId);
   const [lineageSide, setLineageSide] = useState<LineageSide>('paternal');
+  const sideGlide = useGlide<HTMLDivElement>(lineageSide);
   const [now] = useState(() => new Date());
   const totals = useQueries({
     queries: trees.map((item) => ({
@@ -463,7 +465,11 @@ export function ApiDashboardPage() {
             </div>
             {personal && (
               <>
-                <div className="dashboard-lineage-options" aria-label="Chọn bên nội hoặc bên ngoại">
+                <div
+                  ref={sideGlide.ref}
+                  className="dashboard-lineage-options"
+                  aria-label="Chọn bên nội hoặc bên ngoại"
+                >
                   {(
                     [
                       ['paternal', 'Bên nội'],
@@ -479,6 +485,7 @@ export function ApiDashboardPage() {
                       {label}
                     </button>
                   ))}
+                  {sideGlide.pill}
                 </div>
                 <p className="dashboard-lineage-note">
                   Theo liên kết {lineageSide === 'paternal' ? 'cha' : 'mẹ, rồi cha của mẹ'} đã ghi

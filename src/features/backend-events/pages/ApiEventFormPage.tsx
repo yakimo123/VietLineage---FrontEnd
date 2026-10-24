@@ -18,6 +18,7 @@ import {
 import { Badge, EmptyState, PageHeading } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
+import { useGlide } from '@/shared/lib/glide';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { MemberPicker } from '@/features/backend-members/MemberPicker';
@@ -685,6 +686,7 @@ function AnniversaryHelper({
   const { userId } = useActiveClan();
   const thisYear = Number(vietnamWallClock(new Date()).slice(0, 4));
   const [year, setYear] = useState(thisYear);
+  const yearGlide = useGlide<HTMLDivElement>(year);
   const preview = useQuery({
     queryKey: ['api', userId, 'anniversary', clanId, memberId, year],
     queryFn: () => repository.anniversary(clanId, memberId, year),
@@ -709,7 +711,12 @@ function AnniversaryHelper({
         <strong>
           <Sparkles size={16} aria-hidden="true" /> Ngày giỗ của {memberName}
         </strong>
-        <div className="api-segmented" role="radiogroup" aria-label="Năm xem ngày giỗ">
+        <div
+          ref={yearGlide.ref}
+          className="api-segmented"
+          role="radiogroup"
+          aria-label="Năm xem ngày giỗ"
+        >
           {[thisYear, thisYear + 1].map((value) => (
             <button
               key={value}
@@ -721,6 +728,7 @@ function AnniversaryHelper({
               Năm {value}
             </button>
           ))}
+          {yearGlide.pill}
         </div>
       </div>
       {preview.isPending ? (

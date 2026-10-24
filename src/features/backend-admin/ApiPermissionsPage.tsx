@@ -15,6 +15,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Badge, EmptyState, SavedMark } from '@/shared/ui';
+import { useGlide } from '@/shared/lib/glide';
 import { ApiError } from '@/shared/api/client';
 import { useSession } from '@/features/auth/session';
 import { AdminDialog } from '@/features/administration/components';
@@ -574,6 +575,7 @@ function InvitationList({ onInvite }: { onInvite: () => void }) {
   const { clanId } = useActiveClan();
   const invitations = useInvitations(clanId);
   const [show, setShow] = useState<'PENDING' | 'all'>('PENDING');
+  const filterGlide = useGlide<HTMLDivElement>(show);
   const rows = (invitations.data?.content ?? []).filter(
     (item) => show === 'all' || item.status === 'PENDING',
   );
@@ -588,7 +590,12 @@ function InvitationList({ onInvite }: { onInvite: () => void }) {
           </p>
         </div>
         <div className="inline-actions">
-          <div className="api-segmented" role="radiogroup" aria-label="Lọc lời mời">
+          <div
+            ref={filterGlide.ref}
+            className="api-segmented"
+            role="radiogroup"
+            aria-label="Lọc lời mời"
+          >
             <button
               type="button"
               role="radio"
@@ -605,6 +612,7 @@ function InvitationList({ onInvite }: { onInvite: () => void }) {
             >
               Tất cả
             </button>
+            {filterGlide.pill}
           </div>
           <button type="button" className="button button-secondary" onClick={onInvite}>
             <MailPlus size={16} aria-hidden="true" />

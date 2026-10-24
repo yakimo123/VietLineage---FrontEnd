@@ -16,6 +16,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { Badge, EmptyState, SavedMark } from '@/shared/ui';
+import { useGlide } from '@/shared/lib/glide';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { nextTabIndex } from '@/shared/lib/tab-navigation';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
@@ -224,6 +225,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
   const mine = myLink.data?.memberId === member.id;
   const deceased = member.lifeStatus === 'DECEASED';
   const tab = resolveProfileTab(searchParams.get('tab'), deceased);
+  const tabGlide = useGlide<HTMLDivElement>(tab);
   const setTab = (value: MemberProfileTab) => {
     const next = new URLSearchParams(searchParams);
     next.set('tab', value);
@@ -460,7 +462,12 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
           </div>
         </div>
       </section>
-      <div className="member-detail-tabs" role="tablist" aria-label="Nội dung hồ sơ">
+      <div
+        ref={tabGlide.ref}
+        className="member-detail-tabs"
+        role="tablist"
+        aria-label="Nội dung hồ sơ"
+      >
         {memberProfileTabs.map((item, index) => (
           <button
             key={item.key}
@@ -483,6 +490,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
             {item.label}
           </button>
         ))}
+        {tabGlide.pill}
       </div>
       <div
         key={`${member.id}-${tab}`}
