@@ -299,6 +299,9 @@
   border-bottom: 1px solid var(--border);
   animation: vl-rise var(--motion-feedback, 180ms) var(--ease-out, ease-out);
 }
+.api-post-list[data-post-results] > li {
+  animation: none;
+}
 .api-post-list > li:first-child {
   padding-top: 4px;
 }

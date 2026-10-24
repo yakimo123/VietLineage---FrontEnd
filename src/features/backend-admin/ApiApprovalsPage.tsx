@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Badge, EmptyState, SavedMark } from '@/shared/ui';
 import { useGlide } from '@/shared/lib/glide';
+import { useListMotion } from '@/shared/lib/list-motion';
 import { ApiError } from '@/shared/api/client';
 import { AdminDialog } from '@/features/administration/components';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
@@ -53,11 +54,11 @@ const statusTexts: Record<string, string> = {
 };
 
 export function ApiApprovalsPage() {
-  const { tree } = useActiveClan();
+  const { userId, clanId, tree } = useActiveClan();
   return (
     <OwnerOnly>
       {tree ? (
-        <Approvals key={tree.id} treeId={tree.id} />
+        <Approvals key={`${userId}:${clanId}:${tree.id}`} treeId={tree.id} />
       ) : (
         <div className="administration-page">
           <ApiAdminHeader
@@ -79,8 +80,13 @@ function Approvals({ treeId }: { treeId: number }) {
   const [params] = useSearchParams();
   const requested = Number(params.get('proposal')) || null;
   const proposals = useQuery({
-    queryKey: ['api', userId, 'proposals-all', treeId],
-    queryFn: ({ signal }) => genealogyApi.proposals(treeId, 0, signal),
+    queryKey: ['api', userId, 'proposals-all', clanId, treeId],
+    queryFn: async ({ signal }) => {
+      const result = await genealogyApi.proposals(treeId, 0, signal);
+      if (result.content.some((item) => item.treeId !== treeId))
+        throw new Error('Danh sách đề xuất không thuộc cây đang xem. Hãy tải lại.');
+      return result;
+    },
     retry: false,
     staleTime: 10_000,
   });
@@ -93,7 +99,15 @@ function Approvals({ treeId }: { treeId: number }) {
   const [sender, setSender] = useState('all');
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [feedback, setFeedback] = useState('');
-  const all = useMemo(() => proposals.data?.content ?? [], [proposals.data]);
+  const [reviewed, setReviewed] = useState<{
+    proposal: NativeProposal;
+    revision: number;
+  } | null>(null);
+  const activeTab = useRef<HTMLButtonElement>(null);
+  const all = useMemo(
+    () => (proposals.isError ? [] : (proposals.data?.content ?? [])),
+    [proposals.data, proposals.isError],
+  );
   const nameOf = (id: number) => facts.facts?.byId.get(id)?.fullName ?? 'Hồ sơ trong cây';
   const genderOf = (id: number) => facts.facts?.byId.get(id)?.gender;
   const senders = [...new Set(all.map((item) => item.proposerId))];
@@ -113,6 +127,37 @@ function Approvals({ treeId }: { treeId: number }) {
           )),
     )
     .sort((a, b) => (tab === 'PENDING' ? a.id - b.id : b.id - a.id));
+  const confirmed =
+    reviewed &&
+    !proposals.isFetching &&
+    all.some(
+      (item) =>
+        item.id === reviewed.proposal.id &&
+        item.status === reviewed.proposal.status &&
+        item.version >= reviewed.proposal.version,
+    )
+      ? { key: String(reviewed.proposal.id), revision: reviewed.revision }
+      : undefined;
+  const listMotion = useListMotion<HTMLDivElement>({
+    scopeKey: `${userId}:${clanId}:${treeId}`,
+    revision: filtered.map((item) => String(item.id)).join(','),
+    enabled: proposals.isSuccess,
+    pending: proposals.isFetching,
+    confirmed,
+  });
+  useEffect(() => {
+    if (!reviewed) return;
+    // The saved row can leave the pending tab. Focus a stable control after the dialog's
+    // opener restoration, so a delayed list refresh cannot strand focus on the body.
+    const frame = requestAnimationFrame(() => activeTab.current?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [reviewed]);
+  useEffect(() => {
+    if (!proposals.isError) return;
+    setChosen(null);
+    setFeedback('');
+    setReviewed(null);
+  }, [proposals.isError]);
   useEffect(() => {
     if (!requested || !proposals.data) return;
     const found = proposals.data.content.find((item) => item.id === requested);
@@ -139,7 +184,7 @@ function Approvals({ treeId }: { treeId: number }) {
           </Link>
         }
       />
-      {feedback && (
+      {feedback && !proposals.isError && (
         <p key={feedback} className="admin-feedback" role="status">
           <SavedMark size={18} /> {feedback}
         </p>
@@ -153,6 +198,7 @@ function Approvals({ treeId }: { treeId: number }) {
         {tabs.map(({ value, label }) => (
           <button
             key={value}
+            ref={tab === value ? activeTab : undefined}
             type="button"
             role="tab"
             aria-selected={tab === value}
@@ -214,7 +260,13 @@ function Approvals({ treeId }: { treeId: number }) {
           Đặt lại
         </button>
       </section>
-      <div className="admin-proposal-list" role="tabpanel">
+      <div
+        ref={listMotion}
+        className="admin-proposal-list"
+        role="tabpanel"
+        aria-busy={proposals.isFetching}
+        data-approval-results
+      >
         {proposals.isPending ? (
           <WorkspaceSkeleton rows={3} label="Đang tải đề xuất…" variant="cards" />
         ) : proposals.isError ? (
@@ -226,7 +278,7 @@ function Approvals({ treeId }: { treeId: number }) {
         ) : filtered.length ? (
           filtered.map((proposal) => (
             <ProposalCard
-              key={`${proposal.id}-${proposal.version}`}
+              key={proposal.id}
               treeId={treeId}
               proposal={proposal}
               focused={proposal.id === requested}
@@ -263,7 +315,7 @@ function Approvals({ treeId }: { treeId: number }) {
           <p className="muted">Đang hiển thị 100 đề xuất đầu tiên.</p>
         )}
       </div>
-      {chosen && (
+      {chosen && !proposals.isError && (
         <DecisionDialog
           treeId={treeId}
           chosen={chosen}
@@ -273,9 +325,13 @@ function Approvals({ treeId }: { treeId: number }) {
             void proposals.refetch();
             refresh();
           }}
-          onDone={(text) => {
+          onDone={(result, text) => {
             setChosen(null);
             setFeedback(text);
+            setReviewed((current) => ({
+              proposal: result,
+              revision: (current?.revision ?? 0) + 1,
+            }));
             void proposals.refetch();
             refresh();
           }}
@@ -388,6 +444,7 @@ function ProposalCard({
   return (
     <article
       id={`proposal-${proposal.id}`}
+      data-list-key={String(proposal.id)}
       className={`card admin-proposal ${focused ? 'admin-proposal-focused' : ''}`}
     >
       <header>
@@ -542,7 +599,7 @@ function DecisionDialog({
   chosen: Chosen;
   onClose: () => void;
   onReload: () => void;
-  onDone: (text: string) => void;
+  onDone: (result: NativeProposal, text: string) => void;
 }) {
   const { proposal, decision, target, summary } = chosen;
   const [comment, setComment] = useState(
@@ -550,13 +607,25 @@ function DecisionDialog({
   );
   const [confirmed, setConfirmed] = useState(false);
   const review = useMutation({
-    mutationFn: () =>
-      genealogyRepository.review(treeId, proposal.id, proposal.version, decision, comment.trim()),
-    onSuccess: () =>
+    mutationFn: async () => {
+      const result = await genealogyRepository.review(
+        treeId,
+        proposal.id,
+        proposal.version,
+        decision,
+        comment.trim(),
+      );
+      const expectedStatus = decision === 'REQUEST_CHANGES' ? 'DRAFT' : decision;
+      if (result.treeId !== treeId || result.id !== proposal.id || result.status !== expectedStatus)
+        throw new Error('Kết quả xử lý chưa khớp đề xuất đang xem. Hãy tải lại danh sách.');
+      return result;
+    },
+    onSuccess: (result) =>
       onDone(
-        decision === 'APPROVED'
+        result,
+        result.status === 'APPROVED'
           ? `Đã duyệt đề xuất cho ${target}; thay đổi đã được cập nhật vào gia phả.`
-          : decision === 'REJECTED'
+          : result.status === 'REJECTED'
             ? `Đã từ chối đề xuất cho ${target}. Gia phả giữ nguyên.`
             : `Đã trả lại đề xuất cho ${target} để người gửi bổ sung.`,
       ),

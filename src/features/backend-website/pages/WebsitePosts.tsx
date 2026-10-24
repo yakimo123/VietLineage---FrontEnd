@@ -6,6 +6,7 @@ import { Badge } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useGlide } from '@/shared/lib/glide';
+import { useListMotion } from '@/shared/lib/list-motion';
 import { AdminDialog } from '@/features/administration/components';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
@@ -52,7 +53,13 @@ export function WebsitePosts({
   site: BackendWebsite;
   onChanged: (text: string) => void;
 }) {
-  const { clanId } = useActiveClan();
+  const { clanId, userId, tree } = useActiveClan();
+  const scopeKey = `${userId}:${clanId}:${tree?.id ?? ''}:${site.id}`;
+  const [confirmed, setConfirmed] = useState<{
+    key: string;
+    revision: number;
+    scopeKey: string;
+  }>();
   const [status, setStatus] = useState<Status>('');
   const filterGlide = useGlide<HTMLDivElement>(status);
   const lists = {
@@ -63,6 +70,23 @@ export function WebsitePosts({
   };
   const list = lists[status];
   const rows: Summary[] = list.data?.pages.flatMap((page) => page.content) ?? [];
+  const listRef = useListMotion<HTMLDivElement>({
+    scopeKey,
+    revision: rows.map((post) => post.id).join(','),
+    layoutKey: status,
+    enabled: list.isSuccess && !list.isError,
+    pending: list.isFetching,
+    confirmed: confirmed?.scopeKey === scopeKey ? confirmed : undefined,
+  });
+  const changed = (text: string, postId: number) => {
+    // Only the returned, validated record identifies the saved row; list order is unchanged.
+    setConfirmed((current) => ({
+      key: String(postId),
+      revision: (current?.revision ?? 0) + 1,
+      scopeKey,
+    }));
+    onChanged(text);
+  };
   const count = (value: Status) => lists[value].data?.pages[0]?.totalElements;
   const [composer, setComposer] = useState<{ post?: Summary } | null>(null);
   const [publishing, setPublishing] = useState<Summary | null>(null);
@@ -70,7 +94,8 @@ export function WebsitePosts({
   const [reopening, setReopening] = useState<Summary | null>(null);
   const hide = useMutation({
     mutationFn: (post: Summary) => repository.hidePost(clanId, post.id, post.version),
-    onSuccess: (post) => onChanged(`Đã ẩn bài “${post.title}”. Thành viên không còn thấy bài này.`),
+    onSuccess: (post) =>
+      changed(`Đã ẩn bài “${post.title}”. Thành viên không còn thấy bài này.`, post.id),
   });
   const remove = useMutation({
     mutationFn: (post: Summary) => repository.deletePost(clanId, post.id, post.version),
@@ -83,7 +108,7 @@ export function WebsitePosts({
     mutationFn: (post: Summary) => repository.hidePost(clanId, post.id, post.version),
     onSuccess: (post) => {
       setReopening(null);
-      onChanged(`Bài “${post.title}” đã tạm ẩn để chỉnh sửa.`);
+      changed(`Bài “${post.title}” đã tạm ẩn để chỉnh sửa.`, post.id);
       setComposer({ post });
     },
   });
@@ -116,115 +141,118 @@ export function WebsitePosts({
         </button>
       </div>
       {hide.isError && <WorkspaceProblem error={hide.error} scope="bài viết" compact />}
-      {list.isPending ? (
-        <WorkspaceSkeleton rows={3} label="Đang tải bài viết…" />
-      ) : list.isError ? (
-        <WorkspaceProblem
-          error={list.error}
-          scope="bài viết"
-          compact
-          retry={() => void list.refetch()}
-        />
-      ) : rows.length ? (
-        <ul className="api-post-list">
-          {rows.map((post) => (
-            <li key={post.id}>
-              <div>
-                <h3>
-                  {post.title}
-                  <Badge tone={statusTone[post.status]}>{statusText[post.status]}</Badge>
-                </h3>
-                <p>
-                  {post.status === 'PUBLISHED' && post.publishedAt
-                    ? `Đăng lúc ${formatServerDateTime(post.publishedAt)}`
-                    : post.status === 'HIDDEN'
-                      ? `${site.visibility === 'PRIVATE' ? 'Thành viên' : 'Người xem trang'} không thấy bài này cho tới khi đăng lại.`
-                      : 'Chỉ quản trị viên thấy bản nháp.'}
-                </p>
-              </div>
-              <div className="api-post-actions">
-                {post.status === 'PUBLISHED' ? (
-                  <>
-                    <Link
-                      className="button button-ghost"
-                      to={`/website?post=${encodeURIComponent(post.slug)}`}
-                    >
-                      <Eye size={15} aria-hidden="true" />
-                      Xem
-                    </Link>
-                    <button
-                      type="button"
-                      className="button button-ghost"
-                      onClick={() => setReopening(post)}
-                    >
-                      <PenLine size={15} aria-hidden="true" />
-                      Sửa
-                    </button>
-                    <button
-                      type="button"
-                      className="button button-secondary"
-                      disabled={hide.isPending}
-                      onClick={() => hide.mutate(post)}
-                    >
-                      <EyeOff size={15} aria-hidden="true" />
-                      Ẩn bài
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className="button button-ghost"
-                      onClick={() => setComposer({ post })}
-                    >
-                      <PenLine size={15} aria-hidden="true" />
-                      Sửa
-                    </button>
-                    <button
-                      type="button"
-                      className="button button-ghost"
-                      onClick={() => setRemoving(post)}
-                    >
-                      <Trash2 size={15} aria-hidden="true" />
-                      Xóa
-                    </button>
-                    <button
-                      type="button"
-                      className="button button-primary"
-                      onClick={() => setPublishing(post)}
-                    >
-                      <Send size={15} aria-hidden="true" />
-                      {post.status === 'HIDDEN' ? 'Đăng lại' : 'Đăng bài'}
-                    </button>
-                  </>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="api-post-empty">
-          <Newspaper size={26} aria-hidden="true" />
-          <strong>
-            {status
-              ? `Chưa có bài ở mục “${filters.find((item) => item.value === status)?.label}”`
-              : 'Chưa có bài viết nào'}
-          </strong>
-          <p>
-            Kể lại một buổi họp họ, thông báo lễ giỗ hay câu chuyện về ông bà để con cháu cùng đọc.
-          </p>
-          {!status && (
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={() => setComposer({})}
-            >
-              <FilePlus2 size={16} aria-hidden="true" />
-              Viết bài đầu tiên
-            </button>
-          )}
-        </div>
-      )}
+      <div ref={listRef}>
+        {list.isPending ? (
+          <WorkspaceSkeleton rows={3} label="Đang tải bài viết…" />
+        ) : list.isError ? (
+          <WorkspaceProblem
+            error={list.error}
+            scope="bài viết"
+            compact
+            retry={() => void list.refetch()}
+          />
+        ) : rows.length ? (
+          <ul className="api-post-list" data-post-results aria-busy={list.isFetching}>
+            {rows.map((post) => (
+              <li key={post.id} data-list-key={post.id}>
+                <div>
+                  <h3>
+                    {post.title}
+                    <Badge tone={statusTone[post.status]}>{statusText[post.status]}</Badge>
+                  </h3>
+                  <p>
+                    {post.status === 'PUBLISHED' && post.publishedAt
+                      ? `Đăng lúc ${formatServerDateTime(post.publishedAt)}`
+                      : post.status === 'HIDDEN'
+                        ? `${site.visibility === 'PRIVATE' ? 'Thành viên' : 'Người xem trang'} không thấy bài này cho tới khi đăng lại.`
+                        : 'Chỉ quản trị viên thấy bản nháp.'}
+                  </p>
+                </div>
+                <div className="api-post-actions">
+                  {post.status === 'PUBLISHED' ? (
+                    <>
+                      <Link
+                        className="button button-ghost"
+                        to={`/website?post=${encodeURIComponent(post.slug)}`}
+                      >
+                        <Eye size={15} aria-hidden="true" />
+                        Xem
+                      </Link>
+                      <button
+                        type="button"
+                        className="button button-ghost"
+                        onClick={() => setReopening(post)}
+                      >
+                        <PenLine size={15} aria-hidden="true" />
+                        Sửa
+                      </button>
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        disabled={hide.isPending}
+                        onClick={() => hide.mutate(post)}
+                      >
+                        <EyeOff size={15} aria-hidden="true" />
+                        Ẩn bài
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="button button-ghost"
+                        onClick={() => setComposer({ post })}
+                      >
+                        <PenLine size={15} aria-hidden="true" />
+                        Sửa
+                      </button>
+                      <button
+                        type="button"
+                        className="button button-ghost"
+                        onClick={() => setRemoving(post)}
+                      >
+                        <Trash2 size={15} aria-hidden="true" />
+                        Xóa
+                      </button>
+                      <button
+                        type="button"
+                        className="button button-primary"
+                        onClick={() => setPublishing(post)}
+                      >
+                        <Send size={15} aria-hidden="true" />
+                        {post.status === 'HIDDEN' ? 'Đăng lại' : 'Đăng bài'}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="api-post-empty">
+            <Newspaper size={26} aria-hidden="true" />
+            <strong>
+              {status
+                ? `Chưa có bài ở mục “${filters.find((item) => item.value === status)?.label}”`
+                : 'Chưa có bài viết nào'}
+            </strong>
+            <p>
+              Kể lại một buổi họp họ, thông báo lễ giỗ hay câu chuyện về ông bà để con cháu cùng
+              đọc.
+            </p>
+            {!status && (
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => setComposer({})}
+              >
+                <FilePlus2 size={16} aria-hidden="true" />
+                Viết bài đầu tiên
+              </button>
+            )}
+          </div>
+        )}
+      </div>
       {list.hasNextPage && (
         <button
           type="button"
@@ -240,9 +268,9 @@ export function WebsitePosts({
           site={site}
           post={composer.post}
           onClose={() => setComposer(null)}
-          onSaved={(text) => {
+          onSaved={(text, postId) => {
             setComposer(null);
-            onChanged(text);
+            changed(text, postId);
           }}
         />
       )}
@@ -251,9 +279,9 @@ export function WebsitePosts({
           site={site}
           post={publishing}
           onClose={() => setPublishing(null)}
-          onDone={(text) => {
+          onDone={(text, postId) => {
             setPublishing(null);
-            onChanged(text);
+            changed(text, postId);
           }}
         />
       )}
@@ -323,13 +351,13 @@ function PublishPostDialog({
   site: BackendWebsite;
   post: Summary;
   onClose: () => void;
-  onDone: (text: string) => void;
+  onDone: (text: string, postId: number) => void;
 }) {
   const { clanId } = useActiveClan();
   const [acknowledged, setAcknowledged] = useState(false);
   const publish = useMutation({
     mutationFn: () => repository.publishPost(clanId, post.id, post.version, acknowledged),
-    onSuccess: (saved) => onDone(`Đã đăng bài “${saved.title}”.`),
+    onSuccess: (saved) => onDone(`Đã đăng bài “${saved.title}”.`, saved.id),
   });
   return (
     <AdminDialog
@@ -385,7 +413,7 @@ function PostComposer({
   site: BackendWebsite;
   post?: Summary;
   onClose: () => void;
-  onSaved: (text: string) => void;
+  onSaved: (text: string, postId: number) => void;
 }) {
   const { clanId, userId } = useActiveClan();
   const detail = useQuery({
@@ -420,7 +448,7 @@ function ComposerForm({
   site: BackendWebsite;
   initial?: BackendPost;
   onClose: () => void;
-  onSaved: (text: string) => void;
+  onSaved: (text: string, postId: number) => void;
 }) {
   const { clanId } = useActiveClan();
   const [title, setTitle] = useState(initial?.title ?? '');
@@ -486,6 +514,7 @@ function ComposerForm({
           : initial
             ? `Đã lưu bài “${saved.title}” (bản nháp).`
             : `Đã lưu bản nháp “${saved.title}”. Chọn “Đăng bài” khi sẵn sàng.`,
+        saved.id,
       );
     },
   });

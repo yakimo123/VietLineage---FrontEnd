@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { Avatar, Badge, EmptyState, PageHeading, SavedMark } from '@/shared/ui';
 import { useGlide } from '@/shared/lib/glide';
+import { useListMotion } from '@/shared/lib/list-motion';
 import { formatServerDateTime } from '@/features/backend-clan/model';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
@@ -183,7 +184,7 @@ function MyReportCard({
     ? availabilityNote(report.reviewAvailability, 'reporter')
     : null;
   return (
-    <article className="card requests-report">
+    <article className="card requests-report" data-list-key={`report:${report.id}`}>
       <div className="requests-card-top">
         <span className="requests-category">
           <Flag size={14} aria-hidden="true" />
@@ -249,7 +250,7 @@ function QueueCard({
   const content = detail?.data?.submittedContent;
   const reviewer = detail?.data?.review?.reviewerId;
   return (
-    <article className="card requests-report">
+    <article className="card requests-report" data-list-key={`report:${item.id}`}>
       <div className="requests-card-top">
         <span className="requests-category">
           <ShieldCheck size={14} aria-hidden="true" />
@@ -360,7 +361,7 @@ function ProposalCard({
       )
     : [];
   return (
-    <article className="card requests-report">
+    <article className="card requests-report" data-list-key={`proposal:${proposal.id}`}>
       <div className="requests-card-top">
         <span className="requests-category">
           <FilePenLine size={14} aria-hidden="true" />
@@ -437,6 +438,13 @@ export function ApiRequestsPage() {
     null,
   );
   const [notice, setNotice] = useState('');
+  const scopeKey = `${userId}:${clanId}:${tree?.id ?? ''}`;
+  const [confirmed, setConfirmed] = useState<{
+    key: string;
+    revision: number;
+    scopeKey: string;
+    tab: Tab;
+  }>();
   const [channelClosed, setChannelClosed] = useState(false);
   const facts = useTreeFacts(tree?.id).facts;
   const mine = useMyReports();
@@ -486,6 +494,25 @@ export function ApiRequestsPage() {
         `${proposal.title} ${proposal.description ?? ''} ${facts?.byId.get(proposal.targetId ?? 0)?.fullName ?? ''}`,
       ),
   );
+  const activeQuery = activeTab === 'mine' ? mine : activeTab === 'queue' ? queue : proposals;
+  const shown =
+    activeTab === 'mine' ? shownMine : activeTab === 'queue' ? shownQueue : shownProposals;
+  const resultsRef = useListMotion<HTMLDivElement>({
+    scopeKey,
+    revision: shown.map((item) => item.id).join(','),
+    layoutKey: `${activeTab}:${status}:${words}`,
+    enabled: activeQuery.isSuccess && !activeQuery.isError,
+    pending: activeQuery.isFetching,
+    confirmed:
+      confirmed?.scopeKey === scopeKey && confirmed.tab === activeTab ? confirmed : undefined,
+  });
+  const confirmReport = (reportId: number, resultTab: Tab) =>
+    setConfirmed((current) => ({
+      key: `report:${reportId}`,
+      revision: (current?.revision ?? 0) + 1,
+      scopeKey,
+      tab: resultTab,
+    }));
 
   const waitingMine =
     myReports.filter((report) => isOpen(report.status)).length +
@@ -534,7 +561,7 @@ export function ApiRequestsPage() {
       : Object.entries(statusTexts);
 
   return (
-    <div className="requests-page api-requests-page">
+    <div ref={resultsRef} className="requests-page api-requests-page">
       <PageHeading
         eyebrow="Cùng đối chiếu · Cùng gìn giữ"
         title="Yêu cầu & phản ánh"
@@ -684,7 +711,7 @@ export function ApiRequestsPage() {
             retry={() => void mine.refetch()}
           />
         ) : shownMine.length ? (
-          <div className="requests-results">
+          <div className="requests-results" data-request-results aria-busy={mine.isFetching}>
             {shownMine.map((report) => (
               <MyReportCard
                 key={report.id}
@@ -746,7 +773,7 @@ export function ApiRequestsPage() {
             retry={() => void proposals.refetch()}
           />
         ) : shownProposals.length ? (
-          <div className="requests-results">
+          <div className="requests-results" data-request-results aria-busy={proposals.isFetching}>
             {shownProposals.map((proposal) => (
               <ProposalCard key={proposal.id} proposal={proposal} treeId={tree.id} facts={facts} />
             ))}
@@ -778,7 +805,7 @@ export function ApiRequestsPage() {
           retry={() => void queue.refetch()}
         />
       ) : shownQueue.length ? (
-        <div className="requests-results">
+        <div className="requests-results" data-request-results aria-busy={queue.isFetching}>
           {shownQueue.map((item) => (
             <QueueCard
               key={item.id}
@@ -824,7 +851,7 @@ export function ApiRequestsPage() {
           knownClosed={channelClosed}
           onClose={closeCreate}
           onClosedChannel={() => setChannelClosed(true)}
-          onSent={(text) => {
+          onSent={(text, reportId) => {
             // One address update: a second one in the same click would bring the first back.
             setCreating(false);
             setParams(
@@ -838,6 +865,7 @@ export function ApiRequestsPage() {
             );
             setStatus('all');
             setNotice(text);
+            confirmReport(reportId, 'mine');
             refreshReports();
           }}
         />
@@ -848,9 +876,10 @@ export function ApiRequestsPage() {
           mode={review.mode}
           onChanged={refreshReports}
           onClose={() => setReview(null)}
-          onDone={(text) => {
+          onDone={(text, reportId) => {
             setReview(null);
             setNotice(text);
+            confirmReport(reportId, 'queue');
             refreshReports();
           }}
         />

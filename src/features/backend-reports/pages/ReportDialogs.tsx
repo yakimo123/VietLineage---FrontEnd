@@ -130,7 +130,7 @@ export function ReportDialog({
   initialMemberId?: number | null;
   knownClosed?: boolean;
   onClose: () => void;
-  onSent: (text: string) => void;
+  onSent: (text: string, reportId: number) => void;
   onClosedChannel: () => void;
 }) {
   const exit = useDialogExit(onClose);
@@ -196,9 +196,9 @@ export function ReportDialog({
         concernsOwner,
       });
     },
-    onSuccess: () => {
+    onSuccess: (saved) => {
       markClean();
-      onSent('Đã gửi phản ánh. Bạn có thể theo dõi kết quả ở mục “Phản ánh của tôi”.');
+      onSent('Đã gửi phản ánh. Bạn có thể theo dõi kết quả ở mục “Phản ánh của tôi”.', saved.id);
     },
     onError: (error) => {
       if (error instanceof ApiError && definite.has(error.status))
@@ -455,7 +455,7 @@ export function ReviewDialog({
   report: ReportDetail;
   mode: 'start' | 'conclude';
   onClose: () => void;
-  onDone: (text: string) => void;
+  onDone: (text: string, reportId: number) => void;
   /** The report changed elsewhere: refresh what the page shows behind the dialog. */
   onChanged?: () => void;
 }) {
@@ -485,12 +485,13 @@ export function ReviewDialog({
               'NO_VIOLATION' | 'NOT_SUBSTANTIATED' | 'INSUFFICIENT_INFORMATION',
             note: note.trim(),
           }),
-    onSuccess: () => {
+    onSuccess: (saved) => {
       markClean();
       onDone(
         mode === 'start'
           ? 'Đã nhận xem xét phản ánh. Người gửi sẽ thấy trạng thái “Đang xem xét”.'
           : 'Đã lưu kết quả xem xét.',
+        saved.id,
       );
     },
     onError: (error) => {

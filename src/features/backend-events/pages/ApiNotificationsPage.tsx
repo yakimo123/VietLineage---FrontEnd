@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
 import {
   Bell,
   CalendarDays,
@@ -14,6 +20,8 @@ import {
 } from 'lucide-react';
 import { Badge, EmptyState, PageHeading, SavedMark } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
+import { tokenSessionEpoch } from '@/shared/api/token-session';
+import { useListMotion } from '@/shared/lib/list-motion';
 import { useConfirmNavigation, useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useApiClan, useClanDirectory } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
@@ -22,6 +30,7 @@ import { DonationNotices } from '@/features/backend-donations/pages/DonationNoti
 import { backendEventsRepository as repository } from '../repository';
 import { formatEventLong, vietnamWallClock, type EventType, type ServerEvent } from '../model';
 import { GENERIC_REMINDER_TITLE } from '../reminders';
+import { NotificationReadBatchError, readNotificationBatch } from '../read-batch';
 import { eventTypeLabels } from './event-facts';
 import '@/features/notifications/notifications.css';
 import './api-events.css';
@@ -110,7 +119,10 @@ function NoticeRow({
       : (event?.name ?? (lookup.isPending ? 'Đang tải sự kiện…' : 'Lời nhắc sự kiện của dòng họ'));
   const memorial = event?.type === 'MEMORIAL';
   return (
-    <article className={`notification-item ${read ? '' : 'notification-unread'}`}>
+    <article
+      className={`notification-item ${read ? '' : 'notification-unread'}`}
+      data-list-key={String(notice.id)}
+    >
       <div className="notification-symbol">
         {memorial ? <Flame size={20} /> : <CalendarDays size={20} />}
       </div>
@@ -124,7 +136,7 @@ function NoticeRow({
               ? (clanNames.get(lookup.data.clanId) ?? 'Dòng họ của bạn')
               : 'Dòng họ của bạn'}
           </span>
-          {!read && <span className="notification-read-state">Chưa đọc</span>}
+          <span className="notification-read-state">{read ? 'Đã đọc' : 'Chưa đọc'}</span>
           <time dateTime={notice.createdAt}>{shortStamp(notice.createdAt)}</time>
         </div>
         <h3>{title}</h3>
@@ -264,6 +276,11 @@ function Preferences() {
 }
 
 export function ApiNotificationsPage() {
+  const { userId } = useApiClan();
+  return <NotificationInbox key={userId} />;
+}
+
+function NotificationInbox() {
   const { userId, clanId, choose } = useApiClan();
   const directory = useClanDirectory(true);
   const navigate = useNavigate();
@@ -273,7 +290,9 @@ export function ApiNotificationsPage() {
   const [family, setFamily] = useState<'all' | number>('all');
   const [search, setSearch] = useState('');
   const [oldest, setOldest] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<{ text: string; success: boolean } | null>(null);
+  const [confirmed, setConfirmed] = useState<{ key: string; revision: number }>();
+  const resultsStatus = useRef<HTMLParagraphElement>(null);
   const resolved = useRef(new Map<number, Found>());
   const [, setVersion] = useState(0);
   const clanIds = useMemo(() => {
@@ -296,8 +315,8 @@ export function ApiNotificationsPage() {
     retry: false,
   });
   const items = useMemo(
-    () => inbox.data?.pages.flatMap((page) => page.content) ?? [],
-    [inbox.data],
+    () => (inbox.isError ? [] : (inbox.data?.pages.flatMap((page) => page.content) ?? [])),
+    [inbox.data, inbox.isError],
   );
   const remember = useCallback((eventId: number, value: Found) => {
     if (resolved.current.get(eventId) !== value) {
@@ -306,14 +325,65 @@ export function ApiNotificationsPage() {
     }
   }, []);
   const read = useMutation({
-    mutationFn: async (ids: number[]) => {
-      for (const id of ids) await repository.read(id);
+    onMutate: () => {
+      setNotice(null);
+      return { epoch: tokenSessionEpoch(), origin: document.activeElement };
     },
-    onSuccess: async (_, ids) => {
-      setNotice(
-        ids.length > 1 ? `Đã đánh dấu ${ids.length} thông báo là đã đọc.` : 'Đã đánh dấu đã đọc.',
+    mutationFn: (ids: number[]) => {
+      const epoch = tokenSessionEpoch();
+      return readNotificationBatch(
+        ids,
+        repository.read,
+        (id) => {
+          // The server has acknowledged this item: this is not an optimistic read marker.
+          client.setQueryData<InfiniteData<Awaited<ReturnType<typeof repository.inbox>>>>(
+            ['api', userId, 'inbox'],
+            (previous) =>
+              previous && {
+                ...previous,
+                pages: previous.pages.map((page) => ({
+                  ...page,
+                  content: page.content.map((item) =>
+                    item.id === id ? { ...item, status: 'READ' as const } : item,
+                  ),
+                })),
+              },
+          );
+          setConfirmed((previous) => ({
+            key: String(id),
+            revision: (previous?.revision ?? 0) + 1,
+          }));
+        },
+        () => tokenSessionEpoch() === epoch,
       );
+    },
+    onSuccess: (ids, _, context) => {
+      if (context?.epoch !== tokenSessionEpoch()) return;
+      setNotice({
+        text:
+          ids.length > 1 ? `Đã đánh dấu ${ids.length} thông báo là đã đọc.` : 'Đã đánh dấu đã đọc.',
+        success: true,
+      });
+    },
+    onError: (error, _, context) => {
+      if (context?.epoch !== tokenSessionEpoch()) return;
+      if (error instanceof NotificationReadBatchError && error.confirmedIds.length) {
+        setNotice({
+          text: `Đã đánh dấu ${error.confirmedIds.length}/${error.requestedCount} thông báo. Các mục còn lại chưa được cập nhật.`,
+          success: false,
+        });
+      }
+    },
+    onSettled: async (_, __, ___, context) => {
+      if (context?.epoch !== tokenSessionEpoch()) return;
       await client.invalidateQueries({ queryKey: ['api', userId, 'inbox'] });
+      if (
+        context.origin &&
+        !context.origin.isConnected &&
+        document.activeElement === document.body
+      ) {
+        resultsStatus.current?.focus({ preventScroll: true });
+      }
     },
   });
   const today = vietnamWallClock(new Date()).slice(0, 10);
@@ -338,6 +408,16 @@ export function ApiNotificationsPage() {
       oldest ? a.createdAt.localeCompare(b.createdAt) : b.createdAt.localeCompare(a.createdAt),
     );
   const groups = [...new Set(filtered.map((item) => dayGroup(item.createdAt, today)))];
+  const listMotion = useListMotion<HTMLDivElement>({
+    scopeKey: `notifications:${userId}`,
+    revision: filtered.map((item) => item.id).join(','),
+    layoutKey: `${tab}:${family}:${oldest}`,
+    enabled: Boolean(inbox.data) && !inbox.isError,
+    // Confirmed per-item reads can move the remaining rows during a batch. Ordinary
+    // background fetches stay still; the account inbox is deliberately not clan-scoped.
+    pending: inbox.isFetching && !read.isPending,
+    confirmed,
+  });
   const open = (item: Notice, found: Found) => {
     if (!found) return;
     confirmNavigation(() => {
@@ -360,7 +440,11 @@ export function ApiNotificationsPage() {
             onClick={() => read.mutate(unread.map((item) => item.id))}
           >
             <CheckCheck size={18} />
-            Đánh dấu tất cả đã đọc
+            {read.isPending
+              ? 'Đang đánh dấu…'
+              : inbox.hasNextPage
+                ? 'Đánh dấu các mục đã tải'
+                : 'Đánh dấu tất cả đã đọc'}
           </button>
         }
       />
@@ -423,17 +507,51 @@ export function ApiNotificationsPage() {
               </button>
             ))}
           </div>
-          {notice && (
+          {read.isPending ? (
             <p className="notification-feedback" role="status">
-              {notice}
+              Đang cập nhật trạng thái đã đọc…
             </p>
+          ) : (
+            notice &&
+            !inbox.isError && (
+              <p className="notification-feedback" role="status">
+                {notice.success && <SavedMark size={17} />} {notice.text}
+              </p>
+            )
           )}
-          {read.isError && <WorkspaceProblem error={read.error} scope="thông báo" compact />}
-          <p className="notification-results" role="status" aria-live="polite">
-            Hiển thị <strong>{filtered.length}</strong> trong{' '}
-            {inbox.data?.pages[0]?.totalElements ?? items.length} thông báo
+          {read.isError && (
+            <WorkspaceProblem
+              error={
+                read.error instanceof NotificationReadBatchError
+                  ? read.error.originalError
+                  : read.error
+              }
+              scope="thông báo"
+              compact
+            />
+          )}
+          <p
+            className="notification-results"
+            role="status"
+            aria-live="polite"
+            ref={resultsStatus}
+            tabIndex={-1}
+          >
+            {inbox.isError ? (
+              'Chưa tải được danh sách thông báo.'
+            ) : (
+              <>
+                Hiển thị <strong>{filtered.length}</strong> trong{' '}
+                {inbox.data?.pages[0]?.totalElements ?? items.length} thông báo
+              </>
+            )}
           </p>
-          <div className="card notification-list" aria-busy={read.isPending || inbox.isFetching}>
+          <div
+            ref={listMotion}
+            data-notification-results=""
+            className="card notification-list"
+            aria-busy={read.isPending || inbox.isFetching}
+          >
             {inbox.isPending ? (
               <WorkspaceSkeleton rows={3} label="Đang tải thông báo…" />
             ) : inbox.isError ? (

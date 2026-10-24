@@ -285,8 +285,25 @@
 }
 .members-table-card[aria-busy='true'] tbody,
 .members-collection[aria-busy='true'] {
-  opacity: 0.6;
+  opacity: 0.78;
   transition: opacity var(--motion-feedback) ease-out;
+}
+.api-member-results {
+  min-width: 0;
+}
+.members-refresh-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--gold-text);
+}
+.members-refresh-note::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
 }
 .api-match-note {
   color: var(--gold-text) !important;

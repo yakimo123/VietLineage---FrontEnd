@@ -1,0 +1,245 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  envelope,
+  go,
+  paged,
+  recording,
+  serve,
+  signIn,
+  type Handler,
+} from '../support/stitch-replay';
+
+// Intercepted fictional API contracts only; no real inbox or backend writes.
+test.skip(
+  process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true',
+  'Requires API mode with intercepted responses.',
+);
+const capture = process.env.PHASE2_CAPTURE === 'true';
+test.use({
+  viewport: { width: 1440, height: 1000 },
+  reducedMotion: 'no-preference',
+  video: capture ? 'on' : 'off',
+});
+const rec = recording('owner');
+
+function deferred() {
+  let release = () => {};
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
+}
+
+async function watchRows(page: Page) {
+  await page.addInitScript(() => {
+    const calls: { id: string; confirmation: boolean }[] = [];
+    (window as unknown as { __notificationMotion: typeof calls }).__notificationMotion = calls;
+    const native = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      if (this.matches('.notification-item[data-list-key]') && Array.isArray(frames)) {
+        calls.push({
+          id: this.getAttribute('data-list-key')!,
+          confirmation: frames.some((frame) => frame.boxShadow !== undefined),
+        });
+      }
+      return native.call(this, frames, options);
+    };
+  });
+}
+const motions = (page: Page) =>
+  page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          __notificationMotion: { id: string; confirmation: boolean }[];
+        }
+      ).__notificationMotion,
+  );
+
+async function open(page: Page, count = 3) {
+  const state = {
+    failure: 0,
+    denied: false,
+    gates: new Map<number, ReturnType<typeof deferred>>(),
+    items: Array.from({ length: count }, (_, i) => ({
+      id: 80 + i,
+      eventId: 1,
+      title: `Lời nhắc sinh hoạt ${i + 1}`,
+      status: 'SENT',
+      createdAt: `2026-10-${String(21 - Math.floor(i / 12)).padStart(2, '0')}T${String(19 - (i % 12)).padStart(2, '0')}:00:00`,
+    })),
+    posted: [] as number[],
+  };
+  const handlers: Record<string, Handler> = {
+    'GET /notifications': async (route, call) => {
+      if (state.denied)
+        return route.fulfill({ status: 403, json: envelope(403, null, 'ACCESS_DENIED') });
+      const index = Number(call.query.get('page') ?? 0);
+      const content = state.items.slice(index * 12, (index + 1) * 12);
+      await route.fulfill({
+        json: envelope(200, {
+          ...paged(content, 12),
+          pageNumber: index,
+          totalElements: count,
+          totalPages: Math.ceil(count / 12),
+          last: (index + 1) * 12 >= count,
+        }),
+      });
+    },
+  };
+  for (const item of state.items) {
+    handlers[`POST /notifications/${item.id}/read`] = async (route) => {
+      state.posted.push(item.id);
+      const gate = state.gates.get(item.id);
+      if (gate) await gate.promise;
+      if (state.failure === item.id)
+        return route.fulfill({ status: 503, json: envelope(503, null, 'SERVICE_UNAVAILABLE') });
+      item.status = 'READ';
+      await route.fulfill({ status: 204 });
+    };
+  }
+  const traffic = await serve(page, rec, handlers);
+  await signIn(page, rec);
+  await go(page, '/notifications');
+  await expect(page.locator('.notification-item')).toHaveCount(Math.min(12, count));
+  return { state, traffic };
+}
+
+test('a delayed read changes neither status nor feedback before acknowledgement, then confirms the actual row', async ({
+  page,
+}) => {
+  await watchRows(page);
+  const { state, traffic } = await open(page);
+  const gate = deferred();
+  state.gates.set(80, gate);
+  const row = page.locator('[data-notification-results] [data-list-key="80"]');
+  await row.getByRole('button', { name: 'Đánh dấu đã đọc', exact: true }).click();
+  await expect.poll(() => state.posted).toEqual([80]);
+  await expect(row.getByText('Chưa đọc', { exact: true })).toBeVisible();
+  expect((await motions(page)).filter((item) => item.confirmation)).toEqual([]);
+  await expect(page.getByText('Đã đánh dấu đã đọc.', { exact: true })).toHaveCount(0);
+  gate.release();
+  await expect(row.getByText('Đã đọc', { exact: true })).toBeVisible();
+  await expect(page.getByText('Đã đánh dấu đã đọc.', { exact: true })).toBeVisible();
+  await expect
+    .poll(async () =>
+      (await motions(page)).filter((item) => item.confirmation).map((item) => item.id),
+    )
+    .toEqual(['80']);
+  await expect(page.getByRole('button', { name: 'Chưa đọc (2)', exact: true })).toBeVisible();
+  expect(traffic.misses).toEqual([]);
+  expect(traffic.unauthorized).toEqual([]);
+});
+
+test('partial bulk success stays read, reports the partial result, and retry sends only remaining unread items', async ({
+  page,
+}) => {
+  const { state } = await open(page);
+  state.failure = 81;
+  await page.getByRole('button', { name: 'Đánh dấu tất cả đã đọc', exact: true }).click();
+  await expect(
+    page.getByText('Đã đánh dấu 1/3 thông báo. Các mục còn lại chưa được cập nhật.', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(state.posted).toEqual([80, 81]);
+  await expect(
+    page.locator('[data-list-key="80"]').getByText('Đã đọc', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.locator('[data-list-key="81"]').getByText('Chưa đọc', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Chưa đọc (2)', exact: true })).toBeVisible();
+  state.failure = 0;
+  await page.getByRole('button', { name: 'Đánh dấu tất cả đã đọc', exact: true }).click();
+  await expect(page.getByText('Đã đánh dấu 2 thông báo là đã đọc.', { exact: true })).toBeVisible();
+  expect(state.posted).toEqual([80, 81, 81, 82]);
+  await expect(page.getByRole('button', { name: 'Chưa đọc (0)', exact: true })).toBeVisible();
+});
+
+test('reading in the unread tab removes the acknowledged row and restores a useful keyboard focus', async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Chưa đọc (3)', exact: true }).click();
+  const button = page
+    .locator('[data-list-key="80"]')
+    .getByRole('button', { name: 'Đánh dấu đã đọc', exact: true });
+  await button.focus();
+  await button.press('Enter');
+  await expect(page.locator('[data-list-key="80"]')).toHaveCount(0);
+  await expect(page.locator('.notification-results')).toBeFocused();
+  await expect(page.locator('[data-notification-results] .notification-item')).toHaveCount(2);
+});
+
+test('a long loaded inbox still animates visible rows and labels the loaded-only bulk action honestly', async ({
+  page,
+}) => {
+  await watchRows(page);
+  await open(page, 36);
+  await expect(
+    page.getByRole('button', { name: 'Đánh dấu các mục đã tải', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Xem thêm thông báo', exact: true }).click();
+  await expect(page.locator('.notification-item')).toHaveCount(24);
+  await page.getByRole('button', { name: 'Xem thêm thông báo', exact: true }).click();
+  await expect(page.locator('.notification-item')).toHaveCount(36);
+  await page
+    .getByRole('combobox', { name: 'Sắp xếp thông báo', exact: true })
+    .selectOption('oldest');
+  await expect
+    .poll(async () => (await motions(page)).filter((item) => !item.confirmation).length)
+    .toBeGreaterThan(0);
+  await expect(page.locator('.notification-item').first()).toHaveAttribute('data-list-key', '115');
+});
+
+test('reduced motion preserves read feedback and counts without animating any notification row', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await watchRows(page);
+  await open(page);
+  await page
+    .locator('[data-list-key="80"]')
+    .getByRole('button', { name: 'Đánh dấu đã đọc', exact: true })
+    .click();
+  await expect(page.getByText('Đã đánh dấu đã đọc.', { exact: true })).toBeVisible();
+  expect(await motions(page)).toEqual([]);
+  await expect(page.getByRole('button', { name: 'Chưa đọc (2)', exact: true })).toBeVisible();
+});
+
+test('a refused inbox refresh removes private rows instead of retaining them for a transition', async ({
+  page,
+}) => {
+  const { state } = await open(page);
+  state.denied = true;
+  await page
+    .locator('[data-list-key="80"]')
+    .getByRole('button', { name: 'Đánh dấu đã đọc', exact: true })
+    .click();
+  await expect(page.locator('[data-notification-results] [data-list-key]')).toHaveCount(0);
+  await expect(page.locator('[data-notification-results]')).toContainText(/quyền|truy cập/i);
+  await expect(
+    page.getByRole('button', { name: 'Đánh dấu tất cả đã đọc', exact: true }),
+  ).toBeDisabled();
+  await expect(page.locator('.notification-results')).toHaveText(
+    'Chưa tải được danh sách thông báo.',
+  );
+});
+
+test('demo notification feedback with fictional API data', async ({ page }, testInfo) => {
+  test.skip(!capture, 'Explicit before/after capture only.');
+  await open(page);
+  await page.screenshot({ path: testInfo.outputPath('notifications-before.png'), fullPage: true });
+  await page.waitForTimeout(500);
+  await page
+    .locator('.notification-item')
+    .first()
+    .getByRole('button', { name: 'Đánh dấu đã đọc', exact: true })
+    .click();
+  await expect(page.getByText('Đã đánh dấu đã đọc.', { exact: true })).toBeVisible();
+  await page.waitForTimeout(700);
+  await page.getByRole('button', { name: 'Chưa đọc (2)', exact: true }).click();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: testInfo.outputPath('notifications-after.png'), fullPage: true });
+});

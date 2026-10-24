@@ -45,7 +45,11 @@ jobs:
       - run: npm run build:mock
       - run: npm run test:e2e:desktop -- --output=test-results/desktop
       - name: Backend contract regressions with intercepted responses
-        run: npm run test:e2e:desktop -- tests/e2e/desktop-auth-api-session-safety.spec.ts tests/e2e/backend-otp.spec.ts tests/e2e/backend-workspace.spec.ts tests/e2e/api-stitch-screens.spec.ts tests/e2e/reports-contract.spec.ts tests/e2e/backend-clan-website.spec.ts tests/e2e/backend-events.spec.ts tests/e2e/backend-guest.spec.ts tests/e2e/backend-role-contract.spec.ts tests/e2e/backend-subscription.spec.ts tests/e2e/backend-tree-motion.spec.ts tests/e2e/backend-shell-motion.spec.ts tests/e2e/backend-polish.spec.ts tests/e2e/backend-website-sharing.spec.ts tests/e2e/backend-view-transitions.spec.ts tests/e2e/backend-tree-explore.spec.ts tests/e2e/backend-micro-interactions.spec.ts --output=test-results/api-session
+        run: npm run test:e2e:desktop -- tests/e2e/desktop-auth-api-session-safety.spec.ts tests/e2e/backend-otp.spec.ts tests/e2e/backend-workspace.spec.ts tests/e2e/api-stitch-screens.spec.ts tests/e2e/reports-contract.spec.ts tests/e2e/backend-clan-website.spec.ts tests/e2e/backend-events.spec.ts tests/e2e/backend-guest.spec.ts tests/e2e/backend-role-contract.spec.ts tests/e2e/backend-subscription.spec.ts tests/e2e/backend-tree-motion.spec.ts tests/e2e/backend-shell-motion.spec.ts tests/e2e/backend-polish.spec.ts tests/e2e/backend-website-sharing.spec.ts tests/e2e/backend-view-transitions.spec.ts tests/e2e/backend-tree-explore.spec.ts tests/e2e/backend-micro-interactions.spec.ts tests/e2e/backend-member-list-motion.spec.ts --output=test-results/api-session
+        env:
+          PLAYWRIGHT_AUTH_API_AUDIT: 'true'
+      - name: Confirmed mutation feedback contracts
+        run: npm run test:e2e:desktop -- tests/e2e/backend-approval-feedback.spec.ts tests/e2e/backend-content-feedback.spec.ts tests/e2e/backend-notification-feedback.spec.ts --output=test-results/api-feedback
         env:
           PLAYWRIGHT_AUTH_API_AUDIT: 'true'
       - uses: actions/upload-artifact@v4

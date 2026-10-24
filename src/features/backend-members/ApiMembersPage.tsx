@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Badge, EmptyState, PageHeading } from '@/shared/ui';
 import { useGlide } from '@/shared/lib/glide';
+import { useListMotion } from '@/shared/lib/list-motion';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
@@ -33,13 +34,13 @@ type Gender = NonNullable<MemberSearchFilters['gender']>;
 type Life = NonNullable<MemberSearchFilters['lifeStatus']>;
 
 export function ApiMembersPage() {
-  const { tree } = useActiveClan();
+  const { tree, userId, clanId } = useActiveClan();
   if (!tree) return <TreeMissing title="Danh sách thành viên" />;
-  return <MembersDirectory key={tree.id} treeId={tree.id} />;
+  return <MembersDirectory key={`${userId}:${clanId}:${tree.id}`} treeId={tree.id} />;
 }
 
 function MembersDirectory({ treeId }: { treeId: number }) {
-  const { clan, isOwner } = useActiveClan();
+  const { clan, isOwner, userId } = useActiveClan();
   const warm = useMemberIntent();
   const owner = isOwner === true;
   const [params, setParams] = useSearchParams();
@@ -136,6 +137,14 @@ function MembersDirectory({ treeId }: { treeId: number }) {
       family: tree.facts ? familyHint(tree.facts.graph, row.id, founder?.id) : null,
     };
   });
+  const listMotion = useListMotion<HTMLDivElement>({
+    scopeKey: `${userId}:${clan.id}:${treeId}`,
+    revision: rows.map(({ row }) => row.id).join(','),
+    layoutKey: view,
+    enabled: Boolean(result) && !search.isError,
+    pending: search.isFetching || search.isPlaceholderData,
+  });
+  const updating = Boolean(result) && search.isFetching && !search.isError;
 
   return (
     <div className="members-page">
@@ -191,6 +200,7 @@ function MembersDirectory({ treeId }: { treeId: number }) {
               className="input"
               type="search"
               aria-label="Tìm thành viên"
+              aria-describedby="member-results-hint"
               placeholder="Tìm theo họ tên hoặc tên gọi khác…"
               value={text}
               maxLength={255}
@@ -276,7 +286,11 @@ function MembersDirectory({ treeId }: { treeId: number }) {
       <div className="members-results-header">
         <div className="members-result-context">
           <p className="members-result-count" role="status" aria-live="polite">
-            {shownTotal === undefined ? (
+            {search.isError ? (
+              'Chưa tải được kết quả'
+            ) : updating ? (
+              <span className="members-refresh-note">Đang cập nhật kết quả…</span>
+            ) : shownTotal === undefined ? (
               'Đang tìm…'
             ) : (
               <>
@@ -285,12 +299,16 @@ function MembersDirectory({ treeId }: { treeId: number }) {
               </>
             )}
           </p>
-          <span className="members-filter-status">
-            {generationFilter && founder
-              ? `Đời thứ ${generation} tính từ ${founder.fullName}, gồm con cháu trực hệ`
-              : activeFilters
-                ? `${activeFilters} điều kiện đang áp dụng`
-                : 'Tra cứu theo thông tin đã ghi nhận trong hồ sơ'}
+          <span id="member-results-hint" className="members-filter-status">
+            {search.isError
+              ? 'Hãy kiểm tra thông báo bên dưới rồi thử lại.'
+              : search.isPlaceholderData
+                ? 'Đang giữ kết quả trước trong khi tải danh sách mới.'
+                : generationFilter && founder
+                  ? `Đời thứ ${generation} tính từ ${founder.fullName}, gồm con cháu trực hệ`
+                  : activeFilters
+                    ? `${activeFilters} điều kiện đang áp dụng`
+                    : 'Tra cứu theo thông tin đã ghi nhận trong hồ sơ'}
           </span>
         </div>
         <div ref={viewGlide.ref} className="members-view-toggle" aria-label="Kiểu hiển thị">
@@ -313,180 +331,187 @@ function MembersDirectory({ treeId }: { treeId: number }) {
           {viewGlide.pill}
         </div>
       </div>
-      {search.isError ? (
-        <WorkspaceProblem
-          error={search.error}
-          scope="danh sách thành viên"
-          retry={() => void search.refetch()}
-        />
-      ) : !result ? (
-        <WorkspaceSkeleton rows={6} label="Đang tải danh sách thành viên…" />
-      ) : total.data === 0 && !activeFilters ? (
-        <EmptyState
-          title="Gia phả chưa có thành viên"
-          description="Bổ sung hồ sơ đầu tiên để bắt đầu kết nối các thế hệ."
-          action={
-            owner ? (
-              <Link className="button button-primary" to="/members/new">
-                <Plus size={17} />
-                Thêm thành viên
-              </Link>
-            ) : (
-              <Link className="button button-secondary" to="/dashboard">
-                Về tổng quan dòng họ
-              </Link>
-            )
-          }
-        />
-      ) : rows.length === 0 ? (
-        <EmptyState
-          title="Chưa tìm thấy thành viên"
-          description="Thử một tên khác, tên gọi khác hoặc bỏ bớt bộ lọc."
-          action={
-            <button className="button button-secondary" onClick={reset}>
-              Xóa bộ lọc
-            </button>
-          }
-        />
-      ) : view === 'list' ? (
-        <section className="card members-table-card" aria-busy={search.isFetching}>
-          <div className="table-wrap">
-            <table className="members-table" aria-label="Danh sách thành viên gia phả">
-              <thead>
-                <tr>
-                  <th scope="col">Thành viên</th>
-                  <th scope="col">Giới tính</th>
-                  <th scope="col">Đời thứ</th>
-                  <th scope="col">Năm sinh – mất</th>
-                  <th scope="col">Quê quán</th>
-                  <th scope="col">Tình trạng</th>
-                  <th scope="col">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(({ row, generation: number, years, family }) => (
-                  <tr key={row.id} className={row.archived ? 'is-archived' : undefined}>
-                    <td>
-                      <Link
-                        className="members-table-person"
-                        to={`/members/${row.id}`}
-                        {...intentProps(() => warm(row.id))}
-                      >
-                        <Shared name={sharedName.portrait(row.id)}>
-                          <PersonPortrait name={row.fullName} url={row.avatarUrl} />
-                        </Shared>
-                        <span>
-                          <strong>
-                            <Shared name={sharedName.person(row.id)}>
-                              <span className="vt-text">{row.fullName}</span>
-                            </Shared>
-                          </strong>
-                          <small
-                            className={row.matchedBy === 'ALIAS' ? 'api-match-note' : undefined}
-                          >
-                            {row.matchedBy === 'ALIAS'
-                              ? 'Khớp theo tên gọi khác'
-                              : row.archived
-                                ? 'Hồ sơ đã lưu trữ'
-                                : (family ?? years)}
-                          </small>
-                        </span>
-                      </Link>
-                    </td>
-                    <td>{genderLabels[row.gender ?? 'UNKNOWN'] ?? 'Chưa rõ'}</td>
-                    <td>{number ? `Đời thứ ${number}` : '—'}</td>
-                    <td>{years}</td>
-                    <td>{row.hometown || 'Chưa bổ sung'}</td>
-                    <td>
-                      <Badge tone={lifeTone(row.lifeStatus)}>
-                        {lifeStatusText(row.lifeStatus)}
-                      </Badge>
-                    </td>
-                    <td>
-                      <Link
-                        className="members-table-action"
-                        to={`/members/${row.id}`}
-                        aria-label={`Xem hồ sơ ${row.fullName}`}
-                        {...intentProps(() => warm(row.id))}
-                      >
-                        Xem hồ sơ
-                        <ArrowUpRight size={15} />
-                      </Link>
-                    </td>
+      <div ref={listMotion} className="api-member-results" data-member-results="">
+        {search.isError ? (
+          <WorkspaceProblem
+            error={search.error}
+            scope="danh sách thành viên"
+            retry={() => void search.refetch()}
+          />
+        ) : !result ? (
+          <WorkspaceSkeleton rows={6} label="Đang tải danh sách thành viên…" />
+        ) : total.data === 0 && !activeFilters ? (
+          <EmptyState
+            title="Gia phả chưa có thành viên"
+            description="Bổ sung hồ sơ đầu tiên để bắt đầu kết nối các thế hệ."
+            action={
+              owner ? (
+                <Link className="button button-primary" to="/members/new">
+                  <Plus size={17} />
+                  Thêm thành viên
+                </Link>
+              ) : (
+                <Link className="button button-secondary" to="/dashboard">
+                  Về tổng quan dòng họ
+                </Link>
+              )
+            }
+          />
+        ) : rows.length === 0 ? (
+          <EmptyState
+            title="Chưa tìm thấy thành viên"
+            description="Thử một tên khác, tên gọi khác hoặc bỏ bớt bộ lọc."
+            action={
+              <button className="button button-secondary" onClick={reset}>
+                Xóa bộ lọc
+              </button>
+            }
+          />
+        ) : view === 'list' ? (
+          <section className="card members-table-card" aria-busy={search.isFetching}>
+            <div className="table-wrap">
+              <table className="members-table" aria-label="Danh sách thành viên gia phả">
+                <thead>
+                  <tr>
+                    <th scope="col">Thành viên</th>
+                    <th scope="col">Giới tính</th>
+                    <th scope="col">Đời thứ</th>
+                    <th scope="col">Năm sinh – mất</th>
+                    <th scope="col">Quê quán</th>
+                    <th scope="col">Tình trạng</th>
+                    <th scope="col">Thao tác</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="members-table-footer">
-            <span>{MEMBERS_PAGE_SIZE} hồ sơ mỗi trang · sắp theo thứ tự ghi nhận</span>
-            <Pager
-              page={page}
-              count={pageCount}
-              last={result.last ?? true}
-              busy={search.isFetching}
-              onChange={(next) => update({ page: String(next + 1) }, true)}
-            />
-          </div>
-        </section>
-      ) : (
-        <>
-          <div
-            className="members-collection members-collection--grid"
-            aria-busy={search.isFetching}
-          >
-            {rows.map(({ row, generation: number, years }) => (
-              <Link
-                to={`/members/${row.id}`}
-                className="member-card card"
-                key={row.id}
-                {...intentProps(() => warm(row.id))}
-              >
-                <div className="member-card-top">
-                  <Shared name={sharedName.portrait(row.id)}>
-                    <PersonPortrait name={row.fullName} url={row.avatarUrl} size="lg" />
-                  </Shared>
-                  <Badge tone={lifeTone(row.lifeStatus)}>{lifeStatusText(row.lifeStatus)}</Badge>
-                </div>
-                <div className="member-card-main">
-                  <span className="eyebrow">
-                    {number
-                      ? `ĐỜI THỨ ${number}`
-                      : row.archived
-                        ? 'ĐÃ LƯU TRỮ'
-                        : 'CHƯA XÁC ĐỊNH ĐỜI'}
-                  </span>
-                  <h2>
-                    <Shared name={sharedName.person(row.id)}>
-                      <span className="vt-text">{row.fullName}</span>
+                </thead>
+                <tbody>
+                  {rows.map(({ row, generation: number, years, family }) => (
+                    <tr
+                      key={row.id}
+                      data-list-key={row.id}
+                      className={row.archived ? 'is-archived' : undefined}
+                    >
+                      <td>
+                        <Link
+                          className="members-table-person"
+                          to={`/members/${row.id}`}
+                          {...intentProps(() => warm(row.id))}
+                        >
+                          <Shared name={sharedName.portrait(row.id)}>
+                            <PersonPortrait name={row.fullName} url={row.avatarUrl} />
+                          </Shared>
+                          <span>
+                            <strong>
+                              <Shared name={sharedName.person(row.id)}>
+                                <span className="vt-text">{row.fullName}</span>
+                              </Shared>
+                            </strong>
+                            <small
+                              className={row.matchedBy === 'ALIAS' ? 'api-match-note' : undefined}
+                            >
+                              {row.matchedBy === 'ALIAS'
+                                ? 'Khớp theo tên gọi khác'
+                                : row.archived
+                                  ? 'Hồ sơ đã lưu trữ'
+                                  : (family ?? years)}
+                            </small>
+                          </span>
+                        </Link>
+                      </td>
+                      <td>{genderLabels[row.gender ?? 'UNKNOWN'] ?? 'Chưa rõ'}</td>
+                      <td>{number ? `Đời thứ ${number}` : '—'}</td>
+                      <td>{years}</td>
+                      <td>{row.hometown || 'Chưa bổ sung'}</td>
+                      <td>
+                        <Badge tone={lifeTone(row.lifeStatus)}>
+                          {lifeStatusText(row.lifeStatus)}
+                        </Badge>
+                      </td>
+                      <td>
+                        <Link
+                          className="members-table-action"
+                          to={`/members/${row.id}`}
+                          aria-label={`Xem hồ sơ ${row.fullName}`}
+                          {...intentProps(() => warm(row.id))}
+                        >
+                          Xem hồ sơ
+                          <ArrowUpRight size={15} />
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="members-table-footer">
+              <span>{MEMBERS_PAGE_SIZE} hồ sơ mỗi trang · sắp theo thứ tự ghi nhận</span>
+              <Pager
+                page={page}
+                count={pageCount}
+                last={result.last ?? true}
+                busy={search.isFetching}
+                onChange={(next) => update({ page: String(next + 1) }, true)}
+              />
+            </div>
+          </section>
+        ) : (
+          <>
+            <div
+              className="members-collection members-collection--grid"
+              aria-busy={search.isFetching}
+            >
+              {rows.map(({ row, generation: number, years }) => (
+                <Link
+                  to={`/members/${row.id}`}
+                  className="member-card card"
+                  key={row.id}
+                  data-list-key={row.id}
+                  {...intentProps(() => warm(row.id))}
+                >
+                  <div className="member-card-top">
+                    <Shared name={sharedName.portrait(row.id)}>
+                      <PersonPortrait name={row.fullName} url={row.avatarUrl} size="lg" />
                     </Shared>
-                  </h2>
-                  <p>
-                    {years} <span>·</span> {genderLabels[row.gender ?? 'UNKNOWN'] ?? 'Chưa rõ'}
-                  </p>
-                </div>
-                <div className="member-card-footer">
-                  <span>
-                    <MapPin size={15} />
-                    {row.hometown || 'Chưa bổ sung quê quán'}
-                  </span>
-                  <ArrowUpRight size={19} aria-hidden="true" />
-                </div>
-              </Link>
-            ))}
-          </div>
-          <div className="members-table-footer card">
-            <span>{MEMBERS_PAGE_SIZE} hồ sơ mỗi trang</span>
-            <Pager
-              page={page}
-              count={pageCount}
-              last={result.last ?? true}
-              busy={search.isFetching}
-              onChange={(next) => update({ page: String(next + 1) }, true)}
-            />
-          </div>
-        </>
-      )}
+                    <Badge tone={lifeTone(row.lifeStatus)}>{lifeStatusText(row.lifeStatus)}</Badge>
+                  </div>
+                  <div className="member-card-main">
+                    <span className="eyebrow">
+                      {number
+                        ? `ĐỜI THỨ ${number}`
+                        : row.archived
+                          ? 'ĐÃ LƯU TRỮ'
+                          : 'CHƯA XÁC ĐỊNH ĐỜI'}
+                    </span>
+                    <h2>
+                      <Shared name={sharedName.person(row.id)}>
+                        <span className="vt-text">{row.fullName}</span>
+                      </Shared>
+                    </h2>
+                    <p>
+                      {years} <span>·</span> {genderLabels[row.gender ?? 'UNKNOWN'] ?? 'Chưa rõ'}
+                    </p>
+                  </div>
+                  <div className="member-card-footer">
+                    <span>
+                      <MapPin size={15} />
+                      {row.hometown || 'Chưa bổ sung quê quán'}
+                    </span>
+                    <ArrowUpRight size={19} aria-hidden="true" />
+                  </div>
+                </Link>
+              ))}
+            </div>
+            <div className="members-table-footer card">
+              <span>{MEMBERS_PAGE_SIZE} hồ sơ mỗi trang</span>
+              <Pager
+                page={page}
+                count={pageCount}
+                last={result.last ?? true}
+                busy={search.isFetching}
+                onChange={(next) => update({ page: String(next + 1) }, true)}
+              />
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }
