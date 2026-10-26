@@ -308,8 +308,8 @@ export function HomePage() {
               <span>CHƯƠNG 3</span>
               <h3>Sự kiện dòng họ</h3>
               <p>
-                Ghi nhớ ngày giỗ, họp họ và các dịp quan trọng. Cùng theo dõi lịch và xác nhận tham
-                dự những ngày gia đình sum vầy.
+                Ghi nhớ ngày giỗ, họp họ và các dịp quan trọng. Cùng theo dõi lịch, địa điểm và
+                thông tin những ngày gia đình sum vầy.
               </p>
               <Link to="/events">
                 Khám phá sự kiện
@@ -576,9 +576,9 @@ export function HomePage() {
           <details className="home-support-note home-container">
             <summary>Thông tin hỗ trợ</summary>
             <p>
-              Dữ liệu gia phả chỉ hiển thị cho thành viên của từng dòng họ. Một số tính năng như
-              đăng nhập bằng Google/Facebook, phục chế ảnh bằng AI và chia sẻ trang dòng họ ra bên
-              ngoài đang được hoàn thiện; trong ứng dụng, các mục này được ghi rõ “Đang hoàn thiện”.
+              Quyền xem gia phả và tư liệu được quản lý theo từng dòng họ. Đăng nhập bằng
+              Google/Facebook và phục chế ảnh bằng AI đang được hoàn thiện; trong ứng dụng, các mục
+              chưa sẵn sàng được ghi rõ “Đang hoàn thiện”.
             </p>
           </details>
         )}

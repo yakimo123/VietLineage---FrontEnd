@@ -4,30 +4,12 @@ import { authUserSchema, loginSchema, registerSchema } from '../schemas';
 import type { AuthUser, LoginInput, RegisterInput } from '../schemas';
 import { offlineSeedAccounts } from './offline-seeds';
 
-export const OFFLINE_ACCOUNTS_KEY = 'vietlineage.local.accounts.v1';
-export const OFFLINE_SESSION_KEY = 'vietlineage.local.session.v1';
-export const OFFLINE_AUTH_EVENT = 'vietlineage:local-auth-changed';
+import { OFFLINE_ACCOUNTS_KEY, OFFLINE_SESSION_KEY } from './offline-keys';
+export { OFFLINE_ACCOUNTS_KEY, OFFLINE_SESSION_KEY, OFFLINE_AUTH_EVENT } from './offline-keys';
 const LEGACY_DEMO_SESSION_KEY = 'vietlineage.demo.session';
 const SESSION_LIFETIME = 12 * 60 * 60 * 1000;
 const REMEMBER_LIFETIME = 30 * 24 * 60 * 60 * 1000;
 const ITERATIONS = 600_000;
-const credentialSchema = z.object({
-  algorithm: z.literal('PBKDF2-SHA256'),
-  iterations: z.literal(ITERATIONS),
-  salt: z.string().regex(/^[a-f0-9]{32}$/),
-  hash: z.string().regex(/^[a-f0-9]{64}$/),
-});
-const databaseSchema = z.object({
-  version: z.literal(1),
-  accounts: z.array(z.object({ user: authUserSchema, credential: credentialSchema })).max(500),
-});
-const sessionSchema = z.object({
-  accountId: z.string().min(1),
-  nonce: z.string().regex(/^[a-f0-9]{64}$/),
-  createdAt: z.number().finite().positive(),
-  expiresAt: z.number().finite().positive(),
-});
-type AccountDatabase = z.infer<typeof databaseSchema>;
 type StoragePort = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 type StorageProvider = () => { local: StoragePort; session: StoragePort };
 
@@ -84,6 +66,24 @@ export function createOfflineAccountRepository(
   storageProvider: StorageProvider = browserStorage,
   now = Date.now,
 ) {
+  const credentialSchema = z.object({
+    algorithm: z.literal('PBKDF2-SHA256'),
+    iterations: z.literal(ITERATIONS),
+    salt: z.string().regex(/^[a-f0-9]{32}$/),
+    hash: z.string().regex(/^[a-f0-9]{64}$/),
+  });
+  const databaseSchema = z.object({
+    version: z.literal(1),
+    accounts: z.array(z.object({ user: authUserSchema, credential: credentialSchema })).max(500),
+  });
+  const sessionSchema = z.object({
+    accountId: z.string().min(1),
+    nonce: z.string().regex(/^[a-f0-9]{64}$/),
+    createdAt: z.number().finite().positive(),
+    expiresAt: z.number().finite().positive(),
+  });
+  type AccountDatabase = z.infer<typeof databaseSchema>;
+
   let verifiedIdentity: { id: string; validUntil: number } | null = null;
 
   function readDatabase(): AccountDatabase {
@@ -309,7 +309,7 @@ export function createOfflineAccountRepository(
   };
 }
 
-export const offlineAccounts = createOfflineAccountRepository();
+export const offlineAccounts = /* @__PURE__ */ createOfflineAccountRepository();
 /** Synchronous identity projection for account-scoped FE repositories; never enables mock identity in API mode. */
 export function getActiveLocalUser() {
   return isMockMode ? offlineAccounts.activeUser() : null;

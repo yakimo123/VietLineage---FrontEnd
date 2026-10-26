@@ -2,6 +2,8 @@
 
 Giao diện VietLineage viết bằng React, TypeScript và Vite, giữ bố cục Stitch (kem – xanh rừng – vàng, font Be Vietnam Pro, logo gốc), ưu tiên màn hình máy tính. Ứng dụng **mặc định đọc và ghi dữ liệu thật qua backend VietLineage** (`phonglvn21204/VietLineage`). Dữ liệu mẫu cục bộ chỉ còn phục vụ bộ kiểm thử giao diện tự động và không bao giờ tự thay thế khi backend lỗi. Tính năng backend chưa hỗ trợ hiện nhãn “Đang hoàn thiện”, không giả lập kết quả.
 
+Các lượt kiểm tra mới nhất: [demo và sẵn sàng public](docs/release-demo-audit-2026-10-26.md), [kịch bản hội đồng](docs/mentor-demo-2026-10-26.md), [UI desktop và cây phức tạp](docs/phase4-ui-audit-2026-10-26.md), [tra cứu quan hệ, chuyển động và tách build API](docs/desktop-continuation-2026-10-26.md). Kết quả FE không thay cho nghiệm thu BE/provider hoặc phát hành production.
+
 ## Chạy với backend (Docker)
 
 1. Trong repo backend, bật Docker Desktop rồi chạy (chi tiết ở `docs/local-development.md` của backend):
@@ -31,19 +33,20 @@ Lưu ý khi chạy:
 - `npm run build` tạo bản phát hành dùng backend trong `dist/`; `npm run preview` xem thử bản này qua cùng proxy. Khi triển khai thật cần reverse proxy `/api/v1` tới backend và chuyển các đường dẫn ứng dụng về `index.html`; Vite không phải máy chủ production.
 - Trên Windows, nếu `npm` báo `Cannot find module ... npm-cli.js`, dùng `npm.cmd` như các lệnh trên.
 
-| Lệnh                                          | Mục đích                                                                           |
-| --------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `npm run dev`                                 | Chạy ứng dụng với backend (mặc định Docker cổng 18080).                            |
-| `npm run build` / `npm run preview`           | Bản phát hành dùng backend trong `dist/` và xem thử bản đó.                        |
-| `npm run dev:mock`                            | Giao diện với dữ liệu mẫu cục bộ, chỉ để kiểm thử hoặc so sánh giao diện.          |
-| `npm run build:mock` / `npm run preview:mock` | Bản dữ liệu mẫu trong `dist-mock/` cho bộ kiểm thử Playwright.                     |
-| `npm run dev:h2`                              | Chạy với backend H2 riêng của bộ kiểm thử live (cổng 18081).                       |
-| `npm run typecheck`                           | Kiểm tra TypeScript ở chế độ strict.                                               |
-| `npm run lint`                                | Kiểm tra ESLint.                                                                   |
-| `npm run format` / `npm run format:check`     | Định dạng mã/tài liệu bằng Prettier hoặc kiểm tra định dạng mà không sửa tệp.      |
-| `npm run test`                                | Chạy unit tests một lần bằng Vitest.                                               |
-| `npm run check`                               | Chạy typecheck, lint và unit tests.                                                |
-| `npm run test:e2e:desktop`                    | Chạy Playwright trên Chrome desktop; đặt `PLAYWRIGHT_BASE_URL` tới server cần thử. |
+| Lệnh                                          | Mục đích                                                                                 |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `npm run dev`                                 | Chạy ứng dụng với backend (mặc định Docker cổng 18080).                                  |
+| `npm run build` / `npm run preview`           | Bản phát hành dùng backend trong `dist/` và xem thử bản đó.                              |
+| `npm run dev:mock`                            | Giao diện với dữ liệu mẫu cục bộ, chỉ để kiểm thử hoặc so sánh giao diện.                |
+| `npm run build:mock` / `npm run preview:mock` | Bản dữ liệu mẫu trong `dist-mock/` cho bộ kiểm thử Playwright.                           |
+| `npm run dev:h2`                              | Chạy với backend H2 riêng của bộ kiểm thử live (cổng 18081).                             |
+| `npm run typecheck`                           | Kiểm tra TypeScript ở chế độ strict.                                                     |
+| `npm run lint`                                | Kiểm tra ESLint.                                                                         |
+| `npm run format` / `npm run format:check`     | Định dạng mã/tài liệu bằng Prettier hoặc kiểm tra định dạng mà không sửa tệp.            |
+| `npm run test`                                | Chạy unit tests một lần bằng Vitest.                                                     |
+| `npm run check`                               | Chạy typecheck, lint và unit tests.                                                      |
+| `npm run check:api-build`                     | Build trong RAM và kiểm mọi chunk API không chứa tài khoản, fixture hay repository mock. |
+| `npm run test:e2e:desktop`                    | Chạy Playwright trên Chrome desktop; đặt `PLAYWRIGHT_BASE_URL` tới server cần thử.       |
 
 Kiểm thử trình duyệt:
 

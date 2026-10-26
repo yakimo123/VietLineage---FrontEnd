@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Bell, BellOff, ImagePlus, Images, Pencil, Plus, Trash2, X } from 'lucide-react';
@@ -6,6 +6,8 @@ import { EmptyState } from '@/shared/ui';
 import { isUnavailableFeature } from '@/shared/api/client';
 import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
+import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { isDialogBackdropClick } from '@/shared/lib/dialog-backdrop';
 import { useApiClan } from '@/features/backend-workspace/clan-context';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import {
@@ -254,6 +256,7 @@ function PrivateImage({
   onOpen: (url: string) => void;
 }) {
   const { userId } = useApiClan();
+  const [localImage, setLocalImage] = useState<{ blob: Blob; url: string } | null>(null);
   const image = useQuery({
     queryKey: ['api', userId, 'event-media-file', clanId, eventId, assetId],
     queryFn: async ({ signal }) => {
@@ -262,19 +265,22 @@ function PrivateImage({
       const response = await privateStorageRequest(ticket, 'GET', undefined, signal);
       const blob = await response.blob();
       if (epoch !== tokenSessionEpoch()) throw new Error('Phiên đăng nhập đã thay đổi.');
-      return URL.createObjectURL(blob);
+      return blob;
     },
     retry: false,
     staleTime: Infinity,
     gcTime: 5 * 60_000,
   });
-  useEffect(
-    () => () => {
-      if (image.data) URL.revokeObjectURL(image.data);
-    },
-    [image.data],
-  );
-  if (image.isPending)
+  useEffect(() => {
+    if (!image.data) return;
+    // The cache owns the Blob; each mounted thumbnail owns its short-lived browser URL.
+    // Revoking this view must not leave a revoked URL in an otherwise fresh query cache.
+    const url = URL.createObjectURL(image.data);
+    setLocalImage({ blob: image.data, url });
+    return () => URL.revokeObjectURL(url);
+  }, [image.data]);
+  const source = localImage?.blob === image.data ? localImage?.url : null;
+  if (image.isPending || (image.isSuccess && !source))
     return <span className="api-media-placeholder is-loading" aria-label="Đang tải ảnh" />;
   if (image.isError)
     return (
@@ -283,8 +289,8 @@ function PrivateImage({
       </span>
     );
   return (
-    <button type="button" className="api-media-thumb" onClick={() => onOpen(image.data)}>
-      <img src={image.data} alt="Ảnh sự kiện" />
+    <button type="button" className="api-media-thumb" onClick={() => source && onOpen(source)}>
+      <img src={source ?? undefined} alt="Ảnh sự kiện" />
     </button>
   );
 }
@@ -306,15 +312,41 @@ export function EventGallery({
     queryFn: ({ signal }) => repository.media(clanId, event.id, 0, signal),
     retry: false,
   });
-  const [viewing, setViewing] = useState<string | null>(null);
+  const scope = `${userId}:${clanId}:${event.id}`;
+  const [viewing, setViewing] = useState<{ scope: string; assetId: number; url: string } | null>(
+    null,
+  );
   const [removing, setRemoving] = useState<number | null>(null);
   const [problem, setProblem] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const viewer = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (viewing && !viewer.current?.open) viewer.current?.showModal();
-    if (!viewing && viewer.current?.open) viewer.current.close();
-  }, [viewing]);
+  const galleryHeading = useRef<HTMLHeadingElement>(null);
+  const allowedViewing =
+    viewing?.scope === scope &&
+    media.isSuccess &&
+    media.data.content.some((asset) => asset.id === viewing.assetId)
+      ? viewing
+      : null;
+  useLayoutEffect(() => {
+    const dialog = viewer.current;
+    if (allowedViewing) {
+      if (!dialog?.open) dialog?.showModal();
+      return;
+    }
+    const wasOpen = Boolean(dialog?.open);
+    if (wasOpen) dialog?.close();
+    if (!viewing) return;
+    // A refused read or removed asset must not leave a private image visible, or resurrect
+    // it automatically if a later read succeeds. Its opener may have left the document too.
+    setViewing(null);
+    if (
+      wasOpen &&
+      (document.activeElement === document.body ||
+        document.activeElement === dialog ||
+        (document.activeElement && dialog?.contains(document.activeElement)))
+    )
+      galleryHeading.current?.focus({ preventScroll: true });
+  }, [allowedViewing, viewing]);
   const upload = useMutation({
     mutationFn: async (file: File) => {
       validateImage(file);
@@ -342,7 +374,7 @@ export function EventGallery({
   return (
     <section className="card event-detail-section event-materials-section">
       <div className="event-section-title">
-        <h2>
+        <h2 ref={galleryHeading} tabIndex={-1}>
           <Images size={22} aria-hidden="true" />
           Hình ảnh sự kiện
         </h2>
@@ -410,7 +442,7 @@ export function EventGallery({
                 clanId={clanId}
                 eventId={event.id}
                 assetId={item.id}
-                onOpen={setViewing}
+                onOpen={(url) => setViewing({ scope, assetId: item.id, url })}
               />
               {owner && event.status !== 'CANCELLED' && (
                 <button
@@ -451,9 +483,10 @@ export function EventGallery({
         ref={viewer}
         className="event-photo-dialog api-photo-viewer"
         aria-label="Xem ảnh sự kiện"
+        onKeyDown={cycleDialogFocus}
         onClose={() => setViewing(null)}
         onClick={(click) => {
-          if (click.target === viewer.current) setViewing(null);
+          if (isDialogBackdropClick(click)) setViewing(null);
         }}
       >
         <button
@@ -464,7 +497,7 @@ export function EventGallery({
         >
           <X size={20} aria-hidden="true" />
         </button>
-        {viewing && <img src={viewing} alt="Ảnh sự kiện" />}
+        {allowedViewing && <img src={allowedViewing.url} alt="Ảnh sự kiện" />}
       </dialog>
     </section>
   );

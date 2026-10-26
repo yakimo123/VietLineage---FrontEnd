@@ -9,7 +9,7 @@ import {
   ClanSwitcher,
 } from '@/features/backend-workspace/ClanChooser';
 import { resolveAppNavigation } from '../routes/navigation-context';
-import { stitchNavigation } from './AppLayout';
+import { stitchNavigation } from './stitch-navigation';
 import { StitchShell, type ShellNavItem } from './StitchShell';
 
 /** Screens about the signed-in person rather than one clan. */

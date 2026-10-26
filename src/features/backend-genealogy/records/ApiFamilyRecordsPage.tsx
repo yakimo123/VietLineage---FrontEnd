@@ -76,6 +76,7 @@ import {
   fileProblem,
   type RelationOption,
 } from './RecordsDialogs';
+import { useTimelineReveal } from './timeline-reveal';
 import '@/features/family-records/family-records.css';
 import '@/features/backend-members/api-members.css';
 import './api-records.css';
@@ -319,6 +320,7 @@ function PersonRecords({
   onPerson: (id: number) => void;
   refresh: (text?: string) => void;
 }) {
+  const { userId, clanId } = useActiveClan();
   const profile = useMemberProfile(treeId, person.id);
   const evidence = useMemberEvidence(treeId, person.id);
   const unions = unionsOf(facts.graph, person.id);
@@ -328,6 +330,15 @@ function PersonRecords({
   const tabGlide = useGlide<HTMLDivElement>(tab);
   const birth = describeDate(profile.data?.birthDate, profile.data?.dateOfBirth);
   const death = describeDate(profile.data?.deathDate, profile.data?.dateOfDeath);
+  const story = useMemo(
+    () => (profile.isError ? [] : timelineOf(person, profile.data, facts.graph)),
+    [person, profile.data, profile.isError, facts.graph],
+  );
+  const timelineRef = useTimelineReveal(
+    `${userId}:${clanId}:${treeId}:${person.id}`,
+    story.map((entry) => entry.key).join(','),
+    tab === 'timeline' && profile.isSuccess,
+  );
   const relations: RelationOption[] = facts.graph.edges
     .filter((edge) => edge.fromMemberId === person.id || edge.toMemberId === person.id)
     .map((edge) => ({ id: edge.id, text: edgeSentence(edge, facts) }));
@@ -431,6 +442,7 @@ function PersonRecords({
           role="tabpanel"
           aria-labelledby={`fr-tab-${tab}`}
           className="fr-main-panel"
+          data-timeline-panel={tab === 'timeline' ? '' : undefined}
         >
           {tab === 'family' && (
             <FamilyTab
@@ -451,10 +463,20 @@ function PersonRecords({
               />
               {profile.isPending ? (
                 <WorkspaceSkeleton rows={3} label="Đang dựng dòng thời gian…" />
+              ) : profile.isError ? (
+                <WorkspaceProblem
+                  error={profile.error}
+                  scope="hồ sơ gia phả"
+                  retry={() => void profile.refetch()}
+                />
               ) : (
-                <div className="fr-timeline card">
-                  {timelineOf(person, profile.data, facts.graph).map((entry) => (
-                    <article className="fr-timeline-item" key={entry.key}>
+                <div className="fr-timeline card" ref={timelineRef}>
+                  {story.map((entry) => (
+                    <article
+                      className="fr-timeline-item"
+                      key={entry.key}
+                      data-timeline-key={entry.key}
+                    >
                       <span className="fr-timeline-dot" aria-hidden="true" />
                       <div className="fr-timeline-date">
                         {entry.when}

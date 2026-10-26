@@ -41,11 +41,13 @@ export function ApiEventDetailPage() {
   const { clan, clanId, isOwner, tree, refresh } = useActiveClan();
   const owner = isOwner === true;
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const detail = useEventDetail(clanId, eventId);
   const locations = useLocations(clanId);
   const people = useTreeFacts(tree?.id);
   const [confirm, setConfirm] = useState<'publish' | 'cancel' | 'delete' | null>(null);
+  // The event just published here (by id): its own confirmation replaces “Đã lưu sự kiện.”.
+  const [published, setPublished] = useState<number | null>(null);
   const [copied, setCopied] = useState('');
   const action = useMutation({
     mutationFn: async (kind: 'publish' | 'cancel' | 'delete') => {
@@ -56,7 +58,21 @@ export function ApiEventDetailPage() {
     onSuccess: (_, kind) => {
       setConfirm(null);
       refresh();
-      if (kind === 'delete') void navigate('/events', { replace: true });
+      if (kind === 'delete') {
+        void navigate('/events', { replace: true });
+        return;
+      }
+      if (kind === 'publish') setPublished(detail.data!.id);
+      // “Đã lưu sự kiện.” belonged to the save that came before this step.
+      if (params.has('saved'))
+        setParams(
+          (current) => {
+            const next = new URLSearchParams(current);
+            next.delete('saved');
+            return next;
+          },
+          { replace: true },
+        );
     },
   });
   if (eventId === null)
@@ -157,6 +173,12 @@ export function ApiEventDetailPage() {
       {params.get('saved') === '1' && (
         <p className="notice" role="status">
           <SavedMark size={18} /> Đã lưu sự kiện.
+        </p>
+      )}
+      {published === event.id && event.status === 'PUBLISHED' && (
+        <p className="notice" role="status">
+          <SavedMark size={18} /> Đã công bố sự kiện. Thành viên dòng họ giờ đã xem được sự kiện
+          này.
         </p>
       )}
       {event.status === 'DRAFT' && (

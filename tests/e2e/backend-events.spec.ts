@@ -102,6 +102,10 @@ test('a new event keeps Vietnam wall-clock times and is published only after con
   await expect(page.getByRole('button', { name: 'Hủy sự kiện' })).toBeVisible();
   await expect(page.getByText(/Bản nháp chưa công bố/)).toHaveCount(0);
   await expect(page.locator('.event-information-status')).toHaveText('Sắp diễn ra');
+  // Publishing says so; the note of the earlier save goes away with its address mark.
+  await expect(page.getByRole('status').filter({ hasText: 'Đã công bố sự kiện.' })).toBeVisible();
+  await expect(page.getByText('Đã lưu sự kiện.')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/events\/20$/);
   expect(bodies[1]).toEqual({ expectedVersion: 0 });
   await expectPlainWords(page, 'published event');
   await expectNoSideScroll(page);

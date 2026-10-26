@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { cycleDialogFocus, useLockedDialogFocus } from '@/shared/lib/dialog-focus';
 import { isDialogBackdropClick } from '@/shared/lib/dialog-backdrop';
 import { WorkspaceProblem, problemKind } from './WorkspaceStates';
 
@@ -39,11 +39,13 @@ export function ConfirmDialog({
     if (open && !dialog?.open) dialog?.showModal();
     if (!open && dialog?.open) dialog.close();
   }, [open]);
+  useLockedDialogFocus(ref, open && pending);
   return (
     <dialog
       ref={ref}
       className="info-dialog api-confirm-dialog"
       aria-labelledby={titleId}
+      tabIndex={-1}
       onKeyDown={cycleDialogFocus}
       onCancel={(event) => {
         event.preventDefault();

@@ -45,11 +45,30 @@ function glideNavigation(nav: HTMLElement, glide: HTMLElement, from: NavBox, to:
   const settle = () => {
     if (nav.dataset.gliding === token) delete nav.dataset.gliding;
   };
+  const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let timer: number | undefined;
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    window.clearTimeout(timer);
+    preference.removeEventListener('change', onPreferenceChange);
+    window.removeEventListener('resize', dispose);
+    settle();
+    animation.cancel();
+  };
+  function onPreferenceChange() {
+    if (preference.matches) dispose();
+  }
+  preference.addEventListener('change', onPreferenceChange);
+  window.addEventListener('resize', dispose);
   animation.finished.then(() => {
+    if (disposed) return;
     settle();
     // The item's own highlight fades in over the glide, then the glide steps away.
-    window.setTimeout(() => animation.cancel(), 220);
+    timer = window.setTimeout(dispose, 220);
   }, settle);
+  return dispose;
 }
 
 /**
@@ -138,7 +157,7 @@ export function StitchShell({
     lastActive.current = active ? { top: active.offsetTop, height: active.offsetHeight } : null;
     if (!nav || !glide || !active || !from || from.top === active.offsetTop || !motionAllowed())
       return;
-    glideNavigation(nav, glide, from, active);
+    return glideNavigation(nav, glide, from, active);
   }, [pathname, navigationKey]);
   useEffect(() => {
     const menu = menuRef.current;

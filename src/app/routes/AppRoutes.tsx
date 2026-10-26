@@ -2,157 +2,163 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, Link, useLocation, useParams } from 'react-router-dom';
 import { useSession } from '@/features/auth/session';
 import { canManageClan, canManageContent, canManagePlatform } from '@/features/auth/access';
-import { isMockMode } from '@/shared/config/env';
 import { PageLoading, EmptyState } from '@/shared/ui';
-import { AppLayout } from '../layouts/AppLayout';
 import { resolveStandalonePageTitle } from './navigation-context';
 import { NotFoundPage } from './NotFoundPage';
 import { apiAppRoutes } from './api-routes';
 
-const HomePage = lazy(() =>
+// Read the replaced build flag here so unused lazy routes are removed before chunk generation.
+const isMockBuild = import.meta.env.VITE_DATA_MODE !== 'api';
+
+const AppLayout = /* @__PURE__ */ lazy(() =>
+  import('../layouts/AppLayout').then((m) => ({ default: m.AppLayout })),
+);
+const HomePage = /* @__PURE__ */ lazy(() =>
   import('@/features/public/HomePage').then((m) => ({ default: m.HomePage })),
 );
-const LoginPage = lazy(() =>
+const LoginPage = /* @__PURE__ */ lazy(() =>
   import('@/features/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
 );
-const RegisterPage = lazy(() =>
+const RegisterPage = /* @__PURE__ */ lazy(() =>
   import('@/features/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })),
 );
-const ForgotPasswordPage = lazy(() =>
+const ForgotPasswordPage = /* @__PURE__ */ lazy(() =>
   import('@/features/auth/RecoveryPages').then((m) => ({ default: m.ForgotPasswordPage })),
 );
-const ResetPasswordPage = lazy(() =>
+const ResetPasswordPage = /* @__PURE__ */ lazy(() =>
   import('@/features/auth/RecoveryPages').then((m) => ({ default: m.ResetPasswordPage })),
 );
-const VerifyEmailPage = lazy(() =>
+const VerifyEmailPage = /* @__PURE__ */ lazy(() =>
   import('@/features/auth/RecoveryPages').then((m) => ({ default: m.VerifyEmailPage })),
 );
-const ApiForgotPasswordPage = lazy(() =>
+const ApiForgotPasswordPage = /* @__PURE__ */ lazy(() =>
   import('@/features/auth/ApiRecoveryPages').then((m) => ({ default: m.ApiForgotPasswordPage })),
 );
-const ApiResetPasswordPage = lazy(() =>
+const ApiResetPasswordPage = /* @__PURE__ */ lazy(() =>
   import('@/features/auth/ApiRecoveryPages').then((m) => ({ default: m.ApiResetPasswordPage })),
 );
-const ApiVerifyEmailPage = lazy(() =>
+const ApiVerifyEmailPage = /* @__PURE__ */ lazy(() =>
   import('@/features/auth/ApiRecoveryPages').then((m) => ({ default: m.ApiVerifyEmailPage })),
 );
-const ApiGuestWebsitePage = lazy(() =>
+const ApiGuestWebsitePage = /* @__PURE__ */ lazy(() =>
   import('@/features/backend-website/pages/ApiGuestWebsitePage').then((m) => ({
     default: m.ApiGuestWebsitePage,
   })),
 );
 function PublicWebsiteRoute() {
   const { familySlug = '' } = useParams();
-  return isMockMode ? <ClanPage /> : <ApiGuestWebsitePage key={familySlug} />;
+  return isMockBuild ? <ClanPage /> : <ApiGuestWebsitePage key={familySlug} />;
 }
-const OAuthPage = lazy(() =>
+const OAuthPage = /* @__PURE__ */ lazy(() =>
   import('@/features/auth/OAuthPages').then((m) => ({ default: m.OAuthPage })),
 );
-const OAuthCallbackPage = lazy(() =>
+const OAuthCallbackPage = /* @__PURE__ */ lazy(() =>
   import('@/features/auth/OAuthPages').then((m) => ({ default: m.OAuthCallbackPage })),
 );
-const JoinPage = lazy(() =>
+const JoinPage = /* @__PURE__ */ lazy(() =>
   import('@/features/auth/JoinPage').then((m) => ({ default: m.JoinPage })),
 );
-const ClanPage = lazy(() =>
+const ClanPage = /* @__PURE__ */ lazy(() =>
   import('@/features/public/ClanPage').then((m) => ({ default: m.ClanPage })),
 );
-const ClanJoinPage = lazy(() =>
+const ClanJoinPage = /* @__PURE__ */ lazy(() =>
   import('@/features/public/ClanJoinPage').then((m) => ({ default: m.ClanJoinPage })),
 );
-const PublicMemberPage = lazy(() =>
+const PublicMemberPage = /* @__PURE__ */ lazy(() =>
   import('@/features/public/PublicMemberPage').then((m) => ({ default: m.PublicMemberPage })),
 );
-const ApiGuestMemberPage = lazy(() =>
+const ApiGuestMemberPage = /* @__PURE__ */ lazy(() =>
   import('@/features/backend-members/ApiGuestMemberPage').then((m) => ({
     default: m.ApiGuestMemberPage,
   })),
 );
-const LegalPage = lazy(() =>
+const LegalPage = /* @__PURE__ */ lazy(() =>
   import('@/features/public/LegalPage').then((m) => ({ default: m.LegalPage })),
 );
-const ScreenCatalogPage = lazy(() =>
+const ScreenCatalogPage = /* @__PURE__ */ lazy(() =>
   import('./ScreenCatalogPage').then((m) => ({ default: m.ScreenCatalogPage })),
 );
-const DashboardPage = lazy(() =>
+const DashboardPage = /* @__PURE__ */ lazy(() =>
   import('@/features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
 );
-const MembersPage = lazy(() =>
+const MembersPage = /* @__PURE__ */ lazy(() =>
   import('@/features/members').then((m) => ({ default: m.MembersPage })),
 );
-const MemberDetailPage = lazy(() =>
+const MemberDetailPage = /* @__PURE__ */ lazy(() =>
   import('@/features/members').then((m) => ({ default: m.MemberDetailPage })),
 );
-const MemberCreatePage = lazy(() =>
+const MemberCreatePage = /* @__PURE__ */ lazy(() =>
   import('@/features/members').then((m) => ({ default: m.MemberCreatePage })),
 );
-const MemberEditPage = lazy(() =>
+const MemberEditPage = /* @__PURE__ */ lazy(() =>
   import('@/features/members').then((m) => ({ default: m.MemberEditPage })),
 );
-const MemberQrPage = lazy(() =>
+const MemberQrPage = /* @__PURE__ */ lazy(() =>
   import('@/features/members').then((m) => ({ default: m.MemberQrPage })),
 );
-const GenealogyPage = lazy(() =>
+const GenealogyPage = /* @__PURE__ */ lazy(() =>
   import('@/features/genealogy').then((m) => ({ default: m.GenealogyPage })),
 );
-const RelationshipPage = lazy(() =>
+const RelationshipPage = /* @__PURE__ */ lazy(() =>
   import('@/features/genealogy').then((m) => ({ default: m.RelationshipPage })),
 );
-const EventsPage = lazy(() => import('@/features/events').then((m) => ({ default: m.EventsPage })));
-const EventDetailPage = lazy(() =>
+const EventsPage = /* @__PURE__ */ lazy(() =>
+  import('@/features/events').then((m) => ({ default: m.EventsPage })),
+);
+const EventDetailPage = /* @__PURE__ */ lazy(() =>
   import('@/features/events').then((m) => ({ default: m.EventDetailPage })),
 );
-const EventCreatePage = lazy(() =>
+const EventCreatePage = /* @__PURE__ */ lazy(() =>
   import('@/features/events').then((m) => ({ default: m.EventCreatePage })),
 );
-const EventEditPage = lazy(() =>
+const EventEditPage = /* @__PURE__ */ lazy(() =>
   import('@/features/events').then((m) => ({ default: m.EventEditPage })),
 );
-const EventParticipantsPage = lazy(() =>
+const EventParticipantsPage = /* @__PURE__ */ lazy(() =>
   import('@/features/events').then((m) => ({ default: m.EventParticipantsPage })),
 );
-const HeritagePage = lazy(() =>
+const HeritagePage = /* @__PURE__ */ lazy(() =>
   import('@/features/heritage').then((m) => ({ default: m.HeritagePage })),
 );
-const RestorationPage = lazy(() =>
+const RestorationPage = /* @__PURE__ */ lazy(() =>
   import('@/features/heritage').then((m) => ({ default: m.RestorationPage })),
 );
-const PrivacyPage = lazy(() =>
+const PrivacyPage = /* @__PURE__ */ lazy(() =>
   import('@/features/settings/PrivacyPage').then((m) => ({ default: m.PrivacyPage })),
 );
-const NotificationsPage = lazy(() =>
+const NotificationsPage = /* @__PURE__ */ lazy(() =>
   import('@/features/notifications/NotificationsPage').then((m) => ({
     default: m.NotificationsPage,
   })),
 );
-const AdministrationPage = lazy(() =>
+const AdministrationPage = /* @__PURE__ */ lazy(() =>
   import('@/features/administration').then((m) => ({ default: m.AdministrationPage })),
 );
-const PermissionsPage = lazy(() =>
+const PermissionsPage = /* @__PURE__ */ lazy(() =>
   import('@/features/administration').then((m) => ({ default: m.PermissionsPage })),
 );
-const ApprovalsPage = lazy(() =>
+const ApprovalsPage = /* @__PURE__ */ lazy(() =>
   import('@/features/administration').then((m) => ({ default: m.ApprovalsPage })),
 );
-const ActivityPage = lazy(() =>
+const ActivityPage = /* @__PURE__ */ lazy(() =>
   import('@/features/administration').then((m) => ({ default: m.ActivityPage })),
 );
-const PublicPageEditorPage = lazy(() =>
+const PublicPageEditorPage = /* @__PURE__ */ lazy(() =>
   import('@/features/administration').then((m) => ({ default: m.PublicPageEditorPage })),
 );
-const PlatformPage = lazy(() =>
+const PlatformPage = /* @__PURE__ */ lazy(() =>
   import('@/features/platform/PlatformPage').then((m) => ({ default: m.PlatformPage })),
 );
-const RequestsPage = lazy(() =>
+const RequestsPage = /* @__PURE__ */ lazy(() =>
   import('@/features/requests/RequestsPage').then((m) => ({ default: m.RequestsPage })),
 );
-const SubscriptionPage = lazy(() =>
+const SubscriptionPage = /* @__PURE__ */ lazy(() =>
   import('@/features/subscription/SubscriptionPage').then((m) => ({ default: m.SubscriptionPage })),
 );
-const DonationsPage = lazy(() =>
+const DonationsPage = /* @__PURE__ */ lazy(() =>
   import('@/features/donations/DonationsPage').then((m) => ({ default: m.DonationsPage })),
 );
-const FamilyRecordsPage = lazy(() =>
+const FamilyRecordsPage = /* @__PURE__ */ lazy(() =>
   import('@/features/family-records').then((m) => ({ default: m.FamilyRecordsPage })),
 );
 
@@ -275,20 +281,20 @@ export function AppRoutes() {
           <Route path="/auth/callback" element={<OAuthCallbackPage />} />
           <Route
             path="/forgot-password"
-            element={isMockMode ? <ForgotPasswordPage /> : <ApiForgotPasswordPage />}
+            element={isMockBuild ? <ForgotPasswordPage /> : <ApiForgotPasswordPage />}
           />
           <Route
             path="/reset-password"
-            element={isMockMode ? <ResetPasswordPage /> : <ApiResetPasswordPage />}
+            element={isMockBuild ? <ResetPasswordPage /> : <ApiResetPasswordPage />}
           />
           <Route
             path="/verify-email"
-            element={isMockMode ? <VerifyEmailPage /> : <ApiVerifyEmailPage />}
+            element={isMockBuild ? <VerifyEmailPage /> : <ApiVerifyEmailPage />}
           />
           <Route path="/families/:familySlug" element={<PublicWebsiteRoute />} />
           <Route
             path="/public/members/:publicId"
-            element={isMockMode ? <PublicMemberPage /> : <ApiGuestMemberPage />}
+            element={isMockBuild ? <PublicMemberPage /> : <ApiGuestMemberPage />}
           />
           <Route path="/legal/privacy" element={<LegalPage kind="privacy" />} />
           <Route path="/legal/terms" element={<LegalPage kind="terms" />} />
@@ -296,7 +302,7 @@ export function AppRoutes() {
             <Route path="/screens" element={<ScreenCatalogPage />} />
           )}
           <Route element={<SessionGate />}>
-            {isMockMode ? (
+            {isMockBuild ? (
               <>
                 <Route path="/workspace/*" element={<Navigate to="/dashboard" replace />} />
                 <Route element={<PlatformGate />}>

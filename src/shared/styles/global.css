@@ -581,6 +581,9 @@ button[aria-busy='true'] {
 .sidebar nav {
   position: relative;
   display: grid;
+  /* One column exactly as wide as the list: an item never pushes past the sidebar's edge, which
+     showed as a sideways scrollbar wherever the system draws a classic vertical one. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .sidebar nav > .nav-item {

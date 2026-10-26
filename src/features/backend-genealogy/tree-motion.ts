@@ -7,12 +7,32 @@ import { MOTION_EASE } from '@/shared/lib/motion';
  */
 export { motionAllowed } from '@/shared/lib/motion';
 export const TREE_EASE = MOTION_EASE;
-/** Above this many cards a rearrangement just cross-fades, to stay smooth on large trees. */
+/** Above this many cards the layout updates without per-card motion, to keep large trees usable. */
 export const MOTION_CARD_LIMIT = 220;
 /** The first-open growth plays only on trees up to this size. */
 export const GROWTH_CARD_LIMIT = 150;
 
 const cardsIn = (host: ParentNode) => host.querySelectorAll<HTMLElement>('[data-motion-key]');
+const active = new Map<Animation, Element>();
+
+/** Cancel only this module's effects, leaving unrelated CSS and page motion untouched. */
+export function cancelTreeMotion(host: ParentNode) {
+  for (const [animation, target] of [...active])
+    if (host === target || (host as Node).contains(target)) {
+      animation.cancel();
+      active.delete(animation);
+    }
+}
+
+function animate(target: Element, frames: Keyframe[], options: KeyframeAnimationOptions) {
+  try {
+    const animation = target.animate(frames, options);
+    active.set(animation, target);
+    animation.onfinish = animation.oncancel = () => active.delete(animation);
+  } catch {
+    // Optional enhancement: all cards and lines remain at their final, readable positions.
+  }
+}
 
 /** Screen boxes of the drawn cards, read just before the drawing changes. */
 export function snapshotCards(host: ParentNode) {
@@ -30,6 +50,7 @@ export function snapshotCards(host: ParentNode) {
  * into the drawing's own pixels.
  */
 export function playRearrange(host: ParentNode, before: Map<string, DOMRect>, zoom: number) {
+  cancelTreeMotion(host);
   const cards = cardsIn(host);
   if (cards.length > MOTION_CARD_LIMIT) return;
   cards.forEach((card) => {
@@ -39,12 +60,13 @@ export function playRearrange(host: ParentNode, before: Map<string, DOMRect>, zo
       const dx = (old.left - now.left) / zoom,
         dy = (old.top - now.top) / zoom;
       if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
-      card.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], {
+      animate(card, [{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], {
         duration: 460,
         easing: TREE_EASE,
       });
     } else
-      card.animate(
+      animate(
+        card,
         [
           { opacity: 0, scale: '0.94' },
           { opacity: 1, scale: '1' },
@@ -53,9 +75,10 @@ export function playRearrange(host: ParentNode, before: Map<string, DOMRect>, zo
       );
   });
   host.querySelectorAll('.tree-connectors, .api-tree-heart, .api-tree-ring').forEach((line) =>
-    line.animate([{ opacity: 0 }, { opacity: 1 }], {
+    animate(line, [{ opacity: 0 }, { opacity: 1 }], {
       duration: 280,
-      delay: 360,
+      // Surviving cards finish at 460ms; a new card finishes at 180 + 320ms.
+      delay: 500,
       easing: 'ease-out',
       fill: 'backwards',
     }),
@@ -64,8 +87,10 @@ export function playRearrange(host: ParentNode, before: Map<string, DOMRect>, zo
 
 /** A zoom step: the drawing scales from its previous size around `origin` (CSS percentages). */
 export function playZoom(drawing: Element, ratio: number, origin: string) {
+  cancelTreeMotion(drawing);
   if (!Number.isFinite(ratio) || Math.abs(ratio - 1) < 0.001) return;
-  drawing.animate(
+  animate(
+    drawing,
     [
       { transform: `scale(${ratio})`, transformOrigin: origin },
       { transform: 'scale(1)', transformOrigin: origin },

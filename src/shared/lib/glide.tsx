@@ -187,7 +187,7 @@ export function useGlide<T extends HTMLElement>(
   /** The option chosen at the last render, and where its highlight sits (kept fresh on resize). */
   const lastOption = useRef<HTMLElement | null>(null);
   const last = useRef<Box | null>(null);
-  const watched = useRef<{ group: HTMLElement; watch?: ResizeObserver } | null>(null);
+  const watched = useRef<{ group: HTMLElement; dispose: () => void } | null>(null);
   /** The flight marked on the group for the choice being committed. */
   const marked = useRef<string | null>(null);
 
@@ -198,7 +198,7 @@ export function useGlide<T extends HTMLElement>(
     const group = ref.current,
       glider = pill.current;
     if (!allowed || (group && watched.current?.group === group)) return;
-    watched.current?.watch?.disconnect();
+    watched.current?.dispose();
     watched.current = null;
     lastOption.current = null;
     last.current = null;
@@ -208,23 +208,46 @@ export function useGlide<T extends HTMLElement>(
       const option = group.querySelector<HTMLElement>(CHOSEN);
       return option ? boxOf(option) : null;
     };
+    // WAAPI effects do not obey the CSS reduced-motion override. Cancel the pill itself and
+    // hand the selected option its real highlight back when motion or geometry changes.
+    const settle = () => {
+      delete group.dataset.gliding;
+      marked.current = null;
+      glider.getAnimations().forEach((animation) => animation.cancel());
+      lastOption.current = group.querySelector<HTMLElement>(CHOSEN);
+      last.current = measure();
+    };
     lastOption.current = group.querySelector<HTMLElement>(CHOSEN);
     last.current = measure();
     const watch =
       typeof ResizeObserver === 'undefined'
         ? undefined
         : new ResizeObserver(() => {
-            last.current = measure();
+            const current = measure();
+            if (last.current && current && !same(last.current, current)) settle();
+            else last.current = current;
           });
     if (watch) {
       watch.observe(group);
       for (const child of group.children) if (child !== glider) watch.observe(child);
     }
-    watched.current = { group, watch };
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    preference.addEventListener('change', settle);
+    window.addEventListener('resize', settle);
+    watched.current = {
+      group,
+      dispose: () => {
+        watch?.disconnect();
+        preference.removeEventListener('change', settle);
+        window.removeEventListener('resize', settle);
+        settle();
+        delete group.dataset.glide;
+      },
+    };
   });
   useLayoutEffect(
     () => () => {
-      watched.current?.watch?.disconnect();
+      watched.current?.dispose();
       watched.current = null;
     },
     [],
@@ -235,7 +258,7 @@ export function useGlide<T extends HTMLElement>(
   // fade on their own, the pill carries them.
   useInsertionEffect(() => {
     const group = ref.current;
-    if (!allowed || !group || !pill.current || !lastOption.current) return;
+    if (!allowed || !motionAllowed() || !group || !pill.current || !lastOption.current) return;
     const option = group.querySelector<HTMLElement>(CHOSEN);
     if (!option || option === lastOption.current) return;
     marked.current = String(++flights);
@@ -251,6 +274,12 @@ export function useGlide<T extends HTMLElement>(
     const option = group.querySelector<HTMLElement>(CHOSEN);
     const before = lastOption.current;
     lastOption.current = option;
+    if (!motionAllowed()) {
+      delete group.dataset.gliding;
+      glider.getAnimations().forEach((animation) => animation.cancel());
+      last.current = option ? boxOf(option) : null;
+      return;
+    }
     if (option === before) return;
     if (!option) {
       glider.getAnimations().forEach((animation) => animation.cancel());

@@ -138,14 +138,21 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
   });
   const primary = useQuery({ ...ask(mode), enabled: submitted && !same });
   // No blood line between the two: look again through marriages before saying “not found”.
+  const needsFallback =
+    submitted &&
+    !same &&
+    mode === 'BLOOD' &&
+    primary.isSuccess &&
+    primary.data.relations.length === 0;
   const fallback = useQuery({
     ...ask('FAMILY'),
-    enabled: mode === 'BLOOD' && primary.data?.relations.length === 0,
+    enabled: needsFallback,
   });
-  const answer = primary.data?.relations.length ? primary.data : fallback.data;
-  const viaMarriage = answer === fallback.data || mode === 'FAMILY';
-  const loading = primary.isFetching || (mode === 'BLOOD' && fallback.isFetching);
-  const error = primary.error ?? fallback.error;
+  const error = primary.error ?? (needsFallback ? fallback.error : null);
+  const answer =
+    submitted && !same && !error ? (needsFallback ? fallback.data : primary.data) : undefined;
+  const viaMarriage = needsFallback || mode === 'FAMILY';
+  const loading = primary.isFetching || (needsFallback && fallback.isFetching);
   const people = useMemo(() => {
     const map = new Map(facts.byId);
     answer?.pathNodes.forEach((node) => map.set(node.id, map.get(node.id) ?? node));
@@ -347,7 +354,7 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
           <WorkspaceProblem
             error={error}
             scope="quan hệ giữa hai người"
-            retry={() => void primary.refetch()}
+            retry={() => void (needsFallback ? fallback.refetch() : primary.refetch())}
           />
         ) : submitted && best && from && to ? (
           <section className="relationship-result card">

@@ -119,7 +119,14 @@ export function PlaceSearch({ onPick }: { onPick: (place: PlaceDetail) => void }
         />
       </div>
       {showList && (
-        <ul className="api-picker-list" id={listId} role="listbox" aria-label="Địa chỉ gợi ý">
+        // Not a Tab stop of its own though it scrolls (see MemberPicker): arrows pick, Tab moves on.
+        <ul
+          className="api-picker-list"
+          id={listId}
+          role="listbox"
+          aria-label="Địa chỉ gợi ý"
+          tabIndex={-1}
+        >
           {suggestions.isPending ? (
             <li className="api-picker-empty" role="presentation">
               Đang tìm…

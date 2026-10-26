@@ -291,8 +291,13 @@ export function ApiMemberEditPage() {
     );
   if (profile.isPending || isOwner === undefined)
     return <WorkspaceSkeleton rows={5} label="Đang tải hồ sơ…" />;
-  // Once loaded, a failed or newer re-read never replaces the form: the draft stays on screen.
-  if (!profile.data)
+  // Keep a draft through a temporary read failure, but never retain private fields or a save
+  // action after the server explicitly refuses this profile. Unmounting also discards its draft.
+  const accessLost =
+    profile.isError &&
+    profile.error instanceof ApiError &&
+    (profile.error.status === 403 || profile.error.status === 404);
+  if (!profile.data || accessLost)
     return (
       <WorkspaceProblem
         error={profile.error}

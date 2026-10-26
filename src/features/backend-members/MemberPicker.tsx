@@ -85,6 +85,15 @@ export function MemberPicker({
     setQuery('');
     setOpen(false);
   };
+  const openPicker = () => {
+    // Choosing an option or pressing Escape leaves focus on the input. A later click must
+    // reopen it too; relying only on focus leaves the card variant closed and read-only.
+    if (!open) {
+      setQuery('');
+      setActive(0);
+    }
+    setOpen(true);
+  };
   const optionId = (index: number) => `${id}-option-${index}`;
   const keys = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown') {
@@ -103,8 +112,11 @@ export function MemberPicker({
       setQuery('');
     }
   };
+  // The list scrolls, and browsers make a scrolling box a Tab stop of its own: Tab from the
+  // field would land on it just before it closes, dropping keyboard focus out of the form.
+  // Its options are reached with the arrow keys (aria-activedescendant), never with Tab.
   const list = open && (
-    <ul className="api-picker-list" id={listId} role="listbox" aria-label={label}>
+    <ul className="api-picker-list" id={listId} role="listbox" aria-label={label} tabIndex={-1}>
       {matches.length ? (
         matches.map((node, index) => (
           <li
@@ -161,11 +173,8 @@ export function MemberPicker({
               placeholder={open ? 'Gõ tên để tìm…' : 'Chọn thành viên'}
               value={open ? query : (selected?.fullName ?? '')}
               readOnly={!open}
-              onFocus={() => {
-                setOpen(true);
-                setQuery('');
-                setActive(0);
-              }}
+              onFocus={openPicker}
+              onClick={openPicker}
               onBlur={() => window.setTimeout(() => setOpen(false), 120)}
               onChange={(event) => {
                 setQuery(event.target.value);
@@ -213,11 +222,8 @@ export function MemberPicker({
           disabled={disabled}
           placeholder={selected ? selected.fullName : placeholder}
           value={open ? query : (selected?.fullName ?? '')}
-          onFocus={() => {
-            setOpen(true);
-            setQuery('');
-            setActive(0);
-          }}
+          onFocus={openPicker}
+          onClick={openPicker}
           onBlur={() => window.setTimeout(() => setOpen(false), 120)}
           onChange={(event) => {
             setQuery(event.target.value);

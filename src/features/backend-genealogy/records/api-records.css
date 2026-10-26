@@ -76,6 +76,10 @@
   gap: 19px;
   animation: vl-rise var(--motion-route) var(--ease-out) both;
 }
+/* Timeline rows reveal once as they are read; avoid a competing whole-panel entrance. */
+.api-records-page .fr-main-panel[data-timeline-panel] {
+  animation: none;
+}
 .api-records-page .fr-main-panel > .fr-section-heading,
 .api-records-page .fr-main-panel > .fr-parentage,
 .api-records-page .fr-main-panel > .api-records-orders,

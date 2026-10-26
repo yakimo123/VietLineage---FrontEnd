@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
+import { isMockMode } from '@/shared/config/env';
 import { Brand } from '@/shared/ui';
+import './legal.css';
 
 export function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
   return (
@@ -16,12 +18,30 @@ export function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
               khai chỉ trình bày thông tin đã chọn để công bố; không tự động hiển thị hồ sơ riêng tư
               hoặc thông tin liên hệ.
             </p>
-            <h2>Chế độ phát triển</h2>
-            <p>
-              Khi dùng dữ liệu mẫu, thay đổi được lưu trên trình duyệt. Ảnh tải lên để xem thử không
-              được tự động gửi đến nhà cung cấp AI. Không nhập thông tin thật hoặc mật khẩu quan
-              trọng khi thử nghiệm.
-            </p>
+            {isMockMode ? (
+              <>
+                <h2>Chế độ phát triển</h2>
+                <p>
+                  Khi dùng dữ liệu mẫu, thay đổi được lưu trên trình duyệt. Ảnh tải lên để xem thử
+                  không được tự động gửi đến nhà cung cấp AI. Không nhập thông tin thật hoặc mật
+                  khẩu quan trọng khi thử nghiệm.
+                </p>
+              </>
+            ) : (
+              <>
+                <h2>Lưu trữ và đăng nhập</h2>
+                <p>
+                  Hồ sơ, cây gia phả, sự kiện và bài viết được lưu trên máy chủ VietLineage. Tư liệu
+                  và ảnh sự kiện chỉ mở được bằng đường dẫn có thời hạn. Phiên đăng nhập chỉ giữ
+                  trong thẻ trình duyệt đang mở; tải lại trang sẽ cần đăng nhập lại.
+                </p>
+                <h2>Sửa hoặc xóa thông tin</h2>
+                <p>
+                  Thành viên có thể gửi đề xuất chỉnh sửa hồ sơ hoặc yêu cầu xóa thông tin trong
+                  cây; quản trị viên dòng họ xem xét và xử lý.
+                </p>
+              </>
+            )}
             <h2>Triển khai chính thức</h2>
             <p>
               Nhóm cần công bố đơn vị vận hành, thời hạn lưu trữ, cách yêu cầu sửa/xóa dữ liệu và
@@ -38,13 +58,17 @@ export function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
             </p>
             <h2>Tôn trọng gia đình và quyền riêng tư</h2>
             <p>
-              Không chia sẻ hồ sơ hoặc tư liệu của người khác khi chưa được phép. Quyền truy cập và
-              vai trò trong dòng họ sẽ được backend xác minh khi tích hợp.
+              Không chia sẻ hồ sơ hoặc tư liệu của người khác khi chưa được phép.{' '}
+              {isMockMode
+                ? 'Quyền truy cập và vai trò trong dòng họ sẽ được backend xác minh khi tích hợp.'
+                : 'Quyền truy cập và vai trò trong dòng họ được máy chủ kiểm tra ở mỗi thao tác.'}
             </p>
             <h2>Bản phát triển</h2>
             <p>
-              Đây là nội dung dự thảo phục vụ đồ án, chưa phải điều khoản pháp lý đã ban hành. Thanh
-              toán, gửi email, OAuth và xử lý AI thật chỉ hoạt động sau khi tích hợp dịch vụ.
+              Đây là nội dung dự thảo phục vụ đồ án, chưa phải điều khoản pháp lý đã ban hành.{' '}
+              {isMockMode
+                ? 'Thanh toán, gửi email, OAuth và xử lý AI thật chỉ hoạt động sau khi tích hợp dịch vụ.'
+                : 'Thanh toán gói dịch vụ mới chạy ở môi trường thử của cổng thanh toán; phục hồi ảnh bằng AI chưa hoạt động.'}
             </p>
           </>
         )}

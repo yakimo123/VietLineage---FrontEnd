@@ -1,8 +1,20 @@
 /* Server-connected additions to the Stitch frame: clan scope, honest states, small markers. */
 
-/* Sidebar note after a nav label (“Đang hoàn thiện”). */
+/* Sidebar note under a nav label (“Đang hoàn thiện”): the label keeps its full words and the
+   note sits below it, so the item fits the sidebar even beside a classic scrollbar. */
 .nav-item > span {
   min-width: 0;
+}
+.nav-item:has(> .nav-item-note) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 1px;
+  padding-block: 8px;
+}
+.nav-item:has(> .nav-item-note) > svg {
+  grid-row: 1 / span 2;
 }
 .nav-item:has(> .nav-item-note) > span {
   overflow: hidden;
@@ -10,8 +22,7 @@
   white-space: nowrap;
 }
 .nav-item-note {
-  flex: none;
-  margin-left: auto;
+  justify-self: start;
   padding: 0 6px;
   border: 1px solid var(--gold-border);
   border-radius: 999px;

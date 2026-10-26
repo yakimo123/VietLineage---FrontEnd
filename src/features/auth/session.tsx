@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { isMockMode } from '@/shared/config/env';
 import { authApi } from './api/auth-api';
 import {
   getActiveLocalUser,
@@ -13,6 +12,9 @@ import {
 import type { AuthUser } from './schemas';
 import { activateBackendIdentity } from './api/backend-auth';
 import { API_SESSION_ENDED } from '@/shared/api/token-session';
+
+// Local build flag lets the bundler remove the offline branch before generating chunks.
+const isMockMode = import.meta.env.VITE_DATA_MODE !== 'api';
 
 type Session = { name: string; mode: 'local' | 'api'; user: AuthUser };
 type SessionContext = {

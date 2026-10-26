@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   CalendarCheck2,
@@ -18,18 +18,13 @@ import {
 import { Badge, EmptyState } from '@/shared/ui';
 import { useGlide } from '@/shared/lib/glide';
 import { intentProps } from '@/shared/lib/intent';
+import { MonthCalendar, calendarDayLabel } from './MonthCalendar';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { foldVietnamese } from '@/features/backend-members/MemberPicker';
 import { useTreeFacts } from '@/features/backend-members/queries';
-import {
-  formatEventLong,
-  vietnamWallClock,
-  type EventType,
-  type ServerEvent,
-  type ServerLocation,
-} from '../model';
+import { formatEventLong, type EventType, type ServerEvent, type ServerLocation } from '../model';
 import {
   coversDay,
   currentMonth,
@@ -57,7 +52,10 @@ function parseMonth(value: string | null) {
   const match = /^(\d{4})-(\d{2})$/.exec(value ?? '');
   if (!match) return currentMonth();
   const month = Number(match[2]);
-  return month >= 1 && month <= 12 ? { year: Number(match[1]), month } : currentMonth();
+  const year = Number(match[1]);
+  return year >= 100 && year <= 9999 && month >= 1 && month <= 12
+    ? { year, month }
+    : currentMonth();
 }
 
 function EventCard({
@@ -131,122 +129,12 @@ function EventCard({
   );
 }
 
-function MonthCalendar({
-  year,
-  month,
-  items,
-  onChangeMonth,
-  onToday,
-  warm,
-}: {
-  year: number;
-  month: number;
-  items: ServerEvent[];
-  onChangeMonth: (offset: number) => void;
-  onToday: () => void;
-  warm: (eventId: number) => void;
-}) {
-  const firstWeekday = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
-  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const totalCells = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
-  const today = vietnamWallClock(new Date()).slice(0, 10);
-  const label = `Tháng ${month} năm ${year}`;
-  return (
-    <section className="event-calendar card" aria-label={`Lịch ${label.toLocaleLowerCase('vi')}`}>
-      <div className="event-month-navigation">
-        <h2>
-          <CalendarDays size={23} aria-hidden="true" />
-          {label}
-        </h2>
-        <div className="inline-actions">
-          <button
-            className="button button-secondary event-icon-button"
-            type="button"
-            aria-label="Tháng trước"
-            onClick={() => onChangeMonth(-1)}
-          >
-            <ChevronLeft size={19} />
-          </button>
-          <button className="button button-secondary" type="button" onClick={onToday}>
-            Hôm nay
-          </button>
-          <button
-            className="button button-secondary event-icon-button"
-            type="button"
-            aria-label="Tháng sau"
-            onClick={() => onChangeMonth(1)}
-          >
-            <ChevronRight size={19} />
-          </button>
-        </div>
-      </div>
-      <div className="event-weekdays" aria-hidden="true">
-        {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((day) => (
-          <span key={day}>{day}</span>
-        ))}
-      </div>
-      <div className="event-calendar-grid">
-        {Array.from({ length: totalCells }, (_, index) => {
-          const day = index - firstWeekday + 1;
-          const inside = day > 0 && day <= daysInMonth;
-          const date = new Date(Date.UTC(year, month - 1, day));
-          const key = date.toISOString().slice(0, 10);
-          const dayEvents = inside ? items.filter((event) => coversDay(event, key)) : [];
-          const isToday = inside && key === today;
-          return (
-            <div
-              className={`event-calendar-day ${inside ? '' : 'event-calendar-outside'} ${dayEvents.length ? `event-calendar-has-event ${dayEvents.some((event) => event.type === 'MEMORIAL') ? 'event-calendar-memorial' : ''}` : ''}`}
-              key={index}
-            >
-              <time
-                dateTime={key}
-                className={isToday ? 'event-calendar-today' : ''}
-                aria-current={isToday ? 'date' : undefined}
-              >
-                {date.getUTCDate()}
-              </time>
-              {dayEvents.length > 0 && (
-                <span className="event-calendar-day-dot" aria-hidden="true" />
-              )}
-              {dayEvents.map((event) => {
-                const state = event.status === 'CANCELLED' ? 'cancelled' : timeState(event);
-                const startsToday = event.startTime?.slice(0, 10) === key;
-                return (
-                  <Link
-                    className={`event-calendar-link event-calendar-link-${state}${event.status === 'DRAFT' ? ' is-draft' : ''}`}
-                    key={event.id}
-                    to={`/events/${event.id}`}
-                    {...intentProps(() => warm(event.id))}
-                    title={event.name}
-                    aria-label={`${event.name} · ${pad(date.getUTCDate())}/${pad(month)}/${year}${startsToday && event.startTime ? ` · ${event.startTime.slice(11, 16)}` : ''}`}
-                  >
-                    <strong>
-                      {startsToday && event.startTime ? event.startTime.slice(11, 16) : 'Tiếp diễn'}
-                    </strong>
-                    <span>{event.name}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          );
-        })}
-      </div>
-      <div className="event-calendar-legend">
-        <span>
-          <i className="event-legend-dot event-legend-memorial" />
-          Ngày giỗ
-        </span>
-        <span>
-          <i className="event-legend-dot" />
-          Hoạt động dòng họ
-        </span>
-        <span>Chọn sự kiện để xem chi tiết</span>
-      </div>
-    </section>
-  );
+export function ApiEventsPage() {
+  const { userId, clanId, tree } = useActiveClan();
+  return <EventsDirectory key={`${userId}:${clanId}:${tree?.id ?? 'none'}`} />;
 }
 
-export function ApiEventsPage() {
+function EventsDirectory() {
   const { clan, clanId, isOwner, tree } = useActiveClan();
   const warm = useEventIntent(clanId);
   const owner = isOwner === true;
@@ -258,6 +146,13 @@ export function ApiEventsPage() {
   const status = (params.get('status') ?? 'all') as StatusFilter;
   const [search, setSearch] = useState('');
   const [placesOpen, setPlacesOpen] = useState(false);
+  const [daySelection, setDaySelection] = useState<{ month: string; key: string } | null>(null);
+  const monthKey = `${String(year).padStart(4, '0')}-${pad(month)}`;
+  const selectedDay =
+    view === 'calendar' && daySelection?.month === monthKey ? daySelection.key : null;
+  const pageTitle = useRef<HTMLHeadingElement>(null);
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
+  const focusedResult = useRef<HTMLElement | null>(null);
   const update = (patch: Record<string, string | null>) =>
     setParams(
       (previous) => {
@@ -295,6 +190,8 @@ export function ApiEventsPage() {
   );
   const filtered = useMemo(() => {
     const words = foldVietnamese(search).split(/\s+/).filter(Boolean);
+    // Previous results belong to the previous request's month/filters, not this heading.
+    if (monthEvents.isPlaceholderData || monthEvents.isError) return [];
     return (monthEvents.data?.content ?? []).filter((event) => {
       if (status === 'upcoming' || status === 'ongoing' || status === 'past')
         if (event.status !== 'PUBLISHED' || timeState(event, now) !== status) return false;
@@ -305,12 +202,38 @@ export function ApiEventsPage() {
       );
       return words.every((word) => text.includes(word));
     });
-  }, [monthEvents.data, status, search, locations.data, now]);
+  }, [
+    monthEvents.data,
+    monthEvents.isPlaceholderData,
+    monthEvents.isError,
+    status,
+    search,
+    locations.data,
+    now,
+  ]);
+  const loadingMonth = monthEvents.isPending || monthEvents.isPlaceholderData;
+  const displayed = selectedDay
+    ? filtered.filter((event) => coversDay(event, selectedDay))
+    : filtered;
+  const displayedRevision = displayed.map((event) => event.id).join(',');
+  useEffect(() => {
+    const previous = focusedResult.current;
+    if (previous && !previous.isConnected) {
+      focusedResult.current = null;
+      if (document.activeElement === document.body)
+        (resultsHeading.current ?? pageTitle.current)?.focus({ preventScroll: true });
+    }
+  }, [displayedRevision, loadingMonth, monthEvents.isError, selectedDay, view]);
   const changeMonth = (offset: number) => {
     const total = year * 12 + (month - 1) + offset;
-    update({ month: `${Math.floor(total / 12)}-${pad((total % 12) + 1)}` });
+    if (total < 100 * 12 || total > 9999 * 12 + 11) return;
+    setDaySelection(null);
+    update({
+      month: `${String(Math.floor(total / 12)).padStart(4, '0')}-${pad((total % 12) + 1)}`,
+    });
   };
   const resetFilters = () => {
+    setDaySelection(null);
     setSearch('');
     update({ type: null, status: null });
   };
@@ -333,7 +256,9 @@ export function ApiEventsPage() {
     <div className="events-page">
       <header className="events-page-header">
         <div>
-          <h1>Sự kiện dòng họ</h1>
+          <h1 ref={pageTitle} tabIndex={-1}>
+            Sự kiện dòng họ
+          </h1>
           <p>Ngày giỗ, cuộc họp, hoạt động khuyến học và các dịp sum họp của dòng họ.</p>
         </div>
         <div className="events-header-actions">
@@ -389,8 +314,11 @@ export function ApiEventsPage() {
           <div className="event-metric-value">
             <strong>
               {count(
-                monthEvents.data?.content.filter((event) => event.status !== 'CANCELLED').length,
-                monthEvents.isPending,
+                monthEvents.isError
+                  ? undefined
+                  : monthEvents.data?.content.filter((event) => event.status !== 'CANCELLED')
+                      .length,
+                loadingMonth,
               )}
             </strong>
             <small>
@@ -425,7 +353,10 @@ export function ApiEventsPage() {
             <button
               type="button"
               aria-pressed={view === 'list'}
-              onClick={() => update({ view: 'list' })}
+              onClick={() => {
+                setDaySelection(null);
+                update({ view: 'list' });
+              }}
             >
               <LayoutList size={17} aria-hidden="true" />
               Danh sách
@@ -448,7 +379,10 @@ export function ApiEventsPage() {
             className="select"
             aria-label="Loại sự kiện"
             value={type}
-            onChange={(event) => update({ type: event.target.value })}
+            onChange={(event) => {
+              setDaySelection(null);
+              update({ type: event.target.value });
+            }}
           >
             <option value="all">Loại sự kiện: Tất cả</option>
             {(Object.keys(eventTypeLabels) as EventType[]).map((value) => (
@@ -461,7 +395,10 @@ export function ApiEventsPage() {
             className="select"
             aria-label="Trạng thái sự kiện"
             value={status}
-            onChange={(event) => update({ status: event.target.value })}
+            onChange={(event) => {
+              setDaySelection(null);
+              update({ status: event.target.value });
+            }}
           >
             <option value="all">Trạng thái: Tất cả</option>
             <option value="upcoming">Sắp diễn ra</option>
@@ -514,18 +451,29 @@ export function ApiEventsPage() {
               year={year}
               month={month}
               items={filtered}
+              selectedDay={selectedDay}
+              pending={monthEvents.isFetching}
+              onSelectDay={(key) => setDaySelection({ month: monthKey, key })}
               onChangeMonth={changeMonth}
-              onToday={() => update({ month: null })}
+              onToday={() => {
+                setDaySelection(null);
+                update({ month: null });
+              }}
             />
           )}
           <section
             className="event-results"
             aria-label="Sự kiện phù hợp"
             aria-busy={monthEvents.isFetching}
+            onFocusCapture={(event) => {
+              focusedResult.current = event.target instanceof HTMLElement ? event.target : null;
+            }}
           >
             <div className="event-results-heading">
-              <h2>{heading}</h2>
-              <Badge>{filtered.length} sự kiện</Badge>
+              <h2 ref={resultsHeading} tabIndex={-1}>
+                {selectedDay ? `Sự kiện ngày ${calendarDayLabel(selectedDay)}` : heading}
+              </h2>
+              <Badge>{loadingMonth ? 'Đang tải…' : `${displayed.length} sự kiện`}</Badge>
               <button
                 className="event-history-link"
                 type="button"
@@ -535,11 +483,32 @@ export function ApiEventsPage() {
                 <ChevronRight size={16} aria-hidden="true" />
               </button>
             </div>
-            {monthEvents.isPending ? (
+            <p
+              className={`api-calendar-status${!loadingMonth && !monthEvents.isFetching && !selectedDay ? ' sr-only' : ''}`}
+              role="status"
+            >
+              {loadingMonth
+                ? `Đang tải lịch tháng ${month}/${year}…`
+                : monthEvents.isFetching
+                  ? 'Đang cập nhật lịch sự kiện…'
+                  : selectedDay
+                    ? `Đang xem sự kiện ngày ${calendarDayLabel(selectedDay)}.`
+                    : `Đã tải ${displayed.length} sự kiện trong tháng.`}
+            </p>
+            {selectedDay && (
+              <button
+                type="button"
+                className="button button-ghost api-calendar-clear"
+                onClick={() => setDaySelection(null)}
+              >
+                Xem cả tháng
+              </button>
+            )}
+            {loadingMonth ? (
               <WorkspaceSkeleton rows={3} label="Đang tải sự kiện…" />
-            ) : filtered.length ? (
+            ) : displayed.length ? (
               <div className="event-cards">
-                {filtered.map((event) => (
+                {displayed.map((event) => (
                   <EventCard
                     key={event.id}
                     event={event}
@@ -584,7 +553,7 @@ export function ApiEventsPage() {
                 />
               </div>
             )}
-            {monthEvents.data && !monthEvents.data.last && (
+            {!loadingMonth && monthEvents.data && !monthEvents.data.last && (
               <p className="muted">
                 Tháng này có rất nhiều sự kiện; đang hiển thị 100 sự kiện đầu tiên.
               </p>

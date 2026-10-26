@@ -46,8 +46,8 @@ export function DevelopingFeaturePage({
         </div>
       </section>
       {alternatives.length > 0 && (
-        <section className="developing-alternatives" aria-label="Có thể dùng ngay">
-          <h2>Bạn có thể dùng ngay</h2>
+        <section className="developing-alternatives" aria-label="Khám phá thêm">
+          <h2>Khám phá thêm</h2>
           <div>
             {alternatives.map((item) => (
               <Link key={item.to} to={item.to} className="card">

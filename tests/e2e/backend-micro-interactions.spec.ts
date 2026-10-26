@@ -150,6 +150,74 @@ test('an underlined tab row slides its underline (and soft background) to the ne
   expect(errors).toEqual([]);
 });
 
+test('a moving choice settles immediately when reduced motion is enabled and stays still afterwards', async ({
+  page,
+}) => {
+  const { errors } = await open(page, '/relationships');
+  const group = page.locator('.relationship-view-tabs');
+  const generations = group.getByRole('button', { name: 'Tra cứu Đời & Thế hệ' });
+  const people = group.getByRole('button', { name: 'Quan hệ giữa hai người' });
+  // Hold a genuine WAAPI flight in its middle so this checks cancellation, rather than relying
+  // on the machine completing the preference change within the normal 360 ms flight.
+  await group.evaluate((element) => {
+    const pill = element.querySelector<HTMLElement>('.vl-glide')!;
+    const animate = pill.animate.bind(pill);
+    pill.animate = (...args: Parameters<HTMLElement['animate']>) => {
+      const animation = animate(...args);
+      animation.pause();
+      animation.currentTime = 100;
+      return animation;
+    };
+  });
+  await generations.click();
+  await expect(group).toHaveAttribute('data-gliding');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(group).not.toHaveAttribute('data-gliding');
+  await expect(generations).toHaveCSS('background-color', GREEN);
+  await expect
+    .poll(() => group.locator('.vl-glide').evaluate((pill) => pill.getAnimations().length))
+    .toBe(0);
+  await people.click();
+  await expect(people).toHaveAttribute('aria-pressed', 'true');
+  await expect(group).not.toHaveAttribute('data-gliding');
+  await expect
+    .poll(() => group.locator('.vl-glide').evaluate((pill) => pill.getAnimations().length))
+    .toBe(0);
+  await expect(people).toHaveCSS('background-color', GREEN);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await generations.click();
+  await expect(generations).toHaveAttribute('aria-pressed', 'true');
+  await expect(group).toHaveAttribute('data-gliding');
+  expect(errors).toEqual([]);
+});
+
+test('resizing a group during a flight restores the selected option instead of leaving an offset pill', async ({
+  page,
+}) => {
+  const { errors } = await open(page, '/relationships');
+  const group = page.locator('.relationship-view-tabs');
+  await group.evaluate((element) => {
+    const pill = element.querySelector<HTMLElement>('.vl-glide')!;
+    const animate = pill.animate.bind(pill);
+    pill.animate = (...args: Parameters<HTMLElement['animate']>) => {
+      const animation = animate(...args);
+      animation.pause();
+      animation.currentTime = 100;
+      return animation;
+    };
+  });
+  const generations = group.getByRole('button', { name: 'Tra cứu Đời & Thế hệ' });
+  await generations.click();
+  await expect(group).toHaveAttribute('data-gliding');
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await expect(group).not.toHaveAttribute('data-gliding');
+  await expect(generations).toHaveCSS('background-color', GREEN);
+  await expect
+    .poll(() => group.locator('.vl-glide').evaluate((pill) => pill.getAnimations().length))
+    .toBe(0);
+  expect(errors).toEqual([]);
+});
+
 test('buttons give under the pointer and spring back when let go', async ({ page }) => {
   await open(page, '/members');
   const add = page.locator('main').getByRole('link', { name: 'Thêm thành viên' }).first();

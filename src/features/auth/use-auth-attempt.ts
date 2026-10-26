@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { isMockMode } from '@/shared/config/env';
-import { OFFLINE_SESSION_KEY } from './api/offline-accounts';
+import { OFFLINE_SESSION_KEY } from './api/offline-keys';
 import { useSession } from './session';
 import { tokenSessionEpoch } from '@/shared/api/token-session';
 

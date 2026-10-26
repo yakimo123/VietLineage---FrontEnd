@@ -1,10 +1,12 @@
 import { z } from 'zod';
-import { isMockMode } from '@/shared/config/env';
 import { mockAuthAdapter } from '@/mocks/auth';
 import { loginSchema, registerSchema, resetSchema } from '../schemas';
 import type { LoginInput, OAuthProvider, RegisterInput } from '../schemas';
 import { getOAuthConfigurationIssue } from './oauth-config';
 import { backendAuth } from './backend-auth';
+
+// Local build flag lets the bundler remove the offline branch before generating chunks.
+const isMockMode = import.meta.env.VITE_DATA_MODE !== 'api';
 
 /** Mock and verified Spring adapters stay separate; API errors never fall back to fixtures. */
 export const authApi = {

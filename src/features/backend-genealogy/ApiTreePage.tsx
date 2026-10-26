@@ -48,6 +48,7 @@ import {
 import { bloodlineToFounder, type Bloodline } from './bloodline';
 import {
   GROWTH_CARD_LIMIT,
+  cancelTreeMotion,
   motionAllowed,
   playRearrange,
   playZoom,
@@ -91,6 +92,23 @@ function centerSelected(
   });
 }
 
+/**
+ * On a laptop or projector the drawing area runs past the bottom of the window, and a fitted or
+ * re-centred tree sits in the middle of that area — below the fold. Scroll the page just enough
+ * to bring that middle into view, never past the top of the tree card, so the zoom buttons stay
+ * reachable. Nothing moves when the middle is already in sight.
+ */
+function revealDrawing(viewport: HTMLElement | null) {
+  if (!viewport) return;
+  const area = viewport.getBoundingClientRect();
+  const middle = area.top + area.height / 2;
+  const margin = 80;
+  if (middle >= margin && middle <= window.innerHeight - margin) return;
+  const card = viewport.closest('.genealogy-workspace') ?? viewport;
+  const by = Math.min(card.getBoundingClientRect().top, middle - window.innerHeight / 2);
+  window.scrollBy({ top: by, behavior: scrollBehavior() });
+}
+
 /** Trees already grown in this page session: the growth plays on the first open only. */
 const grownTrees = new Set<string>();
 
@@ -117,9 +135,13 @@ class Rearrange extends Component<RearrangeProps> {
   getSnapshotBeforeUpdate(previous: Readonly<RearrangeProps>): RearrangeSnapshot | null {
     if (previous.layout === this.props.layout) return null;
     const viewport = this.props.viewport.current;
-    return {
+    const snapshot = {
       boxes: this.props.animate && viewport && motionAllowed() ? snapshotCards(viewport) : null,
     };
+    // Capture the currently drawn positions, then remove the previous effect before measuring
+    // the incoming layout. Rapid changes should not stack offsets or revive old connectors.
+    if (viewport) cancelTreeMotion(viewport);
+    return snapshot;
   }
   componentDidUpdate(
     _previous: Readonly<RearrangeProps>,
@@ -217,6 +239,19 @@ function TreeWorkspace({
   );
   const numbered = generations && generations.of.size > 0 ? generations : null;
   const nodes = graph.data?.nodes;
+  useEffect(() => {
+    const host = canvas.current;
+    if (!host) return;
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const cancel = () => {
+      if (preference.matches) cancelTreeMotion(host);
+    };
+    preference.addEventListener('change', cancel);
+    return () => {
+      preference.removeEventListener('change', cancel);
+      cancelTreeMotion(host);
+    };
+  }, [graph.isSuccess]);
   const shown = (id: number | undefined) =>
     id !== undefined && nodes?.some((node) => node.id === id) ? id : null;
   // Open on the reader's own profile, else on the founder at the top of the tree.
@@ -552,6 +587,7 @@ function TreeWorkspace({
                     parseFloat(style.paddingBottom);
                   const next = Math.min(1, width / layout.width, height / layout.height);
                   zoomTo(Math.max(0.15, Math.floor(next * 100) / 100), true);
+                  revealDrawing(viewport);
                 }}
               >
                 <Maximize size={15} />
@@ -561,7 +597,10 @@ function TreeWorkspace({
                 className="genealogy-center"
                 type="button"
                 aria-label="Đưa về người đang chọn"
-                onClick={() => centerSelected(canvas.current, focusId)}
+                onClick={() => {
+                  centerSelected(canvas.current, focusId);
+                  revealDrawing(canvas.current);
+                }}
               >
                 <Crosshair size={16} />
               </button>

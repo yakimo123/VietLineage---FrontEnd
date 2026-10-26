@@ -48,8 +48,8 @@ const pad = (value: number) => String(value).padStart(2, '0');
 export function monthRange(year: number, month: number) {
   const next = month === 12 ? { year: year + 1, month: 1 } : { year, month: month + 1 };
   return {
-    from: `${year}-${pad(month)}-01T00:00:00`,
-    to: `${next.year}-${pad(next.month)}-01T00:00:00`,
+    from: `${String(year).padStart(4, '0')}-${pad(month)}-01T00:00:00`,
+    to: `${String(next.year).padStart(4, '0')}-${pad(next.month)}-01T00:00:00`,
   };
 }
 export function currentMonth() {

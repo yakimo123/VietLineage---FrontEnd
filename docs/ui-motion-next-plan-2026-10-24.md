@@ -1,6 +1,6 @@
 # Kế hoạch nâng cấp UI và chuyển động VietLineage
 
-Ngày lập: 24/10/2026. Trạng thái: Duy đã duyệt; hoàn thành đợt mẫu ở danh sách thành viên và đợt 2 ngày 25/10. Chi tiết tại [biên bản đợt mẫu](member-list-motion-audit-2026-10-24.md) và [kiểm tra đợt 2](phase2-motion-audit-2026-10-25.md). Đợt 3–4 chưa thực thi.
+Ngày lập: 24/10/2026. Trạng thái: Duy đã duyệt; hoàn thành đợt mẫu ở danh sách thành viên, đợt 2 và đợt 3 ngày 25/10; chốt đợt 4 ngày 26/10 trong phạm vi đã kiểm. Chi tiết tại [biên bản đợt mẫu](member-list-motion-audit-2026-10-24.md), [kiểm tra đợt 2](phase2-motion-audit-2026-10-25.md), [kiểm tra lịch/timeline đợt 3](phase3-motion-audit-2026-10-25.md) và [kiểm tra UI desktop đợt 4](phase4-ui-audit-2026-10-26.md). Các thay đổi Codex/Claude ngày 25/10 được giữ nguyên và kiểm lại trên máy; không coi đây là nghiệm thu mobile hoặc mọi endpoint production.
 
 ## Mục tiêu và phạm vi
 
@@ -102,4 +102,4 @@ Rà lại identity của hàng phê duyệt đang phụ thuộc id-version: ch�
 - Hiệu năng CSS animation: https://web.dev/articles/animations-guide
 - Chuyển động do tương tác và giảm chuyển động: https://www.w3.org/WAI/WCAG21/Understanding/animation-from-interactions
 
-Phạm vi đã thực hiện: chốt mốc và kiểm tra nền (đợt 0) trong phạm vi trang thành viên, đợt 1 tại `/members`, rồi đợt 2 tại phê duyệt/bài viết/yêu cầu/thông báo. Đã kiểm tra lọc, bảng/lưới, phân trang, thao tác ghi được BE xác nhận, lỗi và quyền truy cập; chưa nghiệm thu toàn bộ màn hình hoặc các đợt 3–4. Mục bị loại rời DOM ngay, chỉ hàng còn lại/mục mới có chuyển động; không giữ bản sao riêng tư để làm hiệu ứng thoát.
+Phạm vi đã thực hiện: chốt mốc và kiểm tra nền (đợt 0) tại trang thành viên, đợt 1 ở `/members`, đợt 2 ở phê duyệt/bài viết/yêu cầu/thông báo, đợt 3 lịch/timeline và đợt 4 cây phức tạp/modal/sidebar/nội dung công khai. Chi tiết các ca và giới hạn ở từng biên bản. Mục bị loại rời DOM ngay, không giữ bản sao riêng tư để làm hiệu ứng thoát.

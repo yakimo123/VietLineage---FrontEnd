@@ -26,6 +26,8 @@ const dateOnly = (value?: string | null) => formatServerDateTime(value)?.split('
 const timeOnly = (value?: string | null) => formatServerDateTime(value)?.split(' · ')[1];
 const memberLogin = `/login?returnTo=${encodeURIComponent('/website')}`;
 const notFound = (error: unknown) => error instanceof ApiError && error.status === 404;
+const postUnavailable = (error: unknown) =>
+  error instanceof ApiError && [401, 403, 404].includes(error.status);
 
 /**
  * Reading rights obtained with an access code. They stay in this tab's memory only (never in
@@ -266,6 +268,13 @@ export function ApiGuestWebsitePage() {
           </Link>
           {post.isPending ? (
             <WorkspaceSkeleton rows={4} label="Đang mở bài viết…" />
+          ) : post.isError && !postUnavailable(post.error) ? (
+            <WorkspaceProblem
+              error={post.error}
+              title="Chưa tải được bài viết"
+              scope="bài viết"
+              retry={() => void post.refetch()}
+            />
           ) : post.isError ? (
             <EmptyState
               title="Bài viết không còn hiển thị"

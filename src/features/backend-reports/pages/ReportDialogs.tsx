@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { BookOpenText, Flag, Globe2, Network, ShieldCheck, UserRound, X } from 'lucide-react';
 import { ApiError } from '@/shared/api/client';
-import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { cycleDialogFocus, useLockedDialogFocus } from '@/shared/lib/dialog-focus';
 import { useDialogExit } from '@/shared/lib/dialog-exit';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
@@ -58,11 +58,13 @@ export function RequestsDialog({
       if (previous?.isConnected) previous.focus({ preventScroll: true });
     };
   }, []);
+  useLockedDialogFocus(ref, busy);
   return (
     <dialog
       ref={ref}
       className="requests-dialog"
       aria-labelledby={titleId}
+      tabIndex={-1}
       aria-busy={busy}
       data-closing={closing ? '' : undefined}
       inert={closing || undefined}

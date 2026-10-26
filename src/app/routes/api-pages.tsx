@@ -17,12 +17,12 @@ export function ApiHeritagePage() {
         {
           to: '/events',
           label: 'Ảnh của từng sự kiện',
-          note: 'Tải ảnh lên trong trang chi tiết sự kiện.',
+          note: 'Xem ảnh trong các sự kiện của dòng họ.',
         },
         {
           to: '/family-records',
           label: 'Nguồn tư liệu gia phả',
-          note: 'Đính kèm bằng chứng cho hồ sơ và quan hệ.',
+          note: 'Ghi và tra cứu nguồn tư liệu cho hồ sơ, quan hệ.',
         },
       ]}
     />

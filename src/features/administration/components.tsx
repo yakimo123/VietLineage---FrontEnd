@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 import { Badge, EmptyState, PageHeading } from '@/shared/ui';
-import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
+import { cycleDialogFocus, useLockedDialogFocus } from '@/shared/lib/dialog-focus';
 import { isDialogBackdropClick } from '@/shared/lib/dialog-backdrop';
 import { useSession } from '@/features/auth/session';
 import { canManageClan, canManageContent } from '@/features/auth/access';
@@ -110,10 +110,12 @@ export function AdminDialog({
       });
     };
   }, []);
+  useLockedDialogFocus(ref, busy);
   return (
     <dialog
       ref={ref}
       className={`admin-dialog ${wide ? 'admin-dialog-wide' : ''} ${drawer ? 'admin-dialog-drawer' : ''}`}
+      tabIndex={-1}
       onKeyDown={cycleDialogFocus}
       onClick={(event) => {
         if (!busy && isDialogBackdropClick(event)) onClose();
