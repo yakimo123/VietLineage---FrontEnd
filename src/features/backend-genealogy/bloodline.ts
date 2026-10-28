@@ -1,4 +1,5 @@
 import type { BackendGraph } from '@/features/backend-workspace/model';
+import { pathOf, scaledPath, scaleFamilyLayout } from './tree-editor/tree-arrangement';
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
@@ -134,6 +135,45 @@ const middle = (person: PlacedPerson): Point => ({
  */
 export function bloodlineInk(layout: FamilyLayout, line: Bloodline): BloodlineInk | null {
   if (!line.steps.length) return null;
+  const scale = layout.fontScale ?? 1;
+  if (Math.abs(scale - 1) > 0.00001) {
+    const normalized = scaleFamilyLayout(layout, 1 / scale);
+    normalized.fontScale = 1;
+    const ink = bloodlineInk(normalized, line);
+    return ink ? { ...ink, d: scaledPath(ink.d, scale) } : null;
+  }
+  if (layout.customized) {
+    const paths: string[] = [];
+    const order = new Map<number, number>();
+    const references = new Set<string>();
+    for (const step of line.steps) {
+      if (step.kind === 'partner') {
+        const link = layout.partners.find(
+          (item) =>
+            (item.fromId === step.fromId && item.toId === step.toId) ||
+            (item.toId === step.fromId && item.fromId === step.toId),
+        );
+        if (link) {
+          paths.push(link.path);
+          order.set(step.toId, order.size + 1);
+        }
+      } else {
+        const family = layout.families.find(
+          (item) => item.childIds.includes(step.childId) && item.parentIds.includes(step.parentId),
+        );
+        const drop = family?.drops.find((item) => item.childId === step.childId);
+        const stem = family?.stems.find((item) => item.parentIds.includes(step.parentId));
+        if (!drop?.route || !stem?.route) continue;
+        paths.push(pathOf([...drop.route].reverse().concat([...stem.route].reverse())));
+        if (drop.reference) {
+          const key = `${family!.id.split(':')[0]}:${step.childId}`;
+          if (layout.references.some((ref) => ref.key === key)) references.add(key);
+        }
+        order.set(step.parentId, order.size + 1);
+      }
+    }
+    return paths.length ? { d: paths.join(' '), order, references, steps: paths.length } : null;
+  }
   const at = new Map(layout.people.map((person) => [person.node.id, person]));
   const segments: Point[][] = [];
   let current: Point[] | null = null;

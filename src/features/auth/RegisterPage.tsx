@@ -1,14 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Mail, UserRound } from 'lucide-react';
-import { useMutation } from '@tanstack/react-query';
 import { AuthPanel, PasswordField, ProviderLinks } from './components/AuthPanel';
 import { authenticationDestination, authenticationPath, registerSchema } from './schemas';
 import { authApi } from './api/auth-api';
 import { isMockMode } from '@/shared/config/env';
 import { useSession } from './session';
 import { focusFirstInvalidControl } from './form-focus';
-import { useAuthAttempt, type AuthAttempt } from './use-auth-attempt';
+import { useAuthAttempt } from './use-auth-attempt';
+import { emailHandoff } from './email-handoff';
 import type { RegisterInput } from './schemas';
 
 export function RegisterPage() {
@@ -24,28 +24,50 @@ export function RegisterPage() {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const beginAttempt = useAuthAttempt();
-  const mutation = useMutation({
-    mutationFn: async (input: {
-      values: RegisterInput;
-      returnTo: string | null;
-      attempt: AuthAttempt;
-    }) => {
-      if (!input.attempt.isCurrent()) throw new Error('Yêu cầu đăng ký trước đã kết thúc.');
-      return { result: await authApi.register(input.values), input };
-    },
-    onSuccess: ({ result, input }) => {
-      if (!input.attempt.isCurrent()) return;
+  const [submittedEmail, setSubmittedEmail] = useState('');
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState('');
+  const inFlight = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  // Credentials live only in this form/request, never in shared mutation variables or results.
+  async function register(input: RegisterInput, returnTo: string | null) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    const attempt = beginAttempt();
+    setPending(true);
+    setFailure('');
+    try {
+      const result = await authApi.register(input);
+      if (!attempt.isCurrent()) return;
+      setValues((previous) => ({ ...previous, password: '', confirmPassword: '' }));
       if (!result.verificationRequired && result.user) {
         signIn(result.user);
-        navigate(authenticationDestination(result.user, input.returnTo), { replace: true });
+        navigate(authenticationDestination(result.user, returnTo), { replace: true });
+      } else {
+        setSubmittedEmail(input.email);
       }
-    },
-  });
+    } catch (error) {
+      if (attempt.isCurrent())
+        setFailure(
+          error instanceof Error ? error.message : 'Chưa tạo được tài khoản. Hãy thử lại.',
+        );
+    } finally {
+      inFlight.current = false;
+      if (mounted.current) setPending(false);
+    }
+  }
   const change = (key: keyof typeof values, value: string | boolean) =>
     setValues((previous) => ({ ...previous, [key]: value }));
   return (
     <AuthPanel>
-      {mutation.isSuccess ? (
+      {submittedEmail ? (
         <section className="auth-success" role="status">
           <CheckCircle2 size={42} />
           <h1>Kiểm tra hộp thư của bạn</h1>
@@ -56,6 +78,7 @@ export function RegisterPage() {
           <Link
             className="button button-primary full-width"
             to={authenticationPath('/verify-email', params.get('returnTo'))}
+            state={emailHandoff('verify-email', submittedEmail)}
           >
             Tiếp tục xác minh email
           </Link>
@@ -72,10 +95,10 @@ export function RegisterPage() {
           </p>
           <form
             noValidate
-            aria-busy={mutation.isPending}
+            aria-busy={pending}
             onSubmit={(event) => {
               event.preventDefault();
-              if (mutation.isPending) return;
+              if (pending) return;
               const parsed = registerSchema.safeParse(values);
               if (!parsed.success) {
                 setErrors(
@@ -87,11 +110,7 @@ export function RegisterPage() {
                 return;
               }
               setErrors({});
-              mutation.mutate({
-                values: parsed.data,
-                returnTo: params.get('returnTo'),
-                attempt: beginAttempt(),
-              });
+              void register(parsed.data, params.get('returnTo'));
             }}
           >
             <div className="field">
@@ -105,7 +124,7 @@ export function RegisterPage() {
                   value={values.fullName}
                   onChange={(event) => change('fullName', event.target.value)}
                   maxLength={100}
-                  disabled={mutation.isPending}
+                  disabled={pending}
                   aria-invalid={!!errors.fullName}
                   aria-describedby={errors.fullName ? 'register-full-name-error' : undefined}
                   placeholder="Nhập họ và tên đầy đủ"
@@ -129,7 +148,7 @@ export function RegisterPage() {
                   value={values.email}
                   onChange={(event) => change('email', event.target.value)}
                   maxLength={254}
-                  disabled={mutation.isPending}
+                  disabled={pending}
                   aria-invalid={!!errors.email}
                   aria-describedby={errors.email ? 'register-email-error' : undefined}
                   placeholder="tenban@example.com"
@@ -147,7 +166,7 @@ export function RegisterPage() {
               error={errors.password}
               value={values.password}
               onChange={(value) => change('password', value)}
-              disabled={mutation.isPending}
+              disabled={pending}
             />
             <p className="auth-help">Ít nhất 8 ký tự, gồm chữ hoa, chữ thường và chữ số.</p>
             <PasswordField
@@ -156,14 +175,14 @@ export function RegisterPage() {
               error={errors.confirmPassword}
               value={values.confirmPassword}
               onChange={(value) => change('confirmPassword', value)}
-              disabled={mutation.isPending}
+              disabled={pending}
             />
             <label className="checkbox-row">
               <input
                 type="checkbox"
                 id="register-terms"
                 checked={values.terms}
-                disabled={mutation.isPending}
+                disabled={pending}
                 onChange={(event) => change('terms', event.target.checked)}
                 aria-invalid={!!errors.terms}
                 aria-describedby={errors.terms ? 'register-terms-error' : undefined}
@@ -185,13 +204,13 @@ export function RegisterPage() {
                 {errors.terms}
               </span>
             )}
-            {mutation.error && (
+            {failure && (
               <p role="alert" className="field-error auth-feedback">
-                {mutation.error.message}
+                {failure}
               </p>
             )}
-            <button className="button button-primary full-width" disabled={mutation.isPending}>
-              {mutation.isPending ? 'Đang xử lý…' : 'Tạo tài khoản'}
+            <button className="button button-primary full-width" disabled={pending}>
+              {pending ? 'Đang xử lý…' : 'Tạo tài khoản'}
             </button>
             {isMockMode && (
               <p className="login-demo-note">

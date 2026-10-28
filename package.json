@@ -29,12 +29,14 @@
   "dependencies": {
     "@hookform/resolvers": "5.9.1",
     "@tanstack/react-query": "5.104.0",
+    "jspdf": "4.2.1",
     "lucide-react": "1.49.0",
     "qrcode": "1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-hook-form": "7.89.0",
     "react-router-dom": "7.18.4",
+    "svg2pdf.js": "2.8.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

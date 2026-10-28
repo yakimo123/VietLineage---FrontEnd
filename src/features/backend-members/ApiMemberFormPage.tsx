@@ -39,6 +39,7 @@ import {
 } from '@/features/backend-genealogy/model';
 import { genealogyRepository } from '@/features/backend-genealogy/repository';
 import { familyOf } from '@/features/backend-genealogy/family-layout';
+import { memberShortcut } from '@/features/backend-genealogy/tree-editor/tree-member-actions';
 import { memberDraft } from '@/features/backend-genealogy/MemberEditor';
 import { useTreeFacts } from './queries';
 import { dateToDraft, draftToDate, emptyDateDraft, type DateDraft } from './date-draft';
@@ -353,10 +354,42 @@ function MemberForm({
 }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { refresh } = useActiveClan();
+  const { refresh, userId } = useActiveClan();
+  const shortcut = useMemo(
+    () => (mode === 'create' ? memberShortcut(params, treeId) : null),
+    [mode, params, treeId],
+  );
+  const shortcutProfile = useQuery({
+    queryKey: ['api', userId, 'member-shortcut', treeId, shortcut?.memberId],
+    queryFn: ({ signal }) => genealogyRepository.member(treeId, shortcut!.memberId, signal),
+    enabled: Boolean(shortcut),
+    retry: false,
+    staleTime: 0,
+  });
+  const shortcutPerson =
+    shortcutProfile.isError || shortcutProfile.isFetching || shortcutProfile.data?.archived
+      ? undefined
+      : shortcutProfile.data;
+  const shortcutPending = Boolean(shortcut && shortcutProfile.isPending);
   const tree = useTreeFacts(treeId);
-  const people = tree.facts?.graph.nodes ?? [];
-  const byId = tree.facts?.byId ?? new Map<number, BackendNode>();
+  const people = useMemo(() => {
+    const nodes = tree.facts?.graph.nodes ?? [];
+    if (!shortcutPerson || nodes.some((node) => node.id === shortcutPerson.id)) return nodes;
+    // A focused branch can include a permitted person beyond the initial graph's cap.
+    const node: BackendNode = {
+      id: shortcutPerson.id,
+      fullName: shortcutPerson.fullName,
+      gender: shortcutPerson.gender,
+      lifeStatus: shortcutPerson.lifeStatus,
+      birthYear: shortcutPerson.birthDate?.year,
+      archived: shortcutPerson.archived,
+    };
+    return [...nodes, node];
+  }, [tree.facts, shortcutPerson]);
+  const byId = useMemo(
+    () => new Map<number, BackendNode>(people.map((node) => [node.id, node])),
+    [people],
+  );
   const generations = tree.facts?.generations.of;
   const current = useMemo(
     () => (member && tree.facts ? familyOf(tree.facts.graph, member.id) : null),
@@ -368,17 +401,43 @@ function MemberForm({
   const hasMother = current?.parents.some(
     (p) => p.edge.role === 'MOTHER' || (p.edge.role !== 'FATHER' && p.node.gender === 'FEMALE'),
   );
-  const [initial, setInitial] = useState(() => {
-    const prefill: Partial<Draft> = {};
-    if (mode === 'create') {
-      const parent = Number(params.get('parent'));
-      const spouse = Number(params.get('spouse'));
-      if (parent > 0) prefill[params.get('role') === 'MOTHER' ? 'motherId' : 'fatherId'] = parent;
-      if (spouse > 0) prefill.spouseId = spouse;
-    }
-    return initialDraft(member, prefill);
-  });
+  const [initial, setInitial] = useState(() => initialDraft(member, {}));
   const [draft, setDraft] = useState(initial);
+  const appliedShortcut = useRef<string | null>(null);
+  useEffect(() => {
+    if (!shortcut || !shortcutPerson) return;
+    const signature = `${treeId}:${shortcut.kind}:${shortcut.memberId}`;
+    if (appliedShortcut.current === signature) return;
+    appliedShortcut.current = signature;
+    const role =
+      shortcut.kind === 'parent'
+        ? (shortcut.role ??
+          (shortcutPerson.gender === 'FEMALE'
+            ? 'MOTHER'
+            : shortcutPerson.gender === 'MALE'
+              ? 'FATHER'
+              : null))
+        : null;
+    // Unknown parent roles need an explicit choice in the form, never a guessed father.
+    const apply = (previous: Draft): Draft =>
+      shortcut.kind === 'spouse'
+        ? previous.spouseId
+          ? previous
+          : { ...previous, spouseId: shortcut.memberId }
+        : role && !previous.fatherId && !previous.motherId
+          ? { ...previous, [role === 'MOTHER' ? 'motherId' : 'fatherId']: shortcut.memberId }
+          : previous;
+    setInitial(apply);
+    setDraft(apply);
+  }, [shortcut, shortcutPerson, treeId]);
+  const relationHeading = useRef<HTMLHeadingElement>(null);
+  const sectionFocused = useRef(false);
+  useEffect(() => {
+    if (params.get('section') !== 'relations' || tree.isPending || sectionFocused.current) return;
+    sectionFocused.current = true;
+    relationHeading.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    relationHeading.current?.focus({ preventScroll: true });
+  }, [params, tree.isPending]);
   /** The server copy the owner started from; saves and proposals carry its version. */
   const [base, setBase] = useState(member);
   const [merged, setMerged] = useState('');
@@ -426,19 +485,6 @@ function MemberForm({
         ? 'Thông tin thành viên mới chưa được lưu. Rời trang sẽ bỏ các thông tin đã nhập.'
         : 'Thay đổi hồ sơ chưa được gửi. Rời trang sẽ bỏ các thay đổi.',
   });
-  // A parent given in the link (“Thêm con” on the tree) takes its side once the tree is known.
-  const prefillParent = initial.fatherId;
-  const prefillNode = prefillParent ? byId.get(prefillParent) : undefined;
-  useEffect(() => {
-    if (prefillNode?.gender !== 'FEMALE') return;
-    const swap = (previous: Draft) =>
-      previous.fatherId === prefillNode.id && !previous.motherId
-        ? { ...previous, motherId: prefillNode.id, fatherId: null }
-        : previous;
-    setDraft(swap);
-    setInitial(swap);
-  }, [prefillNode]);
-
   const deceased = draft.lifeStatus === 'DECEASED';
   const derivedGeneration = (() => {
     const parents = [draft.fatherId, draft.motherId]
@@ -481,6 +527,12 @@ function MemberForm({
     setMerged('');
     let payload: ProfilePayload;
     try {
+      if (shortcutPending) throw new Error('Đang kiểm tra hồ sơ được chọn. Vui lòng chờ một chút.');
+      for (const id of [draft.fatherId, draft.motherId, draft.spouseId])
+        if (id && !byId.has(id))
+          throw new Error(
+            'Một người được chọn không còn trong phạm vi cây đang xem. Hãy chọn lại quan hệ.',
+          );
       payload = profilePayload(draft, treeId, base);
       // A stored alias type the form no longer offers only matters when the names are saved.
       if (
@@ -624,13 +676,31 @@ function MemberForm({
         {member ? `Về hồ sơ ${member.fullName}` : 'Tất cả thành viên'}
       </Link>
       <PageHeading {...heading} />
+      {shortcut && (
+        <div className="members-notice" role="status">
+          <Info size={18} />
+          <p>
+            {shortcutPending
+              ? 'Đang kiểm tra thành viên được chọn từ cây gia phả…'
+              : shortcutPerson
+                ? shortcut.kind === 'spouse'
+                  ? `Ghi nhận hôn phối mới với ${shortcutPerson.fullName}. Kiểm tra thông tin và nguồn trước khi lưu.`
+                  : shortcut.role ||
+                      shortcutPerson.gender === 'FEMALE' ||
+                      shortcutPerson.gender === 'MALE'
+                    ? `Thêm con cho ${shortcutPerson.fullName}. Chọn cha/mẹ còn lại khi đã biết; không tự lấy từ hôn phối hiện tại.`
+                    : `Chưa xác định vai cha/mẹ của ${shortcutPerson.fullName}. Chọn người này ở ô Cha hoặc Mẹ trong phần Quan hệ gia đình.`
+                : 'Không dùng được thông tin điền sẵn. Hãy chọn lại người trong phần Quan hệ gia đình.'}
+          </p>
+        </div>
+      )}
       <form
         className="card member-create-form"
         aria-busy={busy}
         onSubmit={(event) => void submit(event)}
         noValidate
       >
-        <fieldset disabled={busy} className="api-form-fieldset">
+        <fieldset disabled={busy || shortcutPending} className="api-form-fieldset">
           <section>
             <h2>
               <UserRound size={21} />
@@ -885,7 +955,7 @@ function MemberForm({
             </div>
           </section>
           <section>
-            <h2>
+            <h2 ref={relationHeading} tabIndex={-1} style={{ scrollMarginTop: 24 }}>
               <GitFork size={21} />
               Quan hệ gia đình
             </h2>

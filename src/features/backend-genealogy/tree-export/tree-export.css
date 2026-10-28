@@ -1,0 +1,153 @@
+.tree-export-dialog {
+  width: min(1060px, calc(100vw - 40px));
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 26px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 90px #012d1d30;
+}
+.tree-export-dialog header,
+.tree-export-dialog footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+.tree-export-dialog header .eyebrow {
+  margin: 0;
+}
+.tree-export-dialog h2 {
+  margin: 5px 0 16px;
+}
+.tree-export-body {
+  display: grid;
+  grid-template-columns: 290px 1fr;
+  gap: 24px;
+}
+.tree-export-controls > label {
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 16px;
+}
+.tree-export-controls fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.tree-export-controls legend {
+  font-weight: 600;
+  font-size: 12px;
+  padding: 0;
+  margin-bottom: 10px;
+}
+.tree-export-formats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.tree-export-formats label {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.tree-export-formats label:has(input:checked) {
+  border-color: #315b46;
+  background: #edf2e8;
+  color: #012d1d;
+}
+.tree-export-formats input {
+  accent-color: #012d1d;
+}
+.tree-export-size {
+  font-size: 11px;
+  font-weight: 600;
+  color: #315b46;
+}
+.tree-export-controls > .muted {
+  font-size: 11px;
+  line-height: 1.7;
+}
+.tree-export-warning {
+  border-left: 3px solid #b18943;
+  background: #f7efd9;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #6c4e1d;
+}
+.tree-export-preview {
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: #e7e4da;
+  min-height: 300px;
+  max-height: 520px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  padding: 16px;
+}
+.tree-export-preview img {
+  width: 100%;
+  height: 100%;
+  max-height: 480px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 6px #012d1d15);
+}
+.tree-export-preview > p {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+}
+.tree-export-dialog footer {
+  border-top: 1px solid var(--border);
+  padding-top: 18px;
+  margin-top: 22px;
+  justify-content: flex-end;
+}
+.tree-export-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #315b46;
+}
+.tree-export-dialog .field-error {
+  font-size: 12px;
+}
+@media (max-width: 850px) {
+  .tree-export-body {
+    grid-template-columns: 1fr;
+  }
+  .tree-export-preview {
+    max-height: 330px;
+    min-height: 200px;
+  }
+  .tree-export-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .tree-export-controls > label {
+    margin: 0;
+  }
+  .tree-export-controls > p {
+    grid-column: 1/-1;
+  }
+  .tree-export-dialog {
+    padding: 18px;
+  }
+}

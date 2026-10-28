@@ -1,0 +1,176 @@
+export type TreeMemberMenuPerson = {
+  id: number;
+  fullName: string;
+  gender?: string | null;
+  archived?: boolean;
+};
+
+export type TreeMemberAction = {
+  id: string;
+  label: string;
+  group: 'Xem hồ sơ' | 'Khám phá' | 'Bổ sung gia đình' | 'Quản lý';
+  icon:
+    | 'profile'
+    | 'story'
+    | 'family'
+    | 'ancestors'
+    | 'descendants'
+    | 'relationship'
+    | 'child'
+    | 'spouse'
+    | 'parents'
+    | 'edit'
+    | 'archive';
+  href?: string;
+  scope?: 'ANCESTORS' | 'DESCENDANTS';
+};
+
+const validId = (value: number) => Number.isSafeInteger(value) && value > 0;
+
+/** Only the verified owner gets write shortcuts. A role label never grants these actions. */
+export function treeMemberActions({
+  member,
+  treeId,
+  owner,
+}: {
+  member: TreeMemberMenuPerson;
+  treeId: number;
+  owner: boolean;
+}): TreeMemberAction[] {
+  if (!validId(member.id) || !validId(treeId)) return [];
+  const profile = `/members/${member.id}`;
+  const actions: TreeMemberAction[] = [
+    { id: 'profile', label: 'Xem hồ sơ', group: 'Xem hồ sơ', icon: 'profile', href: profile },
+    {
+      id: 'story',
+      label: 'Xem tiểu sử',
+      group: 'Xem hồ sơ',
+      icon: 'story',
+      href: `${profile}?tab=story`,
+    },
+    {
+      id: 'family',
+      label: 'Xem cha mẹ, vợ/chồng và con',
+      group: 'Xem hồ sơ',
+      icon: 'family',
+      href: `/family-records?member=${member.id}`,
+    },
+    {
+      id: 'descendants',
+      label: 'Xem nhánh hậu duệ',
+      group: 'Khám phá',
+      icon: 'descendants',
+      scope: 'DESCENDANTS',
+    },
+    {
+      id: 'ancestors',
+      label: 'Xem tổ tiên',
+      group: 'Khám phá',
+      icon: 'ancestors',
+      scope: 'ANCESTORS',
+    },
+    {
+      id: 'relationship',
+      label: 'Tìm quan hệ',
+      group: 'Khám phá',
+      icon: 'relationship',
+      href: `/relationships?from=${member.id}`,
+    },
+  ];
+  if (!member.archived) {
+    if (owner) {
+      const roles: ('FATHER' | 'MOTHER')[] =
+        member.gender === 'MALE'
+          ? ['FATHER']
+          : member.gender === 'FEMALE'
+            ? ['MOTHER']
+            : ['FATHER', 'MOTHER'];
+      for (const role of roles)
+        actions.push({
+          id: `child-${role.toLowerCase()}`,
+          label:
+            roles.length === 1 ? 'Thêm con' : `Thêm con (vai ${role === 'FATHER' ? 'cha' : 'mẹ'})`,
+          group: 'Bổ sung gia đình',
+          icon: 'child',
+          href: `/members/new?parent=${member.id}&role=${role}&tree=${treeId}`,
+        });
+      actions.push(
+        {
+          id: 'spouse',
+          label: 'Thêm vợ/chồng',
+          group: 'Bổ sung gia đình',
+          icon: 'spouse',
+          href: `/members/new?spouse=${member.id}&tree=${treeId}`,
+        },
+        {
+          id: 'parents',
+          label: 'Bổ sung cha/mẹ',
+          group: 'Bổ sung gia đình',
+          icon: 'parents',
+          href: `${profile}/edit?section=relations`,
+        },
+      );
+    }
+    actions.push({
+      id: 'edit',
+      label: owner ? 'Chỉnh sửa hồ sơ' : 'Đề xuất chỉnh sửa',
+      group: 'Quản lý',
+      icon: 'edit',
+      href: `${profile}/edit`,
+    });
+  }
+  if (owner)
+    actions.push({
+      id: 'lifecycle',
+      label: member.archived ? 'Quản lý khôi phục hồ sơ…' : 'Quản lý lưu trữ hồ sơ…',
+      group: 'Quản lý',
+      icon: 'archive',
+      href: `${profile}?tab=overview#member-management`,
+    });
+  return actions;
+}
+
+type Rect = { left: number; right: number; top: number };
+
+/** A fixed-position portal stays inside the browser even beside a zoomed/scrolled card. */
+export function treeMenuPosition(
+  anchor: Rect,
+  menu: { width: number; height: number },
+  viewport: { width: number; height: number },
+) {
+  const gap = 8;
+  const right = anchor.right + gap;
+  const desiredLeft =
+    right + menu.width <= viewport.width - gap ? right : anchor.left - menu.width - gap;
+  return {
+    left: Math.max(gap, Math.min(desiredLeft, Math.max(gap, viewport.width - menu.width - gap))),
+    top: Math.max(gap, Math.min(anchor.top, Math.max(gap, viewport.height - menu.height - gap))),
+  };
+}
+
+/** Route hints are not authority; only parse positive safe integers before querying the BE. */
+export function shortcutMemberId(value: string | null) {
+  if (!value || !/^[1-9]\d{0,15}$/.test(value)) return null;
+  const id = Number(value);
+  return validId(id) ? id : null;
+}
+
+export type MemberShortcut =
+  | { kind: 'parent'; memberId: number; role: 'FATHER' | 'MOTHER' | null }
+  | { kind: 'spouse'; memberId: number };
+
+export function memberShortcut(params: URLSearchParams, treeId: number): MemberShortcut | null {
+  const hintedTree = params.get('tree');
+  if (hintedTree !== null && shortcutMemberId(hintedTree) !== treeId) return null;
+  const parent = params.get('parent');
+  const spouse = params.get('spouse');
+  if ((parent !== null) === (spouse !== null)) return null;
+  if (parent !== null) {
+    const memberId = shortcutMemberId(parent);
+    const role = params.get('role');
+    if (!memberId || (role !== null && role !== 'FATHER' && role !== 'MOTHER')) return null;
+    return { kind: 'parent', memberId, role };
+  }
+  const memberId = shortcutMemberId(spouse);
+  return memberId ? { kind: 'spouse', memberId } : null;
+}

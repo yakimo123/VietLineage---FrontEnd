@@ -4,6 +4,8 @@ Giao diện VietLineage viết bằng React, TypeScript và Vite, giữ bố c�
 
 Các lượt kiểm tra mới nhất: [demo và sẵn sàng public](docs/release-demo-audit-2026-10-26.md), [kịch bản hội đồng](docs/mentor-demo-2026-10-26.md), [UI desktop và cây phức tạp](docs/phase4-ui-audit-2026-10-26.md), [tra cứu quan hệ, chuyển động và tách build API](docs/desktop-continuation-2026-10-26.md). Kết quả FE không thay cho nghiệm thu BE/provider hoặc phát hành production.
 
+Đợt yêu cầu leader ngày 27/10: đã thêm giữ email đăng ký → xác minh → đăng nhập, menu tại thành viên, sắp xếp vị trí có hoàn tác, giao diện riêng cho cây và xuất PNG/PDF tiếng Việt. Xem [hướng dẫn và kết quả kiểm tra cây](docs/leader-tree-editor-verification-2026-10-27.md). Bố cục/nền/chữ hiện chỉ giữ trong phiên trang; chưa có API đồng bộ cấu hình lên tài khoản hoặc cho cả dòng họ.
+
 ## Chạy với backend (Docker)
 
 1. Trong repo backend, bật Docker Desktop rồi chạy (chi tiết ở `docs/local-development.md` của backend):

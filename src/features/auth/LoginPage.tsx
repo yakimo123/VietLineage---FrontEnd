@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeft, Mail } from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { Brand } from '@/shared/ui';
 import { useSession } from './session';
@@ -12,12 +12,18 @@ import { useAuthAttempt, type AuthAttempt } from './use-auth-attempt';
 import type { LoginInput } from './schemas';
 import './auth.css';
 import { isMockMode } from '@/shared/config/env';
+import { readEmailHandoff } from './email-handoff';
 
 export function LoginPage() {
   const { signIn } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [values, setValues] = useState({ identifier: '', password: '', remember: false });
+  const location = useLocation();
+  const [values, setValues] = useState(() => ({
+    identifier: readEmailHandoff(location.state, 'login-email'),
+    password: '',
+    remember: false,
+  }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const beginAttempt = useAuthAttempt();
   const mutation = useMutation({

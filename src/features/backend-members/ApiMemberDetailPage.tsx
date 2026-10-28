@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   Archive,
@@ -728,6 +728,8 @@ function OwnerTools({
   treeId: number;
   onDone: () => void;
 }) {
+  const section = useRef<HTMLElement>(null);
+  const location = useLocation();
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const command = member.archived ? 'restore' : 'archive';
@@ -739,12 +741,20 @@ function OwnerTools({
     },
   });
   useEffect(() => {
+    if (location.hash !== '#member-management') return;
+    const frame = requestAnimationFrame(() => {
+      section.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+      section.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [member.id, location.hash]);
+  useEffect(() => {
     if (open && !dialog.current?.open) dialog.current?.showModal();
     if (!open && dialog.current?.open) dialog.current.close();
   }, [open]);
   return (
     <>
-      <section className="card member-section api-owner-tools">
+      <section ref={section} id="member-management" className="card member-section api-owner-tools">
         <h2>
           <ShieldCheck size={21} />
           Quản lý hồ sơ

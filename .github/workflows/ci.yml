@@ -65,6 +65,11 @@ jobs:
         run: npm run test:e2e:desktop -- tests/e2e/backend-relationship-recovery.spec.ts tests/e2e/backend-member-access-recovery.spec.ts --output=test-results/api-relationship-recovery
         env:
           PLAYWRIGHT_AUTH_API_AUDIT: 'true'
+      - name: Email handoff and tree editor contracts
+        run: npm run test:e2e:desktop -- tests/e2e/backend-auth-email-handoff.spec.ts tests/e2e/backend-tree-member-menu.spec.ts tests/e2e/backend-tree-arrangement.spec.ts tests/e2e/backend-tree-editor-large.spec.ts tests/e2e/backend-tree-export-encoder.spec.ts tests/e2e/backend-tree-export-dialog.spec.ts --output=test-results/api-tree-editor
+        env:
+          PLAYWRIGHT_AUTH_API_AUDIT: 'true'
+          PLAYWRIGHT_TREE_EXPORT_ENCODER: 'true'
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

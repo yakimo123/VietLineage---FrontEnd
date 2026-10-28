@@ -1,0 +1,244 @@
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
+import {
+  Archive,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  BookOpen,
+  GitFork,
+  Heart,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  RefreshCw,
+  UserRound,
+  Users,
+  X,
+} from 'lucide-react';
+import {
+  treeMemberActions,
+  treeMenuPosition,
+  type TreeMemberAction,
+  type TreeMemberMenuPerson,
+} from './tree-member-actions';
+import './tree-member-menu.css';
+
+const icons = {
+  profile: UserRound,
+  story: BookOpen,
+  family: Users,
+  ancestors: ArrowUpFromLine,
+  descendants: ArrowDownToLine,
+  relationship: GitFork,
+  child: Plus,
+  spouse: Heart,
+  parents: Users,
+  edit: Pencil,
+  archive: Archive,
+};
+
+export type TreeMemberMenuProps = {
+  anchor: HTMLElement;
+  member: TreeMemberMenuPerson;
+  treeId: number;
+  owner: boolean;
+  /** True only after a current, permitted profile has been read and its ID/tree checked. */
+  ready: boolean;
+  loading?: boolean;
+  problem?: string | null;
+  onRetry?: () => void;
+  onScope: (direction: 'ANCESTORS' | 'DESCENDANTS') => void;
+  onClose: () => void;
+};
+
+/** A menu opened from a tree card, never a second place that mutates genealogy data. */
+export function TreeMemberMenu({
+  anchor,
+  member,
+  treeId,
+  owner,
+  ready,
+  loading = false,
+  problem,
+  onRetry,
+  onScope,
+  onClose,
+}: TreeMemberMenuProps) {
+  const labelId = useId();
+  const menu = useRef<HTMLDivElement>(null);
+  const shell = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState({ left: -1000, top: -1000 });
+  const callbacks = useRef({ onClose, onScope, onRetry });
+  callbacks.current = { onClose, onScope, onRetry };
+  const actions = ready ? treeMemberActions({ member, treeId, owner }) : [];
+  const signature = actions.map((item) => item.id).join(':');
+  const close = (restoreFocus: boolean) => {
+    if (restoreFocus && anchor.isConnected) anchor.focus({ preventScroll: true });
+    callbacks.current.onClose();
+  };
+
+  useLayoutEffect(() => {
+    const root = shell.current;
+    if (!root) return;
+    const place = () => {
+      if (!anchor.isConnected) {
+        callbacks.current.onClose();
+        return;
+      }
+      const rect = root.getBoundingClientRect();
+      setPosition(
+        treeMenuPosition(anchor.getBoundingClientRect(), rect, {
+          width: window.innerWidth,
+          height: window.innerHeight,
+        }),
+      );
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    const observe = new ResizeObserver(place);
+    observe.observe(root);
+    return () => {
+      observe.disconnect();
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [anchor, signature, loading, problem]);
+
+  useLayoutEffect(() => {
+    const root = menu.current;
+    if (!root) return;
+    // Once a fresh profile arrives the first action replaces the loading/close control.
+    const frame = requestAnimationFrame(() =>
+      root.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [signature, loading, problem]);
+
+  useLayoutEffect(() => {
+    const outside = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !shell.current?.contains(event.target) &&
+        !anchor.contains(event.target)
+      )
+        callbacks.current.onClose();
+    };
+    document.addEventListener('pointerdown', outside, true);
+    return () => document.removeEventListener('pointerdown', outside, true);
+  }, [anchor]);
+
+  const keyboard = (event: KeyboardEvent<HTMLDivElement>) => {
+    const root = menu.current;
+    if (!root) return;
+    const items = [...root.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    let next: number | null = null;
+    if (event.key === 'ArrowDown') next = (index + 1) % items.length;
+    if (event.key === 'ArrowUp') next = (index - 1 + items.length) % items.length;
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End') next = items.length - 1;
+    if (next !== null && items[next]) {
+      event.preventDefault();
+      items[next].focus();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+    } else if (event.key === 'Tab') {
+      // Restore the invoking card before normal Tab order advances out of the menu.
+      close(true);
+    } else if (event.key === ' ' && event.target instanceof HTMLAnchorElement) {
+      event.preventDefault();
+      event.target.click();
+    }
+  };
+
+  const activated = (action: TreeMemberAction) => {
+    if (!ready) return;
+    if (action.scope) {
+      close(true);
+      callbacks.current.onScope(action.scope);
+    } else close(false);
+  };
+
+  return createPortal(
+    <div ref={shell} className="tree-member-menu" style={position}>
+      <div className="tree-member-menu-heading">
+        <span>Thao tác thành viên</span>
+        <strong id={labelId}>{member.fullName}</strong>
+      </div>
+      <div
+        ref={menu}
+        role="menu"
+        aria-labelledby={labelId}
+        aria-busy={loading}
+        onKeyDown={keyboard}
+        className="tree-member-menu-items"
+      >
+        {!ready &&
+          (loading ? (
+            <p className="tree-member-menu-feedback" role="status">
+              <LoaderCircle size={16} className="spin" />
+              Đang kiểm tra hồ sơ…
+            </p>
+          ) : (
+            <p className="tree-member-menu-feedback" role="alert">
+              {problem || 'Chưa mở được thao tác cho hồ sơ này.'}
+            </p>
+          ))}
+        {!ready && !loading && onRetry && (
+          <button
+            role="menuitem"
+            tabIndex={-1}
+            type="button"
+            onClick={() => callbacks.current.onRetry?.()}
+          >
+            <RefreshCw size={16} />
+            Thử lại
+          </button>
+        )}
+        {actions.map((action, index) => {
+          const Icon = icons[action.icon];
+          return (
+            <div key={action.id} role="none">
+              {actions[index - 1]?.group !== action.group && (
+                <div className="tree-member-menu-group" role="presentation">
+                  {action.group}
+                </div>
+              )}
+              {action.href ? (
+                <Link
+                  role="menuitem"
+                  tabIndex={-1}
+                  to={action.href}
+                  onClick={() => activated(action)}
+                >
+                  <Icon size={16} />
+                  <span>{action.label}</span>
+                </Link>
+              ) : (
+                <button
+                  role="menuitem"
+                  tabIndex={-1}
+                  type="button"
+                  onClick={() => activated(action)}
+                >
+                  <Icon size={16} />
+                  <span>{action.label}</span>
+                </button>
+              )}
+            </div>
+          );
+        })}
+        <div role="separator" className="tree-member-menu-separator" />
+        <button role="menuitem" tabIndex={-1} type="button" onClick={() => close(true)}>
+          <X size={16} />
+          Đóng menu
+        </button>
+      </div>
+    </div>,
+    document.body,
+  );
+}

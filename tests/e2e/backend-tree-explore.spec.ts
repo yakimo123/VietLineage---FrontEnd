@@ -185,7 +185,14 @@ test('finding someone by name from far out zooms in, brings them into sight and 
   await expect(found).toHaveClass(/tree-person--focus/);
   const ring = page.locator('.api-tree-reveal');
   await expect(ring).toHaveCount(1);
-  const [ringBox, cardBox] = [(await ring.boundingBox())!, (await found.boundingBox())!];
+  // Measure together: smooth page scrolling can move both elements between two protocol calls.
+  const [ringBox, cardBox] = await page.evaluate(
+    ({ ring, card }) => [
+      ring!.getBoundingClientRect().toJSON(),
+      card!.getBoundingClientRect().toJSON(),
+    ],
+    { ring: await ring.elementHandle(), card: await found.elementHandle() },
+  );
   expect(Math.abs(ringBox.x + ringBox.width / 2 - (cardBox.x + cardBox.width / 2))).toBeLessThan(3);
   expect(Math.abs(ringBox.y + ringBox.height / 2 - (cardBox.y + cardBox.height / 2))).toBeLessThan(
     3,

@@ -1,0 +1,152 @@
+@font-face {
+  font-family: 'Noto Serif';
+  src: url('/assets/tree-fonts/noto-serif-400.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Noto Serif';
+  src: url('/assets/tree-fonts/noto-serif-700.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+.tree-appearance-dialog {
+  width: min(600px, calc(100vw - 40px));
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 26px;
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: 0 24px 90px #012d1d30;
+}
+.tree-appearance-dialog header,
+.tree-appearance-dialog footer,
+.tree-appearance-dialog footer > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tree-appearance-dialog h2 {
+  margin: 4px 0 10px;
+}
+.tree-appearance-dialog header .eyebrow {
+  margin: 0;
+}
+.tree-appearance-dialog > .muted {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.tree-appearance-preview {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  min-height: 190px;
+  display: grid;
+  place-content: center;
+  padding: 20px;
+  margin: 18px 0;
+  gap: 12px;
+  text-align: center;
+  color: #012d1d;
+}
+.tree-appearance-preview > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid #8b9a86;
+  border-top: 4px solid #b78b41;
+  border-radius: 10px;
+  background: #fffdf6;
+  padding: 16px 28px;
+}
+.tree-appearance-preview p {
+  font:
+    11px 'Be Vietnam Pro',
+    sans-serif;
+  margin: 0;
+  color: #526554;
+}
+.tree-appearance-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 18px 0;
+}
+.tree-appearance-fields label {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.tree-appearance-fields input[type='color'] {
+  width: 100%;
+  height: 42px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 5px;
+}
+.tree-background-upload {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 1px dashed #8b9a86;
+  border-radius: 10px;
+  padding: 14px;
+  position: relative;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  color: #012d1d;
+  cursor: pointer;
+}
+.tree-background-upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.tree-background-upload:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.tree-background-upload + small {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.tree-background-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 15px;
+}
+.tree-background-options label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  font-size: 12px;
+  flex: 1;
+}
+.tree-background-options input {
+  grid-column: 1/-1;
+  width: 100%;
+  accent-color: #012d1d;
+}
+.tree-appearance-dialog footer {
+  border-top: 1px solid var(--border);
+  padding-top: 18px;
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+.tree-appearance-dialog footer .button {
+  font-size: 12px;
+  padding: 10px 12px;
+}

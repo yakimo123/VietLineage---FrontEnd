@@ -1,11 +1,20 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { CornerDownRight, Heart, HeartCrack } from 'lucide-react';
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from 'react';
+import { CornerDownRight, Grip, Heart, HeartCrack, MoreHorizontal } from 'lucide-react';
 import { Avatar } from '@/shared/ui';
 import { bloodlineInk, type Bloodline } from './bloodline';
 import { kinOf } from './kin';
 import { CARD_HEIGHT, CARD_WIDTH, PADDING, ROW_GAP, type FamilyLayout } from './family-layout';
 import { lifeYears } from './lineage';
 import { cardCaption, referenceWhere, statusDotClass } from './tree-text';
+import { snapPosition, type CardKey, type Point } from './tree-editor/tree-arrangement';
 
 export const memberDomId = (id: number) => `api-tree-member-${id}`;
 
@@ -33,6 +42,13 @@ export function ApiFamilyCanvas({
   generations = null,
   bloodline = null,
   growing = false,
+  onMenu,
+  menuId = null,
+  arranging = false,
+  onMove,
+  onDragState,
+  connectorHalo = false,
+  interactionScope = '',
 }: {
   layout: FamilyLayout;
   focusId: number | null;
@@ -49,7 +65,126 @@ export function ApiFamilyCanvas({
   bloodline?: Bloodline | null;
   /** First open of the tree: rows appear one generation after another. */
   growing?: boolean;
+  onMenu?: (id: number, anchor: HTMLElement) => void;
+  menuId?: number | null;
+  arranging?: boolean;
+  onMove?: (key: CardKey, point: Point) => void;
+  onDragState?: (active: boolean) => void;
+  connectorHalo?: boolean;
+  interactionScope?: string;
 }) {
+  const cardWidth = layout.cardWidth ?? CARD_WIDTH;
+  const cardHeight = layout.cardHeight ?? CARD_HEIGHT;
+  const scale = layout.fontScale ?? 1;
+  const drag = useRef<{
+    key: CardKey;
+    from: Point;
+    pointer: Point;
+    moved: boolean;
+    base: FamilyLayout;
+    zoom: number;
+    scope: string;
+  } | null>(null);
+  const [ghost, setGhost] = useState<{ key: CardKey; point: Point; name: string } | null>(null);
+  const startDrag = (event: PointerEvent<HTMLButtonElement>, key: CardKey, point: Point) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    drag.current = {
+      key,
+      from: point,
+      pointer: { x: event.clientX, y: event.clientY },
+      moved: false,
+      base: layout,
+      zoom,
+      scope: interactionScope,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    onDragState?.(true);
+  };
+  const draggedPoint = (event: PointerEvent<HTMLButtonElement>) => {
+    const current = drag.current;
+    if (
+      !current ||
+      current.base !== layout ||
+      current.zoom !== zoom ||
+      current.scope !== interactionScope ||
+      !arranging
+    )
+      return null;
+    const dx = (event.clientX - current.pointer.x) / zoom;
+    const dy = (event.clientY - current.pointer.y) / zoom;
+    current.moved ||= Math.abs(dx) + Math.abs(dy) >= 4;
+    return snapPosition({ x: current.from.x + dx, y: current.from.y + dy });
+  };
+  const endDrag = () => {
+    drag.current = null;
+    setGhost(null);
+    onDragState?.(false);
+  };
+  useEffect(() => {
+    drag.current = null;
+    setGhost(null);
+    onDragState?.(false);
+  }, [layout, zoom, arranging, interactionScope, onDragState]);
+  const controls = (key: CardKey, id: number, name: string, point: Point, reference = false) => (
+    <button
+      type="button"
+      className={`api-tree-card-tool${arranging ? ' is-grip' : ''}`}
+      style={{
+        left: point.x + cardWidth - 30 * scale,
+        top: point.y + 5 * scale,
+        width: 25 * scale,
+        height: 25 * scale,
+      }}
+      aria-label={
+        arranging
+          ? `Di chuyển ${name}${reference ? ' (thẻ tham chiếu)' : ''}`
+          : `Thao tác với ${name}`
+      }
+      aria-haspopup={arranging ? undefined : 'menu'}
+      aria-expanded={arranging ? undefined : menuId === id}
+      title={arranging ? 'Kéo để sắp xếp; phím mũi tên để dịch chuyển' : 'Thao tác với thành viên'}
+      onClick={(event) => {
+        if (!arranging) onMenu?.(id, event.currentTarget);
+      }}
+      onPointerDown={(event) => arranging && startDrag(event, key, point)}
+      onPointerMove={(event) => {
+        const target = draggedPoint(event);
+        if (target && drag.current?.moved) setGhost({ key, point: target, name });
+      }}
+      onPointerUp={(event) => {
+        const target = draggedPoint(event);
+        if (drag.current?.moved && target) onMove?.(key, target);
+        endDrag();
+        if (event.currentTarget.hasPointerCapture(event.pointerId))
+          event.currentTarget.releasePointerCapture(event.pointerId);
+      }}
+      onPointerCancel={endDrag}
+      onLostPointerCapture={endDrag}
+      onKeyDown={(event) => {
+        if (!arranging) return;
+        if (event.key === 'Escape') {
+          endDrag();
+          return;
+        }
+        const step = event.shiftKey ? 32 : 8;
+        const directions: Record<string, Point> = {
+          ArrowLeft: { x: -step, y: 0 },
+          ArrowRight: { x: step, y: 0 },
+          ArrowUp: { x: 0, y: -step },
+          ArrowDown: { x: 0, y: step },
+        };
+        const delta = directions[event.key];
+        if (!delta) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onMove?.(key, snapPosition({ x: point.x + delta.x, y: point.y + delta.y }));
+      }}
+    >
+      {arranging ? <Grip size={14 * scale} /> : <MoreHorizontal size={15 * scale} />}
+    </button>
+  );
   const related = useMemo(() => {
     const ids = new Set<number>();
     if (focusId === null) return ids;
@@ -107,10 +242,10 @@ export function ApiFamilyCanvas({
   const drawn = growing ? { pathLength: 1 } : {};
   return (
     <div
-      className={`genealogy-tree-scale api-tree-canvas${growing ? ' is-growing' : ''}${
+      className={`genealogy-tree-scale api-tree-canvas${growing ? ' is-growing' : ''}${arranging ? ' is-arranging' : ''}${
         kin ? ' is-exploring' : ''
       }`}
-      style={{ zoom, width: layout.width, height: layout.height }}
+      style={{ zoom, width: layout.width, height: layout.height, ...vars({ 'card-scale': scale }) }}
       onPointerOver={(event) => {
         // Not while a finger taps or the drawing is dragged: only a resting pointer explores.
         if (event.pointerType === 'touch' || event.buttons) return;
@@ -144,6 +279,18 @@ export function ApiFamilyCanvas({
               data-tree-parents={family.parentIds.join(',')}
               style={growing ? vars({ row: depthOf.get(family.parentIds[0]!) ?? 0 }) : undefined}
             >
+              {connectorHalo && (
+                <>
+                  <path d={family.trunk} className="tree-connector-underlay" />
+                  {family.drops.map((drop) => (
+                    <path
+                      key={`${drop.childId}:${drop.reference ? 'r' : 'p'}`}
+                      d={drop.path}
+                      className="tree-connector-underlay"
+                    />
+                  ))}
+                </>
+              )}
               <path d={family.trunk} {...drawn} />
               {family.drops.map((drop) => (
                 <path
@@ -158,21 +305,29 @@ export function ApiFamilyCanvas({
           );
         })}
         {layout.partners.map((partner) => (
-          <path
-            key={partner.id}
-            d={partner.path}
-            className={`tree-marriage-line${partner.ended ? ' is-ended' : ''}`}
-            style={growing ? vars({ row: depthOf.get(partner.fromId) ?? 0 }) : undefined}
-            {...(partner.ended ? {} : drawn)}
-          />
+          <Fragment key={partner.id}>
+            {connectorHalo && (
+              <path d={partner.path} className="tree-connector-underlay is-marriage" />
+            )}
+            <path
+              d={partner.path}
+              className={`tree-marriage-line${partner.ended ? ' is-ended' : ''}`}
+              style={growing ? vars({ row: depthOf.get(partner.fromId) ?? 0 }) : undefined}
+              {...(partner.ended ? {} : drawn)}
+            />
+          </Fragment>
         ))}
         {layout.coParents.map((link) => (
-          <path
-            key={link.ids.join('-')}
-            d={link.path}
-            className="tree-coparent-line"
-            style={growing ? vars({ row: depthOf.get(link.ids[0]) ?? 0 }) : undefined}
-          />
+          <Fragment key={link.ids.join('-')}>
+            {connectorHalo && (
+              <path d={link.path} className="tree-connector-underlay is-coparent" />
+            )}
+            <path
+              d={link.path}
+              className="tree-coparent-line"
+              style={growing ? vars({ row: depthOf.get(link.ids[0]) ?? 0 }) : undefined}
+            />
+          </Fragment>
         ))}
         {ink && (
           // Keyed by the line, so choosing someone else draws the new line from the start.
@@ -234,89 +389,131 @@ export function ApiFamilyCanvas({
         const dot = statusDotClass(node.lifeStatus);
         const lineOrder = ink?.order.get(node.id);
         return (
-          <button
-            key={node.id}
-            id={memberDomId(node.id)}
-            type="button"
-            data-motion-key={`p:${node.id}`}
-            data-person-id={node.id}
-            className={`tree-person api-tree-person${focused ? ' tree-person--focus' : ''}${
-              related.has(node.id) ? ' is-related' : ''
-            }${lineOrder !== undefined ? ' is-bloodline' : ''}${
-              node.gender === 'FEMALE' ? ' is-female' : ''
-            }${kin?.ids.has(node.id) ? ' is-kin' : ''}${node.id === exploring ? ' is-explored' : ''}`}
-            style={{
-              left: x,
-              top: y,
-              width: CARD_WIDTH,
-              height: CARD_HEIGHT,
-              ...vars({
-                ...(growing ? { row: depth } : {}),
-                ...(lineOrder !== undefined ? { 'bloodline-order': lineOrder } : {}),
-              }),
-            }}
-            aria-pressed={focused}
-            onClick={() => onSelect(node.id)}
-          >
-            <Avatar name={node.fullName} />
-            <span className="tree-person-copy">
-              <strong>{node.fullName}</strong>
-              <span>{lifeYears(node)}</span>
-              <small>
-                {dot !== null && <i className={dot} />}
-                <span className="api-tree-caption">
-                  {cardCaption(node, generations?.get(node.id))}
-                </span>
-              </small>
-            </span>
-          </button>
+          <Fragment key={node.id}>
+            <button
+              id={memberDomId(node.id)}
+              type="button"
+              data-motion-key={`p:${node.id}`}
+              data-person-id={node.id}
+              className={`tree-person api-tree-person${focused ? ' tree-person--focus' : ''}${
+                related.has(node.id) ? ' is-related' : ''
+              }${lineOrder !== undefined ? ' is-bloodline' : ''}${
+                node.gender === 'FEMALE' ? ' is-female' : ''
+              }${kin?.ids.has(node.id) ? ' is-kin' : ''}${node.id === exploring ? ' is-explored' : ''}`}
+              style={{
+                left: x,
+                top: y,
+                width: cardWidth,
+                height: cardHeight,
+                ...vars({
+                  ...(growing ? { row: depth } : {}),
+                  ...(lineOrder !== undefined ? { 'bloodline-order': lineOrder } : {}),
+                }),
+              }}
+              aria-pressed={focused}
+              aria-haspopup={onMenu && !arranging ? 'menu' : undefined}
+              aria-expanded={onMenu && !arranging ? menuId === node.id : undefined}
+              onClick={(event) => {
+                onSelect(node.id);
+                if (!arranging) onMenu?.(node.id, event.currentTarget);
+              }}
+              onContextMenu={(event) => {
+                if (onMenu && !arranging) {
+                  event.preventDefault();
+                  onSelect(node.id);
+                  onMenu(node.id, event.currentTarget);
+                }
+              }}
+            >
+              <Avatar name={node.fullName} />
+              <span className="tree-person-copy">
+                <strong>{node.fullName}</strong>
+                <span>{lifeYears(node)}</span>
+                <small>
+                  {dot !== null && <i className={dot} />}
+                  <span className="api-tree-caption">
+                    {cardCaption(node, generations?.get(node.id))}
+                  </span>
+                </small>
+              </span>
+            </button>
+            {(onMenu || arranging) && controls(`p:${node.id}`, node.id, node.fullName, { x, y })}
+          </Fragment>
         );
       })}
       {layout.references.map((reference) => {
         const where = referenceWhere(reference);
         return (
-          <button
-            key={reference.key}
-            type="button"
-            data-motion-key={`r:${reference.key}`}
-            className={`tree-person api-tree-reference${
-              reference.node.id === focusId ? ' is-target' : ''
-            }${ink?.references.has(reference.key) ? ' is-bloodline' : ''}${
-              kin && (kin.ids.has(reference.node.id) || reference.node.id === exploring)
-                ? ' is-kin'
-                : ''
-            }`}
-            style={{
-              left: reference.x,
-              top: reference.y,
-              width: CARD_WIDTH,
-              height: CARD_HEIGHT,
-              ...(growing ? vars({ row: rowAt(reference.y) }) : {}),
-            }}
-            aria-label={`${reference.node.fullName}, ${where.toLowerCase()}. Đến thẻ đầy đủ trên cây`}
-            title="Đến thẻ đầy đủ trên cây"
-            onClick={() => onFind(reference.node.id)}
-          >
-            <Avatar name={reference.node.fullName} />
-            <span className="tree-person-copy">
-              <strong>{reference.node.fullName}</strong>
-              <small>
-                <CornerDownRight size={12} aria-hidden="true" />
-                <span>{where}</span>
-              </small>
-            </span>
-          </button>
+          <Fragment key={reference.key}>
+            <button
+              type="button"
+              data-motion-key={`r:${reference.key}`}
+              className={`tree-person api-tree-reference${
+                reference.node.id === focusId ? ' is-target' : ''
+              }${ink?.references.has(reference.key) ? ' is-bloodline' : ''}${
+                kin && (kin.ids.has(reference.node.id) || reference.node.id === exploring)
+                  ? ' is-kin'
+                  : ''
+              }`}
+              style={{
+                left: reference.x,
+                top: reference.y,
+                width: cardWidth,
+                height: cardHeight,
+                ...(growing ? vars({ row: rowAt(reference.y) }) : {}),
+              }}
+              aria-label={`${reference.node.fullName}, ${where.toLowerCase()}. Đến thẻ đầy đủ trên cây`}
+              title="Đến thẻ đầy đủ trên cây"
+              onClick={() => onFind(reference.node.id)}
+            >
+              <Avatar name={reference.node.fullName} />
+              <span className="tree-person-copy">
+                <strong>{reference.node.fullName}</strong>
+                <small>
+                  <CornerDownRight size={12} aria-hidden="true" />
+                  <span>{where}</span>
+                </small>
+              </span>
+            </button>
+            {arranging &&
+              controls(
+                `r:${reference.key}`,
+                reference.node.id,
+                reference.node.fullName,
+                reference,
+                true,
+              )}
+          </Fragment>
         );
       })}
       {revealed && (
         <span
           key={reveal!.key}
           className="api-tree-reveal"
-          style={{ left: revealed.x, top: revealed.y, width: CARD_WIDTH, height: CARD_HEIGHT }}
+          style={{ left: revealed.x, top: revealed.y, width: cardWidth, height: cardHeight }}
           aria-hidden="true"
           onAnimationEnd={() => onRevealed?.()}
         />
       )}
+      {ghost &&
+        arranging &&
+        drag.current?.base === layout &&
+        drag.current.scope === interactionScope && (
+          <div
+            className="api-tree-drag-ghost"
+            aria-hidden="true"
+            style={{
+              left: ghost.point.x,
+              top: ghost.point.y,
+              width: cardWidth,
+              height: cardHeight,
+            }}
+          >
+            <Grip size={18} />
+            <strong>{ghost.name}</strong>
+            <small>Thả để áp dụng vị trí</small>
+          </div>
+        )}
     </div>
   );
 }

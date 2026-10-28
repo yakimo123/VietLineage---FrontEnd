@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import { z } from 'zod';
 import { authApi } from './api/auth-api';
 import { AuthPanel, PasswordField } from './components/AuthPanel';
 import { authenticationPath, passwordSchema } from './schemas';
 import { focusFirstInvalidControl } from './form-focus';
+import { emailHandoff, readEmailHandoff } from './email-handoff';
 
 const emailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email());
 const otpSchema = z.string().regex(/^\d{6}$/);
@@ -72,17 +73,20 @@ function EmailField({
   onChange,
   disabled,
   error,
+  inputRef,
 }: {
   value: string;
   onChange: (value: string) => void;
   disabled: boolean;
   error?: string;
+  inputRef?: RefObject<HTMLInputElement | null>;
 }) {
   return (
     <div className="field">
       <label htmlFor="api-recovery-email">Địa chỉ email đã đăng ký</label>
       <input
         id="api-recovery-email"
+        ref={inputRef}
         className="input"
         type="email"
         autoComplete="email"
@@ -108,17 +112,20 @@ function OtpField({
   onChange,
   disabled,
   error,
+  inputRef,
 }: {
   value: string;
   onChange: (value: string) => void;
   disabled: boolean;
   error?: string;
+  inputRef?: RefObject<HTMLInputElement | null>;
 }) {
   return (
     <div className="field">
       <label htmlFor="api-recovery-otp">Mã xác minh 6 chữ số</label>
       <input
         id="api-recovery-otp"
+        ref={inputRef}
         className="input"
         type="text"
         inputMode="numeric"
@@ -146,7 +153,10 @@ function OtpField({
 
 export function ApiVerifyEmailPage() {
   const [params] = useSearchParams();
-  const [email, setEmail] = useState('');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const handoffEmail = readEmailHandoff(location.state, 'verify-email');
+  const [email, setEmail] = useState(() => handoffEmail);
   const [otp, setOtp] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState(false);
@@ -155,9 +165,19 @@ export function ApiVerifyEmailPage() {
   const cooldown = useDeadline(resendAt);
   const request = useRecoveryRequest();
   const heading = useRef<HTMLHeadingElement>(null);
+  const emailInput = useRef<HTMLInputElement>(null);
+  const otpInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (handoffEmail) otpInput.current?.focus();
+  }, [handoffEmail]);
   useEffect(() => {
     if (done) heading.current?.focus();
   }, [done]);
+
+  function clearHandoff() {
+    if (handoffEmail)
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }
 
   function validate(form: HTMLFormElement, withOtp: boolean) {
     const issues: Record<string, string> = {};
@@ -185,6 +205,7 @@ export function ApiVerifyEmailPage() {
           <Link
             className="button button-primary full-width"
             to={authenticationPath('/login', params.get('returnTo'))}
+            state={emailHandoff('login-email', email)}
           >
             Đăng nhập tài khoản
           </Link>
@@ -194,7 +215,9 @@ export function ApiVerifyEmailPage() {
           <p className="eyebrow centered">Bảo mật tài khoản</p>
           <h1 className="auth-title">Xác minh email</h1>
           <p className="login-subtitle">
-            Nhập email đăng ký và mã xác minh trong hộp thư. Kiểm tra cả mục thư rác.
+            {handoffEmail
+              ? 'Email của bạn đã được điền sẵn. Nhập mã xác minh trong hộp thư để tiếp tục.'
+              : 'Nhập email đăng ký và mã xác minh trong hộp thư. Kiểm tra cả mục thư rác.'}
           </p>
           <form
             noValidate
@@ -208,24 +231,53 @@ export function ApiVerifyEmailPage() {
               void request.run(
                 () => authApi.verifyEmail({ email: validEmail, otp }),
                 () => {
+                  setEmail(validEmail);
                   setOtp('');
                   setDone(true);
+                  clearHandoff();
                 },
               );
             }}
           >
             <EmailField
               value={email}
+              inputRef={emailInput}
               onChange={(value) => {
+                clearHandoff();
                 setEmail(value);
                 setOtp('');
+                setErrors({});
                 setNotice('');
                 request.clearError();
               }}
               disabled={request.pending}
               error={errors.email}
             />
-            <OtpField value={otp} onChange={setOtp} disabled={request.pending} error={errors.otp} />
+            {handoffEmail && (
+              <button
+                type="button"
+                className="text-link auth-change-email"
+                disabled={request.pending}
+                onClick={() => {
+                  clearHandoff();
+                  setOtp('');
+                  setErrors({});
+                  setNotice('');
+                  request.clearError();
+                  emailInput.current?.focus();
+                  emailInput.current?.select();
+                }}
+              >
+                Đổi email
+              </button>
+            )}
+            <OtpField
+              inputRef={otpInput}
+              value={otp}
+              onChange={setOtp}
+              disabled={request.pending}
+              error={errors.otp}
+            />
             {notice && (
               <p role="status" className="login-message">
                 {notice}

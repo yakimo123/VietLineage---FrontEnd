@@ -65,6 +65,8 @@ export type FamilyDrop = {
   /** Centre of the child's card (or reference card) and the top of its row. */
   x: number;
   top: number;
+  /** Custom layout: the exact routed polyline, from family junction to this card. */
+  route?: { x: number; y: number }[];
 };
 export type FamilyLine = {
   id: string;
@@ -76,9 +78,14 @@ export type FamilyLine = {
   /** Height of the sibling line. */
   busY: number;
   /** Where each stem leaves the parents: under the heart (both parents) or under one card. */
-  stems: { x: number; y: number; parentIds: number[] }[];
+  stems: { x: number; y: number; parentIds: number[]; route?: { x: number; y: number }[] }[];
 };
 export type FamilyLayout = {
+  /** Presentation dimensions only. The default renderer uses the constants above. */
+  cardWidth?: number;
+  cardHeight?: number;
+  fontScale?: number;
+  customized?: boolean;
   people: PlacedPerson[];
   references: PlacedReference[];
   partners: PartnerLink[];

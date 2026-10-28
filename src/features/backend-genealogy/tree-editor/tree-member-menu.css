@@ -1,0 +1,103 @@
+.tree-member-menu {
+  position: fixed;
+  z-index: 110;
+  width: min(294px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--gold-border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--green);
+  box-shadow: var(--shadow-dialog);
+  font-family: 'Be Vietnam Pro', Arial, sans-serif;
+  font-size: 13px;
+}
+.tree-member-menu-heading {
+  display: grid;
+  gap: 4px;
+  padding: 13px 15px 11px;
+  border-bottom: 1px solid var(--border);
+  background: var(--gold-soft);
+}
+.tree-member-menu-heading > span {
+  font-size: 10px;
+  color: var(--gold-text);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+.tree-member-menu-heading > strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.tree-member-menu-items {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  scrollbar-width: thin;
+}
+.tree-member-menu-items :is(button, a) {
+  width: 100%;
+  min-height: 35px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tree-member-menu-items :is(button, a) > svg {
+  flex: 0 0 auto;
+  color: var(--gold-text);
+}
+.tree-member-menu-items :is(button, a):hover {
+  background: var(--green-soft);
+}
+.tree-member-menu-items :is(button, a):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  background: var(--green-soft);
+}
+.tree-member-menu-group {
+  padding: 8px 10px 4px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+.tree-member-menu-separator {
+  height: 1px;
+  margin: 5px 6px;
+  background: var(--border);
+}
+.tree-member-menu-feedback {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 10px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tree-member-menu {
+    animation: tree-member-menu-in var(--motion-feedback) var(--ease-out) both;
+  }
+  @keyframes tree-member-menu-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}

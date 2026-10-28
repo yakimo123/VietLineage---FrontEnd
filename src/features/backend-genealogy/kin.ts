@@ -5,6 +5,7 @@ import {
   type FamilyLayout,
   type PlacedPerson,
 } from './family-layout';
+import { scaledPath, scaleFamilyLayout } from './tree-editor/tree-arrangement';
 
 /**
  * A person's closest family on the drawing: what lights up while the pointer (or keyboard focus)
@@ -46,6 +47,42 @@ function partnerPath(from: PlacedPerson, to: PlacedPerson) {
 }
 
 export function kinOf(layout: FamilyLayout, id: number): Kin {
+  const scale = layout.fontScale ?? 1;
+  if (Math.abs(scale - 1) > 0.00001) {
+    const normalized = scaleFamilyLayout(layout, 1 / scale);
+    normalized.fontScale = 1;
+    const kin = kinOf(normalized, id);
+    return { ...kin, paths: kin.paths.map((path) => scaledPath(path, scale)) };
+  }
+  if (layout.customized) {
+    const ids = new Set<number>();
+    const paths: string[] = [];
+    for (const family of layout.families) {
+      if (family.parentIds.includes(id)) {
+        family.parentIds.forEach((parent) => ids.add(parent));
+        family.childIds.forEach((child) => ids.add(child));
+        paths.push(family.trunk, ...family.drops.map((drop) => drop.path));
+      } else if (family.childIds.includes(id)) {
+        family.parentIds.forEach((parent) => ids.add(parent));
+        paths.push(
+          family.trunk,
+          ...family.drops.filter((drop) => drop.childId === id).map((drop) => drop.path),
+        );
+      }
+    }
+    for (const partner of layout.partners) {
+      if (partner.fromId !== id && partner.toId !== id) continue;
+      ids.add(partner.fromId === id ? partner.toId : partner.fromId);
+      paths.push(partner.path);
+    }
+    for (const pair of layout.coParents) {
+      if (!pair.ids.includes(id)) continue;
+      pair.ids.forEach((person) => ids.add(person));
+      paths.push(pair.path);
+    }
+    ids.delete(id);
+    return { ids, paths };
+  }
   const at = new Map(layout.people.map((person) => [person.node.id, person]));
   const ids = new Set<number>();
   const paths: string[] = [];

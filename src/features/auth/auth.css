@@ -545,3 +545,7 @@
   background: #eaf2e6;
   color: #235940;
 }
+.auth-change-email {
+  justify-self: start;
+  margin-top: -8px;
+}

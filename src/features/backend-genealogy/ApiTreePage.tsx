@@ -9,22 +9,29 @@ import {
   type FormEvent,
   type ReactNode,
   type RefObject,
+  type CSSProperties,
 } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   Crosshair,
+  Download,
   GitFork,
   Info,
   LoaderCircle,
   Maximize,
+  Move,
   Minus,
   Pencil,
+  Palette,
   Plus,
   Search,
+  Redo2,
+  RotateCcw,
   TreePine,
   Users,
+  Undo2,
 } from 'lucide-react';
 import { Avatar, Badge, EmptyState, PageSkeleton } from '@/shared/ui';
 import { preferredScrollBehavior as scrollBehavior } from '@/shared/lib/motion';
@@ -58,6 +65,19 @@ import { treeGenerations } from './generations';
 import { lifeYears } from './lineage';
 import { useMyProfileLink, useSiblingOrders, useTreeGraph, type GraphScope } from './queries';
 import { labels } from './model';
+import { tokenSessionEpoch } from '@/shared/api/token-session';
+import { TreeMemberMenu } from './tree-editor/TreeMemberMenu';
+import { useTreeArrangement } from './tree-editor/use-tree-arrangement';
+import { scaleFamilyLayout } from './tree-editor/tree-arrangement';
+import {
+  useTreeAppearance,
+  treeFontFamily,
+  treeAppearanceStyle,
+} from './tree-editor/tree-appearance';
+import { TreeAppearancePanel } from './tree-editor/TreeAppearancePanel';
+import { TreeExportDialog } from './tree-export/TreeExportDialog';
+import './tree-editor/tree-editor.css';
+import './tree-editor/tree-appearance.css';
 import '@/features/genealogy/genealogy.css';
 import './api-tree.css';
 
@@ -171,12 +191,12 @@ const isPartial = (graph: BackendGraph) =>
 
 /** Stitch “Cây gia phả” with the server family graph (several marriages, exact parents). */
 export function ApiTreePage() {
-  const { clan, trees, tree, setTreeId, isOwner } = useActiveClan();
+  const { clan, trees, tree, setTreeId, isOwner, userId } = useActiveClan();
   const owner = isOwner === true;
   if (!tree) return <NoTree owner={owner} clanName={clan.name} />;
   return (
     <TreeWorkspace
-      key={tree.id}
+      key={`${userId}:${clan.id}:${tree.id}`}
       treeId={tree.id}
       treeName={tree.name}
       clanName={clan.name}
@@ -228,10 +248,36 @@ function TreeWorkspace({
   const wholeGraph = useTreeGraph(treeId, null);
   const siblingOrders = useSiblingOrders(treeId);
   const partialGraph = Boolean(graph.data && isPartial(graph.data));
-  const layout = useMemo(
+  const autoLayout = useMemo(
     () => (graph.data ? layoutFamily(graph.data, siblingOrders.data ?? []) : null),
     [graph.data, siblingOrders.data],
   );
+  const scopeKey = `${userId}:${treeId}:${scopeMode}:${scope?.focusMemberId ?? ''}:${depth}:${graph.data?.version ?? ''}`;
+  const appearanceState = useTreeAppearance(`${userId}:${treeId}`);
+  const appearance = appearanceState.appearance;
+  const arrangement = useTreeArrangement(autoLayout, scopeKey);
+  const layout = useMemo(
+    () =>
+      arrangement.layout ? scaleFamilyLayout(arrangement.layout, appearance.fontSize / 14) : null,
+    [arrangement.layout, appearance.fontSize],
+  );
+  const [arranging, setArranging] = useState(false);
+  const [cardDragging, setCardDragging] = useState(false);
+  const menuSequence = useRef(0);
+  const [menuReady, setMenuReady] = useState<number | null>(null);
+  const [menu, setMenu] = useState<{
+    id: number;
+    anchor: HTMLElement;
+    scope: string;
+    ticket: number;
+  } | null>(null);
+  const [dialog, setDialog] = useState<{
+    kind: 'appearance' | 'export';
+    scope: string;
+    viewport?: { x: number; y: number; width: number; height: number };
+  } | null>(null);
+  const latestScope = useRef(scopeKey);
+  latestScope.current = scopeKey;
   const generations = useMemo(
     () =>
       wholeGraph.data && !isPartial(wholeGraph.data) ? treeGenerations(wholeGraph.data) : null,
@@ -305,6 +351,7 @@ function TreeWorkspace({
   if (growth === 'unknown' && layout && !updating) {
     const grow =
       scopeMode === 'all' &&
+      !arranging &&
       !partialGraph &&
       layout.people.length > 0 &&
       layout.people.length <= GROWTH_CARD_LIMIT &&
@@ -387,7 +434,10 @@ function TreeWorkspace({
         x: box.left + viewport.clientLeft + viewport.clientWidth / 2,
         y: box.top + viewport.clientTop + viewport.clientHeight / 2,
       },
-      point: { x: person.x + CARD_WIDTH / 2, y: person.y + CARD_HEIGHT / 2 },
+      point: {
+        x: person.x + (layout?.cardWidth ?? CARD_WIDTH) / 2,
+        y: person.y + (layout?.cardHeight ?? CARD_HEIGHT) / 2,
+      },
     };
     setZoom(1);
   };
@@ -413,11 +463,87 @@ function TreeWorkspace({
   // Under the account's key so saving a profile elsewhere refreshes this panel too.
   const detail = useQuery({
     queryKey: ['api', userId, 'tree-member', treeId, selected?.id],
-    queryFn: ({ signal }) => backendWorkspaceRepository.member(selected!.id, signal),
+    queryFn: async ({ signal }) => {
+      const profile = await backendWorkspaceRepository.member(selected!.id, signal);
+      if (profile.id !== selected!.id || profile.familyTreeId !== treeId)
+        throw new Error('Hồ sơ nhận về không thuộc cây gia phả đang xem.');
+      return profile;
+    },
     enabled: Boolean(selected),
     retry: false,
     staleTime: 30_000,
   });
+  const permittedDetail =
+    !detail.isError && detail.data?.id === selected?.id && detail.data?.familyTreeId === treeId
+      ? detail.data
+      : null;
+  useEffect(() => {
+    if (!menu || menu.id !== selected?.id || menu.scope !== scopeKey) return;
+    let active = true;
+    setMenuReady(null);
+    void detail.refetch().then((result) => {
+      if (
+        active &&
+        !result.isError &&
+        result.data?.id === menu.id &&
+        result.data.familyTreeId === treeId
+      )
+        setMenuReady(menu.ticket);
+    });
+    return () => {
+      active = false;
+    };
+  }, [menu?.ticket, selected?.id, scopeKey, treeId, detail.refetch]);
+  useEffect(() => {
+    if (graph.isError || updating) {
+      setMenu(null);
+      setDialog(null);
+      setCardDragging(false);
+    }
+  }, [graph.isError, updating]);
+  useEffect(() => {
+    setMenu((current) =>
+      current && (current.id !== focusId || current.scope !== scopeKey) ? null : current,
+    );
+    setDialog((current) => (current && current.scope !== scopeKey ? null : current));
+  }, [focusId, scopeKey]);
+  const openMenu = (id: number, anchor: HTMLElement) => {
+    if (updating || graph.isError || arranging) return;
+    select(id);
+    setMenu((current) =>
+      current?.id === id && current.anchor === anchor
+        ? null
+        : { id, anchor, scope: scopeKey, ticket: ++menuSequence.current },
+    );
+  };
+  const exportViewport = () => {
+    const viewport = canvas.current,
+      drawing = viewport?.querySelector<HTMLElement>('.api-tree-canvas');
+    if (!viewport || !drawing) return undefined;
+    const view = viewport.getBoundingClientRect(),
+      rect = drawing.getBoundingClientRect();
+    const x = Math.max(0, (view.left - rect.left) / zoom),
+      y = Math.max(0, (view.top - rect.top) / zoom);
+    return {
+      x,
+      y,
+      width: Math.max(1, Math.min((view.right - rect.left) / zoom, layout?.width ?? 1) - x),
+      height: Math.max(1, Math.min((view.bottom - rect.top) / zoom, layout?.height ?? 1) - y),
+    };
+  };
+  const validateExportAccess = async () => {
+    const epoch = tokenSessionEpoch(),
+      snapshot = JSON.stringify(graph.data),
+      expectedScope = scopeKey;
+    const result = await graph.refetch();
+    return (
+      !result.isError &&
+      !!result.data &&
+      tokenSessionEpoch() === epoch &&
+      latestScope.current === expectedScope &&
+      JSON.stringify(result.data) === snapshot
+    );
+  };
 
   return (
     <div className="genealogy-page api-tree-page">
@@ -606,6 +732,91 @@ function TreeWorkspace({
               </button>
             </div>
           </div>
+          <div className="api-tree-editor-tools" aria-label="Công cụ cây gia phả">
+            <button
+              type="button"
+              className={`button button-secondary${arranging ? ' is-active' : ''}`}
+              aria-pressed={arranging}
+              disabled={updating}
+              onClick={() => {
+                setMenu(null);
+                setArranging(!arranging);
+                setGrowth('off');
+                if (canvas.current) cancelTreeMotion(canvas.current);
+              }}
+            >
+              <Move size={15} />
+              {arranging ? 'Xong sắp xếp' : 'Sắp xếp bố cục'}
+            </button>
+            {arranging && (
+              <>
+                <button
+                  type="button"
+                  className="button button-ghost"
+                  aria-label="Hoàn tác vị trí"
+                  disabled={!arrangement.canUndo || updating}
+                  onClick={arrangement.undo}
+                >
+                  <Undo2 size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="button button-ghost"
+                  aria-label="Làm lại vị trí"
+                  disabled={!arrangement.canRedo || updating}
+                  onClick={arrangement.redo}
+                >
+                  <Redo2 size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="button button-ghost"
+                  disabled={!arrangement.changed || updating}
+                  onClick={arrangement.reset}
+                >
+                  <RotateCcw size={15} />
+                  Tự sắp xếp
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={updating}
+              onClick={() => {
+                setMenu(null);
+                setDialog({ kind: 'appearance', scope: scopeKey });
+              }}
+            >
+              <Palette size={15} />
+              Giao diện cây
+            </button>
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={updating || cardDragging}
+              onClick={() => {
+                setMenu(null);
+                setDialog({ kind: 'export', scope: scopeKey, viewport: exportViewport() });
+              }}
+            >
+              <Download size={15} />
+              Xuất sơ đồ
+            </button>
+            <p className="api-tree-editor-note">Bố cục và giao diện cá nhân · trong phiên này</p>
+          </div>
+          {arranging && (
+            <p className="api-tree-arrangement-hint">
+              Kéo tay nắm để đặt thẻ theo lưới; thả để cập nhật đường nối. Dùng phím mũi tên khi
+              chọn tay nắm (Shift để dịch nhanh). Giữ cha mẹ phía trên con; quan hệ gia đình được
+              giữ nguyên.
+            </p>
+          )}
+          {arrangement.notice && (
+            <p className="api-tree-arrangement-notice" role="status">
+              {arrangement.notice}
+            </p>
+          )}
           <div className="genealogy-context-bar">
             <span>
               <GitFork size={18} />
@@ -685,6 +896,12 @@ function TreeWorkspace({
               <div className="api-tree-stage">
                 <div
                   ref={canvas}
+                  style={
+                    {
+                      ...treeAppearanceStyle(appearance),
+                      '--tree-font-family': treeFontFamily(appearance),
+                    } as CSSProperties
+                  }
                   className={`genealogy-scroll${isPanning ? ' genealogy-scroll--panning' : ''}${
                     updating ? ' genealogy-scroll--updating' : ''
                   }`}
@@ -748,9 +965,11 @@ function TreeWorkspace({
                     <Rearrange
                       layout={layout}
                       zoom={zoom}
-                      animate={!growing}
+                      animate={!growing && !arranging && !cardDragging}
                       viewport={canvas}
-                      onPlaced={() => centerSelected(canvas.current, focusId, 'instant')}
+                      onPlaced={() => {
+                        if (!arranging) centerSelected(canvas.current, focusId, 'instant');
+                      }}
                     >
                       <ApiFamilyCanvas
                         layout={layout}
@@ -763,6 +982,17 @@ function TreeWorkspace({
                         generations={numbered?.of ?? null}
                         bloodline={growing ? null : bloodline}
                         growing={growing}
+                        onMenu={openMenu}
+                        menuId={menu?.id ?? null}
+                        arranging={arranging && !updating}
+                        onDragState={setCardDragging}
+                        connectorHalo={!!appearance.imageUrl}
+                        interactionScope={scopeKey}
+                        onMove={(key, point) => {
+                          if (updating || graph.isError) return;
+                          const scale = appearance.fontSize / 14;
+                          arrangement.move(key, { x: point.x / scale, y: point.y / scale });
+                        }}
                       />
                     </Rearrange>
                   )}
@@ -775,8 +1005,8 @@ function TreeWorkspace({
                 )}
               </div>
               <p className="genealogy-canvas-hint" id="api-tree-canvas-hint">
-                Trỏ vào một người để thấy cha mẹ, vợ chồng và con · Chọn để xem hồ sơ · Kéo nền hoặc
-                dùng phím mũi tên để di chuyển cây
+                Trỏ vào một người để thấy cha mẹ, vợ chồng và con · Bấm thẻ hoặc dấu ba chấm để thao
+                tác · Kéo nền hoặc dùng phím mũi tên để di chuyển cây
               </p>
             </div>
             <aside className="genealogy-member-panel">
@@ -889,20 +1119,22 @@ function TreeWorkspace({
                       <div>
                         <dt>Quê quán</dt>
                         <dd>
-                          {detail.isPending ? 'Đang tải…' : detail.data?.hometown || 'Chưa bổ sung'}
+                          {detail.isPending
+                            ? 'Đang tải…'
+                            : permittedDetail?.hometown || 'Chưa bổ sung'}
                         </dd>
                       </div>
-                      {detail.data?.deathAnniversary && (
+                      {permittedDetail?.deathAnniversary && (
                         <div>
                           <dt>Ngày giỗ</dt>
-                          <dd>{formatGenealogyDate(detail.data.deathAnniversary)}</dd>
+                          <dd>{formatGenealogyDate(permittedDetail.deathAnniversary)}</dd>
                         </div>
                       )}
-                      {detail.data?.generationLevel != null &&
-                        detail.data.generationLevel !== numbered?.of.get(selected.id) && (
+                      {permittedDetail?.generationLevel != null &&
+                        permittedDetail.generationLevel !== numbered?.of.get(selected.id) && (
                           <div>
                             <dt>Đời ghi trong hồ sơ</dt>
-                            <dd>Đời thứ {detail.data.generationLevel}</dd>
+                            <dd>Đời thứ {permittedDetail.generationLevel}</dd>
                           </div>
                         )}
                     </dl>
@@ -953,6 +1185,74 @@ function TreeWorkspace({
           )}
         </section>
       )}
+      {menu &&
+        menu.scope === scopeKey &&
+        menu.id === selected?.id &&
+        selected &&
+        !graph.isError &&
+        !updating &&
+        !arranging && (
+          <TreeMemberMenu
+            key={`${scopeKey}:${selected.id}`}
+            anchor={menu.anchor}
+            treeId={treeId}
+            member={permittedDetail ?? selected}
+            owner={owner}
+            ready={!!permittedDetail && menuReady === menu.ticket && !detail.isFetching}
+            loading={
+              detail.isPending ||
+              detail.isFetching ||
+              (!detail.isError && menuReady !== menu.ticket)
+            }
+            problem={
+              detail.isError ? 'Chưa thể xác nhận quyền xem hồ sơ này. Hãy thử lại.' : undefined
+            }
+            onRetry={() =>
+              setMenu((current) =>
+                current ? { ...current, ticket: ++menuSequence.current } : null,
+              )
+            }
+            onScope={(direction) => {
+              setMenu(null);
+              setScopeMode(direction);
+            }}
+            onClose={() => setMenu(null)}
+          />
+        )}
+      {dialog?.scope === scopeKey &&
+        graph.isSuccess &&
+        !updating &&
+        layout &&
+        dialog.kind === 'appearance' && (
+          <TreeAppearancePanel
+            value={appearance}
+            onApply={appearanceState.applyAppearance}
+            onClose={() => setDialog(null)}
+          />
+        )}
+      {dialog?.scope === scopeKey &&
+        graph.isSuccess &&
+        !updating &&
+        layout &&
+        dialog.kind === 'export' && (
+          <TreeExportDialog
+            key={scopeKey}
+            layout={layout}
+            appearance={appearance}
+            title={treeName}
+            scopeLabel={
+              scopeMode === 'all'
+                ? 'Dữ liệu cây đã tải'
+                : `${scopeMode === 'ANCESTORS' ? 'Tổ tiên' : scopeMode === 'DESCENDANTS' ? 'Hậu duệ' : 'Gia đình'} của ${selected?.fullName ?? 'người đang chọn'}`
+            }
+            partial={partialGraph}
+            scopeKey={scopeKey}
+            generations={numbered?.of}
+            viewport={dialog.viewport}
+            onClose={() => setDialog(null)}
+            validateAccess={validateExportAccess}
+          />
+        )}
     </div>
   );
 }
