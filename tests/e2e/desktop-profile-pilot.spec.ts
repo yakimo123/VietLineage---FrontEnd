@@ -84,11 +84,30 @@ test('profile selection fades in place, keeps its click target fixed and respect
   await expect(tab).toHaveCSS('transform', 'none');
   await expect(tab).toHaveCSS('border-bottom-color', 'rgb(198, 146, 46)');
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.getByRole('tab', { name: 'Tiểu sử', exact: true }).click();
-  const duration = await page
-    .getByRole('tabpanel')
-    .evaluate((element) => parseFloat(getComputedStyle(element).animationDuration));
-  expect(duration).toBeLessThanOrEqual(0.001);
+  const story = page.getByRole('tab', { name: 'Tiểu sử', exact: true });
+  await story.click();
+  await expect(story).toHaveAttribute('aria-selected', 'true');
+  const storyPanel = page.getByRole('tabpanel', { name: 'Tiểu sử', exact: true });
+  await expect(storyPanel).toBeVisible();
+  // Tab navigation replaces the keyed panel; sample the incoming panel after it settles.
+  await expect(async () => {
+    const sample = await storyPanel.evaluate((element) => ({
+      connected: element.isConnected,
+      duration: getComputedStyle(element).animationDuration,
+    }));
+    expect(sample.connected).toBe(true);
+    expect(sample.duration).not.toBe('');
+    for (const value of sample.duration.split(',')) {
+      const time = value.trim();
+      const seconds = time.endsWith('ms')
+        ? Number(time.slice(0, -2)) / 1000
+        : time.endsWith('s')
+          ? Number(time.slice(0, -1))
+          : Number.NaN;
+      expect(Number.isFinite(seconds)).toBe(true);
+      expect(seconds).toBeLessThanOrEqual(0.001);
+    }
+  }).toPass({ timeout: 5000 });
 });
 
 for (const width of [1280, 1366, 1440, 1920]) {

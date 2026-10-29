@@ -29,10 +29,15 @@ jobs:
       - run: npm run build
       - run: npm run check:api-build
       - run: npm run build:mock
-  desktop-browser:
+  desktop-browser-mock:
+    name: Desktop mock (shard ${{ matrix.shard }}/4)
     needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     env:
       PLAYWRIGHT_BASE_URL: http://127.0.0.1:5173
     steps:
@@ -44,37 +49,111 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chrome
       - run: npm run build:mock
-      - run: npm run test:e2e:desktop -- --output=test-results/desktop
-      - name: Backend contract regressions with intercepted responses
-        run: npm run test:e2e:desktop -- tests/e2e/desktop-auth-api-session-safety.spec.ts tests/e2e/backend-otp.spec.ts tests/e2e/backend-workspace.spec.ts tests/e2e/api-stitch-screens.spec.ts tests/e2e/reports-contract.spec.ts tests/e2e/backend-clan-website.spec.ts tests/e2e/backend-events.spec.ts tests/e2e/backend-guest.spec.ts tests/e2e/backend-role-contract.spec.ts tests/e2e/backend-subscription.spec.ts tests/e2e/backend-tree-motion.spec.ts tests/e2e/backend-shell-motion.spec.ts tests/e2e/backend-polish.spec.ts tests/e2e/backend-website-sharing.spec.ts tests/e2e/backend-view-transitions.spec.ts tests/e2e/backend-tree-explore.spec.ts tests/e2e/backend-micro-interactions.spec.ts tests/e2e/backend-member-list-motion.spec.ts --output=test-results/api-session
-        env:
-          PLAYWRIGHT_AUTH_API_AUDIT: 'true'
-      - name: Confirmed mutation feedback contracts
-        run: npm run test:e2e:desktop -- tests/e2e/backend-approval-feedback.spec.ts tests/e2e/backend-content-feedback.spec.ts tests/e2e/backend-notification-feedback.spec.ts --output=test-results/api-feedback
-        env:
-          PLAYWRIGHT_AUTH_API_AUDIT: 'true'
-      - name: Calendar and life timeline interaction contracts
-        run: npm run test:e2e:desktop -- tests/e2e/backend-calendar-motion.spec.ts tests/e2e/backend-timeline-motion.spec.ts --output=test-results/api-calendar-timeline
-        env:
-          PLAYWRIGHT_AUTH_API_AUDIT: 'true'
-      - name: Desktop audit contracts (tree, dialogs, public page, sidebar)
-        run: npm run test:e2e:desktop -- tests/e2e/backend-tree-phase4.spec.ts tests/e2e/backend-tree-complex-phase4.spec.ts tests/e2e/backend-dialog-phase4.spec.ts tests/e2e/backend-public-phase4.spec.ts tests/e2e/backend-sidebar-phase4.spec.ts --output=test-results/api-phase4
-        env:
-          PLAYWRIGHT_AUTH_API_AUDIT: 'true'
-      - name: Relationship and member access recovery
-        run: npm run test:e2e:desktop -- tests/e2e/backend-relationship-recovery.spec.ts tests/e2e/backend-member-access-recovery.spec.ts --output=test-results/api-relationship-recovery
-        env:
-          PLAYWRIGHT_AUTH_API_AUDIT: 'true'
-      - name: Email handoff and tree editor contracts
-        run: npm run test:e2e:desktop -- tests/e2e/backend-auth-email-handoff.spec.ts tests/e2e/backend-tree-member-menu.spec.ts tests/e2e/backend-tree-arrangement.spec.ts tests/e2e/backend-tree-editor-large.spec.ts tests/e2e/backend-tree-export-encoder.spec.ts tests/e2e/backend-tree-export-dialog.spec.ts --output=test-results/api-tree-editor
-        env:
-          PLAYWRIGHT_AUTH_API_AUDIT: 'true'
-          PLAYWRIGHT_TREE_EXPORT_ENCODER: 'true'
+      - name: Run mock desktop shard
+        run: npm run test:e2e:desktop -- --shard=${{ matrix.shard }}/4 --output=test-results/desktop-${{ matrix.shard }}
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: desktop-browser-report
+          name: desktop-browser-mock-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
           retention-days: 7
+  api-browser-contracts:
+    name: API contracts (${{ matrix.suite }})
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: session
+            files: >-
+              tests/e2e/desktop-auth-api-session-safety.spec.ts
+              tests/e2e/backend-otp.spec.ts
+              tests/e2e/backend-workspace.spec.ts
+              tests/e2e/api-stitch-screens.spec.ts
+              tests/e2e/reports-contract.spec.ts
+              tests/e2e/backend-clan-website.spec.ts
+              tests/e2e/backend-events.spec.ts
+              tests/e2e/backend-guest.spec.ts
+              tests/e2e/backend-role-contract.spec.ts
+              tests/e2e/backend-subscription.spec.ts
+              tests/e2e/backend-tree-motion.spec.ts
+              tests/e2e/backend-shell-motion.spec.ts
+              tests/e2e/backend-polish.spec.ts
+              tests/e2e/backend-website-sharing.spec.ts
+              tests/e2e/backend-view-transitions.spec.ts
+              tests/e2e/backend-tree-explore.spec.ts
+              tests/e2e/backend-micro-interactions.spec.ts
+              tests/e2e/backend-member-list-motion.spec.ts
+            tree-export-encoder: 'false'
+          - suite: feedback
+            files: >-
+              tests/e2e/backend-approval-feedback.spec.ts
+              tests/e2e/backend-content-feedback.spec.ts
+              tests/e2e/backend-notification-feedback.spec.ts
+            tree-export-encoder: 'false'
+          - suite: calendar-timeline
+            files: >-
+              tests/e2e/backend-calendar-motion.spec.ts
+              tests/e2e/backend-timeline-motion.spec.ts
+            tree-export-encoder: 'false'
+          - suite: phase4
+            files: >-
+              tests/e2e/backend-tree-phase4.spec.ts
+              tests/e2e/backend-tree-complex-phase4.spec.ts
+              tests/e2e/backend-dialog-phase4.spec.ts
+              tests/e2e/backend-public-phase4.spec.ts
+              tests/e2e/backend-sidebar-phase4.spec.ts
+            tree-export-encoder: 'false'
+          - suite: relationship-recovery
+            files: >-
+              tests/e2e/backend-relationship-recovery.spec.ts
+              tests/e2e/backend-member-access-recovery.spec.ts
+            tree-export-encoder: 'false'
+          - suite: tree-editor
+            files: >-
+              tests/e2e/backend-auth-email-handoff.spec.ts
+              tests/e2e/backend-tree-member-menu.spec.ts
+              tests/e2e/backend-tree-arrangement.spec.ts
+              tests/e2e/backend-tree-editor-large.spec.ts
+              tests/e2e/backend-tree-export-encoder.spec.ts
+              tests/e2e/backend-tree-export-dialog.spec.ts
+            tree-export-encoder: 'true'
+    env:
+      PLAYWRIGHT_BASE_URL: http://127.0.0.1:5173
+      PLAYWRIGHT_AUTH_API_AUDIT: 'true'
+      PLAYWRIGHT_TREE_EXPORT_ENCODER: ${{ matrix.tree-export-encoder }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chrome
+      - name: Run API contracts with intercepted responses
+        run: npm run test:e2e:desktop -- ${{ matrix.files }} --output=test-results/api-${{ matrix.suite }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: desktop-browser-api-${{ matrix.suite }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+  # Keep the existing check name as the gate for all browser coverage.
+  desktop-browser:
+    needs: [desktop-browser-mock, api-browser-contracts]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every mock shard and API contract suite to pass
+        env:
+          MOCK_RESULT: ${{ needs.desktop-browser-mock.result }}
+          API_RESULT: ${{ needs.api-browser-contracts.result }}
+        run: |
+          test "$MOCK_RESULT" = success
+          test "$API_RESULT" = success
