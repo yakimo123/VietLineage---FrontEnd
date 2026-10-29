@@ -640,3 +640,13 @@ Duy gửi log Actions của commit `20dc2c5` và yêu cầu sửa, push lên `ma
 - Sau commit/push phải kiểm lượt Actions mới trên đúng SHA; kết quả local không thay kết quả CI Linux. Các blocker production/security/provider/mobile của release audit vẫn còn, ngoài phạm vi bản sửa CI này.
 
 Nguồn cấu hình: [Playwright sharding](https://playwright.dev/docs/test-sharding), [GitHub matrix jobs](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/run-job-variations).
+
+### Kết quả CI thật và bổ sung ca cây lớn — 29/10
+
+Đã push bản sửa trên thành `0070cf8` lên `origin/main`. Run **40871602894**: job `checks`, cả **4/4 shard desktop** (bao gồm test profile từng `NaN`) và **5/6 nhóm API** qua. Nhóm tree-editor chạy đủ 35 bài: 34 qua, riêng ca 500 người chạm ngân sách 90 giây ở vòng zoom; các bước này trước đó chưa chạy tới vì timeout chung. Cổng tổng hợp báo đỏ đúng, không bỏ qua lỗi.
+
+Đã tải và đọc trace CI: có đúng bảy lần thu nhỏ và mười lần phóng to, ảnh lỗi ở **130%**, nhiều click tốn khoảng 3–4 giây gồm cả driver/ghi trace/render. Không có bằng chứng vòng lặp vô hạn hay zoom không khóa tại giới hạn. Sửa test thành **19 bước hữu hạn**, chờ nhãn phần trăm sau từng lần và xác nhận nút khóa tại hai đầu. Giảm trace DOM/screencast riêng bài stress này, vẫn giữ chẩn đoán hành động/source và ảnh cuối/ảnh khi lỗi; tìm nút trong toolbar zoom.
+
+Lặp trên máy xác nhận ngay cả bản đồng bộ từng bước vẫn vượt 90 giây ở 100–120% khi ghi trace; vì vậy ngân sách **tổng riêng ca stress** chuyển thành 180 giây. **Giữ nguyên** tải dưới 15 giây, mỗi lần di chuyển dưới 5 giây, 500 thẻ/499 đường, hình học, undo, giới hạn export và không API ghi. Lượt cuối cấu hình CI, một worker, **không retry: 1/1 qua trong 2,1 phút**; typecheck, ESLint và Prettier cho bản bổ sung qua. Đây là thay đổi test, không sửa UI, BE hoặc dữ liệu.
+
+Sau push commit bổ sung cần theo dõi run mới; kết quả 9/10 nhóm trên chỉ thuộc `0070cf8`, không tự nhận run mới xanh. API CI vẫn dùng Vite dev có chủ đích: session safety, export encoder và export dialog nạp module nguồn `/src`/fixture trực tiếp, không đổi tất cả nhóm sang preview mà chưa tách ba probe này. Trace gốc ngoài repo: `CAP/VietLineage-CI-Fix-2026-10-29/tree-editor-ci.zip`.

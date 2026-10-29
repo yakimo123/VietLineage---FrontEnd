@@ -11,12 +11,18 @@ import {
 } from '../support/stitch-replay';
 
 test.skip(process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true', 'Fictional API responses only.');
-test.use({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+test.use({
+  viewport: { width: 1440, height: 1000 },
+  reducedMotion: 'reduce',
+  // Keep action diagnostics without repeatedly capturing the 500-profile DOM.
+  trace: { mode: 'retain-on-failure', snapshots: false, screenshots: false, sources: true },
+});
 
 test('500 permitted profiles remain navigable and editable at both zoom limits without modifying genealogy', async ({
   page,
 }, info) => {
-  test.setTimeout(90_000);
+  // Budget the full 19-step zoom stress case on shared CI; individual load/move guards stay strict.
+  test.setTimeout(180_000);
   const rec = recording('owner');
   const errors = watchConsole(page);
   const baseProfile = (rec.reads['/family-members/9']!.body as { data: object }).data;
@@ -78,14 +84,27 @@ test('500 permitted profiles remain navigable and editable at both zoom limits w
   await page.getByRole('button', { name: 'Sắp xếp bố cục', exact: true }).click();
   const leaf = page.locator('#api-tree-member-2499');
   const grip = page.getByRole('button', { name: `Di chuyển ${name}`, exact: true });
+  const zoomControls = page.locator('.genealogy-zoom');
+  const zoomLabel = zoomControls.locator('span');
   const timings: { zoom: number; moveMs: number }[] = [];
   for (const zoom of [0.3, 1.5]) {
-    const button = page.getByRole('button', {
+    const button = zoomControls.getByRole('button', {
       name: zoom === 0.3 ? 'Thu nhỏ cây' : 'Phóng to cây',
       exact: true,
     });
-    while (await button.isEnabled()) await button.click();
-    await expect(page.locator('.genealogy-zoom span')).toHaveText(`${zoom * 100}%`);
+    const startPercent = zoom === 0.3 ? 100 : 30;
+    const targetPercent = zoom * 100;
+    const increment = targetPercent > startPercent ? 10 : -10;
+    const steps = Math.abs(targetPercent - startPercent) / 10;
+    await expect(zoomLabel).toHaveText(`${startPercent}%`);
+    // Exercise every 10% step, waiting for the rendered result before the next action.
+    for (let step = 1; step <= steps; step++) {
+      await expect(button).toBeEnabled();
+      await button.click();
+      await expect(zoomLabel).toHaveText(`${startPercent + step * increment}%`);
+    }
+    await expect(button).toBeDisabled();
+    await expect(zoomLabel).toHaveText(`${targetPercent}%`);
     const before = await leaf.evaluate((node) => ({
       top: parseFloat((node as HTMLElement).style.top),
       width: parseFloat((node as HTMLElement).style.width),
