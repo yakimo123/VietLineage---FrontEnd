@@ -1,4 +1,10 @@
-import { CARD_HEIGHT, CARD_WIDTH, type FamilyLayout } from '../family-layout';
+import {
+  CARD_HEIGHT,
+  CARD_WIDTH,
+  type CoParentLink,
+  type FamilyLayout,
+  type PartnerLink,
+} from '../family-layout';
 
 export type Point = { x: number; y: number };
 export type CardKey = `p:${number}` | `r:${string}`;
@@ -76,6 +82,15 @@ export function layoutCards(layout: FamilyLayout): Rect[] {
     ...layout.references.map((ref) => ({ key: `r:${ref.key}`, x: ref.x, y: ref.y, width, height })),
   ];
 }
+/** Absolute card positions from offsets kept against each card's automatic place. */
+export function positionsFromOffsets(base: FamilyLayout, offsets: Placements): Placements {
+  const positions: Record<string, Point> = {};
+  for (const card of layoutCards(base)) {
+    const offset = offsets[card.key];
+    if (offset) positions[card.key] = { x: card.x + offset.x, y: card.y + offset.y };
+  }
+  return positions;
+}
 const inside = (p: Point, r: Rect, margin = 0) =>
   p.x > r.x - margin &&
   p.x < r.x + r.width + margin &&
@@ -129,110 +144,110 @@ const length = (points: Point[]) =>
     0,
   );
 
-/** Unrelated branches must never appear to join after a presentation move. */
-function ambiguousFamilyRoutes(
-  families: FamilyLayout['families'],
-  partners: FamilyLayout['partners'],
-  coParents: FamilyLayout['coParents'],
-) {
-  type Segment = { a: Point; b: Point; parents: number[]; target?: string };
-  const edges = families.map((family) => {
-    const segments: Segment[] = [];
-    const add = (points: Point[] | undefined, parents: number[], target?: string) => {
-      if (!points) return;
-      for (let index = 1; index < points.length; index++)
-        if (points[index - 1]!.x !== points[index]!.x || points[index - 1]!.y !== points[index]!.y)
-          segments.push({ a: points[index - 1]!, b: points[index]!, parents, target });
-    };
-    family.stems.forEach((stem) => add(stem.route, stem.parentIds));
-    family.drops.forEach((drop) =>
-      add(
-        drop.route,
-        [],
-        drop.reference ? `r:${family.id.split(':')[0]}:${drop.childId}` : `p:${drop.childId}`,
-      ),
-    );
-    return segments;
+const firstOf = <T, R>(items: readonly T[], make: (item: T) => R | null): R | null => {
+  for (const item of items) {
+    const made = make(item);
+    if (made) return made;
+  }
+  return null;
+};
+type FamilyLine = FamilyLayout['families'][number];
+type Segment = { a: Point; b: Point; parents: readonly number[]; target?: string };
+/** Lines of two different families closer than this read as one line on screen. */
+const PARALLEL_GAP = 10;
+
+const segmentsOf = (
+  points: readonly Point[] | undefined,
+  parents: readonly number[],
+  target?: string,
+): Segment[] => {
+  const list = points ?? [];
+  return list.slice(1).flatMap((point, index) => {
+    const previous = list[index]!;
+    return previous.x === point.x && previous.y === point.y
+      ? []
+      : [{ a: previous, b: point, parents, target }];
   });
+};
+function pathSegments(path: string): Segment[] {
+  const tokens = path.match(/[MLHV]|-?\d+(?:\.\d+)?/g) ?? [];
+  const segments: Segment[] = [];
+  let point: Point = { x: 0, y: 0 },
+    command = 'M';
+  for (let index = 0; index < tokens.length;) {
+    if (/^[MLHV]$/.test(tokens[index]!)) command = tokens[index++]!;
+    const next =
+      command === 'H'
+        ? { x: Number(tokens[index++]), y: point.y }
+        : command === 'V'
+          ? { x: point.x, y: Number(tokens[index++]) }
+          : { x: Number(tokens[index++]), y: Number(tokens[index++]) };
+    if (command !== 'M' && (point.x !== next.x || point.y !== next.y))
+      segments.push({ a: point, b: next, parents: [] });
+    point = next;
+    if (command === 'M') command = 'L';
+  }
+  return segments;
+}
+const targetKey = (family: FamilyLine, drop: FamilyLine['drops'][number]) =>
+  drop.reference ? `r:${family.id.split(':')[0]}:${drop.childId}` : `p:${drop.childId}`;
+const familySegments = (family: FamilyLine) => [
+  ...family.stems.flatMap((stem) => segmentsOf(stem.route, stem.parentIds)),
+  ...family.drops.flatMap((drop) => segmentsOf(drop.route, [], targetKey(family, drop))),
+];
+
+/** Touching, crossing, or running side by side closer than PARALLEL_GAP. */
+function intersects(p: Segment, q: Segment) {
   const between = (n: number, a: number, b: number) =>
     n >= Math.min(a, b) - 1 && n <= Math.max(a, b) + 1;
-  const intersects = (p: Segment, q: Segment) => {
-    const pv = p.a.x === p.b.x,
-      qv = q.a.x === q.b.x;
-    if (pv && qv)
-      return (
-        Math.abs(p.a.x - q.a.x) < 3 &&
-        Math.min(Math.max(p.a.y, p.b.y), Math.max(q.a.y, q.b.y)) >=
-          Math.max(Math.min(p.a.y, p.b.y), Math.min(q.a.y, q.b.y)) - 1
-      );
-    if (!pv && !qv)
-      return (
-        Math.abs(p.a.y - q.a.y) < 3 &&
-        Math.min(Math.max(p.a.x, p.b.x), Math.max(q.a.x, q.b.x)) >=
-          Math.max(Math.min(p.a.x, p.b.x), Math.min(q.a.x, q.b.x)) - 1
-      );
-    const vertical = pv ? p : q,
-      horizontal = pv ? q : p;
+  const pv = p.a.x === p.b.x,
+    qv = q.a.x === q.b.x;
+  if (pv && qv)
     return (
-      between(vertical.a.x, horizontal.a.x, horizontal.b.x) &&
-      between(horizontal.a.y, vertical.a.y, vertical.b.y)
+      Math.abs(p.a.x - q.a.x) < PARALLEL_GAP &&
+      Math.min(Math.max(p.a.y, p.b.y), Math.max(q.a.y, q.b.y)) >=
+        Math.max(Math.min(p.a.y, p.b.y), Math.min(q.a.y, q.b.y)) - 1
     );
-  };
-  for (let left = 0; left < edges.length; left++)
-    for (let right = left + 1; right < edges.length; right++)
-      for (const a of edges[left]!)
-        for (const b of edges[right]!) {
-          const sharedSingleParent =
-            a.parents.length === 1 && b.parents.length === 1 && a.parents[0] === b.parents[0];
-          const sharedTarget = !!a.target && a.target === b.target;
-          if (!sharedSingleParent && !sharedTarget && intersects(a, b)) return true;
-        }
-  const pathSegments = (path: string): Segment[] => {
-    const tokens = path.match(/[MLHV]|-?\d+(?:\.\d+)?/g) ?? [];
-    const segments: Segment[] = [];
-    let point: Point = { x: 0, y: 0 },
-      command = 'M';
-    for (let index = 0; index < tokens.length;) {
-      if (/^[MLHV]$/.test(tokens[index]!)) command = tokens[index++]!;
-      const next =
-        command === 'H'
-          ? { x: Number(tokens[index++]), y: point.y }
-          : command === 'V'
-            ? { x: point.x, y: Number(tokens[index++]) }
-            : { x: Number(tokens[index++]), y: Number(tokens[index++]) };
-      if (command !== 'M' && (point.x !== next.x || point.y !== next.y))
-        segments.push({ a: point, b: next, parents: [] });
-      point = next;
-      if (command === 'M') command = 'L';
-    }
-    return segments;
-  };
-  const connections = [
-    ...partners.map((link) => ({
-      ids: [link.fromId, link.toId],
-      segments: pathSegments(link.path),
-    })),
-    ...coParents.map((link) => ({ ids: link.ids, segments: pathSegments(link.path) })),
-  ];
-  for (let left = 0; left < connections.length; left++) {
-    const a = connections[left]!;
-    for (let right = left + 1; right < connections.length; right++) {
-      const b = connections[right]!;
-      if (
-        !a.ids.some((id) => b.ids.includes(id)) &&
-        a.segments.some((x) => b.segments.some((y) => intersects(x, y)))
-      )
-        return true;
-    }
-    for (let index = 0; index < families.length; index++) {
-      const family = families[index]!;
-      if (a.ids.some((id) => family.parentIds.includes(id) || family.childIds.includes(id)))
-        continue;
-      if (a.segments.some((x) => edges[index]!.some((y) => intersects(x, y)))) return true;
-    }
-  }
-  return false;
+  if (!pv && !qv)
+    return (
+      Math.abs(p.a.y - q.a.y) < PARALLEL_GAP &&
+      Math.min(Math.max(p.a.x, p.b.x), Math.max(q.a.x, q.b.x)) >=
+        Math.max(Math.min(p.a.x, p.b.x), Math.min(q.a.x, q.b.x)) - 1
+    );
+  const vertical = pv ? p : q,
+    horizontal = pv ? q : p;
+  return (
+    between(vertical.a.x, horizontal.a.x, horizontal.b.x) &&
+    between(horizontal.a.y, vertical.a.y, vertical.b.y)
+  );
 }
+/** Unrelated branches must never appear to join; one father's own stems may share his card. */
+const familiesClash = (mine: readonly Segment[], other: readonly Segment[]) =>
+  mine.some((p) =>
+    other.some(
+      (q) =>
+        !(p.parents.length === 1 && q.parents.length === 1 && p.parents[0] === q.parents[0]) &&
+        !(p.target && p.target === q.target) &&
+        intersects(p, q),
+    ),
+  );
+type Connection = { ids: readonly number[]; segments: Segment[] };
+const connectionClashes = (
+  connection: Connection,
+  others: readonly Connection[],
+  families: readonly { family: FamilyLine; segments: Segment[] }[],
+) =>
+  others.some(
+    (other) =>
+      other !== connection &&
+      !connection.ids.some((id) => other.ids.includes(id)) &&
+      connection.segments.some((x) => other.segments.some((y) => intersects(x, y))),
+  ) ||
+  families.some(
+    ({ family, segments }) =>
+      !connection.ids.some((id) => family.parentIds.includes(id) || family.childIds.includes(id)) &&
+      connection.segments.some((x) => segments.some((y) => intersects(x, y))),
+  );
 
 /** Orthogonal routing around cards, with a bounded visibility grid for crowded drawings. */
 export function routeBetween(
@@ -350,13 +365,18 @@ export function routeBetween(
   return null;
 }
 
-/** Local presentation only: never changes graph nodes/edges, order assertions or BE data. */
+/**
+ * Local presentation only: never changes graph nodes/edges, order assertions or BE data. Only the
+ * lines that touch a moved card (or that a moved card now covers) are routed again; every other
+ * line keeps the automatic drawing, so one move never shifts unrelated branches.
+ */
 export function arrangeFamilyLayout(
   base: FamilyLayout,
   positions: Placements,
 ): { layout: FamilyLayout; problem?: string } {
   if (!Object.keys(positions).length) return { layout: base };
-  const cards = layoutCards(base).map((card) => {
+  const original = layoutCards(base);
+  const cards = original.map((card) => {
     const p = positions[card.key];
     return p &&
       Number.isFinite(p.x) &&
@@ -368,13 +388,23 @@ export function arrangeFamilyLayout(
       ? { ...card, ...p }
       : card;
   });
-  const byKey = new Map(cards.map((card) => [card.key, card]));
+  const moved = cards.filter(
+    (card, index) => card.x !== original[index]!.x || card.y !== original[index]!.y,
+  );
+  if (!moved.length) return { layout: base };
   for (let i = 0; i < cards.length; i++)
     for (let j = i + 1; j < cards.length; j++)
       if (overlaps(cards[i]!, cards[j]!))
         return { layout: base, problem: 'Các thẻ đang quá sát nhau. Hãy chọn vị trí thoáng hơn.' };
+  const unclear = {
+    layout: base,
+    problem:
+      'Vị trí này chưa có đường nối rõ ràng. Hãy chừa thêm khoảng trống hoặc sắp xếp lại tự động.',
+  };
   const width = base.cardWidth ?? CARD_WIDTH,
     height = base.cardHeight ?? CARD_HEIGHT;
+  const byKey = new Map(cards.map((card) => [card.key, card]));
+  const movedKeys = new Set(moved.map((card) => card.key));
   const people = base.people.map((person) => ({
     ...person,
     x: byKey.get(`p:${person.node.id}`)!.x,
@@ -386,28 +416,30 @@ export function arrangeFamilyLayout(
     y: byKey.get(`r:${ref.key}`)!.y,
   }));
   const at = new Map(people.map((p) => [p.node.id, p]));
-  const targetOf = (
-    family: FamilyLayout['families'][number],
-    drop: FamilyLayout['families'][number]['drops'][number],
-  ) => {
-    if (!drop.reference) return at.get(drop.childId)!;
-    return references.find((ref) => ref.key === `${family.id.split(':')[0]}:${drop.childId}`)!;
-  };
+  const targetOf = (family: FamilyLine, drop: FamilyLine['drops'][number]) =>
+    drop.reference
+      ? references.find((ref) => ref.key === `${family.id.split(':')[0]}:${drop.childId}`)!
+      : at.get(drop.childId)!;
+  const band = (family: FamilyLine) => ({
+    bottom: Math.max(...family.parentIds.map((id) => at.get(id)!.y + height)),
+    top: Math.min(...family.drops.map((drop) => targetOf(family, drop).y)),
+  });
   for (const family of base.families) {
-    const bottom = Math.max(...family.parentIds.map((id) => at.get(id)!.y + height));
-    if (family.drops.some((drop) => targetOf(family, drop).y < bottom + 32))
+    const { bottom, top } = band(family);
+    if (top < bottom + 32)
       return {
         layout: base,
         problem: 'Giữ cha mẹ phía trên con và chừa khoảng trống cho đường nối.',
       };
   }
-  let failure = false;
-  const route = (a: Point, b: Point, preferredY?: number) => {
-    const points = routeBetween(a, b, cards, preferredY);
-    if (!points) failure = true;
-    return points ?? [a, b];
-  };
-  const partners = base.partners.map((link) => {
+  const covers = (segments: readonly Segment[]) =>
+    segments.some((segment) => !clear(segment.a, segment.b, moved));
+  const touched = (keys: readonly string[], paths: readonly string[]) =>
+    keys.some((key) => movedKeys.has(key)) || covers(paths.flatMap(pathSegments));
+
+  // Marriages and co-parent links: the automatic line unless a moved card touches it.
+  const lifts = [24, 36, 48, 12];
+  const partnerLine = (link: FamilyLayout['partners'][number], lift: number) => {
     const a = at.get(link.fromId)!,
       b = at.get(link.toId)!;
     const [left, right] = a.x <= b.x ? [a, b] : [b, a];
@@ -417,19 +449,23 @@ export function arrangeFamilyLayout(
       a.y === b.y &&
       right.x > left.x + width &&
       clear({ x: start.x + 8, y: start.y }, { x: end.x - 8, y: end.y }, cards)
-    ) {
+    )
       return {
         ...link,
         path: `M ${start.x} ${start.y - 2} H ${end.x} M ${start.x} ${start.y + 2} H ${end.x}`,
         heart: { x: (start.x + end.x) / 2, y: start.y },
       };
-    }
     const p = { x: a.x + width / 2, y: a.y },
       q = { x: b.x + width / 2, y: b.y };
-    const line = route({ x: p.x, y: p.y - 8 }, { x: q.x, y: q.y - 8 }, Math.min(p.y, q.y) - 24);
-    return { ...link, path: pathOf([p, ...line, q]), heart: undefined };
-  });
-  const coParents = base.coParents.map((link) => {
+    const line = routeBetween(
+      { x: p.x, y: p.y - 8 },
+      { x: q.x, y: q.y - 8 },
+      cards,
+      Math.min(p.y, q.y) - lift,
+    );
+    return line ? { ...link, path: pathOf([p, ...line, q]), heart: undefined } : null;
+  };
+  const coParentLine = (link: FamilyLayout['coParents'][number], lift: number) => {
     const a = at.get(link.ids[0])!,
       b = at.get(link.ids[1])!;
     const [left, right] = a.x <= b.x ? [a, b] : [b, a];
@@ -438,7 +474,7 @@ export function arrangeFamilyLayout(
       left.y === right.y &&
       right.x > left.x + width &&
       clear({ x: left.x + width + 8, y: middleY }, { x: right.x - 8, y: middleY }, cards)
-    ) {
+    )
       return {
         ...link,
         path: pathOf([
@@ -447,10 +483,15 @@ export function arrangeFamilyLayout(
         ]),
         ring: { x: (left.x + width + right.x) / 2, y: middleY },
       };
-    }
     const p = { x: a.x + width / 2, y: a.y + height },
       q = { x: b.x + width / 2, y: b.y + height };
-    const line = route({ x: p.x, y: p.y + 8 }, { x: q.x, y: q.y + 8 }, Math.max(p.y, q.y) + 24);
+    const line = routeBetween(
+      { x: p.x, y: p.y + 8 },
+      { x: q.x, y: q.y + 8 },
+      cards,
+      Math.max(p.y, q.y) + lift,
+    );
+    if (!line) return null;
     const points = [p, ...line, q];
     let remaining = length(points) / 2;
     let ring = p;
@@ -468,28 +509,70 @@ export function arrangeFamilyLayout(
       remaining -= distance;
     }
     return { ...link, path: pathOf(points), ring };
-  });
-  const families = base.families.map((family, familyIndex) => {
-    const parents = family.parentIds.map((id) => at.get(id)!);
-    const targets = family.drops.map((drop) => targetOf(family, drop));
-    const bottom = Math.max(...parents.map((p) => p.y + height));
-    const top = Math.min(...targets.map((p) => p.y));
-    const average = parents.reduce((sum, p) => sum + p.x + width / 2, 0) / parents.length;
-    let junction: Point = {
-      x: average,
-      y: bottom + (top - bottom) / 2 + ((familyIndex % 3) - 1) * 4,
+  };
+  const partnerMoved = base.partners.map((link) =>
+    touched([`p:${link.fromId}`, `p:${link.toId}`], [link.path]),
+  );
+  const coParentMoved = base.coParents.map((link) =>
+    touched([`p:${link.ids[0]}`, `p:${link.ids[1]}`], [link.path]),
+  );
+  const finalPartners: PartnerLink[] = [];
+  for (const [index, link] of base.partners.entries()) {
+    const line = partnerMoved[index] ? firstOf(lifts, (lift) => partnerLine(link, lift)) : link;
+    if (!line) return unclear;
+    finalPartners.push(line);
+  }
+  const finalCoParents: CoParentLink[] = [];
+  for (const [index, link] of base.coParents.entries()) {
+    const line = coParentMoved[index] ? firstOf(lifts, (lift) => coParentLine(link, lift)) : link;
+    if (!line) return unclear;
+    finalCoParents.push(line);
+  }
+
+  // Untouched families keep the automatic geometry; routes along it feed the emphasis drawing.
+  const keep = (family: FamilyLine): FamilyLine => {
+    const junction = family.stems[0]!.x;
+    return {
+      ...family,
+      stems: family.stems.map((stem) => ({
+        ...stem,
+        route: simplify([
+          { x: stem.x, y: stem.y },
+          { x: stem.x, y: family.busY },
+          { x: junction, y: family.busY },
+        ]),
+      })),
+      drops: family.drops.map((drop) => ({
+        ...drop,
+        route: simplify([
+          { x: junction, y: family.busY },
+          { x: drop.x, y: family.busY },
+          { x: drop.x, y: drop.top },
+        ]),
+      })),
     };
+  };
+  const routeFamily = (family: FamilyLine, lineY: number): FamilyLine | null => {
+    const parents = family.parentIds.map((id) => at.get(id)!);
+    const average = parents.reduce((sum, p) => sum + p.x + width / 2, 0) / parents.length;
+    let junction: Point = { x: average, y: lineY };
     if (cards.some((r) => inside(junction, r, 8))) {
-      const candidates = cards
+      const free = cards
         .flatMap((r) => [
-          { x: r.x - 10, y: junction.y },
-          { x: r.x + r.width + 10, y: junction.y },
+          { x: r.x - 10, y: lineY },
+          { x: r.x + r.width + 10, y: lineY },
         ])
-        .sort((a, b) => Math.abs(a.x - average) - Math.abs(b.x - average));
-      const free = candidates.find((point) => !cards.some((r) => inside(point, r, 8)));
-      if (free) junction = free;
-      else failure = true;
+        .sort((a, b) => Math.abs(a.x - average) - Math.abs(b.x - average))
+        .find((point) => !cards.some((r) => inside(point, r, 8)));
+      if (!free) return null;
+      junction = free;
     }
+    let failure = false;
+    const route = (a: Point, b: Point) => {
+      const points = routeBetween(a, b, cards, lineY);
+      if (!points) failure = true;
+      return points ?? [a, b];
+    };
     const orderedParents = [...parents].sort((a, b) => a.x - b.x);
     const first = orderedParents[0]!,
       second = orderedParents[1];
@@ -497,13 +580,13 @@ export function arrangeFamilyLayout(
       parents.length === 2 &&
       second &&
       first.y === second.y &&
-      (partners.some(
+      (finalPartners.some(
         (link) =>
           link.heart &&
           family.parentIds.includes(link.fromId) &&
           family.parentIds.includes(link.toId),
       ) ||
-        coParents.some((link) => link.ids.every((id) => family.parentIds.includes(id)))) &&
+        finalCoParents.some((link) => link.ids.every((id) => family.parentIds.includes(id)))) &&
       clear(
         { x: first.x + width + 8, y: first.y + height / 2 },
         { x: second.x - 8, y: second.y + height / 2 },
@@ -516,23 +599,21 @@ export function arrangeFamilyLayout(
           {
             ...joint,
             parentIds: family.parentIds,
-            route: simplify([
-              joint,
-              ...route({ x: joint.x, y: joint.y + 8 }, junction, junction.y),
-            ]),
+            route: simplify([joint, ...route({ x: joint.x, y: joint.y + 8 }, junction)]),
           },
         ]
       : parents.map((parent) => {
           const start = { x: parent.x + width / 2, y: parent.y + height };
-          const points = [start, ...route({ x: start.x, y: start.y + 8 }, junction, junction.y)];
+          const points = [start, ...route({ x: start.x, y: start.y + 8 }, junction)];
           return { ...start, parentIds: [parent.node.id], route: simplify(points) };
         });
-    const drops = family.drops.map((drop, index) => {
-      const card = targets[index]!,
+    const drops = family.drops.map((drop) => {
+      const card = targetOf(family, drop),
         end = { x: card.x + width / 2, y: card.y };
-      const points = simplify([...route(junction, { x: end.x, y: end.y - 8 }, junction.y), end]);
+      const points = simplify([...route(junction, { x: end.x, y: end.y - 8 }), end]);
       return { ...drop, x: end.x, top: end.y, path: pathOf(points), route: points };
     });
+    if (failure) return null;
     return {
       ...family,
       stems,
@@ -540,22 +621,99 @@ export function arrangeFamilyLayout(
       trunk: stems.map((stem) => pathOf(stem.route)).join(' '),
       drops,
     };
-  });
-  if (failure || ambiguousFamilyRoutes(families, partners, coParents))
-    return {
-      layout: base,
-      problem:
-        'Vị trí này chưa có đường nối rõ ràng. Hãy chừa thêm khoảng trống hoặc sắp xếp lại tự động.',
-    };
+  };
+  // Prefer the family's own sibling-line height, then nearby heights that keep it distinct.
+  const heights = (family: FamilyLine) => {
+    const { bottom, top } = band(family);
+    const middle = Math.round(bottom + (top - bottom) / 2);
+    return [
+      ...new Set(
+        [0, -12, 12, -24, 24]
+          .map((offset) => family.busY + offset)
+          .concat([middle, middle - 12, middle + 12]),
+      ),
+    ].filter((y) => y >= bottom + 12 && y <= top - 12);
+  };
+  const familyMoved = base.families.map((family) =>
+    touched(
+      [
+        ...family.parentIds.map((id) => `p:${id}`),
+        ...family.drops.map((drop) => targetKey(family, drop)),
+      ],
+      [family.trunk, ...family.drops.map((drop) => drop.path)],
+    ),
+  );
+  const placed: { family: FamilyLine; segments: Segment[] }[] = [];
+  for (const [index, family] of base.families.entries()) {
+    const drawn = familyMoved[index]
+      ? firstOf(heights(family), (y) => routeFamily(family, y))
+      : keep(family);
+    if (!drawn) return unclear;
+    placed.push({ family: drawn, segments: familySegments(drawn) });
+  }
+  const connectionOf = (link: PartnerLink | CoParentLink): Connection =>
+    'ids' in link
+      ? { ids: link.ids, segments: pathSegments(link.path) }
+      : { ids: [link.fromId, link.toId], segments: pathSegments(link.path) };
+  const connections = () => [...finalPartners, ...finalCoParents].map(connectionOf);
+  const familyClear = (index: number, segments: Segment[], links: readonly Connection[]) => {
+    const { parentIds, childIds } = base.families[index]!;
+    return (
+      !placed.some((other, j) => j !== index && familiesClash(segments, other.segments)) &&
+      !links.some(
+        (link) =>
+          !link.ids.some((id) => parentIds.includes(id) || childIds.includes(id)) &&
+          link.segments.some((x) => segments.some((y) => intersects(x, y))),
+      )
+    );
+  };
+  for (const [index, family] of base.families.entries()) {
+    if (!familyMoved[index]) continue;
+    const links = connections();
+    if (familyClear(index, placed[index]!.segments, links)) continue;
+    const alternative = firstOf(heights(family), (y) => {
+      const candidate = routeFamily(family, y);
+      const segments = candidate ? familySegments(candidate) : [];
+      return candidate && familyClear(index, segments, links)
+        ? { family: candidate, segments }
+        : null;
+    });
+    if (!alternative) return unclear;
+    placed[index] = alternative;
+  }
+  // A moved marriage or co-parent link may also take a higher (or lower) channel.
+  for (const [index, link] of base.partners.entries()) {
+    if (!partnerMoved[index]) continue;
+    const others = connections().filter((_, i) => i !== index);
+    if (!connectionClashes(connectionOf(finalPartners[index]!), others, placed)) continue;
+    const fixed = firstOf(lifts, (lift) => {
+      const line = partnerLine(link, lift);
+      return line && !connectionClashes(connectionOf(line), others, placed) ? line : null;
+    });
+    if (!fixed) return unclear;
+    finalPartners[index] = fixed;
+  }
+  for (const [index, link] of base.coParents.entries()) {
+    if (!coParentMoved[index]) continue;
+    const self = finalPartners.length + index;
+    const others = connections().filter((_, i) => i !== self);
+    if (!connectionClashes(connectionOf(finalCoParents[index]!), others, placed)) continue;
+    const fixed = firstOf(lifts, (lift) => {
+      const line = coParentLine(link, lift);
+      return line && !connectionClashes(connectionOf(line), others, placed) ? line : null;
+    });
+    if (!fixed) return unclear;
+    finalCoParents[index] = fixed;
+  }
   return {
     layout: {
       ...base,
       customized: true,
       people,
       references,
-      partners,
-      coParents,
-      families,
+      partners: finalPartners,
+      coParents: finalCoParents,
+      families: placed.map((entry) => entry.family),
       width: Math.max(640, ...cards.map((r) => r.x + r.width + 40)),
       height: Math.max(240, ...cards.map((r) => r.y + r.height + 40)),
     },

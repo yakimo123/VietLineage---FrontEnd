@@ -36,6 +36,7 @@ export function MemberPicker({
   disabled,
   required,
   variant = 'field',
+  suggestions = [],
 }: {
   label: string;
   value: number | null;
@@ -51,6 +52,8 @@ export function MemberPicker({
   required?: boolean;
   /** `card`: the tall Stitch selector used on “Tìm kiếm quan hệ”. */
   variant?: 'field' | 'card';
+  /** One-click choices offered while nothing is chosen; never chosen automatically. */
+  suggestions?: { id: number; label: string }[];
 }) {
   const id = useId();
   const listId = `${id}-list`;
@@ -253,6 +256,22 @@ export function MemberPicker({
         </small>
       )}
       {list}
+      {!selected && suggestions.length > 0 && (
+        <div className="api-picker-suggestions" role="group" aria-label={`Chọn nhanh ${label}`}>
+          <span>Chọn nhanh:</span>
+          {suggestions.map((suggestion) => (
+            <button
+              key={suggestion.id}
+              type="button"
+              className="api-picker-suggestion"
+              disabled={disabled}
+              onClick={() => onChange(suggestion.id)}
+            >
+              {suggestion.label}
+            </button>
+          ))}
+        </div>
+      )}
       {helper && !selected && <small className="api-picker-helper">{helper}</small>}
     </div>
   );

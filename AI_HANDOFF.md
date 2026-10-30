@@ -1,6 +1,6 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
-Cập nhật: **26/10/2026 — Codex rà demo/public, chạy FE–BE thật và bộ test BE, sửa form giữ dữ liệu sau khi mất quyền**. Xem mục Codex cuối cùng, `docs/release-demo-audit-2026-10-26.md` và `docs/mentor-demo-2026-10-26.md`; các lượt trước được giữ nguyên. Chưa commit/push các thay đổi này. Đọc cùng `AGENTS.md` trước khi tiếp tục; không dựa vào trí nhớ chat để đoán trạng thái code.
+Cập nhật: **31/10/2026 0h — Claude kiểm gói `claude-sync-c31` (trên `874fa56`) với BE mới `9faa078` trước khi push; không đổi code, chưa commit/push**. Xem mục cuối; các mục trước giữ nguyên. Đọc cùng `AGENTS.md` trước khi tiếp tục; không dựa vào trí nhớ chat để đoán trạng thái code.
 
 ## Yêu cầu mới nhất của Duy
 
@@ -650,3 +650,50 @@ Nguồn cấu hình: [Playwright sharding](https://playwright.dev/docs/test-shar
 Lặp trên máy xác nhận ngay cả bản đồng bộ từng bước vẫn vượt 90 giây ở 100–120% khi ghi trace; vì vậy ngân sách **tổng riêng ca stress** chuyển thành 180 giây. **Giữ nguyên** tải dưới 15 giây, mỗi lần di chuyển dưới 5 giây, 500 thẻ/499 đường, hình học, undo, giới hạn export và không API ghi. Lượt cuối cấu hình CI, một worker, **không retry: 1/1 qua trong 2,1 phút**; typecheck, ESLint và Prettier cho bản bổ sung qua. Đây là thay đổi test, không sửa UI, BE hoặc dữ liệu.
 
 Sau push commit bổ sung cần theo dõi run mới; kết quả 9/10 nhóm trên chỉ thuộc `0070cf8`, không tự nhận run mới xanh. API CI vẫn dùng Vite dev có chủ đích: session safety, export encoder và export dialog nạp module nguồn `/src`/fixture trực tiếp, không đổi tất cả nhóm sang preview mà chưa tách ba probe này. Trace gốc ngoài repo: `CAP/VietLineage-CI-Fix-2026-10-29/tree-editor-ci.zip`.
+
+## Claude — 30/10/2026: soát đợt cây theo yêu cầu leader (Codex 27–29/10)
+
+- Duy yêu cầu: kiểm phần Codex làm đã hoàn thành tốt chưa, chạy mượt, UI/UX đẹp chưa; xem video MyTree để so. **Không sửa source, không commit/push.**
+- Phạm vi: `0ddf12e..874fa56` (51 tệp). Chạy trên cloud từ bundle của chính checkout này; BE `a0d90c4` profile postgres + SMTP thử cục bộ; dữ liệu Họ Trần (27–28 người/cây) và một cây thử phức tạp 62 người (hai vợ, ly hôn, con nuôi, thẻ tham chiếu). Không đụng Docker 18080 trên máy Duy.
+- Kiểm tra: typecheck, lint, format:check, unit **1081/1081 (119 tệp)**, build, build:mock, check:api-build đều qua; 6 tệp E2E tree-editor **35/35** (Chromium container). Luồng thật: đăng ký → xác minh → đăng nhập giữ email, ô mã được focus, email không nằm trên URL; menu chuột trái/phải/phím/Escape trả focus; xuất PNG/PDF mở được, Noto Serif nhúng, dấu tiếng Việt đúng.
+- Phát hiện (chưa sửa, chờ Duy duyệt):
+  1. Dời 1 thẻ làm `arrangeFamilyLayout` vẽ lại toàn bộ đường nối: cây Demo Bắc 5/5 nhóm gia đình đổi khi chỉ dời thẻ ngoài cùng bên phải; trục nhánh khác dịch 2–6 px, hai nhánh khác nhau từ cách 12 px (380/392) còn 4 px (386/390), nhìn như một đường → dễ đọc nhầm con của vợ nào. Nguyên nhân: tính lại mọi family với `((familyIndex % 3) - 1) * 4` (`tree-arrangement.ts:480`), ngưỡng song song `< 3` px (`:164`, `:170`). Hướng sửa: chỉ vẽ lại family/liên kết chạm thẻ đã dời, giữ hình học gốc phần còn lại; đoạn song song khác nhánh gần hơn ~10 px coi là mơ hồ.
+  2. Cây phức tạp 62 người: 1/84 lần dời nhỏ được nhận (71 lần “chưa có đường nối rõ ràng”); Họ Trần 45/56. Cùng nguyên nhân với 1.
+  3. Bố cục và giao diện mất khi rời trang cây (kể cả bấm “Xem hồ sơ”, “Thêm con” trong menu) và khi graph đổi version (`use-tree-arrangement.ts` dùng state của trang; `ApiTreePage.tsx:255` scopeKey có version). Nhãn “trong phiên này” gây hiểu nhầm.
+  4. Thêm con/vợ chồng từ menu, lưu xong về trang hồ sơ chứ không về cây (`ApiMemberFormPage.tsx:569`); trang cây đã có `?focus=`.
+  5. Thêm con từ thẻ người vợ chỉ điền Mẹ, Cha để trống (dễ quên); nên có nút chọn nhanh chồng hiện tại, không tự điền.
+  6. Nút “Đổi email” còn viền/nền nút mặc định (`.text-link` không bỏ kiểu button; `auth.css:548`).
+  7. Thêm một hàng công cụ: màn 1280×720 chỉ còn ~310 px cây ở màn đầu.
+  8. Menu hiện “Đang kiểm tra hồ sơ…” ~0,4–0,5 s mỗi lần mở.
+- Hiệu năng (container, headless): cây 500 người mỗi bước zoom 0,7–1,8 s (trước đợt này 0,4–1,1 s, chậm sẵn do CSS zoom); kéo nền mượt (p95 ~18 ms); dời thẻ 0,3–0,4 s.
+- Chưa kiểm: lượt CI GitHub của `874fa56` (cloud không có quyền repo), máy Duy/Docker 18080, điện thoại.
+- Bước tiếp theo nếu Duy đồng ý: sửa 1+2 (cùng chỗ) kèm test hình học “dời 1 thẻ không đổi đường của family không liên quan”, rồi 3 và 4.
+
+## Claude — 30/10/2026 tối (gói `claude-sync-c31`): sửa các điểm soát đợt cây
+
+- Duy yêu cầu: “oke bạn làm giúp tôi đi cho hoàn thiện” (sửa 7 điểm của lượt soát ngay trên). **Chưa commit/push**; 18 tệp đã áp vào checkout này qua `CAP/_claude_sync/claude-sync-c31.*` (kiểm hash từng tệp so với `874fa56`).
+- Đã đổi:
+  - `tree-editor/tree-arrangement.ts` — dời thẻ chỉ vẽ lại family/hôn phối/đồng cha mẹ chạm thẻ đó (hoặc bị thẻ đó đè lên); phần còn lại giữ nguyên hình học tự động, kèm `route` cho nét trực hệ/kin. Trục anh em thử độ cao gốc trước rồi ±12/±24; đoạn song song khác nhánh gần hơn 10 px coi là mơ hồ. Thêm `positionsFromOffsets`.
+  - `use-tree-arrangement.ts`, `presentation-store.ts` (mới), `tree-appearance.ts`, `TreeAppearancePanel.tsx` — vị trí (lưu dạng độ lệch so với chỗ tự động) và giao diện giữ trong bộ nhớ theo phiên đăng nhập + người dùng + cây: sang màn khác vẫn còn, đăng xuất/tải lại thì hết, không Web Storage, không gửi BE. Dữ liệu cây đổi thì áp lại; không còn hợp thì về bố cục tự động kèm thông báo. Ảnh nền thu hồi blob khi thay hoặc khi phiên kết thúc.
+  - `ApiTreePage.tsx`, `tree-editor.css` — ba nút Sắp xếp/Giao diện/Xuất chuyển vào thanh “Toàn bộ gia phả” (bớt một hàng; 1280×720 khung vẽ bắt đầu ở y≈359); gợi ý và thông báo nằm dưới thanh. Về từ form có `saved=created|updated` thì báo “Đã thêm…/Đã cập nhật…” và cuộn để thẻ người đó nằm trọn trong cửa sổ.
+  - `TreeMemberMenu.tsx` — mục xem/khám phá hiện ngay; mục thêm/sửa chờ đọc hồ sơ mới (“Đang kiểm tra quyền thêm, sửa…”); đọc lỗi thì ẩn mọi mục như cũ; không kéo focus về đầu khi mục ghi hiện sau.
+  - `tree-member-actions.ts`, `ApiMemberFormPage.tsx`, `MemberPicker.tsx`, `api-members.css` — link menu có `from=tree`; chủ dòng họ tạo/sửa xong (không lỗi nối quan hệ) về `/tree?focus=<id>&saved=…`, nút quay lại về cây; đề xuất của thành viên vẫn về trang hồ sơ. Thêm con từ thẻ cha/mẹ có nhóm “Chọn nhanh” vợ/chồng của người đó (đã chia tay có ghi chú), không tự điền.
+  - `auth.css` — nút “Đổi email” bỏ viền/nền nút mặc định.
+  - Test: `tree-arrangement.test.ts` (hình dạng seed demo: đỏ trên `874fa56`; dữ liệu đổi vẫn giữ thẻ theo nhánh), `presentation-store.test.ts`, `tree-member-actions.test.ts`; E2E `backend-tree-arrangement` (giữ qua màn khác, hết khi đăng xuất), `backend-tree-member-menu` (chọn nhanh vợ/chồng, lưu xong về cây).
+- Kiểm tra (cloud): typecheck, ESLint, Prettier, unit **1092/1092 (120 tệp)**, build, build:mock, check:api-build qua; 36 tệp hợp đồng API của CI **215 qua, 6 bỏ qua (cờ opt-in), 0 lỗi** (4 bài ảnh sự kiện `backend-dialog-phase4` cần `PLAYWRIGHT_BASE_URL` đúng cổng, chạy lại 8/8 qua); bộ giao diện mẫu **311 qua**, 234 bỏ qua (bài chỉ dành cho chế độ API), 2 đỏ không liên quan: `desktop-calendar-contrast` (viền focus) đỏ cả trên `874fa56` trong Chromium cũ của cloud, `desktop-home-opening` đỏ một lần khi chạy song song, chạy lại qua. BE thật (Postgres + seed Họ Trần + cây thử 62 người): dời thẻ ngoài cùng chỉ đổi 1/5 nhóm đường (trước 5/5); cây 62 người nhận 72/84 lần dời nhỏ (trước 1/84; 12 lần còn lại là đè thẻ thật); thêm con từ menu → về cây, thẻ mới nằm trọn trong cửa sổ ở 1280×720 và 1366×768, bố cục đã kéo và nền vẫn giữ.
+- Còn dở / rủi ro: bố cục và giao diện chưa giữ được qua máy khác hay sau khi tải lại trang (BE chưa có API lưu); cây 500 người mỗi bước phóng to/thu nhỏ vẫn ~1 s (có từ trước đợt này). Chưa chạy trên Docker 18080 của máy Duy và chưa có lượt CI GitHub cho bản này.
+- Bước tiếp theo: Duy mở thử (kéo thẻ, sang hồ sơ rồi quay lại, thêm con từ menu); ổn thì nói “push”.
+
+## Claude — 31/10/2026 0h: kiểm trước khi push gói `c31`, BE mới `9faa078`
+
+- Duy yêu cầu: kiểm luôn các mục “chưa kiểm/rủi ro”, đối chiếu đủ yêu cầu leader, xem đã push được chưa; nhóm BE vừa đưa `9faa078` lên `main`. **Không đổi code; chưa commit/push.**
+- BE `a0d90c4..9faa078` (PR #15, 170 tệp): thêm media (13 endpoint album/tệp/gắn thành viên, `docs/frontend/14-media.md`), quản trị nền tảng `/api/v1/admin/**` (cần `PLATFORM_ADMIN`), phục hồi ảnh AI (Gemini, worker mặc định tắt); mail đăng ký/OTP gửi nền sau commit (201/200 không bảo đảm mail đã tới, FE đã có “Gửi lại mã”); gói dịch vụ thêm `maxRetroRestorations`, `retro` (zod bỏ qua trường lạ). Không đổi API cây, thành viên, quan hệ, đăng nhập mà FE đang dùng; chưa có API lưu bố cục/giao diện cây.
+- Hai điểm cấu hình của BE mới (báo nhóm BE; FE không sửa BE):
+  1. `compose.yaml` thêm `env_file: .env` cho backend; checkout BE trên máy Duy chưa có `.env` (chỉ có `.env.docker`), nên sau khi pull, `Start-LocalDev.ps1` sẽ dừng ở bước kiểm cấu hình compose.
+  2. Thêm thành viên/cây của dòng họ gói FREE cần dòng `subscription_settings` id=1; dòng này chỉ được tạo khi BE khởi động với `APP_SUBSCRIPTION_INITIALIZE_SETTINGS=true` (migration V13 không tạo). Thiếu thì `POST /family-members` trả 503 `SUBSCRIPTION_PAYMENT_UNAVAILABLE` và form FE hiện câu “Thanh toán VNPay chưa được bật…” (dễ hiểu nhầm). Đã tái hiện trên cloud, bật cờ một lần thì hết.
+- Kiểm (cloud, Postgres có dữ liệu cũ, Flyway V13–V14 chạy sạch, seed Họ Trần + cây thử): bản sao `backend-tree-editor-live` chỉ đổi id cây (900009) và hộp thư thử: **2/2 qua** — menu đúng mẹ theo hai hôn phối; kéo bằng phím/chuột, hoàn tác/làm lại, tự sắp xếp; nền, Noto Serif, cỡ 18; PNG 1047×727 và PDF A4 nhúng Noto Serif đủ dấu; không request ghi, graph không đổi, không lỗi trang; đăng ký → xác minh giữ email, ô mã được focus → đăng nhập điền sẵn email. Luồng c31 ở 1280×720: khung cây y=359, không cuộn ngang; menu mục xem ~0,5 s, thêm/sửa ~0,76 s; bố cục và nền giữ qua màn khác; thêm con từ thẻ vợ (chọn nhanh chồng) và sửa hồ sơ từ menu đều về `/tree?focus=…&saved=…` kèm thông báo, thẻ nằm trọn trong cửa sổ.
+- Không chạy lại unit/contract/mock: code không đổi từ lượt c31 (các lượt đó chạy sau lần sửa cuối, xem mục trên). Lượt CI GitHub của `874fa56` chưa xem được (cloud và trình duyệt trong app không có quyền repo FE).
+- Máy Duy: Docker BE 18080 đang chạy (bản `a0d90c4`), FE dev chưa chạy nên chưa thử trực tiếp trên máy.
+- Bước tiếp theo: Duy nói “push” thì chạy `CAP/_claude_sync/day-code-len-git.cmd` (kiểm lại trên máy, dừng nếu `origin/main` có commit mới, commit theo `commit-msg-c31.txt`, push `main`), rồi xem lượt Actions. Trước khi cập nhật Docker lên `9faa078`, nhờ nhóm BE xử lý hai điểm cấu hình trên.
+- 00:44 Duy yêu cầu “vậy bạn push đi”: đưa gói c31 cùng mục này lên `main` qua `day-code-len-git.cmd` (kiểm 7 bước trên máy Duy, dừng nếu `origin/main` có commit mới; commit tên/email của Duy, không dòng đồng tác giả AI). Xem commit chứa mục này và lượt Actions trên đúng SHA để biết kết quả; các dòng “chưa commit/push” phía trên là trạng thái trước yêu cầu này.
+- Review chéo nếu Duy muốn: phạm vi `874fa56` + 18 tệp của gói c31. Yêu cầu: dời một thẻ không đổi đường của gia đình không liên quan; bố cục/giao diện chỉ trong bộ nhớ theo phiên + người dùng + cây, hết khi đăng xuất; thêm/sửa từ menu về đúng cây; menu không hiện mục thêm/sửa trước khi đọc hồ sơ mới.

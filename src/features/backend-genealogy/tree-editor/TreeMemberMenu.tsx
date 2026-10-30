@@ -24,6 +24,8 @@ import {
 } from './tree-member-actions';
 import './tree-member-menu.css';
 
+const WRITE_GROUPS = new Set<TreeMemberAction['group']>(['Bổ sung gia đình', 'Quản lý']);
+
 const icons = {
   profile: UserRound,
   story: BookOpen,
@@ -71,7 +73,14 @@ export function TreeMemberMenu({
   const [position, setPosition] = useState({ left: -1000, top: -1000 });
   const callbacks = useRef({ onClose, onScope, onRetry });
   callbacks.current = { onClose, onScope, onRetry };
-  const actions = ready ? treeMemberActions({ member, treeId, owner }) : [];
+  // Viewing and exploring need nothing beyond the card already on screen, so they show at once;
+  // adding and editing wait for the fresh profile read. A failed read hides every action.
+  const actions = problem
+    ? []
+    : treeMemberActions({ member, treeId, owner }).filter(
+        (action) => ready || !WRITE_GROUPS.has(action.group),
+      );
+  const checking = !ready && !problem;
   const signature = actions.map((item) => item.id).join(':');
   const close = (restoreFocus: boolean) => {
     if (restoreFocus && anchor.isConnected) anchor.focus({ preventScroll: true });
@@ -109,10 +118,11 @@ export function TreeMemberMenu({
   useLayoutEffect(() => {
     const root = menu.current;
     if (!root) return;
-    // Once a fresh profile arrives the first action replaces the loading/close control.
-    const frame = requestAnimationFrame(() =>
-      root.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true }),
-    );
+    // Focus the first action on opening; when edit actions arrive later, keep the user's place.
+    const frame = requestAnimationFrame(() => {
+      if (root.contains(document.activeElement)) return;
+      root.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    });
     return () => cancelAnimationFrame(frame);
   }, [signature, loading, problem]);
 
@@ -156,7 +166,7 @@ export function TreeMemberMenu({
   };
 
   const activated = (action: TreeMemberAction) => {
-    if (!ready) return;
+    if (problem || (!ready && WRITE_GROUPS.has(action.group))) return;
     if (action.scope) {
       close(true);
       callbacks.current.onScope(action.scope);
@@ -177,18 +187,12 @@ export function TreeMemberMenu({
         onKeyDown={keyboard}
         className="tree-member-menu-items"
       >
-        {!ready &&
-          (loading ? (
-            <p className="tree-member-menu-feedback" role="status">
-              <LoaderCircle size={16} className="spin" />
-              Đang kiểm tra hồ sơ…
-            </p>
-          ) : (
-            <p className="tree-member-menu-feedback" role="alert">
-              {problem || 'Chưa mở được thao tác cho hồ sơ này.'}
-            </p>
-          ))}
-        {!ready && !loading && onRetry && (
+        {problem && (
+          <p className="tree-member-menu-feedback" role="alert">
+            {problem}
+          </p>
+        )}
+        {problem && onRetry && (
           <button
             role="menuitem"
             tabIndex={-1}
@@ -232,6 +236,12 @@ export function TreeMemberMenu({
             </div>
           );
         })}
+        {checking && (
+          <p className="tree-member-menu-feedback" role="status">
+            <LoaderCircle size={16} className="spin" />
+            Đang kiểm tra quyền thêm, sửa…
+          </p>
+        )}
         <div role="separator" className="tree-member-menu-separator" />
         <button role="menuitem" tabIndex={-1} type="button" onClick={() => close(true)}>
           <X size={16} />

@@ -255,7 +255,11 @@ function TreeWorkspace({
   const scopeKey = `${userId}:${treeId}:${scopeMode}:${scope?.focusMemberId ?? ''}:${depth}:${graph.data?.version ?? ''}`;
   const appearanceState = useTreeAppearance(`${userId}:${treeId}`);
   const appearance = appearanceState.appearance;
-  const arrangement = useTreeArrangement(autoLayout, scopeKey);
+  // Kept across data refreshes: positions are re-applied to the new drawing.
+  const arrangement = useTreeArrangement(
+    autoLayout,
+    `${userId}:${treeId}:${scopeMode}:${scope?.focusMemberId ?? ''}:${depth}`,
+  );
   const layout = useMemo(
     () =>
       arrangement.layout ? scaleFamilyLayout(arrangement.layout, appearance.fontSize / 14) : null,
@@ -316,6 +320,7 @@ function TreeWorkspace({
       (current) => {
         const next = new URLSearchParams(current);
         next.set('focus', String(id));
+        next.delete('saved');
         return next;
       },
       { replace: true },
@@ -346,6 +351,24 @@ function TreeWorkspace({
   useEffect(() => {
     centerSelected(canvas.current, focusId);
   }, [focusId]);
+  // Back from adding or editing someone via the card menu: show that person's card in full,
+  // even when it sits in the last row, below the fold of a laptop or projector screen.
+  const savedFrom = searchParams.get('saved');
+  const drawn = Boolean(layout) && !updating;
+  useEffect(() => {
+    if (!savedFrom || !drawn || focusId === null) return;
+    const frame = requestAnimationFrame(() => {
+      centerSelected(canvas.current, focusId, 'instant');
+      const card = document.getElementById(memberDomId(focusId))?.getBoundingClientRect();
+      if (!card) return;
+      const margin = 24;
+      const below = card.bottom + margin - window.innerHeight;
+      const above = card.top - margin;
+      if (below > 0 || above < 0)
+        window.scrollBy({ top: below > 0 ? below : above, behavior: scrollBehavior() });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [savedFrom, drawn, focusId]);
   // The first open of the whole tree in this session grows it one generation after another.
   const [growth, setGrowth] = useState<'unknown' | 'on' | 'off'>('unknown');
   if (growth === 'unknown' && layout && !updating) {
@@ -732,91 +755,6 @@ function TreeWorkspace({
               </button>
             </div>
           </div>
-          <div className="api-tree-editor-tools" aria-label="Công cụ cây gia phả">
-            <button
-              type="button"
-              className={`button button-secondary${arranging ? ' is-active' : ''}`}
-              aria-pressed={arranging}
-              disabled={updating}
-              onClick={() => {
-                setMenu(null);
-                setArranging(!arranging);
-                setGrowth('off');
-                if (canvas.current) cancelTreeMotion(canvas.current);
-              }}
-            >
-              <Move size={15} />
-              {arranging ? 'Xong sắp xếp' : 'Sắp xếp bố cục'}
-            </button>
-            {arranging && (
-              <>
-                <button
-                  type="button"
-                  className="button button-ghost"
-                  aria-label="Hoàn tác vị trí"
-                  disabled={!arrangement.canUndo || updating}
-                  onClick={arrangement.undo}
-                >
-                  <Undo2 size={15} />
-                </button>
-                <button
-                  type="button"
-                  className="button button-ghost"
-                  aria-label="Làm lại vị trí"
-                  disabled={!arrangement.canRedo || updating}
-                  onClick={arrangement.redo}
-                >
-                  <Redo2 size={15} />
-                </button>
-                <button
-                  type="button"
-                  className="button button-ghost"
-                  disabled={!arrangement.changed || updating}
-                  onClick={arrangement.reset}
-                >
-                  <RotateCcw size={15} />
-                  Tự sắp xếp
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              className="button button-secondary"
-              disabled={updating}
-              onClick={() => {
-                setMenu(null);
-                setDialog({ kind: 'appearance', scope: scopeKey });
-              }}
-            >
-              <Palette size={15} />
-              Giao diện cây
-            </button>
-            <button
-              type="button"
-              className="button button-secondary"
-              disabled={updating || cardDragging}
-              onClick={() => {
-                setMenu(null);
-                setDialog({ kind: 'export', scope: scopeKey, viewport: exportViewport() });
-              }}
-            >
-              <Download size={15} />
-              Xuất sơ đồ
-            </button>
-            <p className="api-tree-editor-note">Bố cục và giao diện cá nhân · trong phiên này</p>
-          </div>
-          {arranging && (
-            <p className="api-tree-arrangement-hint">
-              Kéo tay nắm để đặt thẻ theo lưới; thả để cập nhật đường nối. Dùng phím mũi tên khi
-              chọn tay nắm (Shift để dịch nhanh). Giữ cha mẹ phía trên con; quan hệ gia đình được
-              giữ nguyên.
-            </p>
-          )}
-          {arrangement.notice && (
-            <p className="api-tree-arrangement-notice" role="status">
-              {arrangement.notice}
-            </p>
-          )}
           <div className="genealogy-context-bar">
             <span>
               <GitFork size={18} />
@@ -830,6 +768,78 @@ function TreeWorkspace({
                       : 'Gia đình'}
               </strong>
             </span>
+            <div className="api-tree-editor-tools" role="group" aria-label="Công cụ cây gia phả">
+              <button
+                type="button"
+                className={`button button-secondary${arranging ? ' is-active' : ''}`}
+                aria-pressed={arranging}
+                disabled={updating}
+                onClick={() => {
+                  setMenu(null);
+                  setArranging(!arranging);
+                  setGrowth('off');
+                  if (canvas.current) cancelTreeMotion(canvas.current);
+                }}
+              >
+                <Move size={15} />
+                {arranging ? 'Xong sắp xếp' : 'Sắp xếp bố cục'}
+              </button>
+              {arranging && (
+                <>
+                  <button
+                    type="button"
+                    className="button button-ghost"
+                    aria-label="Hoàn tác vị trí"
+                    disabled={!arrangement.canUndo || updating}
+                    onClick={arrangement.undo}
+                  >
+                    <Undo2 size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-ghost"
+                    aria-label="Làm lại vị trí"
+                    disabled={!arrangement.canRedo || updating}
+                    onClick={arrangement.redo}
+                  >
+                    <Redo2 size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-ghost"
+                    disabled={!arrangement.changed || updating}
+                    onClick={arrangement.reset}
+                  >
+                    <RotateCcw size={15} />
+                    Tự sắp xếp
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={updating}
+                onClick={() => {
+                  setMenu(null);
+                  setDialog({ kind: 'appearance', scope: scopeKey });
+                }}
+              >
+                <Palette size={15} />
+                Giao diện cây
+              </button>
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={updating || cardDragging}
+                onClick={() => {
+                  setMenu(null);
+                  setDialog({ kind: 'export', scope: scopeKey, viewport: exportViewport() });
+                }}
+              >
+                <Download size={15} />
+                Xuất sơ đồ
+              </button>
+            </div>
             <p role="status" aria-atomic="true">
               Đang chọn: <strong>{selected?.fullName ?? 'Chưa chọn thành viên'}</strong>
             </p>
@@ -851,6 +861,25 @@ function TreeWorkspace({
               </p>
             </details>
           </div>
+          {arranging && (
+            <p className="api-tree-arrangement-hint">
+              Kéo tay nắm để đặt thẻ theo lưới; thả để cập nhật đường nối. Dùng phím mũi tên khi
+              chọn tay nắm (Shift để dịch nhanh). Giữ cha mẹ phía trên con; quan hệ gia đình được
+              giữ nguyên. Bố cục chỉ lưu trên máy này đến khi đăng xuất.
+            </p>
+          )}
+          {arrangement.notice && (
+            <p className="api-tree-arrangement-notice" role="status">
+              {arrangement.notice}
+            </p>
+          )}
+          {(searchParams.get('saved') === 'created' || searchParams.get('saved') === 'updated') && (
+            <p className="api-tree-arrangement-notice" role="status">
+              {searchParams.get('saved') === 'created'
+                ? 'Đã thêm thành viên vào cây gia phả.'
+                : 'Đã cập nhật hồ sơ.'}
+            </p>
+          )}
           <div className="genealogy-body">
             <div className="genealogy-canvas-area">
               <div className="genealogy-legend">

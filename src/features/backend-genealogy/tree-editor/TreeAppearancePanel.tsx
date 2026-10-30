@@ -69,7 +69,7 @@ export function TreeAppearancePanel({
         </button>
       </header>
       <p className="muted">
-        Áp dụng trong phiên đang mở trên thiết bị này. Bố cục và thông tin gia đình được giữ riêng.
+        Chỉ áp dụng trên thiết bị này, giữ đến khi bạn đăng xuất. Thông tin gia đình không thay đổi.
       </p>
       <div
         className="tree-appearance-preview"

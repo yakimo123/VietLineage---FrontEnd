@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   answer,
+  envelope,
   go,
   paged,
   recording,
@@ -74,7 +75,7 @@ test('story and parent shortcuts open existing screens in the right section with
   await go(page, '/tree?focus=9');
   await personCard(page).click();
   await menu(page).getByRole('menuitem', { name: 'Bổ sung cha/mẹ', exact: true }).click();
-  await expect(page).toHaveURL(/\/members\/9\/edit\?section=relations$/);
+  await expect(page).toHaveURL(/\/members\/9\/edit\?section=relations&from=tree$/);
   await expect(page.getByRole('heading', { name: 'Quan hệ gia đình', exact: true })).toBeFocused();
   expect(traffic.writes).toEqual([]);
   expect(errors).toEqual([]);
@@ -86,12 +87,131 @@ test('child shortcut preserves the chosen father and leaves the other parent unc
   const { traffic, errors } = await openTree(page);
   await personCard(page).click();
   await menu(page).getByRole('menuitem', { name: 'Thêm con', exact: true }).click();
-  await expect(page).toHaveURL(/\/members\/new\?parent=9&role=FATHER&tree=3$/);
+  await expect(page).toHaveURL(/\/members\/new\?parent=9&role=FATHER&tree=3&from=tree$/);
   await expect(page.getByRole('combobox', { name: 'Cha', exact: true })).toHaveValue('Lê Đình Hòa');
   await expect(page.getByRole('combobox', { name: 'Mẹ', exact: true })).toHaveValue('');
   await expect(page.getByText('Chọn cha/mẹ còn lại khi đã biết', { exact: false })).toBeVisible();
   expect(traffic.writes).toEqual([]);
   expect(traffic.misses).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('child added from the tree offers the spouse in one click and returns to the tree', async ({
+  page,
+}) => {
+  const rec = recording('owner');
+  const graphRead = rec.reads[
+    '/family-trees/3/graph?maxNodes=500&maxEdges=1500&direction=FAMILY&depth=20'
+  ]!.body as { data: { version: number; nodes: object[]; edges: object[] } };
+  const profile = (rec.reads['/family-members/9']!.body as { data: object }).data;
+  const child = {
+    ...profile,
+    id: 77,
+    version: 0,
+    familyTreeId: 3,
+    fullName: 'Lê Đình An',
+    gender: 'MALE',
+    lifeStatus: 'ALIVE',
+    birthDate: null,
+    deathDate: null,
+  };
+  let saved = false;
+  const relationship = (id: number, from: number, role: 'FATHER' | 'MOTHER') => ({
+    id,
+    familyTreeId: 3,
+    version: 0,
+    fromMemberId: from,
+    toMemberId: 77,
+    relationshipType: 'PARENT_CHILD',
+    parentageKind: 'BIOLOGICAL',
+    parentRole: role,
+    visibility: 'MEMBERS_ONLY',
+    status: 'ACCEPTED',
+    warnings: [],
+  });
+  const { traffic, errors } = await openTree(page, 'owner', {
+    'POST /family-members': (route) => {
+      saved = true;
+      return route.fulfill({ status: 201, json: envelope(201, child) });
+    },
+    'POST /family-trees/3/relationships': (route, call) => {
+      const body = call.body as { fromMemberId: number; parentRole: 'FATHER' | 'MOTHER' };
+      return route.fulfill({
+        status: 201,
+        json: envelope(
+          201,
+          relationship(900 + body.fromMemberId, body.fromMemberId, body.parentRole),
+        ),
+      });
+    },
+    'GET /family-members/77': answer(200, child),
+    'GET /family-trees/3/graph': (route) =>
+      route.fulfill({
+        json: envelope(
+          200,
+          saved
+            ? {
+                ...graphRead.data,
+                version: graphRead.data.version + 1,
+                nodes: [
+                  ...graphRead.data.nodes,
+                  {
+                    id: 77,
+                    fullName: 'Lê Đình An',
+                    gender: 'MALE',
+                    lifeStatus: 'ALIVE',
+                    archived: false,
+                  },
+                ],
+                edges: [
+                  ...graphRead.data.edges,
+                  {
+                    id: 909,
+                    version: 0,
+                    fromMemberId: 9,
+                    toMemberId: 77,
+                    type: 'PARENT_CHILD',
+                    kind: 'BIOLOGICAL',
+                    role: 'FATHER',
+                  },
+                  {
+                    id: 912,
+                    version: 0,
+                    fromMemberId: 12,
+                    toMemberId: 77,
+                    type: 'PARENT_CHILD',
+                    kind: 'BIOLOGICAL',
+                    role: 'MOTHER',
+                  },
+                ],
+              }
+            : graphRead.data,
+        ),
+      }),
+  });
+  await personCard(page).click();
+  await menu(page).getByRole('menuitem', { name: 'Thêm con', exact: true }).click();
+  const mother = page.getByRole('combobox', { name: 'Mẹ', exact: true });
+  await expect(mother).toHaveValue('');
+  const quick = page.getByRole('group', { name: 'Chọn nhanh Mẹ' });
+  await expect(quick.getByRole('button')).toHaveText(['Nguyễn Thị Mai']);
+  await quick.getByRole('button', { name: 'Nguyễn Thị Mai' }).click();
+  await expect(mother).toHaveValue('Nguyễn Thị Mai');
+  await page.getByLabel('Họ và tên', { exact: false }).first().fill('Lê Đình An');
+  await page.getByRole('button', { name: 'Lưu thành viên' }).click();
+  await expect(page).toHaveURL(/\/tree\?focus=77&saved=created$/);
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Đã thêm thành viên vào cây gia phả.' }),
+  ).toBeVisible();
+  await expect(page.locator('#api-tree-member-77')).toBeVisible();
+  // The new person is in the window, not below the fold of a short laptop screen.
+  await expect(page.locator('#api-tree-member-77')).toBeInViewport();
+  await expect(page.locator('.genealogy-member-panel h2')).toHaveText('Lê Đình An');
+  expect(traffic.writes.map((call) => `${call.method} ${call.path}`)).toEqual([
+    'POST /family-members',
+    'POST /family-trees/3/relationships',
+    'POST /family-trees/3/relationships',
+  ]);
   expect(errors).toEqual([]);
 });
 

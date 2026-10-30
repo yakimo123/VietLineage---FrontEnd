@@ -1,5 +1,6 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import { z } from 'zod';
+import { readPresentation, usePresentation, writePresentation } from './presentation-store';
 
 export const treeAppearanceSchema = z.object({
   backgroundColor: z.string().regex(/^#[0-9a-f]{6}$/i),
@@ -107,22 +108,21 @@ export function treeAppearanceStyle(value: TreeAppearance): CSSProperties {
   };
 }
 
-/** Presentation stays in this tab. No genealogy or authentication data is persisted. */
+/** Kept in memory for this account session and tree, across screens; never stored or uploaded. */
 export function useTreeAppearance(scopeKey: string) {
-  const [stored, setStored] = useState({ scopeKey, appearance: { ...DEFAULT_TREE_APPEARANCE } });
-  const appearance = stored.scopeKey === scopeKey ? stored.appearance : DEFAULT_TREE_APPEARANCE;
-  const imageUrl = appearance.imageUrl;
-  useEffect(
-    () => () => {
-      if (imageUrl) URL.revokeObjectURL(imageUrl);
-    },
-    [imageUrl],
-  );
+  const key = `appearance:${scopeKey}`;
+  const appearance = usePresentation<TreeAppearance>(key, DEFAULT_TREE_APPEARANCE);
+  const save = (next: TreeAppearance) => {
+    const previous = readPresentation<TreeAppearance>(key)?.imageUrl;
+    if (previous && previous !== next.imageUrl) URL.revokeObjectURL(previous);
+    writePresentation(key, next, (value) => {
+      if (value.imageUrl) URL.revokeObjectURL(value.imageUrl);
+    });
+  };
   return {
     appearance,
-    applyAppearance: (next: TreeAppearance) =>
-      setStored({ scopeKey, appearance: treeAppearanceSchema.parse(next) }),
-    resetAppearance: () => setStored({ scopeKey, appearance: { ...DEFAULT_TREE_APPEARANCE } }),
+    applyAppearance: (next: TreeAppearance) => save(treeAppearanceSchema.parse(next)),
+    resetAppearance: () => save({ ...DEFAULT_TREE_APPEARANCE }),
   };
 }
 

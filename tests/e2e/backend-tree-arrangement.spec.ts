@@ -75,7 +75,7 @@ async function open(page: Page, options: { partial?: boolean; denied?: () => boo
   await go(page, '/tree');
   await expect(page.locator('.api-tree-person')).toHaveCount(4);
   await page.evaluate(() => document.fonts.ready);
-  return { traffic, errors };
+  return { traffic, errors, rec };
 }
 const position = (page: Page, id = 12) =>
   page.locator(`#api-tree-member-${id}`).evaluate((element) => ({
@@ -109,6 +109,63 @@ test('keyboard arrangement reroutes the existing family and supports undo redo r
   expect((await position(page)).y).toBeGreaterThan(before.y);
   await page.getByRole('button', { name: 'Tự sắp xếp', exact: true }).click();
   expect(await position(page)).toEqual(before);
+  expect(traffic.writes).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('arrangement and appearance stay across screens and end with the account session', async ({
+  page,
+}) => {
+  const { traffic, errors, rec } = await open(page);
+  const before = await position(page);
+  await page.getByRole('button', { name: 'Sắp xếp bố cục', exact: true }).click();
+  await page.getByRole('button', { name: 'Di chuyển Nguyễn Gia Bảo', exact: true }).focus();
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect.poll(async () => (await position(page)).y).toBeGreaterThan(before.y);
+  const moved = await position(page);
+  await page.getByRole('button', { name: 'Xong sắp xếp', exact: true }).click();
+  await page.getByRole('button', { name: 'Giao diện cây', exact: true }).click();
+  await page.getByLabel('Màu nền cây').fill('#203a2c');
+  await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  // Cards may still be fading in after a screen change; compare once they are drawn.
+  const settled = async () => {
+    await expect.poll(async () => (await position(page)).width).toBeGreaterThan(0);
+    return position(page);
+  };
+  const background = () =>
+    page
+      .locator('.genealogy-scroll')
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+  await expect.poll(background).toBe('rgb(32, 58, 44)');
+
+  // Another screen and back, in the same tab: the personal drawing is still there.
+  await go(page, '/members/12');
+  await expect(page.locator('main h1').first()).toBeVisible();
+  await go(page, '/tree');
+  await expect(page.locator('.api-tree-person')).toHaveCount(4);
+  expect(await settled()).toEqual(moved);
+  await expect.poll(background).toBe('rgb(32, 58, 44)');
+  await page.getByRole('button', { name: 'Sắp xếp bố cục', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Tự sắp xếp', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Xong sắp xếp', exact: true }).click();
+
+  // Signing out ends it, even without reloading the tab.
+  await page.locator('aside.desktop-sidebar').getByRole('button', { name: 'Đăng xuất' }).click();
+  await expect(page).not.toHaveURL(/\/tree/);
+  await go(page, '/login');
+  await page.getByLabel('Địa chỉ email', { exact: true }).fill(rec.meta.user.email);
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('StitchContract2026!');
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const clan = page
+    .locator('dialog[open], .clan-scope')
+    .getByRole('button', { name: new RegExp(rec.meta.clan) })
+    .first();
+  if (await clan.isVisible().catch(() => false)) await clan.click();
+  await go(page, '/tree');
+  await expect(page.locator('.api-tree-person')).toHaveCount(4);
+  expect(await settled()).toEqual(before);
+  await expect.poll(background).not.toBe('rgb(32, 58, 44)');
   expect(traffic.writes).toEqual([]);
   expect(errors).toEqual([]);
 });

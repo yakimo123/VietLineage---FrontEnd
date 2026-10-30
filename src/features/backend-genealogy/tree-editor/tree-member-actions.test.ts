@@ -22,7 +22,7 @@ describe('tree member action authority', () => {
     ]);
     expect(actions.find((item) => item.id === 'edit')).toMatchObject({
       label: 'Đề xuất chỉnh sửa',
-      href: '/members/42/edit',
+      href: '/members/42/edit?from=tree',
     });
   });
 
@@ -33,10 +33,10 @@ describe('tree member action authority', () => {
       owner: true,
     });
     const child = actions.find((item) => item.id === 'child-mother')!;
-    expect(child.href).toBe('/members/new?parent=42&role=MOTHER&tree=7');
+    expect(child.href).toBe('/members/new?parent=42&role=MOTHER&tree=7&from=tree');
     expect(child.href).not.toContain('spouse');
     expect(actions.find((item) => item.id === 'parents')?.href).toBe(
-      '/members/42/edit?section=relations',
+      '/members/42/edit?section=relations&from=tree',
     );
   });
 

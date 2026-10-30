@@ -391,6 +391,31 @@ function MemberForm({
     [people],
   );
   const generations = tree.facts?.generations.of;
+  // Opened from a card menu on the tree: saving (or cancelling) goes back to that tree.
+  const fromTree = params.get('from') === 'tree';
+  // Adding a child from one parent's card: that parent's partners are offered for the other
+  // parent as one-click choices. Never filled in: a child may come from an earlier marriage.
+  const partnerChoices = useMemo(() => {
+    if (shortcut?.kind !== 'parent' || !shortcutPerson || !tree.facts) return [];
+    const ended = new Set(['DIVORCED', 'SEPARATED', 'ANNULLED', 'ENDED']);
+    return tree.facts.graph.edges
+      .filter(
+        (edge) =>
+          (edge.type === 'SPOUSE' || edge.type === 'PARTNER') &&
+          (edge.fromMemberId === shortcutPerson.id || edge.toMemberId === shortcutPerson.id),
+      )
+      .map((edge) => ({
+        node: byId.get(
+          edge.fromMemberId === shortcutPerson.id ? edge.toMemberId : edge.fromMemberId,
+        ),
+        ended: ended.has(edge.partnershipState ?? ''),
+      }))
+      .filter((choice): choice is { node: BackendNode; ended: boolean } => !!choice.node)
+      .map(({ node, ended: past }) => ({
+        id: node.id,
+        label: past ? `${node.fullName} (đã chia tay)` : node.fullName,
+      }));
+  }, [shortcut, shortcutPerson, tree.facts, byId]);
   const current = useMemo(
     () => (member && tree.facts ? familyOf(tree.facts.graph, member.id) : null),
     [member, tree.facts],
@@ -567,7 +592,9 @@ function MemberForm({
         guard.markClean();
         refresh();
         void navigate(
-          `/members/${created.id}?created=1${failed ? `&relationIssues=${failed}` : ''}`,
+          fromTree && !failed
+            ? `/tree?focus=${created.id}&saved=created`
+            : `/members/${created.id}?created=1${failed ? `&relationIssues=${failed}` : ''}`,
         );
         return;
       }
@@ -599,7 +626,9 @@ function MemberForm({
         guard.markClean();
         refresh();
         void navigate(
-          `/members/${member!.id}?updated=1${failed ? `&relationIssues=${failed}` : ''}`,
+          fromTree && !failed
+            ? `/tree?focus=${member!.id}&saved=updated`
+            : `/members/${member!.id}?updated=1${failed ? `&relationIssues=${failed}` : ''}`,
         );
         return;
       }
@@ -649,7 +678,12 @@ function MemberForm({
     }
   };
 
-  const back = member ? `/members/${member.id}` : '/members';
+  const treeFocus = member?.id ?? shortcut?.memberId;
+  const back = fromTree
+    ? `/tree${treeFocus ? `?focus=${treeFocus}` : ''}`
+    : member
+      ? `/members/${member.id}`
+      : '/members';
   const heading =
     mode === 'create'
       ? {
@@ -688,7 +722,7 @@ function MemberForm({
                   : shortcut.role ||
                       shortcutPerson.gender === 'FEMALE' ||
                       shortcutPerson.gender === 'MALE'
-                    ? `Thêm con cho ${shortcutPerson.fullName}. Chọn cha/mẹ còn lại khi đã biết; không tự lấy từ hôn phối hiện tại.`
+                    ? `Thêm con cho ${shortcutPerson.fullName}. Chọn cha/mẹ còn lại khi đã biết (có nút chọn nhanh vợ/chồng); không tự điền.`
                     : `Chưa xác định vai cha/mẹ của ${shortcutPerson.fullName}. Chọn người này ở ô Cha hoặc Mẹ trong phần Quan hệ gia đình.`
                 : 'Không dùng được thông tin điền sẵn. Hãy chọn lại người trong phần Quan hệ gia đình.'}
           </p>
@@ -1022,6 +1056,7 @@ function MemberForm({
                     exclude={[...exclude, ...(draft.motherId ? [draft.motherId] : [])]}
                     prefer={(node) => node.gender === 'MALE'}
                     helper="Để trống khi chưa có thông tin."
+                    suggestions={draft.motherId === shortcutPerson?.id ? partnerChoices : []}
                   />
                 )}
                 {!hasMother && (
@@ -1034,6 +1069,7 @@ function MemberForm({
                     exclude={[...exclude, ...(draft.fatherId ? [draft.fatherId] : [])]}
                     prefer={(node) => node.gender === 'FEMALE'}
                     helper="Để trống khi chưa có thông tin."
+                    suggestions={draft.fatherId === shortcutPerson?.id ? partnerChoices : []}
                   />
                 )}
                 <MemberPicker

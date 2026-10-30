@@ -72,6 +72,31 @@
   color: var(--muted);
   font-size: 12.5px;
 }
+.api-picker-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.api-picker-suggestion {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--green-soft);
+  color: var(--green);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.api-picker-suggestion:hover:not(:disabled) {
+  background: var(--gold-soft);
+}
+.api-picker-suggestion:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
 .api-picker-list {
   position: absolute;
   z-index: 30;

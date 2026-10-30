@@ -27,7 +27,10 @@ export type TreeMemberAction = {
 
 const validId = (value: number) => Number.isSafeInteger(value) && value > 0;
 
-/** Only the verified owner gets write shortcuts. A role label never grants these actions. */
+/**
+ * Only the verified owner gets write shortcuts. A role label never grants these actions. Forms
+ * opened from the tree (`from=tree`) bring the person back to the tree after saving.
+ */
 export function treeMemberActions({
   member,
   treeId,
@@ -92,7 +95,7 @@ export function treeMemberActions({
             roles.length === 1 ? 'Thêm con' : `Thêm con (vai ${role === 'FATHER' ? 'cha' : 'mẹ'})`,
           group: 'Bổ sung gia đình',
           icon: 'child',
-          href: `/members/new?parent=${member.id}&role=${role}&tree=${treeId}`,
+          href: `/members/new?parent=${member.id}&role=${role}&tree=${treeId}&from=tree`,
         });
       actions.push(
         {
@@ -100,14 +103,14 @@ export function treeMemberActions({
           label: 'Thêm vợ/chồng',
           group: 'Bổ sung gia đình',
           icon: 'spouse',
-          href: `/members/new?spouse=${member.id}&tree=${treeId}`,
+          href: `/members/new?spouse=${member.id}&tree=${treeId}&from=tree`,
         },
         {
           id: 'parents',
           label: 'Bổ sung cha/mẹ',
           group: 'Bổ sung gia đình',
           icon: 'parents',
-          href: `${profile}/edit?section=relations`,
+          href: `${profile}/edit?section=relations&from=tree`,
         },
       );
     }
@@ -116,7 +119,7 @@ export function treeMemberActions({
       label: owner ? 'Chỉnh sửa hồ sơ' : 'Đề xuất chỉnh sửa',
       group: 'Quản lý',
       icon: 'edit',
-      href: `${profile}/edit`,
+      href: `${profile}/edit?from=tree`,
     });
   }
   if (owner)
