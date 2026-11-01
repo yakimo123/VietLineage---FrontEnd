@@ -1,0 +1,413 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import {
+  answer,
+  envelope,
+  expectPlainWords,
+  go,
+  paged,
+  recording,
+  serve,
+  signIn,
+  watchConsole,
+  type Call,
+  type Handler,
+} from '../support/stitch-replay';
+
+test.skip(
+  process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true',
+  'API-mode restoration contracts with recorded reads; not live backend evidence.',
+);
+test.use({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+
+// The dev server allows the loopback storage of the local stack (vite.config.ts).
+const storage = 'http://127.0.0.1:19000';
+const photo = readFileSync(new URL('../../public/assets/ceremony-01.jpg', import.meta.url));
+const later = '2026-12-31T00:00:00Z';
+
+type Request = {
+  requestId: number;
+  clanId: number;
+  periodId: number | null;
+  version: number;
+  status: string;
+  quotaState: string;
+  mode: string;
+  queuedAt: string;
+  completedAt: string | null;
+  errorCode: string | null;
+  hasResult: boolean;
+  aiAssisted: boolean;
+};
+function request(
+  requestId: number,
+  status: string,
+  quotaState: string,
+  extra: Partial<Request> = {},
+) {
+  return {
+    requestId,
+    clanId: 3,
+    periodId: 4,
+    version: 0,
+    status,
+    quotaState,
+    mode: 'RESTORE',
+    queuedAt: '2026-10-20T02:00:00Z',
+    completedAt: null,
+    errorCode: null,
+    hasResult: status === 'DONE',
+    aiAssisted: true,
+    ...extra,
+  } satisfies Request;
+}
+const signed = (kind: string, id: number, method: 'PUT' | 'GET') => ({
+  url: `${storage}/vietlineage-evidence/restoration/${kind}/3/${id}?X-Amz-Signature=fixture`,
+  httpMethod: method,
+  expiresAt: later,
+  requiredHeaders: method === 'PUT' ? { 'content-type': 'image/jpeg' } : {},
+});
+
+/** Answers like BE 9faa078 `module/restoration` for clan 3, kept in memory. */
+function service(seed: { requests?: Request[]; free?: boolean; unavailable?: boolean } = {}) {
+  const state = {
+    usage: seed.free
+      ? {
+          periodId: null,
+          limit: 0,
+          consumed: 0,
+          reserved: 0,
+          remaining: 0,
+          startsAt: null,
+          endsAt: null,
+        }
+      : {
+          periodId: 4,
+          limit: 3,
+          consumed: 1,
+          reserved: 1,
+          remaining: 1,
+          startsAt: '2026-10-01T00:00:00Z',
+          endsAt: '2026-10-31T00:00:00Z',
+        },
+    requests: [...(seed.requests ?? [])],
+    unavailable: seed.unavailable ?? false,
+    tickets: 0,
+    storage: [] as { method: string; url: string; headers: Record<string, string> }[],
+  };
+  const handlers: Record<string, Handler> = {
+    'GET /clans/3/media-albums': answer(200, paged([], 12)),
+    'GET /clans/3/restoration-usage': (route) =>
+      route.fulfill({ status: 200, json: envelope(200, state.usage) }),
+    'GET /clans/3/restoration-requests': (route) =>
+      route.fulfill({
+        status: 200,
+        json: envelope(
+          200,
+          paged(
+            [...state.requests].sort((a, b) => b.requestId - a.requestId),
+            10,
+          ),
+        ),
+      }),
+    'POST /clans/3/restoration-uploads': (route) => {
+      state.tickets += 1;
+      const uploadId = 50 + state.tickets;
+      handlers[`POST /clans/3/restoration-uploads/${uploadId}/finalize`] = answer(200, {
+        uploadId,
+        version: 2,
+        status: 'VERIFIED',
+        expiresAt: later,
+        file: null,
+      });
+      return route.fulfill({
+        status: 201,
+        json: envelope(201, {
+          uploadId,
+          version: 0,
+          status: 'PENDING',
+          expiresAt: later,
+          file: signed('pending', uploadId, 'PUT'),
+        }),
+      });
+    },
+    'POST /clans/3/restoration-requests': (route, call) => {
+      if (state.unavailable)
+        return route.fulfill({ status: 503, json: envelope(503, null, 'RESTORATION_UNAVAILABLE') });
+      const body = call.body as { mode: string };
+      const created = request(31, 'PENDING', 'RESERVED', {
+        mode: body.mode,
+        queuedAt: '2026-10-21T03:00:00Z',
+      });
+      state.requests.push(created);
+      state.usage = {
+        ...state.usage,
+        reserved: state.usage.reserved + 1,
+        remaining: state.usage.remaining - 1,
+      };
+      track(created.requestId);
+      return route.fulfill({ status: 202, json: envelope(202, created) });
+    },
+  };
+  function track(id: number) {
+    handlers[`POST /clans/3/restoration-requests/${id}/cancel`] = (route) => {
+      const index = state.requests.findIndex((item) => item.requestId === id);
+      const cancelled = {
+        ...state.requests[index]!,
+        status: 'CANCELLED',
+        quotaState: 'RELEASED',
+        version: state.requests[index]!.version + 1,
+        completedAt: '2026-10-21T03:05:00Z',
+      };
+      state.requests[index] = cancelled;
+      state.usage = {
+        ...state.usage,
+        reserved: state.usage.reserved - 1,
+        remaining: state.usage.remaining + 1,
+      };
+      return route.fulfill({ status: 200, json: envelope(200, cancelled) });
+    };
+    handlers[`GET /clans/3/restoration-requests/${id}/original`] = answer(
+      200,
+      signed('original', id, 'GET'),
+    );
+    handlers[`GET /clans/3/restoration-requests/${id}/result`] = answer(
+      200,
+      signed('result', id, 'GET'),
+    );
+  }
+  state.requests.forEach((item) => track(item.requestId));
+  return { state, handlers };
+}
+
+async function open(page: Page, role: 'owner' | 'member', seed?: Parameters<typeof service>[0]) {
+  const rec = recording(role);
+  const errors = watchConsole(page);
+  const { state, handlers } = service(seed);
+  await page.route(`${storage}/**`, async (route) => {
+    const sent = route.request();
+    state.storage.push({ method: sent.method(), url: sent.url(), headers: sent.headers() });
+    if (sent.method() === 'PUT') return route.fulfill({ status: 200, body: '' });
+    return route.fulfill({ status: 200, contentType: 'image/jpeg', body: photo });
+  });
+  const traffic = await serve(page, rec, handlers);
+  await signIn(page, rec);
+  return { state, traffic, errors };
+}
+const restorationWrites = (writes: Call[]) =>
+  writes.filter((call) => call.path.includes('/restoration-'));
+
+test('the owner sends an old picture: ticket, signed store without the session, server check, one request', async ({
+  page,
+}, testInfo) => {
+  const { state, traffic, errors } = await open(page, 'owner');
+  await page.getByRole('link', { name: 'Thư viện di sản', exact: true }).click();
+  await page.getByRole('link', { name: 'Phục hồi ảnh AI' }).click();
+  await expect(page.getByRole('heading', { name: 'Phục hồi ảnh AI', exact: true })).toBeVisible();
+  const slots = page.locator('.api-restoration-usage');
+  await expect(slots).toContainText('1/3 lượt còn lại');
+  await expect(slots).toContainText('Đã dùng 1 lượt · Đang giữ 1 lượt cho yêu cầu chưa xong');
+  await expect(page.getByText('Chưa có yêu cầu nào.', { exact: false })).toBeVisible();
+
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'ảnh cụ tổ.jpg',
+    mimeType: 'image/jpeg',
+    buffer: photo,
+  });
+  await expect(page.getByRole('img', { name: 'Ảnh đã chọn: ảnh cụ tổ.jpg' })).toBeVisible();
+  await page.getByRole('radio', { name: /^Phục hồi và tô màu/ }).check();
+  const send = page.getByRole('button', { name: 'Gửi phục hồi (1 lượt)' });
+  await send.click();
+  await expect(page.getByRole('alert')).toContainText('Hãy xác nhận quyền dùng ảnh');
+  expect(restorationWrites(traffic.writes)).toEqual([]);
+
+  await page.getByRole('checkbox', { name: 'Tôi có quyền dùng ảnh này cho dòng họ.' }).check();
+  await page
+    .getByRole('checkbox', { name: /Tôi đồng ý để hệ thống gửi ảnh tới dịch vụ AI/ })
+    .check();
+  await send.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Đã gửi yêu cầu #31' })).toContainText(
+    'nếu không thành công, lượt được hoàn',
+  );
+  const writes = restorationWrites(traffic.writes);
+  expect(writes.map((call) => [call.method, call.path, call.body])).toEqual([
+    ['POST', '/clans/3/restoration-uploads', { contentType: 'image/jpeg', fileSize: photo.length }],
+    ['POST', '/clans/3/restoration-uploads/51/finalize', { expectedVersion: 0 }],
+    [
+      'POST',
+      '/clans/3/restoration-requests',
+      { uploadId: 51, uploadVersion: 2, mode: 'RESTORE_AND_COLORIZE' },
+    ],
+  ]);
+  expect(writes[2]!.headers['idempotency-key']).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+  // The picture goes straight to the signed store, never with the account's session.
+  expect(state.storage.map((call) => [call.method, call.url])).toContainEqual([
+    'PUT',
+    signed('pending', 51, 'PUT').url,
+  ]);
+  const put = state.storage.find((call) => call.method === 'PUT')!;
+  expect(put.headers['content-type']).toBe('image/jpeg');
+  expect(put.headers.authorization).toBeUndefined();
+  expect(put.headers.cookie).toBeUndefined();
+
+  const row = page.locator('.api-restoration-request').filter({ hasText: 'Yêu cầu #31' });
+  await expect(row).toContainText('Đang chờ xử lý');
+  await expect(row).toContainText('Phục hồi và tô màu');
+  await expect(row).toContainText('Đang giữ 1 lượt');
+  await expect(slots).toContainText('0/3 lượt còn lại');
+  await expect(send).toBeDisabled();
+  await expect(page.getByText('Dòng họ đã dùng hết lượt phục hồi của kỳ gói này.')).toBeVisible();
+  await expectPlainWords(page, 'restoration');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await page.screenshot({ path: testInfo.outputPath('restoration-sent.png') });
+  expect(traffic.unauthorized).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('a finished request shows both pictures from short-lived links and a waiting one can be cancelled', async ({
+  page,
+}, testInfo) => {
+  const { state, traffic, errors } = await open(page, 'owner', {
+    requests: [
+      request(11, 'FAILED', 'RELEASED', {
+        errorCode: 'PROVIDER_NO_IMAGE',
+        completedAt: '2026-10-20T02:03:00Z',
+      }),
+      request(12, 'DONE', 'CONSUMED', {
+        mode: 'RESTORE_AND_COLORIZE',
+        completedAt: '2026-10-20T02:04:00Z',
+      }),
+      request(13, 'PENDING', 'RESERVED'),
+    ],
+  });
+  await go(page, '/heritage/restore');
+  const failed = page.locator('.api-restoration-request').filter({ hasText: 'Yêu cầu #11' });
+  await expect(failed).toContainText('Không thành công');
+  await expect(failed).toContainText('Lý do: dịch vụ AI không trả về ảnh.');
+  await expect(failed).toContainText('Đã hoàn lượt');
+  await expect(failed.getByRole('button', { name: 'Hủy yêu cầu' })).toHaveCount(0);
+
+  const done = page.locator('.api-restoration-request').filter({ hasText: 'Yêu cầu #12' });
+  await done.getByRole('button', { name: 'Xem ảnh' }).click();
+  const original = page.getByRole('img', { name: 'Ảnh gốc của yêu cầu #12' });
+  const restored = page.getByRole('img', { name: 'Bản phục hồi do AI xử lý của yêu cầu #12' });
+  await expect(original).toBeVisible();
+  await expect(restored).toBeVisible();
+  expect(await restored.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(
+    0,
+  );
+  await expect(page.getByRole('link', { name: 'Tải bản phục hồi' })).toHaveAttribute(
+    'download',
+    'phuc-hoi-12.jpg',
+  );
+  // The pictures are fetched as files: the short-lived address never carries the session or shows up.
+  const reads = state.storage.filter((call) => call.method === 'GET');
+  expect(reads.map((call) => new URL(call.url).pathname).sort()).toEqual([
+    '/vietlineage-evidence/restoration/original/3/12',
+    '/vietlineage-evidence/restoration/result/3/12',
+  ]);
+  for (const call of reads) {
+    expect(call.headers.authorization).toBeUndefined();
+    expect(call.headers.cookie).toBeUndefined();
+  }
+  expect(await page.locator('img[src^="http"]').count()).toBe(0);
+  await page.screenshot({ path: testInfo.outputPath('restoration-done.png') });
+
+  const waiting = page.locator('.api-restoration-request').filter({ hasText: 'Yêu cầu #13' });
+  await waiting.getByRole('button', { name: 'Hủy yêu cầu' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Hủy yêu cầu phục hồi này?' });
+  await expect(confirm).toContainText('hoàn 1 lượt');
+  await confirm.getByRole('button', { name: 'Hủy yêu cầu' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Đã hủy yêu cầu #13' })).toBeVisible();
+  await expect(waiting).toContainText('Đã hủy');
+  await expect(waiting).toContainText('Đã hoàn lượt');
+  await expect(page.locator('.api-restoration-usage')).toContainText('2/3 lượt còn lại');
+  expect(
+    restorationWrites(traffic.writes).map((call) => [call.method, call.path, call.body]),
+  ).toEqual([['POST', '/clans/3/restoration-requests/13/cancel', { expectedVersion: 0 }]]);
+  expect(errors).toEqual([]);
+});
+
+test('a server without the service switched on keeps the slot, and a retry is not charged twice', async ({
+  page,
+}) => {
+  const { state, traffic, errors } = await open(page, 'owner', { unavailable: true });
+  await go(page, '/heritage/restore');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'ảnh cũ.jpg',
+    mimeType: 'image/jpeg',
+    buffer: photo,
+  });
+  await page.getByRole('checkbox', { name: 'Tôi có quyền dùng ảnh này cho dòng họ.' }).check();
+  await page
+    .getByRole('checkbox', { name: /Tôi đồng ý để hệ thống gửi ảnh tới dịch vụ AI/ })
+    .check();
+  const send = page.getByRole('button', { name: 'Gửi phục hồi (1 lượt)' });
+  await send.click();
+  const problem = page
+    .locator('.workspace-problem')
+    .filter({ hasText: 'Hệ thống chưa bật phục hồi ảnh' });
+  await expect(problem).toContainText('chưa cấu hình dịch vụ AI');
+  await expect(problem).toContainText('chưa trừ lượt');
+  await send.click();
+  await expect
+    .poll(
+      () =>
+        restorationWrites(traffic.writes).filter((call) => call.path.endsWith('-requests')).length,
+    )
+    .toBe(2);
+  const requests = traffic.writes.filter((call) => call.path.endsWith('/restoration-requests'));
+  expect(requests[0]!.headers['idempotency-key']).toBe(requests[1]!.headers['idempotency-key']);
+  // The checked picture is reused: one ticket, one upload, one check.
+  expect(state.tickets).toBe(1);
+  expect(state.storage.filter((call) => call.method === 'PUT')).toHaveLength(1);
+  await expect(page.locator('.api-restoration-usage')).toContainText('1/3 lượt còn lại');
+  await expect(page.getByText('Chưa có yêu cầu nào.', { exact: false })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('a clan without a paid period has no slots and is pointed to the plans', async ({ page }) => {
+  const { traffic, errors } = await open(page, 'owner', { free: true });
+  await go(page, '/heritage/restore');
+  await expect(page.locator('.api-restoration-usage')).toContainText(
+    'Dòng họ chưa có kỳ gói trả phí nên chưa có lượt phục hồi ảnh.',
+  );
+  await expect(page.getByRole('link', { name: 'Xem gói dịch vụ' })).toHaveAttribute(
+    'href',
+    '/subscription',
+  );
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'ảnh cũ.jpg',
+    mimeType: 'image/jpeg',
+    buffer: photo,
+  });
+  await expect(page.getByRole('button', { name: 'Gửi phục hồi (1 lượt)' })).toBeDisabled();
+  await expect(page.getByText('Gói hiện tại của dòng họ chưa có lượt phục hồi ảnh.')).toBeVisible();
+  expect(restorationWrites(traffic.writes)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('a member is told the service belongs to the owner and nothing else is asked', async ({
+  page,
+}) => {
+  const errors = watchConsole(page);
+  const rec = recording('member');
+  const traffic = await serve(page, rec, {
+    'GET /clans/3/restoration-usage': answer(403, null, 'RESTORATION_ACCESS_DENIED'),
+  });
+  await signIn(page, rec);
+  await go(page, '/heritage/restore');
+  await expect(
+    page.getByRole('heading', { name: 'Chỉ chủ dòng họ dùng được phục hồi ảnh AI' }),
+  ).toBeVisible();
+  await expect(page.locator('input[type="file"]')).toHaveCount(0);
+  expect(
+    new Set(
+      traffic.calls.filter((call) => call.path.includes('/restoration')).map((call) => call.path),
+    ),
+  ).toEqual(new Set(['/clans/3/restoration-usage']));
+  await expectPlainWords(page, 'restoration member');
+  expect(errors).toEqual([]);
+});

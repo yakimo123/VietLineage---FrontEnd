@@ -1,19 +1,27 @@
 import { expect, test } from '@playwright/test';
-import { go, recording, serve, signIn, watchConsole } from '../support/stitch-replay';
+import {
+  answer,
+  go,
+  paged,
+  recording,
+  serve,
+  signIn,
+  watchConsole,
+} from '../support/stitch-replay';
 
 test.skip(process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true', 'Intercepted API contracts only.');
 const capture = process.env.PHASE4_CAPTURE === 'true';
+// The library reads its albums; an empty one keeps these layout checks about the sidebar.
+const library = { 'GET /clans/3/media-albums': answer(200, paged([])) };
 test.use({ reducedMotion: 'no-preference' });
 
 for (const width of [1024, 1366, 1440, 1920]) {
-  test(`sidebar labels and availability notes fit at ${width}px without sideways scrolling`, async ({
-    page,
-  }) => {
+  test(`sidebar labels fit at ${width}px without sideways scrolling`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const errors = watchConsole(page);
     const rec = recording('owner');
     rec.meta.user.fullName = 'Nguyễn Phúc Minh Châu Trường Sơn Huyền Anh';
-    await serve(page, rec);
+    await serve(page, rec, library);
     await signIn(page, rec);
     await go(page, '/heritage');
     await expect(page.getByRole('heading', { name: 'Thư viện di sản', exact: true })).toBeVisible();
@@ -34,12 +42,8 @@ for (const width of [1024, 1366, 1440, 1920]) {
       measurements.width + 1,
     );
     expect(measurements.outside).toEqual([]);
-    const heritage = sidebar.getByRole('link', {
-      name: 'Thư viện di sản Đang hoàn thiện',
-      exact: true,
-    });
+    const heritage = sidebar.getByRole('link', { name: 'Thư viện di sản', exact: true });
     await expect(heritage).toHaveAttribute('aria-current', 'page');
-    await expect(heritage.locator('.nav-item-note')).toBeVisible();
     await expect(sidebar.getByRole('group', { name: 'Tài khoản đang đăng nhập' })).toContainText(
       rec.meta.user.fullName,
     );
@@ -57,7 +61,7 @@ test('every item stays inside the list, also beside a classic vertical scrollbar
 }) => {
   await page.setViewportSize({ width: 1024, height: 640 });
   const rec = recording('owner');
-  await serve(page, rec);
+  await serve(page, rec, library);
   await signIn(page, rec);
   await go(page, '/heritage');
   await page.evaluate(() => document.fonts.ready);
@@ -70,18 +74,19 @@ test('every item stays inside the list, also beside a classic vertical scrollbar
     const fit = await sidebar.evaluate((element) => {
       const nav = element.querySelector('nav')!.getBoundingClientRect();
       const items = [...element.querySelectorAll<HTMLElement>('nav > a')];
-      const label = element.querySelector<HTMLElement>('nav > a:has(.nav-item-note) > span')!;
+      const labels = [...element.querySelectorAll<HTMLElement>('nav > a > span')];
       return {
         sideways: element.scrollWidth - element.clientWidth,
         past: items.filter((item) => item.getBoundingClientRect().right > nav.right + 0.5).length,
-        cut: label.scrollWidth - label.clientWidth,
+        cut: Math.max(0, ...labels.map((label) => label.scrollWidth - label.clientWidth)),
       };
     });
     expect(fit, `extra ${extra}px`).toEqual({ sideways: 0, past: 0, cut: 0 });
   }
-  await expect(
-    sidebar.getByRole('link', { name: 'Thư viện di sản Đang hoàn thiện', exact: true }),
-  ).toHaveAttribute('aria-current', 'page');
+  await expect(sidebar.getByRole('link', { name: 'Thư viện di sản', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
 });
 
 test('a keyboard choice remains focused, readable and reachable after its highlight settles', async ({
@@ -89,14 +94,11 @@ test('a keyboard choice remains focused, readable and reachable after its highli
 }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   const rec = recording('member');
-  await serve(page, rec);
+  await serve(page, rec, library);
   await signIn(page, rec);
   await page.evaluate(() => document.fonts.ready);
   const sidebar = page.locator('aside.desktop-sidebar');
-  const choice = sidebar.getByRole('link', {
-    name: 'Thư viện di sản Đang hoàn thiện',
-    exact: true,
-  });
+  const choice = sidebar.getByRole('link', { name: 'Thư viện di sản', exact: true });
   await choice.focus();
   await choice.press('Enter');
   await expect(page).toHaveURL(/\/heritage$/);
@@ -113,22 +115,23 @@ test('a keyboard choice remains focused, readable and reachable after its highli
 test('turning on reduced motion stops a running sidebar glide immediately', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   const rec = recording('owner');
-  await serve(page, rec);
+  await serve(page, rec, library);
   await signIn(page, rec);
   const client = await page.context().newCDPSession(page);
   await client.send('Animation.enable');
   await client.send('Animation.setPlaybackRate', { playbackRate: 0.05 });
   const nav = page.locator('aside.desktop-sidebar nav');
   const glide = nav.locator('.nav-glide');
-  await nav.getByRole('link', { name: 'Thư viện di sản Đang hoàn thiện', exact: true }).click();
+  await nav.getByRole('link', { name: 'Thư viện di sản', exact: true }).click();
   await expect
     .poll(() => glide.evaluate((element) => element.getAnimations().length))
     .toBeGreaterThan(0);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect.poll(() => glide.evaluate((element) => element.getAnimations().length)).toBe(0);
   await expect(nav).not.toHaveAttribute('data-gliding');
-  await expect(
-    nav.getByRole('link', { name: 'Thư viện di sản Đang hoàn thiện', exact: true }),
-  ).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('link', { name: 'Thư viện di sản', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
   await client.send('Animation.setPlaybackRate', { playbackRate: 1 });
 });

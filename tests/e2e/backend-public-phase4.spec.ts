@@ -113,8 +113,8 @@ test('the terms and privacy pages opened from the sign-up form are laid out and 
 }) => {
   await page.goto('/register');
   for (const [name, says] of [
-    ['Điều khoản sử dụng', 'được máy chủ kiểm tra ở mỗi thao tác'],
-    ['Chính sách quyền riêng tư', 'được lưu trên máy chủ VietLineage'],
+    ['Điều khoản sử dụng', 'được hệ thống kiểm tra ở mỗi thao tác'],
+    ['Chính sách quyền riêng tư', 'được lưu trên hệ thống VietLineage'],
   ] as const) {
     // The links open a new tab, where no sign-in screen has loaded its styles.
     const [legal] = await Promise.all([

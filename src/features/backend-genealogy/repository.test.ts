@@ -64,6 +64,13 @@ describe('native genealogy API adapter', () => {
     await expect(repository.lifecycle(9, 21, 4, 'archive')).rejects.toBe(denied);
     expect(apiDataRequest).toHaveBeenCalledTimes(1);
   });
+  it('deletes one member by its own id and refuses a made-up id before sending', async () => {
+    await repository.deleteMember(21);
+    expect(apiVoidRequest).toHaveBeenCalledWith('/family-members/21', { method: 'DELETE' });
+    expect(() => repository.deleteMember(0)).toThrow();
+    expect(() => repository.deleteMember(1.5)).toThrow();
+    expect(apiVoidRequest).toHaveBeenCalledTimes(1);
+  });
   it('sends archive/restore exact versions and uses recoverable lifecycle commands', async () => {
     await repository.lifecycle(9, 21, 4, 'archive');
     await repository.lifecycle(9, 21, 5, 'restore');
@@ -168,4 +175,47 @@ describe('native genealogy API adapter', () => {
     ).rejects.toThrow('VERSION_CONFLICT');
     expect(apiDataRequest).toHaveBeenCalledTimes(1);
   });
+  it.each([false, true])(
+    'marks a capped off-tree relationship read incomplete (matching link: %s)',
+    async (hasMatch) => {
+      const signal = new AbortController().signal;
+      const removed = {
+        id: 1,
+        familyTreeId: 9,
+        fromMemberId: 21,
+        toMemberId: 22,
+        status: 'REJECTED',
+      };
+      apiDataRequest.mockImplementation(async (address: string) => {
+        const page = Number(new URL(address, 'https://example.test').searchParams.get('page'));
+        return {
+          content: Array.from({ length: 100 }, (_, index) =>
+            hasMatch && page === 0 && index === 0
+              ? removed
+              : {
+                  id: page * 100 + index + 1,
+                  familyTreeId: 9,
+                  fromMemberId: 23,
+                  toMemberId: 24,
+                  status: 'ACCEPTED',
+                },
+          ),
+          pageNumber: page,
+          pageSize: 100,
+          totalElements: 2001,
+          totalPages: 21,
+          last: false,
+        };
+      });
+      await expect(repository.offTreeRelationships(9, 21, signal)).resolves.toEqual({
+        links: hasMatch ? [removed] : [],
+        complete: false,
+      });
+      expect(apiDataRequest).toHaveBeenCalledTimes(20);
+      expect(apiDataRequest.mock.calls.at(-1)?.[0]).toBe(
+        '/family-trees/9/relationships?page=19&size=100',
+      );
+      expect(apiDataRequest.mock.calls.every((call) => call[2].signal === signal)).toBe(true);
+    },
+  );
 });

@@ -71,7 +71,6 @@ const websitePages = {
 };
 const ApiWebsiteEditorPage = page(websitePages.editor, 'ApiWebsiteEditorPage');
 const ApiWebsitePage = page(websitePages.reader, 'ApiWebsitePage');
-const pages = () => import('./api-pages');
 const ApiFamilyRecordsPage = page(
   () => import('@/features/backend-genealogy/records/ApiFamilyRecordsPage'),
   'ApiFamilyRecordsPage',
@@ -92,8 +91,20 @@ const ApiAccountPage = page(
   () => import('@/features/backend-account/ApiAccountPage'),
   'ApiAccountPage',
 );
-const ApiHeritagePage = page(pages, 'ApiHeritagePage');
-const ApiRestorationPage = page(pages, 'ApiRestorationPage');
+const heritagePages = {
+  library: () => import('@/features/backend-heritage/ApiHeritagePage'),
+  album: () => import('@/features/backend-heritage/ApiHeritageAlbumPage'),
+};
+const ApiPlatformPage = page(
+  () => import('@/features/backend-platform/ApiPlatformPage'),
+  'ApiPlatformPage',
+);
+const ApiHeritagePage = page(heritagePages.library, 'ApiHeritagePage');
+const ApiHeritageAlbumPage = page(heritagePages.album, 'ApiHeritageAlbumPage');
+const ApiRestorationPage = page(
+  () => import('@/features/backend-restoration/ApiRestorationPage'),
+  'ApiRestorationPage',
+);
 const ApiSubscriptionPage = page(
   () => import('@/features/backend-subscription/ApiSubscriptionPage'),
   'ApiSubscriptionPage',
@@ -116,6 +127,7 @@ const framedScreens: ReadonlyArray<readonly [string, Screen]> = [
   ['/events/:eventId/edit', ApiEventEditPage],
   ['/heritage', ApiHeritagePage],
   ['/heritage/restore', ApiRestorationPage],
+  ['/heritage/albums/:albumId', ApiHeritageAlbumPage],
   ['/notifications', ApiNotificationsPage],
   ['/requests', ApiRequestsPage],
   ['/donations', ApiDonationsPage],
@@ -128,6 +140,7 @@ const framedScreens: ReadonlyArray<readonly [string, Screen]> = [
   ['/website', ApiWebsitePage],
   ['/settings/privacy', ApiSettingsPage],
   ['/account', ApiAccountPage],
+  ['/platform', ApiPlatformPage],
 ];
 
 /** Server-connected routes: the same Stitch URLs and frame as the local demo. */
@@ -136,7 +149,6 @@ export function apiAppRoutes() {
   return (
     <>
       <Route path="/workspace/*" element={<Navigate to="/dashboard" replace />} />
-      <Route path="/platform" element={<Navigate to="/dashboard" replace />} />
       <Route path="/join" element={<ApiJoinPage />} />
       <Route path="/families/:familySlug/join" element={<Navigate to="/join" replace />} />
       <Route element={<ApiAppLayout />}>

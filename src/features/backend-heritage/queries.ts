@@ -1,0 +1,58 @@
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useApiClan } from '@/features/backend-workspace/clan-context';
+import { heritageRepository as repository } from './repository';
+
+/** Every read of the library is scoped to the signed-in account and the clan being viewed. */
+const base = (userId: string, clanId: number) => ['api', userId, 'heritage', clanId] as const;
+
+export function useAlbums(clanId: number, page: number, keyword: string) {
+  const { userId } = useApiClan();
+  return useQuery({
+    queryKey: [...base(userId, clanId), 'albums', page, keyword],
+    queryFn: ({ signal }) => repository.albums(clanId, { page, keyword }, signal),
+    placeholderData: keepPreviousData,
+    retry: false,
+    staleTime: 20_000,
+  });
+}
+
+/** Albums to move a file into (the first hundred, newest first). */
+export function useAlbumChoices(clanId: number, enabled: boolean) {
+  const { userId } = useApiClan();
+  return useQuery({
+    queryKey: [...base(userId, clanId), 'album-choices'],
+    queryFn: ({ signal }) => repository.albums(clanId, { page: 0, size: 100 }, signal),
+    enabled,
+    retry: false,
+    staleTime: 20_000,
+  });
+}
+
+export function useAlbum(clanId: number, albumId: number, page: number) {
+  const { userId } = useApiClan();
+  return useQuery({
+    queryKey: [...base(userId, clanId), 'album', albumId, page],
+    queryFn: ({ signal }) => repository.album(clanId, albumId, page, signal),
+    placeholderData: keepPreviousData,
+    retry: false,
+    staleTime: 20_000,
+  });
+}
+
+export function useMemberMedia(clanId: number, memberId: number, page: number) {
+  const { userId } = useApiClan();
+  return useQuery({
+    queryKey: [...base(userId, clanId), 'member', memberId, page],
+    queryFn: ({ signal }) => repository.memberMedia(clanId, memberId, page, signal),
+    placeholderData: keepPreviousData,
+    retry: false,
+    staleTime: 20_000,
+  });
+}
+
+/** After a change every library screen of this clan reads the server again. */
+export function useRefreshHeritage(clanId: number) {
+  const client = useQueryClient();
+  const { userId } = useApiClan();
+  return () => client.invalidateQueries({ queryKey: base(userId, clanId) });
+}

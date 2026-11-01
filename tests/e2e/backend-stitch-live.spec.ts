@@ -46,6 +46,9 @@ test('Stitch reads real H2 genealogy, preserves exact parents, switches clans an
   const family = page.locator('.genealogy-member-panel');
   await expect(family.getByRole('button', { name: 'Trần Thị Ngọc', exact: true })).toBeVisible();
   await expect(family.getByRole('button', { name: 'Lê Thị Lan', exact: true })).toHaveCount(0);
+  // A card click also opens its action menu; close it before choosing the next card.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.tree-member-menu')).toHaveCount(0);
   await page.locator('.api-tree-person').filter({ hasText: 'Nguyễn Gia Bảo' }).click();
   await expect(family.getByRole('button', { name: 'Lê Thị Lan', exact: true })).toBeVisible();
   await expect(family.getByRole('button', { name: 'Trần Thị Ngọc', exact: true })).toHaveCount(0);

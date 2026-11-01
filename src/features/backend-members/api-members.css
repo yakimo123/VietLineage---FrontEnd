@@ -653,3 +653,15 @@ img.avatar {
     animation: vl-fade 240ms ease-out backwards;
   }
 }
+.member-portrait-missing {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.api-owner-tools .api-member-delete {
+  color: var(--danger);
+}
+.api-owner-tools > .small {
+  margin: 8px 0 0;
+  font-size: 12px;
+}

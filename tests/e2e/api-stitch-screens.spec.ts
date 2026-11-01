@@ -9,6 +9,7 @@ import {
   serve,
   signIn,
   watchConsole,
+  type Handler,
 } from '../support/stitch-replay';
 
 /**
@@ -103,11 +104,35 @@ function subscriptionReads(owner: boolean) {
   };
 }
 
+/** The recordings also predate the media library (BE 9faa078): it answers as an empty library. */
+const libraryReads = { 'GET /clans/3/media-albums': answer(200, paged([])) };
+/** Phục hồi ảnh AI is the owner's: a clan without a paid period has no slots; others are refused. */
+function restorationReads(owner: boolean): Record<string, Handler> {
+  return owner
+    ? {
+        'GET /clans/3/restoration-usage': answer(200, {
+          periodId: null,
+          limit: 0,
+          consumed: 0,
+          reserved: 0,
+          remaining: 0,
+          startsAt: null,
+          endsAt: null,
+        }),
+        'GET /clans/3/restoration-requests': answer(200, paged([])),
+      }
+    : { 'GET /clans/3/restoration-usage': answer(403, null, 'RESTORATION_ACCESS_DENIED') };
+}
+
 test('owner: every Stitch screen opens with the clan data in plain words', async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 960 });
   const rec = recording('owner');
-  const traffic = await serve(page, rec, subscriptionReads(true));
+  const traffic = await serve(page, rec, {
+    ...subscriptionReads(true),
+    ...libraryReads,
+    ...restorationReads(true),
+  });
   const problems = watchConsole(page);
   await signIn(page, rec);
   const sidebar = page.locator('aside.desktop-sidebar');
@@ -131,7 +156,12 @@ test('member: the same screens open, while owner tools stay hidden without owner
   await page.setViewportSize({ width: 1440, height: 960 });
   const rec = recording('member');
   // A role in the login answer is forged on purpose: it must not unlock anything.
-  const traffic = await serve(page, rec, subscriptionReads(false), { role: 'CLAN_ADMINISTRATOR' });
+  const traffic = await serve(
+    page,
+    rec,
+    { ...subscriptionReads(false), ...libraryReads, ...restorationReads(false) },
+    { role: 'CLAN_ADMINISTRATOR' },
+  );
   const problems = watchConsole(page);
   await signIn(page, rec);
   const sidebar = page.locator('aside.desktop-sidebar');

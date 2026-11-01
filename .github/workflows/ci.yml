@@ -112,6 +112,17 @@ jobs:
             files: >-
               tests/e2e/backend-relationship-recovery.spec.ts
               tests/e2e/backend-member-access-recovery.spec.ts
+              tests/e2e/backend-relationship-edit.spec.ts
+              tests/e2e/backend-member-delete.spec.ts
+            tree-export-encoder: 'false'
+          - suite: heritage
+            files: >-
+              tests/e2e/backend-heritage.spec.ts
+              tests/e2e/backend-restoration.spec.ts
+            tree-export-encoder: 'false'
+          - suite: platform
+            files: >-
+              tests/e2e/backend-platform.spec.ts
             tree-export-encoder: 'false'
           - suite: tree-editor
             files: >-

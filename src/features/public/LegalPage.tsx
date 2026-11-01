@@ -31,9 +31,9 @@ export function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
               <>
                 <h2>Lưu trữ và đăng nhập</h2>
                 <p>
-                  Hồ sơ, cây gia phả, sự kiện và bài viết được lưu trên máy chủ VietLineage. Tư liệu
-                  và ảnh sự kiện chỉ mở được bằng đường dẫn có thời hạn. Phiên đăng nhập chỉ giữ
-                  trong thẻ trình duyệt đang mở; tải lại trang sẽ cần đăng nhập lại.
+                  Hồ sơ, cây gia phả, sự kiện và bài viết được lưu trên hệ thống VietLineage. Tư
+                  liệu và ảnh sự kiện chỉ mở được bằng đường dẫn có thời hạn. Phiên đăng nhập chỉ
+                  giữ trong thẻ trình duyệt đang mở; tải lại trang sẽ cần đăng nhập lại.
                 </p>
                 <h2>Sửa hoặc xóa thông tin</h2>
                 <p>
@@ -61,14 +61,14 @@ export function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
               Không chia sẻ hồ sơ hoặc tư liệu của người khác khi chưa được phép.{' '}
               {isMockMode
                 ? 'Quyền truy cập và vai trò trong dòng họ sẽ được backend xác minh khi tích hợp.'
-                : 'Quyền truy cập và vai trò trong dòng họ được máy chủ kiểm tra ở mỗi thao tác.'}
+                : 'Quyền truy cập và vai trò trong dòng họ được hệ thống kiểm tra ở mỗi thao tác.'}
             </p>
             <h2>Bản phát triển</h2>
             <p>
               Đây là nội dung dự thảo phục vụ đồ án, chưa phải điều khoản pháp lý đã ban hành.{' '}
               {isMockMode
                 ? 'Thanh toán, gửi email, OAuth và xử lý AI thật chỉ hoạt động sau khi tích hợp dịch vụ.'
-                : 'Thanh toán gói dịch vụ mới chạy ở môi trường thử của cổng thanh toán; phục hồi ảnh bằng AI chưa hoạt động.'}
+                : 'Thanh toán gói dịch vụ mới chạy ở môi trường thử của cổng thanh toán; phục hồi ảnh bằng AI chỉ dùng được khi dòng họ có gói trả phí còn lượt.'}
             </p>
           </>
         )}

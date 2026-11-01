@@ -274,7 +274,7 @@ export const memberPatchSchema = memberCreateSchema
   .extend({ expectedVersion: serverVersion })
   .strict()
   .refine((v) => Object.keys(v).length > 1, 'Chưa có thay đổi.');
-export const relationshipInputSchema = relationshipSchema
+const relationshipFieldsSchema = relationshipSchema
   .omit({ id: true, familyTreeId: true, version: true, warnings: true })
   .extend({
     sourceNote: z.string().trim().min(1).max(2000),
@@ -282,8 +282,13 @@ export const relationshipInputSchema = relationshipSchema
     episode: z.string().max(100).nullish(),
     assertedGenerations: z.number().int().min(1).max(50).nullish(),
   })
-  .strict()
-  .refine((v) => v.fromMemberId !== v.toMemberId, 'Hai hồ sơ phải khác nhau.');
+  .strict();
+export const relationshipInputSchema = relationshipFieldsSchema.refine(
+  (v) => v.fromMemberId !== v.toMemberId,
+  'Hai hồ sơ phải khác nhau.',
+);
+/** Fields a change may carry; the server merges them over the stored link. */
+export const relationshipPatchSchema = relationshipFieldsSchema.partial();
 export type RelationshipInput = z.infer<typeof relationshipInputSchema>;
 export const labels = {
   visibility: { MEMBERS_ONLY: 'Thành viên được phép xem', RESTRICTED: 'Hạn chế' },

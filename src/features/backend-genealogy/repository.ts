@@ -16,13 +16,14 @@ import {
   privacySchema,
   proposalSchema,
   relationshipInputSchema,
+  relationshipPatchSchema,
   relationshipSchema,
   searchPageSchema,
   serverId,
   serverVersion,
   siblingSchema,
 } from './model';
-import type { MemberCreate, RelationshipInput } from './model';
+import type { MemberCreate, NativeRelationship, RelationshipInput } from './model';
 const path = (treeId: number) => `/family-trees/${serverId.parse(treeId)}`;
 const json = (body: unknown, method = 'POST') => ({ method, body: JSON.stringify(body) });
 function inTree<T extends { familyTreeId: number }>(value: T, treeId: number) {
@@ -99,6 +100,10 @@ export const genealogyRepository = {
       treeId,
     );
   },
+  /** Xóa hẳn một hồ sơ tạo nhầm; máy chủ từ chối (MEMBER_IN_USE) khi hồ sơ đã có dữ liệu liên quan. */
+  deleteMember(memberId: number) {
+    return apiVoidRequest(`/family-members/${serverId.parse(memberId)}`, { method: 'DELETE' });
+  },
   async relationships(treeId: number, page: number, signal?: AbortSignal) {
     const result = await apiDataRequest(
       `${path(treeId)}/relationships?page=${page}&size=20`,
@@ -135,6 +140,59 @@ export const genealogyRepository = {
       ),
       treeId,
     );
+  },
+  /**
+   * Changes only the given fields of a link, at the version on screen. The server merges them over
+   * the stored link and checks the family rules again (cycles, duplicate parents, dates).
+   */
+  async patchRelationship(
+    treeId: number,
+    existing: { id: number; version: number },
+    changes: Partial<RelationshipInput>,
+  ) {
+    const keys = Object.keys(changes);
+    if (!keys.length) throw new Error('Chưa có thay đổi nào để lưu.');
+    const body = {
+      ...relationshipPatchSchema.parse(changes),
+      expectedVersion: serverVersion.parse(existing.version),
+    };
+    return inTree(
+      await apiDataRequest(
+        `${path(treeId)}/relationships/${serverId.parse(existing.id)}`,
+        relationshipSchema,
+        json(body, 'PATCH'),
+      ),
+      treeId,
+    );
+  },
+  /**
+   * A person's links that are kept but not drawn on the tree (marked wrong, disputed or awaiting
+   * confirmation). Only the owner sees them; the server has no filter by person, so the tree's
+   * links are read in pages of 100 (at most 2 000). A capped result explicitly remains incomplete.
+   */
+  async offTreeRelationships(treeId: number, memberId: number, signal?: AbortSignal) {
+    const found: NativeRelationship[] = [];
+    let complete = false;
+    for (let page = 0; page < 20; page += 1) {
+      const result = await apiDataRequest(
+        `${path(treeId)}/relationships?page=${page}&size=100`,
+        pageSchema(relationshipSchema),
+        { signal },
+      );
+      for (const link of result.content) {
+        inTree(link, treeId);
+        if (
+          link.status !== 'ACCEPTED' &&
+          (link.fromMemberId === memberId || link.toMemberId === memberId)
+        )
+          found.push(link);
+      }
+      if (result.last) {
+        complete = true;
+        break;
+      }
+    }
+    return { links: found, complete };
   },
   async proposals(treeId: number, page: number, signal?: AbortSignal) {
     const result = await apiDataRequest(

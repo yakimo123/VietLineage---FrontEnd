@@ -702,3 +702,52 @@
   justify-content: flex-end;
   margin-top: 22px;
 }
+/* PanelDialog: heading, close button and actions of a modal panel. Two classes, so the width wins
+   over the base .info-dialog rule whichever stylesheet loads last. */
+.info-dialog.api-panel-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  border-top: 3px solid var(--gold-accent);
+}
+.info-dialog.api-panel-dialog--wide {
+  width: min(1040px, calc(100vw - 32px));
+}
+.api-panel-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.api-panel-dialog-head h2 {
+  overflow-wrap: anywhere;
+}
+.api-panel-dialog-head .eyebrow {
+  margin: 0 0 4px;
+  color: #8a6420;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  overflow-wrap: anywhere;
+}
+.api-panel-close {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--green);
+  cursor: pointer;
+}
+.api-panel-close:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.api-panel-close:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

@@ -50,6 +50,7 @@ const titles: Readonly<Record<string, string>> = {
   '/administration/public-page': 'Tùy chỉnh trang dòng họ',
   '/website': 'Trang dòng họ',
   '/account': 'Hồ sơ cá nhân',
+  '/platform': 'Quản trị hệ thống',
 };
 
 /** Navigation is derived from the URL, not a partial prefix match against sidebar links. */
@@ -70,7 +71,8 @@ export function resolveAppNavigation(
   const parents: Breadcrumb[] = [];
   if (pathname.startsWith('/members/')) parents.push({ label: 'Hồ sơ lịch sử', to: '/members' });
   if (pathname.startsWith('/events/')) parents.push({ label: 'Sự kiện dòng họ', to: '/events' });
-  if (pathname === '/heritage/restore') parents.push({ label: 'Thư viện di sản', to: '/heritage' });
+  if (pathname.startsWith('/heritage/'))
+    parents.push({ label: 'Thư viện di sản', to: '/heritage' });
   // Content managers can open the editor but must not be sent to an admin-only parent.
   if (pathname.startsWith('/administration/') && clanAdministrator)
     parents.push({ label: 'Quản trị dòng họ', to: '/administration' });
@@ -109,5 +111,6 @@ export function resolveAppNavigation(
       parents,
     };
   }
+  if (/^\/heritage\/albums\/[^/]+$/.test(pathname)) return { title: 'Album tư liệu', parents };
   return { title: 'VietLineage', parents: [] };
 }

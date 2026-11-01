@@ -3,6 +3,16 @@
 }
 .administration-page .page-heading {
   align-items: flex-start;
+  flex-wrap: wrap;
+}
+/* Buttons stay on one row at the right; when the title needs the room they move under it. */
+.administration-page .page-heading > div:first-child {
+  flex: 1 1 26rem;
+}
+.administration-page .page-heading > .inline-actions {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  margin-left: auto;
 }
 .administration-page .page-heading h1 {
   max-width: 810px;

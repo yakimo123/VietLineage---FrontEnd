@@ -10,6 +10,7 @@ import {
   Download,
   ExternalLink,
   FilePenLine,
+  PenLine,
   GitFork,
   GitMerge,
   Heart,
@@ -45,6 +46,7 @@ import { relationSentence } from '@/features/backend-admin/proposal-view';
 import { useTreeProposals } from '@/features/backend-reports/pages/queries';
 import { formatServerDateTime } from '@/features/backend-clan/model';
 import { lifeYears } from '../lineage';
+import { OffTreeLinks, RelationshipDialog } from './RelationshipDialog';
 import { useMyProfileLink } from '../queries';
 import { genealogyRepository as repository } from '../repository';
 import { proposalActionLabels } from '../model';
@@ -620,6 +622,8 @@ function FamilyTab({
   const orders = (siblings.data?.content ?? []).filter((order) => order.parentId === person.id);
   const [ordering, setOrdering] = useState(false);
   const [confirming, setConfirming] = useState<number | null>(null);
+  const [editing, setEditing] = useState<number | null>(null);
+  const editWord = owner ? 'Sửa' : 'Đề xuất sửa';
   const remove = useMutation({
     mutationFn: (order: { id: number; version: number }) =>
       repository.deleteSibling(treeId, order.id, order.version),
@@ -658,6 +662,15 @@ function FamilyTab({
                   note={parent.kind ? `${parent.word.toLowerCase()} ${parent.kind}` : undefined}
                   onPerson={onPerson}
                 />
+                <button
+                  type="button"
+                  className="api-records-text-button api-records-edit-link"
+                  aria-label={`${editWord} liên kết ${parent.word.toLowerCase()} của ${person.fullName} là ${name(parent.parentId)}`}
+                  onClick={() => setEditing(parent.edge.id)}
+                >
+                  <PenLine size={14} aria-hidden="true" />
+                  {editWord}
+                </button>
               </div>
             ))}
           </div>
@@ -739,8 +752,17 @@ function FamilyTab({
                     <span className="muted">Chưa ghi nhận con chung cho quan hệ này.</span>
                   )}
                 </div>
-                {partner && (
-                  <footer>
+                <footer>
+                  <button
+                    type="button"
+                    className="button button-secondary api-records-union-edit"
+                    aria-label={`${owner ? 'Sửa quan hệ' : 'Đề xuất sửa quan hệ'} hôn phối ${index + 1} của ${person.fullName}`}
+                    onClick={() => setEditing(union.edge.id)}
+                  >
+                    <PenLine size={15} aria-hidden="true" />
+                    {owner ? 'Sửa quan hệ' : 'Đề xuất sửa'}
+                  </button>
+                  {partner && (
                     <button
                       type="button"
                       className="api-records-text-button"
@@ -749,8 +771,8 @@ function FamilyTab({
                       Xem hồ sơ mở rộng của {partner.fullName}
                       <ArrowRight size={14} aria-hidden="true" />
                     </button>
-                  </footer>
-                )}
+                  )}
+                </footer>
               </article>
             );
           })}
@@ -860,6 +882,14 @@ function FamilyTab({
           {remove.isError && <WorkspaceProblem error={remove.error} scope="thứ bậc" compact />}
         </section>
       )}
+      {owner && (
+        <OffTreeLinks
+          treeId={treeId}
+          person={person}
+          people={facts.graph.nodes}
+          onRestored={(text) => refresh(text)}
+        />
+      )}
       {ordering && (
         <SiblingDialog
           treeId={treeId}
@@ -868,6 +898,20 @@ function FamilyTab({
           onClose={() => setOrdering(false)}
           onSaved={(text) => {
             setOrdering(false);
+            refresh(text);
+          }}
+        />
+      )}
+      {editing !== null && (
+        <RelationshipDialog
+          treeId={treeId}
+          linkId={editing}
+          person={person}
+          people={facts.graph.nodes}
+          owner={owner}
+          onClose={() => setEditing(null)}
+          onDone={(text) => {
+            setEditing(null);
             refresh(text);
           }}
         />

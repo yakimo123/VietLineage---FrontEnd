@@ -2,6 +2,8 @@
 
 ## Owner and priority
 
+Duy owns the frontend. Lê Quang Hùng is the team leader and works on the backend; do not assign backend implementation to Duy or edit the team's backend checkout during frontend work.
+
 Duy is responsible for VietLineage's frontend; teammates own the backend. On 17 October 2026 Duy explicitly asked to finish the frontend first so he can examine and exercise the interface, then integrate BE and refine contracts later. This is a large graduation project and must be maintained carefully, not converted into a screen gallery.
 
 ## Agreed implementation constraints

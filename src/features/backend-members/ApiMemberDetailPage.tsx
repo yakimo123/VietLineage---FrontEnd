@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Archive,
   ArchiveRestore,
@@ -13,6 +13,7 @@ import {
   MapPin,
   Pencil,
   ShieldCheck,
+  Trash2,
   UserRound,
 } from 'lucide-react';
 import { Badge, EmptyState, SavedMark } from '@/shared/ui';
@@ -25,7 +26,10 @@ import {
   resolveProfileTab,
   type MemberProfileTab,
 } from '@/features/members/profile-tabs';
+import { ApiError } from '@/shared/api/client';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
+import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
+import { MemberMediaSection } from '@/features/backend-heritage/MemberMediaSection';
 import {
   problemKind,
   WorkspaceProblem,
@@ -511,18 +515,16 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                 referrerPolicy="no-referrer"
               />
             ) : (
-              <EmptyState
-                title="Chưa có ảnh riêng của thành viên"
-                description="Ảnh chân dung được thêm khi cập nhật hồ sơ. Thư viện di sản của dòng họ đang được hoàn thiện."
-                action={
-                  owner && !member.archived ? (
-                    <Link className="button button-secondary" to={`/members/${member.id}/edit`}>
-                      Thêm ảnh chân dung
-                    </Link>
-                  ) : undefined
-                }
-              />
+              <p className="muted member-portrait-missing">
+                Chưa có ảnh chân dung; ảnh chân dung được thêm khi cập nhật hồ sơ.{' '}
+                {owner && !member.archived && (
+                  <Link className="text-link" to={`/members/${member.id}/edit`}>
+                    Thêm ảnh chân dung
+                  </Link>
+                )}
+              </p>
             )}
+            <MemberMediaSection memberId={member.id} memberName={member.fullName} />
           </section>
         ) : tab === 'timeline' ? (
           <section className="card member-section">
@@ -740,6 +742,28 @@ function OwnerTools({
       onDone();
     },
   });
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const { userId } = useActiveClan();
+  const [deleting, setDeleting] = useState(false);
+  const removal = useMutation({
+    mutationFn: () => genealogyRepository.deleteMember(member.id),
+    onSuccess: () => {
+      // Drop the saved copy so a back step or an old link cannot show the deleted profile again.
+      client.removeQueries({ queryKey: memberProfileQuery(userId, member.id).queryKey });
+      onDone();
+      navigate('/members', {
+        replace: true,
+        state: { notice: `Đã xóa hẳn hồ sơ ${member.fullName}.` },
+      });
+    },
+  });
+  const removalError =
+    removal.error instanceof ApiError && removal.error.errorCode === 'MEMBER_IN_USE'
+      ? new Error(
+          'Hồ sơ đã có dữ liệu liên quan (quan hệ, tên khác, nguồn, sự kiện, ảnh hoặc đề xuất) nên không xóa hẳn được. Hãy dùng “Lưu trữ hồ sơ” để ẩn hồ sơ.',
+        )
+      : removal.error;
   useEffect(() => {
     if (location.hash !== '#member-management') return;
     const frame = requestAnimationFrame(() => {
@@ -764,11 +788,43 @@ function OwnerTools({
             ? 'Hồ sơ đang được lưu trữ: thành viên dòng họ không thấy hồ sơ này. Khôi phục để hiển thị lại.'
             : 'Lưu trữ để ẩn hồ sơ khỏi thành viên mà không xóa dữ liệu. Có thể khôi phục bất cứ lúc nào.'}
         </p>
-        <button type="button" className="button button-secondary" onClick={() => setOpen(true)}>
-          {member.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
-          {member.archived ? 'Khôi phục hồ sơ' : 'Lưu trữ hồ sơ'}
-        </button>
+        <div className="inline-actions">
+          <button type="button" className="button button-secondary" onClick={() => setOpen(true)}>
+            {member.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
+            {member.archived ? 'Khôi phục hồ sơ' : 'Lưu trữ hồ sơ'}
+          </button>
+          <button
+            type="button"
+            className="button button-secondary api-member-delete"
+            onClick={() => {
+              removal.reset();
+              setDeleting(true);
+            }}
+          >
+            <Trash2 size={16} />
+            Xóa hẳn hồ sơ
+          </button>
+        </div>
+        <p className="muted small">
+          Chỉ xóa hẳn được hồ sơ tạo nhầm: chưa có quan hệ, tên khác, nguồn, sự kiện hay ảnh.
+        </p>
       </section>
+      <ConfirmDialog
+        open={deleting}
+        title="Xóa hẳn hồ sơ này?"
+        confirmLabel="Xóa hẳn"
+        cancelLabel="Để sau"
+        danger
+        pending={removal.isPending}
+        error={removalError ?? undefined}
+        onConfirm={() => removal.mutate()}
+        onClose={() => setDeleting(false)}
+      >
+        <p>
+          {member.fullName} sẽ bị xóa khỏi cây gia phả và không khôi phục được. Nếu chỉ muốn ẩn hồ
+          sơ, hãy dùng “Lưu trữ hồ sơ”.
+        </p>
+      </ConfirmDialog>
       {/* Beside the section, so the section’s title and text styles never reach the dialog. */}
       <dialog
         ref={dialog}

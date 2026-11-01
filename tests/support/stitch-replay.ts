@@ -115,6 +115,9 @@ export async function serve(
     if (method !== 'GET') traffic.writes.push(call);
     const handler = handlers[`${method} ${path}${url.search}`] ?? handlers[`${method} ${path}`];
     if (handler) return handler(route, call);
+    // The recorded accounts are plain users: the console probe answers like the server does.
+    if (method === 'GET' && path === '/admin/me')
+      return route.fulfill({ status: 403, json: envelope(403, null, 'ACCESS_DENIED') });
     if (guest && method === 'GET')
       return route.fulfill({
         status: 503,

@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { Plus, ServerCog } from 'lucide-react';
 import { useSession } from '@/features/auth/session';
 import { PageSkeleton } from '@/shared/ui';
 import { ApiClanProvider, useApiClan } from '@/features/backend-workspace/clan-context';
@@ -8,17 +8,18 @@ import {
   ClanScopeGate,
   ClanSwitcher,
 } from '@/features/backend-workspace/ClanChooser';
+import { usePlatformAdmin } from '@/features/backend-platform/queries';
 import { resolveAppNavigation } from '../routes/navigation-context';
 import { stitchNavigation } from './stitch-navigation';
 import { StitchShell, type ShellNavItem } from './StitchShell';
 
 /** Screens about the signed-in person rather than one clan. */
-const personalPaths = ['/notifications', '/account'];
+const personalPaths = ['/notifications', '/account', '/platform'];
 /** Stitch screens whose server features do not exist yet; they stay visible and labelled. */
-const developingPaths = new Set(['/heritage']);
+const developingPaths = new Set<string>();
 
-export function apiNavigation(isOwner: boolean): ShellNavItem[] {
-  return stitchNavigation
+export function apiNavigation(isOwner: boolean, platformAdmin = false): ShellNavItem[] {
+  const items = stitchNavigation
     .filter((item) => item.to !== '/administration' || isOwner)
     .map((item) =>
       item.to === '/members/an'
@@ -27,6 +28,10 @@ export function apiNavigation(isOwner: boolean): ShellNavItem[] {
           ? { ...item, note: 'Đang hoàn thiện' }
           : item,
     );
+  // Only for accounts the server confirms on `/admin/me`; never from a role name.
+  return platformAdmin
+    ? [...items, { to: '/platform', label: 'Quản trị hệ thống', icon: ServerCog }]
+    : items;
 }
 
 /** The server-connected app: same Stitch frame, scoped to one clan chosen by the account. */
@@ -43,6 +48,7 @@ function ScopedLayout() {
   const { pathname, search } = useLocation();
   const { clan, state, isOwner, clanId } = useApiClan();
   const owner = isOwner === true;
+  const platformAdmin = Boolean(usePlatformAdmin().data);
   const resolved = resolveAppNavigation(pathname, search, '/account', owner);
   const { parents } = resolved;
   // With the server, this screen holds the clan's conventions (the sidebar calls it so too).
@@ -60,7 +66,7 @@ function ScopedLayout() {
   return (
     <>
       <StitchShell
-        navigation={apiNavigation(owner)}
+        navigation={apiNavigation(owner, platformAdmin)}
         title={title}
         parents={parents}
         pageIdentity={`${pageIdentity}#${clanId ?? ''}`}

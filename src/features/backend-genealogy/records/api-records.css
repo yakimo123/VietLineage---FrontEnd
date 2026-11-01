@@ -595,3 +595,74 @@
     animation: none;
   }
 }
+/* Sửa / gỡ quan hệ */
+.api-records-page .fr-union > footer {
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.api-records-union-edit {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.api-records-parents .api-records-edit-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 4px;
+  font-size: 13px;
+}
+.fr-dialog footer .fr-dialog-danger {
+  margin-right: auto;
+  color: var(--danger);
+}
+.api-records-offtree {
+  margin-top: 19px;
+  padding: 14px 21px;
+}
+.api-records-offtree summary {
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.api-records-offtree > :not(summary) {
+  margin-top: 12px;
+}
+.api-records-offtree ul {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.api-records-offtree li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.api-records-offtree li > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.api-records-offtree li strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+.api-records-offtree li .button {
+  flex: none;
+  white-space: nowrap;
+}
+.api-records-offtree li small {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}

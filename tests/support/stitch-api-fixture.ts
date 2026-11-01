@@ -187,6 +187,8 @@ export async function stitchContracts(page: Page, owner = false): Promise<Stitch
     expect(request.headers().authorization).toBe(`Bearer ${accessToken}`);
     if (path === '/auth/logout') return route.fulfill({ status: 204 });
     if (path === '/users/me') return reply(route, apiUser);
+    // A plain user: the platform console probe is refused, as the server does.
+    if (path === '/admin/me') return deny(route, 403);
     if (path === '/clans' && method === 'POST') {
       const created = { ...clanFixtures[0]!, ...(body as object), id: 111 };
       clans.push(created);

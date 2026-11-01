@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
   ArrowUpRight,
   ChevronLeft,
@@ -41,6 +41,8 @@ export function ApiMembersPage() {
 
 function MembersDirectory({ treeId }: { treeId: number }) {
   const { clan, isOwner, userId } = useActiveClan();
+  // A profile deleted from its page lands here with a one-line confirmation.
+  const notice = (useLocation().state as { notice?: string } | null)?.notice;
   const warm = useMemberIntent();
   const owner = isOwner === true;
   const [params, setParams] = useSearchParams();
@@ -148,6 +150,11 @@ function MembersDirectory({ treeId }: { treeId: number }) {
 
   return (
     <div className="members-page">
+      {notice && (
+        <p className="native-alert native-alert-success" role="status">
+          {notice}
+        </p>
+      )}
       <PageHeading
         title="Danh sách thành viên"
         description={`Tra cứu hồ sơ ${total.data !== undefined ? `của ${total.data} thành viên ` : ''}thuộc dòng họ ${clanName}.`}

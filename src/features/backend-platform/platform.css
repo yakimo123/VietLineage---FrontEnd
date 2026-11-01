@@ -1,0 +1,386 @@
+/* Quản trị hệ thống (API): tabs, figures and tables in the Stitch palette. */
+.api-platform-page {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.api-platform-page .page-heading {
+  margin: 0;
+}
+.api-platform-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+.api-platform-tabs button {
+  flex: none;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.api-platform-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--gold-accent);
+  color: var(--green);
+}
+.api-platform-tabs button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.api-platform-panel,
+.api-platform-stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.api-platform-stack {
+  gap: 22px;
+}
+.api-platform-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 16px;
+}
+.api-platform-card,
+.api-platform-block {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.api-platform-card h2,
+.api-platform-block h2 {
+  margin: 0;
+  color: var(--green);
+  font-size: 16px;
+}
+.api-platform-block {
+  display: grid;
+  gap: 14px;
+}
+.api-platform-block-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.api-platform-block-head .field {
+  min-width: 190px;
+}
+.api-platform-number {
+  margin: 8px 0 2px;
+  color: var(--ink);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.api-platform-sub,
+.api-platform-empty,
+.api-platform-note {
+  color: var(--muted);
+  font-size: 13px;
+}
+.api-platform-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.api-platform-breakdown {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.api-platform-breakdown li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.api-platform-breakdown span {
+  color: var(--muted);
+}
+.api-platform-filters {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.api-platform-filters .field {
+  min-width: 170px;
+}
+.api-platform-search {
+  position: relative;
+  flex: 1 1 260px;
+  max-width: 380px;
+}
+.api-platform-search svg {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.api-platform-search .input {
+  padding-left: 38px;
+}
+.api-platform-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.api-platform-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.api-platform-table th,
+.api-platform-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.api-platform-table th {
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.api-platform-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.api-platform-table td strong,
+.api-platform-table td small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.api-platform-table td small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.api-platform-table .button {
+  min-height: 32px;
+  padding: 5px 12px;
+}
+.api-platform-table code,
+.api-platform-details code {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.api-platform-details {
+  max-width: 320px;
+}
+.api-platform-details code {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.api-platform-badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: #e7efe9;
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.api-platform-badge.is-banned {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.api-platform-badge.is-inactive,
+.api-platform-badge.is-pending {
+  background: #f3ead6;
+  color: #7a5717;
+}
+.api-platform-warning {
+  color: var(--danger) !important;
+}
+.api-platform-detail {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+}
+.api-platform-detail h3 {
+  margin: 0;
+  color: var(--green);
+  font-size: 15px;
+}
+.api-platform-facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+}
+.api-platform-facts.is-grid {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px 22px;
+}
+.api-platform-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.api-platform-facts dt {
+  color: var(--muted);
+}
+.api-platform-facts dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.api-platform-actions {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.api-platform-sub,
+.api-platform-empty {
+  margin: 0;
+}
+.api-platform-empty {
+  margin-top: 12px;
+}
+/* Sửa cấu hình, gói và lịch sử */
+.api-platform-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+}
+.api-platform-fieldset {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.api-platform-fieldset legend {
+  padding: 0 6px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 700;
+}
+.api-platform-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px 14px;
+}
+.api-platform-form .field-error {
+  margin: 0;
+}
+.api-platform-review {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+.api-platform-review h3 {
+  margin: 0;
+  color: var(--green);
+  font-size: 15px;
+}
+.api-platform-review ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.api-platform-review li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.api-platform-review li span {
+  color: var(--muted);
+}
+.api-platform-review li strong {
+  color: var(--ink);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.api-platform-warning-box {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #e8cf9a;
+  border-radius: 8px;
+  background: #fbf3e2;
+  color: #6b4d12;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.api-platform-row-actions {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.api-platform-row-actions .button {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.api-platform-history {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.api-platform-history li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.api-platform-history li > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.api-platform-history strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+.api-platform-history small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.api-platform-history .button {
+  flex: none;
+  white-space: nowrap;
+}
+.api-platform-detail h3 {
+  margin: 14px 0 6px;
+}

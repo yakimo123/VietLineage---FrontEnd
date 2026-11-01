@@ -1,0 +1,433 @@
+/* Thư viện di sản (API): albums, files and their viewer, in the Stitch cream/forest/gold palette. */
+.api-heritage-page {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.api-heritage-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.api-heritage-back:hover {
+  text-decoration: underline;
+}
+.api-heritage-page .page-heading {
+  margin: 0;
+}
+.api-heritage-page .page-heading .muted {
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+.api-heritage-page .page-heading .inline-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.api-heritage-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.api-heritage-search {
+  position: relative;
+  flex: 1 1 280px;
+  max-width: 420px;
+}
+.api-heritage-search svg {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.api-heritage-search .input {
+  padding-left: 38px;
+}
+.api-heritage-count,
+.api-heritage-album-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.api-heritage-albums,
+.api-heritage-grid {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.api-heritage-albums {
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+}
+.api-heritage-grid {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 16px;
+}
+.api-heritage-albums > li,
+.api-heritage-grid > li {
+  min-width: 0;
+}
+.api-heritage-album,
+.api-heritage-tile {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 1px 3px #012d1d08;
+  color: inherit;
+}
+.api-heritage-album {
+  text-decoration: none;
+  transition:
+    box-shadow var(--motion-feedback, 140ms) ease-out,
+    border-color var(--motion-feedback, 140ms) ease-out;
+}
+.api-heritage-album:hover {
+  border-color: #c9bda5;
+  box-shadow: 0 6px 18px #012d1d14;
+}
+.api-heritage-album:focus-visible,
+.api-heritage-tile-picture:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.api-heritage-album-cover,
+.api-heritage-tile-picture {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: #f2ede3;
+  color: var(--green);
+}
+.api-heritage-tile-picture {
+  cursor: pointer;
+}
+span.api-heritage-tile-picture {
+  cursor: default;
+}
+.api-heritage-album-cover img,
+.api-heritage-tile-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.api-heritage-album-text {
+  display: grid;
+  gap: 5px;
+  padding: 14px 16px 16px;
+}
+.api-heritage-album-text strong {
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.api-heritage-album-description,
+.api-heritage-tile-text p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.api-heritage-album-description {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.api-heritage-album-text small,
+.api-heritage-tile-text small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.api-heritage-tile-kind {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.api-heritage-tile-text {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px 12px;
+}
+.api-heritage-tile-text p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.api-heritage-tile-text p.muted {
+  color: var(--muted);
+}
+.api-heritage-tile-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 4px;
+  font-size: 13px;
+}
+.api-heritage-text-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Dialogs (frame in backend-workspace/api-shell.css) */
+.api-heritage-icon-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--green);
+  cursor: pointer;
+}
+.api-heritage-icon-button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.api-heritage-icon-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.api-heritage-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+}
+.api-heritage-form .dialog-actions {
+  margin-top: 4px;
+}
+.api-heritage-drop {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 22px 16px;
+  border: 1.5px dashed #c9bda5;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--green);
+  text-align: center;
+  cursor: pointer;
+}
+.api-heritage-drop span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.api-heritage-drop input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+.api-heritage-drop:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.api-heritage-upload-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.api-heritage-upload-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.api-heritage-upload-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.api-heritage-upload-state {
+  flex: none;
+  max-width: 60%;
+  color: var(--muted);
+  text-align: right;
+}
+.api-heritage-upload-list li[data-state='done'] .api-heritage-upload-state {
+  color: var(--green);
+  font-weight: 600;
+}
+.api-heritage-upload-list li[data-state='failed'] {
+  border-color: #e3b8b0;
+  background: var(--danger-soft);
+}
+.api-heritage-upload-list li[data-state='failed'] .api-heritage-upload-state {
+  color: var(--danger);
+}
+.api-heritage-privacy {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.api-heritage-privacy svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--green);
+}
+
+/* Viewer */
+.api-heritage-viewer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 300px);
+  gap: 20px;
+  margin-top: 16px;
+}
+.api-heritage-stage {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  min-height: 320px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #f2ede3;
+}
+.api-heritage-stage-image {
+  display: block;
+  max-width: 100%;
+  max-height: 64vh;
+  border-radius: 6px;
+  object-fit: contain;
+}
+.api-heritage-stage audio {
+  width: min(100%, 420px);
+}
+.api-heritage-stage-file {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  color: var(--green);
+  text-align: center;
+}
+.api-heritage-stage-file p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.api-heritage-stage-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.api-heritage-viewer-side {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+}
+.api-heritage-facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+}
+.api-heritage-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.api-heritage-facts dt {
+  color: var(--muted);
+}
+.api-heritage-facts dd {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.api-heritage-side-block {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.api-heritage-side-block .button {
+  justify-self: start;
+}
+.api-heritage-side-note,
+.api-heritage-notice {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.api-heritage-side-note {
+  color: var(--muted);
+}
+.api-heritage-notice {
+  color: var(--green);
+  font-weight: 600;
+}
+.api-heritage-delete {
+  justify-self: start;
+  color: var(--danger);
+}
+.api-heritage-member {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px;
+}
+.api-heritage-member h3 {
+  margin: 0;
+  color: var(--green);
+  font-size: 16px;
+}
+.api-heritage-member > .muted {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+@media (max-width: 860px) {
+  .api-heritage-viewer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .api-heritage-stage {
+    min-height: 220px;
+  }
+}

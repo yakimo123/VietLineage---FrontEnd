@@ -32,6 +32,7 @@ export const unavailableFeatureCodes = new Set([
   'GOONG_UNAVAILABLE',
   'GOONG_NOT_CONFIGURED',
   'SUBSCRIPTION_PAYMENT_UNAVAILABLE',
+  'RESTORATION_UNAVAILABLE',
 ]);
 export function isUnavailableFeature(error: unknown) {
   return (
@@ -103,6 +104,40 @@ const codeMessages: Record<string, string> = {
   SUBSCRIPTION_ORDER_NOT_FOUND: 'Không tìm thấy đơn này trong lịch sử của bạn.',
   SUBSCRIPTION_INVALID_REQUEST:
     'Yêu cầu gói dịch vụ chưa hợp lệ nên chưa được ghi nhận. Hãy tải lại trang rồi thử lại.',
+  DUPLICATE_ALBUM_NAME: 'Dòng họ đã có album trùng tên này. Hãy đặt tên khác.',
+  ALBUM_NOT_EMPTY:
+    'Album vẫn còn tư liệu nên chưa xóa. Hãy chọn xóa cả tư liệu bên trong nếu chắc chắn.',
+  MEDIA_ASSET_IN_USE:
+    'Tư liệu đang gắn với hồ sơ thành viên, sự kiện hoặc yêu cầu phục hồi ảnh nên chưa xóa được. Hãy gỡ ra trước rồi thử lại.',
+  INVALID_MEDIA_REQUEST:
+    'Tệp hoặc thông tin tư liệu chưa hợp lệ (đúng loại tệp, tối đa 20 MB) nên chưa được lưu.',
+  ANCESTRY_CYCLE:
+    'Quan hệ này sẽ khiến một người thành tổ tiên của chính mình nên chưa được lưu. Hãy kiểm tra lại chiều cha mẹ – con.',
+  DUPLICATE_RELATIONSHIP: 'Hai người này đã có đúng quan hệ đó trong cây nên không ghi thêm.',
+  PARENT_CONFLICT:
+    'Người con đã có cha hoặc mẹ ruột với vai trò này. Hãy sửa hoặc gỡ liên kết cũ trước.',
+  PARENT_DATE_CONFLICT: 'Cha hoặc mẹ ruột phải sinh trước người con. Hãy kiểm tra lại ngày sinh.',
+  MEMBER_ARCHIVED: 'Hồ sơ liên quan đang được lưu trữ. Hãy khôi phục hồ sơ trước khi thay đổi.',
+  RESTORATION_UNAVAILABLE:
+    'Hệ thống chưa sẵn sàng phục hồi ảnh: chưa cấu hình dịch vụ AI hoặc kho ảnh riêng, hoặc đang tạm dừng nhận yêu cầu mới.',
+  RESTORATION_QUOTA_EXCEEDED:
+    'Dòng họ đã dùng hết lượt phục hồi ảnh của kỳ gói hiện tại, nên yêu cầu chưa được nhận.',
+  RESTORATION_UPLOAD_LIMIT: 'Đang có 3 ảnh tải lên chưa xong. Hãy đợi khoảng 5 phút rồi thử lại.',
+  RESTORATION_ACCESS_DENIED:
+    'Chỉ chủ dòng họ (tài khoản đang hoạt động, đã xác minh email) dùng được phục hồi ảnh.',
+  RESTORATION_INVALID_REQUEST:
+    'Hệ thống không nhận ảnh hoặc yêu cầu này. Chỉ nhận một ảnh JPG hoặc PNG tĩnh, tối đa 10 MB và 20 megapixel.',
+  RESTORATION_NOT_FOUND: 'Không tìm thấy ảnh hoặc yêu cầu phục hồi này trong dòng họ đang xem.',
+  RESTORATION_UPLOAD_STATE:
+    'Ảnh vừa tải lên đã hết hạn hoặc đang được kiểm tra. Hãy chọn lại ảnh rồi gửi.',
+  RESTORATION_SOURCE_VERSION:
+    'Ảnh vừa tải lên đã đổi trạng thái. Hãy gửi lại; ảnh sẽ được tải lên lại.',
+  RESTORATION_IDEMPOTENCY:
+    'Yêu cầu này đã được gửi với lựa chọn khác. Hãy tải lại trang rồi gửi lại.',
+  RESTORATION_STATE: 'Yêu cầu đã được gửi đi xử lý hoặc đã kết thúc nên không hủy được nữa.',
+  RESTORATION_VERSION:
+    'Yêu cầu vừa đổi trạng thái. Danh sách đã được tải lại; hãy xem rồi thử lại.',
+  RESTORATION_RESULT_NOT_READY: 'Bản phục hồi chưa sẵn sàng.',
 };
 const fieldLabels: Record<string, string> = {
   name: 'Tên',
