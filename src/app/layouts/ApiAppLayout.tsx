@@ -24,9 +24,12 @@ export function apiNavigation(isOwner: boolean, platformAdmin = false): ShellNav
     .map((item) =>
       item.to === '/members/an'
         ? { ...item, to: '/account' }
-        : developingPaths.has(item.to)
-          ? { ...item, note: 'Đang hoàn thiện' }
-          : item,
+        : // A clan may hold several trees: the item opens their list, and stays lit on one tree.
+          item.to === '/tree'
+          ? { ...item, to: '/trees', activeOn: ['/tree'] }
+          : developingPaths.has(item.to)
+            ? { ...item, note: 'Đang hoàn thiện' }
+            : item,
     );
   // Only for accounts the server confirms on `/admin/me`; never from a role name.
   return platformAdmin
@@ -50,7 +53,11 @@ function ScopedLayout() {
   const owner = isOwner === true;
   const platformAdmin = Boolean(usePlatformAdmin().data);
   const resolved = resolveAppNavigation(pathname, search, '/account', owner);
-  const { parents } = resolved;
+  // One tree is opened from the clan's tree list.
+  const parents =
+    pathname === '/tree'
+      ? [...resolved.parents, { label: 'Danh sách cây gia phả', to: '/trees' }]
+      : resolved.parents;
   // With the server, this screen holds the clan's conventions (the sidebar calls it so too).
   const title = pathname === '/settings/privacy' ? 'Cài đặt tộc hệ' : resolved.title;
   const pageIdentity = pathname === '/relationships' ? `${pathname}:${title}` : pathname;

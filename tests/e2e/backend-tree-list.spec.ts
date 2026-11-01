@@ -1,0 +1,135 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  answer,
+  envelope,
+  expectPlainWords,
+  paged,
+  recording,
+  serve,
+  signIn,
+  watchConsole,
+  type Handler,
+} from '../support/stitch-replay';
+
+test.skip(
+  process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true',
+  'API-mode tree list contracts with recorded reads; not live backend evidence.',
+);
+test.use({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+
+const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Điều hướng chính' });
+
+async function start(page: Page, role: 'owner' | 'member', extra: Record<string, Handler> = {}) {
+  const rec = recording(role);
+  const errors = watchConsole(page);
+  const traffic = await serve(page, rec, {
+    'GET /me/subscription-orders': answer(200, paged([])),
+    ...extra,
+  });
+  await signIn(page, rec);
+  return { rec, errors, traffic };
+}
+
+test('the sidebar opens the list of the clan’s trees and a tree opens from its card', async ({
+  page,
+}, testInfo) => {
+  const { errors, traffic } = await start(page, 'owner');
+  await sidebar(page).getByRole('link', { name: 'Cây gia phả', exact: true }).click();
+  await expect(page).toHaveURL(/\/trees$/);
+  await expect(page.getByRole('heading', { name: 'Danh sách cây gia phả' })).toBeVisible();
+  const card = page.locator('.api-tree-card');
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText('Gia phả họ Lê Đình — chi trưởng');
+  await expect(card).toContainText('Đang xem');
+  await expect(card).toContainText('15 hồ sơ');
+  await expect(page.getByRole('button', { name: 'Tạo cây gia phả' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('tree-list.png') });
+  await expectPlainWords(page, 'tree list');
+  await page.getByRole('button', { name: 'Mở cây Gia phả họ Lê Đình — chi trưởng' }).click();
+  await expect(page).toHaveURL(/\/tree$/);
+  await expect(page.locator('.api-tree-person')).toHaveCount(15);
+  // On one tree the sidebar item stays lit and the breadcrumb leads back to the list.
+  const active = sidebar(page).locator('.nav-item.active');
+  await expect(active).toHaveText('Cây gia phả');
+  await expect(active).toHaveAttribute('aria-current', 'page');
+  await expect(
+    page.locator('.page-breadcrumb').getByRole('link', { name: 'Danh sách cây gia phả' }),
+  ).toHaveAttribute('href', '/trees');
+  expect(traffic.writes).toEqual([]);
+  expect(traffic.misses).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('the owner starts another tree and lands on it, empty and ready for profiles', async ({
+  page,
+}) => {
+  const rec = recording('owner');
+  const trees = rec.reads['/family-trees?clanId=3&page=0&size=50']!.body as {
+    data: { content: Record<string, unknown>[]; totalElements: number };
+  };
+  const first = trees.data.content[0]!;
+  const second = {
+    ...first,
+    id: 4,
+    version: 0,
+    name: 'Gia phả chi thứ',
+    description: 'Nhánh con cháu cụ Lê Đình Phúc.',
+  };
+  let created = false;
+  const { errors, traffic } = await start(page, 'owner', {
+    'GET /family-trees?clanId=3&page=0&size=50': (route) =>
+      route.fulfill({
+        json: envelope(200, {
+          ...trees.data,
+          content: created ? [first, second] : [first],
+          totalElements: created ? 2 : 1,
+        }),
+      }),
+    'POST /family-trees': (route) => {
+      created = true;
+      return route.fulfill({ status: 201, json: envelope(201, second) });
+    },
+    'GET /family-trees/4/graph': answer(200, {
+      treeId: 4,
+      version: 0,
+      focusMemberId: null,
+      direction: 'FAMILY',
+      depth: 20,
+      nodes: [],
+      edges: [],
+      limitReached: false,
+      hasMore: false,
+      completeness: 'SCOPE_COMPLETE',
+    }),
+    'GET /family-trees/4/members/search': answer(200, paged([], 1)),
+  });
+  await sidebar(page).getByRole('link', { name: 'Cây gia phả', exact: true }).click();
+  await page.getByRole('button', { name: 'Tạo cây gia phả' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Tạo cây gia phả' });
+  await dialog.getByLabel('Tên cây gia phả').fill('Gia phả chi thứ');
+  await dialog.getByLabel('Mô tả ngắn (không bắt buộc)').fill('Nhánh con cháu cụ Lê Đình Phúc.');
+  await dialog.getByRole('button', { name: 'Tạo cây gia phả' }).click();
+  await expect(page).toHaveURL(/\/tree$/);
+  await expect(page.getByRole('heading', { name: 'Chưa có thành viên' })).toBeVisible();
+  const write = traffic.writes.find((call) => call.path === '/family-trees')!;
+  expect(write.body).toEqual({
+    clanId: 3,
+    name: 'Gia phả chi thứ',
+    description: 'Nhánh con cháu cụ Lê Đình Phúc.',
+  });
+  await sidebar(page).getByRole('link', { name: 'Cây gia phả', exact: true }).click();
+  await expect(page.locator('.api-tree-card')).toHaveCount(2);
+  await expect(page.locator('.api-tree-card.is-current')).toContainText('Gia phả chi thứ');
+  expect(errors).toEqual([]);
+});
+
+test('members see the list and open a tree, without the tools to start one', async ({ page }) => {
+  const { errors, traffic } = await start(page, 'member');
+  await sidebar(page).getByRole('link', { name: 'Cây gia phả', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Danh sách cây gia phả' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tạo cây gia phả' })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Mở cây / }).click();
+  await expect(page.locator('.api-tree-person').first()).toBeVisible();
+  expect(traffic.writes).toEqual([]);
+  expect(errors).toEqual([]);
+});

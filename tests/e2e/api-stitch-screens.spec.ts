@@ -25,6 +25,7 @@ test.skip(
 
 const sharedScreens = [
   '/dashboard',
+  '/trees',
   '/tree',
   '/members',
   '/members/9',

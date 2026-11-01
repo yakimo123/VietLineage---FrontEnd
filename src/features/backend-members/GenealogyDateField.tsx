@@ -174,7 +174,7 @@ export function GenealogyDateField({
         <small>
           {kind === 'anniversary'
             ? 'Ngày giỗ chỉ cần ngày và tháng, thường theo âm lịch.'
-            : 'Chỉ điền phần đã biết, ví dụ chỉ năm sinh. Không tự đổi âm – dương lịch.'}
+            : 'Chỉ điền phần đã biết, ví dụ chỉ năm. Không tự đổi âm – dương lịch.'}
         </small>
       )}
     </fieldset>

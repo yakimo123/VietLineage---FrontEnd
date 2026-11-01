@@ -9,10 +9,15 @@ import {
   WorkspaceSkeleton,
   problemKind,
 } from '@/features/backend-workspace/WorkspaceStates';
-import type { BackendNode, GenealogyDate } from '@/features/backend-workspace/model';
+import type { BackendNode } from '@/features/backend-workspace/model';
 import { MemberPicker } from '@/features/backend-members/MemberPicker';
 import { GenealogyDateField } from '@/features/backend-members/GenealogyDateField';
-import { dateToDraft, draftToDate, type DateDraft } from '@/features/backend-members/date-draft';
+import {
+  dateToDraft,
+  draftToDate,
+  solarBound,
+  type DateDraft,
+} from '@/features/backend-members/date-draft';
 import {
   parentKindTexts,
   partnershipTexts,
@@ -78,22 +83,6 @@ export function inputOf(link: NativeRelationship): RelationshipInput {
     description: link.description ?? null,
     assertedGenerations: link.assertedGenerations ?? null,
   };
-}
-
-/** Only exact solar dates have comparable bounds here; other calendars and uncertainty stay with BE. */
-function solarBound(date: GenealogyDate | null | undefined, latest: boolean) {
-  if (
-    date?.calendar !== 'SOLAR' ||
-    date.qualifier !== 'EXACT' ||
-    date.year == null ||
-    date.precision === 'UNKNOWN'
-  )
-    return null;
-  const month = date.month ?? (latest ? 12 : 1);
-  const lastDay = new Date(0);
-  lastDay.setUTCFullYear(date.year, month, 0);
-  const day = date.day ?? (latest ? lastDay.getUTCDate() : 1);
-  return date.year * 10000 + month * 100 + day;
 }
 
 function requirePersonEndpoint(link: NativeRelationship, personId: number) {

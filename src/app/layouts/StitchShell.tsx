@@ -20,6 +20,8 @@ export type ShellNavItem = {
   inactive?: boolean;
   /** Short marker after the label, e.g. “Đang hoàn thiện”. */
   note?: string;
+  /** Other screens that belong to this item (e.g. one tree opened from the tree list). */
+  activeOn?: string[];
 };
 export type ShellBreadcrumb = { label: string; to: string };
 
@@ -198,20 +200,39 @@ export function StitchShell({
       {sidebarLead}
       <nav aria-label="Điều hướng chính">
         <span className="nav-glide" aria-hidden="true" />
-        {navigation.map(({ to, label, icon: Icon, inactive, note }) => (
-          <NavLink
-            key={to}
-            aria-current={inactive ? false : 'page'}
-            className={({ isActive }) => `nav-item ${isActive && !inactive ? 'active' : ''}`}
-            to={to}
-            onClick={close}
-            {...intentProps(() => preloadScreen(to))}
-          >
-            <Icon size={21} />
-            <span>{label}</span>
-            {note && <small className="nav-item-note">{note}</small>}
-          </NavLink>
-        ))}
+        {navigation.map(({ to, label, icon: Icon, inactive, note, activeOn }) => {
+          const content = (
+            <>
+              <Icon size={21} />
+              <span>{label}</span>
+              {note && <small className="nav-item-note">{note}</small>}
+            </>
+          );
+          // A screen reached from this item (not its own address) keeps the item highlighted.
+          return activeOn?.includes(pathname) && !inactive ? (
+            <Link
+              key={to}
+              aria-current="page"
+              className="nav-item active"
+              to={to}
+              onClick={close}
+              {...intentProps(() => preloadScreen(to))}
+            >
+              {content}
+            </Link>
+          ) : (
+            <NavLink
+              key={to}
+              aria-current={inactive ? false : 'page'}
+              className={({ isActive }) => `nav-item ${isActive && !inactive ? 'active' : ''}`}
+              to={to}
+              onClick={close}
+              {...intentProps(() => preloadScreen(to))}
+            >
+              {content}
+            </NavLink>
+          );
+        })}
       </nav>
       <div className="sidebar-bottom">
         {session && (

@@ -149,3 +149,23 @@ export function describeAnniversary(date: GenealogyDate | null | undefined) {
     return `${pad(date.day)}/${pad(date.month)}${date.calendar === 'LUNAR' ? ' âm lịch' : ' dương lịch'}${date.leapMonth ? ' (tháng nhuận)' : ''}`;
   return describeDate(date);
 }
+
+/**
+ * Earliest (or latest) day an exact solar date can mean, as yyyymmdd, so a start and an end can
+ * be compared; a year alone spans the whole year. Lunar, approximate or unknown dates return
+ * null: the server stays the judge for those.
+ */
+export function solarBound(date: GenealogyDate | null | undefined, latest: boolean) {
+  if (
+    date?.calendar !== 'SOLAR' ||
+    date.qualifier !== 'EXACT' ||
+    date.year == null ||
+    date.precision === 'UNKNOWN'
+  )
+    return null;
+  const month = date.month ?? (latest ? 12 : 1);
+  const lastDay = new Date(0);
+  lastDay.setUTCFullYear(date.year, month, 0);
+  const day = date.day ?? (latest ? lastDay.getUTCDate() : 1);
+  return date.year * 10000 + month * 100 + day;
+}

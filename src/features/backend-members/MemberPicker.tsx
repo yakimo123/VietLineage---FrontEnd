@@ -33,6 +33,7 @@ export function MemberPicker({
   prefer,
   placeholder = 'Gõ tên để tìm trong cây…',
   helper,
+  warning,
   disabled,
   required,
   variant = 'field',
@@ -48,6 +49,8 @@ export function MemberPicker({
   prefer?: (node: BackendNode) => boolean;
   placeholder?: string;
   helper?: string;
+  /** A doubt about the chosen person worth a second look (the choice stays allowed). */
+  warning?: string;
   disabled?: boolean;
   required?: boolean;
   /** `card`: the tall Stitch selector used on “Tìm kiếm quan hệ”. */
@@ -273,6 +276,11 @@ export function MemberPicker({
         </div>
       )}
       {helper && !selected && <small className="api-picker-helper">{helper}</small>}
+      {warning && selected && (
+        <small className="api-picker-warning" role="note">
+          {warning}
+        </small>
+      )}
     </div>
   );
 }

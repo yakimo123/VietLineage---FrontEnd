@@ -67,6 +67,11 @@ async function openTree(page: Page, graphs?: (call: Call, whole: Graph) => Graph
   });
   await signIn(page, rec);
   await page.getByRole('link', { name: 'Cây gia phả', exact: true }).click();
+  // The sidebar opens the clan's tree list; the recorded clan has one tree.
+  await page
+    .getByRole('button', { name: /^Mở cây / })
+    .first()
+    .click();
   await expect(page.locator('.api-tree-person')).not.toHaveCount(0);
   return traffic;
 }
@@ -188,6 +193,11 @@ test('the tree grows one generation after another on the first open only', async
     .getByRole('link', { name: 'Bảng điều khiển' })
     .click();
   await page.getByRole('link', { name: 'Cây gia phả', exact: true }).click();
+  // The sidebar opens the clan's tree list; the recorded clan has one tree.
+  await page
+    .getByRole('button', { name: /^Mở cây / })
+    .first()
+    .click();
   await expect(page.locator('.api-tree-person')).toHaveCount(15);
   expect(await animationNames(page, '.api-tree-person')).not.toContain('vl-rise');
 });

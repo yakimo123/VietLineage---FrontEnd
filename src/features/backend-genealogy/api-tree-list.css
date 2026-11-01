@@ -1,0 +1,84 @@
+/* Danh sách cây gia phả: one card per tree of the clan, opened on the tree screen. */
+.api-tree-list-page {
+  min-width: 0;
+}
+.api-tree-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.api-tree-list > li {
+  display: flex;
+  min-width: 0;
+}
+.api-tree-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 22px;
+  border-top: 3px solid var(--border);
+}
+.api-tree-card.is-current {
+  border-top-color: var(--gold-accent);
+}
+.api-tree-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.api-tree-card-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--gold-border);
+  border-radius: 14px;
+  background: var(--gold-soft);
+  color: var(--green);
+}
+.api-tree-card h2 {
+  margin: 4px 0 0;
+  color: var(--green);
+  font-size: 19px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.api-tree-card-text {
+  flex: 1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.api-tree-card-count {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.api-tree-card > .button {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+.api-tree-list-note {
+  margin: 16px 0 0;
+  font-size: 13px;
+}
+.api-tree-list-form {
+  display: grid;
+  gap: 16px;
+}
+.api-tree-list-form > p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}

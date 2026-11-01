@@ -72,6 +72,11 @@
   color: var(--muted);
   font-size: 12.5px;
 }
+.api-picker-warning {
+  color: var(--gold-text);
+  font-size: 12.5px;
+  font-weight: 500;
+}
 .api-picker-suggestions {
   display: flex;
   flex-wrap: wrap;
@@ -489,7 +494,8 @@ img.avatar {
 }
 @media (max-width: 900px) {
   .api-form-columns,
-  .api-alias-row {
+  .api-alias-row,
+  .api-relation-terms {
     grid-template-columns: 1fr;
   }
 }
@@ -664,4 +670,25 @@ img.avatar {
 .api-owner-tools > .small {
   margin: 8px 0 0;
   font-size: 12px;
+}
+
+/* Terms of a relation added in the profile form: hôn phối, con ruột/nuôi, dates. */
+.api-relation-terms {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fbf8f1;
+}
+.api-relation-terms > legend {
+  padding: 0 6px;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 650;
 }

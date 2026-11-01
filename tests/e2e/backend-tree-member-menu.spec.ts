@@ -34,6 +34,11 @@ async function openTree(
   });
   await signIn(page, rec);
   await page.getByRole('link', { name: 'Cây gia phả', exact: true }).click();
+  // The sidebar opens the clan's tree list; the recorded clan has one tree.
+  await page
+    .getByRole('button', { name: /^Mở cây / })
+    .first()
+    .click();
   await expect(personCard(page)).toBeVisible();
   return { rec, traffic, errors };
 }

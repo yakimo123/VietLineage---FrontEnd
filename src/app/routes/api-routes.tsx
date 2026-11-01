@@ -27,6 +27,10 @@ const ApiDashboardPage = page(
   'ApiDashboardPage',
 );
 const ApiTreePage = page(() => import('@/features/backend-genealogy/ApiTreePage'), 'ApiTreePage');
+const ApiTreeListPage = page(
+  () => import('@/features/backend-genealogy/ApiTreeListPage'),
+  'ApiTreeListPage',
+);
 const ApiMembersPage = page(
   () => import('@/features/backend-members/ApiMembersPage'),
   'ApiMembersPage',
@@ -114,6 +118,7 @@ const ApiJoinPage = page(() => import('@/features/backend-onboarding/ApiJoinPage
 /** Screens inside the app frame, in route order (static paths before parameters). */
 const framedScreens: ReadonlyArray<readonly [string, Screen]> = [
   ['/dashboard', ApiDashboardPage],
+  ['/trees', ApiTreeListPage],
   ['/tree', ApiTreePage],
   ['/members', ApiMembersPage],
   ['/members/new', ApiMemberCreatePage],

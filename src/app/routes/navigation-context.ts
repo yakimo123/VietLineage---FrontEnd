@@ -31,6 +31,7 @@ export function resolveStandalonePageTitle(pathname: string): string | undefined
 const titles: Readonly<Record<string, string>> = {
   '/dashboard': 'Bảng điều khiển',
   '/tree': 'Cây gia phả',
+  '/trees': 'Danh sách cây gia phả',
   '/family-records': 'Hồ sơ gia phả mở rộng',
   '/subscription': 'Gói dịch vụ',
   '/donations': 'Đóng góp dòng họ',

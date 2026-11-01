@@ -1,6 +1,6 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
-Cập nhật: **01/11/2026 — Claude nối Thư viện di sản (`claude-sync-c32`), Quản trị hệ thống (`c33`), Phục hồi ảnh AI (`c34`), sửa/gỡ quan hệ (`c35`), sửa gói trong Quản trị hệ thống và xóa hẳn hồ sơ tạo nhầm (`c36`), rà toàn bộ app với BE thật (`c37`) với BE `9faa078`, trên `2ad66aa`; chưa commit/push, chờ Duy nói “push”**. Xem mục cuối; các mục trước giữ nguyên. Đọc cùng `AGENTS.md` trước khi tiếp tục; không dựa vào trí nhớ chat để đoán trạng thái code.
+Cập nhật: **01/11/2026 khuya — FE đã lên `main` ở `9dddcfe` (Codex push, gồm c32–c37 của Claude và các sửa của Codex). Sau đó Claude làm việc anh Hùng nêu trong buổi họp tối 01/11 (`claude-sync-c38`): danh sách cây gia phả, tình trạng hôn nhân và thời gian trong form thành viên; chưa commit/push, chờ Duy nói “push”**. Xem mục cuối; các mục trước giữ nguyên. Đọc cùng `AGENTS.md` trước khi tiếp tục; không dựa vào trí nhớ chat để đoán trạng thái code.
 
 ## Yêu cầu mới nhất của Duy
 
@@ -785,3 +785,23 @@ Báo cáo đầy đủ: `docs/codex-claude-takeover-2026-11-01.md`. Log/ảnh/b�
 ### Duy cho phép đưa FE lên main — 01/11/2026
 
 Duy yêu cầu “nếu oke hết rồi thì push fe tôi lên git đi”. Đã fetch origin và xác nhận main chưa có commit mới ngoài `2ad66aa`. Kiểm tra lại trước commit: TypeScript, ESLint, Prettier,1128unit, build API+mock và guard tách mock đều qua. Rà các tệp thay đổi không có log/build/khóa thật hoặc test.only. Commit bao gồm c32–c37 và các sửa lỗi Codex ở trên, dùng cấu hình tên/email Git của Duy, không thêm đồng tác giả AI. Không dùng lời commit c37 cũ để bỏ sót các sửa lỗi sau tiếp quản. Kết quả push/CI cần đối chiếu GitHub và HEAD thực tế; các câu “chưa push” phía trên là lịch sử trước khi được phép.
+
+## Claude — 01/11/2026 khuya (gói `claude-sync-c38`): việc anh Hùng nêu trong buổi họp tối 01/11
+
+- **Gốc**: `9dddcfe` (Codex đã push). Gói c38 áp lên checkout sạch đó, 19 tệp; **chưa commit/push**, chờ Duy nói “push”.
+- **Nguồn yêu cầu**: video Meet Duy quay (`Videos/Captures/Meet – ggg-eigr-kya … 20-27-43.mp4`, 4 phút 20 giây). Claude xem khung hình và nhận dạng tiếng nói tiếng Việt ngay trong máy cloud (sherpa-onnx, không gửi đi đâu). Anh Hùng nêu:
+  1. Đường nối con phải đi từ giữa hai vợ chồng.
+  2. Form thêm/sửa thành viên thiếu tình trạng hôn nhân và thời gian (cưới, ly hôn…).
+  3. Nhắc nối “mấy API mới đẩy lên” — đó là BE `9faa078`, đã có trong `9dddcfe`; GitHub BE chưa có commit mới hơn (kiểm 01/11 tối). Máy anh Hùng đang chạy FE cũ, cần pull.
+  4. Bấm “Cây gia phả” phải ra trang danh sách cây của dòng họ, bấm một cây mới mở.
+  5. Hai loại thành viên (hồ sơ trong cây và người có tài khoản) — chưa rõ cần đổi gì; đã soạn tin để Duy hỏi lại, **chờ trả lời**.
+- **(1) Không phải lỗi vẽ**: cây đã vẽ từ giữa hai người khi con ghi đủ cha và mẹ. Dữ liệu trên máy anh Hùng chỉ ghi một cha/mẹ (ví dụ “Trần Thị Thu Hồng”: _Cha: Nguyễn Thị Tỵ_, mẹ trống), nên đường đi từ thẻ người đó. Duy chốt là do nhập liệu. Đã thêm cảnh báo (không chặn) khi chọn người đang ghi giới tính nữ làm “Cha” hoặc nam làm “Mẹ” (`MemberPicker` có `warning`).
+- **(2) Đã làm** (`ApiMemberFormPage.tsx`): chọn vợ/chồng thì hiện khung “Hôn phối với …”: Hình thức (hôn phối / chung sống), Tình trạng hôn nhân (7 trạng thái của BE), Ngày cưới (hoặc ngày bắt đầu), và ngày ly hôn / ly thân / hủy hôn / kết thúc chỉ khi quan hệ đã kết thúc. Kiểm ngày kết thúc phải sau ngày bắt đầu với ngày dương lịch chính xác (năm/tháng/ngày); ngày âm lịch hoặc ước chừng để BE kiểm. Chọn cha/mẹ thì có “Là con: ruột / nuôi / theo quyết định pháp lý” và ngày nhận nếu không phải con ruột. Hàm `solarBound` chuyển sang `date-draft.ts` dùng chung với hộp “Sửa quan hệ”. Gợi ý trong ô ngày đổi thành “ví dụ chỉ năm”.
+- **(4) Đã làm**: trang mới `/trees` “Danh sách cây gia phả” (`ApiTreeListPage.tsx`): mỗi cây một thẻ (tên, mô tả, số hồ sơ, “Đang xem”), nút “Mở cây gia phả” chọn cây rồi mở `/tree`; chủ dòng họ có “Tạo cây gia phả” (`POST /family-trees`). Thanh bên “Cây gia phả” trỏ `/trees` **chỉ ở bản chạy BE** (bản mock giữ `/tree`), vẫn sáng khi đang ở `/tree` (`activeOn` trong `StitchShell`); breadcrumb có “Danh sách cây gia phả”. Ô chọn cây trên trang cây vẫn giữ để đổi nhanh.
+- **Test**: E2E mới `backend-member-relation-terms.spec.ts` (3) và `backend-tree-list.spec.ts` (3), thêm vào nhóm CI `relationship-recovery`; `api-stitch-screens` có thêm `/trees`; 3 spec mở cây từ thanh bên (`tree-member-menu`, `tree-explore`, `tree-motion`) bấm thêm thẻ cây.
+- **Kiểm (cloud)**: 7 cổng qua, unit **1128/1128**; toàn bộ hợp đồng API trong `ci.yml` (43 tệp) **257 qua, 6 bỏ qua có chủ đích, 0 lỗi**. BE thật `9faa078` trên H2 riêng (tài khoản giả): danh sách cây → mở cây; thêm vợ “đã ly hôn” 1990–2000 → BE lưu `DIVORCED`, 1990, 2000; thêm con nuôi năm 2005 → BE lưu `ADOPTIVE`, `FATHER`, 2005; không lỗi trang.
+- **Cần làm tiếp**: mục 5 khi anh Hùng trả lời. Nếu Duy muốn: form “Thêm con” tự điền sẵn vợ/chồng duy nhất làm cha/mẹ còn lại (hiện chỉ là nút “Chọn nhanh”).
+
+### Codex kiểm tra trước push c38 — 01/11/2026
+
+Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn `9dddcfe`; đối chiếu19/19tệp manifest c38 khớp. Rà độc lập không thấy blocker; không đổi logic Claude, chỉ sửa định dạng `AI_HANDOFF.md`. Kiểm local: TypeScript, ESLint, Prettier,1128/1128unit, build API+mock, guard tách mock và58/58browser liên quan (form hôn phối/con nuôi, danh sách cây, menu/đường nối, sidebar và sửa quan hệ) đều qua. Commit dùng tên/email Git của Duy và lời commit c38, không thêm đồng tác giả AI. Chưa có kết quả CI remote mới tại thời điểm ghi; xác nhận commit/remote bằng Git sau push. Không thay đổi hay push repo BE.

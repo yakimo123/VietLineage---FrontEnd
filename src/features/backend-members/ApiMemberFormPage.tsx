@@ -42,17 +42,19 @@ import { familyOf } from '@/features/backend-genealogy/family-layout';
 import { memberShortcut } from '@/features/backend-genealogy/tree-editor/tree-member-actions';
 import { memberDraft } from '@/features/backend-genealogy/MemberEditor';
 import { useTreeFacts } from './queries';
-import { dateToDraft, draftToDate, emptyDateDraft, type DateDraft } from './date-draft';
+import { dateToDraft, draftToDate, emptyDateDraft, solarBound, type DateDraft } from './date-draft';
 import { GenealogyDateField } from './GenealogyDateField';
 import { MemberPicker } from './MemberPicker';
 import { PersonPortrait } from './PersonPortrait';
-import { partnerWord } from './labels';
+import { partnershipTexts, partnerWord } from './labels';
 import { TreeMissing } from './TreeMissing';
 import '@/features/members/members.css';
 import './api-members.css';
 import '@/features/backend-events/pages/api-events.css';
 
 type Gender = NonNullable<MemberCreate['gender']>;
+type PartnershipState = NonNullable<RelationshipInput['partnershipState']>;
+type ParentageKind = NonNullable<RelationshipInput['parentageKind']>;
 type Alias = AliasDraft;
 /** Profile values as the form sends them; aliases are checked by `savableNames` before saving. */
 type ProfilePayload = Omit<MemberCreate, 'names'> & { names: Alias[] };
@@ -73,12 +75,46 @@ type Draft = {
   fatherId: number | null;
   motherId: number | null;
   spouseId: number | null;
+  /** How the new parent links are recorded: by birth, adoption or a legal decision. */
+  parentKind: ParentageKind;
+  parentFrom: DateDraft;
+  spouseType: 'SPOUSE' | 'PARTNER';
+  spouseState: PartnershipState;
+  spouseFrom: DateDraft;
+  spouseUntil: DateDraft;
   relationSource: string;
   reason: string;
 };
 type Mode = 'create' | 'edit' | 'propose';
 
 const DEFAULT_SOURCE = 'Quản trị viên dòng họ ghi nhận';
+const partnershipStates: PartnershipState[] = [
+  'ACTIVE',
+  'DIVORCED',
+  'SEPARATED',
+  'WIDOWED',
+  'ANNULLED',
+  'ENDED',
+  'UNKNOWN',
+];
+/** States that have ended: only these carry an end date. */
+const endedStates = new Set<PartnershipState>([
+  'DIVORCED',
+  'SEPARATED',
+  'WIDOWED',
+  'ANNULLED',
+  'ENDED',
+]);
+const endLabels: Partial<Record<PartnershipState, string>> = {
+  DIVORCED: 'Ngày ly hôn',
+  SEPARATED: 'Ngày ly thân',
+  ANNULLED: 'Ngày hủy hôn',
+};
+const parentKindTexts: Record<ParentageKind, string> = {
+  BIOLOGICAL: 'Con ruột',
+  ADOPTIVE: 'Con nuôi',
+  LEGAL: 'Con theo quyết định pháp lý',
+};
 /** The profile itself; relations and the proposal reason are typed here only, never stored. */
 const profileFieldLabels = {
   fullName: 'họ tên',
@@ -129,6 +165,12 @@ function initialDraft(member: NativeMember | undefined, prefill: Partial<Draft>)
     fatherId: null,
     motherId: null,
     spouseId: null,
+    parentKind: 'BIOLOGICAL',
+    parentFrom: emptyDateDraft(),
+    spouseType: 'SPOUSE',
+    spouseState: 'ACTIVE',
+    spouseFrom: emptyDateDraft(),
+    spouseUntil: emptyDateDraft(),
     relationSource: DEFAULT_SOURCE,
     reason: '',
     ...prefill,
@@ -138,7 +180,20 @@ function initialDraft(member: NativeMember | undefined, prefill: Partial<Draft>)
 /** What the owner typed about relations and the proposal: not part of the stored profile. */
 function relationPart(draft: Draft) {
   const { fatherId, motherId, spouseId, relationSource, reason } = draft;
-  return { fatherId, motherId, spouseId, relationSource, reason };
+  const { parentKind, parentFrom, spouseType, spouseState, spouseFrom, spouseUntil } = draft;
+  return {
+    fatherId,
+    motherId,
+    spouseId,
+    parentKind,
+    parentFrom,
+    spouseType,
+    spouseState,
+    spouseFrom,
+    spouseUntil,
+    relationSource,
+    reason,
+  };
 }
 
 /** Server dates rewritten in the form's own shape, so an untouched date never counts as a change. */
@@ -204,6 +259,12 @@ function relationPlans(
   const sourceNote = draft.relationSource.trim();
   const anyRelation = draft.fatherId || draft.motherId || draft.spouseId;
   if (anyRelation && !sourceNote) throw new Error('Hãy ghi nguồn thông tin cho quan hệ gia đình.');
+  // An adoption or legal parentage may carry the day it began; a birth link carries no dates.
+  const adopted = draft.parentKind !== 'BIOLOGICAL';
+  const parentFrom =
+    (draft.fatherId || draft.motherId) && adopted
+      ? draftToDate(draft.parentFrom, 'Ngày nhận')
+      : null;
   const parent = (id: number, role: 'FATHER' | 'MOTHER') => ({
     key: role,
     title:
@@ -215,29 +276,45 @@ function relationPlans(
       fromMemberId: id,
       toMemberId: memberId,
       relationshipType: 'PARENT_CHILD' as const,
-      parentageKind: 'BIOLOGICAL' as const,
+      parentageKind: draft.parentKind,
       parentRole: role,
       visibility: 'MEMBERS_ONLY' as const,
       status: 'ACCEPTED' as const,
       sourceNote,
+      ...(parentFrom ? { validFrom: parentFrom } : {}),
     },
   });
   if (draft.fatherId) plans.push(parent(draft.fatherId, 'FATHER'));
   if (draft.motherId) plans.push(parent(draft.motherId, 'MOTHER'));
-  if (draft.spouseId)
+  if (draft.spouseId) {
+    const ended = endedStates.has(draft.spouseState);
+    const validFrom = draftToDate(
+      draft.spouseFrom,
+      draft.spouseType === 'SPOUSE' ? 'Ngày cưới' : 'Ngày bắt đầu',
+    );
+    const validUntil = ended
+      ? draftToDate(draft.spouseUntil, endLabels[draft.spouseState] ?? 'Ngày kết thúc')
+      : null;
+    const start = solarBound(validFrom, false);
+    const end = solarBound(validUntil, true);
+    if (start != null && end != null && end < start)
+      throw new Error('Ngày kết thúc hôn phối phải sau ngày bắt đầu.');
     plans.push({
       key: 'SPOUSE',
-      title: `Ghi nhận hôn phối của ${name} với ${people.get(draft.spouseId)?.fullName ?? ''}`,
+      title: `Ghi nhận ${draft.spouseType === 'SPOUSE' ? 'hôn phối' : 'chung sống'} của ${name} với ${people.get(draft.spouseId)?.fullName ?? ''}`,
       input: {
         fromMemberId: memberId,
         toMemberId: draft.spouseId,
-        relationshipType: 'SPOUSE',
-        partnershipState: 'ACTIVE',
+        relationshipType: draft.spouseType,
+        partnershipState: draft.spouseState,
         visibility: 'MEMBERS_ONLY',
         status: 'ACCEPTED',
         sourceNote,
+        ...(validFrom ? { validFrom } : {}),
+        ...(validUntil ? { validUntil } : {}),
       },
     });
+  }
   return plans;
 }
 
@@ -1056,6 +1133,11 @@ function MemberForm({
                     exclude={[...exclude, ...(draft.motherId ? [draft.motherId] : [])]}
                     prefer={(node) => node.gender === 'MALE'}
                     helper="Để trống khi chưa có thông tin."
+                    warning={
+                      byId.get(draft.fatherId ?? 0)?.gender === 'FEMALE'
+                        ? 'Người này đang ghi giới tính nữ. Kiểm tra lại: có phải là mẹ?'
+                        : undefined
+                    }
                     suggestions={draft.motherId === shortcutPerson?.id ? partnerChoices : []}
                   />
                 )}
@@ -1069,8 +1151,39 @@ function MemberForm({
                     exclude={[...exclude, ...(draft.fatherId ? [draft.fatherId] : [])]}
                     prefer={(node) => node.gender === 'FEMALE'}
                     helper="Để trống khi chưa có thông tin."
+                    warning={
+                      byId.get(draft.motherId ?? 0)?.gender === 'MALE'
+                        ? 'Người này đang ghi giới tính nam. Kiểm tra lại: có phải là cha?'
+                        : undefined
+                    }
                     suggestions={draft.fatherId === shortcutPerson?.id ? partnerChoices : []}
                   />
+                )}
+                {(draft.fatherId || draft.motherId) && (
+                  <fieldset className="api-relation-terms">
+                    <legend>Quan hệ cha mẹ – con</legend>
+                    <label className="field">
+                      Là con
+                      <select
+                        className="select"
+                        value={draft.parentKind}
+                        onChange={(event) => set('parentKind', event.target.value as ParentageKind)}
+                      >
+                        {(Object.keys(parentKindTexts) as ParentageKind[]).map((kind) => (
+                          <option key={kind} value={kind}>
+                            {parentKindTexts[kind]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {draft.parentKind !== 'BIOLOGICAL' && (
+                      <GenealogyDateField
+                        label="Ngày nhận (không bắt buộc)"
+                        value={draft.parentFrom}
+                        onChange={(value) => set('parentFrom', value)}
+                      />
+                    )}
+                  </fieldset>
                 )}
                 <MemberPicker
                   label={current?.partners.length ? 'Thêm vợ/chồng' : 'Vợ/chồng'}
@@ -1087,6 +1200,59 @@ function MemberForm({
                   prefer={(node) => node.gender !== draft.gender}
                   helper="Người đã có trong cây gia phả."
                 />
+                {draft.spouseId && (
+                  <fieldset className="api-relation-terms">
+                    <legend>
+                      {draft.spouseType === 'SPOUSE' ? 'Hôn phối' : 'Chung sống'} với{' '}
+                      {byId.get(draft.spouseId)?.fullName ?? 'người đã chọn'}
+                    </legend>
+                    <label className="field">
+                      Hình thức
+                      <select
+                        className="select"
+                        value={draft.spouseType}
+                        onChange={(event) =>
+                          set('spouseType', event.target.value as Draft['spouseType'])
+                        }
+                      >
+                        <option value="SPOUSE">Hôn phối (vợ chồng)</option>
+                        <option value="PARTNER">Chung sống, không đăng ký</option>
+                      </select>
+                    </label>
+                    <label className="field">
+                      Tình trạng hôn nhân
+                      <select
+                        className="select"
+                        value={draft.spouseState}
+                        onChange={(event) =>
+                          set('spouseState', event.target.value as PartnershipState)
+                        }
+                      >
+                        {partnershipStates.map((state) => (
+                          <option key={state} value={state}>
+                            {partnershipTexts[state]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <GenealogyDateField
+                      label={
+                        draft.spouseType === 'SPOUSE'
+                          ? 'Ngày cưới (không bắt buộc)'
+                          : 'Ngày bắt đầu (không bắt buộc)'
+                      }
+                      value={draft.spouseFrom}
+                      onChange={(value) => set('spouseFrom', value)}
+                    />
+                    {endedStates.has(draft.spouseState) && (
+                      <GenealogyDateField
+                        label={`${endLabels[draft.spouseState] ?? 'Ngày kết thúc'} (không bắt buộc)`}
+                        value={draft.spouseUntil}
+                        onChange={(value) => set('spouseUntil', value)}
+                      />
+                    )}
+                  </fieldset>
+                )}
                 {(draft.fatherId || draft.motherId || draft.spouseId) && (
                   <label className="field">
                     Nguồn thông tin quan hệ *

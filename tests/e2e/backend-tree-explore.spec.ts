@@ -63,6 +63,11 @@ async function open(
 async function openTree(page: Page, handlers?: (rec: Recording) => Record<string, Handler>) {
   const opened = await open(page, handlers);
   await page.getByRole('link', { name: 'Cây gia phả', exact: true }).click();
+  // The sidebar opens the clan's tree list; the recorded clan has one tree.
+  await page
+    .getByRole('button', { name: /^Mở cây / })
+    .first()
+    .click();
   await expect(page.locator('.api-tree-person')).not.toHaveCount(0);
   // The first open grows the tree one generation after another; explore once it has grown.
   await expect(page.locator('.api-tree-canvas.is-growing')).toHaveCount(0, { timeout: 10_000 });
