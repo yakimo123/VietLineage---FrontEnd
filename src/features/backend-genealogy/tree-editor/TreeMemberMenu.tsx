@@ -19,6 +19,7 @@ import {
 import {
   treeMemberActions,
   treeMenuPosition,
+  type QuickAdd,
   type TreeMemberAction,
   type TreeMemberMenuPerson,
 } from './tree-member-actions';
@@ -51,6 +52,8 @@ export type TreeMemberMenuProps = {
   problem?: string | null;
   onRetry?: () => void;
   onScope: (direction: 'ANCESTORS' | 'DESCENDANTS') => void;
+  /** Adding a child or spouse opens a box over the tree instead of the full form. */
+  onQuickAdd?: (quick: QuickAdd) => void;
   onClose: () => void;
 };
 
@@ -65,14 +68,15 @@ export function TreeMemberMenu({
   problem,
   onRetry,
   onScope,
+  onQuickAdd,
   onClose,
 }: TreeMemberMenuProps) {
   const labelId = useId();
   const menu = useRef<HTMLDivElement>(null);
   const shell = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: -1000, top: -1000 });
-  const callbacks = useRef({ onClose, onScope, onRetry });
-  callbacks.current = { onClose, onScope, onRetry };
+  const callbacks = useRef({ onClose, onScope, onRetry, onQuickAdd });
+  callbacks.current = { onClose, onScope, onRetry, onQuickAdd };
   // Viewing and exploring need nothing beyond the card already on screen, so they show at once;
   // adding and editing wait for the fresh profile read. A failed read hides every action.
   const actions = problem
@@ -170,6 +174,10 @@ export function TreeMemberMenu({
     if (action.scope) {
       close(true);
       callbacks.current.onScope(action.scope);
+    } else if (action.quick && callbacks.current.onQuickAdd) {
+      const quick = action.quick;
+      close(false);
+      callbacks.current.onQuickAdd(quick);
     } else close(false);
   };
 
@@ -212,7 +220,7 @@ export function TreeMemberMenu({
                   {action.group}
                 </div>
               )}
-              {action.href ? (
+              {action.href && !(action.quick && onQuickAdd) ? (
                 <Link
                   role="menuitem"
                   tabIndex={-1}

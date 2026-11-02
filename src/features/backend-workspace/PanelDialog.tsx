@@ -11,16 +11,21 @@ import { useDialogExit } from '@/shared/lib/dialog-exit';
 export function PanelDialog({
   eyebrow,
   title,
+  subtitle,
   busy = false,
   wide = false,
+  className,
   onClose,
   children,
   footer,
 }: {
   eyebrow?: string;
   title: string;
+  /** A short line under the title. */
+  subtitle?: string;
   busy?: boolean;
   wide?: boolean;
+  className?: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
@@ -41,7 +46,7 @@ export function PanelDialog({
   return (
     <dialog
       ref={ref}
-      className={`info-dialog api-panel-dialog${wide ? ' api-panel-dialog--wide' : ''}`}
+      className={`info-dialog api-panel-dialog${wide ? ' api-panel-dialog--wide' : ''}${className ? ` ${className}` : ''}`}
       aria-labelledby={titleId}
       aria-busy={busy}
       tabIndex={-1}
@@ -59,6 +64,7 @@ export function PanelDialog({
         <div>
           {eyebrow && <p className="eyebrow">{eyebrow}</p>}
           <h2 id={titleId}>{title}</h2>
+          {subtitle && <p className="api-panel-dialog-subtitle">{subtitle}</p>}
         </div>
         <button
           type="button"

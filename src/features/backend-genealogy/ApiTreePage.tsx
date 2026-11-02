@@ -11,13 +11,14 @@ import {
   type RefObject,
   type CSSProperties,
 } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   Crosshair,
   Download,
   GitFork,
+  Heart,
   Info,
   LoaderCircle,
   Maximize,
@@ -67,6 +68,8 @@ import { useMyProfileLink, useSiblingOrders, useTreeGraph, type GraphScope } fro
 import { labels } from './model';
 import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { TreeMemberMenu } from './tree-editor/TreeMemberMenu';
+import { TreeQuickAddDialog } from './tree-editor/TreeQuickAddDialog';
+import type { QuickAdd } from './tree-editor/tree-member-actions';
 import { useTreeArrangement } from './tree-editor/use-tree-arrangement';
 import { scaleFamilyLayout } from './tree-editor/tree-arrangement';
 import {
@@ -223,7 +226,8 @@ function TreeWorkspace({
   owner: boolean;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { userId } = useActiveClan();
+  const { userId, refresh } = useActiveClan();
+  const navigate = useNavigate();
   const warm = useMemberIntent();
   const requestedFocus = Number(searchParams.get('focus'));
   const [scopeMode, setScopeMode] = useState<'all' | GraphScope['direction']>('all');
@@ -275,6 +279,8 @@ function TreeWorkspace({
     scope: string;
     ticket: number;
   } | null>(null);
+  // “Thêm con” / “Thêm vợ / chồng” open in a box over the tree (owner only, see the menu).
+  const [quickAdd, setQuickAdd] = useState<{ mode: QuickAdd; memberId: number } | null>(null);
   const [dialog, setDialog] = useState<{
     kind: 'appearance' | 'export';
     scope: string;
@@ -1183,6 +1189,43 @@ function TreeWorkspace({
                     <Users size={17} />
                     Tìm quan hệ
                   </Link>
+                  {owner && permittedDetail && !permittedDetail.archived && (
+                    <div className="api-tree-panel-add" role="group" aria-label="Bổ sung gia đình">
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        disabled={updating || arranging}
+                        onClick={() =>
+                          setQuickAdd({
+                            mode: {
+                              kind: 'child',
+                              role:
+                                selected.gender === 'MALE'
+                                  ? 'FATHER'
+                                  : selected.gender === 'FEMALE'
+                                    ? 'MOTHER'
+                                    : null,
+                            },
+                            memberId: selected.id,
+                          })
+                        }
+                      >
+                        <Plus size={16} />
+                        Thêm con
+                      </button>
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        disabled={updating || arranging}
+                        onClick={() =>
+                          setQuickAdd({ mode: { kind: 'spouse' }, memberId: selected.id })
+                        }
+                      >
+                        <Heart size={16} />
+                        Thêm vợ/chồng
+                      </button>
+                    </div>
+                  )}
                   {owner && (
                     <Link className="button button-ghost" to={`/members/${selected.id}/edit`}>
                       <Pencil size={16} />
@@ -1245,9 +1288,50 @@ function TreeWorkspace({
               setMenu(null);
               setScopeMode(direction);
             }}
+            onQuickAdd={(mode) => {
+              setMenu(null);
+              setQuickAdd({ mode, memberId: selected.id });
+            }}
             onClose={() => setMenu(null)}
           />
         )}
+      {owner &&
+        quickAdd &&
+        graph.data &&
+        (() => {
+          const person = graph.data.nodes.find((node) => node.id === quickAdd.memberId);
+          if (!person) return null;
+          return (
+            <TreeQuickAddDialog
+              key={`${quickAdd.mode.kind}:${person.id}`}
+              treeId={treeId}
+              person={person}
+              // Partners outside a branch view still count: read them on the whole tree.
+              graph={wholeGraph.data ?? graph.data}
+              partnersComplete={
+                wholeGraph.isSuccess && !wholeGraph.isPlaceholderData && !isPartial(wholeGraph.data)
+              }
+              mode={quickAdd.mode}
+              generation={numbered?.of.get(person.id)}
+              onClose={() => setQuickAdd(null)}
+              onSaved={(id) => {
+                setQuickAdd(null);
+                refresh();
+                setSearchParams((current) => {
+                  const next = new URLSearchParams(current);
+                  next.set('focus', String(id));
+                  next.set('saved', 'created');
+                  return next;
+                });
+              }}
+              onPartial={(id, failed) => {
+                setQuickAdd(null);
+                refresh();
+                void navigate(`/members/${id}?created=1&relationIssues=${failed}`);
+              }}
+            />
+          );
+        })()}
       {dialog?.scope === scopeKey &&
         graph.isSuccess &&
         !updating &&

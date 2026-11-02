@@ -23,7 +23,12 @@ export type TreeMemberAction = {
     | 'archive';
   href?: string;
   scope?: 'ANCESTORS' | 'DESCENDANTS';
+  /** Opens the quick box over the tree; `href` stays as the full form for other callers. */
+  quick?: QuickAdd;
 };
+
+/** Adding a child or a spouse in a box over the tree, without leaving it. */
+export type QuickAdd = { kind: 'child'; role: 'FATHER' | 'MOTHER' | null } | { kind: 'spouse' };
 
 const validId = (value: number) => Number.isSafeInteger(value) && value > 0;
 
@@ -96,6 +101,7 @@ export function treeMemberActions({
           group: 'Bổ sung gia đình',
           icon: 'child',
           href: `/members/new?parent=${member.id}&role=${role}&tree=${treeId}&from=tree`,
+          quick: { kind: 'child', role },
         });
       actions.push(
         {
@@ -104,6 +110,7 @@ export function treeMemberActions({
           group: 'Bổ sung gia đình',
           icon: 'spouse',
           href: `/members/new?spouse=${member.id}&tree=${treeId}&from=tree`,
+          quick: { kind: 'spouse' },
         },
         {
           id: 'parents',

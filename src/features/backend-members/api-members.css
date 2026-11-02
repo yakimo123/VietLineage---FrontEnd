@@ -246,6 +246,47 @@
 .api-date-parts .is-year .input {
   width: 78px;
 }
+/* One line of day / month / year and the calendar (quick boxes on the tree). */
+.api-date-field.is-compact {
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.api-date-field.is-compact > legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: #4f594f;
+  font-size: 13px;
+  font-weight: 500;
+}
+.api-date-compact {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.api-date-compact .input {
+  flex: 0 0 48px;
+  min-width: 0;
+  min-height: 40px;
+  padding-inline: 4px;
+  font-size: 14px;
+  text-align: center;
+}
+.api-date-compact .input:nth-child(2) {
+  flex-basis: 54px;
+}
+.api-date-compact .input.is-year {
+  flex-basis: 62px;
+}
+.api-date-compact .select {
+  flex: 1 1 96px;
+  min-width: 96px;
+  max-width: 132px;
+  min-height: 40px;
+  padding-inline: 8px 4px;
+  font-size: 13.5px;
+}
 .api-date-qualifier {
   display: grid;
   gap: 4px;
