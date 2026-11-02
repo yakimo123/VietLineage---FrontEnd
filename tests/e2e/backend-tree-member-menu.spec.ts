@@ -52,11 +52,15 @@ test('card menu is keyboard operable, fits desktop bounds, and returns focus on 
   await expect(actions).toBeVisible();
   await expect(actions.getByRole('menuitem', { name: 'Xem hồ sơ', exact: true })).toBeFocused();
   await expect(actions.getByRole('menuitem', { name: 'Thêm con', exact: true })).toBeVisible();
-  const bounds = (await page.locator('.tree-member-menu').boundingBox())!;
+  // Read once the grown menu has been placed again (a quick read can see the last drawn spot).
+  const placed = async () => (await page.locator('.tree-member-menu').boundingBox())!;
+  await expect
+    .poll(async () => (await placed()).y + (await placed()).height)
+    .toBeLessThanOrEqual(768);
+  const bounds = await placed();
   expect(bounds.x).toBeGreaterThanOrEqual(0);
   expect(bounds.y).toBeGreaterThanOrEqual(0);
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(1366);
-  expect(bounds.y + bounds.height).toBeLessThanOrEqual(768);
   await page.screenshot({ path: testInfo.outputPath('member-menu-desktop.png') });
   await page.keyboard.press('ArrowDown');
   await expect(actions.getByRole('menuitem', { name: 'Xem tiểu sử', exact: true })).toBeFocused();
@@ -86,22 +90,27 @@ test('story and parent shortcuts open existing screens in the right section with
   expect(errors).toEqual([]);
 });
 
-test('child shortcut preserves the chosen father and leaves the other parent unchosen', async ({
+test('the child box opens over the tree with the father set and his wife offered as the mother', async ({
   page,
 }) => {
   const { traffic, errors } = await openTree(page);
   await personCard(page).click();
   await menu(page).getByRole('menuitem', { name: 'Thêm con', exact: true }).click();
-  await expect(page).toHaveURL(/\/members\/new\?parent=9&role=FATHER&tree=3&from=tree$/);
-  await expect(page.getByRole('combobox', { name: 'Cha', exact: true })).toHaveValue('Lê Đình Hòa');
-  await expect(page.getByRole('combobox', { name: 'Mẹ', exact: true })).toHaveValue('');
-  await expect(page.getByText('Chọn cha/mẹ còn lại khi đã biết', { exact: false })).toBeVisible();
+  const box = page.getByRole('dialog', { name: 'Thêm con' });
+  await expect(box).toBeVisible();
+  await expect(page).toHaveURL(/\/tree\?focus=9$/);
+  await expect(box.locator('.tree-quick-add-parents strong')).toHaveText('Lê Đình Hòa');
+  const mother = box.getByRole('combobox', { name: 'Mẹ', exact: true });
+  await expect(mother).toHaveValue('12');
+  await expect(mother.locator('option')).toHaveText(['Nguyễn Thị Mai', 'Chưa rõ']);
+  await page.keyboard.press('Escape');
+  await expect(box).toHaveCount(0);
   expect(traffic.writes).toEqual([]);
   expect(traffic.misses).toEqual([]);
   expect(errors).toEqual([]);
 });
 
-test('child added from the tree offers the spouse in one click and returns to the tree', async ({
+test('a child added in the box is linked to both parents and shown on the tree', async ({
   page,
 }) => {
   const rec = recording('owner');
@@ -196,14 +205,11 @@ test('child added from the tree offers the spouse in one click and returns to th
   });
   await personCard(page).click();
   await menu(page).getByRole('menuitem', { name: 'Thêm con', exact: true }).click();
-  const mother = page.getByRole('combobox', { name: 'Mẹ', exact: true });
-  await expect(mother).toHaveValue('');
-  const quick = page.getByRole('group', { name: 'Chọn nhanh Mẹ' });
-  await expect(quick.getByRole('button')).toHaveText(['Nguyễn Thị Mai']);
-  await quick.getByRole('button', { name: 'Nguyễn Thị Mai' }).click();
-  await expect(mother).toHaveValue('Nguyễn Thị Mai');
-  await page.getByLabel('Họ và tên', { exact: false }).first().fill('Lê Đình An');
-  await page.getByRole('button', { name: 'Lưu thành viên' }).click();
+  const box = page.getByRole('dialog', { name: 'Thêm con' });
+  await expect(box.getByRole('combobox', { name: 'Mẹ', exact: true })).toHaveValue('12');
+  await box.getByLabel('Họ và tên *').fill('Lê Đình An');
+  await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
+  await expect(box).toHaveCount(0);
   await expect(page).toHaveURL(/\/tree\?focus=77&saved=created$/);
   await expect(
     page.getByRole('status').filter({ hasText: 'Đã thêm thành viên vào cây gia phả.' }),
@@ -217,6 +223,15 @@ test('child added from the tree offers the spouse in one click and returns to th
     'POST /family-trees/3/relationships',
     'POST /family-trees/3/relationships',
   ]);
+  expect(traffic.writes[1]!.body).toMatchObject({
+    fromMemberId: 9,
+    toMemberId: 77,
+    relationshipType: 'PARENT_CHILD',
+    parentRole: 'FATHER',
+    parentageKind: 'BIOLOGICAL',
+    sourceNote: 'Quản trị viên dòng họ ghi nhận',
+  });
+  expect(traffic.writes[2]!.body).toMatchObject({ fromMemberId: 12, parentRole: 'MOTHER' });
   expect(errors).toEqual([]);
 });
 

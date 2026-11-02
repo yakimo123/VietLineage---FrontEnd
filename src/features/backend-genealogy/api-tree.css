@@ -535,3 +535,12 @@
     grid-template-columns: 1fr;
   }
 }
+/* Owner shortcuts in the side panel: add a child or a spouse in a box over the tree. */
+.api-tree-panel-add {
+  display: grid;
+  gap: 8px;
+}
+.api-tree-panel-add > .button {
+  width: 100%;
+  font-size: 12px;
+}

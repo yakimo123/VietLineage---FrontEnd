@@ -52,6 +52,19 @@ describe('tree member action authority', () => {
     ).toEqual(['FATHER', 'MOTHER']);
   });
 
+  it('opens adding a child or a spouse in the box over the tree, with the same parent role', () => {
+    const owner = treeMemberActions({ member: person, treeId: 7, owner: true });
+    expect(owner.filter((item) => item.quick).map((item) => [item.id, item.quick])).toEqual([
+      ['child-father', { kind: 'child', role: 'FATHER' }],
+      ['spouse', { kind: 'spouse' }],
+    ]);
+    // Linking people already in the tree as parents stays on the profile form.
+    expect(owner.find((item) => item.id === 'parents')?.quick).toBeUndefined();
+    expect(
+      treeMemberActions({ member: person, treeId: 7, owner: false }).some((item) => item.quick),
+    ).toBe(false);
+  });
+
   it('uses the existing lifecycle confirmation and does not offer edits for archived profiles', () => {
     const owner = treeMemberActions({
       member: { ...person, archived: true },

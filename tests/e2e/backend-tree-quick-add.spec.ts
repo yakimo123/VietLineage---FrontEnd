@@ -1,0 +1,259 @@
+import { expect, test, type Page } from '@playwright/test';
+import {
+  answer,
+  envelope,
+  expectPlainWords,
+  paged,
+  recording,
+  serve,
+  signIn,
+  watchConsole,
+  type Handler,
+} from '../support/stitch-replay';
+
+test.skip(
+  process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true',
+  'API-mode contracts for the add boxes on the tree, with recorded reads; not live backend evidence.',
+);
+test.use({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+
+const GRAPH = '/family-trees/3/graph?maxNodes=500&maxEdges=1500&direction=FAMILY&depth=20';
+const personCard = (page: Page) =>
+  page.locator('.api-tree-person').filter({ hasText: 'Lê Đình Hòa' });
+const menu = (page: Page) => page.getByRole('menu', { name: 'Lê Đình Hòa', exact: true });
+
+/** The recorded owner on the tree, with a new profile 77 saved by the box. */
+async function openTree(page: Page, extra: Record<string, Handler> = {}) {
+  const rec = recording('owner');
+  const profile = (rec.reads['/family-members/9']!.body as { data: object }).data;
+  const created = (fields: Record<string, unknown>) => ({
+    ...profile,
+    id: 77,
+    version: 0,
+    familyTreeId: 3,
+    birthDate: null,
+    deathDate: null,
+    ...fields,
+  });
+  const relationships: Record<string, unknown>[] = [];
+  const errors = watchConsole(page);
+  const traffic = await serve(page, rec, {
+    'GET /me/subscription-orders': answer(200, paged([])),
+    'POST /family-members': (route, call) => {
+      const body = call.body as Record<string, unknown>;
+      return route.fulfill({
+        status: 201,
+        json: envelope(201, created({ fullName: body.fullName, gender: body.gender })),
+      });
+    },
+    'POST /family-trees/3/relationships': (route, call) => {
+      const body = call.body as Record<string, unknown>;
+      relationships.push(body);
+      return route.fulfill({
+        status: 201,
+        json: envelope(201, {
+          ...body,
+          id: 500 + relationships.length,
+          familyTreeId: 3,
+          version: 0,
+          warnings: [],
+        }),
+      });
+    },
+    ...extra,
+  });
+  await signIn(page, rec);
+  await page.getByRole('link', { name: 'Cây gia phả', exact: true }).click();
+  await page
+    .getByRole('button', { name: /^Mở cây / })
+    .first()
+    .click();
+  await expect(personCard(page)).toBeVisible();
+  return { rec, traffic, errors, relationships };
+}
+
+test('a spouse is added in the box with the marriage state and dates, checked before saving', async ({
+  page,
+}, testInfo) => {
+  const { traffic, errors, relationships } = await openTree(page);
+  await personCard(page).click();
+  await menu(page).getByRole('menuitem', { name: 'Thêm vợ/chồng', exact: true }).click();
+  const box = page.getByRole('dialog', { name: 'Thêm vợ / chồng' });
+  await expect(box).toBeVisible();
+  await expect(box.locator('.api-panel-dialog-subtitle')).toHaveText('Từ: Lê Đình Hòa (đời 2)');
+  // Like the reference box, everything usually filled in shows at once on a 1280×720 screen.
+  expect(await box.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
+  // The other gender is the usual choice, and stays easy to change.
+  await expect(box.getByLabel('Giới tính *')).toHaveValue('FEMALE');
+  await box.getByLabel('Họ và tên *').fill('Trần Thị Hoa');
+  const terms = box.getByRole('group', { name: 'Hôn phối với Lê Đình Hòa' });
+  await expect(terms.getByLabel('Tình trạng hôn nhân')).toHaveValue('ACTIVE');
+  await terms.getByLabel('Tình trạng hôn nhân').selectOption('DIVORCED');
+  await terms.getByLabel('Ngày cưới (không bắt buộc): năm').fill('1980');
+  await terms.getByLabel('Ngày ly hôn (không bắt buộc): năm').fill('1975');
+  // “Ngày mất” waits for “Đã mất”.
+  await expect(box.getByLabel('Ngày mất: năm')).toBeDisabled();
+  await box.getByLabel('Đã mất').check();
+  await box.getByLabel('Ngày mất: năm').fill('2010');
+  await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
+  await expect(box.getByRole('alert')).toHaveText('Ngày kết thúc hôn phối phải sau ngày bắt đầu.');
+  expect(traffic.writes).toEqual([]);
+  await terms.getByLabel('Ngày ly hôn (không bắt buộc): năm').fill('1990');
+  await box.screenshot({ path: testInfo.outputPath('spouse-box.png') });
+  await expectPlainWords(page, 'spouse box');
+  await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
+  await expect(box).toHaveCount(0);
+  await expect(page).toHaveURL(/\/tree\?focus=77&saved=created$/);
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Đã thêm thành viên vào cây gia phả.' }),
+  ).toBeVisible();
+  expect(traffic.writes[0]!.body).toMatchObject({
+    familyTreeId: 3,
+    fullName: 'Trần Thị Hoa',
+    gender: 'FEMALE',
+    lifeStatus: 'DECEASED',
+    visibility: 'MEMBERS_ONLY',
+    deathDate: { calendar: 'SOLAR', precision: 'YEAR', year: 2010 },
+  });
+  expect(relationships).toEqual([
+    expect.objectContaining({
+      fromMemberId: 77,
+      toMemberId: 9,
+      relationshipType: 'SPOUSE',
+      partnershipState: 'DIVORCED',
+      validFrom: expect.objectContaining({ year: 1980 }),
+      validUntil: expect.objectContaining({ year: 1990 }),
+    }),
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test('with several wives the mother is chosen on purpose, and “Chưa rõ” records the father only', async ({
+  page,
+}, testInfo) => {
+  const rec = recording('owner');
+  const graph = rec.reads[GRAPH]!.body as { data: { nodes: object[]; edges: object[] } };
+  // Hòa also had an earlier, ended marriage.
+  const withEarlier = {
+    ...graph.data,
+    nodes: [
+      ...graph.data.nodes,
+      { id: 40, fullName: 'Phan Thị Cúc', gender: 'FEMALE', lifeStatus: 'ALIVE', archived: false },
+    ],
+    edges: [
+      ...graph.data.edges,
+      {
+        id: 4000,
+        version: 0,
+        fromMemberId: 9,
+        toMemberId: 40,
+        type: 'SPOUSE',
+        partnershipState: 'DIVORCED',
+      },
+    ],
+  };
+  const { traffic, errors, relationships } = await openTree(page, {
+    'GET /family-trees/3/graph': answer(200, withEarlier),
+  });
+  await personCard(page).click();
+  // The side panel offers the same box as the card menu.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.genealogy-member-panel h2')).toHaveText('Lê Đình Hòa');
+  await page
+    .locator('.genealogy-member-panel')
+    .getByRole('button', { name: 'Thêm con', exact: true })
+    .click();
+  const box = page.getByRole('dialog', { name: 'Thêm con' });
+  const mother = box.getByRole('combobox', { name: 'Mẹ', exact: true });
+  await expect(mother).toHaveValue('choose');
+  expect(await box.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
+  await expect(mother.locator('option:not([disabled])')).toHaveText([
+    'Nguyễn Thị Mai',
+    'Phan Thị Cúc (đã chia tay)',
+    'Chưa rõ',
+  ]);
+  await box.getByLabel('Họ và tên *').fill('Lê Đình Phúc');
+  await box.getByLabel('Là con').selectOption('ADOPTIVE');
+  await box.getByLabel('Ngày nhận (không bắt buộc): năm').fill('2001');
+  await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
+  await expect(box.getByRole('alert')).toHaveText(
+    'Hãy chọn mẹ của người con, hoặc chọn “Chưa rõ”.',
+  );
+  expect(traffic.writes).toEqual([]);
+  await box.screenshot({ path: testInfo.outputPath('child-box.png') });
+  await mother.selectOption('none');
+  await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
+  await expect(page).toHaveURL(/\/tree\?focus=77&saved=created$/);
+  expect(relationships).toEqual([
+    expect.objectContaining({
+      fromMemberId: 9,
+      toMemberId: 77,
+      parentRole: 'FATHER',
+      parentageKind: 'ADOPTIVE',
+      validFrom: expect.objectContaining({ year: 2001 }),
+    }),
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test('closing the box with something typed asks first, and nothing is saved', async ({ page }) => {
+  const { traffic, errors } = await openTree(page);
+  await personCard(page).click();
+  await menu(page).getByRole('menuitem', { name: 'Thêm con', exact: true }).click();
+  const box = page.getByRole('dialog', { name: 'Thêm con' });
+  await expect(box.getByLabel('Họ và tên *')).toBeFocused();
+  await box.getByLabel('Họ và tên *').fill('Lê Đình Tâm');
+  await page.keyboard.press('Escape');
+  await expect(box.getByRole('alert')).toHaveText('Bỏ thông tin đang nhập?');
+  await box.getByRole('button', { name: 'Nhập tiếp' }).click();
+  await expect(box.getByLabel('Họ và tên *')).toHaveValue('Lê Đình Tâm');
+  await box.getByRole('button', { name: 'Hủy' }).click();
+  await box.getByRole('button', { name: 'Bỏ và đóng' }).click();
+  await expect(box).toHaveCount(0);
+  await expect(page).toHaveURL(/\/tree\?focus=9$/);
+  expect(traffic.writes).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('a link the server refuses opens the saved profile to finish it there', async ({ page }) => {
+  const rec = recording('owner');
+  const profile = (rec.reads['/family-members/9']!.body as { data: object }).data;
+  const { errors } = await openTree(page, {
+    'POST /family-trees/3/relationships': (route) =>
+      route.fulfill({ status: 409, json: envelope(409, null, 'RELATIONSHIP_CONFLICT') }),
+    'GET /family-members/77': answer(200, {
+      ...profile,
+      id: 77,
+      version: 0,
+      familyTreeId: 3,
+      fullName: 'Lê Đình Tâm',
+    }),
+  });
+  await personCard(page).click();
+  await menu(page).getByRole('menuitem', { name: 'Thêm vợ/chồng', exact: true }).click();
+  const box = page.getByRole('dialog', { name: 'Thêm vợ / chồng' });
+  await box.getByLabel('Họ và tên *').fill('Lê Đình Tâm');
+  await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
+  await expect(page).toHaveURL(/\/members\/77\?created=1&relationIssues=1$/);
+  expect(errors.filter((line) => !/409/.test(line))).toEqual([]);
+});
+
+test('members see no add buttons in the side panel', async ({ page }) => {
+  const rec = recording('member');
+  const errors = watchConsole(page);
+  const traffic = await serve(page, rec, {
+    'GET /me/subscription-orders': answer(200, paged([])),
+  });
+  await signIn(page, rec);
+  await page.getByRole('link', { name: 'Cây gia phả', exact: true }).click();
+  await page
+    .getByRole('button', { name: /^Mở cây / })
+    .first()
+    .click();
+  await page.locator('.api-tree-person').first().click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.genealogy-member-panel h2')).not.toBeEmpty();
+  await expect(page.locator('.api-tree-panel-add')).toHaveCount(0);
+  expect(traffic.writes).toEqual([]);
+  expect(errors).toEqual([]);
+});

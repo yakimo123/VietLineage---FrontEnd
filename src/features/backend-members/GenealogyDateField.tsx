@@ -14,6 +14,7 @@ export function GenealogyDateField({
   kind = 'date',
   disabled,
   error,
+  compact = false,
 }: {
   label: string;
   value: DateDraft;
@@ -21,6 +22,8 @@ export function GenealogyDateField({
   kind?: 'date' | 'anniversary';
   disabled?: boolean;
   error?: string;
+  /** One line of day / month / year and the calendar, for the quick boxes on the tree. */
+  compact?: boolean;
 }) {
   const id = useId();
   const set = (patch: Partial<DateDraft>) => onChange({ ...value, ...patch });
@@ -45,6 +48,68 @@ export function GenealogyDateField({
       </fieldset>
     );
   const digits = (text: string, length: number) => text.replace(/\D/g, '').slice(0, length);
+  // Before/after a year only exist on the solar calendar; a leap month only on the lunar one.
+  const setCalendar = (calendar: DateDraft['calendar']) =>
+    set({
+      calendar,
+      leapMonth: calendar === 'LUNAR' && value.leapMonth,
+      qualifier:
+        calendar === 'LUNAR' && (value.qualifier === 'BEFORE' || value.qualifier === 'AFTER')
+          ? 'EXACT'
+          : value.qualifier,
+    });
+  if (compact)
+    return (
+      <fieldset
+        className={`api-date-field is-compact${error ? ' has-error' : ''}`}
+        disabled={disabled}
+        aria-describedby={errorId}
+      >
+        <legend>{label}</legend>
+        <div className="api-date-compact">
+          <input
+            className="input"
+            inputMode="numeric"
+            placeholder="Ngày"
+            aria-label={`${label}: ngày`}
+            value={value.day}
+            onChange={(event) => set({ day: digits(event.target.value, 2) })}
+          />
+          <input
+            className="input"
+            inputMode="numeric"
+            placeholder="Tháng"
+            aria-label={`${label}: tháng`}
+            value={value.month}
+            onChange={(event) => set({ month: digits(event.target.value, 2) })}
+          />
+          {kind === 'date' && (
+            <input
+              className="input is-year"
+              inputMode="numeric"
+              placeholder="Năm"
+              aria-label={`${label}: năm`}
+              value={value.year}
+              onChange={(event) => set({ year: digits(event.target.value, 4) })}
+            />
+          )}
+          <select
+            className="select"
+            aria-label={`${label}: loại lịch`}
+            value={value.calendar}
+            onChange={(event) => setCalendar(event.target.value as DateDraft['calendar'])}
+          >
+            <option value="SOLAR">Dương lịch</option>
+            <option value="LUNAR">Âm lịch</option>
+          </select>
+        </div>
+        {error && (
+          <span className="field-error" id={errorId} role="alert">
+            {error}
+          </span>
+        )}
+      </fieldset>
+    );
   return (
     <fieldset
       className={`api-date-field${error ? ' has-error' : ''}`}
@@ -65,17 +130,7 @@ export function GenealogyDateField({
               type="button"
               role="radio"
               aria-checked={value.calendar === calendar}
-              onClick={() =>
-                set({
-                  calendar,
-                  leapMonth: calendar === 'LUNAR' && value.leapMonth,
-                  qualifier:
-                    calendar === 'LUNAR' &&
-                    (value.qualifier === 'BEFORE' || value.qualifier === 'AFTER')
-                      ? 'EXACT'
-                      : value.qualifier,
-                })
-              }
+              onClick={() => setCalendar(calendar)}
             >
               {calendar === 'SOLAR' ? 'Dương lịch' : 'Âm lịch'}
             </button>

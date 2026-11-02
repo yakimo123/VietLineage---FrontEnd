@@ -1,6 +1,6 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
-Cập nhật: **01/11/2026 khuya — FE đã lên `main` ở `9dddcfe` (Codex push, gồm c32–c37 của Claude và các sửa của Codex). Sau đó Claude làm việc anh Hùng nêu trong buổi họp tối 01/11 (`claude-sync-c38`): danh sách cây gia phả, tình trạng hôn nhân và thời gian trong form thành viên; chưa commit/push, chờ Duy nói “push”**. Xem mục cuối; các mục trước giữ nguyên. Đọc cùng `AGENTS.md` trước khi tiếp tục; không dựa vào trí nhớ chat để đoán trạng thái code.
+Cập nhật: **02/11/2026 chiều — FE trên `main` ở `9dd5fc9` (Codex push c38). Claude làm việc đầu tiên trong buổi họp 02/11 với anh Hùng (`claude-sync-c39`): hộp “Thêm con” / “Thêm vợ / chồng” mở ngay trên cây; chưa commit/push, chờ Duy nói “push”**. Xem mục cuối; các mục trước giữ nguyên. Đọc cùng `AGENTS.md` trước khi tiếp tục; không dựa vào trí nhớ chat để đoán trạng thái code.
 
 ## Yêu cầu mới nhất của Duy
 
@@ -805,3 +805,66 @@ Duy yêu cầu “nếu oke hết rồi thì push fe tôi lên git đi”. Đã 
 ### Codex kiểm tra trước push c38 — 01/11/2026
 
 Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn `9dddcfe`; đối chiếu19/19tệp manifest c38 khớp. Rà độc lập không thấy blocker; không đổi logic Claude, chỉ sửa định dạng `AI_HANDOFF.md`. Kiểm local: TypeScript, ESLint, Prettier,1128/1128unit, build API+mock, guard tách mock và58/58browser liên quan (form hôn phối/con nuôi, danh sách cây, menu/đường nối, sidebar và sửa quan hệ) đều qua. Commit dùng tên/email Git của Duy và lời commit c38, không thêm đồng tác giả AI. Chưa có kết quả CI remote mới tại thời điểm ghi; xác nhận commit/remote bằng Git sau push. Không thay đổi hay push repo BE.
+
+## Claude — 02/11/2026 chiều (gói `claude-sync-c39`): hộp thêm con / vợ chồng ngay trên cây
+
+- **Gốc**: `9dd5fc9` (Codex đã push c38). Gói c39 áp lên checkout sạch đó; **chưa commit/push**, chờ Duy nói “push”.
+- **Nguồn yêu cầu**: video Meet 02/11 13:09 (`Videos/Captures/Meet – dbi-azvv-crq - Cá nhân - Microsoft Edge 2026-11-02 13-09-00.mp4`, khoảng 7 phút). Claude xem khung hình và nhận dạng tiếng nói ngay trong máy cloud. Anh Hùng chiếu `cp.giaphadaiviet.vn` làm mẫu và nêu:
+  1. Thêm con / thêm vợ chồng bằng một hộp nhỏ ngay trên cây, không mở trang form dài. Thêm con thì chọn được người mẹ khi có nhiều vợ. Thêm vợ thì có tình trạng hôn nhân và ngày tháng. → **làm ở c39**.
+  2. Thêm tổ tiên: anh Hùng nói sẽ tự làm API riêng → chờ BE.
+  3. Xuất ảnh phả đồ kiểu tranh treo (khung, cuốn thư, câu đối, ẩn ngày/vợ chồng/ảnh, chọn số đời, tải ảnh) → chưa làm. Duy hỏi lấy hình rồng phượng trên mạng; Claude đề xuất tự vẽ SVG hoặc dùng hình CC0 / public domain có nguồn rõ, không lấy hình bán hoặc có đóng dấu.
+  4. Thanh bên chia nhóm, bấm vào tên nhóm thì xổ ra hoặc thu lại → chưa làm.
+  5. Cấu hình website còn thiếu logo, ảnh bìa, bản đồ, mẫu giao diện; anh Hùng nói sẽ làm API → chờ BE.
+  6. “Hồ sơ gia phả mở rộng” khó hiểu → để nghiên cứu sau.
+  - Duy dặn (15:06): làm **từng việc một**, xong việc nào báo việc đó. c39 chỉ gồm mục 1.
+- **Đã làm (mục 1)**:
+  - Menu thẻ trên cây: “Thêm con” và “Thêm vợ/chồng” mở hộp `TreeQuickAddDialog` ngay trên cây. `href` cũ vẫn giữ cho nơi khác.
+  - Thanh thông tin bên phải có thêm hai nút này, chỉ hiện cho chủ dòng họ khi hồ sơ đã đọc được và chưa lưu trữ.
+  - “Bổ sung cha/mẹ” (nối người đã có trong cây) vẫn mở form như cũ.
+  - Nội dung hộp: ảnh (nền xanh nếu nam, hồng nếu nữ), “Ẩn với thành viên” (lưu là `RESTRICTED`), họ tên, giới tính, tên gọi khác (`ALIAS`), ngày sinh, ô “Đã mất” và ngày mất (chỉ lịch và ngày/tháng/năm, dùng `compact` của `GenealogyDateField`). Mục “Thông tin thêm” chứa quê quán, ngày giỗ, câu chuyện và nguồn (mặc định “Quản trị viên dòng họ ghi nhận”).
+  - Thêm con:
+    - Hiện sẵn cha hoặc mẹ là người được bấm. Người chưa rõ giới tính thì chọn “là cha” hay “là mẹ”.
+    - Ô chọn người còn lại lấy từ các vợ/chồng ghi trên **toàn cây**; người đã chia tay có ghi “(đã chia tay)”.
+    - Chỉ một vợ/chồng còn chung sống thì chọn sẵn người đó. Có nhiều người, hoặc chỉ còn người đã chia tay, thì bắt buộc chọn, kể cả chọn “Chưa rõ”.
+    - Chưa có vợ/chồng nào thì nhắc thêm vợ/chồng trước, để đường nối con đi từ giữa hai người.
+    - Có “Là con: ruột / nuôi / theo quyết định pháp lý”, và ngày nhận khi không phải con ruột.
+  - Thêm vợ/chồng: giới tính mặc định ngược với người được bấm. Có khung “Hôn phối với …”: hình thức, tình trạng hôn nhân (7 trạng thái), ngày cưới, và ngày ly hôn / ly thân / hủy hôn chỉ khi quan hệ đã kết thúc. Ngày kết thúc phải sau ngày bắt đầu.
+  - Lưu xong: đóng hộp, đọc lại cây, đưa người mới vào giữa với thông báo “Đã thêm thành viên vào cây gia phả.”
+    - BE từ chối một quan hệ: mở hồ sơ vừa tạo với `relationIssues`, giống form.
+    - Bấm Hủy, Esc hoặc ra ngoài khi đã nhập: hỏi “Bỏ thông tin đang nhập?” trước khi đóng.
+  - Quy tắc ghi quan hệ chuyển sang `backend-members/relation-terms.ts`, khung nhập ở `RelationTermsFields.tsx`. Form thành viên dùng chung hai tệp này, nên hai nơi gửi cùng một kiểu dữ liệu và kiểm cùng một ràng buộc ngày.
+  - `PanelDialog` nhận thêm `className`.
+- **Test**:
+  - E2E mới `backend-tree-quick-add.spec.ts` (5 ca): vợ đã ly hôn có kiểm ngày và đã mất; nhiều vợ phải chọn mẹ, chọn “Chưa rõ” thì chỉ ghi cha; đóng khi đã nhập thì hỏi lại; BE từ chối quan hệ thì mở hồ sơ; thành viên thường không thấy nút thêm. Đã thêm vào nhóm CI `relationship-recovery`.
+  - `backend-tree-member-menu.spec.ts`: hai ca “Thêm con” chuyển sang kiểm hộp.
+  - Unit: thêm 1 ca cho `quick` trong `tree-member-actions`.
+- **Kiểm (cloud)**: 7 cổng qua, unit **1129/1129**; hợp đồng API trong `ci.yml` (44 tệp): **261 qua, 6 bỏ qua có chủ đích**; ca `backend-timeline-motion` (hiệu ứng dòng thời gian, không liên quan) trượt một lần khi chạy chung lúc máy bận, chạy riêng 3 lần đều qua.
+  - BE thật `9faa078` trên H2 riêng (tài khoản giả), người id 4:
+    - Thêm vợ “đã ly hôn” 1990–2000 trong hộp → BE lưu `DIVORCED`, 1990, 2000; thẻ hiện trên cây.
+    - Mở “Thêm con (vai cha)” → ô Mẹ bắt chọn, liệt kê các vợ cũ “(đã chia tay)”. Chọn một người rồi lưu → BE có `FATHER:4` và `MOTHER:<vợ>`, cả hai `BIOLOGICAL`; thẻ con hiện trên cây.
+    - Không có lỗi trang.
+- **Chỉnh hộp cho giống mẫu (gói `claude-sync-c39b`, 02/11 ~16:30)**: Duy nhắn “cho hộp thoại nó trực quan dễ dùng… giống cái leader yêu cầu”. Bố cục mới (theo khung hình hộp “Thêm con” / “Thêm vợ / chồng” của giaphadaiviet trong video; trang `cp.` phải đăng nhập nên không mở được):
+  - Dải tiêu đề màu xanh rừng, phụ đề “Từ: tên (đời n)”. `PanelDialog` nhận thêm `subtitle`.
+  - Khung trên ghi quan hệ với người được bấm:
+    - Thêm con: ba cột CHA | MẸ | LÀ CON, kèm câu nhắc. Ngày nhận chỉ hiện khi là con nuôi hoặc theo quyết định pháp lý.
+    - Thêm vợ/chồng: “Hôn phối với …” gồm hình thức, tình trạng, ngày cưới và ngày kết thúc. Bỏ câu nhắc lặp.
+  - Khung dưới ghi người mới:
+    - Đầu khung có công tắc “Ẩn thành viên này (chỉ quản trị viên xem)”.
+    - Ảnh bên trái; bên phải là họ tên và giới tính, dưới là ngày sinh và ngày mất (có ô “Đã mất”).
+  - “Thông tin thêm” chứa tên gọi khác, quê quán, ngày giỗ, câu chuyện và nguồn.
+  - Ô ngày trong hộp gọn một dòng (Ngày / Tháng / Năm / Dương–Âm lịch): `GenealogyDateField compact`. Form đầy đủ không đổi.
+  - Ở 1280×720 cả hai hộp hiện đủ, không phải cuộn; spec có kiểm điều này. Ở 390 px hộp xếp một cột và cuộn được.
+  - Kiểm lại: 7 cổng qua (unit 1129/1129). Spec thành viên/quan hệ/cây/màn hình: **91 qua, 8 bỏ qua có chủ đích**. Lưu thật trên H2 vẫn đúng (vợ `DIVORCED` 1990–2000; con có `FATHER` và `MOTHER`).
+- **Còn lại**: mục 3 và 4 (làm tiếp từng mục khi Duy bảo), mục 2 và 5 chờ API của anh Hùng, mục 6 chờ Duy chọn hướng.
+
+### Codex tiếp quản, kiểm tra c39/c39b trước push — 02/11/2026
+
+- Duy chọn rõ: **“Kiểm tra và sửa cần thiết, rồi push FE lên main”**. GitHub main lúc tiếp nhận là `4a0c73f` (đã có PR cấu hình xưng hô); không quay về gốc `9dd5fc9` của gói Claude. Đối chiếu 16/16 tệp manifest c39 + c39b khớp trước sửa.
+- Giữ nguyên hộp thêm con/vợ chồng và màu/bố cục c39b. Sửa hai trường hợp biên trong hộp:
+  - Dừng chuỗi tạo hồ sơ/nối quan hệ và callback cũ sau khi rời trang hoặc đổi phiên đăng nhập; ảnh tải lên được hủy khi đóng/rời hộp, bỏ kết quả đến muộn.
+  - Chỉ tự chọn cha/mẹ còn lại khi kết quả toàn cây đã đọc thành công và đầy đủ. Cây tải có giới hạn không được suy “chỉ có một vợ/chồng” hoặc “không có vợ/chồng”; hộp nhắc và buộc người dùng chọn rõ, kể cả “Chưa rõ”.
+- Thêm `backend-tree-quick-add-safety.spec.ts` và đưa vào CI: 5 ca cho graph thiếu dữ liệu, rời trang khi tạo hồ sơ/đang nối cha mẹ, thay phiên giữa chuỗi ghi. Cả 5 qua; 24 ca menu cây/hộp thêm/form quan hệ/khôi phục chọn quan hệ cũng qua trên Chrome máy Duy. Đây là kiểm thử hợp đồng với API bị chặn bằng phản hồi thử, **không phải lượt ghi BE thật mới**.
+- Kiểm local trên bản cuối: TypeScript, ESLint, Prettier, **1129/1129 unit**, build API, guard tách mock khỏi API và build mock đều qua. Hai tệp đã có trên main (`AdvancedPanels.tsx`, `ApiSettingsPage.tsx`) chỉ cần chuẩn hóa xuống dòng để Prettier chạy trên Windows; không đổi nội dung Git sau chuẩn hóa.
+- Lượt browser đầu trong sandbox bị chặn localhost trước khi vào app (`ERR_NETWORK_ACCESS_DENIED`/timeout). Chạy lại Vite và Chrome ngoài sandbox trên cổng thử riêng 5266, 29/29 ca liên quan qua; không sửa test để né lỗi ứng dụng.
+- Push dùng cấu hình tên/email Git của Duy, không thêm đồng tác giả AI. Kết quả commit/push phải đối chiếu HEAD và remote thực tế; không chạy lại script c39 cũ dựa trên manifest trước các sửa bảo vệ phiên này. Repo BE và Report 4 không bị thay đổi ở lượt này.
+- Chưa làm thêm thanh bên chia nhóm hoặc xuất phả đồ tranh treo; không gộp các yêu cầu mới đó vào đợt chốt hộp thêm người. Kết quả CI GitHub trên commit mới cần xem riêng sau push.

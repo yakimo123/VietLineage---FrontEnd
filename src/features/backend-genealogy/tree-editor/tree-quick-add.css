@@ -1,0 +1,372 @@
+/* “Thêm con” / “Thêm vợ / chồng” in a box over the tree: a coloured title band, the tie to the
+   person clicked, then the new person, as in the reference shown on 02/11. */
+.info-dialog.api-panel-dialog.tree-quick-add {
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100vh - 24px);
+  padding: 0 24px 24px;
+  border-top: 0;
+}
+.tree-quick-add .api-panel-dialog-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  align-items: center;
+  margin: 0 -24px;
+  padding: 14px 20px 12px 24px;
+  background: var(--green);
+}
+.info-dialog.tree-quick-add .api-panel-dialog-head h2 {
+  color: #fff;
+  font-size: 21px;
+}
+.info-dialog.tree-quick-add .api-panel-dialog-subtitle {
+  margin: 2px 0 0;
+  color: #cfe0d4;
+  font-size: 13.5px;
+}
+.tree-quick-add .api-panel-close {
+  border-color: #ffffff4d;
+  background: transparent;
+  color: #fff;
+}
+.tree-quick-add .api-panel-close:hover {
+  background: #ffffff1f;
+}
+.info-dialog.tree-quick-add p {
+  margin: 0;
+}
+.tree-quick-add-form {
+  margin-top: 16px;
+}
+.tree-quick-add-fields {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tree-quick-add-caption {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* The tie to the person on the tree. */
+.tree-quick-add-family {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--gold-border);
+  border-radius: 12px;
+  background: #fbf8f1;
+}
+.tree-quick-add-parents {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+.tree-quick-add-parents > div {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.tree-quick-add-parents strong {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--green);
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.info-dialog.tree-quick-add .tree-quick-add-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.tree-quick-add-hint > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--gold-accent);
+}
+.tree-quick-add-hint strong {
+  color: var(--ink);
+}
+/* The marriage terms sit inside the family box, without a second frame. */
+.tree-quick-add-family .api-relation-terms {
+  gap: 12px 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.tree-quick-add-family .api-relation-terms > legend {
+  padding: 0;
+  margin-bottom: 10px;
+}
+.tree-quick-add-family > .api-date-field.is-compact {
+  max-width: calc((100% - 28px) / 3 * 2 + 14px);
+}
+
+/* The new person. */
+.tree-quick-add-person {
+  display: grid;
+  gap: 14px;
+}
+.tree-quick-add-person-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.info-dialog.tree-quick-add .tree-quick-add-person-head h3 {
+  margin: 0;
+  color: var(--green);
+  font-size: 15px;
+}
+.tree-quick-add-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tree-quick-add-switch small {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.tree-quick-add-switch input {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  margin: 0;
+  border-radius: 999px;
+  background: #d6d2c6;
+  cursor: pointer;
+  appearance: none;
+  transition: background var(--motion-feedback, 160ms) ease;
+}
+.tree-quick-add-switch input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px #0003;
+  transition: transform var(--motion-feedback, 160ms) ease;
+}
+.tree-quick-add-switch input:checked {
+  background: var(--green);
+}
+.tree-quick-add-switch input:checked::after {
+  transform: translateX(18px);
+}
+.tree-quick-add-switch input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+/* Photo on the left; name, gender and the two dates beside it, two by two. */
+.tree-quick-add-identity {
+  display: grid;
+  grid-template-columns: 96px repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px 16px;
+}
+.tree-quick-add-photo-column {
+  grid-row: 1 / span 2;
+  align-self: stretch;
+  display: grid;
+  grid-template-rows: minmax(112px, 1fr) auto;
+  justify-items: center;
+  gap: 6px;
+}
+.tree-quick-add-photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #ece9e1;
+  color: #8b8578;
+  cursor: pointer;
+}
+.tree-quick-add-photo.is-male {
+  background: #dcebf7;
+  color: #4f7ea6;
+}
+.tree-quick-add-photo.is-female {
+  background: #f8dfe8;
+  color: #b0587a;
+}
+.tree-quick-add-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tree-quick-add-photo-button {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--green);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.tree-quick-add-photo input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.tree-quick-add-photo:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.tree-quick-add-link {
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--gold-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tree-quick-add-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+/* “Đã mất” sits at the right of the death date's label; the date stays greyed out until ticked. */
+.tree-quick-add-death {
+  position: relative;
+  min-width: 0;
+}
+.tree-quick-add-deceased {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  z-index: 1;
+  min-height: 26px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.tree-quick-add-death .api-date-field:disabled .input,
+.tree-quick-add-death .api-date-field:disabled .select {
+  opacity: 0.55;
+}
+
+/* More, folded away. */
+.tree-quick-add-more {
+  display: grid;
+  gap: 12px;
+}
+.tree-quick-add-more-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--gold-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tree-quick-add-more-toggle > svg {
+  transition: transform var(--motion-feedback, 160ms) ease;
+}
+.tree-quick-add-more-toggle[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+.tree-quick-add-more-toggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.tree-quick-add-more-body {
+  display: grid;
+  gap: 14px;
+}
+.tree-quick-add-more-body[hidden] {
+  display: none;
+}
+.info-dialog.tree-quick-add .tree-quick-add-note {
+  font-size: 13px;
+}
+.info-dialog.tree-quick-add .field-error {
+  color: var(--danger);
+  font-size: 13.5px;
+}
+
+/* Save stays in reach while the box scrolls on a short screen. */
+.tree-quick-add .dialog-actions {
+  position: sticky;
+  bottom: -24px;
+  z-index: 2;
+  align-items: center;
+  justify-content: flex-end;
+  margin: 18px -24px -24px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.tree-quick-add-leave {
+  margin-right: auto;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .info-dialog.api-panel-dialog.tree-quick-add {
+    padding: 0 16px 18px;
+  }
+  .tree-quick-add .api-panel-dialog-head {
+    margin: 0 -16px;
+    padding: 14px 16px 12px;
+  }
+  .tree-quick-add .dialog-actions {
+    bottom: -18px;
+    margin: 18px -16px -18px;
+    padding: 12px 16px;
+  }
+  .tree-quick-add-parents,
+  .tree-quick-add-pair,
+  .tree-quick-add .api-relation-terms {
+    grid-template-columns: 1fr;
+  }
+  .tree-quick-add-family > .api-date-field.is-compact {
+    max-width: none;
+  }
+  .tree-quick-add-identity {
+    grid-template-columns: 1fr;
+  }
+  .tree-quick-add-photo-column {
+    grid-row: auto;
+    grid-template-rows: 112px auto;
+  }
+}

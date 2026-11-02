@@ -116,6 +116,8 @@ jobs:
               tests/e2e/backend-member-delete.spec.ts
               tests/e2e/backend-member-relation-terms.spec.ts
               tests/e2e/backend-tree-list.spec.ts
+              tests/e2e/backend-tree-quick-add.spec.ts
+              tests/e2e/backend-tree-quick-add-safety.spec.ts
             tree-export-encoder: 'false'
           - suite: heritage
             files: >-
