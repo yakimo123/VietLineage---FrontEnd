@@ -556,15 +556,6 @@ function SettingsForm({
   const [draft, setDraft] = useState<Record<string, string>>({});
   const settings: { field: string; label: string; options: Record<string, string> }[] = [
     {
-      field: 'kinshipPolicy',
-      label: 'Cơ sở thứ bậc',
-      options: {
-        DESCRIPTIVE: 'Mô tả quan hệ',
-        PARENT_ORDER: 'Thứ bậc cha/mẹ',
-        AGE_ORDER: 'Tuổi theo nguồn',
-      },
-    },
-    {
       field: 'kinshipVocabulary',
       label: 'Bộ từ xưng hô',
       options: { NORTHERN: 'Bắc', CENTRAL: 'Trung', SOUTHERN: 'Nam' },
