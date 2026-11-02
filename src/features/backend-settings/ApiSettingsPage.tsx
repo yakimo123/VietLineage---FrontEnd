@@ -5,7 +5,6 @@ import {
   Bell,
   CalendarDays,
   Camera,
-  Check,
   GitFork,
   Info,
   Languages,
@@ -36,23 +35,6 @@ import '@/features/backend-members/api-members.css';
 import './api-settings.css';
 
 type Choice<T extends string> = { value: T; title: string; text: string };
-const policies: Choice<'DESCRIPTIVE' | 'PARENT_ORDER' | 'AGE_ORDER'>[] = [
-  {
-    value: 'DESCRIPTIVE',
-    title: 'Mô tả theo quan hệ',
-    text: 'Gọi theo quan hệ, ví dụ “anh trai của cha”, không tự xếp vai trên dưới giữa các nhánh.',
-  },
-  {
-    value: 'PARENT_ORDER',
-    title: 'Theo vai của cha mẹ',
-    text: 'Con nhà bác là anh chị, con nhà chú là em — theo thứ bậc của cha mẹ, không theo tuổi.',
-  },
-  {
-    value: 'AGE_ORDER',
-    title: 'Theo tuổi',
-    text: 'Anh chị em họ xếp theo năm sinh ghi trong hồ sơ; người lớn tuổi hơn là anh chị.',
-  },
-];
 const vocabularies: { value: Vocabulary; label: string }[] = [
   { value: 'NORTHERN', label: 'Miền Bắc' },
   { value: 'CENTRAL', label: 'Miền Trung' },
@@ -195,10 +177,6 @@ function SettingsSummary({ treeId }: { treeId?: number }) {
       <h2>Quy ước hiện tại</h2>
       {tree ? (
         <dl>
-          <div>
-            <dt>Cách xưng hô</dt>
-            <dd>{label(policies, tree.kinshipPolicy)}</dd>
-          </div>
           <div>
             <dt>Từ ngữ vùng miền</dt>
             <dd>
@@ -426,7 +404,6 @@ function ClanSection({ owner }: { owner: boolean }) {
 }
 
 type Draft = {
-  kinshipPolicy: string;
   kinshipVocabulary: Vocabulary;
   kinshipJuniorAddress: string;
   overrides: Record<string, string>;
@@ -435,7 +412,6 @@ type Draft = {
 };
 function draftOf(tree: BackendTree): Draft {
   return {
-    kinshipPolicy: tree.kinshipPolicy ?? 'DESCRIPTIVE',
     kinshipVocabulary: (tree.kinshipVocabulary as Vocabulary | null) ?? 'NORTHERN',
     kinshipJuniorAddress: tree.kinshipJuniorAddress ?? 'CHAU',
     overrides: { ...(tree.kinshipTermOverrides ?? {}) },
@@ -494,7 +470,6 @@ function TreeSettingsForm({
   const juniorGlide = useGlide<HTMLDivElement>(draft.kinshipJuniorAddress);
   const changes: Record<string, unknown> = {};
   for (const key of [
-    'kinshipPolicy',
     'kinshipVocabulary',
     'kinshipJuniorAddress',
     'anniversaryLeapPolicy',
@@ -539,28 +514,6 @@ function TreeSettingsForm({
             title="Cách xưng hô"
             text={`Áp dụng cho ${tree.name}. Máy tính xưng hô ở trang Tìm kiếm quan hệ dựa trên các lựa chọn này.`}
           />
-          <fieldset className="privacy-visibility-options">
-            <legend className="privacy-visually-hidden">Cách xếp vai anh chị em họ</legend>
-            {policies.map((option) => (
-              <label
-                key={option.value}
-                className={`privacy-visibility-option ${draft.kinshipPolicy === option.value ? 'privacy-visibility-selected' : ''}`}
-              >
-                <input
-                  type="radio"
-                  name="kinshipPolicy"
-                  value={option.value}
-                  checked={draft.kinshipPolicy === option.value}
-                  onChange={() => set('kinshipPolicy', option.value)}
-                />
-                <span>
-                  <strong>{option.title}</strong>
-                  <small>{option.text}</small>
-                </span>
-                {draft.kinshipPolicy === option.value && <Check size={18} aria-hidden="true" />}
-              </label>
-            ))}
-          </fieldset>
           <div className="api-settings-pair">
             <div className="privacy-field">
               <span className="api-settings-label">Từ ngữ theo vùng miền</span>
@@ -617,8 +570,6 @@ function TreeSettingsForm({
                 {`Để trống để dùng từ mặc định (${vocabularies
                   .find((item) => item.value === draft.kinshipVocabulary)
                   ?.label.toLowerCase()}); điền nếu gia đình gọi khác, ví dụ “bác hai”, “o”, “dượng”.`}
-                {draft.kinshipPolicy === 'DESCRIPTIVE' &&
-                  ' Các danh xưng này được dùng khi chọn “Theo vai của cha mẹ” hoặc “Theo tuổi”.'}
               </p>
             </div>
             <div className="api-settings-term-grid">
