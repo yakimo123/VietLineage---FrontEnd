@@ -67,6 +67,7 @@ export function parentPlan({
   terms,
   sourceNote,
   title,
+  otherParentId,
 }: {
   parentId: number;
   childId: number;
@@ -74,9 +75,11 @@ export function parentPlan({
   terms: ParentTerms;
   sourceNote: string;
   title: string;
+  /** A biological child's other parent, already this parent's partner (see childParentPlans). */
+  otherParentId?: number;
 }): RelationPlan {
-  const validFrom =
-    terms.parentKind !== 'BIOLOGICAL' ? draftToDate(terms.parentFrom, 'Ngày nhận') : null;
+  const biological = terms.parentKind === 'BIOLOGICAL';
+  const validFrom = !biological ? draftToDate(terms.parentFrom, 'Ngày nhận') : null;
   return {
     key: role,
     title: title.replace(/\s+/g, ' '),
@@ -90,8 +93,84 @@ export function parentPlan({
       status: 'ACCEPTED',
       sourceNote,
       ...(validFrom ? { validFrom } : {}),
+      ...(biological && otherParentId ? { otherParentId } : {}),
     },
   };
+}
+
+export type ParentChoice = { id: number; role: ParentRole };
+export type KnownParent = { id: number; role: ParentRole | 'UNSPECIFIED' };
+
+/** Whether two people are recorded as partners (married or living together) on the tree. */
+export const partneredOn =
+  (edges: readonly { type: string; fromMemberId: number; toMemberId: number }[]) =>
+  (a: number, b: number) =>
+    edges.some(
+      (edge) =>
+        (edge.type === 'SPOUSE' || edge.type === 'PARTNER') &&
+        ((edge.fromMemberId === a && edge.toMemberId === b) ||
+          (edge.fromMemberId === b && edge.toMemberId === a)),
+    );
+
+/**
+ * The links that record a child's parents. Since BE cc80755 a biological child is saved in one
+ * request naming both parents, who must already be partners on the tree; the server then adds the
+ * second parent's link itself. With one parent chosen, the other may be a biological parent the
+ * child already has. Adoptive and legal parents stay one link each, and either may be unknown.
+ */
+export function childParentPlans({
+  childId,
+  childName,
+  chosen,
+  existing = [],
+  partnered,
+  nameOf,
+  terms,
+  sourceNote,
+}: {
+  childId: number;
+  childName: string;
+  /** The parents linked now. */
+  chosen: ParentChoice[];
+  /** The child's biological parents already on the tree. */
+  existing?: KnownParent[];
+  partnered: (a: number, b: number) => boolean;
+  nameOf: (memberId: number) => string;
+  terms: ParentTerms;
+  sourceNote: string;
+}): RelationPlan[] {
+  // `added` is the other parent when both are linked now: the title then names both.
+  const plan = (parent: ParentChoice, otherParentId?: number, added?: ParentChoice) =>
+    parentPlan({
+      parentId: parent.id,
+      childId,
+      role: parent.role,
+      terms,
+      sourceNote,
+      otherParentId,
+      title: `Thêm ${[parent, ...(added ? [added] : [])]
+        .map(({ id, role }) => `${parentWord(role)} ${nameOf(id)}`)
+        .join(' và ')} cho ${childName}`,
+    });
+  if (terms.parentKind !== 'BIOLOGICAL') return chosen.map((parent) => plan(parent));
+  const [first, second] = chosen;
+  if (!first) return [];
+  const notPartners = (a: number, b: number) =>
+    new Error(
+      `${nameOf(a)} và ${nameOf(b)} chưa được ghi là vợ chồng trên cây. Con ruột cần cha mẹ đã là vợ chồng: hãy ghi hôn phối của hai người trước.`,
+    );
+  if (second) {
+    if (!partnered(first.id, second.id)) throw notPartners(first.id, second.id);
+    return [plan(first, second.id, second)];
+  }
+  const others = existing.filter((parent) => parent.id !== first.id && parent.role !== first.role);
+  const other = others.find((parent) => partnered(first.id, parent.id));
+  // The child already has that parent's link, so the server adds none; naming them is enough.
+  if (other) return [plan(first, other.id)];
+  if (others[0]) throw notPartners(first.id, others[0].id);
+  throw new Error(
+    `Con ruột cần có đủ cả cha và mẹ. Hãy chọn thêm ${first.role === 'FATHER' ? 'mẹ' : 'cha'} (người đã là vợ/chồng của ${nameOf(first.id)} trên cây); chưa biết thì thêm con từ cây và chọn “Chưa rõ tên”.`,
+  );
 }
 
 /** A marriage or partnership: an end date only when it has ended, and never before its start. */

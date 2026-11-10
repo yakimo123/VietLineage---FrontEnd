@@ -102,6 +102,9 @@ for (const includePartner of [true, false]) {
     await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
     await expect(box.getByRole('alert')).toContainText('Hãy chọn mẹ');
     expect(traffic.writes).toEqual([]);
+    // A biological child cannot have an unknown mother (BE cc80755); an adopted one can.
+    await expect(mother.locator('option[value="none"]')).toHaveCount(0);
+    await box.getByLabel('Là con').selectOption('ADOPTIVE');
     // A deliberate unknown-parent choice may still save the known father, never a guessed mother.
     await mother.selectOption('none');
     await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();

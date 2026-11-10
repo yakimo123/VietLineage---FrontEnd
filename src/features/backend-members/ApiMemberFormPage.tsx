@@ -48,13 +48,13 @@ import { PersonPortrait } from './PersonPortrait';
 import { partnerWord } from './labels';
 import {
   DEFAULT_RELATION_SOURCE,
+  childParentPlans,
   initialParentTerms,
   initialSpouseTerms,
-  parentPlan,
-  parentWord,
+  partneredOn,
   spousePlan,
   unionWord,
-  type ParentRole,
+  type KnownParent,
   type ParentTerms,
   type RelationPlan,
   type SpouseTerms,
@@ -221,27 +221,35 @@ function profilePayload(draft: Draft, treeId: number, member?: NativeMember): Pr
   };
 }
 
+/** The member's biological parents already on the tree, and who is partnered with whom there. */
+type FamilyFacts = { existing: KnownParent[]; partnered: (a: number, b: number) => boolean };
+
 function relationPlans(
   draft: Draft,
   memberId: number,
   name: string,
   people: Map<number, BackendNode>,
+  family: FamilyFacts,
 ) {
   const plans: RelationPlan[] = [];
   const sourceNote = draft.relationSource.trim();
   const anyRelation = draft.fatherId || draft.motherId || draft.spouseId;
   if (anyRelation && !sourceNote) throw new Error('Hãy ghi nguồn thông tin cho quan hệ gia đình.');
-  const parent = (id: number, role: ParentRole) =>
-    parentPlan({
-      parentId: id,
+  plans.push(
+    ...childParentPlans({
       childId: memberId,
-      role,
+      childName: name,
+      chosen: [
+        ...(draft.fatherId ? [{ id: draft.fatherId, role: 'FATHER' as const }] : []),
+        ...(draft.motherId ? [{ id: draft.motherId, role: 'MOTHER' as const }] : []),
+      ],
+      existing: family.existing,
+      partnered: family.partnered,
+      nameOf: (id) => people.get(id)?.fullName ?? '',
       terms: draft,
       sourceNote,
-      title: `Thêm ${parentWord(role)} ${people.get(id)?.fullName ?? ''} cho ${name}`,
-    });
-  if (draft.fatherId) plans.push(parent(draft.fatherId, 'FATHER'));
-  if (draft.motherId) plans.push(parent(draft.motherId, 'MOTHER'));
+    }),
+  );
   if (draft.spouseId)
     plans.push(
       spousePlan({
@@ -440,6 +448,25 @@ function MemberForm({
   const hasMother = current?.parents.some(
     (p) => p.edge.role === 'MOTHER' || (p.edge.role !== 'FATHER' && p.node.gender === 'FEMALE'),
   );
+  const family = useMemo<FamilyFacts>(
+    () => ({
+      existing: (current?.parents ?? [])
+        .filter(({ edge }) => (edge.kind ?? 'BIOLOGICAL') === 'BIOLOGICAL')
+        .map(({ node, edge }) => ({
+          id: node.id,
+          role:
+            edge.role === 'FATHER' || edge.role === 'MOTHER'
+              ? edge.role
+              : node.gender === 'MALE'
+                ? 'FATHER'
+                : node.gender === 'FEMALE'
+                  ? 'MOTHER'
+                  : 'UNSPECIFIED',
+        })),
+      partnered: partneredOn(tree.facts?.graph.edges ?? []),
+    }),
+    [current, tree.facts],
+  );
   const [initial, setInitial] = useState(() => initialDraft(member, {}));
   const [draft, setDraft] = useState(initial);
   const appliedShortcut = useRef<string | null>(null);
@@ -580,7 +607,7 @@ function MemberForm({
         JSON.stringify(canonical(base, treeId).names) !== JSON.stringify(payload.names)
       )
         savableNames(payload.names);
-      relationPlans(draft, member?.id ?? 1, name, byId);
+      relationPlans(draft, member?.id ?? 1, name, byId, family);
       if (mode === 'propose' && draft.reason.trim().length < 10)
         throw new Error('Hãy ghi lý do và nguồn đối chiếu (ít nhất 10 ký tự).');
     } catch (cause) {
@@ -595,7 +622,7 @@ function MemberForm({
           ...payload,
           names: savableNames(payload.names),
         });
-        const plans = relationPlans(draft, created.id, created.fullName, byId);
+        const plans = relationPlans(draft, created.id, created.fullName, byId, family);
         let failed = 0;
         for (const plan of plans) {
           try {
@@ -619,7 +646,7 @@ function MemberForm({
         payload as unknown as Record<string, unknown>,
       );
       delete fields.familyTreeId;
-      const plans = relationPlans(draft, member!.id, member!.fullName, byId);
+      const plans = relationPlans(draft, member!.id, member!.fullName, byId, family);
       if (!Object.keys(fields).length && !plans.length) {
         setError('Chưa có thay đổi nào để gửi.');
         return;
@@ -1099,6 +1126,12 @@ function MemberForm({
                 )}
                 {(draft.fatherId || draft.motherId) && (
                   <ParentTermsFields value={draft} onChange={patch} />
+                )}
+                {(draft.fatherId || draft.motherId) && draft.parentKind === 'BIOLOGICAL' && (
+                  <p className="muted member-form-helper">
+                    Con ruột cần đủ cả cha và mẹ, và hai người phải đã là vợ chồng trên cây. Chưa
+                    biết mẹ hoặc cha thì thêm con từ cây và chọn “Chưa rõ tên”.
+                  </p>
                 )}
                 <MemberPicker
                   label={current?.partners.length ? 'Thêm vợ/chồng' : 'Vợ/chồng'}

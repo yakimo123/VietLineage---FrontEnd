@@ -1,6 +1,6 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
-Cập nhật: **02/11/2026 chiều — FE trên `main` ở `9dd5fc9` (Codex push c38). Claude làm việc đầu tiên trong buổi họp 02/11 với anh Hùng (`claude-sync-c39`): hộp “Thêm con” / “Thêm vợ / chồng” mở ngay trên cây; chưa commit/push, chờ Duy nói “push”**. Xem mục cuối; các mục trước giữ nguyên. Đọc cùng `AGENTS.md` trước khi tiếp tục; không dựa vào trí nhớ chat để đoán trạng thái code.
+Cập nhật: **10/11/2026 trưa — FE trên `main` ở `7e13eed` (Hiếu push 10/11 10:37). BE `main` ở `cc80755` (07/11) đổi luật con ruột. Claude sửa hộp thêm con trên cây và form hồ sơ theo luật đó, thêm lựa chọn “Chưa rõ tên” cho mẹ/cha không rõ tên (`claude-sync-c40`); chưa commit/push, chờ Duy nói “push”**. Xem mục cuối; các mục trước giữ nguyên. Đọc cùng `AGENTS.md` trước khi tiếp tục; không dựa vào trí nhớ chat để đoán trạng thái code.
 
 ## Yêu cầu mới nhất của Duy
 
@@ -868,3 +868,44 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Lượt browser đầu trong sandbox bị chặn localhost trước khi vào app (`ERR_NETWORK_ACCESS_DENIED`/timeout). Chạy lại Vite và Chrome ngoài sandbox trên cổng thử riêng 5266, 29/29 ca liên quan qua; không sửa test để né lỗi ứng dụng.
 - Push dùng cấu hình tên/email Git của Duy, không thêm đồng tác giả AI. Kết quả commit/push phải đối chiếu HEAD và remote thực tế; không chạy lại script c39 cũ dựa trên manifest trước các sửa bảo vệ phiên này. Repo BE và Report 4 không bị thay đổi ở lượt này.
 - Chưa làm thêm thanh bên chia nhóm hoặc xuất phả đồ tranh treo; không gộp các yêu cầu mới đó vào đợt chốt hộp thêm người. Kết quả CI GitHub trên commit mới cần xem riêng sau push.
+
+## Claude — 10/11/2026 trưa (gói `claude-sync-c40`): con ruột theo luật BE `cc80755`
+
+- **Gốc**: `7e13eed` (Hiếu, 10/11 10:37: thanh bên chia nhóm, xuất cây có khung, xem trước “Thêm tổ tiên”, xem trước giao diện website và nhiệm kỳ ban liên lạc, rút gọn Hồ sơ gia phả, hộp “Thêm thành viên” cho cây trống). Gói c40 áp lên đó; **chưa commit/push**.
+- **Luật BE mới** (đọc trong source `cc80755`, `FamilyRelationshipServiceImpl`):
+  - `POST /family-trees/{id}/relationships` và `POST /clans/{id}/relationships` với `PARENT_CHILD` + `BIOLOGICAL` bắt buộc `otherParentId`: cha/mẹ còn lại, phải có quan hệ `SPOUSE`/`PARTNER` đã `ACCEPTED` với người kia (đã ly hôn vẫn được). Thiếu thì 400.
+  - Server tự tạo cạnh của người còn lại nếu chưa có. Con nuôi / theo quyết định pháp lý không cần `otherParentId`.
+  - Duyệt đề xuất `CREATE_RELATIONSHIP` gọi cùng hàm tạo, nên đề xuất cũng phải có `otherParentId`.
+  - `SPOUSE`/`PARTNER` bắt buộc `partnershipState` (FE đã gửi sẵn).
+  - FE cũ gửi hai cạnh riêng không kèm người còn lại → BE từ chối cả hai; hồ sơ con vẫn lưu nhưng không nối vào cây.
+- **Đã sửa**:
+  - `relationshipInputSchema` nhận `otherParentId` (vẫn strict; không được trùng hai đầu quan hệ).
+  - `relation-terms.ts`: `childParentPlans` và `partneredOn`, dùng chung cho hộp trên cây và form hồ sơ (tạo, sửa, đề xuất).
+    - Con ruột: một request kèm `otherParentId`.
+    - Chỉ thêm một cha/mẹ mà con đã có cha/mẹ ruột kia trên cây: nêu người đã có.
+    - Hai người chưa là vợ chồng trên cây, hoặc thiếu người còn lại: báo lỗi dễ hiểu trước khi lưu, không gửi gì.
+    - Con nuôi / pháp lý: giữ như cũ (mỗi cha/mẹ một cạnh, cho phép “Chưa rõ”).
+  - Hộp “Thêm con” (`TreeQuickAddDialog`), khi “Là con: Con ruột”:
+    - Ô Mẹ/Cha có vợ/chồng của người đang chọn và **“Chưa rõ tên”** (không còn “Chưa rõ”). “Chưa rõ” (không nối người thứ hai) chỉ còn cho con nuôi / pháp lý.
+    - Chọn “Chưa rõ tên” (Duy quyết 10/11, không chờ leader): lưu con → tạo hồ sơ tạm “Vợ của …” / “Chồng của …” (`unknownName: true`, `lifeStatus: UNKNOWN`, tiểu sử ghi là hồ sơ tạm) → ghi `SPOUSE` với cha/mẹ đã biết (`partnershipState: UNKNOWN`) → nối con một request kèm `otherParentId` là hồ sơ tạm. Biết tên thật thì sửa tên hồ sơ đó, đường nối giữ nguyên. Không tạo ngầm: người dùng phải tự chọn; câu nhắc trong hộp nói rõ sẽ tạo hồ sơ tạm.
+    - Không tạo được hồ sơ tạm → chuyển sang hồ sơ con với “1 quan hệ chưa nối được” như lỗi nối khác. Nếu BE từ chối hôn phối thì hồ sơ tạm còn lại không có đường nối (hiếm; chưa dọn tự động).
+  - Form hồ sơ: câu nhắc dưới “Là con” khi chọn con ruột. Form **không** tạo hồ sơ tạm (chế độ đề xuất không làm được vì chưa có id); thiếu cha/mẹ thì báo và chỉ sang hộp trên cây với “Chưa rõ tên”.
+  - Test: unit mới `relation-terms.test.ts` (5 ca). E2E cập nhật: `backend-tree-member-menu` (ca 93: ô Mẹ; ca 113: một request kèm `otherParentId`, kiểm dữ liệu gửi trước khi kiểm khung nhìn), `backend-tree-quick-add` (nhiều vợ; ca mới “mẹ chưa rõ tên”: hồ sơ tạm, hôn phối `UNKNOWN` rồi mới nối con), `backend-tree-quick-add-safety` (cây thiếu dữ liệu: con ruột không có “Chưa rõ”, con nuôi thì có).
+- **Kiểm (cloud)**:
+  - 7 cổng qua: typecheck, lint, format:check, unit **1134/1134** (thêm 5), build, build:mock, check:api-build.
+  - Hợp đồng API trong `ci.yml` (45 tệp), lần chạy đủ cuối: **267 qua, 6 bỏ qua có chủ đích, 5 hỏng**, không ca nào do gói này:
+    - 3 ca của Hiếu ở dưới (ca 113 giờ ở dòng 119). Ở ca 119, phần kiểm dữ liệu gửi (một request kèm `otherParentId: 12`) qua; ca chỉ hỏng ở bước người mới vào khung nhìn (lỗi của `7e13eed`).
+    - `backend-timeline-motion.spec.ts:43` (hiệu ứng dòng thời gian): trên `7e13eed` chưa sửa, chạy riêng cũng hỏng 2/4 lần khi máy cloud bận; CI GitHub vẫn qua.
+    - `backend-tree-member-menu.spec.ts:394` (đo vị trí menu lúc máy bận): chạy riêng qua 4/4, lần chạy đủ trước đó cũng qua.
+  - BE thật `cc80755` build từ source (không sửa BE), chạy trên **bản sao** DB H2 thử, tài khoản giả, người id 4:
+    - Thêm vợ “đã ly hôn” 1990–2000 trong hộp → BE lưu `DIVORCED`, 1990, 2000.
+    - Thêm con, chọn vợ đó làm mẹ → FE gửi **một** request; BE có `FATHER:4` và `MOTHER:<vợ>`, cả hai `BIOLOGICAL`; thẻ con hiện trên cây. Không có lỗi trang.
+    - Người con mới (chưa có vợ/chồng): hộp khóa ô chọn mẹ, không có “Chưa rõ”, báo lý do, không gửi gì.
+    - Cùng thao tác với `7e13eed` chưa sửa: hai request quan hệ đều **400**, hồ sơ con lưu nhưng không nối vào cây.
+    - “Chưa rõ tên”: 4 lần ghi đều 201 (hồ sơ con, hồ sơ tạm, hôn phối, nối con); BE có `FATHER:4` và `MOTHER:<hồ sơ tạm>` đều `BIOLOGICAL`; hồ sơ tạm `unknownName: true`, nữ, `UNKNOWN`; hôn phối `UNKNOWN`; thẻ hồ sơ tạm hiện trên cây; hộp vừa 1280×720, không lỗi trang.
+- **Còn lại / không thuộc gói này**:
+  - Con ruột không rõ mẹ/cha: đã làm bằng hồ sơ tạm “Chưa rõ tên” (ở trên). Đã nhắn hỏi leader; nếu leader cho BE bỏ trống người còn lại thì có thể thay lựa chọn này bằng “Chưa rõ” như cũ.
+  - Phần Hiếu đang làm, **chưa gửi `otherParentId`**: hộp quan hệ ở Hồ sơ gia phả (`records/RelationshipDialog.tsx`, `RelationshipEditor.tsx`) và đề xuất trong `backend-reports` (`ReportDialogs.tsx`, `ApiRequestsPage.tsx`). Duy đã nhắn Hiếu để ý luật này.
+  - 3 test đỏ trên CI do `7e13eed` (đã báo Hiếu): `backend-tree-phase4.spec.ts:72` (bấm “Vừa màn hình” ở màn thấp, cây không vào khung), `backend-workspace.spec.ts:437` (đổi câu “Sơ đồ chỉ hiển thị một phần cây…” mà chưa sửa test), `backend-tree-member-menu.spec.ts:113` (thêm con xong người mới không vào khung nhìn; trên `7e13eed` hỏng 2/3 lần, trên `1d1b5f1` qua). Cả 3 qua trên `1d1b5f1`.
+  - Seed của spec live (`backend-live.spec.ts`, `backend-genealogy-live.spec.ts`) còn tạo cạnh cha/mẹ riêng → sẽ lỗi với BE `cc80755`; chỉ chạy tay nên chưa sửa.
+  - Nút “Thêm vợ/chồng trước” ngay trong hộp cần sửa `ApiTreePage.tsx` (Hiếu đang sửa tệp này) → để sau.

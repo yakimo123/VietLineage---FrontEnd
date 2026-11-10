@@ -11,10 +11,10 @@ import { SpouseTermsFields } from '@/features/backend-members/RelationTermsField
 import {
   DEFAULT_RELATION_SOURCE,
   initialParentTerms,
+  childParentPlans,
   initialSpouseTerms,
   parentKindChoices,
-  parentPlan,
-  parentWord,
+  partneredOn,
   spousePlan,
   unionWord,
   type ParentRole,
@@ -23,6 +23,16 @@ import {
   type SpouseTerms,
 } from '@/features/backend-members/relation-terms';
 import type { MemberCreate } from '../model';
+
+/** A stand-in id for the temporary other-parent profile while the box only checks its input. */
+const UNSAVED = -1;
+/** A parent's marriage to a profile not known by name: married, its state and dates unknown. */
+const unknownUnion: SpouseTerms = {
+  spouseType: 'SPOUSE',
+  spouseState: 'UNKNOWN',
+  spouseFrom: emptyDateDraft(),
+  spouseUntil: emptyDateDraft(),
+};
 import { genealogyRepository } from '../repository';
 import { familyOf } from '../family-layout';
 import type { QuickAdd } from './tree-member-actions';
@@ -44,7 +54,8 @@ type Draft = {
   avatarUrl: string | null;
   /** Child: the person's role, and the other parent picked among their partners. */
   role: ParentRole | null;
-  otherParent: 'choose' | 'none' | number;
+  /** `unnamed`: a biological child's other parent is not known by name (a temporary profile). */
+  otherParent: 'choose' | 'none' | 'unnamed' | number;
   relationSource: string;
 } & ParentTerms &
   SpouseTerms;
@@ -171,9 +182,17 @@ export function TreeQuickAddDialog({
       : 'FATHER'
     : null;
   const otherParentId = typeof draft.otherParent === 'number' ? draft.otherParent : null;
+  // A biological child needs both parents, already partners (BE cc80755): no “Chưa rõ” for it.
+  const biological = draft.parentKind === 'BIOLOGICAL';
   // A later partial re-read must not preserve an automatic choice as if the owner confirmed it.
   const needsParentChoice =
-    draft.otherParent === 'choose' || (!completePartners && !otherParentChosen);
+    draft.otherParent === 'choose' ||
+    (!completePartners && !otherParentChosen) ||
+    (biological && draft.otherParent === 'none') ||
+    (!biological && draft.otherParent === 'unnamed');
+  // The temporary profile for an other parent not known by name: “Vợ của …” / “Chồng của …”.
+  const unnamedName =
+    child && `${otherRole === 'MOTHER' ? 'Vợ' : 'Chồng'} của ${child.person.fullName}`;
   const nameOf = (memberId: number) =>
     memberId === relation?.person.id
       ? relation.person.fullName
@@ -210,8 +229,13 @@ export function TreeQuickAddDialog({
     }
   };
 
-  /** The profile and the links the box records; throws a plain reason when not ready. */
-  const build = (memberId: number, name: string) => {
+  /**
+   * The profile and the links the box records; throws a plain reason when not ready. With an
+   * other parent not known by name, `unnamed` is that temporary profile: it is saved after the
+   * child and `unnamedId` is its id (a stand-in while checking), married first, then named as the
+   * child's other parent, as the server asks of a biological child.
+   */
+  const build = (memberId: number, name: string, unnamedId = UNSAVED) => {
     const fullName = draft.fullName.trim();
     if (!fullName) throw new Error('Hãy nhập họ và tên.');
     const sourceNote = draft.relationSource.trim();
@@ -234,24 +258,62 @@ export function TreeQuickAddDialog({
       generationLevel: null,
     };
     const plans: RelationPlan[] = [];
+    let unnamed: MemberCreate | null = null;
     if (child) {
       if (!draft.role)
         throw new Error(`Hãy chọn ${child.person.fullName} là cha hay mẹ của người con.`);
       if (needsParentChoice)
         throw new Error(
-          `Hãy chọn ${otherRole === 'MOTHER' ? 'mẹ' : 'cha'} của người con, hoặc chọn “Chưa rõ”.`,
+          `Hãy chọn ${otherRole === 'MOTHER' ? 'mẹ' : 'cha'} của người con, hoặc chọn “${biological ? 'Chưa rõ tên' : 'Chưa rõ'}”.`,
         );
-      const link = (parentId: number, role: ParentRole) =>
-        parentPlan({
-          parentId,
+      const person = child.person.id;
+      let otherId = otherParentId;
+      if (draft.otherParent === 'unnamed' && otherRole && unnamedName) {
+        unnamed = {
+          familyTreeId: treeId,
+          fullName: unnamedName,
+          gender: otherRole === 'MOTHER' ? 'FEMALE' : 'MALE',
+          lifeStatus: 'UNKNOWN',
+          visibility: 'MEMBERS_ONLY',
+          unknownName: true,
+          names: [],
+          birthDate: null,
+          deathDate: null,
+          deathAnniversary: null,
+          biography: `Chưa rõ tên thật. Hồ sơ tạm được thêm cùng người con ${name}.`,
+          hometown: null,
+          avatarUrl: null,
+          generationLevel: null,
+        };
+        otherId = unnamedId;
+        plans.push(
+          spousePlan({
+            fromId: person,
+            toId: unnamedId,
+            terms: unknownUnion,
+            sourceNote,
+            title: `Ghi nhận hôn phối của ${child.person.fullName} với ${unnamedName}`,
+          }),
+        );
+      }
+      const known = partneredOn(graph?.edges ?? []);
+      plans.push(
+        ...childParentPlans({
           childId: memberId,
-          role,
+          childName: name,
+          chosen: [
+            { id: person, role: draft.role },
+            ...(otherId && otherRole ? [{ id: otherId, role: otherRole }] : []),
+          ],
+          // The temporary profile is married to the parent just before the child is linked.
+          partnered: (a, b) =>
+            known(a, b) ||
+            (unnamed != null && [a, b].includes(person) && [a, b].includes(otherId!)),
+          nameOf: (id) => (id === otherId && unnamedName && unnamed ? unnamedName : nameOf(id)),
           terms: draft,
           sourceNote,
-          title: `Thêm ${parentWord(role)} ${nameOf(parentId)} cho ${name}`,
-        });
-      plans.push(link(child.person.id, draft.role));
-      if (otherParentId && otherRole) plans.push(link(otherParentId, otherRole));
+        }),
+      );
     } else if (spouse)
       plans.push(
         spousePlan({
@@ -262,7 +324,7 @@ export function TreeQuickAddDialog({
           title: `Ghi nhận ${unionWord(draft)} của ${name} với ${spouse.person.fullName}`,
         }),
       );
-    return { profile, plans };
+    return { profile, plans, unnamed };
   };
 
   const submit = async (event: FormEvent) => {
@@ -282,8 +344,20 @@ export function TreeQuickAddDialog({
         build(1, draft.fullName.trim()).profile,
       );
       if (!isCurrent()) return;
+      const pending = build(created.id, created.fullName).unnamed;
+      let unnamedId: number | undefined;
+      if (pending) {
+        try {
+          unnamedId = (await genealogyRepository.createMember(pending)).id;
+        } catch {
+          // Without that profile no parent link can be saved: finish it from the child's page.
+          if (isCurrent()) onPartial(created.id, 1);
+          return;
+        }
+        if (!isCurrent()) return;
+      }
       let failed = 0;
-      for (const plan of build(created.id, created.fullName).plans) {
+      for (const plan of build(created.id, created.fullName, unnamedId).plans) {
         if (!isCurrent()) return;
         try {
           await genealogyRepository.saveRelationship(treeId, plan.input);
@@ -423,7 +497,10 @@ export function TreeQuickAddDialog({
                       const value = event.target.value;
                       setOtherParentChosen(true);
                       patch({
-                        otherParent: value === 'none' || value === 'choose' ? value : Number(value),
+                        otherParent:
+                          value === 'none' || value === 'choose' || value === 'unnamed'
+                            ? value
+                            : Number(value),
                       });
                     }}
                   >
@@ -438,7 +515,11 @@ export function TreeQuickAddDialog({
                         {ended ? ' (đã chia tay)' : ''}
                       </option>
                     ))}
-                    <option value="none">Chưa rõ</option>
+                    {biological ? (
+                      <option value="unnamed">Chưa rõ tên</option>
+                    ) : (
+                      <option value="none">Chưa rõ</option>
+                    )}
                   </select>
                 </label>
                 <label className="field">
@@ -468,11 +549,15 @@ export function TreeQuickAddDialog({
               )}
               <p className="tree-quick-add-hint">
                 <Info size={15} aria-hidden="true" />
-                {!completePartners
-                  ? 'Cây chưa tải đủ thông tin vợ/chồng. Hãy chọn cha/mẹ còn lại trong danh sách đã tải hoặc chọn “Chưa rõ”.'
-                  : partners.length
-                    ? 'Con được ghi dưới cặp cha mẹ này; đời thứ tự tính theo cây.'
-                    : `${child.person.fullName} chưa có vợ/chồng trên cây. Thêm vợ/chồng trước thì đường nối con đi từ giữa hai người.`}
+                {biological && draft.otherParent === 'unnamed' && !needsParentChoice
+                  ? `Sẽ thêm hồ sơ tạm “${unnamedName}” làm ${otherWord.toLowerCase()} của người con. Khi biết tên thật, chỉ cần sửa tên trong hồ sơ đó.`
+                  : !completePartners
+                    ? `Cây chưa tải đủ thông tin vợ/chồng. Hãy chọn cha/mẹ còn lại trong danh sách đã tải hoặc chọn “${biological ? 'Chưa rõ tên' : 'Chưa rõ'}”.`
+                    : partners.length
+                      ? 'Con được ghi dưới cặp cha mẹ này; đời thứ tự tính theo cây.'
+                      : biological
+                        ? `Con ruột cần đủ cả cha và mẹ. Chưa biết ${otherWord.toLowerCase()} thì chọn “Chưa rõ tên”; con nuôi thì chọn ở ô “Là con”.`
+                        : `${child.person.fullName} chưa có vợ/chồng trên cây. Thêm vợ/chồng trước thì đường nối con đi từ giữa hai người.`}
               </p>
             </section>
           ) : (

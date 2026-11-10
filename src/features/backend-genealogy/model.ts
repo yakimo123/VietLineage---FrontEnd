@@ -283,10 +283,17 @@ const relationshipFieldsSchema = relationshipSchema
     assertedGenerations: z.number().int().min(1).max(50).nullish(),
   })
   .strict();
-export const relationshipInputSchema = relationshipFieldsSchema.refine(
-  (v) => v.fromMemberId !== v.toMemberId,
-  'Hai hồ sơ phải khác nhau.',
-);
+export const relationshipInputSchema = relationshipFieldsSchema
+  // Creating a biological child names the other parent too (BE cc80755): the two must already be
+  // partners on the tree, and the server then records that parent's link itself.
+  .extend({ otherParentId: serverId.nullish() })
+  .refine((v) => v.fromMemberId !== v.toMemberId, 'Hai hồ sơ phải khác nhau.')
+  .refine(
+    (v) =>
+      v.otherParentId == null ||
+      (v.otherParentId !== v.fromMemberId && v.otherParentId !== v.toMemberId),
+    'Cha/mẹ còn lại phải là một người khác.',
+  );
 /** Fields a change may carry; the server merges them over the stored link. */
 export const relationshipPatchSchema = relationshipFieldsSchema.partial();
 export type RelationshipInput = z.infer<typeof relationshipInputSchema>;
