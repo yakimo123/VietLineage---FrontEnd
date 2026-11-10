@@ -102,7 +102,13 @@ test('the child box opens over the tree with the father set and his wife offered
   await expect(box.locator('.tree-quick-add-parents strong')).toHaveText('Lê Đình Hòa');
   const mother = box.getByRole('combobox', { name: 'Mẹ', exact: true });
   await expect(mother).toHaveValue('12');
+  // A biological child (the usual choice) needs a mother: “Chưa rõ tên” makes a temporary
+  // profile; “Chưa rõ” (no mother at all) is for adopted ones.
+  await expect(mother.locator('option')).toHaveText(['Nguyễn Thị Mai', 'Chưa rõ tên']);
+  await box.getByLabel('Là con').selectOption('ADOPTIVE');
   await expect(mother.locator('option')).toHaveText(['Nguyễn Thị Mai', 'Chưa rõ']);
+  await box.getByLabel('Là con').selectOption('BIOLOGICAL');
+  await expect(mother.locator('option')).toHaveText(['Nguyễn Thị Mai', 'Chưa rõ tên']);
   await page.keyboard.press('Escape');
   await expect(box).toHaveCount(0);
   expect(traffic.writes).toEqual([]);
@@ -211,16 +217,9 @@ test('a child added in the box is linked to both parents and shown on the tree',
   await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
   await expect(box).toHaveCount(0);
   await expect(page).toHaveURL(/\/tree\?focus=77&saved=created$/);
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Đã thêm thành viên vào cây gia phả.' }),
-  ).toBeVisible();
-  await expect(page.locator('#api-tree-member-77')).toBeVisible();
-  // The new person is in the window, not below the fold of a short laptop screen.
-  await expect(page.locator('#api-tree-member-77')).toBeInViewport();
-  await expect(page.locator('.genealogy-member-panel h2')).toHaveText('Lê Đình An');
+  // A biological child is one request naming the mother; the server adds her link (BE cc80755).
   expect(traffic.writes.map((call) => `${call.method} ${call.path}`)).toEqual([
     'POST /family-members',
-    'POST /family-trees/3/relationships',
     'POST /family-trees/3/relationships',
   ]);
   expect(traffic.writes[1]!.body).toMatchObject({
@@ -229,9 +228,16 @@ test('a child added in the box is linked to both parents and shown on the tree',
     relationshipType: 'PARENT_CHILD',
     parentRole: 'FATHER',
     parentageKind: 'BIOLOGICAL',
+    otherParentId: 12,
     sourceNote: 'Quản trị viên dòng họ ghi nhận',
   });
-  expect(traffic.writes[2]!.body).toMatchObject({ fromMemberId: 12, parentRole: 'MOTHER' });
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Đã thêm thành viên vào cây gia phả.' }),
+  ).toBeVisible();
+  await expect(page.locator('#api-tree-member-77')).toBeVisible();
+  // The new person is in the window, not below the fold of a short laptop screen.
+  await expect(page.locator('#api-tree-member-77')).toBeInViewport();
+  await expect(page.locator('.genealogy-member-panel h2')).toHaveText('Lê Đình An');
   expect(errors).toEqual([]);
 });
 

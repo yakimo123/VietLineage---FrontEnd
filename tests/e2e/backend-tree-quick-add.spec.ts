@@ -236,13 +236,19 @@ test('with several wives the mother is chosen on purpose, and “Chưa rõ” re
   const mother = box.getByRole('combobox', { name: 'Mẹ', exact: true });
   await expect(mother).toHaveValue('choose');
   expect(await box.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
+  // A biological child needs a mother who is his wife (BE cc80755): “Chưa rõ tên”, not “Chưa rõ”.
+  await expect(mother.locator('option:not([disabled])')).toHaveText([
+    'Nguyễn Thị Mai',
+    'Phan Thị Cúc (đã chia tay)',
+    'Chưa rõ tên',
+  ]);
+  await box.getByLabel('Họ và tên *').fill('Lê Đình Phúc');
+  await box.getByLabel('Là con').selectOption('ADOPTIVE');
   await expect(mother.locator('option:not([disabled])')).toHaveText([
     'Nguyễn Thị Mai',
     'Phan Thị Cúc (đã chia tay)',
     'Chưa rõ',
   ]);
-  await box.getByLabel('Họ và tên *').fill('Lê Đình Phúc');
-  await box.getByLabel('Là con').selectOption('ADOPTIVE');
   await box.getByLabel('Ngày nhận (không bắt buộc): năm').fill('2001');
   await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
   await expect(box.getByRole('alert')).toHaveText(
@@ -260,6 +266,70 @@ test('with several wives the mother is chosen on purpose, and “Chưa rõ” re
       parentRole: 'FATHER',
       parentageKind: 'ADOPTIVE',
       validFrom: expect.objectContaining({ year: 2001 }),
+    }),
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test('a mother not known by name is saved as a temporary wife first, then the child', async ({
+  page,
+}) => {
+  const profile = (recording('owner').reads['/family-members/9']!.body as { data: object }).data;
+  let next = 77;
+  const { traffic, errors, relationships } = await openTree(page, {
+    'POST /family-members': (route, call) => {
+      const body = call.body as Record<string, unknown>;
+      return route.fulfill({
+        status: 201,
+        json: envelope(201, {
+          ...profile,
+          ...body,
+          id: next++,
+          version: 0,
+          birthDate: null,
+          deathDate: null,
+        }),
+      });
+    },
+  });
+  await personCard(page).click();
+  await menu(page).getByRole('menuitem', { name: 'Thêm con', exact: true }).click();
+  const box = page.getByRole('dialog', { name: 'Thêm con' });
+  await box.getByLabel('Họ và tên *').fill('Lê Đình Khang');
+  await box.getByRole('combobox', { name: 'Mẹ', exact: true }).selectOption('unnamed');
+  await expect(box.locator('.tree-quick-add-hint')).toContainText(
+    'Sẽ thêm hồ sơ tạm “Vợ của Lê Đình Hòa” làm mẹ của người con.',
+  );
+  await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
+  await expect(page).toHaveURL(/\/tree\?focus=77&saved=created$/);
+  expect(traffic.writes.map((call) => `${call.method} ${call.path}`)).toEqual([
+    'POST /family-members',
+    'POST /family-members',
+    'POST /family-trees/3/relationships',
+    'POST /family-trees/3/relationships',
+  ]);
+  expect(traffic.writes[1]!.body).toMatchObject({
+    familyTreeId: 3,
+    fullName: 'Vợ của Lê Đình Hòa',
+    gender: 'FEMALE',
+    lifeStatus: 'UNKNOWN',
+    unknownName: true,
+  });
+  // Married first, so the server accepts her as the other parent of a biological child.
+  expect(relationships).toEqual([
+    expect.objectContaining({
+      fromMemberId: 9,
+      toMemberId: 78,
+      relationshipType: 'SPOUSE',
+      partnershipState: 'UNKNOWN',
+    }),
+    expect.objectContaining({
+      fromMemberId: 9,
+      toMemberId: 77,
+      relationshipType: 'PARENT_CHILD',
+      parentRole: 'FATHER',
+      parentageKind: 'BIOLOGICAL',
+      otherParentId: 78,
     }),
   ]);
   expect(errors).toEqual([]);
