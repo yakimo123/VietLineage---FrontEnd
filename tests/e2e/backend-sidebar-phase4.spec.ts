@@ -33,7 +33,7 @@ for (const width of [1024, 1366, 1440, 1920]) {
       return {
         width: element.clientWidth,
         scrollWidth: element.scrollWidth,
-        outside: [...element.querySelectorAll<HTMLElement>('nav > a, .sidebar-account')]
+        outside: [...element.querySelectorAll<HTMLElement>('nav a, .sidebar-account')]
           .filter((item) => item.getBoundingClientRect().right > box.right - 1)
           .map((item) => item.textContent?.trim()),
       };
@@ -73,8 +73,8 @@ test('every item stays inside the list, also beside a classic vertical scrollbar
     }, extra);
     const fit = await sidebar.evaluate((element) => {
       const nav = element.querySelector('nav')!.getBoundingClientRect();
-      const items = [...element.querySelectorAll<HTMLElement>('nav > a')];
-      const labels = [...element.querySelectorAll<HTMLElement>('nav > a > span')];
+      const items = [...element.querySelectorAll<HTMLElement>('nav a')];
+      const labels = [...element.querySelectorAll<HTMLElement>('nav a > span')];
       return {
         sideways: element.scrollWidth - element.clientWidth,
         past: items.filter((item) => item.getBoundingClientRect().right > nav.right + 0.5).length,
@@ -87,6 +87,28 @@ test('every item stays inside the list, also beside a classic vertical scrollbar
     'aria-current',
     'page',
   );
+});
+
+test('sidebar groups collapse by keyboard and can be reopened without losing navigation', async ({
+  page,
+}) => {
+  const rec = recording('owner');
+  await serve(page, rec, library);
+  await signIn(page, rec);
+  const sidebar = page.locator('aside.desktop-sidebar');
+  const group = sidebar.getByRole('button', { name: 'Gia phả & hoạt động' });
+  const tree = sidebar.getByRole('link', { name: 'Cây gia phả', exact: true });
+  await expect(group).toHaveAttribute('aria-expanded', 'true');
+  await group.click();
+  await expect(group).toHaveAttribute('aria-expanded', 'false');
+  await expect(group).toBeFocused();
+  await expect(tree).toHaveCount(0);
+  await expect(sidebar.getByRole('link', { name: 'Quản trị dòng họ' })).toBeVisible();
+  await group.press('Enter');
+  await expect(group).toHaveAttribute('aria-expanded', 'true');
+  await tree.click();
+  await expect(page).toHaveURL(/\/trees$/);
+  await expect(tree).toHaveAttribute('aria-current', 'page');
 });
 
 test('a keyboard choice remains focused, readable and reachable after its highlight settles', async ({

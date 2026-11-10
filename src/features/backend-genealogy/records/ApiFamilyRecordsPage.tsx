@@ -5,7 +5,6 @@ import {
   ArrowRight,
   BookOpen,
   CalendarDays,
-  ChevronRight,
   Clock3,
   Download,
   ExternalLink,
@@ -85,6 +84,9 @@ import './api-records.css';
 
 type Facts = NonNullable<ReturnType<typeof useTreeFacts>['facts']>;
 type Tab = 'family' | 'timeline' | 'sources' | 'changes' | 'privacy' | 'duplicates';
+const recordsTitle = 'Hồ sơ gia phả mở rộng';
+const recordsDescription =
+  'Chọn một người để xem cha mẹ, vợ chồng, con cái, các mốc cuộc đời và tư liệu của họ.';
 const tabs: { id: Tab; label: string; owner?: boolean }[] = [
   { id: 'family', label: 'Hôn phối & cha mẹ' },
   { id: 'timeline', label: 'Dòng thời gian' },
@@ -148,8 +150,8 @@ export function ApiFamilyRecordsPage() {
       <div className="family-records-page api-records-page">
         <PageHeading
           eyebrow="GIA PHẢ · HỒ SƠ MỞ RỘNG"
-          title="Mỗi cuộc đời, một câu chuyện"
-          description="Ghi nhận nhiều hôn phối, xác định đúng cha – mẹ và giữ nguyên độ chính xác của tư liệu."
+          title={recordsTitle}
+          description={recordsDescription}
         />
         <div className="card">
           <EmptyState
@@ -199,8 +201,8 @@ function Records({ treeId }: { treeId: number }) {
     <div className="family-records-page api-records-page">
       <PageHeading
         eyebrow="GIA PHẢ · HỒ SƠ MỞ RỘNG"
-        title="Mỗi cuộc đời, một câu chuyện"
-        description="Ghi nhận nhiều hôn phối, xác định đúng cha – mẹ và giữ nguyên độ chính xác của tư liệu."
+        title={recordsTitle}
+        description={recordsDescription}
         actions={
           person && (
             <Link className="button button-secondary" to={`/members/${person.id}`}>
@@ -210,32 +212,32 @@ function Records({ treeId }: { treeId: number }) {
           )
         }
       />
-      <section className="fr-contexts" aria-label="Các cây gia phả của dòng họ">
-        {trees.map((item) => (
-          <button
-            type="button"
-            key={item.id}
-            className={`fr-context${item.id === treeId ? ' is-active' : ''}`}
-            onClick={() => {
-              if (item.id === treeId) return;
-              setTreeId(item.id);
-              update({ member: null, tab: null });
-            }}
-          >
-            <span className="fr-context-icon">
-              <GitFork size={21} aria-hidden="true" />
-            </span>
-            <span>
-              <strong>{item.name}</strong>
-              <small>{item.description || 'Cây gia phả của dòng họ'}</small>
-              <span className="fr-context-access">
-                {owner ? 'Bạn quản trị · cập nhật trực tiếp' : 'Được xem & gửi đề xuất'}
-              </span>
-            </span>
-            {item.id !== treeId && <ChevronRight size={17} aria-hidden="true" />}
-          </button>
-        ))}
-      </section>
+      <div className="api-records-tree">
+        <GitFork size={19} aria-hidden="true" />
+        {trees.length > 1 ? (
+          <label>
+            <span>Cây gia phả</span>
+            <select
+              className="select"
+              value={treeId}
+              onChange={(event) => {
+                setTreeId(Number(event.target.value));
+                update({ member: null, tab: null });
+              }}
+            >
+              {trees.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <span>
+            Cây đang xem <strong>{trees[0]?.name}</strong>
+          </span>
+        )}
+      </div>
       {notice && (
         <p key={notice} className="fr-success" role="status">
           <SavedMark size={19} />
@@ -373,7 +375,7 @@ function PersonRecords({
         </div>
         <div className="fr-person-picker">
           <MemberPicker
-            label="Chọn hồ sơ trong cây này"
+            label="Tìm người trong cây"
             value={person.id}
             onChange={(id) => id && onPerson(id)}
             people={people}
@@ -533,43 +535,24 @@ function PersonRecords({
             <span className="fr-side-icon">
               <ShieldCheck size={23} aria-hidden="true" />
             </span>
-            <h3>Đóng góp có kiểm chứng</h3>
-            <ol>
-              <li>Gửi đề xuất kèm lý do và nguồn tư liệu.</li>
-              <li>Quản trị viên dòng họ đối chiếu.</li>
-              <li>Duyệt hoặc từ chối, có ghi lại lịch sử.</li>
-              <li>Gia phả chỉ cập nhật sau khi được duyệt.</li>
-            </ol>
+            <h3>Bổ sung thông tin</h3>
+            <p>
+              {owner
+                ? 'Bạn có thể cập nhật trực tiếp hồ sơ đang xem.'
+                : 'Gửi đề xuất kèm nguồn tư liệu để quản trị viên xem xét.'}
+            </p>
             <Link className="button button-secondary" to={`/members/${person.id}/edit`}>
               {owner ? 'Cập nhật hồ sơ' : 'Đề xuất hiệu chỉnh hồ sơ'}
             </Link>
           </section>
-          <section className="card fr-side-card">
-            <h3>
-              <CalendarDays size={19} aria-hidden="true" />
-              Giữ nguyên điều chưa biết
-            </h3>
-            <p>
-              <strong>Ngày chính xác</strong> · Có đủ ngày, tháng, năm.
-            </p>
-            <p>
-              <strong>Chỉ biết năm</strong> · Không giả định ngày 01/01.
-            </p>
-            <p>
-              <strong>Chưa rõ</strong> · Để trống, chờ tư liệu bổ sung.
-            </p>
-          </section>
-          <section className="fr-side-scope">
-            <LockKeyhole size={19} aria-hidden="true" />
-            <h3>Quyền được xét theo từng cây</h3>
+          <details className="card fr-side-card api-records-help">
+            <summary>Cách ghi ngày và quyền xem</summary>
+            <p>Chỉ biết năm thì ghi năm. Chưa rõ thì để trống để bổ sung sau.</p>
             <p>
               Mỗi cây gia phả có quyền xem riêng. Hồ sơ và nguồn “chỉ quản trị viên xem” không hiện
               với thành viên khác.
             </p>
-            <Link to={`/members/${person.id}`}>
-              Mở hồ sơ đầy đủ <ArrowRight size={15} aria-hidden="true" />
-            </Link>
-          </section>
+          </details>
         </aside>
       </div>
     </>

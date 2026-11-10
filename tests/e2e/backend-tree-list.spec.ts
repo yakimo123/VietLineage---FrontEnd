@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import {
   answer,
   envelope,
@@ -29,6 +30,60 @@ async function start(page: Page, role: 'owner' | 'member', extra: Record<string,
   await signIn(page, rec);
   return { rec, errors, traffic };
 }
+
+test('the framed print filters profiles and downloads the same view as a PNG', async ({
+  page,
+}, testInfo) => {
+  const { errors, traffic } = await start(page, 'owner');
+  await sidebar(page).getByRole('link', { name: 'Cây gia phả', exact: true }).click();
+  await page.getByRole('button', { name: 'Mở cây Gia phả họ Lê Đình — chi trưởng' }).click();
+  await page.getByRole('button', { name: 'Xuất sơ đồ', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Xuất sơ đồ gia phả' });
+  const preview = dialog.getByRole('img', { name: 'Bản xem trước sơ đồ gia phả sẽ xuất' });
+  const previewSvg = () =>
+    preview.evaluate((image: HTMLImageElement) =>
+      fetch(image.src).then((response) => response.text()),
+    );
+  await dialog.getByLabel('Kiểu bản xuất').selectOption('framed');
+  await expect.poll(previewSvg).toContain('Phạm Thị Hiền');
+  await page.screenshot({ path: testInfo.outputPath('framed-print-full.png') });
+  await dialog.getByLabel('Số đời trong phạm vi').selectOption('1');
+  await dialog.getByLabel('Ẩn vợ/chồng ngoài nhánh').check();
+  await dialog.getByLabel('Ẩn năm sinh/mất').check();
+  await dialog.getByLabel('Ẩn hình đại diện').check();
+  await dialog.getByLabel('Câu đối trái').fill('Nhớ nguồn');
+  await dialog.getByLabel('Màu nền').selectOption('#f8f3e5');
+  const downloadButton = dialog.getByRole('button', { name: 'Tải ảnh PNG' });
+  await expect(downloadButton).toBeEnabled();
+  const svg = await previewSvg();
+  expect(svg).toContain('Nhớ nguồn');
+  expect(svg).toContain('#f8f3e5');
+  expect(svg).toContain('Lê Đình Thuận');
+  expect(svg).not.toContain('Phạm Thị Hiền');
+  expect(svg).not.toContain('Lê Đình Hòa');
+  expect(svg).not.toMatch(/>1918[\s–<]/);
+  expect(svg).not.toContain('#e5ebde');
+  const expectedPng = await preview.evaluate(async (image: HTMLImageElement) => {
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    canvas.getContext('2d')!.drawImage(image, 0, 0);
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  });
+  await page.screenshot({ path: testInfo.outputPath('framed-print.png') });
+  const downloading = page.waitForEvent('download');
+  await downloadButton.click();
+  const download = await downloading;
+  const pngPath = testInfo.outputPath('phả-đồ.png');
+  await download.saveAs(pngPath);
+  const png = await readFile(pngPath);
+  expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+  expect(png.equals(Buffer.from(expectedPng, 'base64'))).toBe(true);
+  expect(traffic.writes).toEqual([]);
+  expect(traffic.misses).toEqual([]);
+  expect(errors).toEqual([]);
+});
 
 test('the sidebar opens the list of the clan’s trees and a tree opens from its card', async ({
   page,

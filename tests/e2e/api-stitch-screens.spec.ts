@@ -125,6 +125,72 @@ function restorationReads(owner: boolean): Record<string, Handler> {
     : { 'GET /clans/3/restoration-usage': answer(403, null, 'RESTORATION_ACCESS_DENIED') };
 }
 
+test('owner previews ancestors, website appearance and terms without writing to the server', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const rec = recording('owner');
+  const traffic = await serve(page, rec, subscriptionReads(true));
+  const problems = watchConsole(page);
+  await signIn(page, rec);
+
+  await go(page, '/tree?focus=9');
+  await page.getByRole('button', { name: 'Thêm tổ tiên', exact: true }).click();
+  const ancestor = page.getByRole('dialog', { name: 'Thêm tổ tiên' });
+  await expect(ancestor).toContainText('Đang hoàn thiện');
+  await ancestor.getByLabel('Họ và tên tổ tiên').fill('Nguyễn Thị Mẫu');
+  await ancestor.getByLabel('Quan hệ với người đang chọn').selectOption('Mẹ');
+  await expect(ancestor.locator('.api-ancestor-example')).toContainText('Nguyễn Thị Mẫu');
+  await expect(ancestor.locator('.api-ancestor-example')).toContainText('Mẹ của');
+  await expect(ancestor.getByRole('link', { name: 'Liên kết cha/mẹ đã có' })).toHaveAttribute(
+    'href',
+    '/members/9/edit?section=relations&from=tree',
+  );
+  await ancestor.screenshot({ path: testInfo.outputPath('ancestor-preview.png') });
+  await ancestor.getByRole('button', { name: 'Đóng', exact: true }).last().click();
+  await expect(ancestor).toHaveCount(0);
+
+  await go(page, '/administration/public-page');
+  await page.getByRole('button', { name: 'Xem thử giao diện', exact: true }).click();
+  const appearance = page.getByRole('dialog', { name: 'Xem thử giao diện website' });
+  await appearance.getByLabel('Mẫu giao diện').selectOption('garden');
+  await appearance
+    .getByLabel('Logo', { exact: true })
+    .setInputFiles('public/assets/stitch-logo.png');
+  await expect(appearance.getByRole('img', { name: 'Logo dòng họ xem trước' })).toBeVisible();
+  await appearance.getByLabel('Địa chỉ hiển thị trên bản đồ').fill('Nhà thờ họ ở Hà Tĩnh');
+  await appearance.getByLabel('Hiện mục cây gia phả').check();
+  await expect(appearance.getByText('Nhà thờ họ ở Hà Tĩnh', { exact: true })).toBeVisible();
+  await expect(appearance.getByText('Vị trí mục cây trên website')).toBeVisible();
+  await expect(appearance.locator('.api-site-preview-hero')).toHaveCSS(
+    'background-color',
+    'rgb(220, 233, 216)',
+  );
+  await appearance.screenshot({ path: testInfo.outputPath('website-appearance-preview.png') });
+  await appearance.getByRole('button', { name: 'Đóng', exact: true }).last().click();
+  await expect(appearance).toHaveCount(0);
+
+  await go(page, '/administration/permissions');
+  await page.getByRole('button', { name: 'Xem thử nhiệm kỳ', exact: true }).click();
+  const term = page.getByRole('dialog', { name: 'Xem thử nhiệm kỳ ban liên lạc' });
+  await term.getByLabel('Ngày bắt đầu').fill('2027-01-01');
+  await term.getByLabel('Ngày kết thúc').fill('2026-12-31');
+  await expect(term.getByRole('alert')).toHaveText('Ngày kết thúc phải từ ngày bắt đầu trở đi.');
+  await term.getByLabel('Ngày kết thúc').fill('2030-12-31');
+  await expect(term.getByRole('status')).toContainText('01/01/2027 đến 31/12/2030');
+  await term.getByRole('button', { name: 'Đóng', exact: true }).last().click();
+  await expect(term).toHaveCount(0);
+
+  await go(page, '/family-records?member=9');
+  await expect(
+    page.getByRole('heading', { name: 'Hồ sơ gia phả mở rộng', exact: true }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Tìm người trong cây', { exact: true })).toBeVisible();
+  expect(traffic.writes).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
 test('owner: every Stitch screen opens with the clan data in plain words', async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 960 });

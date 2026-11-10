@@ -1,9 +1,30 @@
 /* Real-data additions on top of the Stitch “hồ sơ mở rộng” layout (family-records.css). */
-.api-records-page .fr-contexts {
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+.api-records-tree,
+.api-records-tree label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-.api-records-page .fr-context {
+.api-records-tree {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.api-records-tree strong {
+  margin-left: 6px;
+  color: var(--green);
+}
+.api-records-tree label,
+.api-records-tree .select {
+  min-width: 0;
+  max-width: 100%;
+}
+.api-records-help summary {
   cursor: pointer;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 700;
 }
 .api-records-page .fr-success {
   align-items: center;

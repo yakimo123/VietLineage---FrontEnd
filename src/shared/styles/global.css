@@ -586,8 +586,41 @@ button[aria-busy='true'] {
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
-.sidebar nav > .nav-item {
+.sidebar nav .nav-item {
   position: relative;
+}
+.sidebar-group {
+  border-top: 1px solid var(--border);
+  padding-top: 5px;
+}
+.sidebar-group-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+}
+.sidebar-group-toggle:hover,
+.sidebar-group-toggle[data-current='true'] {
+  color: var(--green);
+  background: var(--green-soft);
+}
+.sidebar-group-toggle[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+.sidebar-group-items:not([hidden]) {
+  display: grid;
+  gap: 5px;
+  margin-top: 4px;
 }
 /* The highlight that glides between sidebar items (see StitchShell); hidden at rest. */
 .nav-glide {
@@ -1064,7 +1097,7 @@ button[aria-busy='true'] {
     }
   }
   /* While the sidebar highlight glides, the new item waits for it before lighting up. */
-  .sidebar nav[data-gliding] > .nav-item.active {
+  .sidebar nav[data-gliding] .nav-item.active {
     background: transparent;
     box-shadow: none;
     transition: color 120ms ease-out 180ms;

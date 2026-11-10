@@ -3,13 +3,15 @@ import { Download, FileImage, FileText, LoaderCircle, X } from 'lucide-react';
 import { cycleDialogFocus, useLockedDialogFocus } from '@/shared/lib/dialog-focus';
 import { useDialogExit } from '@/shared/lib/dialog-exit';
 import { isDialogBackdropClick } from '@/shared/lib/dialog-backdrop';
-import type { FamilyLayout } from '../family-layout';
+import type { FamilyLayout, SiblingOrder } from '../family-layout';
 import type { TreeAppearance } from '../tree-editor/tree-appearance';
+import { layoutForPrint, type PrintSource } from './print-layout';
 import {
   buildTreeScene,
   pngDimensions,
   posterPages,
   type ExportBounds,
+  type PrintDecoration,
   type TreeSceneInput,
 } from './scene';
 import {
@@ -22,6 +24,8 @@ import './tree-export.css';
 
 export type TreeExportDialogProps = {
   layout: FamilyLayout;
+  printSource?: PrintSource;
+  siblingOrders?: readonly SiblingOrder[];
   appearance: TreeAppearance;
   title: string;
   scopeLabel: string;
@@ -33,6 +37,17 @@ export type TreeExportDialogProps = {
   validateAccess: () => Promise<boolean>;
 };
 export function TreeExportDialog(props: TreeExportDialogProps) {
+  const [style, setStyle] = useState<'diagram' | 'framed'>('diagram');
+  const [rowLimit, setRowLimit] = useState(0);
+  const [hideSpouses, setHideSpouses] = useState(false);
+  const [paperColor, setPaperColor] = useState('#faf0d8');
+  const [decoration, setDecoration] = useState<PrintDecoration>({
+    leftVerse: 'Tổ tiên gây dựng cơ đồ',
+    rightVerse: 'Con cháu gìn giữ nếp nhà',
+    hideDates: false,
+    hidePortraits: false,
+  });
+  const [exportedAt] = useState(() => new Date());
   const [format, setFormat] = useState<'png' | 'pdf'>('png');
   const [pngScale, setPngScale] = useState<1 | 2>(1);
   const [paper, setPaper] = useState<'a4' | 'a3'>('a3');
@@ -42,7 +57,7 @@ export function TreeExportDialog(props: TreeExportDialogProps) {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [preview, setPreview] = useState<{ key: string; url: string } | null>(null);
-  const [previewError, setPreviewError] = useState('');
+  const [previewError, setPreviewError] = useState<{ key: string; message: string } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const active = useRef<AbortController | null>(null);
   useLockedDialogFocus(dialog, busy);
@@ -61,6 +76,8 @@ export function TreeExportDialog(props: TreeExportDialogProps) {
         props.partial,
         props.generations ? [...props.generations] : null,
         props.viewport,
+        props.printSource,
+        props.siblingOrders,
       ]),
     [
       props.scopeKey,
@@ -71,6 +88,8 @@ export function TreeExportDialog(props: TreeExportDialogProps) {
       props.partial,
       props.generations,
       props.viewport,
+      props.printSource,
+      props.siblingOrders,
     ],
   );
   const [initialSignature] = useState(contentSignature);
@@ -82,28 +101,73 @@ export function TreeExportDialog(props: TreeExportDialogProps) {
     active.current?.abort();
     exit.requestClose();
   };
-  const bounds = area === 'viewport' ? props.viewport : undefined;
+  const framed = style === 'framed';
+  const outputFormat = framed ? 'png' : format;
+  const cropped = !framed && area === 'viewport';
+  const rowCount = framed
+    ? Math.max(
+        0,
+        ...[...props.layout.people, ...props.layout.references].map(
+          ({ depth }) => (depth ?? 0) + 1,
+        ),
+      )
+    : 0;
+  const printLayout = useMemo(
+    () =>
+      framed && props.printSource
+        ? layoutForPrint(
+            props.layout,
+            props.printSource,
+            props.siblingOrders ?? [],
+            rowLimit,
+            hideSpouses,
+          )
+        : props.layout,
+    [framed, props.layout, props.printSource, props.siblingOrders, rowLimit, hideSpouses],
+  );
   const input: TreeSceneInput = {
-    layout: props.layout,
-    appearance: props.appearance,
+    layout: printLayout,
+    appearance: framed
+      ? {
+          ...props.appearance,
+          font: 'noto-serif',
+          pattern: 'plain',
+          backgroundColor: paperColor,
+          imageUrl: undefined,
+        }
+      : props.appearance,
     title: props.title,
-    scopeLabel: area === 'viewport' ? 'Khung nhìn hiện tại' : props.scopeLabel,
+    scopeLabel: cropped
+      ? 'Khung nhìn hiện tại'
+      : framed && rowLimit
+        ? `${rowLimit} đời đầu · ${props.scopeLabel}`
+        : props.scopeLabel,
     partial: props.partial,
     generations: props.generations,
-    bounds,
+    bounds: cropped ? props.viewport : undefined,
+    exportedAt,
+    print: framed ? decoration : undefined,
   };
   const scene = buildTreeScene(input);
-  const previewKey = `${contentSignature}:${area}`;
+  const previewKey = JSON.stringify([
+    contentSignature,
+    cropped,
+    style,
+    rowLimit,
+    hideSpouses,
+    paperColor,
+    decoration,
+  ]);
   let sizeNotice = '',
     problem = '';
   try {
-    if (format === 'png') {
+    if (outputFormat === 'png') {
       const size = pngDimensions(scene.width, scene.height, pngScale);
       sizeNotice = `${size.width.toLocaleString('vi-VN')} × ${size.height.toLocaleString('vi-VN')} px`;
     } else {
       const pages =
         pagination === 'poster'
-          ? posterPages(scene.bounds, paper, props.layout.cardWidth, props.layout.cardHeight).length
+          ? posterPages(scene.bounds, paper, input.layout.cardWidth, input.layout.cardHeight).length
           : 1;
       sizeNotice = `${pages} trang ${paper.toUpperCase()} ngang${pagination === 'fit' ? ' · thu vừa một trang' : ''}`;
     }
@@ -129,33 +193,29 @@ export function TreeExportDialog(props: TreeExportDialogProps) {
   useEffect(() => {
     const controller = new AbortController();
     let url: string | undefined;
-    const data: TreeSceneInput = {
-      layout: props.layout,
-      appearance: props.appearance,
-      title: props.title,
-      scopeLabel: area === 'viewport' ? 'Khung nhìn hiện tại' : props.scopeLabel,
-      partial: props.partial,
-      generations: props.generations,
-      bounds: area === 'viewport' ? props.viewport : undefined,
-    };
-    void prepareTreeScene(data, controller.signal)
+    void prepareTreeScene(input, controller.signal)
       .then((prepared) => {
         if (controller.signal.aborted) return;
         url = URL.createObjectURL(
           new Blob([buildTreeScene(prepared).svg], { type: 'image/svg+xml;charset=utf-8' }),
         );
         setPreview({ key: previewKey, url });
-        setPreviewError('');
+        setPreviewError(null);
       })
       .catch((error) => {
         if (!controller.signal.aborted)
-          setPreviewError(error instanceof Error ? error.message : 'Không tải được bản xem trước.');
+          setPreviewError({
+            key: previewKey,
+            message: error instanceof Error ? error.message : 'Không tải được bản xem trước.',
+          });
       });
     return () => {
       controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [contentSignature, area, previewKey]);
+  }, [previewKey]);
+  const currentPreviewError =
+    previewError && previewError.key === previewKey ? previewError.message : '';
   const perform = async () => {
     if (busy || problem) return;
     const controller = new AbortController();
@@ -175,7 +235,7 @@ export function TreeExportDialog(props: TreeExportDialogProps) {
           'Quyền xem hoặc dữ liệu đã thay đổi. Đóng cửa sổ và tải lại cây trước khi xuất.',
         );
       if (!current()) return;
-      const options: TreeExportOptions = { format, pngScale, paper, pagination };
+      const options: TreeExportOptions = { format: outputFormat, pngScale, paper, pagination };
       const blob = await createTreeExport(input, options, controller.signal, (text) => {
         if (current()) setNotice(text);
       });
@@ -184,7 +244,7 @@ export function TreeExportDialog(props: TreeExportDialogProps) {
       if (!(await props.validateAccess()))
         throw new Error('Quyền xem hoặc dữ liệu đã thay đổi. Bản xuất đã được hủy.');
       if (!current()) return;
-      saveTreeBlob(blob, format);
+      saveTreeBlob(blob, outputFormat);
       setNotice('Đã chuẩn bị tệp tải xuống. Bạn có thể mở tệp để xem hoặc in.');
     } catch (error) {
       if (current()) {
@@ -225,47 +285,155 @@ export function TreeExportDialog(props: TreeExportDialogProps) {
       </header>
       <div className="tree-export-body">
         <div className="tree-export-controls">
-          <fieldset disabled={busy}>
-            <legend>Định dạng</legend>
-            <div className="tree-export-formats">
-              <label>
-                <input
-                  type="radio"
-                  name="tree-export-format"
-                  disabled={busy}
-                  checked={format === 'png'}
-                  onChange={() => setFormat('png')}
-                />
-                <FileImage size={18} />
-                Ảnh PNG
-              </label>
-              <label>
-                <input
-                  type="radio"
-                  name="tree-export-format"
-                  disabled={busy}
-                  checked={format === 'pdf'}
-                  onChange={() => setFormat('pdf')}
-                />
-                <FileText size={18} />
-                Tài liệu PDF
-              </label>
-            </div>
-          </fieldset>
-          <label>
-            Phạm vi
+          <label className="tree-export-style">
+            Kiểu bản xuất
             <select
               className="select"
+              value={style}
               disabled={busy}
-              value={area}
-              aria-label="Phạm vi"
-              onChange={(e) => setArea(e.target.value as typeof area)}
+              onChange={(event) => setStyle(event.target.value === 'framed' ? 'framed' : 'diagram')}
             >
-              <option value="loaded">{props.scopeLabel}</option>
-              {props.viewport && <option value="viewport">Khung nhìn hiện tại</option>}
+              <option value="diagram">Sơ đồ gia phả</option>
+              <option value="framed">Phả đồ tranh treo</option>
             </select>
           </label>
-          {format === 'png' ? (
+          {!framed && (
+            <fieldset disabled={busy}>
+              <legend>Định dạng</legend>
+              <div className="tree-export-formats">
+                <label>
+                  <input
+                    type="radio"
+                    name="tree-export-format"
+                    disabled={busy}
+                    checked={format === 'png'}
+                    onChange={() => setFormat('png')}
+                  />
+                  <FileImage size={18} />
+                  Ảnh PNG
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="tree-export-format"
+                    disabled={busy}
+                    checked={format === 'pdf'}
+                    onChange={() => setFormat('pdf')}
+                  />
+                  <FileText size={18} />
+                  Tài liệu PDF
+                </label>
+              </div>
+            </fieldset>
+          )}
+          {!framed && (
+            <label>
+              Phạm vi
+              <select
+                className="select"
+                disabled={busy}
+                value={area}
+                aria-label="Phạm vi"
+                onChange={(e) => setArea(e.target.value as typeof area)}
+              >
+                <option value="loaded">{props.scopeLabel}</option>
+                {props.viewport && <option value="viewport">Khung nhìn hiện tại</option>}
+              </select>
+            </label>
+          )}
+          {framed && (
+            <fieldset className="tree-print-options" disabled={busy}>
+              <legend>Trang trí phả đồ</legend>
+              <label className="tree-print-short">
+                Màu nền
+                <select
+                  className="select"
+                  value={paperColor}
+                  onChange={(event) =>
+                    setPaperColor(event.target.value === '#f8f3e5' ? '#f8f3e5' : '#faf0d8')
+                  }
+                >
+                  <option value="#faf0d8">Giấy dó vàng</option>
+                  <option value="#f8f3e5">Giấy ngà</option>
+                </select>
+              </label>
+              {props.printSource && (
+                <label className="tree-print-short">
+                  Số đời trong phạm vi
+                  <select
+                    className="select"
+                    value={rowLimit}
+                    onChange={(event) => setRowLimit(Number(event.target.value))}
+                  >
+                    <option value={0}>Tất cả đã tải</option>
+                    {Array.from({ length: rowCount - 1 }, (_, index) => (
+                      <option key={index + 1} value={index + 1}>
+                        {index + 1} đời đầu
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label>
+                Câu đối trái
+                <input
+                  className="input"
+                  value={decoration.leftVerse}
+                  maxLength={56}
+                  onChange={(event) =>
+                    setDecoration({ ...decoration, leftVerse: event.target.value })
+                  }
+                />
+              </label>
+              <label>
+                Câu đối phải
+                <input
+                  className="input"
+                  value={decoration.rightVerse}
+                  maxLength={56}
+                  onChange={(event) =>
+                    setDecoration({ ...decoration, rightVerse: event.target.value })
+                  }
+                />
+              </label>
+              <div className="tree-print-toggles">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={decoration.hideDates}
+                    onChange={(event) =>
+                      setDecoration({ ...decoration, hideDates: event.target.checked })
+                    }
+                  />{' '}
+                  Ẩn năm sinh/mất
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={decoration.hidePortraits}
+                    onChange={(event) =>
+                      setDecoration({ ...decoration, hidePortraits: event.target.checked })
+                    }
+                  />{' '}
+                  Ẩn hình đại diện
+                </label>
+                {props.printSource && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={hideSpouses}
+                      onChange={(event) => setHideSpouses(event.target.checked)}
+                    />{' '}
+                    Ẩn vợ/chồng ngoài nhánh
+                  </label>
+                )}
+              </div>
+              {hideSpouses && (
+                <small>Giữ người có nhánh riêng và cha/mẹ cần thiết để nối con.</small>
+              )}
+            </fieldset>
+          )}
+          {outputFormat === 'png' ? (
             <label>
               Độ phân giải
               <select
@@ -318,8 +486,9 @@ export function TreeExportDialog(props: TreeExportDialogProps) {
             {sizeNotice} · {scene.peopleCount} hồ sơ trong phạm vi
           </p>
           <p className="muted">
-            Bản xuất dùng nền và chữ đang chọn; giữ các liên kết, năm sinh/mất và chú giải. Không
-            kèm nút hoặc menu thao tác.
+            {framed
+              ? 'Ảnh PNG dùng cùng bố cục và tùy chọn như bản xem trước.'
+              : 'Bản xuất dùng nền và chữ đang chọn, giữ các liên kết, năm sinh/mất và chú giải.'}
           </p>
           {props.partial && (
             <p className="tree-export-warning" role="status">
@@ -335,8 +504,8 @@ export function TreeExportDialog(props: TreeExportDialogProps) {
         <div className="tree-export-preview" aria-label="Xem trước sơ đồ xuất">
           {preview?.key === previewKey ? (
             <img src={preview.url} alt="Bản xem trước sơ đồ gia phả sẽ xuất" />
-          ) : previewError ? (
-            <p className="field-error">{previewError}</p>
+          ) : currentPreviewError ? (
+            <p className="field-error">{currentPreviewError}</p>
           ) : (
             <p>
               <LoaderCircle className="spin" size={20} />
@@ -361,11 +530,13 @@ export function TreeExportDialog(props: TreeExportDialogProps) {
         </button>
         <button
           className="button button-primary"
-          disabled={busy || !!problem || !!previewError}
+          disabled={
+            busy || !!problem || !!currentPreviewError || (framed && preview?.key !== previewKey)
+          }
           onClick={() => void perform()}
         >
           <Download size={17} />
-          {busy ? 'Đang xuất…' : format === 'png' ? 'Tải ảnh PNG' : 'Tải PDF'}
+          {busy ? 'Đang xuất…' : outputFormat === 'png' ? 'Tải ảnh PNG' : 'Tải PDF'}
         </button>
       </footer>
     </dialog>
