@@ -99,7 +99,7 @@ test('the sidebar highlight glides to the chosen item, which then lights up itse
   const nav = sidebar(page);
   const offsets = await nav.evaluate((element) =>
     Object.fromEntries(
-      [...element.querySelectorAll<HTMLElement>(':scope > .nav-item')].map((item) => [
+      [...element.querySelectorAll<HTMLElement>('.nav-item')].map((item) => [
         item.textContent!.trim(),
         item.offsetTop,
       ]),

@@ -34,13 +34,20 @@ const LINE_GAP = 28;
 const STEP = CARD_WIDTH + PARTNER_GAP;
 
 export type SiblingOrder = { parentId: number; olderMemberId: number; youngerMemberId: number };
-export type PlacedPerson = { node: BackendNode; x: number; y: number; depth: number };
+export type PlacedPerson = {
+  node: BackendNode;
+  x: number;
+  y: number;
+  depth: number;
+  householdLead?: boolean;
+};
 /** A second place for someone drawn elsewhere (e.g. a married daughter in her parents' family). */
 export type PlacedReference = {
   key: string;
   node: BackendNode;
   x: number;
   y: number;
+  depth?: number;
   /** The person whose household holds the full card, to say where to look. */
   via: BackendNode | null;
   /** How `via` relates to this person: their spouse, the other parent of a child, a parent. */
@@ -650,7 +657,13 @@ export function layoutFamily(
     household.depth = depth;
     maxDepth = Math.max(maxDepth, depth);
     household.members.forEach((id, index) =>
-      placedPeople.push({ node: byId.get(id)!, x: left + index * STEP, y: rowTop(depth), depth }),
+      placedPeople.push({
+        node: byId.get(id)!,
+        x: left + index * STEP,
+        y: rowTop(depth),
+        depth,
+        householdLead: id === (household.anchor ?? household.members[0]),
+      }),
     );
     for (const group of measure(household).groups)
       group.items.forEach((item, index) => {
@@ -693,6 +706,7 @@ export function layoutFamily(
     const via = viaOf(personId);
     const link = (links.get(personId) ?? []).find((item) => item.other === via);
     return {
+      depth: spot.depth,
       key: `${spot.household.key}:${personId}`,
       node: byId.get(personId)!,
       x: spot.x,

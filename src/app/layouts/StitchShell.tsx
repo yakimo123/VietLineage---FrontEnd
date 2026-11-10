@@ -1,6 +1,14 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronRight, HelpCircle, LogOut, Menu, X, type LucideIcon } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  HelpCircle,
+  LogOut,
+  Menu,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from '@/features/auth/session';
 import { Avatar, Brand, PageLoading } from '@/shared/ui';
@@ -16,6 +24,7 @@ export type ShellNavItem = {
   to: string;
   label: string;
   icon: LucideIcon;
+  group?: string;
   /** Keeps a matching link unhighlighted (e.g. the member list while on one's own profile). */
   inactive?: boolean;
   /** Short marker after the label, e.g. “Đang hoàn thiện”. */
@@ -109,6 +118,7 @@ export function StitchShell({
   const [showInfo, setShowInfo] = useState(false);
   const [logoutError, setLogoutError] = useState('');
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, string>>({});
   const dialogRef = useRef<HTMLDialogElement>(null);
   const menuRef = useRef<HTMLDialogElement>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -119,7 +129,7 @@ export function StitchShell({
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const confirmNavigation = useConfirmNavigation();
-  const { pathname } = useLocation();
+  const { pathname, key: locationKey } = useLocation();
 
   async function logout() {
     if (isLoggingOut) return;
@@ -154,13 +164,13 @@ export function StitchShell({
   useLayoutEffect(() => {
     const nav = sidebarRef.current?.querySelector<HTMLElement>('nav');
     const glide = nav?.querySelector<HTMLElement>(':scope > .nav-glide');
-    const active = nav?.querySelector<HTMLElement>(':scope > .nav-item.active');
+    const active = nav?.querySelector<HTMLElement>('.nav-item.active:not([hidden] .nav-item)');
     const from = lastActive.current;
     lastActive.current = active ? { top: active.offsetTop, height: active.offsetHeight } : null;
     if (!nav || !glide || !active || !from || from.top === active.offsetTop || !motionAllowed())
       return;
     return glideNavigation(nav, glide, from, active);
-  }, [pathname, navigationKey]);
+  }, [pathname, navigationKey, collapsedGroups]);
   useEffect(() => {
     const menu = menuRef.current;
     if (!menuOpen) {
@@ -189,7 +199,13 @@ export function StitchShell({
   }, [showInfo]);
 
   const close = () => setMenuOpen(false);
-  const sidebarContent = (
+  const groups = new Map<string | undefined, ShellNavItem[]>();
+  for (const item of navigation) {
+    const items = groups.get(item.group);
+    if (items) items.push(item);
+    else groups.set(item.group, [item]);
+  }
+  const sidebarContent = (surface: 'desktop' | 'mobile') => (
     <>
       <div className="sidebar-brand">
         <Brand />
@@ -200,37 +216,73 @@ export function StitchShell({
       {sidebarLead}
       <nav aria-label="Điều hướng chính">
         <span className="nav-glide" aria-hidden="true" />
-        {navigation.map(({ to, label, icon: Icon, inactive, note, activeOn }) => {
-          const content = (
-            <>
-              <Icon size={21} />
-              <span>{label}</span>
-              {note && <small className="nav-item-note">{note}</small>}
-            </>
+        {[...groups].map(([label, items], index) => {
+          const links = items.map(({ to, label, icon: Icon, inactive, note, activeOn }) => {
+            const content = (
+              <>
+                <Icon size={21} />
+                <span>{label}</span>
+                {note && <small className="nav-item-note">{note}</small>}
+              </>
+            );
+            // A screen reached from this item (not its own address) keeps the item highlighted.
+            return activeOn?.includes(pathname) && !inactive ? (
+              <Link
+                key={to}
+                aria-current="page"
+                className="nav-item active"
+                to={to}
+                onClick={close}
+                {...intentProps(() => preloadScreen(to))}
+              >
+                {content}
+              </Link>
+            ) : (
+              <NavLink
+                key={to}
+                aria-current={inactive ? false : 'page'}
+                className={({ isActive }) => `nav-item ${isActive && !inactive ? 'active' : ''}`}
+                to={to}
+                onClick={close}
+                {...intentProps(() => preloadScreen(to))}
+              >
+                {content}
+              </NavLink>
+            );
+          });
+          if (!label) return links;
+          const panelId = `${surface}-nav-group-${index}`;
+          const current = items.some(
+            ({ to, inactive, activeOn }) =>
+              !inactive &&
+              (pathname === to || pathname.startsWith(`${to}/`) || activeOn?.includes(pathname)),
           );
-          // A screen reached from this item (not its own address) keeps the item highlighted.
-          return activeOn?.includes(pathname) && !inactive ? (
-            <Link
-              key={to}
-              aria-current="page"
-              className="nav-item active"
-              to={to}
-              onClick={close}
-              {...intentProps(() => preloadScreen(to))}
-            >
-              {content}
-            </Link>
-          ) : (
-            <NavLink
-              key={to}
-              aria-current={inactive ? false : 'page'}
-              className={({ isActive }) => `nav-item ${isActive && !inactive ? 'active' : ''}`}
-              to={to}
-              onClick={close}
-              {...intentProps(() => preloadScreen(to))}
-            >
-              {content}
-            </NavLink>
+          const expanded =
+            !(label in collapsedGroups) || (current && collapsedGroups[label] !== locationKey);
+          return (
+            <div className="sidebar-group" key={label}>
+              <button
+                type="button"
+                className="sidebar-group-toggle"
+                aria-expanded={expanded}
+                aria-controls={panelId}
+                data-current={current}
+                onClick={() =>
+                  setCollapsedGroups((previous) => {
+                    const next = { ...previous };
+                    if (expanded) next[label] = locationKey;
+                    else delete next[label];
+                    return next;
+                  })
+                }
+              >
+                {label}
+                <ChevronDown size={16} aria-hidden="true" />
+              </button>
+              <div id={panelId} className="sidebar-group-items" hidden={!expanded}>
+                {links}
+              </div>
+            </div>
           );
         })}
       </nav>
@@ -280,7 +332,7 @@ export function StitchShell({
         Đến nội dung chính
       </a>
       <aside ref={sidebarRef} className="sidebar desktop-sidebar">
-        {sidebarContent}
+        {sidebarContent('desktop')}
       </aside>
       <dialog
         id="mobile-navigation"
@@ -294,7 +346,7 @@ export function StitchShell({
           if (isDialogBackdropClick(event)) close();
         }}
       >
-        <aside className="sidebar">{sidebarContent}</aside>
+        <aside className="sidebar">{sidebarContent('mobile')}</aside>
       </dialog>
       <div className="workspace">
         <header className="app-topbar">

@@ -17,6 +17,8 @@ import { StitchShell, type ShellNavItem } from './StitchShell';
 const personalPaths = ['/notifications', '/account', '/platform'];
 /** Stitch screens whose server features do not exist yet; they stay visible and labelled. */
 const developingPaths = new Set<string>();
+const clanManagement = new Set(['/donations', '/subscription', '/administration']);
+const systemSettings = new Set(['/settings/privacy', '/account']);
 
 export function apiNavigation(isOwner: boolean, platformAdmin = false): ShellNavItem[] {
   const items = stitchNavigation
@@ -30,10 +32,24 @@ export function apiNavigation(isOwner: boolean, platformAdmin = false): ShellNav
           : developingPaths.has(item.to)
             ? { ...item, note: 'Đang hoàn thiện' }
             : item,
-    );
+    )
+    .map((item) => ({
+      ...item,
+      group:
+        item.to === '/dashboard'
+          ? undefined
+          : clanManagement.has(item.to)
+            ? 'Quản lý dòng họ'
+            : systemSettings.has(item.to)
+              ? 'Hệ thống'
+              : 'Gia phả & hoạt động',
+    }));
   // Only for accounts the server confirms on `/admin/me`; never from a role name.
   return platformAdmin
-    ? [...items, { to: '/platform', label: 'Quản trị hệ thống', icon: ServerCog }]
+    ? [
+        ...items,
+        { to: '/platform', label: 'Quản trị hệ thống', icon: ServerCog, group: 'Hệ thống' },
+      ]
     : items;
 }
 
@@ -49,7 +65,7 @@ export function ApiAppLayout() {
 function ScopedLayout() {
   const { session } = useSession();
   const { pathname, search } = useLocation();
-  const { clan, state, isOwner, clanId } = useApiClan();
+  const { clan, state, isOwner, clanId, tree } = useApiClan();
   const owner = isOwner === true;
   const platformAdmin = Boolean(usePlatformAdmin().data);
   const resolved = resolveAppNavigation(pathname, search, '/account', owner);
@@ -61,6 +77,9 @@ function ScopedLayout() {
   // With the server, this screen holds the clan's conventions (the sidebar calls it so too).
   const title = pathname === '/settings/privacy' ? 'Cài đặt tộc hệ' : resolved.title;
   const pageIdentity = pathname === '/relationships' ? `${pathname}:${title}` : pathname;
+  const addOnTree = pathname === '/tree' && state === 'ready' && Boolean(tree);
+  const addParams = new URLSearchParams(search);
+  addParams.set('addMember', '1');
   const personal = personalPaths.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
@@ -86,7 +105,9 @@ function ScopedLayout() {
           owner && (
             <Link
               className="button button-primary full-width sidebar-add"
-              to="/members/new"
+              to={addOnTree ? { pathname, search: addParams.toString() } : '/members/new'}
+              replace={addOnTree}
+              preventScrollReset={addOnTree}
               onClick={close}
             >
               <Plus size={20} />

@@ -37,6 +37,7 @@ import { rememberCodesEnded } from '../code-reset';
 import { useManagedPosts, useManagedWebsite } from '../queries';
 import { SitePreview, type PreviewMode } from './SitePreview';
 import { WebsitePosts } from './WebsitePosts';
+import { WebsiteAppearancePreview } from './WebsiteAppearancePreview';
 import {
   AccessCodes,
   AudienceSection,
@@ -56,20 +57,33 @@ export function ApiWebsiteEditorPage() {
 }
 
 function Editor() {
-  const { clanId } = useActiveClan();
+  const { clan, clanId } = useActiveClan();
   const site = useManagedWebsite(clanId);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   return (
     <div className="administration-page public-editor-page api-website-editor">
       <ApiAdminHeader
         title="Tùy chỉnh trang dòng họ"
         description="Lời giới thiệu và bài viết để cả dòng họ cùng đọc, cùng nhớ."
         actions={
-          site.data?.isPublished ? (
-            <Link className="button button-secondary" to="/website">
-              <Eye size={17} aria-hidden="true" />
-              Xem trang như thành viên
-            </Link>
-          ) : undefined
+          <>
+            {site.isSuccess && (
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => setAppearanceOpen(true)}
+              >
+                <Palette size={17} aria-hidden="true" />
+                Xem thử giao diện
+              </button>
+            )}
+            {site.data?.isPublished && (
+              <Link className="button button-secondary" to="/website">
+                <Eye size={17} aria-hidden="true" />
+                Xem trang như thành viên
+              </Link>
+            )}
+          </>
         }
       />
       {site.isPending ? (
@@ -84,6 +98,15 @@ function Editor() {
         <WebsiteEditor key={site.data.id} site={site.data} />
       ) : (
         <CreateWebsite />
+      )}
+      {appearanceOpen && site.isSuccess && (
+        <WebsiteAppearancePreview
+          key={clanId}
+          clanName={clan.name}
+          title={site.data?.title ?? clan.name}
+          description={site.data?.description ?? clan.description ?? ''}
+          onClose={() => setAppearanceOpen(false)}
+        />
       )}
     </div>
   );

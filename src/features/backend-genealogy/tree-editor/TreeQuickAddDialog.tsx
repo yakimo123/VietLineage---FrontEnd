@@ -56,38 +56,39 @@ const roleOf = (gender: string | null | undefined): ParentRole | null =>
   gender === 'MALE' ? 'FATHER' : gender === 'FEMALE' ? 'MOTHER' : null;
 
 /**
- * “Thêm con” / “Thêm vợ / chồng” in a box over the tree, as asked in the 02/11 review: the
- * few facts usually known, the other parent among the person's partners, the marriage state.
- * Everything else stays on the full profile form, which the saved profile opens to.
+ * Adds a profile in place. When opened from a person, the same box records the family links.
  */
 export function TreeQuickAddDialog({
   treeId,
-  person,
-  graph,
-  partnersComplete,
-  mode,
-  generation,
+  treeName,
+  relation,
   onSaved,
   onPartial,
   onClose,
 }: {
   treeId: number;
-  person: BackendNode;
-  /** The loaded tree: partners and their state come from its recorded edges. */
-  graph: BackendGraph;
-  /** Only the successful whole-tree read can establish that no other partner was omitted. */
-  partnersComplete: boolean;
-  mode: QuickAdd;
-  generation?: number;
+  treeName: string;
+  relation?: {
+    person: BackendNode;
+    graph: BackendGraph;
+    /** Only the successful whole-tree read can establish that no other partner was omitted. */
+    partnersComplete: boolean;
+    mode: QuickAdd;
+    generation?: number;
+  };
   onSaved: (memberId: number) => void;
   /** Saved, but some links were refused: the profile page shows what to finish. */
   onPartial: (memberId: number, failed: number) => void;
   onClose: () => void;
 }) {
   const id = useId();
-  const child = mode.kind === 'child';
+  const child = relation?.mode.kind === 'child' ? relation : undefined;
+  const spouse = relation?.mode.kind === 'spouse' ? relation : undefined;
+  const graph = relation?.graph;
+  const personId = relation?.person.id;
   const completePartners =
-    partnersComplete &&
+    relation?.partnersComplete &&
+    graph &&
     !graph.limitReached &&
     !graph.hasMore &&
     graph.completeness === 'SCOPE_COMPLETE' &&
@@ -95,16 +96,18 @@ export function TreeQuickAddDialog({
     graph.focusMemberId == null;
   const partners = useMemo(
     () =>
-      familyOf(graph, person.id).partners.map(({ node, edge }) => ({
-        node,
-        ended: apart.has(edge.partnershipState ?? ''),
-      })),
-    [graph, person.id],
+      graph && personId !== undefined
+        ? familyOf(graph, personId).partners.map(({ node, edge }) => ({
+            node,
+            ended: apart.has(edge.partnershipState ?? ''),
+          }))
+        : [],
+    [graph, personId],
   );
   const current = partners.filter((partner) => !partner.ended);
   const [draft, setDraft] = useState<Draft>(() => ({
     fullName: '',
-    gender: child ? 'MALE' : (opposite[person.gender ?? ''] ?? 'UNKNOWN'),
+    gender: child ? 'MALE' : (opposite[spouse?.person.gender ?? ''] ?? 'UNKNOWN'),
     alias: '',
     deceased: false,
     birth: emptyDateDraft(),
@@ -114,7 +117,10 @@ export function TreeQuickAddDialog({
     biography: '',
     restricted: false,
     avatarUrl: null,
-    role: mode.kind === 'child' ? (mode.role ?? roleOf(person.gender)) : null,
+    role:
+      relation?.mode.kind === 'child'
+        ? (relation.mode.role ?? roleOf(relation.person.gender))
+        : null,
     // One partner still together is the usual other parent, shown and easy to change; with
     // several (or only past ones) the owner picks, so a child never lands under the wrong mother.
     otherParent: !completePartners
@@ -169,9 +175,9 @@ export function TreeQuickAddDialog({
   const needsParentChoice =
     draft.otherParent === 'choose' || (!completePartners && !otherParentChosen);
   const nameOf = (memberId: number) =>
-    memberId === person.id
-      ? person.fullName
-      : (graph.nodes.find((node) => node.id === memberId)?.fullName ?? '');
+    memberId === relation?.person.id
+      ? relation.person.fullName
+      : (graph?.nodes.find((node) => node.id === memberId)?.fullName ?? '');
 
   const selectPhoto = async (file: File) => {
     if (!isCurrent()) return;
@@ -209,7 +215,7 @@ export function TreeQuickAddDialog({
     const fullName = draft.fullName.trim();
     if (!fullName) throw new Error('Hãy nhập họ và tên.');
     const sourceNote = draft.relationSource.trim();
-    if (!sourceNote) throw new Error('Hãy ghi nguồn thông tin cho quan hệ gia đình.');
+    if (relation && !sourceNote) throw new Error('Hãy ghi nguồn thông tin cho quan hệ gia đình.');
     const alias = draft.alias.trim();
     const profile: MemberCreate = {
       familyTreeId: treeId,
@@ -228,8 +234,9 @@ export function TreeQuickAddDialog({
       generationLevel: null,
     };
     const plans: RelationPlan[] = [];
-    if (mode.kind === 'child') {
-      if (!draft.role) throw new Error(`Hãy chọn ${person.fullName} là cha hay mẹ của người con.`);
+    if (child) {
+      if (!draft.role)
+        throw new Error(`Hãy chọn ${child.person.fullName} là cha hay mẹ của người con.`);
       if (needsParentChoice)
         throw new Error(
           `Hãy chọn ${otherRole === 'MOTHER' ? 'mẹ' : 'cha'} của người con, hoặc chọn “Chưa rõ”.`,
@@ -243,16 +250,16 @@ export function TreeQuickAddDialog({
           sourceNote,
           title: `Thêm ${parentWord(role)} ${nameOf(parentId)} cho ${name}`,
         });
-      plans.push(link(person.id, draft.role));
+      plans.push(link(child.person.id, draft.role));
       if (otherParentId && otherRole) plans.push(link(otherParentId, otherRole));
-    } else
+    } else if (spouse)
       plans.push(
         spousePlan({
           fromId: memberId,
-          toId: person.id,
+          toId: spouse.person.id,
           terms: draft,
           sourceNote,
-          title: `Ghi nhận ${unionWord(draft)} của ${name} với ${person.fullName}`,
+          title: `Ghi nhận ${unionWord(draft)} của ${name} với ${spouse.person.fullName}`,
         }),
       );
     return { profile, plans };
@@ -310,13 +317,15 @@ export function TreeQuickAddDialog({
     if (dirty && !leaving) setLeaving(true);
     else onClose();
   };
-  const personLine = `${person.fullName}${generation ? ` (đời ${generation})` : ''}`;
+  const subtitle = relation
+    ? `Từ: ${relation.person.fullName}${relation.generation ? ` (đời ${relation.generation})` : ''}`
+    : treeName;
   const formId = `${id}-form`;
   const otherWord = otherRole === 'FATHER' ? 'Cha' : 'Mẹ';
   return (
     <PanelDialog
-      title={child ? 'Thêm con' : 'Thêm vợ / chồng'}
-      subtitle={`Từ: ${personLine}`}
+      title={child ? 'Thêm con' : spouse ? 'Thêm vợ / chồng' : 'Thêm thành viên'}
+      subtitle={subtitle}
       busy={busy}
       className="tree-quick-add"
       onClose={close}
@@ -387,11 +396,11 @@ export function TreeQuickAddDialog({
                     <span className="tree-quick-add-caption">
                       {draft.role === 'FATHER' ? 'Cha' : 'Mẹ'}
                     </span>
-                    <strong>{person.fullName}</strong>
+                    <strong>{child.person.fullName}</strong>
                   </div>
                 ) : (
                   <label className="field">
-                    <span className="tree-quick-add-caption">{person.fullName} là</span>
+                    <span className="tree-quick-add-caption">{child.person.fullName} là</span>
                     <select
                       className="select"
                       value=""
@@ -463,23 +472,27 @@ export function TreeQuickAddDialog({
                   ? 'Cây chưa tải đủ thông tin vợ/chồng. Hãy chọn cha/mẹ còn lại trong danh sách đã tải hoặc chọn “Chưa rõ”.'
                   : partners.length
                     ? 'Con được ghi dưới cặp cha mẹ này; đời thứ tự tính theo cây.'
-                    : `${person.fullName} chưa có vợ/chồng trên cây. Thêm vợ/chồng trước thì đường nối con đi từ giữa hai người.`}
+                    : `${child.person.fullName} chưa có vợ/chồng trên cây. Thêm vợ/chồng trước thì đường nối con đi từ giữa hai người.`}
               </p>
             </section>
           ) : (
-            <section className="tree-quick-add-family" aria-label="Hôn phối với người được chọn">
-              <SpouseTermsFields
-                compact
-                value={draft}
-                onChange={patch}
-                partnerName={person.fullName}
-              />
-            </section>
+            spouse && (
+              <section className="tree-quick-add-family" aria-label="Hôn phối với người được chọn">
+                <SpouseTermsFields
+                  compact
+                  value={draft}
+                  onChange={patch}
+                  partnerName={spouse.person.fullName}
+                />
+              </section>
+            )
           )}
 
           <section className="tree-quick-add-person" aria-labelledby={`${id}-person`}>
             <div className="tree-quick-add-person-head">
-              <h3 id={`${id}-person`}>{child ? 'Người con' : 'Vợ / chồng mới'}</h3>
+              <h3 id={`${id}-person`}>
+                {child ? 'Người con' : spouse ? 'Vợ / chồng mới' : 'Hồ sơ mới'}
+              </h3>
               <label className="tree-quick-add-switch">
                 <input
                   type="checkbox"
@@ -643,18 +656,20 @@ export function TreeQuickAddDialog({
                   onChange={(event) => patch({ biography: event.target.value })}
                 />
               </label>
-              <label className="field">
-                Nguồn thông tin quan hệ *
-                <input
-                  className="input"
-                  maxLength={2000}
-                  value={draft.relationSource}
-                  onChange={(event) => patch({ relationSource: event.target.value })}
-                />
-                <small className="muted">
-                  Ví dụ: Gia phả bản 1990, lời kể của ông Lê Đình Hòa.
-                </small>
-              </label>
+              {relation && (
+                <label className="field">
+                  Nguồn thông tin quan hệ *
+                  <input
+                    className="input"
+                    maxLength={2000}
+                    value={draft.relationSource}
+                    onChange={(event) => patch({ relationSource: event.target.value })}
+                  />
+                  <small className="muted">
+                    Ví dụ: Gia phả bản 1990, lời kể của ông Lê Đình Hòa.
+                  </small>
+                </label>
+              )}
               <p className="muted tree-quick-add-note">
                 Tên húy, tên tự và các mục khác bổ sung trong hồ sơ sau khi lưu.
               </p>

@@ -69,6 +69,7 @@ import { labels } from './model';
 import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { TreeMemberMenu } from './tree-editor/TreeMemberMenu';
 import { TreeQuickAddDialog } from './tree-editor/TreeQuickAddDialog';
+import { AncestorPreviewDialog } from './tree-editor/AncestorPreviewDialog';
 import type { QuickAdd } from './tree-editor/tree-member-actions';
 import { useTreeArrangement } from './tree-editor/use-tree-arrangement';
 import { scaleFamilyLayout } from './tree-editor/tree-arrangement';
@@ -226,6 +227,17 @@ function TreeWorkspace({
   owner: boolean;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const addingMember = searchParams.get('addMember') === '1';
+  const showMemberDialog = (open: boolean) =>
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (open) next.set('addMember', '1');
+        else next.delete('addMember');
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
   const { userId, refresh } = useActiveClan();
   const navigate = useNavigate();
   const warm = useMemberIntent();
@@ -281,6 +293,8 @@ function TreeWorkspace({
   } | null>(null);
   // “Thêm con” / “Thêm vợ / chồng” open in a box over the tree (owner only, see the menu).
   const [quickAdd, setQuickAdd] = useState<{ mode: QuickAdd; memberId: number } | null>(null);
+  const [ancestorPreview, setAncestorPreview] = useState<number | null>(null);
+  const relative = quickAdd && graph.data?.nodes.find((node) => node.id === quickAdd.memberId);
   const [dialog, setDialog] = useState<{
     kind: 'appearance' | 'export';
     scope: string;
@@ -609,10 +623,14 @@ function TreeWorkspace({
             </label>
           )}
           {owner && (
-            <Link className="button button-primary" to="/members/new">
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => showMemberDialog(true)}
+            >
               <Plus size={17} />
               Thêm thành viên
-            </Link>
+            </button>
           )}
         </div>
       </header>
@@ -643,9 +661,13 @@ function TreeWorkspace({
           description="Thêm một thành viên để bắt đầu cây gia phả."
           action={
             owner ? (
-              <Link className="button button-primary" to="/members/new">
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => showMemberDialog(true)}
+              >
                 Thêm thành viên
-              </Link>
+              </button>
             ) : undefined
           }
         />
@@ -680,13 +702,13 @@ function TreeWorkspace({
                 >
                   <option value="all">Toàn bộ cây</option>
                   <option value="FAMILY" disabled={!selected}>
-                    Gia đình quanh người đang chọn
+                    Gia đình của người đã chọn
                   </option>
                   <option value="ANCESTORS" disabled={!selected}>
-                    Tổ tiên của người đang chọn
+                    Tổ tiên của người đã chọn
                   </option>
                   <option value="DESCENDANTS" disabled={!selected}>
-                    Hậu duệ của người đang chọn
+                    Hậu duệ của người đã chọn
                   </option>
                 </select>
               </label>
@@ -752,6 +774,7 @@ function TreeWorkspace({
                 className="genealogy-center"
                 type="button"
                 aria-label="Đưa về người đang chọn"
+                title="Đưa về người đang chọn"
                 onClick={() => {
                   centerSelected(canvas.current, focusId);
                   revealDrawing(canvas.current);
@@ -855,13 +878,10 @@ function TreeWorkspace({
                 Cách đọc sơ đồ
               </summary>
               <p>
-                Vợ chồng đứng cạnh nhau, nối bằng biểu tượng trái tim; một người có thể có nhiều
-                cuộc hôn phối. Mỗi người con được nối từ đúng cặp cha mẹ đã ghi nhận và xếp theo thứ
-                bậc anh em. Nét đứt là quan hệ nuôi dưỡng hoặc pháp lý. Người thuộc hai gia đình
-                (như con gái đã lấy chồng) có thẻ đầy đủ ở một nơi; nơi còn lại là thẻ viền đứt, bấm
-                vào để tới thẻ đầy đủ. Khi chọn một người, nét vàng nối người đó lên tổ tiên theo
-                dòng trực hệ. Trỏ chuột vào một người (hoặc dùng phím Tab tới thẻ của họ) để thấy
-                cha mẹ, vợ chồng và con của họ sáng viền vàng; những người khác mờ đi.
+                Bấm một thẻ để mở các thao tác. Rê chuột hoặc dùng phím Tab để làm nổi bật gia đình
+                của người đó. Nét vàng chỉ dòng trực hệ lên tổ tiên. Trái tim nối cặp vợ chồng.
+                Đường đứt biểu thị quan hệ nuôi dưỡng hoặc pháp lý. Bấm thẻ viền đứt để tới hồ sơ
+                đang hiển thị ở nhánh khác.
                 {numbered?.founder &&
                   ` “Đời thứ” tính từ ${numbered.founder.fullName}, người đứng đầu cây; người kết hôn vào dòng họ mang đời của vợ hoặc chồng, còn gia đình bên thông gia không đánh số đời.`}
               </p>
@@ -1190,7 +1210,12 @@ function TreeWorkspace({
                     Tìm quan hệ
                   </Link>
                   {owner && permittedDetail && !permittedDetail.archived && (
-                    <div className="api-tree-panel-add" role="group" aria-label="Bổ sung gia đình">
+                    <div
+                      className="api-tree-panel-add"
+                      role="group"
+                      aria-labelledby="api-tree-family-actions"
+                    >
+                      <h3 id="api-tree-family-actions">Bổ sung gia đình</h3>
                       <button
                         type="button"
                         className="button button-secondary"
@@ -1224,6 +1249,15 @@ function TreeWorkspace({
                         <Heart size={16} />
                         Thêm vợ/chồng
                       </button>
+                      <button
+                        type="button"
+                        className="button button-ghost api-tree-ancestor-action"
+                        disabled={updating || arranging}
+                        onClick={() => setAncestorPreview(selected.id)}
+                      >
+                        <GitFork size={16} aria-hidden="true" />
+                        Thêm tổ tiên
+                      </button>
                     </div>
                   )}
                   {owner && (
@@ -1246,7 +1280,7 @@ function TreeWorkspace({
               <Info size={16} aria-hidden="true" />
               {[
                 partialGraph &&
-                  'Sơ đồ chỉ hiển thị một phần cây gia phả; hãy chọn một người và phạm vi “quanh người đang chọn” để xem chi tiết.',
+                  'Sơ đồ chỉ hiển thị một phần cây. Chọn một người rồi đổi phạm vi để xem nhánh liên quan.',
                 layout &&
                   layout.otherRelations > 0 &&
                   `${layout.otherRelations} quan hệ khác (giám hộ, ghi nhận anh chị em…) xem trong hồ sơ chi tiết.`,
@@ -1296,42 +1330,58 @@ function TreeWorkspace({
           />
         )}
       {owner &&
-        quickAdd &&
-        graph.data &&
-        (() => {
-          const person = graph.data.nodes.find((node) => node.id === quickAdd.memberId);
-          if (!person) return null;
-          return (
-            <TreeQuickAddDialog
-              key={`${quickAdd.mode.kind}:${person.id}`}
-              treeId={treeId}
-              person={person}
-              // Partners outside a branch view still count: read them on the whole tree.
-              graph={wholeGraph.data ?? graph.data}
-              partnersComplete={
-                wholeGraph.isSuccess && !wholeGraph.isPlaceholderData && !isPartial(wholeGraph.data)
-              }
-              mode={quickAdd.mode}
-              generation={numbered?.of.get(person.id)}
-              onClose={() => setQuickAdd(null)}
-              onSaved={(id) => {
-                setQuickAdd(null);
-                refresh();
-                setSearchParams((current) => {
-                  const next = new URLSearchParams(current);
-                  next.set('focus', String(id));
-                  next.set('saved', 'created');
-                  return next;
-                });
-              }}
-              onPartial={(id, failed) => {
-                setQuickAdd(null);
-                refresh();
-                void navigate(`/members/${id}?created=1&relationIssues=${failed}`);
-              }}
-            />
-          );
-        })()}
+        selected &&
+        permittedDetail &&
+        !permittedDetail.archived &&
+        ancestorPreview === selected.id && (
+          <AncestorPreviewDialog member={selected} onClose={() => setAncestorPreview(null)} />
+        )}
+      {owner && (addingMember || (quickAdd && relative && graph.data)) && (
+        <TreeQuickAddDialog
+          key={addingMember ? 'member' : `${quickAdd?.mode.kind}:${relative?.id}`}
+          treeId={treeId}
+          treeName={treeName}
+          relation={
+            !addingMember && quickAdd && relative && graph.data
+              ? {
+                  person: relative,
+                  // Partners outside a branch view still count: read them on the whole tree.
+                  graph: wholeGraph.data ?? graph.data,
+                  partnersComplete:
+                    wholeGraph.isSuccess &&
+                    !wholeGraph.isPlaceholderData &&
+                    !isPartial(wholeGraph.data),
+                  mode: quickAdd.mode,
+                  generation: numbered?.of.get(relative.id),
+                }
+              : undefined
+          }
+          onClose={() => {
+            setQuickAdd(null);
+            if (addingMember) showMemberDialog(false);
+          }}
+          onSaved={(id) => {
+            setQuickAdd(null);
+            if (addingMember) setScopeMode('all');
+            refresh();
+            setSearchParams(
+              (current) => {
+                const next = new URLSearchParams(current);
+                next.delete('addMember');
+                next.set('focus', String(id));
+                next.set('saved', 'created');
+                return next;
+              },
+              { replace: addingMember },
+            );
+          }}
+          onPartial={(id, failed) => {
+            setQuickAdd(null);
+            refresh();
+            void navigate(`/members/${id}?created=1&relationIssues=${failed}`);
+          }}
+        />
+      )}
       {dialog?.scope === scopeKey &&
         graph.isSuccess &&
         !updating &&
@@ -1351,6 +1401,8 @@ function TreeWorkspace({
           <TreeExportDialog
             key={scopeKey}
             layout={layout}
+            printSource={graph.data}
+            siblingOrders={siblingOrders.data}
             appearance={appearance}
             title={treeName}
             scopeLabel={

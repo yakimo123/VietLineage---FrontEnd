@@ -23,7 +23,7 @@ const personCard = (page: Page) =>
 const menu = (page: Page) => page.getByRole('menu', { name: 'Lê Đình Hòa', exact: true });
 
 /** The recorded owner on the tree, with a new profile 77 saved by the box. */
-async function openTree(page: Page, extra: Record<string, Handler> = {}) {
+async function openTree(page: Page, extra: Record<string, Handler> = {}, empty = false) {
   const rec = recording('owner');
   const profile = (rec.reads['/family-members/9']!.body as { data: object }).data;
   const created = (fields: Record<string, unknown>) => ({
@@ -68,9 +68,78 @@ async function openTree(page: Page, extra: Record<string, Handler> = {}) {
     .getByRole('button', { name: /^Mở cây / })
     .first()
     .click();
-  await expect(personCard(page)).toBeVisible();
+  await expect(
+    empty ? page.getByRole('heading', { name: 'Chưa có thành viên' }) : personCard(page),
+  ).toBeVisible();
   return { rec, traffic, errors, relationships };
 }
+
+test('the tree add shortcuts open one dialog and the first profile appears without a relationship', async ({
+  page,
+}) => {
+  const rec = recording('owner');
+  const graph = (rec.reads[GRAPH]!.body as { data: object }).data;
+  const profile = (rec.reads['/family-members/9']!.body as { data: object }).data;
+  const name = 'Lê Đình Khởi';
+  let saved = false;
+  const { traffic } = await openTree(
+    page,
+    {
+      'GET /family-trees/3/graph': (route, call) =>
+        answer(200, {
+          ...graph,
+          edges: [],
+          nodes: saved
+            ? [{ id: 77, fullName: name, gender: 'UNKNOWN', lifeStatus: 'ALIVE', archived: false }]
+            : [],
+        })(route, call),
+      'GET /family-members/77': answer(200, { ...profile, id: 77, fullName: name }),
+      'POST /family-members': (route, call) => {
+        saved = true;
+        return answer(201, { ...profile, id: 77, fullName: name, gender: 'UNKNOWN' })(route, call);
+      },
+    },
+    true,
+  );
+  const box = page.getByRole('dialog', { name: 'Thêm thành viên' });
+  const actions = page
+    .locator('main')
+    .getByRole('button', { name: 'Thêm thành viên', exact: true });
+  await expect(actions).toHaveCount(2);
+  await actions.first().click();
+  await expect(box).toBeVisible();
+  await box.getByLabel('Họ và tên *').fill('Thông tin đang nhập');
+  await page.keyboard.press('Escape');
+  await expect(box.getByText('Bỏ thông tin đang nhập?')).toBeVisible();
+  await box.getByRole('button', { name: 'Bỏ và đóng' }).click();
+  await expect(box).toHaveCount(0);
+
+  await page
+    .locator('aside.desktop-sidebar')
+    .getByRole('link', { name: 'Thêm thành viên' })
+    .click();
+  await expect(box).toBeVisible();
+  await box.getByRole('button', { name: 'Hủy' }).click();
+  await expect(box).toHaveCount(0);
+  expect(traffic.writes).toEqual([]);
+
+  await actions.last().click();
+  await expect(page).toHaveURL(/\/tree\?addMember=1$/);
+  await expect(box.getByLabel('Họ và tên *')).toBeEmpty();
+  await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
+  await expect(box.getByRole('alert')).toHaveText('Hãy nhập họ và tên.');
+  await box.getByLabel('Họ và tên *').fill(name);
+  await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
+  await expect(box).toHaveCount(0);
+  await expect(page).toHaveURL(/\/tree\?focus=77&saved=created$/);
+  await expect(page.locator('.api-tree-person').filter({ hasText: name })).toBeVisible();
+  expect(traffic.writes).toHaveLength(1);
+  expect(traffic.writes[0]!.body).toMatchObject({
+    familyTreeId: 3,
+    fullName: name,
+    gender: 'UNKNOWN',
+  });
+});
 
 test('a spouse is added in the box with the marriage state and dates, checked before saving', async ({
   page,

@@ -1,9 +1,15 @@
-import { CARD_HEIGHT, CARD_WIDTH, type FamilyLayout } from '../family-layout';
+import { CARD_HEIGHT, CARD_WIDTH, PADDING, type FamilyLayout } from '../family-layout';
 import { lifeYears } from '../lineage';
 import { cardCaption, referenceWhere } from '../tree-text';
 import { TREE_FONTS, treeBackgroundInk, type TreeAppearance } from '../tree-editor/tree-appearance';
 
 export type ExportBounds = { x: number; y: number; width: number; height: number };
+export type PrintDecoration = {
+  leftVerse: string;
+  rightVerse: string;
+  hideDates: boolean;
+  hidePortraits: boolean;
+};
 export type TreeSceneInput = {
   layout: FamilyLayout;
   appearance: TreeAppearance;
@@ -16,6 +22,7 @@ export type TreeSceneInput = {
   imageDataUrl?: string;
   fontCss?: string;
   pageLabel?: string;
+  print?: PrintDecoration;
 };
 export const EXPORT_PADDING = 32;
 export const EXPORT_HEADER = 94;
@@ -105,8 +112,9 @@ function textLines(
   size: number,
   weight = 400,
   fill = '#012d1d',
+  anchor = 'start',
 ) {
-  return `<text x="${x}" y="${y}" fill="${fill}" font-size="${size}" font-weight="${weight}">${lines.map((line, index) => `<tspan x="${x}" dy="${index ? size * 1.3 : 0}">${escapeXml(line)}</tspan>`).join('')}</text>`;
+  return `<text x="${x}" y="${y}" fill="${fill}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}">${lines.map((line, index) => `<tspan x="${x}" dy="${index ? size * 1.3 : 0}">${escapeXml(line)}</tspan>`).join('')}</text>`;
 }
 function initials(name: string) {
   return name
@@ -127,15 +135,55 @@ function connector(path: string, color: string, halo: string, width: number, das
   return `<path ${shape} fill="none" stroke="${halo}" stroke-width="${Math.round((width + 2.2) * 100) / 100}" stroke-linejoin="round"/><path ${shape} fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round"/>`;
 }
 
+function printBorder(width: number, height: number) {
+  const gold = '#a67736';
+  const corner =
+    '<path d="M 0 38 V 0 H 38 M 7 28 V 7 H 28 M 7 20 Q 20 20 20 7" fill="none" stroke-width="2"/><path d="M 28 8 L 32 12 L 28 16 L 24 12 Z" fill="#c19954"/>';
+  return `<g stroke="${gold}"><rect x="11" y="11" width="${width - 22}" height="${height - 22}" fill="none" stroke-width="2"/><rect x="18" y="18" width="${width - 36}" height="${height - 36}" fill="none" opacity=".55"/><g transform="translate(18 18)">${corner}</g><g transform="translate(${width - 18} 18) scale(-1 1)">${corner}</g><g transform="translate(18 ${height - 18}) scale(1 -1)">${corner}</g><g transform="translate(${width - 18} ${height - 18}) scale(-1 -1)">${corner}</g></g>`;
+}
+
+function printHeading(title: string, subtitle: string, width: number, padding: number) {
+  const center = width / 2;
+  const half = Math.min(250, center - 52);
+  const left = center - half;
+  const right = center + half;
+  const red = '#73332a';
+  const gold = '#b28743';
+  return `<path d="M ${left} 63 Q ${center} 24 ${right} 63 L ${right} 136 Q ${center} 97 ${left} 136 Z" fill="${red}" stroke="${gold}" stroke-width="3"/><path d="M ${left + 12} 70 Q ${center} 36 ${right - 12} 70 M ${left + 12} 123 Q ${center} 89 ${right - 12} 123" fill="none" stroke="#e6bf74"/><rect x="${left - 7}" y="62" width="13" height="76" rx="5" fill="${gold}"/><rect x="${right - 6}" y="62" width="13" height="76" rx="5" fill="${gold}"/>${textLines(wrapTreeText(title, half * 2 - 34, 21, 2), center, 78, 21, 700, '#fff1c9', 'middle')}${textLines(wrapTreeText(subtitle, width - padding * 2, 12, 1), center, 155, 12, 400, red, 'middle')}`;
+}
+
+function printVerses(print: PrintDecoration, width: number, height: number) {
+  return [print.leftVerse, print.rightVerse]
+    .map((verse, index) => {
+      const lines = wrapTreeText(verse, 84, 16, 8);
+      if (!lines.length) return '';
+      const x = index ? width - 76 : 76;
+      const y = Math.max(176, (height - (lines.length - 1) * 20.8) / 2);
+      return `<rect x="${x - 48}" y="${y - 27}" width="96" height="${lines.length * 20.8 + 19}" rx="8" fill="#fff4d9" stroke="#b28743"/>${textLines(lines, x, y, 16, 700, '#73332a', 'middle')}`;
+    })
+    .join('');
+}
+
 /** One immutable scene, from exactly the geometry/data that the reader is allowed to see. */
 export function buildTreeScene(input: TreeSceneInput) {
-  const { layout, appearance } = input;
+  const { layout, appearance, print } = input;
   const bounds = exportBounds(layout, input.bounds);
-  const width = Math.ceil(bounds.width + EXPORT_PADDING * 2);
-  const height = Math.ceil(bounds.height + EXPORT_PADDING * 2 + EXPORT_HEADER + EXPORT_FOOTER);
   const cardWidth = layout.cardWidth ?? CARD_WIDTH;
   const cardHeight = layout.cardHeight ?? CARD_HEIGHT;
   const scale = appearance.fontSize / 14;
+  if (print && !layout.customized && !input.bounds) {
+    const right = Math.max(0, ...[...layout.people, ...layout.references].map(({ x }) => x));
+    bounds.width = Math.min(bounds.width, right + cardWidth + PADDING * scale);
+  }
+  const padding = print ? 132 : EXPORT_PADDING;
+  const header = print ? 176 : EXPORT_PADDING + EXPORT_HEADER;
+  const footerInset = print ? 44 : 0;
+  const width = Math.ceil(bounds.width + padding * 2);
+  const height = Math.max(
+    print ? 470 : 0,
+    Math.ceil(bounds.height + header + EXPORT_PADDING + EXPORT_FOOTER + footerInset),
+  );
+  const footerEdge = height - footerInset;
   const family = TREE_FONTS[appearance.font].family;
   const ink = treeBackgroundInk(appearance.backgroundColor);
   const stamp = (input.exportedAt ?? new Date()).toLocaleDateString('vi-VN', {
@@ -157,7 +205,7 @@ export function buildTreeScene(input: TreeSceneInput) {
   ) => {
     const padding = 12 * scale;
     const avatar = 30 * scale;
-    const textX = x + padding + avatar + 9 * scale;
+    const textX = x + padding + (print?.hidePortraits ? 0 : avatar + 9 * scale);
     const name = wrapTreeText(
       node.fullName,
       cardWidth - (textX - x) - padding,
@@ -166,9 +214,14 @@ export function buildTreeScene(input: TreeSceneInput) {
     );
     const years = reference
       ? wrapTreeText(referenceWhere(reference), cardWidth - padding * 2, 11 * scale, 2)
-      : [lifeYears(node)];
+      : print?.hideDates
+        ? []
+        : [lifeYears(node)];
+    const portrait = print?.hidePortraits
+      ? ''
+      : `<circle cx="${x + padding + avatar / 2}" cy="${y + 25 * scale}" r="${avatar / 2}" fill="#e5ebde"/>${textLines([initials(node.fullName)], x + padding + 4 * scale, y + 30 * scale, 11 * scale, 700)}`;
     const nameY = y + 22 * scale;
-    return `<g><title>${escapeXml(node.fullName)}</title><rect x="${x}" y="${y}" width="${cardWidth}" height="${cardHeight}" rx="${10 * scale}" fill="${reference ? '#f6f4eb' : '#fffdf8'}" stroke="${reference ? '#b49d68' : '#8a9e89'}" stroke-width="1.4"${reference ? ' stroke-dasharray="5 4"' : ''}/><rect x="${x + 9 * scale}" y="${y}" width="${cardWidth - 18 * scale}" height="${3 * scale}" fill="${node.gender === 'FEMALE' ? '#b58b68' : '#315b46'}"/><circle cx="${x + padding + avatar / 2}" cy="${y + 25 * scale}" r="${avatar / 2}" fill="#e5ebde"/>${textLines([initials(node.fullName)], x + padding + 4 * scale, y + 30 * scale, 11 * scale, 700)}${textLines(name, textX, nameY, appearance.fontSize, 700)}${textLines(years, x + padding, y + cardHeight - 30 * scale, 10.5 * scale, 400, '#576953')}${!reference ? textLines([cardCaption(node, input.generations?.get(node.id))], x + padding, y + cardHeight - 12 * scale, 10 * scale, 400, '#63705e') : ''}</g>`;
+    return `<g><title>${escapeXml(node.fullName)}</title><rect x="${x}" y="${y}" width="${cardWidth}" height="${cardHeight}" rx="${10 * scale}" fill="${reference ? '#f6f4eb' : '#fffdf8'}" stroke="${reference ? '#b49d68' : '#8a9e89'}" stroke-width="1.4"${reference ? ' stroke-dasharray="5 4"' : ''}/><rect x="${x + 9 * scale}" y="${y}" width="${cardWidth - 18 * scale}" height="${3 * scale}" fill="${node.gender === 'FEMALE' ? '#b58b68' : '#315b46'}"/>${portrait}${textLines(name, textX, nameY, appearance.fontSize, 700)}${years.length ? textLines(years, x + padding, y + cardHeight - 30 * scale, 10.5 * scale, 400, '#576953') : ''}${!reference ? textLines([cardCaption(node, input.generations?.get(node.id))], x + padding, y + cardHeight - 12 * scale, 10 * scale, 400, '#63705e') : ''}</g>`;
   };
   const connectors =
     layout.families
@@ -223,16 +276,17 @@ export function buildTreeScene(input: TreeSceneInput) {
   const bands = image
     ? `<rect width="${width}" height="${EXPORT_PADDING + EXPORT_HEADER}" fill="${appearance.backgroundColor}"/><rect x="0" y="${height - EXPORT_FOOTER - EXPORT_PADDING}" width="${width}" height="${EXPORT_FOOTER + EXPORT_PADDING}" fill="${appearance.backgroundColor}"/>`
     : '';
-  const heading =
-    textLines(titleLines, EXPORT_PADDING, EXPORT_PADDING + 22, 22, 700, ink.text) +
-    textLines(
-      wrapTreeText(subtitle, width - EXPORT_PADDING * 2, 12, 1),
-      EXPORT_PADDING,
-      EXPORT_PADDING + 75,
-      12,
-      400,
-      ink.muted,
-    );
+  const heading = print
+    ? printHeading(input.title, subtitle, width, padding - 48)
+    : textLines(titleLines, padding, padding + 22, 22, 700, ink.text) +
+      textLines(
+        wrapTreeText(subtitle, width - EXPORT_PADDING * 2, 12, 1),
+        padding,
+        padding + 75,
+        12,
+        400,
+        ink.muted,
+      );
   const footer =
     textLines(
       wrapTreeText(
@@ -242,7 +296,7 @@ export function buildTreeScene(input: TreeSceneInput) {
         1,
       ),
       EXPORT_PADDING,
-      height - 73,
+      footerEdge - 73,
       11,
       700,
       ink.text,
@@ -255,7 +309,7 @@ export function buildTreeScene(input: TreeSceneInput) {
         3,
       ),
       EXPORT_PADDING,
-      height - 53,
+      footerEdge - 53,
       9,
       400,
       ink.muted,
@@ -263,12 +317,12 @@ export function buildTreeScene(input: TreeSceneInput) {
     textLines(
       wrapTreeText(warning, width - EXPORT_PADDING * 2, 10, 1),
       EXPORT_PADDING,
-      height - 13,
+      footerEdge - 13,
       10,
       400,
       input.partial ? ink.warning : ink.muted,
     );
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><title>${escapeXml(input.title)}</title><style>${input.fontCss ?? ''}</style><defs><pattern id="tree-dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.7" fill="#879881" opacity="0.32"/></pattern><clipPath id="tree-crop"><rect x="${EXPORT_PADDING}" y="${EXPORT_PADDING + EXPORT_HEADER}" width="${bounds.width}" height="${bounds.height}"/></clipPath></defs>${background}${image}${dots}${bands}<g font-family="${escapeXml(family)}">${heading}<g clip-path="url(#tree-crop)"><g transform="translate(${EXPORT_PADDING - bounds.x},${EXPORT_PADDING + EXPORT_HEADER - bounds.y})">${connectors}${hearts}${rings}${people.map((p) => personCard(p.node, p.x, p.y)).join('')}${references.map((p) => personCard(p.node, p.x, p.y, p)).join('')}</g></g>${footer}</g></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><title>${escapeXml(input.title)}</title><style>${input.fontCss ?? ''}</style><defs><pattern id="tree-dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.7" fill="#879881" opacity="0.32"/></pattern><clipPath id="tree-crop"><rect x="${padding}" y="${header}" width="${bounds.width}" height="${bounds.height}"/></clipPath></defs>${background}${image}${dots}${bands}${print ? printBorder(width, height) : ''}<g font-family="${escapeXml(family)}">${heading}${print ? printVerses(print, width, height) : ''}<g clip-path="url(#tree-crop)"><g transform="translate(${padding - bounds.x},${header - bounds.y})">${connectors}${hearts}${rings}${people.map((p) => personCard(p.node, p.x, p.y)).join('')}${references.map((p) => personCard(p.node, p.x, p.y, p)).join('')}</g></g>${footer}</g></svg>`;
   return { svg, width, height, bounds, peopleCount: ids.size };
 }
 

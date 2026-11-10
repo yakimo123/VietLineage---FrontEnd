@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { formatServerDateTime } from '@/features/backend-clan/model';
 
 export type PreviewMode = 'desktop' | 'tablet' | 'mobile';
@@ -10,12 +11,14 @@ export function SitePreview({
   description,
   posts,
   mode,
+  appearance,
 }: {
   clanName: string;
   title: string;
   description: string;
   posts: PreviewPost[];
   mode: PreviewMode;
+  appearance?: { logo: string; cover: string; introImage: string; sections: ReactNode };
 }) {
   return (
     <div
@@ -23,15 +26,39 @@ export function SitePreview({
       aria-label="Bản xem trước trang dòng họ"
     >
       <header>
-        <strong>{clanName}</strong>
+        <strong>
+          {appearance?.logo && (
+            <img
+              className="api-site-appearance-logo"
+              src={appearance.logo}
+              alt="Logo dòng họ xem trước"
+            />
+          )}
+          {clanName}
+        </strong>
         <span>Gia phả • Sự kiện • Bài viết</span>
       </header>
       <div className="api-site-preview-hero">
+        {appearance?.cover && (
+          <img
+            className="api-site-appearance-cover"
+            src={appearance.cover}
+            alt="Ảnh bìa xem trước"
+          />
+        )}
         <small>TRANG DÒNG HỌ</small>
         <h3>{title.trim() || 'Tên trang dòng họ'}</h3>
         <p>{description.trim() || 'Lời giới thiệu dòng họ sẽ hiện ở đây.'}</p>
       </div>
       <div className="api-site-preview-body">
+        {appearance?.introImage && (
+          <img
+            className="api-site-appearance-intro"
+            src={appearance.introImage}
+            alt="Ảnh lời giới thiệu xem trước"
+          />
+        )}
+        {appearance?.sections}
         <h4>Bài viết mới</h4>
         {posts.length ? (
           posts.slice(0, 3).map((post) => (
@@ -41,10 +68,14 @@ export function SitePreview({
             </article>
           ))
         ) : (
-          <p>Chưa có bài viết nào được đăng.</p>
+          <p>{appearance ? 'Các bài đã đăng sẽ hiện ở đây.' : 'Chưa có bài viết nào được đăng.'}</p>
         )}
       </div>
-      <footer>Chỉ thành viên đang hoạt động của dòng họ xem được trang này.</footer>
+      <footer>
+        {appearance
+          ? 'Bản xem thử giao diện'
+          : 'Chỉ thành viên đang hoạt động của dòng họ xem được trang này.'}
+      </footer>
     </div>
   );
 }

@@ -22,6 +22,7 @@ import { AdminDialog } from '@/features/administration/components';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
+import { PanelDialog } from '@/features/backend-workspace/PanelDialog';
 import { backendClanRepository } from '@/features/backend-clan/repository';
 import { formatServerDateTime, type BackendMembership } from '@/features/backend-clan/model';
 import { genealogyRepository } from '@/features/backend-genealogy/repository';
@@ -34,6 +35,63 @@ import { AccountPortrait } from './AccountPortrait';
 import { invitationTexts, membershipTexts, roleHint, roleText } from './roles';
 
 type StatusFilter = 'ACTIVE' | 'PENDING' | 'INACTIVE' | 'REMOVED' | 'BANNED' | 'all';
+
+function TermPreview({ clanName, onClose }: { clanName: string; onClose: () => void }) {
+  const [start, setStart] = useState('');
+  const [end, setEnd] = useState('');
+  const reversed = Boolean(start && end && end < start);
+  return (
+    <PanelDialog
+      title="Xem thử nhiệm kỳ ban liên lạc"
+      subtitle={clanName}
+      onClose={onClose}
+      footer={
+        <button type="button" className="button button-secondary" onClick={onClose}>
+          Đóng
+        </button>
+      }
+    >
+      <Badge tone="gold">Đang hoàn thiện</Badge>
+      <p>
+        Chọn ngày để xem cách nhiệm kỳ hiển thị. Việc lưu nhiệm kỳ và áp dụng chức danh theo thời
+        hạn đang chờ tích hợp.
+      </p>
+      <label className="field">
+        Ngày bắt đầu
+        <input
+          type="date"
+          className="input"
+          value={start}
+          onChange={(event) => setStart(event.target.value)}
+        />
+      </label>
+      <label className="field">
+        Ngày kết thúc
+        <input
+          type="date"
+          className="input"
+          min={start || undefined}
+          value={end}
+          onChange={(event) => setEnd(event.target.value)}
+          aria-invalid={reversed}
+        />
+      </label>
+      {reversed ? (
+        <p className="field-error" role="alert">
+          Ngày kết thúc phải từ ngày bắt đầu trở đi.
+        </p>
+      ) : (
+        start &&
+        end && (
+          <p role="status">
+            Nhiệm kỳ dự kiến từ {start.split('-').reverse().join('/')} đến{' '}
+            {end.split('-').reverse().join('/')}.
+          </p>
+        )
+      )}
+    </PanelDialog>
+  );
+}
 
 export function ApiPermissionsPage() {
   return (
@@ -77,7 +135,7 @@ function Permissions() {
   const [roleFilter, setRoleFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [dialog, setDialog] = useState<'invite' | 'add' | null>(null);
+  const [dialog, setDialog] = useState<'invite' | 'add' | 'term' | null>(null);
   const [feedback, setFeedback] = useState('');
   const memberships = useClanMemberships(clanId, status === 'all' ? undefined : status);
   const allActive = useClanMemberships(clanId, 'ACTIVE');
@@ -107,7 +165,7 @@ function Permissions() {
     <div className="administration-page">
       <ApiAdminHeader
         title="Ban liên lạc & phân quyền"
-        description="Quản lý tài khoản tham gia dòng họ, chức danh và lời mời."
+        description="Quản lý tài khoản, chức danh và lời mời. Một tài khoản có thể liên kết với hồ sơ của người đó trên cây gia phả."
         actions={
           <>
             <Link className="button button-secondary" to="/administration">
@@ -175,7 +233,18 @@ function Permissions() {
             duyệt.
           </p>
         </div>
+        <div className="inline-actions">
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => setDialog('term')}
+          >
+            Xem thử nhiệm kỳ
+          </button>
+          <Badge tone="gold">Đang hoàn thiện</Badge>
+        </div>
       </section>
+      {dialog === 'term' && <TermPreview clanName={clan.name} onClose={() => setDialog(null)} />}
       <div className="admin-permission-layout">
         <div className="admin-permission-list">
           <section className="card admin-filter-bar">

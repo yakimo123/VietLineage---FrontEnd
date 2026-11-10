@@ -1,7 +1,7 @@
 .tree-export-dialog {
   width: min(1060px, calc(100vw - 40px));
   max-height: calc(100dvh - 40px);
-  overflow: auto;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 20px;
   padding: 26px;
@@ -9,8 +9,13 @@
   color: var(--text);
   box-shadow: 0 24px 90px #012d1d30;
 }
+.tree-export-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
 .tree-export-dialog header,
 .tree-export-dialog footer {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -24,8 +29,14 @@
 }
 .tree-export-body {
   display: grid;
-  grid-template-columns: 290px 1fr;
+  grid-template-columns: minmax(0, 310px) minmax(0, 1fr);
   gap: 24px;
+  min-height: 0;
+  overflow: auto;
+  padding: 3px;
+}
+.tree-export-body .tree-export-preview {
+  align-self: start;
 }
 .tree-export-controls > label {
   display: grid;
@@ -38,6 +49,52 @@
   border: 0;
   padding: 0;
   margin: 0;
+}
+.tree-export-controls > .tree-export-style {
+  margin: 0 0 14px;
+}
+.tree-export-controls .tree-print-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.tree-print-options > label {
+  grid-column: 1/-1;
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.tree-print-options > .tree-print-short {
+  grid-column: auto;
+}
+.tree-print-options :is(.input, .select) {
+  min-height: 36px;
+  padding-block: 6px;
+  width: 100%;
+}
+.tree-print-toggles,
+.tree-print-options small {
+  grid-column: 1/-1;
+}
+.tree-print-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 12px;
+}
+.tree-print-toggles label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.tree-print-options small {
+  color: var(--muted);
+  font-size: 11px;
 }
 .tree-export-controls legend {
   font-weight: 600;
@@ -91,12 +148,21 @@
   border-radius: 13px;
   background: #e7e4da;
   min-height: 300px;
-  max-height: 520px;
+  max-height: min(520px, calc(100dvh - 232px));
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: auto;
   padding: 16px;
+}
+@media (min-width: 851px) {
+  .tree-export-body .tree-export-preview {
+    position: sticky;
+    top: 0;
+  }
+  .tree-export-body .tree-export-preview img {
+    max-height: clamp(190px, calc(100dvh - 292px), 480px);
+  }
 }
 .tree-export-preview img {
   width: 100%;
@@ -138,13 +204,16 @@
   }
   .tree-export-controls {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
   .tree-export-controls > label {
     margin: 0;
   }
   .tree-export-controls > p {
+    grid-column: 1/-1;
+  }
+  .tree-export-controls > :is(.tree-export-style, fieldset) {
     grid-column: 1/-1;
   }
   .tree-export-dialog {
