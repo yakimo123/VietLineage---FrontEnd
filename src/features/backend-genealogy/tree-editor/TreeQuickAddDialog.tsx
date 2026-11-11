@@ -22,7 +22,7 @@ import {
   type RelationPlan,
   type SpouseTerms,
 } from '@/features/backend-members/relation-terms';
-import type { MemberCreate } from '../model';
+import { memberCreateSchema, type MemberCreate } from '../model';
 
 /** A stand-in id for the temporary other-parent profile while the box only checks its input. */
 const UNSAVED = -1;
@@ -190,9 +190,8 @@ export function TreeQuickAddDialog({
     (!completePartners && !otherParentChosen) ||
     (biological && draft.otherParent === 'none') ||
     (!biological && draft.otherParent === 'unnamed');
-  // The temporary profile for an other parent not known by name: “Vợ của …” / “Chồng của …”.
-  const unnamedName =
-    child && `${otherRole === 'MOTHER' ? 'Vợ' : 'Chồng'} của ${child.person.fullName}`;
+  // Keep temporary profiles short and free of names from other, possibly restricted profiles.
+  const unnamedName = child && `${otherRole === 'MOTHER' ? 'Mẹ' : 'Cha'} chưa rõ tên`;
   const nameOf = (memberId: number) =>
     memberId === relation?.person.id
       ? relation.person.fullName
@@ -274,17 +273,21 @@ export function TreeQuickAddDialog({
           fullName: unnamedName,
           gender: otherRole === 'MOTHER' ? 'FEMALE' : 'MALE',
           lifeStatus: 'UNKNOWN',
-          visibility: 'MEMBERS_ONLY',
+          visibility: profile.visibility,
           unknownName: true,
           names: [],
           birthDate: null,
           deathDate: null,
           deathAnniversary: null,
-          biography: `Chưa rõ tên thật. Hồ sơ tạm được thêm cùng người con ${name}.`,
+          biography: 'Chưa rõ tên thật. Đây là hồ sơ tạm; có thể sửa tên khi biết thông tin.',
           hometown: null,
           avatarUrl: null,
           generationLevel: null,
         };
+        // Check the second profile before creating the child, so local validation cannot leave
+        // a saved child behind. The server may still refuse a later write independently.
+        if (!memberCreateSchema.safeParse(unnamed).success)
+          throw new Error('Thông tin hồ sơ cha/mẹ chưa rõ tên chưa hợp lệ. Vui lòng kiểm tra lại.');
         otherId = unnamedId;
         plans.push(
           spousePlan({

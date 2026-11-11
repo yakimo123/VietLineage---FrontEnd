@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query';
 import {
   ArrowLeft,
+  ArrowRight,
   Ban,
   CalendarDays,
   Clock3,
@@ -16,7 +17,7 @@ import {
   UserRound,
   Users,
 } from 'lucide-react';
-import { Badge, EmptyState, SavedMark } from '@/shared/ui';
+import { Badge, EmptyState, MoreActions, SavedMark } from '@/shared/ui';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import {
@@ -26,6 +27,8 @@ import {
   WorkspaceSkeleton,
 } from '@/features/backend-workspace/WorkspaceStates';
 import { useTreeFacts } from '@/features/backend-members/queries';
+import { lifeYears } from '@/features/backend-genealogy/lineage';
+import { useSession } from '@/features/auth/session';
 import { backendEventsRepository as repository } from '../repository';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { eventDateParts, formatEventLong } from '../model';
@@ -45,6 +48,7 @@ export function ApiEventDetailPage() {
   const detail = useEventDetail(clanId, eventId);
   const locations = useLocations(clanId);
   const people = useTreeFacts(tree?.id);
+  const { session } = useSession();
   const [confirm, setConfirm] = useState<'publish' | 'cancel' | 'delete' | null>(null);
   // The event just published here (by id): its own confirmation replaces “Đã lưu sự kiện.”.
   const [published, setPublished] = useState<number | null>(null);
@@ -90,9 +94,9 @@ export function ApiEventDetailPage() {
   if (detail.isError)
     return (
       <div className="event-detail-page">
-        <Link className="button button-secondary event-back-link" to="/events">
+        <Link className="back-link" to="/events">
           <ArrowLeft size={17} aria-hidden="true" />
-          Quay lại lịch sự kiện
+          Lịch sự kiện
         </Link>
         <WorkspaceProblem
           error={detail.error}
@@ -112,6 +116,19 @@ export function ApiEventDetailPage() {
   const badge = eventBadge(event);
   const date = eventDateParts(event.startTime);
   const memorial = event.type === 'MEMORIAL';
+  const generation = member ? people.facts?.generations.of.get(member.id) : undefined;
+  // The server names the organizer by account only, and shows another account's name to nobody.
+  const mine = session?.user.id != null && event.organizerId === Number(session.user.id);
+  const organizer = mine ? 'Bạn' : 'Thành viên đã tạo sự kiện';
+  // What the server cannot tell yet, said plainly instead of guessed.
+  const organizerGap = [
+    !mine && 'Tên người tổ chức',
+    memorial && (mine ? 'Nhà làm giỗ' : 'nhà làm giỗ'),
+    memorial && 'việc giao người phụ trách',
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const organizerNote = organizerGap ? `${organizerGap} đang hoàn thiện.` : '';
   const address = [location?.name, locationLine(location)].filter(Boolean).join(', ');
   const mapUrl =
     location?.latitude != null && location.longitude != null
@@ -122,53 +139,49 @@ export function ApiEventDetailPage() {
   const intro = event.description?.split(/\n+/)[0]?.trim();
   return (
     <div className="event-detail-page">
+      <Link className="back-link" to="/events">
+        <ArrowLeft size={17} aria-hidden="true" />
+        Lịch sự kiện
+      </Link>
       <div className="event-detail-topline">
         <span className="event-scope-pill">
           <Users size={14} aria-hidden="true" />
           Phạm vi: {clan.name}
         </span>
-        <div className="inline-actions">
-          <Link className="button button-secondary event-back-link" to="/events">
-            <ArrowLeft size={17} aria-hidden="true" />
-            Quay lại lịch sự kiện
-          </Link>
-          {owner && event.status !== 'CANCELLED' && (
+        {owner && event.status !== 'CANCELLED' && (
+          <div className="inline-actions">
             <Link className="button button-secondary" to={`/events/${event.id}/edit`}>
-              <Pencil size={16} />
+              <Pencil size={16} aria-hidden="true" />
               Chỉnh sửa sự kiện
             </Link>
-          )}
-          {owner && event.status === 'DRAFT' && (
-            <button
-              type="button"
-              className="button button-primary"
-              onClick={() => setConfirm('publish')}
-            >
-              <Send size={16} aria-hidden="true" />
-              Công bố sự kiện
-            </button>
-          )}
-          {owner && event.status === 'PUBLISHED' && (
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={() => setConfirm('cancel')}
-            >
-              <Ban size={16} aria-hidden="true" />
-              Hủy sự kiện
-            </button>
-          )}
-          {owner && event.status === 'DRAFT' && (
-            <button
-              type="button"
-              className="button button-ghost"
-              onClick={() => setConfirm('delete')}
-            >
-              <Trash2 size={16} aria-hidden="true" />
-              Xóa bản nháp
-            </button>
-          )}
-        </div>
+            {event.status === 'DRAFT' && (
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => setConfirm('publish')}
+              >
+                <Send size={16} aria-hidden="true" />
+                Công bố sự kiện
+              </button>
+            )}
+            {/* Cancelling or deleting stays one step away, still asked through ConfirmDialog. */}
+            {(event.status === 'PUBLISHED' || event.status === 'DRAFT') && (
+              <MoreActions>
+                {event.status === 'PUBLISHED' ? (
+                  <button type="button" className="is-danger" onClick={() => setConfirm('cancel')}>
+                    <Ban size={16} aria-hidden="true" />
+                    Hủy sự kiện
+                  </button>
+                ) : (
+                  <button type="button" className="is-danger" onClick={() => setConfirm('delete')}>
+                    <Trash2 size={16} aria-hidden="true" />
+                    Xóa bản nháp
+                  </button>
+                )}
+              </MoreActions>
+            )}
+          </div>
+        )}
       </div>
       {params.get('saved') === '1' && (
         <p className="notice" role="status">
@@ -246,7 +259,7 @@ export function ApiEventDetailPage() {
             {event.relatedMemberId && (
               <span>
                 <UserRound size={16} aria-hidden="true" />
-                {memorial ? 'Tưởng nhớ' : 'Liên quan'}:{' '}
+                {memorial ? 'Giỗ' : 'Liên quan'}:{' '}
                 {member ? (
                   <Link to={`/members/${member.id}`}>{member.fullName}</Link>
                 ) : (
@@ -259,6 +272,51 @@ export function ApiEventDetailPage() {
       </header>
       <div className="event-detail-layout">
         <div className="event-detail-main">
+          {memorial && (
+            <section className="card event-detail-section event-honoree-card">
+              <h2>
+                <UserRound size={23} aria-hidden="true" />
+                Người được giỗ
+              </h2>
+              {member ? (
+                <div className="event-honoree">
+                  <div>
+                    <strong>{member.fullName}</strong>
+                    <span>
+                      {[generation ? `Đời thứ ${generation}` : null, lifeYears(member)]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                    {member.lifeStatus !== 'DECEASED' && (
+                      <span className="event-honoree-warning">
+                        Hồ sơ này chưa ghi là đã mất; hãy kiểm tra lại người được giỗ.
+                      </span>
+                    )}
+                  </div>
+                  <div className="event-card-links">
+                    <Link className="text-link" to={`/members/${member.id}`}>
+                      Xem hồ sơ
+                      <ArrowRight size={15} aria-hidden="true" />
+                    </Link>
+                    <Link className="text-link" to={`/tree?focus=${member.id}`}>
+                      Xem trên cây
+                      <ArrowRight size={15} aria-hidden="true" />
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <p className="muted">
+                  {event.relatedMemberId
+                    ? 'Hồ sơ người được giỗ không có trong cây bạn đang xem.'
+                    : `Chưa chọn người được giỗ.${owner ? ' Hãy sửa sự kiện và chọn người đã mất trong gia phả.' : ''}`}
+                </p>
+              )}
+              <p className="event-honoree-note">
+                Người được giỗ là người đã mất trong gia phả; người tổ chức là người còn sống đứng
+                ra làm giỗ.
+              </p>
+            </section>
+          )}
           <section className="card event-detail-section">
             <h2>
               <Info size={23} aria-hidden="true" />
@@ -271,6 +329,19 @@ export function ApiEventDetailPage() {
               <div>
                 <dt>Loại sự kiện</dt>
                 <dd>{eventTypeLabels[event.type]}</dd>
+              </div>
+              {memorial && (
+                <div>
+                  <dt>Người được giỗ</dt>
+                  <dd>
+                    {member?.fullName ??
+                      (event.relatedMemberId ? 'Hồ sơ trong gia phả' : 'Chưa chọn')}
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt>Người tổ chức</dt>
+                <dd>{organizer}</dd>
               </div>
               <div>
                 <dt>Trạng thái</dt>
@@ -331,21 +402,16 @@ export function ApiEventDetailPage() {
               </div>
             </div>
             {(mapUrl || address) && (
-              <div className="event-location-actions">
+              <div className="event-card-links event-location-links">
                 {mapUrl && (
-                  <a
-                    className="button button-secondary"
-                    href={mapUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <MapIcon size={15} />
+                  <a className="text-link" href={mapUrl} target="_blank" rel="noopener noreferrer">
+                    <MapIcon size={15} aria-hidden="true" />
                     Xem bản đồ
                   </a>
                 )}
                 {address && (
                   <button
-                    className="button button-secondary"
+                    className="text-link"
                     type="button"
                     onClick={() =>
                       void navigator.clipboard
@@ -356,7 +422,7 @@ export function ApiEventDetailPage() {
                         )
                     }
                   >
-                    <Copy size={15} />
+                    <Copy size={15} aria-hidden="true" />
                     Sao chép địa chỉ
                   </button>
                 )}
@@ -379,19 +445,23 @@ export function ApiEventDetailPage() {
             </DevelopingNote>
           </section>
           <section className="card event-organizer-card">
-            <h2>Đơn vị tổ chức</h2>
+            <div className="event-rsvp-heading">
+              <h2>Người tổ chức</h2>
+              {organizerNote && <Badge tone="gold">Đang hoàn thiện</Badge>}
+            </div>
             <div>
               <span className="event-organizer-icon">
                 <Users size={25} aria-hidden="true" />
               </span>
               <div>
-                <strong>Ban quản trị dòng họ</strong>
-                <p>{clan.name}</p>
+                <strong>{organizer}</strong>
+                <p>{mine ? `Bạn đã tạo sự kiện này trong ${clan.name}.` : clan.name}</p>
               </div>
             </div>
-            <Link className="button button-secondary" to="/members">
-              <Users size={16} aria-hidden="true" />
+            {organizerNote && <DevelopingNote>{organizerNote}</DevelopingNote>}
+            <Link className="text-link" to="/members">
               Xem thành viên dòng họ
+              <ArrowRight size={15} aria-hidden="true" />
             </Link>
           </section>
         </aside>

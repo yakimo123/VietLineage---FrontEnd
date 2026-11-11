@@ -445,9 +445,7 @@ test('hasMore from the server is visibly marked as a partial tree even without l
   await loginApi(page);
   await chooseMainClan(page);
   await expect(page.locator('.api-tree-person')).toHaveCount(6);
-  await expect(page.locator('.genealogy-note')).toContainText(
-    'Sơ đồ chỉ hiển thị một phần cây gia phả',
-  );
+  await expect(page.locator('.genealogy-note')).toContainText('Sơ đồ chỉ hiển thị một phần cây.');
   await expect(page.locator('.genealogy-page-heading')).toContainText('6+ thành viên');
   expect(state.unknown).toEqual([]);
 });

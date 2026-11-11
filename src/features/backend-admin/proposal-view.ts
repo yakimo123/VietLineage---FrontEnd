@@ -38,6 +38,7 @@ const otherLabels: Record<string, string> = {
   relationshipType: 'Loại quan hệ',
   parentRole: 'Vai trò',
   parentageKind: 'Hình thức cha mẹ – con',
+  otherParentId: 'Cha/mẹ còn lại',
   partnershipState: 'Tình trạng hôn phối',
   sourceNote: 'Ghi chú nguồn',
   status: 'Trạng thái',
@@ -67,6 +68,8 @@ export function fieldLabel(key: string) {
 }
 
 type Alias = { value: string; nameType: string };
+const personId = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
 /** One field of a profile written for reading (“Năm 1950”, “Nam”, “Có ảnh”…). */
 export function memberValue(key: string, value: unknown): string {
@@ -108,6 +111,8 @@ export function memberValue(key: string, value: unknown): string {
         : value === 'LEGAL'
           ? 'Theo pháp lý'
           : 'Ruột thịt';
+    case 'otherParentId':
+      return 'Người trong cây';
     case 'partnershipState':
       return partnershipTexts[String(value)] ?? 'Chưa rõ';
     case 'archived':
@@ -130,13 +135,18 @@ export function memberValue(key: string, value: unknown): string {
 export function fieldChanges(
   current: object | undefined,
   payload: Record<string, unknown>,
+  nameOf?: (id: number) => string,
 ): FieldChange[] {
   return Object.entries(payload)
     .filter(([key]) => key !== 'expectedVersion' && fieldLabel(key))
     .map(([key, after]) => {
       const before = current ? (current as Record<string, unknown>)[key] : undefined;
-      const beforeText = current ? memberValue(key, before) : 'Đang tải…';
-      const afterText = memberValue(key, after);
+      const valueText = (value: unknown) =>
+        key === 'otherParentId' && personId(value) && nameOf
+          ? nameOf(value)
+          : memberValue(key, value);
+      const beforeText = current ? valueText(before) : 'Đang tải…';
+      const afterText = valueText(after);
       return {
         key,
         label: fieldLabel(key)!,
@@ -187,6 +197,14 @@ export function relationSentence(
   const to = Number(payload.toMemberId);
   const type = String(payload.relationshipType ?? '');
   if (type === 'PARENT_CHILD') {
+    const otherParent = payload.otherParentId;
+    if (
+      payload.parentageKind === 'BIOLOGICAL' &&
+      personId(otherParent) &&
+      otherParent !== from &&
+      otherParent !== to
+    )
+      return `${nameOf(from)} và ${nameOf(otherParent)} là cha mẹ ruột của ${nameOf(to)}`;
     const role =
       payload.parentRole === 'MOTHER' ||
       (payload.parentRole !== 'FATHER' && genderOf(from) === 'FEMALE')

@@ -9,6 +9,7 @@ import {
   signIn,
   watchConsole,
 } from '../support/stitch-replay';
+import { openTreeTool } from '../support/tree-tools';
 
 test.skip(
   process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true',
@@ -92,7 +93,7 @@ test('keyboard arrangement reroutes the existing family and supports undo redo r
     oldPaths = await page
       .locator('.tree-lineage path')
       .evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
-  await page.getByRole('button', { name: 'Sắp xếp bố cục', exact: true }).click();
+  await openTreeTool(page, 'Sắp xếp bố cục');
   const grip = page.getByRole('button', { name: 'Di chuyển Nguyễn Gia Bảo', exact: true });
   await grip.focus();
   await page.keyboard.press('Shift+ArrowDown');
@@ -118,13 +119,19 @@ test('arrangement and appearance stay across screens and end with the account se
 }) => {
   const { traffic, errors, rec } = await open(page);
   const before = await position(page);
-  await page.getByRole('button', { name: 'Sắp xếp bố cục', exact: true }).click();
+  await openTreeTool(page, 'Sắp xếp bố cục');
   await page.getByRole('button', { name: 'Di chuyển Nguyễn Gia Bảo', exact: true }).focus();
   await page.keyboard.press('Shift+ArrowDown');
   await expect.poll(async () => (await position(page)).y).toBeGreaterThan(before.y);
   const moved = await position(page);
+  // While arranging, its own bar ends it; focus returns to “Công cụ”, where it began.
+  await page.getByRole('button', { name: 'Công cụ', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Sắp xếp bố cục', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Xong sắp xếp', exact: true }).click();
-  await page.getByRole('button', { name: 'Giao diện cây', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Xong sắp xếp', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Công cụ', exact: true })).toBeFocused();
+  await openTreeTool(page, 'Giao diện cây');
   await page.getByLabel('Màu nền cây').fill('#203a2c');
   await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
   // Cards may still be fading in after a screen change; compare once they are drawn.
@@ -145,7 +152,7 @@ test('arrangement and appearance stay across screens and end with the account se
   await expect(page.locator('.api-tree-person')).toHaveCount(4);
   expect(await settled()).toEqual(moved);
   await expect.poll(background).toBe('rgb(32, 58, 44)');
-  await page.getByRole('button', { name: 'Sắp xếp bố cục', exact: true }).click();
+  await openTreeTool(page, 'Sắp xếp bố cục');
   await expect(page.getByRole('button', { name: 'Tự sắp xếp', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Xong sắp xếp', exact: true }).click();
 
@@ -176,7 +183,7 @@ test('pointer drag uses zoom-correct coordinates then connects the dropped card'
   const { traffic, errors } = await open(page);
   for (let i = 0; i < 5; i++)
     await page.getByRole('button', { name: 'Thu nhỏ cây', exact: true }).click();
-  await page.getByRole('button', { name: 'Sắp xếp bố cục', exact: true }).click();
+  await openTreeTool(page, 'Sắp xếp bố cục');
   const before = await position(page),
     grip = page.getByRole('button', { name: 'Di chuyển Nguyễn Gia Bảo', exact: true });
   await grip.scrollIntoViewIfNeeded();
@@ -206,7 +213,7 @@ test('appearance grows cards and changes only the tree font while preserving the
     shellBackground = await page
       .locator('aside.desktop-sidebar')
       .evaluate((node) => getComputedStyle(node).backgroundColor);
-  await page.getByRole('button', { name: 'Giao diện cây', exact: true }).click();
+  await openTreeTool(page, 'Giao diện cây');
   const dialog = page.getByRole('dialog', { name: 'Giao diện cây', exact: true });
   await dialog.getByLabel('Cỡ chữ', { exact: true }).selectOption('18');
   await dialog.getByLabel('Phông chữ', { exact: true }).selectOption('noto-serif');
@@ -221,7 +228,7 @@ test('appearance grows cards and changes only the tree font while preserving the
       .locator('aside.desktop-sidebar')
       .evaluate((node) => getComputedStyle(node).backgroundColor),
   ).toBe(shellBackground);
-  await page.getByRole('button', { name: 'Giao diện cây', exact: true }).click();
+  await openTreeTool(page, 'Giao diện cây');
   await dialog.getByRole('button', { name: 'Mặc định Stitch', exact: true }).click();
   await dialog.getByRole('button', { name: 'Áp dụng', exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -234,7 +241,7 @@ test('PNG download from the real tree UI has a preview and rechecks access', asy
   page,
 }, testInfo) => {
   const { traffic, errors } = await open(page, { partial: true });
-  await page.getByRole('button', { name: 'Xuất sơ đồ', exact: true }).click();
+  await openTreeTool(page, 'Xuất sơ đồ');
   const dialog = page.getByRole('dialog', { name: 'Xuất sơ đồ gia phả', exact: true });
   await expect(dialog.getByText('Cây chưa tải đủ dữ liệu.', { exact: false })).toBeVisible();
   await expect(
@@ -258,7 +265,7 @@ test('PDF downloads from the tree dialog with Vietnamese font and local backgrou
   page,
 }, testInfo) => {
   const { traffic, errors } = await open(page);
-  await page.getByRole('button', { name: 'Giao diện cây', exact: true }).click();
+  await openTreeTool(page, 'Giao diện cây');
   const appearance = page.getByRole('dialog', { name: 'Giao diện cây', exact: true });
   await appearance.getByLabel('Phông chữ', { exact: true }).selectOption('noto-serif');
   await appearance.getByLabel('Ảnh nền cây', { exact: true }).setInputFiles({
@@ -272,7 +279,7 @@ test('PDF downloads from the tree dialog with Vietnamese font and local backgrou
   await expect(appearance.getByRole('button', { name: 'Bỏ ảnh nền' })).toBeVisible();
   await appearance.getByRole('button', { name: 'Áp dụng', exact: true }).click();
   await expect(appearance).toHaveCount(0);
-  await page.getByRole('button', { name: 'Xuất sơ đồ', exact: true }).click();
+  await openTreeTool(page, 'Xuất sơ đồ');
   const dialog = page.getByRole('dialog', { name: 'Xuất sơ đồ gia phả', exact: true });
   await dialog.getByRole('radio', { name: 'Tài liệu PDF', exact: true }).check();
   await expect(dialog.getByRole('img')).toBeVisible();
@@ -292,7 +299,7 @@ test('loss of graph access during export removes the drawing and never downloads
   let denied = false;
   const downloads: string[] = [];
   await open(page, { denied: () => denied });
-  await page.getByRole('button', { name: 'Xuất sơ đồ', exact: true }).click();
+  await openTreeTool(page, 'Xuất sơ đồ');
   const dialog = page.getByRole('dialog', { name: 'Xuất sơ đồ gia phả', exact: true });
   await expect(dialog.getByRole('img')).toBeVisible();
   page.on('download', (download) => downloads.push(download.suggestedFilename()));
@@ -305,7 +312,7 @@ test('loss of graph access during export removes the drawing and never downloads
 
 test('changing scope while holding a drag cancels its ghost and old position', async ({ page }) => {
   const { traffic, errors } = await open(page);
-  await page.getByRole('button', { name: 'Sắp xếp bố cục', exact: true }).click();
+  await openTreeTool(page, 'Sắp xếp bố cục');
   const before = await position(page);
   const grip = page.getByRole('button', { name: 'Di chuyển Nguyễn Gia Bảo', exact: true });
   await grip.scrollIntoViewIfNeeded();
@@ -333,7 +340,7 @@ test('custom dark background retains visible family lines and restores the defau
   page,
 }, testInfo) => {
   const { traffic, errors } = await open(page);
-  await page.getByRole('button', { name: 'Giao diện cây', exact: true }).click();
+  await openTreeTool(page, 'Giao diện cây');
   const appearance = page.getByRole('dialog', { name: 'Giao diện cây', exact: true });
   await appearance.getByLabel('Màu nền cây', { exact: true }).fill('#012d1d');
   await appearance.getByRole('button', { name: 'Áp dụng', exact: true }).click();
@@ -355,12 +362,19 @@ test('desktop editor controls and menu fit projector and desktop widths', async 
   page,
 }, testInfo) => {
   const { errors } = await open(page);
-  for (const width of [1024, 1366, 1920]) {
-    await page.setViewportSize({ width, height: 800 });
-    await expect(page.getByRole('button', { name: 'Xuất sơ đồ', exact: true })).toBeVisible();
+  for (const width of [1024, 1280, 1366, 1920]) {
+    await page.setViewportSize({ width, height: width === 1280 ? 720 : 800 });
+    await expect(page.getByRole('button', { name: 'Công cụ', exact: true })).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
+    if (width >= 1280) {
+      // One toolbar row from 1280 px: the legend starts right under it, no second row of tools.
+      const toolbar = (await page.locator('.genealogy-toolbar').boundingBox())!;
+      const legend = (await page.locator('.genealogy-legend').boundingBox())!;
+      expect(toolbar.height).toBeLessThan(80);
+      expect(Math.abs(legend.y - (toolbar.y + toolbar.height))).toBeLessThan(2);
+    }
     await page.locator('#api-tree-member-9').click();
     await expect(page.getByRole('menu', { name: 'Nguyễn Văn Khải', exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`tree-menu-${width}.png`), fullPage: true });

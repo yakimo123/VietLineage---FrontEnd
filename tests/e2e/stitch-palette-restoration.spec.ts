@@ -101,11 +101,13 @@ test('workspace gold roles remain distinct from forest-green primary actions', a
   await page.goto('/members/minh');
   await expect(page.locator('.member-profile')).toBeVisible();
   await expect(page.locator('.member-profile')).toHaveCSS('background-color', 'rgb(251, 248, 241)');
+  // The gold top edge is painted in the card's own background (no overflow clip, so the
+  // profile's “⋯” list can open past the card).
   expect(
     await page
       .locator('.member-profile')
-      .evaluate((element) => getComputedStyle(element, '::before').backgroundColor),
-  ).toBe(gold);
+      .evaluate((element) => getComputedStyle(element).backgroundImage),
+  ).toContain(`linear-gradient(${gold}, ${gold})`);
   await page.screenshot({ path: testInfo.outputPath('member-palette-1440.png'), fullPage: true });
   await page.goto('/administration');
   await expect(page.locator('.admin-committee-grid > article').first()).toHaveCSS(

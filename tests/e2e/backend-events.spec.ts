@@ -1,4 +1,4 @@
-import { expect, test, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import {
   answer,
   envelope,
@@ -44,6 +44,16 @@ function eventServer(initial: ServerEvent) {
     [`GET ${prefix}/notification-rules`]: answer(200, []),
   };
   return { state, handlers };
+}
+
+/** Cancel/delete wait under “⋯” beside the edit button; Esc closes the list and keeps focus there. */
+async function expectUnderMore(page: Page, action: string) {
+  const more = page.getByRole('button', { name: 'Thao tác khác' });
+  await more.click();
+  await expect(page.getByRole('button', { name: action, exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: action, exact: true })).toBeHidden();
+  await expect(more).toBeFocused();
 }
 
 test('a new event keeps Vietnam wall-clock times and is published only after confirming', async ({
@@ -99,7 +109,8 @@ test('a new event keeps Vietnam wall-clock times and is published only after con
   expect(bodies).toHaveLength(1);
   await page.getByRole('button', { name: 'Công bố sự kiện' }).click();
   await confirm.getByRole('button', { name: 'Công bố', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Hủy sự kiện' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Công bố sự kiện' })).toHaveCount(0);
+  await expectUnderMore(page, 'Hủy sự kiện');
   await expect(page.getByText(/Bản nháp chưa công bố/)).toHaveCount(0);
   await expect(page.locator('.event-information-status')).toHaveText('Sắp diễn ra');
   // Publishing says so; the note of the earlier save goes away with its address mark.
@@ -174,7 +185,8 @@ test('create and publish keeps the saved draft when only publishing is refused, 
   await page.getByRole('combobox', { name: 'Địa điểm', exact: true }).selectOption({ index: 2 });
   await page.getByRole('button', { name: 'Lưu và công bố', exact: true }).click();
   await expect(page).toHaveURL(/\/events\/21\?saved=1$/);
-  await expect(page.getByRole('button', { name: 'Hủy sự kiện' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Công bố sự kiện' })).toHaveCount(0);
+  await expectUnderMore(page, 'Hủy sự kiện');
   expect(bodies[0]).toEqual({ expectedVersion: 0 });
   expect(bodies[1]).toMatchObject({ expectedVersion: 0, name: 'Họp mặt cuối năm' });
   expect(bodies[2]).toEqual({ expectedVersion: 1 });
@@ -472,7 +484,7 @@ test('an anniversary draft uses the server preview and its tree and profile numb
   });
   await signIn(page, rec);
   await go(page, '/events/new');
-  const person = page.getByRole('combobox', { name: 'Người được tưởng nhớ' });
+  const person = page.getByRole('combobox', { name: 'Người được giỗ (người đã mất)' });
   await person.click();
   await person.fill('Lê Đình Thuận');
   await page.getByRole('option', { name: /Lê Đình Thuận/ }).click();
@@ -492,5 +504,107 @@ test('an anniversary draft uses the server preview and its tree and profile numb
     },
   ]);
   await expect(page.getByRole('heading', { name: 'Giỗ Lê Đình Thuận', level: 1 })).toBeVisible();
+  // Whose giỗ it is, kept apart from who organizes it (mentor's note, 11/11).
+  const honoree = page.locator('.event-honoree-card');
+  await expect(honoree.locator('.event-honoree strong')).toHaveText('Lê Đình Thuận');
+  await expect(honoree.locator('.event-honoree')).toContainText('Đời thứ');
+  await expect(honoree.getByRole('link', { name: 'Xem trên cây' })).toHaveAttribute(
+    'href',
+    '/tree?focus=7',
+  );
+  const organizer = page.locator('.event-organizer-card');
+  await expect(organizer.locator('strong')).toHaveText('Bạn');
+  await expect(organizer).toContainText('Nhà làm giỗ, việc giao người phụ trách đang hoàn thiện');
+  await expectPlainWords(page, 'memorial detail');
   expect(traffic.misses).toEqual([]);
+});
+
+test('a giỗ is only for someone who has died: a living person is refused before saving', async ({
+  page,
+}) => {
+  const traffic = await serve(page, rec, {});
+  await signIn(page, rec);
+  await go(page, '/events/new');
+  await page.getByLabel('Tên sự kiện *', { exact: true }).fill('Giỗ thử');
+  const person = page.getByRole('combobox', { name: 'Người được giỗ (người đã mất)' });
+  await person.click();
+  await person.fill('Nguyễn Thị Mai');
+  await page.getByRole('option', { name: /Nguyễn Thị Mai/ }).click();
+  await page.getByRole('button', { name: 'Lưu nháp', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText(
+    'Nguyễn Thị Mai đang được ghi là còn sống. Người được giỗ cần là người đã mất',
+  );
+  expect(traffic.writes).toEqual([]);
+});
+
+test('cancel and delete wait under “⋯” and still ask first; focus comes back to the button', async ({
+  page,
+}) => {
+  const published = eventServer({ ...recordedEvent, id: 30, status: 'PUBLISHED', version: 1 });
+  const draft = eventServer({ ...recordedEvent, id: 31, status: 'DRAFT', version: 0 });
+  const traffic = await serve(page, rec, {
+    ...published.handlers,
+    ...draft.handlers,
+    'POST /clans/3/events/30/cancel': async (route) => {
+      published.state.event = { ...published.state.event, status: 'CANCELLED', version: 2 };
+      await route.fulfill({ json: envelope(200, published.state.event) });
+    },
+    'DELETE /clans/3/events/31': answer(200, null),
+  });
+  await signIn(page, rec);
+  await go(page, '/events/30');
+  // No large “Quay lại” button: a small link under the breadcrumb leads back to the calendar.
+  await expect(page.getByRole('link', { name: 'Lịch sự kiện', exact: true })).toHaveAttribute(
+    'href',
+    '/events',
+  );
+  await expect(page.getByRole('link', { name: /Quay lại/ })).toHaveCount(0);
+  const more = page.getByRole('button', { name: 'Thao tác khác' });
+  const cancel = page.getByRole('button', { name: 'Hủy sự kiện', exact: true });
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await expect(cancel).toBeHidden();
+  // A click elsewhere closes the list, as does Tab leaving it.
+  await more.click();
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  await page.getByRole('heading', { level: 1 }).click();
+  await expect(cancel).toBeHidden();
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(cancel).toBeHidden();
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  // Choosing still asks; stepping back sends nothing and gives focus back to “⋯”.
+  await more.click();
+  await cancel.click();
+  const ask = page.getByRole('dialog', { name: 'Hủy sự kiện?' });
+  await ask.getByRole('button', { name: 'Giữ sự kiện', exact: true }).click();
+  await expect(ask).toBeHidden();
+  await expect(more).toBeFocused();
+  expect(traffic.writes).toEqual([]);
+  await more.click();
+  await cancel.click();
+  await ask.getByRole('button', { name: 'Hủy sự kiện', exact: true }).click();
+  await expect(page.locator('.event-information-status')).toHaveText('Đã hủy');
+  // A cancelled event offers neither editing nor “⋯”.
+  await expect(page.getByRole('link', { name: 'Chỉnh sửa sự kiện' })).toHaveCount(0);
+  await expect(more).toHaveCount(0);
+
+  await go(page, '/events/31');
+  await expect(page.getByRole('button', { name: 'Công bố sự kiện' })).toBeVisible();
+  await more.click();
+  await page.getByRole('button', { name: 'Xóa bản nháp', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Xóa bản nháp?' })
+    .getByRole('button', { name: 'Xóa bản nháp', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/events$/);
+  expect(traffic.writes.map((call) => `${call.method} ${call.path}`)).toEqual([
+    'POST /clans/3/events/30/cancel',
+    'DELETE /clans/3/events/31',
+  ]);
+  expect(traffic.writes[0]!.body).toEqual({ expectedVersion: 1 });
+  expect(traffic.writes[1]!.query.get('expectedVersion')).toBe('0');
+  expect(traffic.unauthorized).toEqual([]);
 });

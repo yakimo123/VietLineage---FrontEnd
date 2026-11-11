@@ -32,11 +32,11 @@ const titles: Readonly<Record<string, string>> = {
   '/dashboard': 'Bảng điều khiển',
   '/tree': 'Cây gia phả',
   '/trees': 'Danh sách cây gia phả',
-  '/family-records': 'Hồ sơ gia phả mở rộng',
+  '/family-records': 'Quan hệ & tư liệu',
   '/subscription': 'Gói dịch vụ',
   '/donations': 'Đóng góp dòng họ',
   '/requests': 'Yêu cầu & phản ánh',
-  '/members': 'Hồ sơ lịch sử',
+  '/members': 'Thành viên gia phả',
   '/members/new': 'Thêm thành viên',
   '/events': 'Sự kiện dòng họ',
   '/events/new': 'Tạo sự kiện',
@@ -70,7 +70,8 @@ export function resolveAppNavigation(
   }
 
   const parents: Breadcrumb[] = [];
-  if (pathname.startsWith('/members/')) parents.push({ label: 'Hồ sơ lịch sử', to: '/members' });
+  if (pathname.startsWith('/members/'))
+    parents.push({ label: 'Thành viên gia phả', to: '/members' });
   if (pathname.startsWith('/events/')) parents.push({ label: 'Sự kiện dòng họ', to: '/events' });
   if (pathname.startsWith('/heritage/'))
     parents.push({ label: 'Thư viện di sản', to: '/heritage' });

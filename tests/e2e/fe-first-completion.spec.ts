@@ -65,7 +65,7 @@ for (const width of [1440, 1920]) {
     for (const [label, path] of [
       ['Gói dịch vụ', '/subscription'],
       ['Đóng góp dòng họ', '/donations'],
-      ['Hồ sơ gia phả mở rộng', '/family-records'],
+      ['Quan hệ & tư liệu', '/family-records'],
       ['Yêu cầu & phản ánh', '/requests'],
     ]) {
       await page

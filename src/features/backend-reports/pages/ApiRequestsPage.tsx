@@ -356,7 +356,7 @@ function ProposalCard({
           : proposal.title;
   const pendingProfile = proposal.status === 'PENDING' && memberTarget;
   const rows = payload
-    ? fieldChanges(pendingProfile ? profile.data : undefined, payload).filter(
+    ? fieldChanges(pendingProfile ? profile.data : undefined, payload, nameOf).filter(
         (row) => !pendingProfile || row.changed || !profile.data,
       )
     : [];

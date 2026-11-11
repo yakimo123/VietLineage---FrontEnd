@@ -136,6 +136,10 @@ test('a child added in the box is linked to both parents and shown on the tree',
     deathDate: null,
   };
   let saved = false;
+  let finishProfile!: () => void;
+  const profileReady = new Promise<void>((resolve) => {
+    finishProfile = resolve;
+  });
   const relationship = (id: number, from: number, role: 'FATHER' | 'MOTHER') => ({
     id,
     familyTreeId: 3,
@@ -164,7 +168,10 @@ test('a child added in the box is linked to both parents and shown on the tree',
         ),
       });
     },
-    'GET /family-members/77': answer(200, child),
+    'GET /family-members/77': async (route) => {
+      await profileReady;
+      await route.fulfill({ status: 200, json: envelope(200, child) });
+    },
     'GET /family-trees/3/graph': (route) =>
       route.fulfill({
         json: envelope(
@@ -217,6 +224,13 @@ test('a child added in the box is linked to both parents and shown on the tree',
   await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
   await expect(box).toHaveCount(0);
   await expect(page).toHaveURL(/\/tree\?focus=77&saved=created$/);
+  await expect(page.locator('#api-tree-member-77')).toBeInViewport({ ratio: 1 });
+  // The late private profile adds family actions to the side panel without moving the child
+  // out of sight or stretching the drawing to the panel's full content height.
+  finishProfile();
+  await expect(
+    page.locator('.genealogy-member-panel').getByRole('button', { name: 'Thêm con', exact: true }),
+  ).toBeVisible();
   // A biological child is one request naming the mother; the server adds her link (BE cc80755).
   expect(traffic.writes.map((call) => `${call.method} ${call.path}`)).toEqual([
     'POST /family-members',

@@ -16,7 +16,7 @@ import {
   Trash2,
   UserRound,
 } from 'lucide-react';
-import { Badge, EmptyState, SavedMark } from '@/shared/ui';
+import { Badge, EmptyState, MoreActions, SavedMark } from '@/shared/ui';
 import { useGlide } from '@/shared/lib/glide';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { nextTabIndex } from '@/shared/lib/tab-navigation';
@@ -341,7 +341,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
         className="members-table-action"
         to={`/family-records?member=${member.id}${owner ? '&tab=sources' : ''}`}
       >
-        {owner ? 'Bổ sung nguồn tư liệu' : 'Xem hồ sơ gia phả mở rộng'}
+        {owner ? 'Bổ sung nguồn tư liệu' : 'Xem quan hệ & tư liệu'}
         <ArrowRight size={15} />
       </Link>
     </section>
@@ -379,14 +379,6 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
           <h2>{mine ? 'Hồ sơ của bạn' : 'Chi tiết thành viên'}</h2>
         </div>
       </div>
-      <div className="inline-actions member-extended-links">
-        <Link className="button button-secondary" to={`/family-records?member=${member.id}`}>
-          <BookOpen size={16} /> Hôn phối & dấu mốc mở rộng
-        </Link>
-        <Link className="button button-secondary" to={`/requests?member=${member.id}`}>
-          <ShieldCheck size={16} /> Gửi phản ánh về hồ sơ
-        </Link>
-      </div>
       {mine && (
         <section className="member-self-banner">
           <ShieldCheck size={22} />
@@ -399,10 +391,6 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                 : 'Bạn có thể gửi đề xuất cập nhật để quản trị viên dòng họ xét duyệt.'}
             </p>
           </div>
-          <Link className="button button-secondary" to={`/members/${member.id}/edit`}>
-            <Pencil size={16} />
-            {owner ? 'Cập nhật hồ sơ' : 'Đề xuất cập nhật'}
-          </Link>
         </section>
       )}
       <section className="member-profile card">
@@ -462,6 +450,18 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                 <Heart size={16} />
                 Tìm quan hệ
               </Link>
+            </div>
+            <div className="inline-actions">
+              <Link className="button button-secondary" to={`/family-records?member=${member.id}`}>
+                <BookOpen size={16} />
+                Quan hệ & tư liệu
+              </Link>
+              <MoreActions>
+                <Link to={`/requests?member=${member.id}`}>
+                  <ShieldCheck size={16} aria-hidden="true" />
+                  Gửi phản ánh về hồ sơ
+                </Link>
+              </MoreActions>
             </div>
           </div>
         </div>
@@ -705,9 +705,9 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                     </div>
                   )}
                 </dl>
-                <Link className="button button-secondary" to={`/relationships?from=${member.id}`}>
+                <Link className="members-table-action" to={`/relationships?from=${member.id}`}>
                   Tìm quan hệ gia đình
-                  <ArrowRight size={16} />
+                  <ArrowRight size={15} />
                 </Link>
               </section>
               {sources}

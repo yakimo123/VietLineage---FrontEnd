@@ -84,7 +84,7 @@ import './api-records.css';
 
 type Facts = NonNullable<ReturnType<typeof useTreeFacts>['facts']>;
 type Tab = 'family' | 'timeline' | 'sources' | 'changes' | 'privacy' | 'duplicates';
-const recordsTitle = 'Hồ sơ gia phả mở rộng';
+const recordsTitle = 'Quan hệ & tư liệu';
 const recordsDescription =
   'Chọn một người để xem cha mẹ, vợ chồng, con cái, các mốc cuộc đời và tư liệu của họ.';
 const tabs: { id: Tab; label: string; owner?: boolean }[] = [
@@ -267,7 +267,7 @@ function Records({ treeId }: { treeId: number }) {
             description={
               requested
                 ? 'Hồ sơ có thể đã được lưu trữ, gộp, hoặc bạn chưa có quyền xem.'
-                : 'Thêm thành viên đầu tiên ở trang Hồ sơ lịch sử.'
+                : 'Thêm thành viên đầu tiên ở trang Thành viên gia phả.'
             }
             action={
               requested ? (

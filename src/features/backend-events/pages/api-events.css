@@ -712,3 +712,63 @@
 .events-header-buttons > .button-primary {
   min-width: 172px;
 }
+/* The person a giỗ is for, apart from the living organizer. */
+.event-honoree {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+}
+.event-honoree > div:first-child {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.event-honoree strong {
+  font-size: 18px;
+  line-height: 1.4;
+  color: #012d1d;
+}
+.event-honoree span {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #58635a;
+}
+.event-honoree .event-honoree-warning {
+  color: var(--gold-text);
+}
+/* The way back sits just above the scope and actions, closer than the page's own gap. */
+.event-detail-page > .back-link {
+  justify-self: start;
+  margin: 0 0 -12px;
+}
+/* Links inside side cards read as text with an arrow, not as large buttons. */
+.event-card-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+}
+.event-card-links .text-link {
+  min-height: 28px;
+}
+.event-card-links button.text-link {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.event-location-links {
+  border-top: 1px solid #deded4;
+  padding-top: 10px;
+}
+.event-honoree-note {
+  margin: 14px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #667067;
+}
+.event-organizer-card > .developing-note {
+  margin: 0 0 14px;
+}

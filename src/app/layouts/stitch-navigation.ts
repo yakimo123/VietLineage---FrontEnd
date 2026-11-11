@@ -19,17 +19,22 @@ import type { ShellNavItem } from './StitchShell';
 /** Sidebar order shared with the server-connected layout. */
 export const stitchNavigation: ShellNavItem[] = [
   { to: '/dashboard', label: 'Bảng điều khiển', icon: LayoutDashboard },
+  // Gia phả
   { to: '/tree', label: 'Cây gia phả', icon: GitFork },
-  { to: '/members', label: 'Hồ sơ lịch sử', icon: ScrollText },
+  { to: '/members', label: 'Thành viên gia phả', icon: ScrollText },
   { to: '/relationships', label: 'Tìm kiếm quan hệ', icon: Search },
-  { to: '/family-records', label: 'Hồ sơ gia phả mở rộng', icon: BookOpen },
+  { to: '/family-records', label: 'Quan hệ & tư liệu', icon: BookOpen },
+  // Hoạt động dòng họ
   { to: '/events', label: 'Sự kiện dòng họ', icon: CalendarDays },
+  { to: '/donations', label: 'Đóng góp dòng họ', icon: HeartHandshake },
   { to: '/heritage', label: 'Thư viện di sản', icon: Images },
+  // Hộp thư
   { to: '/notifications', label: 'Thông báo', icon: Bell },
   { to: '/requests', label: 'Yêu cầu & phản ánh', icon: ClipboardList },
-  { to: '/donations', label: 'Đóng góp dòng họ', icon: HeartHandshake },
-  { to: '/subscription', label: 'Gói dịch vụ', icon: CreditCard },
+  // Quản lý
   { to: '/administration', label: 'Quản trị dòng họ', icon: ShieldCheck },
-  { to: '/settings/privacy', label: 'Cài đặt tộc hệ', icon: Settings },
+  { to: '/subscription', label: 'Gói dịch vụ', icon: CreditCard },
+  { to: '/settings/privacy', label: 'Cài đặt dòng họ', icon: Settings },
+  // Tài khoản
   { to: '/members/an', label: 'Hồ sơ cá nhân', icon: UserRound },
 ];

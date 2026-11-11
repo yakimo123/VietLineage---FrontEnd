@@ -298,7 +298,7 @@ test('a mother not known by name is saved as a temporary wife first, then the ch
   await box.getByLabel('Họ và tên *').fill('Lê Đình Khang');
   await box.getByRole('combobox', { name: 'Mẹ', exact: true }).selectOption('unnamed');
   await expect(box.locator('.tree-quick-add-hint')).toContainText(
-    'Sẽ thêm hồ sơ tạm “Vợ của Lê Đình Hòa” làm mẹ của người con.',
+    'Sẽ thêm hồ sơ tạm “Mẹ chưa rõ tên” làm mẹ của người con.',
   );
   await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
   await expect(page).toHaveURL(/\/tree\?focus=77&saved=created$/);
@@ -310,7 +310,7 @@ test('a mother not known by name is saved as a temporary wife first, then the ch
   ]);
   expect(traffic.writes[1]!.body).toMatchObject({
     familyTreeId: 3,
-    fullName: 'Vợ của Lê Đình Hòa',
+    fullName: 'Mẹ chưa rõ tên',
     gender: 'FEMALE',
     lifeStatus: 'UNKNOWN',
     unknownName: true,

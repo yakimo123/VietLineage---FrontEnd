@@ -187,6 +187,8 @@ for (const interruption of ['navigate', 'replace-session'] as const) {
         });
       },
     });
+    // Adoptive parents are separate writes; biological parents now use a single request.
+    await box.getByLabel('Là con').selectOption('ADOPTIVE');
     await expect(box.getByRole('combobox', { name: 'Mẹ', exact: true })).not.toHaveValue('choose');
     try {
       await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();

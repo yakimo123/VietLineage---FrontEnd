@@ -269,7 +269,7 @@ function Preferences() {
       </p>
       <Link className="button button-secondary full-width" to="/settings/privacy">
         <Settings size={16} />
-        Cài đặt tộc hệ
+        Cài đặt dòng họ
       </Link>
     </section>
   );

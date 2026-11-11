@@ -107,7 +107,7 @@ function EventCard({
       {memberName && (
         <p>
           <UserRound size={17} aria-hidden="true" />
-          {memorial ? 'Tưởng nhớ' : 'Liên quan'}: {memberName}
+          {memorial ? 'Giỗ' : 'Liên quan'}: {memberName}
         </p>
       )}
       <div className="event-card-footer">
@@ -237,8 +237,13 @@ function EventsDirectory() {
     setSearch('');
     update({ type: null, status: null });
   };
-  const memberName = (event: ServerEvent) =>
-    event.relatedMemberId ? people.facts?.byId.get(event.relatedMemberId)?.fullName : undefined;
+  /** The person the event is for, with their generation so the right profile is clear. */
+  const memberName = (event: ServerEvent) => {
+    const node = event.relatedMemberId ? people.facts?.byId.get(event.relatedMemberId) : undefined;
+    if (!node) return undefined;
+    const generation = people.facts?.generations.of.get(node.id);
+    return generation ? `${node.fullName} (đời ${generation})` : node.fullName;
+  };
   const count = (value: number | undefined, pending: boolean) =>
     pending ? <span className="members-stat-pending" aria-label="Đang tải" /> : (value ?? '—');
   const heading =

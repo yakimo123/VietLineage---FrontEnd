@@ -9,6 +9,7 @@ import {
   signIn,
   watchConsole,
 } from '../support/stitch-replay';
+import { openTreeTool } from '../support/tree-tools';
 
 test.skip(process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true', 'Fictional API responses only.');
 test.use({
@@ -81,7 +82,7 @@ test('500 permitted profiles remain navigable and editable at both zoom limits w
     .getByRole('combobox', { name: 'Tìm thành viên trên cây', exact: true })
     .selectOption('2499');
   await expect(page.locator('.genealogy-member-panel h2')).toHaveText(name);
-  await page.getByRole('button', { name: 'Sắp xếp bố cục', exact: true }).click();
+  await openTreeTool(page, 'Sắp xếp bố cục');
   const leaf = page.locator('#api-tree-member-2499');
   const grip = page.getByRole('button', { name: `Di chuyển ${name}`, exact: true });
   const zoomControls = page.locator('.genealogy-zoom');
@@ -143,7 +144,7 @@ test('500 permitted profiles remain navigable and editable at both zoom limits w
       before.top,
     );
   }
-  await page.getByRole('button', { name: 'Xuất sơ đồ', exact: true }).click();
+  await openTreeTool(page, 'Xuất sơ đồ');
   const dialog = page.getByRole('dialog', { name: 'Xuất sơ đồ gia phả', exact: true });
   await expect(dialog.getByText('Cây chưa tải đủ dữ liệu.', { exact: false })).toBeVisible();
   await expect(dialog.getByText('Sơ đồ quá lớn cho một ảnh.', { exact: false })).toBeVisible();

@@ -85,7 +85,7 @@ test('Stitch reads real H2 genealogy, preserves exact parents, switches clans an
     'Đã ly hôn',
   );
   await openSidebar(page, '/family-records');
-  await expect(page.getByRole('heading', { name: 'Hồ sơ gia phả mở rộng' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Quan hệ & tư liệu' })).toBeVisible();
   await expect(page.getByRole('tab', { name: /Hôn phối/ })).toBeVisible();
   await openSidebar(page, '/donations');
   await expect(page.getByRole('heading', { name: 'Đóng góp dòng họ', exact: true })).toBeVisible();
@@ -98,7 +98,7 @@ test('Stitch reads real H2 genealogy, preserves exact parents, switches clans an
   for (const [path, heading] of [
     ['/events', 'Sự kiện dòng họ'],
     ['/notifications', 'Thông báo'],
-    ['/settings/privacy', 'Cài đặt tộc hệ'],
+    ['/settings/privacy', 'Cài đặt dòng họ'],
     ['/account', 'Hồ sơ cá nhân'],
     ['/heritage', 'Thư viện di sản'],
     ['/subscription', 'Gói dịch vụ'],

@@ -1,8 +1,18 @@
-/* The editing tools share the bar above the drawing instead of taking a row of their own. */
-.api-tree-page .genealogy-context-bar {
+/* While arranging, one bar under the toolbar holds the hint and the arranging controls. */
+.api-tree-arrangement-bar {
+  display: flex;
   flex-wrap: wrap;
-  row-gap: 8px;
-  padding-block: 8px;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--gold-border);
+  background: var(--gold-soft);
+}
+.api-tree-arrangement-bar > p {
+  flex: 1 1 320px;
+  margin: 0;
+  color: var(--green);
+  font-size: 12px;
 }
 .api-tree-editor-tools {
   display: flex;
@@ -14,19 +24,6 @@
   min-height: 32px;
   padding: 6px 10px;
   font-size: 12px;
-}
-.api-tree-editor-tools .is-active {
-  background: var(--gold-soft);
-  color: var(--green);
-  border-color: var(--gold-border);
-}
-.api-tree-arrangement-hint {
-  padding: 10px 18px;
-  border-bottom: 1px solid var(--gold-border);
-  background: var(--gold-soft);
-  color: var(--green);
-  font-size: 12px;
-  margin: 0;
 }
 .api-tree-arrangement-notice {
   margin: 0;

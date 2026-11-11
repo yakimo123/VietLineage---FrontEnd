@@ -39,6 +39,7 @@ import {
   type CampaignPhase,
 } from './donation-text';
 import { CampaignDialog, CampaignStateDialog, DonateDialog, FundDialog } from './DonationDialogs';
+import { DonationDetailDialog } from './DonationDetail';
 import '@/features/donations/donations.css';
 import './api-donations.css';
 
@@ -46,7 +47,8 @@ type Dialog =
   | { kind: 'donate'; campaign: Campaign }
   | { kind: 'campaign'; campaign: Campaign | null }
   | { kind: 'fund'; fund: FundAccount | null }
-  | { kind: 'state'; campaign: Campaign; action: 'open' | 'close' | 'cancel'; gaps: string[] };
+  | { kind: 'state'; campaign: Campaign; action: 'open' | 'close' | 'cancel'; gaps: string[] }
+  | { kind: 'detail'; donation: Donation };
 type StatusFilter = 'all' | NonNullable<Donation['status']>;
 
 const artIcons = { heritage: Landmark, education: BookOpen, gathering: Users };
@@ -395,6 +397,9 @@ export function ApiDonationsPage() {
                       <th>Ngày đăng ký</th>
                       <th>Số tiền</th>
                       <th>Trạng thái</th>
+                      <th>
+                        <span className="sr-only">Chi tiết</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -425,6 +430,19 @@ export function ApiDonationsPage() {
                           <Chip tone={item.status ? donationTone[item.status] : 'draft'}>
                             {donationLabel(item)}
                           </Chip>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="button button-secondary donation-detail-open"
+                            aria-label={`Chi tiết khoản ${moneyLabel(item.declaredAmount)} ngày ${formatServerDateTime(item.createdAt) ?? 'chưa rõ'}`}
+                            onClick={() => {
+                              setNotice('');
+                              setDialog({ kind: 'detail', donation: item });
+                            }}
+                          >
+                            {owner && item.status === 'PENDING' ? 'Đối chiếu' : 'Chi tiết'}
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -473,7 +491,7 @@ export function ApiDonationsPage() {
             <p className="donation-ledger-footnote">
               <LockKeyhole size={14} aria-hidden="true" />
               {owner
-                ? 'Chỉ quản trị viên dòng họ xem được toàn bộ sổ. Đối chiếu sao kê, hoàn tiền và lưu chứng từ đang được hoàn thiện.'
+                ? 'Chỉ quản trị viên dòng họ xem được toàn bộ sổ. Bấm “Đối chiếu” ở từng khoản để xác nhận theo sao kê và lưu chứng từ; hoàn tiền đang được hoàn thiện.'
                 : 'Chỉ bạn và quản trị viên dòng họ xem được các khoản đóng góp của bạn.'}
             </p>
           </section>
@@ -626,6 +644,15 @@ export function ApiDonationsPage() {
           fund={dialog.fund}
           onClose={() => setDialog(null)}
           onSaved={(text) => finish(text)}
+        />
+      ) : dialog?.kind === 'detail' ? (
+        <DonationDetailDialog
+          donation={dialog.donation}
+          campaign={list.find((item) => item.id === dialog.donation.campaignId)}
+          owner={owner}
+          mine={!owner || myHere.some((own) => own.id === dialog.donation.id)}
+          onClose={() => setDialog(null)}
+          onChanged={(text) => finish(text)}
         />
       ) : dialog?.kind === 'state' ? (
         <CampaignStateDialog

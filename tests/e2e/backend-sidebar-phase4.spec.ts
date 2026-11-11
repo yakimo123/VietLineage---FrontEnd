@@ -96,7 +96,7 @@ test('sidebar groups collapse by keyboard and can be reopened without losing nav
   await serve(page, rec, library);
   await signIn(page, rec);
   const sidebar = page.locator('aside.desktop-sidebar');
-  const group = sidebar.getByRole('button', { name: 'Gia phả & hoạt động' });
+  const group = sidebar.getByRole('button', { name: 'Gia phả' });
   const tree = sidebar.getByRole('link', { name: 'Cây gia phả', exact: true });
   await expect(group).toHaveAttribute('aria-expanded', 'true');
   await group.click();

@@ -307,14 +307,14 @@ function Overview() {
             </Link>
             <Link to="/settings/privacy">
               <span>
-                <strong>Cài đặt tộc hệ</strong>
+                <strong>Cài đặt dòng họ</strong>
                 <small>Cách xưng hô, ngày giỗ tháng nhuận</small>
               </span>
               <ArrowRight size={17} />
             </Link>
             <Link to="/family-records">
               <span>
-                <strong>Hồ sơ gia phả mở rộng</strong>
+                <strong>Quan hệ & tư liệu</strong>
                 <small>Nguồn tư liệu, trùng lặp, quyền riêng tư</small>
               </span>
               <ArrowRight size={17} />

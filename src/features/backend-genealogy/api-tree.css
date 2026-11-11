@@ -68,12 +68,21 @@
   flex-wrap: wrap;
   row-gap: 10px;
 }
-/* Wraps only below 220px of search; grows back to the usual 300px when there is room. */
+/* Wraps only below 160px of search; grows back to the usual 300px when there is room. With
+   “Công cụ” and a scoped view (two lists) the row still fits a 1280px window. */
 .api-tree-page .genealogy-search {
-  flex: 1 1 220px;
+  flex: 1 1 160px;
   max-width: 300px;
 }
-@container tree-workspace (max-width: 1000px) {
+/* The tree's name only joins the row where it cannot push the tools onto a second one. */
+.api-tree-page .genealogy-clan-label {
+  min-width: 0;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container tree-workspace (max-width: 1200px) {
   .genealogy-clan-label {
     display: none;
   }
@@ -95,6 +104,22 @@
   .genealogy-member-panel {
     border-top: 1px solid #d8cebc;
     border-left: 0;
+  }
+}
+/* A tall profile must not push a centred/fitted drawing below a laptop's fold. Each column
+   scrolls within the same bounded body; narrow layouts keep their existing stacked flow. */
+@container tree-workspace (min-width: 701px) {
+  .api-tree-page .genealogy-body {
+    height: max(360px, calc(100dvh - var(--api-tree-chrome-height, 180px) - 24px));
+    min-height: 0;
+  }
+  .api-tree-page .genealogy-canvas-area,
+  .api-tree-page .genealogy-scroll,
+  .api-tree-page .genealogy-member-panel {
+    min-height: 0;
+  }
+  .api-tree-page .genealogy-member-panel {
+    overflow: auto;
   }
 }
 .api-tree-canvas > .tree-connectors {
@@ -585,4 +610,50 @@
 .api-tree-panel-add > .button {
   width: 100%;
   font-size: 12px;
+}
+/* “Công cụ” matches the zoom and fit buttons beside it (one toolbar row at 1280×720). */
+.api-tree-tools .more-actions-trigger {
+  min-height: 34px;
+  gap: 5px;
+  padding: 6px 9px;
+  border-color: #d8cebc;
+  border-radius: 5px;
+  background: white;
+  color: #012d1d;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.api-tree-tools .more-actions-trigger[aria-expanded='true'] {
+  background: var(--green-soft);
+}
+/* “Cách đọc sơ đồ” ends the legend row; its note opens over the drawing. */
+.genealogy-legend .api-tree-reading {
+  position: relative;
+  margin-left: auto;
+  color: #9a6a2f;
+  font-size: 11px;
+}
+.api-tree-reading > summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  font-weight: 500;
+  list-style: none;
+}
+.api-tree-reading > p {
+  position: absolute;
+  top: 26px;
+  right: 0;
+  z-index: 10;
+  width: 260px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid #d8cebc;
+  border-radius: 8px;
+  background: #fbf8f1;
+  color: #667067;
+  font-size: 12px;
+  white-space: normal;
+  box-shadow: 0 8px 20px #012d1d15;
 }
