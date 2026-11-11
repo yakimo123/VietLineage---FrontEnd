@@ -1,6 +1,6 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
-Cập nhật: **10/11/2026 trưa — FE trên `main` ở `7e13eed` (Hiếu push 10/11 10:37). BE `main` ở `cc80755` (07/11) đổi luật con ruột. Claude sửa hộp thêm con trên cây và form hồ sơ theo luật đó, thêm lựa chọn “Chưa rõ tên” cho mẹ/cha không rõ tên (`claude-sync-c40`); chưa commit/push, chờ Duy nói “push”**. Xem mục cuối; các mục trước giữ nguyên. Đọc cùng `AGENTS.md` trước khi tiếp tục; không dựa vào trí nhớ chat để đoán trạng thái code.
+Cập nhật: **11/11/2026 tối — Duy cho push: FE `main` có một commit ngay sau `9059267`, gồm sửa của Codex 11/11, gói Claude `claude-sync-c41` (giỗ, đóng góp, đổi tên và gom nhóm menu) và việc (1) dọn bố cục nút. BE Docker trên máy Duy đã nâng lên `cc80755` (xem mục cuối)**. BE đối chiếu `cc80755`, không sửa source BE. Xem các mục cuối; mục trước giữ nguyên. Đọc cùng `AGENTS.md` trước khi tiếp tục; không dựa vào trí nhớ chat để đoán trạng thái code.
 
 ## Yêu cầu mới nhất của Duy
 
@@ -909,3 +909,177 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   - 3 test đỏ trên CI do `7e13eed` (đã báo Hiếu): `backend-tree-phase4.spec.ts:72` (bấm “Vừa màn hình” ở màn thấp, cây không vào khung), `backend-workspace.spec.ts:437` (đổi câu “Sơ đồ chỉ hiển thị một phần cây…” mà chưa sửa test), `backend-tree-member-menu.spec.ts:113` (thêm con xong người mới không vào khung nhìn; trên `7e13eed` hỏng 2/3 lần, trên `1d1b5f1` qua). Cả 3 qua trên `1d1b5f1`.
   - Seed của spec live (`backend-live.spec.ts`, `backend-genealogy-live.spec.ts`) còn tạo cạnh cha/mẹ riêng → sẽ lỗi với BE `cc80755`; chỉ chạy tay nên chưa sửa.
   - Nút “Thêm vợ/chồng trước” ngay trong hộp cần sửa `ApiTreePage.tsx` (Hiếu đang sửa tệp này) → để sau.
+
+## Codex — 11/11/2026: kiểm tra Claude c40 và sửa các lỗi gia phả còn lại
+
+- **Yêu cầu:** Duy vừa từ Claude sang, muốn kiểm tra rồi tiếp tục. Không có lệnh commit/push mới. FE bắt đầu sạch tại `9059267`, khớp remote; thông tin “c40 chưa commit” ở mục cũ đã hết hiệu lực.
+- **Nguồn:** đọc contract trực tiếp từ BE `origin/main` `cc807556780beea0ed718a87d1c327c6244657c0`. Chỉ fetch metadata và build bản archive riêng; không đổi checkout/source/policy BE dùng chung `a0d90c4`.
+- **Đã sửa FE:** khung cây không bị cột hồ sơ kéo cao, tính khoảng trống theo vị trí phần thân trong tài liệu (gồm tiêu đề và thanh công cụ, ổn định khi cuộn); kiểm cả cây dọc sáu đời ở 1280×720. Tên cha/mẹ tạm nay chung, ngắn, tiểu sử không chép tên con, quyền riêng tư theo con và được kiểm trước khi ghi. Màn yêu cầu/duyệt đề xuất hiện đủ hai cha mẹ của quan hệ ruột thịt; hồ sơ không được đọc dùng nhãn an toàn. Cập nhật câu báo cây một phần và thêm hai spec vào allowlist CI.
+- **Đính chính bàn giao c40:** `PATCH` quan hệ không yêu cầu `otherParentId`; hộp sửa quan hệ hiện tại đúng contract. `RelationshipEditor` là đường kỹ thuật cũ không còn mở từ điều hướng; `ReportDialogs` không tạo quan hệ. Luồng tạo đang dùng đã gửi `otherParentId`; lỗi thật ở phần trình bày đề xuất đã sửa, không mở lại trang kỹ thuật cũ.
+- **Kiểm cuối:** 7 cổng và unit **1.138/1.138** qua trên mã cuối. Toàn bộ hợp đồng API theo CI: **288 qua, 6 bỏ qua có chủ đích, 0 lỗi** (47 tệp, phản hồi chặn; không phải kết quả chạy GitHub Actions). Sau đó siết thêm khung theo toàn màn hình, có test đỏ cho khung và cây dọc sáu đời; chạy lại toàn bộ test cây trên mã cuối: **82 qua, 3 bỏ qua có chủ đích, 0 lỗi** (14 tệp, gồm cây 230/500 người). Hai ca timing từng được báo đỏ chạy lặp riêng **6/6 qua**, không sửa/nới assertion khi chưa tái hiện lỗi.
+- **BE thật trên H2 riêng:** archive `cc80755`, `create-drop`, SMTP sink chỉ nhận tài khoản giả. Cần provisioning chuẩn `app.subscription.initialize-settings=true` để tạo singleton mặc định FREE trong DB mới; không mở payment/AI/donation gate. **2/2 luồng UI qua**: cha mẹ đã biết → 1 request ruột thịt, BE lưu 2 cạnh; chọn mẹ chưa rõ tên + ẩn con → 4 lần ghi đúng chuỗi, cả hai hồ sơ `RESTRICTED`, 2 cạnh, tên/tiểu sử chung. Thành viên ACTIVE đọc hồ sơ cha được phép xem nhận 200, đọc con/tạm bị 404 và cả graph/list bỏ hai hồ sơ ẩn. URL focus, panel và thẻ đều đúng người mới, trong khung; không lỗi trang, không token lưu lâu dài. Đã chạy lại sau sửa chiều cao cuối và xem ảnh 1280×720. Các tiến trình BE/Vite/SMTP riêng đã dừng an toàn, DB thử trong RAM tự mất; không lưu tài khoản thử dùng lại.
+- **Bằng chứng:** `docs/claude-continuation-2026-11-11.md`; log/ảnh/source BE thử nằm ở `C:\Users\USER\Documents\CAP\VietLineage-Claude-Takeover-2026-11-11` ngoài repo FE. Không ghi mật khẩu/OTP/token vào tài liệu.
+- **Còn lại:** seed/helper live cũ cần đổi cổng/đối tượng cha mẹ trước khi dùng với BE mới; lối tắt “Thêm vợ/chồng trước” vẫn có thể làm tiếp. Tính năng chưa có luồng ghi BE giữ trạng thái xem trước. Không coi lần rà soát này là chứng nhận sẵn sàng production hay đã chạy mọi nghiệp vụ trên hạ tầng triển khai.
+
+## Claude — 11/11/2026 chiều (gói `claude-sync-c41`): giỗ rõ người được giỗ / người tổ chức; đối chiếu đóng góp
+
+- **Yêu cầu:** Duy gửi note góp ý của mentor (Google Doc “Note góp ý của mentor”, 11/11) và chọn việc 2: phần FE làm được ngay vì BE đã có. Gồm giỗ ghi rõ giỗ ai, hồ sơ nào trên cây, ai tổ chức, ở đâu; và luồng đóng góp chuyển khoản → biên nhận → xác nhận → lịch sử. Không có lệnh push.
+- **Gốc:** `9059267` cộng các sửa của Codex 11/11 (chưa commit trên máy Duy). Gói c41 chỉ chạm nhóm tệp sự kiện, đóng góp và `AI_HANDOFF.md`.
+- **Giỗ** (BE có `relatedMemberId`, `organizerId`, `locationId`):
+  - Trang chi tiết có ô “Người được giỗ”: tên, đời, năm sinh – năm mất, “Xem hồ sơ”, “Xem trên cây” (`/tree?focus=`); nhắc kiểm tra nếu hồ sơ chưa ghi là đã mất. Lưới thông tin thêm “Người được giỗ” và “Người tổ chức”.
+  - Ô cũ “Đơn vị tổ chức: Ban quản trị dòng họ” (chung chung, có thể sai) thành “Người tổ chức”: “Bạn” khi `organizerId` là tài khoản đang xem, người khác ghi “Thành viên đã tạo sự kiện”. BE không trả tên tài khoản khác (`GET /users/{id}` chỉ cho chính mình, `/clans/{id}/members` không có tên). Tên người tổ chức, nhà làm giỗ, việc giao người phụ trách ghi “Đang hoàn thiện”.
+  - Thẻ danh sách: “Giỗ: tên (đời N)”. Form: ô “Người được giỗ (người đã mất)”; chọn người còn sống thì báo lỗi, không lưu; công bố giỗ phải có người được giỗ khi dòng họ có cây.
+- **Đóng góp** (BE có đủ API; repository FE có sẵn nhưng trang chưa dùng):
+  - Mỗi dòng sổ đóng góp có nút “Đối chiếu” (quản trị viên, khoản chờ) hoặc “Chi tiết”, mở hộp `DonationDetail.tsx`: đợt, sự kiện gắn với đợt (link), người đóng góp (“Bạn” / “Thành viên dòng họ”, BE không trả tên người góp), ngày, số đăng ký, đã xác nhận, trạng thái kèm câu “mở QR hay chuyển khoản chưa có nghĩa là đã ghi nhận”, lịch sử (`GET /donations/{id}/history`).
+  - Người góp, khoản chờ: thông tin chuyển khoản (`transfer-instructions`) và gửi ảnh biên nhận (`receipt-uploads` → PUT lên link ký tạm không kèm đăng nhập → `finalize`).
+  - Quản trị viên, khoản chờ: “Đã nhận được tiền” gửi ảnh sao kê (`proof-uploads`, `purpose: REVIEW`) → `finalize` → đọc lại version → `reviews` `CONFIRM_RECEIPT` với `amount`, `proofId`, `bankReference`, `bankOccurredAt` (`YYYY-MM-DDTHH:mm:ss`), `reason`, có Idempotency-Key. “Không nhận được tiền” gửi `REJECT_CLAIM` với lý do. Ảnh đã lưu không gửi lại khi thử lại.
+  - Số tiền khác số đăng ký cần người góp đồng ý (`mismatchConsentId`): chưa làm, hộp báo rõ.
+  - **BE hiện chặn mọi ghi nhận ngân hàng:** `DonationBankPolicy` chỉ có bản `UnapprovedDonationBankPolicy`, luôn trả `DONATION_BANK_POLICY_UNAPPROVED` khi tạo khoản góp (`requireSource`) và khi xác nhận theo sao kê (`identify`). Vì vậy trên BE thật chưa ai đăng ký góp hay xác nhận được; chỉ “không nhận được tiền” và gửi biên nhận không bị chặn. FE báo rõ “Xác nhận theo sao kê đang hoàn thiện… chưa có thay đổi nào được ghi”. Cần leader làm chính sách ngân hàng được duyệt (hoặc luồng ghi tiền mặt) thì luồng mới chạy thật. Ảnh được kiểm trước khi gửi: JPG/PNG/WebP tối đa 5 MB như BE (`donation-images.ts`).
+- **Kiểm (cloud, trên nền đã có sửa của Codex):**
+  - 7 cổng qua: typecheck, lint, format:check, unit **1142/1142** (thêm 4: kiểm ảnh, giờ ngân hàng, chữ lịch sử), build, build:mock, check:api-build.
+  - Hợp đồng API theo `ci.yml` (48 tệp, cộng spec mới `backend-donation-review.spec.ts` chạy cùng bộ `phase4`; **chưa thêm spec này vào `ci.yml`** vì công cụ từ xa không được ghi tệp CI — cần thêm tay một dòng dưới `backend-dialog-phase4.spec.ts`): **293 qua, 6 bỏ qua có chủ đích, 0 lỗi** (lần chạy đủ 279 qua; spec `backend-tree-quick-add-unnamed.spec.ts` của Codex thiếu trong bản cloud lúc đó nên chạy riêng sau, 14/14 qua). Đây là chạy tại máy, không phải GitHub Actions.
+  - Spec sự kiện có ca mới “người còn sống không được làm người được giỗ” và kiểm ô người được giỗ / người tổ chức. Spec đóng góp mới (4 ca, thêm ca ngân hàng chưa được duyệt): quản trị viên xác nhận kèm ảnh sao kê (kiểm từng thông tin thiếu trước khi gửi, ảnh đi thẳng lên kho không kèm đăng nhập), quản trị viên ghi “không nhận được”, người góp gửi biên nhận.
+  - Hộp đối chiếu ở 1280×720 cuộn trong hộp; trang giỗ đã xem ảnh.
+- **BE thật `cc80755`** (bản sao DB H2 thử, tài khoản giả):
+  - Giỗ: tạo hồ sơ thử đã mất → tạo giỗ qua form → BE lưu `MEMORIAL` đúng `relatedMemberId`; trang hiện ô người được giỗ, link cây, “Bạn” tổ chức; 0 lỗi trang.
+  - Đóng góp: **không chạy thật được**: BE `cc80755` luôn chặn đăng ký góp và xác nhận theo sao kê (xem trên); không sửa BE để vượt chặn.
+- **Còn lại (cần BE/leader):** tên người tổ chức và người góp, nhà làm giỗ, giao/chuyển người phụ trách có lịch sử, duyệt giỗ, mời người, dự trù/khoản chi/số dư, ghi nhận tiền mặt thủ công, đồng ý số tiền khác. Hoàn tiền và báo sai lệch có API nhưng chưa làm giao diện.
+
+## Claude — 11/11/2026 chiều (tiếp, cùng gói `claude-sync-c41`): đổi tên và gom nhóm menu bên trái
+
+- **Yêu cầu:** Duy thấy menu rối vì nhiều mục tên gần giống nhau, phải nhảy qua nhiều trang. Chỉ đổi tên và gom nhóm mục; đường dẫn, quyền và cách hoạt động giữ nguyên. Không có lệnh push.
+- **Menu chế độ API** (trước: 3 nhóm “Gia phả & hoạt động”, “Quản lý dòng họ”, “Hệ thống”):
+  - Bảng điều khiển (không nhóm).
+  - **Gia phả**: Cây gia phả; **Thành viên gia phả** (trước “Hồ sơ lịch sử”); Tìm kiếm quan hệ; **Quan hệ & tư liệu** (trước “Hồ sơ gia phả mở rộng”).
+  - **Hoạt động dòng họ**: Sự kiện dòng họ, Đóng góp dòng họ, Thư viện di sản.
+  - **Hộp thư**: Thông báo, Yêu cầu & phản ánh.
+  - **Quản lý**: Quản trị dòng họ (vẫn chỉ hiện cho chủ dòng họ), Gói dịch vụ, **Cài đặt dòng họ** (trước “Cài đặt tộc hệ”).
+  - **Tài khoản**: Hồ sơ cá nhân. **Hệ thống**: Quản trị hệ thống (vẫn chỉ khi `/admin/me` xác nhận).
+- Chế độ mock vẫn là danh sách phẳng, theo thứ tự và tên mới.
+- Tên mới cũng sửa ở: tiêu đề trang và breadcrumb (`navigation-context.ts`), đầu trang Cài đặt, thẻ ở trang Quản trị, nút “Quan hệ & tư liệu” ở hồ sơ thành viên (API và mock), chữ nhỏ ở Bảng điều khiển, câu báo lỗi giỗ nhắc “Cài đặt dòng họ”, câu xưng hô họ hàng. Chức danh “Quản lý dòng họ” (`CLAN_MANAGER`) giữ nguyên vì là tên vai trò, không phải mục menu.
+- **Tệp:** `stitch-navigation.ts`, `ApiAppLayout.tsx` (bảng `groupOf` thay hai tập nhóm cũ), `navigation-context.ts` và test, các trang nêu trên, 7 spec e2e đổi nhãn. Kịch bản demo trong Project (`claude/demo-script-2026-10-25.md`) đã đổi theo tên mới.
+- **Báo Hiếu:** menu bên trái là phần Hiếu hay sửa. Pull về sẽ thấy nhóm mới; nhánh nào còn dùng nhãn cũ trong test cần đổi theo.
+- **Kiểm (cloud, trên mã cuối gồm Codex + c41 + đổi tên):**
+  - 7 cổng qua: typecheck, lint, format:check, unit **1142/1142**, build, build:mock, check:api-build.
+  - Hợp đồng API theo `ci.yml` (47 tệp) cộng `backend-donation-review.spec.ts`: máy cloud khởi động lại giữa chừng nên chạy hai đợt. Đợt đầu 184/259 bài, 0 lỗi; đợt sau chạy lại các tệp chưa xong: **96 qua, 6 bỏ qua có chủ đích, 1 lỗi** (`backend-timeline-motion.spec.ts:43`, ca chập chờn đã ghi nhiều lần khi máy bận; chạy riêng **3/3 qua**). Nhóm encoder **37/37 qua**.
+  - Mock desktop: **311 qua, 314 bỏ qua (spec chỉ cho API), 2 lỗi**: `desktop-calendar-contrast.spec.ts:30` ở 1440 và 1920, viền focus đo được 0px. Lỗi này có sẵn trong máy cloud: hỏng y hệt trên bản gốc chưa sửa `750e789`, trên `main` `9059267` và trên `1d1b5f1` (02/11, trước commit của Hiếu). Không do lần sửa này; có thể do Chromium của máy cloud khác CI.
+  - Ảnh menu 1280×720 và 1280×1080: đủ 5 nhóm, 14 mục theo thứ tự trên, chữ không tràn; spec `backend-sidebar-phase4` (nhãn vừa khung ở 1024–1920, có thanh cuộn dọc) qua.
+- **Còn lại:** chưa push, chờ Duy. `ci.yml` vẫn cần thêm tay dòng `tests/e2e/backend-donation-review.spec.ts` dưới `backend-dialog-phase4.spec.ts`. Việc tiếp theo Duy đồng ý (mỗi việc một chat mới): (1) dọn bố cục nút theo bản soát 11/11: nút chính của trang ở góc phải trên, bỏ nút “Quay lại” to, nút xóa/hủy gom vào “⋯”, cây một hàng công cụ; (2) Bảng điều khiển “Việc cần làm” (giỗ sắp tới, đề xuất chờ duyệt, khoản góp chờ đối chiếu, thông báo chưa đọc); (3) tìm nhanh Ctrl+K tới trang hoặc người. Để sau: hiệu ứng đường huyết thống trên cây, thông báo nổi thống nhất.
+
+## Claude — 11/11/2026 chiều: soát bố cục nút và kế hoạch việc (1), chưa sửa code
+
+- **Bối cảnh:** Duy chuyển việc (1) sang Claude Code chạy trên máy Duy. Phiên cloud chỉ soát ở 1280×720 (API replay `recording('owner')`), **chưa sửa tệp nào cho việc (1)**. Chỉ một AI sửa nhóm tệp này tại một thời điểm.
+- **Quy tắc chung (Duy đã đồng ý):**
+  - Nút chính của trang ở góc phải trên.
+  - Không có nút “Quay lại” to: trang chi tiết dùng breadcrumb cộng một link nhỏ kiểu `members-back-link` (“← Tất cả thành viên”).
+  - Thao tác phá hủy (hủy, xóa) vào menu “⋯”.
+  - Link trong thẻ phụ là chữ có mũi tên, không phải nút to.
+  - Chức năng, quyền và luồng giữ nguyên; chỉ đổi chỗ và kiểu nút.
+- **Hiện trạng:**
+  - **Chi tiết sự kiện** `/events/1` (`ApiEventDetailPage.tsx`, khoảng dòng 141–188 và 405–471):
+    - Hàng trên có nút to “Quay lại lịch sự kiện”, “Chỉnh sửa sự kiện”, rồi “Hủy sự kiện” (đã công bố) hoặc “Công bố sự kiện” + “Xóa bản nháp” (nháp). Trạng thái lỗi cũng có nút “Quay lại” to (dòng 96).
+    - Ô “Thời gian & địa điểm”: hai nút “Xem bản đồ”, “Sao chép địa chỉ”; chữ “Sao chép địa chỉ” bị xuống dòng trong nút.
+    - Ô “Người tổ chức”: nút to “Xem thành viên dòng họ”. Ô “Người được giỗ”: “Xem hồ sơ”, “Xem trên cây”.
+  - **Chi tiết thành viên** `/members/9` (`ApiMemberDetailPage.tsx`, khoảng dòng 350–466 và 708):
+    - Thao tác nằm hai chỗ: hàng riêng `member-extended-links` dưới tiêu đề (“Quan hệ & tư liệu”, “Gửi phản ánh về hồ sơ”) và khung hồ sơ (“Xem trên gia phả”, “Chỉnh sửa”/“Đề xuất chỉnh sửa”, “Tìm quan hệ”).
+    - Hồ sơ của chính mình có thêm nút “Cập nhật hồ sơ”/“Đề xuất cập nhật” trong banner, trùng nút “Chỉnh sửa”.
+    - Thẻ “Quan hệ gia đình” có nút “Tìm quan hệ gia đình”, trùng “Tìm quan hệ”.
+  - **Cây** `/tree?focus=9` (`ApiTreePage.tsx`, dòng 698–911): có hai hàng công cụ rồi mới tới hàng chú giải.
+    - Hàng 1: tìm người, phạm vi, phóng to/thu nhỏ, “Vừa màn hình”, ⌖.
+    - Hàng 2 (`genealogy-context-bar`):
+      - nhãn phạm vi, trùng ô chọn phạm vi;
+      - “Sắp xếp bố cục” (khi đang sắp xếp thêm Hoàn tác, Làm lại, Tự sắp xếp), “Giao diện cây”, “Xuất sơ đồ”;
+      - “Đang chọn: …”, trùng bảng bên phải;
+      - “Cách đọc sơ đồ”.
+    - Ở 1280 px, hàng 1 đã dùng khoảng 800/896 px, nên muốn dồn hàng 2 lên thì phải gom bớt.
+- **Kế hoạch:**
+  1. Thêm `MoreActions` dùng chung trong `src/shared/ui`:
+     - Nút “⋯” có `aria-label="Thao tác khác"` và `aria-expanded`; danh sách nút/link hiện ngay dưới nút, căn phải.
+     - Đóng khi bấm Esc (trả focus về nút), bấm ra ngoài, chọn xong, hoặc Tab ra khỏi danh sách.
+     - Kiểu disclosure, không cần `role="menu"`. CSS đặt trong `src/shared/styles/global.css`.
+  2. Sự kiện:
+     - Thay nút “Quay lại” to (cả ở trạng thái lỗi) bằng link nhỏ “← Lịch sự kiện”.
+     - Bên phải: “Chỉnh sửa sự kiện”, “Công bố sự kiện” (nháp, primary), và “⋯” chứa “Hủy sự kiện”/“Xóa bản nháp”, vẫn qua `ConfirmDialog` cũ.
+     - “Xem bản đồ”, “Sao chép địa chỉ”, “Xem thành viên dòng họ”, “Xem hồ sơ”, “Xem trên cây” thành link chữ.
+  3. Thành viên:
+     - Bỏ hàng `member-extended-links`.
+     - Khung hồ sơ có: “Xem trên gia phả” (primary), “Chỉnh sửa”/“Đề xuất chỉnh sửa”, “Tìm quan hệ”, “Quan hệ & tư liệu”, và “⋯” chứa “Gửi phản ánh về hồ sơ”.
+     - Bỏ nút trùng trong banner hồ sơ của mình. “Tìm quan hệ gia đình” thành link chữ.
+     - Giữ nguyên khối “Quản lý hồ sơ” (lưu trữ/xóa hẳn, có giải thích) và neo `#member-management`, vì menu thẻ cây dẫn tới đó.
+  4. Cây: làm cuối và cẩn thận, vì Codex vừa sửa chiều cao khung cây và đã có test 1280×720.
+     - Bỏ nhãn phạm vi và chữ “Đang chọn” nhìn thấy; giữ thông báo `role="status"` ở dạng `sr-only`.
+     - “Cách đọc sơ đồ” chuyển xuống cuối hàng chú giải.
+     - “Sắp xếp bố cục”, “Giao diện cây”, “Xuất sơ đồ” vào một nút “Công cụ” ở hàng 1.
+     - Khi đang sắp xếp: thanh riêng (Xong sắp xếp / Hoàn tác / Làm lại / Tự sắp xếp) đặt ở chỗ dòng gợi ý sắp xếp.
+     - Mục tiêu: một hàng công cụ ở 1280×720. Nếu rủi ro, giữ hai hàng nhưng bỏ phần trùng.
+  5. Test cần đổi theo:
+     - `backend-events.spec.ts`: dòng 102 và 177 tìm nút “Hủy sự kiện”, nay phải mở “⋯” trước.
+     - `backend-events-live.spec.ts:84`.
+     - `api-stitch-screens.spec.ts`: dòng 366 dùng “Gửi phản ánh về hồ sơ”, nay nằm trong “⋯”.
+     - Các spec cây `backend-tree-*` bấm “Sắp xếp bố cục”, “Giao diện cây”, “Xuất sơ đồ”.
+     - `backend-view-transitions.spec.ts` dùng link “Tất cả thành viên”, link này giữ nguyên.
+     - Chạy 7 cổng, spec liên quan, bộ hợp đồng API và bộ mock; chụp trước/sau ở 1280×720.
+  - Trang mock (`src/features/events/EventDetailPage.tsx`, `src/features/members/MemberDetailPage.tsx`) chỉ phục vụ test, không bắt buộc đổi.
+- **Lưu ý trên máy Windows của Duy:**
+  - Tệp phải là LF; Prettier báo lỗi nếu CRLF.
+  - Test trình duyệt cần Chromium của Playwright; hỏi Duy trước khi cài.
+  - `desktop-calendar-contrast.spec.ts` hỏng sẵn trên máy cloud; chạy trên máy Duy để biết có hỏng ở đó không.
+  - Không commit/push khi Duy chưa nói “push”.
+
+## Claude Code (máy Duy) — 11/11/2026 tối: việc (1) dọn bố cục nút, đang dở phần test cây
+
+- Duy yêu cầu: làm việc (1) theo kế hoạch ở mục trên. Commit/push: chưa (chờ Duy nói "push"). Hết lượt giữa chừng nên bàn giao ở đây.
+- Đã đổi:
+  - `src/shared/ui/MoreActions.tsx` (mới, export ở `index.tsx`): nút "⋯" (`aria-label="Thao tác khác"`) hoặc nút có chữ ("Công cụ"); kiểu disclosure, đóng khi Esc (trả focus), bấm ra ngoài, chọn xong, Tab ra ngoài. Khi chọn, focus về nút trước để hộp xác nhận trả focus đúng chỗ. Có `ref` tới nút (React 19).
+  - `global.css`: CSS `.more-actions*`; `.back-link` dùng chung (gộp `.members-back-link` từ `members.css`).
+  - Sự kiện `ApiEventDetailPage.tsx` + `api-events.css`: link nhỏ "← Lịch sự kiện" (cả trạng thái lỗi); phải: "Chỉnh sửa sự kiện", "Công bố sự kiện" (nháp), "⋯" chứa "Hủy sự kiện"/"Xóa bản nháp" (vẫn qua ConfirmDialog). Xem hồ sơ/Xem trên cây/Xem bản đồ/Sao chép địa chỉ/Xem thành viên dòng họ thành link chữ.
+  - Thành viên `ApiMemberDetailPage.tsx`: bỏ hàng `member-extended-links` và nút trùng trong banner hồ sơ của mình; khung hồ sơ: Xem trên gia phả / Chỉnh sửa, Tìm quan hệ / Quan hệ & tư liệu, "⋯" (Gửi phản ánh về hồ sơ). "Tìm quan hệ gia đình" thành link chữ. `members.css`: vạch vàng của `.member-profile` vẽ bằng background, bỏ `overflow: hidden` (trước đó che mất danh sách "⋯").
+  - Cây `ApiTreePage.tsx`, `api-tree.css`, `tree-editor.css`: bỏ hàng `genealogy-context-bar`; "Công cụ" ở cuối hàng 1 chứa Sắp xếp bố cục / Giao diện cây / Xuất sơ đồ; "Đang chọn" thành `sr-only role=status`; "Cách đọc sơ đồ" ở cuối hàng chú giải; khi sắp xếp có thanh riêng (gợi ý + Hoàn tác/Làm lại/Tự sắp xếp/Xong sắp xếp, Xong trả focus về "Công cụ"). Ở 1280×720 còn đúng một hàng công cụ (đã xem ảnh).
+  - Test: `backend-events.spec.ts` (2 chỗ mở "⋯" trước; thêm 1 ca: Esc/bấm ngoài/Tab đóng, hỏi trước khi hủy/xóa, focus về "⋯", ghi đúng `cancel`/`DELETE`), `backend-events-live.spec.ts:84`.
+- Kiểm: `tsc --noEmit` qua; prettier + eslint trên các tệp đã đổi: 0 lỗi. `backend-events.spec.ts` (API, chạy ở máy Duy): **9/9 qua**. Ảnh trước/sau 1280×720: `C:\Users\USER\Documents\CAP\VietLineage-Button-Layout-2026-11-11\` (ngoài repo). **Chưa chạy** 7 cổng đủ bộ, các spec cây, bộ hợp đồng API, bộ mock.
+- Còn dở / rủi ro:
+  - **Spec cây chắc chắn đỏ** cho tới khi sửa: `backend-tree-arrangement` (~20 chỗ), `backend-tree-editor-large` (84, 146), `backend-tree-list:40`, `backend-tree-editor-live`: phải bấm "Công cụ" trước "Sắp xếp bố cục"/"Giao diện cây"/"Xuất sơ đồ"; "Xong sắp xếp" giờ ở thanh sắp xếp; nút "Sắp xếp bố cục" không còn `aria-pressed`. Nên thêm helper `openTreeTool(page, name)`.
+  - Chưa chạy spec thành viên (`api-stitch-screens`, `backend-view-transitions`, `backend-member-*`) và `backend-sidebar-phase4`/mock desktop; cần kiểm vì đổi `.member-profile` (dùng chung với trang mock).
+  - Chưa kiểm màn hẹp (<700px) cho khung hồ sơ 3 hàng nút và "Công cụ".
+  - Nhỏ, ngoài phạm vi: ô "Nguồn tư liệu" (thành viên thường) còn chữ cũ "Xem hồ sơ gia phả mở rộng" (tên mới là "Quan hệ & tư liệu"). `ci.yml` vẫn thiếu dòng `backend-donation-review.spec.ts`.
+- Chạy test API ở máy Duy không cần mở server tay: `playwright-report/local/local.config.ts` (thư mục bị gitignore) tự bật `npm run dev`; ví dụ `PLAYWRIGHT_AUTH_API_AUDIT=true npx playwright test -c playwright-report/local/local.config.ts --project=chromium tests/e2e/backend-events.spec.ts`. Máy dùng Chrome cài sẵn (`channel: 'chrome'`), không cần cài Chromium.
+- Bước tiếp theo: (1) sửa các spec cây nêu trên rồi chạy cùng spec thành viên; (2) chạy 7 cổng + bộ hợp đồng API theo `ci.yml` + mock desktop; (3) chụp lại ảnh sau cuối, báo Duy.
+
+## Claude Code (máy Duy) — 11/11/2026 tối (tiếp): xong việc (1) dọn bố cục nút
+
+- Duy yêu cầu: "tiếp tục công việc". Commit/push: chưa, chờ Duy nói "push". Phần "đang dở test cây" ở mục trên nay đã xong.
+- Đã đổi thêm:
+  - Spec cây: helper `tests/support/tree-tools.ts` (`openTreeTool`: bấm "Công cụ" rồi chọn công cụ), dùng ở `backend-tree-arrangement`, `backend-tree-editor-large`, `backend-tree-list`, `backend-tree-editor-live`. `backend-tree-arrangement` thêm kiểm: khi đang sắp xếp, "Công cụ" không còn "Sắp xếp bố cục"; "Xong sắp xếp" trả focus về "Công cụ"; ở 1280/1366/1920 hàng chú giải nằm ngay dưới thanh công cụ (một hàng, cao dưới 80px).
+  - `api-tree.css` + `ApiTreePage.tsx`: ô tìm co được tới 160px (trước 220px); tên cây chỉ hiện khi khung cây rộng hơn 1200px (trước 1000px), tối đa 240px, cắt bằng "…", `title` giữ đủ tên. Lý do: test bắt được thanh công cụ xuống hai hàng ở 1366px khi tên cây hiện. Đo lại: một hàng (72px) ở 1280 (toàn cây và lọc gia đình), 1366, 1440, 1600 (có tên cây).
+  - `ApiMemberDetailPage.tsx`: "Xem hồ sơ gia phả mở rộng" thành "Xem quan hệ & tư liệu" (theo tên menu mới).
+  - `ci.yml`: thêm `tests/e2e/backend-donation-review.spec.ts` dưới `backend-dialog-phase4.spec.ts`.
+  - `stitch-palette-restoration.spec.ts`: vạch vàng của `.member-profile` nay kiểm ở `background-image` (bỏ `::before` để danh sách "⋯" không bị che).
+- Kiểm (máy Duy, mã cuối):
+  - 7 cổng qua: typecheck, lint, format:check, unit **1142/1142**, build, build:mock, check:api-build.
+  - Hợp đồng API theo `ci.yml` (48 tệp; 3 đợt, 6 luồng; nhóm tree-editor bật encoder như CI): **295 qua, 6 bỏ qua có chủ đích, 0 lỗi**. Chạy tại máy, không phải GitHub Actions.
+  - Mock desktop (128 tệp): **313 qua, 315 bỏ qua (spec chỉ cho API), 0 lỗi**; `desktop-calendar-contrast` (hỏng trên máy cloud) qua trên máy Duy.
+  - Màn 390 và 768px: danh sách "⋯"/"Công cụ" nằm trong màn hình, không cuộn ngang. Ảnh trước/sau ở `C:\Users\USER\Documents\CAP\VietLineage-Button-Layout-2026-11-11\`.
+- Lưu ý chạy test trên máy Duy: đừng chạy cổng kiểm tra cùng lúc với Playwright mặc định (~12 luồng); máy quá tải, nhiều ca hết giờ giả. Dùng `--workers=6`, chạy lần lượt.
+- Còn lại / chưa kiểm: chưa chạy với BE thật (việc này chỉ đổi giao diện, không đổi lời gọi API); spec live `backend-events-live`, `backend-tree-editor-live` đã sửa theo nút mới nhưng chưa chạy vì cần H2 riêng. Trang mock (`EventDetailPage`, `MemberDetailPage`) giữ bố cục cũ như kế hoạch.
+- Bước tiếp theo: (1) Duy xem ảnh, ổn thì nói "push" (nội dung commit ở `CAP\_claude_sync\commit-msg-c41.txt` cần thêm phần dọn bố cục); (2) việc (2) Bảng điều khiển "Việc cần làm"; (3) việc (3) tìm nhanh Ctrl+K.
+
+## Claude Code (máy Duy) — 11/11/2026 tối: kiểm việc (1) trên BE thật (H2 riêng)
+
+- Duy yêu cầu: "fix luôn đi", hiểu là làm nốt phần chưa kiểm: chạy với BE thật. Commit/push: chưa, chờ Duy nói "push".
+- Môi trường: dùng lại bản build `cc80755` của Codex (không build lại, không sửa BE); H2 trong RAM `create-drop` (`claude_buttons_20261111_isolated`), BE 18081, hộp thư giả của FE (`tests/support/local-mailbox.mjs`, 1026/18082), FE `dev:h2` ở 5210. Script bật/tắt ở `C:\Users\USER\Documents\CAP\VietLineage-Button-Layout-2026-11-11\live\` (chạy được trên Windows PowerShell 5.1). Đã tắt, các cổng trống, dữ liệu giả mất cùng RAM.
+- Đã đổi: `backend-events-live.spec.ts` thêm một ca: chủ dòng họ hủy sự kiện đã công bố và xóa bản nháp qua "⋯"; lùi lại ở hộp hỏi thì BE không đổi và focus về "⋯"; BE ghi `CANCELLED`, bản nháp bị xóa (GET 404).
+- Kiểm: `backend-events-live.spec.ts` trên BE thật **3/3 qua** (gồm hai ca cũ: tạo/công bố/gộp bản sửa cũ, địa điểm). Smoke tạm ngoài repo, 1280×720, dữ liệu thật: hồ sơ thành viên có nút trong khung hồ sơ, "⋯" mở `/requests?member=…`; cây một hàng công cụ, sắp xếp/giao diện/xuất sơ đồ mở và đóng đúng, focus về "Công cụ"; 0 lời gọi ghi, 0 lỗi trang. Ảnh `live-member-1280.png`, `live-tree-1280.png`. Typecheck lại sau khi thêm test: qua.
+- Chưa chạy: `backend-tree-editor-live` (cần seed preview cũ, chưa hợp BE `cc80755`, xem README trong `VietLineage-Claude-Takeover-2026-11-11\backend-live`).
+- Bước tiếp theo: Duy xem ảnh, ổn thì nói "push".
+
+## Claude Code (máy Duy) — 11/11/2026 tối: nâng Docker BE lên `cc80755` và chạy thử demo
+
+- Duy yêu cầu: chạy thử kịch bản demo trên Docker; sau đó chọn nâng BE Docker lên `cc80755` với `.env` trống. Commit/push FE: chưa.
+- Phát hiện: Docker trên máy đang chạy BE `a0d90c4` (23/10). FE hiện tại cần `cc80755`: BE cũ từ chối `otherParentId` (`CreateFamilyRelationshipRequest` có `rejectUnknown`) nên "Thêm con" ruột sẽ không nối; Thư viện di sản lỗi 500; `/admin/me` lỗi 500.
+- Đã làm (môi trường, không sửa source BE):
+  - Sao lưu DB trước khi nâng: `C:\Users\USER\Documents\CAP\VietLineage-Button-Layout-2026-11-11\db-backup\before-cc80755.dump` (pg_dump `-Fc`, 74 bảng có dữ liệu, 87 hồ sơ).
+  - Checkout BE fast-forward `a0d90c4` → `cc80755` (cây làm việc sạch). Tạo `VietLineage-Backend\.env` (git-ignore) chỉ có `APP_SUBSCRIPTION_INITIALIZE_SETTINGS=true`, không có khóa mail/Twilio/Google/Goong của nhóm. Cờ này cần vì V13 tạo bảng `subscription_settings` rỗng; BE chỉ tạo dòng khi thiếu.
+  - `scripts/Start-LocalDev.ps1`: xong trong 113 s. Health UP, Flyway V17, `subscription_settings` có 1 dòng, vẫn 87 hồ sơ. Không quay lại BE cũ trên DB này nữa (đã chạy migration mới).
+- Kiểm: duyệt demo chỉ xem (không lưu/gửi/công bố), 1280×720, owner/reader/outsider, Playwright 1 luồng: **35/35 bước qua**, 0 lỗi trang, không tràn ngang. Trên `cc80755` Thư viện di sản mở được, `/admin/me` trả 403. Còn lại chỉ là 403/404 dò quyền đã biết (reader đọc danh sách thành viên dòng họ, chưa có bài website, outsider chưa có cây). Ảnh: `...\VietLineage-Button-Layout-2026-11-11\demo-docker\`; kịch bản chạy lại: `playwright-report/local/demo/docker-demo.spec.ts` (gitignored, đọc mật khẩu demo từ `.env.docker`, không in ra).
+- Còn lại / chưa kiểm: chưa bấm "Thêm con" trên Docker (không ghi vào dữ liệu demo); luồng này đã chạy thật trên H2 riêng với `cc80755` (c40, Codex 11/11). Dữ liệu demo còn trống: chưa có sự kiện và khoản góp nào. Đăng ký/quên mật khẩu vẫn không gửi được mail (không có khóa mail). `docs/demo-script-2026-10-25.md` còn ghi Thư viện di sản/Phục hồi ảnh "Đang hoàn thiện" — đã cũ.
+- Bước tiếp theo: (1) Duy nói "push" cho gói FE đang chờ; (2) tạo dữ liệu demo (1–2 sự kiện tháng này, 1 giỗ có người được giỗ, 1 bài website, 1 đề xuất chờ duyệt); (3) cập nhật kịch bản demo theo BE mới.

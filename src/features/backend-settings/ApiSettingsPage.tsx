@@ -86,11 +86,11 @@ export function ApiSettingsPage() {
       <header className="privacy-header">
         <div>
           <div className="privacy-eyebrow">
-            <span>CÀI ĐẶT TỘC HỆ</span>
+            <span>CÀI ĐẶT DÒNG HỌ</span>
             <i aria-hidden="true">•</i>
             <span>{clan.name}</span>
           </div>
-          <h1>Cài đặt tộc hệ</h1>
+          <h1>Cài đặt dòng họ</h1>
           <p>Thông tin dòng họ, cách xưng hô và cách tính ngày giỗ âm lịch của gia đình.</p>
         </div>
         {trees.length > 1 && (

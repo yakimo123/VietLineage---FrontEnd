@@ -75,6 +75,7 @@ jobs:
               tests/e2e/backend-workspace.spec.ts
               tests/e2e/api-stitch-screens.spec.ts
               tests/e2e/reports-contract.spec.ts
+              tests/e2e/backend-proposal-parentage.spec.ts
               tests/e2e/backend-clan-website.spec.ts
               tests/e2e/backend-events.spec.ts
               tests/e2e/backend-guest.spec.ts
@@ -105,6 +106,7 @@ jobs:
               tests/e2e/backend-tree-phase4.spec.ts
               tests/e2e/backend-tree-complex-phase4.spec.ts
               tests/e2e/backend-dialog-phase4.spec.ts
+              tests/e2e/backend-donation-review.spec.ts
               tests/e2e/backend-public-phase4.spec.ts
               tests/e2e/backend-sidebar-phase4.spec.ts
             tree-export-encoder: 'false'
@@ -118,6 +120,7 @@ jobs:
               tests/e2e/backend-tree-list.spec.ts
               tests/e2e/backend-tree-quick-add.spec.ts
               tests/e2e/backend-tree-quick-add-safety.spec.ts
+              tests/e2e/backend-tree-quick-add-unnamed.spec.ts
             tree-export-encoder: 'false'
           - suite: heritage
             files: >-

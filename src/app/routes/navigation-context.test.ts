@@ -58,7 +58,7 @@ describe('application page navigation', () => {
       'Chi tiết thành viên',
     );
     expect(resolveAppNavigation('/members/hung/edit', '', '/members/hung', false).parents).toEqual([
-      { label: 'Hồ sơ lịch sử', to: '/members' },
+      { label: 'Thành viên gia phả', to: '/members' },
       { label: 'Hồ sơ cá nhân', to: '/members/hung' },
     ]);
   });

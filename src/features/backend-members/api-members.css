@@ -733,3 +733,8 @@ img.avatar {
   font-size: 14px;
   font-weight: 650;
 }
+/* “Tìm quan hệ gia đình” reads as a text link under the facts, like “Bổ sung nguồn tư liệu”. */
+.member-facts > .members-table-action {
+  margin-top: 18px;
+  min-height: 28px;
+}

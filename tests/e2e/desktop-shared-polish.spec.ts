@@ -43,7 +43,7 @@ test('desktop sidebar announces one current section on a personal profile', asyn
     navigation.getByRole('link', { name: 'Hồ sơ cá nhân', exact: true }),
   ).toHaveAttribute('aria-current', 'page');
   await expect(
-    navigation.getByRole('link', { name: 'Hồ sơ lịch sử', exact: true }),
+    navigation.getByRole('link', { name: 'Thành viên gia phả', exact: true }),
   ).not.toHaveAttribute('aria-current', 'page');
 });
 

@@ -15,6 +15,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
+  Check,
   Crosshair,
   Download,
   GitFork,
@@ -30,11 +31,12 @@ import {
   Search,
   Redo2,
   RotateCcw,
+  SlidersHorizontal,
   TreePine,
   Users,
   Undo2,
 } from 'lucide-react';
-import { Avatar, Badge, EmptyState, PageSkeleton } from '@/shared/ui';
+import { Avatar, Badge, EmptyState, MoreActions, PageSkeleton } from '@/shared/ui';
 import { preferredScrollBehavior as scrollBehavior } from '@/shared/lib/motion';
 import { intentProps } from '@/shared/lib/intent';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
@@ -375,6 +377,28 @@ function TreeWorkspace({
   // even when it sits in the last row, below the fold of a laptop or projector screen.
   const savedFrom = searchParams.get('saved');
   const drawn = Boolean(layout) && !updating;
+  // The member panel can grow after its profile arrives. Keep its scroll area separate from
+  // the drawing's height, reserving the page heading and wrapped toolbar on short screens.
+  useLayoutEffect(() => {
+    const workspace = canvas.current?.closest<HTMLElement>('.genealogy-workspace');
+    const body = workspace?.querySelector<HTMLElement>('.genealogy-body');
+    if (!workspace || !body) return;
+    const measure = () => {
+      // Document coordinates stay stable when the page is scrolled before a resize.
+      const height = Math.ceil(body.getBoundingClientRect().top + window.scrollY);
+      workspace.style.setProperty('--api-tree-chrome-height', `${height}px`);
+    };
+    measure();
+    const observer =
+      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+    observer?.observe(workspace);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+      workspace.style.removeProperty('--api-tree-chrome-height');
+    };
+  }, [graph.isSuccess]);
   useEffect(() => {
     if (!savedFrom || !drawn || focusId === null) return;
     const frame = requestAnimationFrame(() => {
@@ -574,6 +598,14 @@ function TreeWorkspace({
       height: Math.max(1, Math.min((view.bottom - rect.top) / zoom, layout?.height ?? 1) - y),
     };
   };
+  // “Sắp xếp bố cục” starts in “Công cụ”; “Xong sắp xếp” ends in its own bar.
+  const toolsButton = useRef<HTMLButtonElement>(null);
+  const arrange = (on: boolean) => {
+    setMenu(null);
+    setArranging(on);
+    setGrowth('off');
+    if (canvas.current) cancelTreeMotion(canvas.current);
+  };
   const validateExportAccess = async () => {
     const epoch = tokenSessionEpoch(),
       snapshot = JSON.stringify(graph.data),
@@ -691,7 +723,9 @@ function TreeWorkspace({
                 ))}
               </select>
             </label>
-            <span className="genealogy-clan-label">{treeName}</span>
+            <span className="genealogy-clan-label" title={treeName}>
+              {treeName}
+            </span>
             <div className="genealogy-canvas-actions">
               <label className="api-tree-scope">
                 <span className="sr-only">Phạm vi hiển thị</span>
@@ -782,117 +816,101 @@ function TreeWorkspace({
               >
                 <Crosshair size={16} />
               </button>
+              {/* One toolbar row: the less frequent tools wait under “Công cụ”. */}
+              <MoreActions
+                ref={toolsButton}
+                className="api-tree-tools"
+                text="Công cụ"
+                icon={<SlidersHorizontal size={15} aria-hidden="true" />}
+                disabled={updating}
+              >
+                {!arranging && (
+                  <button type="button" onClick={() => arrange(true)}>
+                    <Move size={15} aria-hidden="true" />
+                    Sắp xếp bố cục
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenu(null);
+                    setDialog({ kind: 'appearance', scope: scopeKey });
+                  }}
+                >
+                  <Palette size={15} aria-hidden="true" />
+                  Giao diện cây
+                </button>
+                <button
+                  type="button"
+                  disabled={cardDragging}
+                  onClick={() => {
+                    setMenu(null);
+                    setDialog({ kind: 'export', scope: scopeKey, viewport: exportViewport() });
+                  }}
+                >
+                  <Download size={15} aria-hidden="true" />
+                  Xuất sơ đồ
+                </button>
+              </MoreActions>
             </div>
           </div>
-          <div className="genealogy-context-bar">
-            <span>
-              <GitFork size={18} />
-              <strong>
-                {scopeMode === 'all'
-                  ? 'Toàn bộ gia phả'
-                  : scopeMode === 'ANCESTORS'
-                    ? 'Tổ tiên'
-                    : scopeMode === 'DESCENDANTS'
-                      ? 'Hậu duệ'
-                      : 'Gia đình'}
-              </strong>
-            </span>
-            <div className="api-tree-editor-tools" role="group" aria-label="Công cụ cây gia phả">
-              <button
-                type="button"
-                className={`button button-secondary${arranging ? ' is-active' : ''}`}
-                aria-pressed={arranging}
-                disabled={updating}
-                onClick={() => {
-                  setMenu(null);
-                  setArranging(!arranging);
-                  setGrowth('off');
-                  if (canvas.current) cancelTreeMotion(canvas.current);
-                }}
-              >
-                <Move size={15} />
-                {arranging ? 'Xong sắp xếp' : 'Sắp xếp bố cục'}
-              </button>
-              {arranging && (
-                <>
-                  <button
-                    type="button"
-                    className="button button-ghost"
-                    aria-label="Hoàn tác vị trí"
-                    disabled={!arrangement.canUndo || updating}
-                    onClick={arrangement.undo}
-                  >
-                    <Undo2 size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    className="button button-ghost"
-                    aria-label="Làm lại vị trí"
-                    disabled={!arrangement.canRedo || updating}
-                    onClick={arrangement.redo}
-                  >
-                    <Redo2 size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    className="button button-ghost"
-                    disabled={!arrangement.changed || updating}
-                    onClick={arrangement.reset}
-                  >
-                    <RotateCcw size={15} />
-                    Tự sắp xếp
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                className="button button-secondary"
-                disabled={updating}
-                onClick={() => {
-                  setMenu(null);
-                  setDialog({ kind: 'appearance', scope: scopeKey });
-                }}
-              >
-                <Palette size={15} />
-                Giao diện cây
-              </button>
-              <button
-                type="button"
-                className="button button-secondary"
-                disabled={updating || cardDragging}
-                onClick={() => {
-                  setMenu(null);
-                  setDialog({ kind: 'export', scope: scopeKey, viewport: exportViewport() });
-                }}
-              >
-                <Download size={15} />
-                Xuất sơ đồ
-              </button>
-            </div>
-            <p role="status" aria-atomic="true">
-              Đang chọn: <strong>{selected?.fullName ?? 'Chưa chọn thành viên'}</strong>
-            </p>
-            <details>
-              <summary>
-                <Info size={15} />
-                Cách đọc sơ đồ
-              </summary>
-              <p>
-                Bấm một thẻ để mở các thao tác. Rê chuột hoặc dùng phím Tab để làm nổi bật gia đình
-                của người đó. Nét vàng chỉ dòng trực hệ lên tổ tiên. Trái tim nối cặp vợ chồng.
-                Đường đứt biểu thị quan hệ nuôi dưỡng hoặc pháp lý. Bấm thẻ viền đứt để tới hồ sơ
-                đang hiển thị ở nhánh khác.
-                {numbered?.founder &&
-                  ` “Đời thứ” tính từ ${numbered.founder.fullName}, người đứng đầu cây; người kết hôn vào dòng họ mang đời của vợ hoặc chồng, còn gia đình bên thông gia không đánh số đời.`}
-              </p>
-            </details>
-          </div>
+          {/* The scope list already names the scope and the side panel the chosen person; a screen
+              reader still hears who is chosen. */}
+          <p className="sr-only" role="status" aria-atomic="true">
+            Đang chọn: {selected?.fullName ?? 'Chưa chọn thành viên'}
+          </p>
           {arranging && (
-            <p className="api-tree-arrangement-hint">
-              Kéo tay nắm để đặt thẻ theo lưới; thả để cập nhật đường nối. Dùng phím mũi tên khi
-              chọn tay nắm (Shift để dịch nhanh). Giữ cha mẹ phía trên con; quan hệ gia đình được
-              giữ nguyên. Bố cục chỉ lưu trên máy này đến khi đăng xuất.
-            </p>
+            <div className="api-tree-arrangement-bar">
+              <p>
+                Kéo tay nắm để đặt thẻ theo lưới; thả để cập nhật đường nối. Dùng phím mũi tên khi
+                chọn tay nắm (Shift để dịch nhanh). Giữ cha mẹ phía trên con; quan hệ gia đình được
+                giữ nguyên. Bố cục chỉ lưu trên máy này đến khi đăng xuất.
+              </p>
+              <div className="api-tree-editor-tools" role="group" aria-label="Sắp xếp bố cục">
+                <button
+                  type="button"
+                  className="button button-ghost"
+                  aria-label="Hoàn tác vị trí"
+                  title="Hoàn tác vị trí"
+                  disabled={!arrangement.canUndo || updating}
+                  onClick={arrangement.undo}
+                >
+                  <Undo2 size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="button button-ghost"
+                  aria-label="Làm lại vị trí"
+                  title="Làm lại vị trí"
+                  disabled={!arrangement.canRedo || updating}
+                  onClick={arrangement.redo}
+                >
+                  <Redo2 size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="button button-ghost"
+                  disabled={!arrangement.changed || updating}
+                  onClick={arrangement.reset}
+                >
+                  <RotateCcw size={15} />
+                  Tự sắp xếp
+                </button>
+                <button
+                  type="button"
+                  className="button button-primary"
+                  disabled={updating}
+                  onClick={() => {
+                    arrange(false);
+                    // The bar goes away; focus returns to where arranging began.
+                    toolsButton.current?.focus();
+                  }}
+                >
+                  <Check size={15} />
+                  Xong sắp xếp
+                </button>
+              </div>
+            </div>
           )}
           {arrangement.notice && (
             <p className="api-tree-arrangement-notice" role="status">
@@ -947,6 +965,20 @@ function TreeWorkspace({
                   <b />
                   Đã mất
                 </span>
+                <details className="api-tree-reading">
+                  <summary>
+                    <Info size={15} />
+                    Cách đọc sơ đồ
+                  </summary>
+                  <p>
+                    Bấm một thẻ để mở các thao tác. Rê chuột hoặc dùng phím Tab để làm nổi bật gia
+                    đình của người đó. Nét vàng chỉ dòng trực hệ lên tổ tiên. Trái tim nối cặp vợ
+                    chồng. Đường đứt biểu thị quan hệ nuôi dưỡng hoặc pháp lý. Bấm thẻ viền đứt để
+                    tới hồ sơ đang hiển thị ở nhánh khác.
+                    {numbered?.founder &&
+                      ` “Đời thứ” tính từ ${numbered.founder.fullName}, người đứng đầu cây; người kết hôn vào dòng họ mang đời của vợ hoặc chồng, còn gia đình bên thông gia không đánh số đời.`}
+                  </p>
+                </details>
               </div>
               <div className="api-tree-stage">
                 <div

@@ -229,3 +229,112 @@
     transition: none;
   }
 }
+
+/* One donation: what it is for, where it stands, the receipt, the review and its history. */
+.donation-detail-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  margin: 0 0 14px;
+}
+.donation-detail-facts > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.donation-detail-facts dt {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #667067;
+}
+.donation-detail-facts dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #26352d;
+  overflow-wrap: anywhere;
+}
+.donation-detail-wide {
+  grid-column: 1 / -1;
+}
+.donation-detail-facts .donation-detail-state {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  color: #58635a;
+}
+.donation-detail-section {
+  border-top: 1px solid #dfe3da;
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.donation-detail-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: #012d1d;
+}
+.donation-bank-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.donation-detail-hint {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--gold-text);
+}
+.donation-decision {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  border: 0;
+  padding: 0;
+  margin: 0 0 10px;
+}
+.donation-decision legend {
+  width: 100%;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.donation-decision label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.donation-history {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.donation-history li {
+  display: grid;
+  gap: 2px;
+  padding-left: 12px;
+  border-left: 2px solid #c7d1c2;
+}
+.donation-history strong {
+  font-size: 14px;
+  color: #26352d;
+}
+.donation-history span,
+.donation-history p {
+  margin: 0;
+  font-size: 13px;
+  color: #58635a;
+  overflow-wrap: anywhere;
+}
+.donation-detail-open {
+  white-space: nowrap;
+}

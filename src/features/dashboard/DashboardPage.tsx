@@ -218,7 +218,7 @@ export function DashboardPage() {
                   <div>
                     <h3>Mỗi thành viên là một câu chuyện</h3>
                     <p>Tìm hiểu cuộc đời, ký ức và những mối liên hệ của các thế hệ.</p>
-                    <small>Hồ sơ lịch sử dòng họ</small>
+                    <small>Thành viên gia phả</small>
                   </div>
                   <ArrowRight size={18} />
                 </Link>

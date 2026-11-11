@@ -17,8 +17,22 @@ import { StitchShell, type ShellNavItem } from './StitchShell';
 const personalPaths = ['/notifications', '/account', '/platform'];
 /** Stitch screens whose server features do not exist yet; they stay visible and labelled. */
 const developingPaths = new Set<string>();
-const clanManagement = new Set(['/donations', '/subscription', '/administration']);
-const systemSettings = new Set(['/settings/privacy', '/account']);
+/** Sidebar groups by what people come to do. Only labels and grouping; routes and access stay. */
+const groupOf: Record<string, string> = {
+  '/trees': 'Gia phả',
+  '/members': 'Gia phả',
+  '/relationships': 'Gia phả',
+  '/family-records': 'Gia phả',
+  '/events': 'Hoạt động dòng họ',
+  '/donations': 'Hoạt động dòng họ',
+  '/heritage': 'Hoạt động dòng họ',
+  '/notifications': 'Hộp thư',
+  '/requests': 'Hộp thư',
+  '/administration': 'Quản lý',
+  '/subscription': 'Quản lý',
+  '/settings/privacy': 'Quản lý',
+  '/account': 'Tài khoản',
+};
 
 export function apiNavigation(isOwner: boolean, platformAdmin = false): ShellNavItem[] {
   const items = stitchNavigation
@@ -35,14 +49,7 @@ export function apiNavigation(isOwner: boolean, platformAdmin = false): ShellNav
     )
     .map((item) => ({
       ...item,
-      group:
-        item.to === '/dashboard'
-          ? undefined
-          : clanManagement.has(item.to)
-            ? 'Quản lý dòng họ'
-            : systemSettings.has(item.to)
-              ? 'Hệ thống'
-              : 'Gia phả & hoạt động',
+      group: item.to === '/dashboard' ? undefined : (groupOf[item.to] ?? 'Gia phả'),
     }));
   // Only for accounts the server confirms on `/admin/me`; never from a role name.
   return platformAdmin
@@ -75,7 +82,7 @@ function ScopedLayout() {
       ? [...resolved.parents, { label: 'Danh sách cây gia phả', to: '/trees' }]
       : resolved.parents;
   // With the server, this screen holds the clan's conventions (the sidebar calls it so too).
-  const title = pathname === '/settings/privacy' ? 'Cài đặt tộc hệ' : resolved.title;
+  const title = pathname === '/settings/privacy' ? 'Cài đặt dòng họ' : resolved.title;
   const pageIdentity = pathname === '/relationships' ? `${pathname}:${title}` : pathname;
   const addOnTree = pathname === '/tree' && state === 'ready' && Boolean(tree);
   const addParams = new URLSearchParams(search);

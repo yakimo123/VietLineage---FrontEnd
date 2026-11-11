@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { uiLogin } from '../support/live-backend';
+import { openTreeTool } from '../support/tree-tools';
 
 test.skip(
   process.env.PLAYWRIGHT_TREE_EDITOR_LIVE !== 'true',
@@ -105,7 +106,7 @@ test.describe('real tree data and personal editing tools', () => {
       });
       await closeMemberMenu(page);
 
-      await page.getByRole('button', { name: 'Sắp xếp bố cục', exact: true }).click();
+      await openTreeTool(page, 'Sắp xếp bố cục');
       const child = card(page, 'Nguyễn Gia Bảo');
       const originalTop = await topOf(child);
       const grip = page.getByRole('button', { name: 'Di chuyển Nguyễn Gia Bảo', exact: true });
@@ -139,7 +140,7 @@ test.describe('real tree data and personal editing tools', () => {
       await expect.poll(() => topOf(child)).toBe(originalTop);
       await page.getByRole('button', { name: 'Xong sắp xếp', exact: true }).click();
 
-      await page.getByRole('button', { name: 'Giao diện cây', exact: true }).click();
+      await openTreeTool(page, 'Giao diện cây');
       const appearance = page.getByRole('dialog', { name: 'Giao diện cây', exact: true });
       await appearance.getByLabel('Màu nền cây', { exact: true }).fill('#f1ead9');
       await appearance.getByLabel('Họa tiết', { exact: true }).selectOption('plain');
@@ -157,7 +158,7 @@ test.describe('real tree data and personal editing tools', () => {
       });
 
       const readsBeforeExport = graphReads;
-      await page.getByRole('button', { name: 'Xuất sơ đồ', exact: true }).click();
+      await openTreeTool(page, 'Xuất sơ đồ');
       const exporter = page.getByRole('dialog', { name: 'Xuất sơ đồ gia phả', exact: true });
       await expect(
         exporter.getByRole('img', { name: 'Bản xem trước sơ đồ gia phả sẽ xuất' }),

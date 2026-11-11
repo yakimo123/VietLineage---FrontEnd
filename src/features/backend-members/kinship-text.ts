@@ -21,7 +21,7 @@ export function readableKinship(text: string | null | undefined, target?: Backen
 
 export const missingFactTexts: Record<string, string> = {
   COUSIN_ORDER_POLICY_REQUIRED:
-    'Chưa phân biệt được anh/chị hay em họ. Quản trị viên có thể chọn cách xưng hô theo tuổi trong Cài đặt tộc hệ.',
+    'Chưa phân biệt được anh/chị hay em họ. Quản trị viên có thể chọn cách xưng hô theo tuổi trong Cài đặt dòng họ.',
   SIBLING_ORDER_UNAVAILABLE: 'Chưa ghi thứ tự anh chị em nên chưa phân biệt được anh/chị hay em.',
   PARENT_SIBLING_ORDER_UNAVAILABLE:
     'Chưa rõ thứ tự giữa cha/mẹ và anh chị em của họ nên chưa phân biệt được bác hay chú, cô, dì.',

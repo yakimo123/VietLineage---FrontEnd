@@ -103,7 +103,7 @@ export function MemberDetailPage() {
           className="button button-secondary"
           to={`/family-records?person=${encodeURIComponent(member.id)}`}
         >
-          <BookOpen size={16} /> Hôn phối & dấu mốc mở rộng
+          <BookOpen size={16} /> Quan hệ & tư liệu
         </Link>
         <Link
           className="button button-secondary"

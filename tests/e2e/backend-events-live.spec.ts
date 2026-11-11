@@ -81,7 +81,11 @@ test('a real owner creates, publishes and merges a stale edit on the Stitch scre
     .getByRole('dialog', { name: 'Công bố sự kiện?' })
     .getByRole('button', { name: 'Công bố', exact: true })
     .click();
+  await expect(page.getByRole('button', { name: 'Công bố sự kiện' })).toHaveCount(0);
+  // Cancelling waits under “⋯” (Thao tác khác) beside the edit button.
+  await page.getByRole('button', { name: 'Thao tác khác' }).click();
   await expect(page.getByRole('button', { name: 'Hủy sự kiện' })).toBeVisible();
+  await page.keyboard.press('Escape');
   const published = await read(`/${eventId}`);
   expect(published).toMatchObject({
     status: 'PUBLISHED',
@@ -215,4 +219,69 @@ test('a real owner keeps the clan places: add, rename, and a place in use cannot
     undefined,
     owner.accessToken,
   );
+});
+
+test('a real owner cancels and deletes from “⋯”, each only after confirming', async ({
+  page,
+  request,
+}) => {
+  const email = fixtureEmail();
+  const suffix = suffixOf(email);
+  const owner = await register(request, email, password, 'Chủ sở hữu hủy sự kiện thử riêng');
+  const clan = await call<{ id: number; name: string }>(
+    request,
+    '/clans',
+    'POST',
+    { name: `Dòng họ hủy sự kiện ${suffix}`, code: `EC-${suffix}` },
+    owner.accessToken,
+  );
+  const events = `/clans/${clan.id}/events`;
+  const read = (id: number, expected = 200) =>
+    call<Event>(request, `${events}/${id}`, 'GET', undefined, owner.accessToken, expected);
+  const create = (name: string) =>
+    call<Event>(
+      request,
+      events,
+      'POST',
+      { name, type: 'CLAN_MEETING', startTime: '2027-03-15T09:00:00' },
+      owner.accessToken,
+    );
+  const published = await create('Họp họ sẽ hủy');
+  await call(
+    request,
+    `${events}/${published.id}/publish`,
+    'POST',
+    { expectedVersion: published.version },
+    owner.accessToken,
+    200,
+  );
+  const draft = await create('Bản nháp sẽ xóa');
+
+  await uiLogin(page, email, password, clan.name);
+  await go(page, `/events/${published.id}`);
+  const more = page.getByRole('button', { name: 'Thao tác khác' });
+  // Stepping back from the question changes nothing on the server.
+  await more.click();
+  await page.getByRole('button', { name: 'Hủy sự kiện', exact: true }).click();
+  const ask = page.getByRole('dialog', { name: 'Hủy sự kiện?' });
+  await ask.getByRole('button', { name: 'Giữ sự kiện', exact: true }).click();
+  await expect(more).toBeFocused();
+  expect((await read(published.id)).status).toBe('PUBLISHED');
+  await more.click();
+  await page.getByRole('button', { name: 'Hủy sự kiện', exact: true }).click();
+  await ask.getByRole('button', { name: 'Hủy sự kiện', exact: true }).click();
+  await expect(page.locator('.event-information-status')).toHaveText('Đã hủy');
+  await expect(more).toHaveCount(0);
+  expect((await read(published.id)).status).toBe('CANCELLED');
+
+  await go(page, `/events/${draft.id}`);
+  await more.click();
+  await page.getByRole('button', { name: 'Xóa bản nháp', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Xóa bản nháp?' })
+    .getByRole('button', { name: 'Xóa bản nháp', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/events$/);
+  await read(draft.id, 404);
+  await expectNoSideScroll(page);
 });

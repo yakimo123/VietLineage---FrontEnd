@@ -134,3 +134,35 @@ export function groupDigits(value?: string | null) {
   if (parts.length > 1 && tail?.length === 1) parts.splice(-2, 2, `${parts.at(-2)}${tail}`);
   return parts.join(' ');
 }
+
+const entryTexts: Record<string, string> = {
+  CREATE_DONATION: 'Đăng ký đóng góp',
+  CONFIRM_RECEIPT: 'Quản trị viên xác nhận đã nhận tiền',
+  REJECT_CLAIM: 'Quản trị viên không ghi nhận khoản này',
+  REQUEST_REFUND: 'Yêu cầu hoàn tiền',
+  APPROVE_REFUND: 'Duyệt yêu cầu hoàn tiền',
+  REJECT_REFUND: 'Không duyệt yêu cầu hoàn tiền',
+  WITHDRAW_REFUND: 'Rút yêu cầu hoàn tiền',
+  RELEASE_REFUND: 'Đóng yêu cầu hoàn tiền',
+  RECORD_REFUND: 'Ghi nhận đã chuyển hoàn',
+  REFUND_TRANSFER: 'Ghi nhận đã chuyển hoàn',
+  OPEN_ISSUE: 'Báo khoản có sai lệch',
+  REVIEW_ISSUE: 'Xử lý sai lệch',
+  AMOUNT_CONSENT: 'Đồng ý số tiền khác số đăng ký',
+  ADJUST: 'Điều chỉnh số tiền đã xác nhận',
+  DISPOSITION: 'Chọn cách xử lý khoản tiền',
+  REFUND_CHOICE: 'Chọn cách xử lý khoản tiền',
+};
+/** One line of a donation's history, in plain words. */
+export function entryText(kind: string) {
+  return entryTexts[kind] ?? 'Cập nhật khoản đóng góp';
+}
+
+/** A datetime-local value as the server's Vietnam wall-clock time to the second, or null. */
+export function bankTime(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+  const [date, time] = value.split('T');
+  const parsed = new Date(`${date}T${time}:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 16) !== value) return null;
+  return `${value}:00`;
+}

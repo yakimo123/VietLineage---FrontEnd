@@ -71,7 +71,7 @@ test.describe('on a projector-height screen', () => {
 
   test('fitting or re-centring brings the drawing into the window and keeps the zoom buttons', async ({
     page,
-  }) => {
+  }, testInfo) => {
     const rec = recording('owner');
     await serve(page, rec, { 'GET /me/subscription-orders': answer(200, paged([])) });
     await signIn(page, rec);
@@ -91,14 +91,61 @@ test.describe('on a projector-height screen', () => {
           zoomButtons: toolbar.top >= 0 && toolbar.bottom <= window.innerHeight,
         };
       });
-    // The drawing area runs past the bottom of a 720 px screen; the fitted tree sits in its middle.
+    // Keep the whole drawing area within the laptop window, not just a short tree within it.
+    await expect(page.locator('.genealogy-body')).toBeInViewport({ ratio: 1 });
     await page.getByRole('button', { name: /Vừa màn hình/ }).click();
     await expect.poll(sight).toEqual({ drawing: true, zoomButtons: true });
+    await page.screenshot({ path: testInfo.outputPath('tree-fit-1280x720.png') });
 
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await page.getByRole('button', { name: 'Phóng to cây', exact: true }).click();
     await page.getByRole('button', { name: 'Đưa về người đang chọn' }).click();
     await expect(page.locator('.tree-person--focus').first()).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.genealogy-toolbar')).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: testInfo.outputPath('tree-selected-1280x720.png') });
+  });
+
+  test('a tall six-generation line fits the laptop window with its toolbar and keeps a stable height', async ({
+    page,
+  }, testInfo) => {
+    const rec = recording('owner');
+    const graph = (
+      rec.reads['/family-trees/3/graph?maxNodes=500&maxEdges=1500&direction=FAMILY&depth=20']!
+        .body as { data: { nodes: { id: number }[] } }
+    ).data;
+    const nodes = graph.nodes.slice(0, 6).map((person, index) => ({
+      ...person,
+      generationLevel: index + 1,
+    }));
+    const edges = nodes.slice(1).map((person, index) => ({
+      id: 900 + index,
+      version: 0,
+      fromMemberId: nodes[index]!.id,
+      toMemberId: person.id,
+      type: 'PARENT_CHILD',
+      kind: 'BIOLOGICAL',
+      role: 'FATHER',
+    }));
+    await serve(page, rec, {
+      'GET /me/subscription-orders': answer(200, paged([])),
+      'GET /family-trees/3/graph': answer(200, { ...graph, nodes, edges }),
+    });
+    await signIn(page, rec);
+    await go(page, '/tree');
+    const cards = page.locator('.api-tree-person');
+    await expect(cards).toHaveCount(6);
+    await expect(page.locator('.api-tree-canvas.is-growing')).toHaveCount(0);
+    await page.getByRole('button', { name: /Vừa màn hình/ }).click();
+    for (const card of await cards.all()) await expect(card).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.genealogy-toolbar')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.genealogy-body')).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: testInfo.outputPath('tree-six-generations-1280x720.png') });
+
+    const height = () =>
+      page.locator('.genealogy-body').evaluate((body) => body.getBoundingClientRect().height);
+    const before = await height();
+    await page.evaluate(() => window.scrollTo({ top: 50, behavior: 'instant' }));
+    await page.setViewportSize({ width: 1290, height: 720 });
+    await expect.poll(async () => Math.abs((await height()) - before)).toBeLessThanOrEqual(1);
   });
 });

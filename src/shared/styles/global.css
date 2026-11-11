@@ -525,6 +525,92 @@ button[aria-busy='true'] {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+/* A small way back on detail pages, under the breadcrumb (not a large “Quay lại” button). */
+.back-link,
+.members-back-link {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  color: #667067;
+  text-decoration: none;
+  margin: 0 0 18px;
+}
+.back-link:hover,
+.members-back-link:hover {
+  color: #012d1d;
+}
+/* Actions kept out of a page's main row, under “⋯” or a named button (shared/ui/MoreActions). */
+.more-actions {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.more-actions-trigger.is-icon {
+  width: var(--control-height);
+  padding: 0;
+}
+.more-actions-trigger[aria-expanded='true'] {
+  background: var(--green-soft);
+  border-color: #a9b5a6;
+}
+.more-actions-trigger[aria-expanded='true'] .more-actions-chevron {
+  transform: rotate(180deg);
+}
+.more-actions-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  display: grid;
+  gap: 2px;
+  min-width: 220px;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+}
+.more-actions-list[hidden] {
+  display: none;
+}
+.more-actions-list > a,
+.more-actions-list > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  text-decoration: none;
+}
+.more-actions-list > a:hover,
+.more-actions-list > button:hover:not(:disabled) {
+  background: var(--green-soft);
+}
+.more-actions-list > .is-danger {
+  color: var(--danger);
+}
+.more-actions-list > .is-danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+}
+.more-actions-list svg {
+  flex: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .more-actions-chevron {
+    transition: transform var(--motion-feedback) ease-out;
+  }
+}
 .app-shell {
   display: flex;
   min-height: 100vh;

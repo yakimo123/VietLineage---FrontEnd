@@ -52,8 +52,8 @@ const reasonTexts: Record<string, string> = {
   RECURRING_DATE_REQUIRED: 'Ngày giỗ trong hồ sơ cần có đủ ngày và tháng.',
   SOLAR_DATE_ABSENT: 'Chưa đổi được ngày giỗ sang dương lịch cho năm này.',
   LUNAR_MONTH_KIND_REQUIRED: 'Cần ghi rõ ngày giỗ thuộc tháng thường hay tháng nhuận.',
-  LEAP_POLICY_REQUIRED: 'Cần chọn cách tính giỗ tháng nhuận trong Cài đặt tộc hệ.',
-  DAY30_POLICY_REQUIRED: 'Cần chọn cách tính giỗ ngày 30 âm lịch trong Cài đặt tộc hệ.',
+  LEAP_POLICY_REQUIRED: 'Cần chọn cách tính giỗ tháng nhuận trong Cài đặt dòng họ.',
+  DAY30_POLICY_REQUIRED: 'Cần chọn cách tính giỗ ngày 30 âm lịch trong Cài đặt dòng họ.',
 };
 
 function saveError(error: unknown) {
@@ -203,6 +203,13 @@ function EventForm({ event }: { event?: ServerEvent }) {
     if (!name) throw new Error('Hãy nhập tên sự kiện.');
     if (draft.startTime && !draft.startDate) throw new Error('Hãy chọn ngày bắt đầu.');
     if (publishing && !draft.startDate) throw new Error('Cần chọn ngày bắt đầu trước khi công bố.');
+    // A giỗ is for someone who has died; the living organizer is the account creating it.
+    if (memorial && member?.lifeStatus === 'ALIVE')
+      throw new Error(
+        `${member.fullName} đang được ghi là còn sống. Người được giỗ cần là người đã mất; hãy chọn người khác hoặc cập nhật hồ sơ.`,
+      );
+    if (memorial && publishing && tree && !draft.memberId)
+      throw new Error('Hãy chọn người được giỗ trước khi công bố.');
     const start = draft.startDate ? `${draft.startDate}T${draft.startTime || '00:00'}:00` : null;
     if ((draft.endDate || draft.endTime) && !start)
       throw new Error('Hãy chọn ngày bắt đầu trước giờ kết thúc.');
@@ -346,7 +353,9 @@ function EventForm({ event }: { event?: ServerEvent }) {
                     ) : (
                       <MemberPicker
                         label={
-                          memorial ? 'Người được tưởng nhớ' : 'Người liên quan (không bắt buộc)'
+                          memorial
+                            ? 'Người được giỗ (người đã mất)'
+                            : 'Người liên quan (không bắt buộc)'
                         }
                         value={draft.memberId}
                         onChange={(id) => set('memberId', id)}
@@ -357,7 +366,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
                           !tree
                             ? 'Dòng họ chưa có cây gia phả nên chưa chọn được người; có thể để trống mục này.'
                             : memorial
-                              ? 'Chọn người đã khuất để gợi ý ngày giỗ trong năm.'
+                              ? 'Chọn người đã mất trong gia phả để gợi ý ngày giỗ trong năm. Người tổ chức là bạn, người tạo sự kiện.'
                               : undefined
                         }
                       />

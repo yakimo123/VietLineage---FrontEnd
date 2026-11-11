@@ -20,7 +20,7 @@ test('sidebar cancellation keeps draft and restores focus, confirmed leave drops
   page,
 }) => {
   const toggle = await editPrivacy(page);
-  const link = page.getByRole('link', { name: 'Hồ sơ lịch sử', exact: true });
+  const link = page.getByRole('link', { name: 'Thành viên gia phả', exact: true });
   await link.click();
   const dialog = page.getByRole('dialog', { name: 'Rời trang khi chưa lưu?' });
   await expect(dialog).toBeVisible();
@@ -35,7 +35,7 @@ test('sidebar cancellation keeps draft and restores focus, confirmed leave drops
   await link.click();
   await dialog.getByRole('button', { name: 'Bỏ thay đổi', exact: true }).click();
   await expect(page).toHaveURL(/\/members$/);
-  await page.getByRole('link', { name: 'Cài đặt tộc hệ', exact: true }).click();
+  await page.getByRole('link', { name: 'Cài đặt dòng họ', exact: true }).click();
   await expect(
     page.getByRole('checkbox', { name: 'Nhắc lịch sự kiện', exact: true }),
   ).toBeChecked();
@@ -44,7 +44,7 @@ test('sidebar cancellation keeps draft and restores focus, confirmed leave drops
 test('Back is guarded, and successful save releases route and hard-reload protection', async ({
   page,
 }) => {
-  await page.getByRole('link', { name: 'Cài đặt tộc hệ', exact: true }).click();
+  await page.getByRole('link', { name: 'Cài đặt dòng họ', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Nhắc lịch sự kiện', exact: true }).uncheck();
   expect(
     await page.evaluate(() =>
@@ -126,7 +126,7 @@ test('a pending permission save clears a stale leave prompt after success withou
     await page.waitForFunction(() => !navigator.onLine);
     await editor.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
     await expect(editor.getByRole('button', { name: 'Đang lưu…', exact: true })).toBeDisabled();
-    await page.getByRole('link', { name: 'Hồ sơ lịch sử', exact: true }).click();
+    await page.getByRole('link', { name: 'Thành viên gia phả', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Đang lưu thay đổi' })).toBeVisible();
   } finally {
     await context.setOffline(false);
@@ -134,7 +134,7 @@ test('a pending permission save clears a stale leave prompt after success withou
   await expect(page.locator('.unsaved-changes-dialog')).not.toBeVisible();
   await expect(page).toHaveURL(/\/administration\/permissions$/);
   await expect(editor.getByRole('combobox')).toHaveValue('treasurer');
-  await page.getByRole('link', { name: 'Hồ sơ lịch sử', exact: true }).click();
+  await page.getByRole('link', { name: 'Thành viên gia phả', exact: true }).click();
   await expect(page).toHaveURL(/\/members$/);
 });
 

@@ -183,9 +183,9 @@ test('owner previews ancestors, website appearance and terms without writing to 
   await expect(term).toHaveCount(0);
 
   await go(page, '/family-records?member=9');
-  await expect(
-    page.getByRole('heading', { name: 'Hồ sơ gia phả mở rộng', exact: true }),
-  ).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('heading', { name: 'Quan hệ & tư liệu', exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
   await expect(page.getByText('Tìm người trong cây', { exact: true })).toBeVisible();
   expect(traffic.writes).toEqual([]);
   expect(problems).toEqual([]);

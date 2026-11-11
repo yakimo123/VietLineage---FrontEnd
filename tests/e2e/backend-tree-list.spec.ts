@@ -11,6 +11,7 @@ import {
   watchConsole,
   type Handler,
 } from '../support/stitch-replay';
+import { openTreeTool } from '../support/tree-tools';
 
 test.skip(
   process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true',
@@ -37,7 +38,7 @@ test('the framed print filters profiles and downloads the same view as a PNG', a
   const { errors, traffic } = await start(page, 'owner');
   await sidebar(page).getByRole('link', { name: 'Cây gia phả', exact: true }).click();
   await page.getByRole('button', { name: 'Mở cây Gia phả họ Lê Đình — chi trưởng' }).click();
-  await page.getByRole('button', { name: 'Xuất sơ đồ', exact: true }).click();
+  await openTreeTool(page, 'Xuất sơ đồ');
   const dialog = page.getByRole('dialog', { name: 'Xuất sơ đồ gia phả' });
   const preview = dialog.getByRole('img', { name: 'Bản xem trước sơ đồ gia phả sẽ xuất' });
   const previewSvg = () =>

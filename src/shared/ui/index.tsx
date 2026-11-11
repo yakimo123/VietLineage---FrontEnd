@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { SearchX, LoaderCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
+export { MoreActions } from './MoreActions';
 export { PageSkeleton } from './PageSkeleton';
 export { SavedMark } from './SavedMark';
 

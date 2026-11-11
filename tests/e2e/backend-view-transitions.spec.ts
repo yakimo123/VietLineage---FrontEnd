@@ -259,7 +259,7 @@ test('every change of screen is a transition; asking for reduced motion stills i
   const { traffic, errors } = await open(page);
   const nav = page.getByRole('navigation', { name: 'Điều hướng chính' });
   const entry = await transitionOf(page, () =>
-    nav.getByRole('link', { name: 'Hồ sơ lịch sử' }).click(),
+    nav.getByRole('link', { name: 'Thành viên gia phả' }).click(),
   );
   expect(entry.error).toBeUndefined();
   expect(entry.animations.map((item) => item.name)).toContain('vl-fade-out');

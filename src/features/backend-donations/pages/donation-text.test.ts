@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Campaign, FundAccount } from '../model';
 import {
+  bankTime,
   campaignArt,
   campaignPeriod,
+  entryText,
   campaignPhase,
   donationLabel,
   groupDigits,
@@ -95,5 +97,20 @@ describe('donation wording', () => {
     expect(noticeText('CONFIRM_RECEIPT')).toBe('Khoản đóng góp đã được xác nhận');
     expect(noticeText('CAMPAIGN_CANCELLED')).toMatch(/đã hủy/);
     expect(noticeText('SOMETHING_NEW')).toBe('Có cập nhật về khoản đóng góp');
+  });
+});
+
+describe('donation review helpers', () => {
+  it('sends the bank time as Vietnam wall-clock time to the second, or nothing', () => {
+    expect(bankTime('2026-11-10T08:30')).toBe('2026-11-10T08:30:00');
+    expect(bankTime('')).toBeNull();
+    expect(bankTime('2026-02-30T08:30')).toBeNull();
+    expect(bankTime('2026-11-10 08:30')).toBeNull();
+  });
+  it('names each history line in plain words, with a fallback for new kinds', () => {
+    expect(entryText('CREATE_DONATION')).toBe('Đăng ký đóng góp');
+    expect(entryText('CONFIRM_RECEIPT')).toBe('Quản trị viên xác nhận đã nhận tiền');
+    expect(entryText('REJECT_CLAIM')).toBe('Quản trị viên không ghi nhận khoản này');
+    expect(entryText('SOMETHING_NEW')).toBe('Cập nhật khoản đóng góp');
   });
 });
