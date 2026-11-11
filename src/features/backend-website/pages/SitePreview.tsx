@@ -3,6 +3,8 @@ import { formatServerDateTime } from '@/features/backend-clan/model';
 
 export type PreviewMode = 'desktop' | 'tablet' | 'mobile';
 type PreviewPost = { id: number; title: string; publishedAt?: string | null };
+// Separate items so a website theme can frame each one; the plain look draws the dots in CSS.
+const menuItems = ['Gia phả', 'Sự kiện', 'Bài viết'];
 
 /** The member page in miniature, drawn from what is being edited right now. */
 export function SitePreview({
@@ -36,7 +38,11 @@ export function SitePreview({
           )}
           {clanName}
         </strong>
-        <span>Gia phả • Sự kiện • Bài viết</span>
+        <span className="api-site-preview-menu">
+          {menuItems.map((item) => (
+            <span key={item}>{item}</span>
+          ))}
+        </span>
       </header>
       <div className="api-site-preview-hero">
         {appearance?.cover && (

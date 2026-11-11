@@ -450,6 +450,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.api-site-preview-menu > span + span::before {
+  content: '•';
+  content: '•' / '';
+  margin: 0 0.35em;
+}
 .api-site-preview-hero {
   position: relative;
   isolation: isolate;
@@ -852,6 +857,110 @@
 .api-site-appearance-image > button {
   justify-self: start;
 }
+/* Theme cards: each card shows the real page in that theme, scaled down like a screenshot. */
+.api-site-theme-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  min-width: 0;
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+}
+.api-site-theme-picker legend {
+  margin-bottom: 10px;
+  padding: 0;
+  color: var(--green);
+  font-size: 15px;
+  font-weight: 600;
+}
+.api-site-theme-picker > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--green);
+  box-shadow: var(--shadow-heritage);
+  cursor: pointer;
+  transition:
+    border-color var(--motion-feedback),
+    box-shadow var(--motion-feedback),
+    transform var(--motion-feedback) var(--ease-out);
+}
+.api-site-theme-picker > label:hover {
+  border-color: var(--gold-border);
+  transform: translateY(-2px);
+}
+.api-site-theme-picker > label.is-selected {
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 2px var(--gold),
+    var(--shadow-heritage);
+}
+.api-site-theme-picker > label:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+.api-site-theme-shot {
+  display: block;
+  min-width: 0;
+  height: 168px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background: #f5f0e6;
+}
+/* The page is laid out 1.6 times the card width and drawn at 0.625, so it fills the card (about
+   510 px into 320 px, three cards in a row); the header and hero take most of the shot. */
+.api-site-theme-page {
+  display: block;
+  width: 160%;
+  transform: scale(0.625);
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.api-site-theme-page .api-site-preview {
+  border: 0;
+  border-radius: 0;
+}
+.api-site-theme-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px 13px;
+  transition: background-color var(--motion-feedback);
+}
+.api-site-theme-picker > label.is-selected .api-site-theme-caption {
+  background: var(--gold-soft);
+}
+.api-site-theme-caption > span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.api-site-theme-caption strong {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.api-site-theme-caption small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.api-site-theme-caption input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--green);
+  cursor: pointer;
+}
+.api-site-theme-caption input:focus-visible {
+  outline: none;
+}
 .api-site-appearance-canvas {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -883,6 +992,230 @@
 }
 .api-site-appearance-canvas.is-garden .api-site-preview-hero :is(small, h3, p) {
   color: inherit;
+}
+/* "Rồng phượng" theme (preview only while the BE stores DEFAULT alone): vermilion lacquer, gold and
+   old paper, built the way classic clan sites are but with VietLineage's own drawings: an SVG scroll
+   plaque (cuốn thư) holding the title as real text, an SVG fret border (hồi văn), framed menu
+   buttons, section ribbons and faded 祠 祖 beside the plaque. The dragon art is not drawn until its
+   file exists in /assets/website-themes/rong-phuong/. */
+@font-face {
+  font-family: 'Dancing Script';
+  src: url('/assets/website-themes/fonts/dancing-script.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+.api-site-appearance-canvas.is-rong-phuong {
+  --rp-son: #9a2015;
+  --rp-son-light: #b8321f;
+  --rp-son-dark: #5e0f0a;
+  --rp-lacquer: #3d0906;
+  --rp-gold: #d9b064;
+  --rp-gold-light: #f1d895;
+  --rp-gold-dark: #a87a2c;
+  --rp-cream: #fbe7b8;
+  --rp-ink: #4b2412;
+  --rp-script: 'Dancing Script', 'Segoe Script', cursive;
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  border-color: var(--rp-gold-dark);
+  color: var(--rp-ink);
+  /* Old paper in CSS: light and age spots over a warm base, faint fibres, darker edges. */
+  background-color: #f3e2bd;
+  background-image:
+    radial-gradient(ellipse at 18% 22%, rgb(255 251 238 / 75%), transparent 52%),
+    radial-gradient(ellipse at 82% 68%, rgb(255 248 228 / 55%), transparent 50%),
+    radial-gradient(ellipse at 70% 12%, rgb(176 124 52 / 14%), transparent 38%),
+    radial-gradient(ellipse at 28% 88%, rgb(166 112 44 / 16%), transparent 42%),
+    repeating-linear-gradient(97deg, rgb(150 104 40 / 4%) 0 1px, transparent 1px 5px),
+    linear-gradient(#f6e9cb, #eedaa9);
+  box-shadow: inset 0 0 36px rgb(132 84 26 / 22%);
+}
+/* Page order: clan name strip, banner, then the menu (the header element is only a wrapper). */
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview > header {
+  display: contents;
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview > header > strong {
+  order: -2;
+  padding: 6px 12px;
+  background: var(--rp-lacquer);
+  color: var(--rp-gold-light);
+  letter-spacing: 0.02em;
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-appearance-logo {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--rp-gold);
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview-hero {
+  order: -1;
+  padding: 22px 18px;
+  border-bottom: 0;
+  background:
+    url('/assets/website-themes/rong-phuong/hoi-van.svg') left top / auto 14px repeat-x,
+    url('/assets/website-themes/rong-phuong/hoi-van.svg') left bottom / auto 14px repeat-x,
+    radial-gradient(ellipse at 50% 45%, var(--rp-son-light), var(--rp-son) 48%, var(--rp-son-dark));
+  background-color: var(--rp-son);
+  color: var(--rp-cream);
+}
+/* A chosen cover shows through the lacquer like an old print instead of pushing the plaque down. */
+.api-site-appearance-canvas.is-rong-phuong .api-site-appearance-cover {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+  opacity: 0.3;
+  mix-blend-mode: luminosity;
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview-hero :is(small, p) {
+  text-shadow: 0 1px 2px rgb(40 5 2 / 70%);
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview-hero small {
+  color: var(--rp-gold-light);
+  letter-spacing: 0.26em;
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview-hero > small::before,
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview-hero > small::after {
+  position: absolute;
+  top: 50%;
+  z-index: -1;
+  color: rgb(241 216 149 / 17%);
+  font-family: 'KaiTi', 'STKaiti', 'BiauKai', 'DFKai-SB', 'SimSun', serif;
+  font-size: min(15cqw, 104px);
+  letter-spacing: 0;
+  line-height: 1;
+  text-shadow: none;
+  transform: translateY(-50%);
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview-hero > small::before {
+  content: '祠';
+  content: '祠' / '';
+  left: 4cqw;
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview-hero > small::after {
+  content: '祖';
+  content: '祖' / '';
+  right: 4cqw;
+}
+/* The plaque: border-image keeps the rolls undistorted however long the title is. The background
+   only shows if the drawing fails to load, so the title stays readable. */
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview-hero h3 {
+  width: fit-content;
+  max-width: min(100%, 520px);
+  margin: 6px auto 8px;
+  padding: 2px 6px 4px;
+  border: solid transparent;
+  border-width: 20px 46px;
+  border-image: url('/assets/website-themes/rong-phuong/cuon-thu.svg') 20 46 fill stretch;
+  background: #f4e2b6 padding-box;
+  color: #84170f;
+  font-family: var(--rp-script);
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-transform: none;
+  text-wrap: balance;
+  filter: drop-shadow(0 3px 4px rgb(40 5 2 / 45%));
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview-hero p {
+  max-width: 560px;
+  margin-inline: auto;
+  color: #f8e6c0;
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview-menu {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px 9px;
+  border-bottom: 1px solid rgb(168 122 44 / 45%);
+  background: linear-gradient(rgb(94 15 10 / 14%), transparent);
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview-menu > span {
+  padding: 1px 14px 2px;
+  border: 3px double var(--rp-gold);
+  border-radius: 5px;
+  background: linear-gradient(var(--rp-son-light), #7a150e);
+  box-shadow: 0 2px 3px rgb(60 10 4 / 30%);
+  color: var(--rp-cream);
+  font-family: var(--rp-script);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview-menu > span + span::before {
+  content: none;
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview-body {
+  gap: 10px;
+  padding: 16px 18px 18px;
+}
+/* Section title on a ribbon with notched ends. */
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview-body h4 {
+  justify-self: center;
+  margin: 2px 0 4px;
+  padding: 3px 30px 5px;
+  background: linear-gradient(var(--rp-son-light), #7a150e);
+  box-shadow:
+    inset 0 1.5px 0 rgb(241 216 149 / 75%),
+    inset 0 -1.5px 0 rgb(241 216 149 / 75%);
+  color: var(--rp-cream);
+  font-family: var(--rp-script);
+  font-size: 17px;
+  line-height: 1.15;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%, 12px 50%);
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview-body > p {
+  color: #7a5634;
+  text-align: center;
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview-body article {
+  border-color: #dcc28a;
+  border-top-color: var(--rp-son);
+  background: rgb(255 250 236 / 78%);
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview-body article strong {
+  color: #5e1209;
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-appearance-intro {
+  border: 3px double var(--rp-gold-dark);
+  border-radius: 10px;
+  box-shadow: 0 6px 14px rgb(90 45 12 / 28%);
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-appearance-block {
+  border-color: #d6b673;
+  background: rgb(255 250 236 / 72%);
+  color: #5e1209;
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-appearance-map {
+  background: repeating-linear-gradient(
+    40deg,
+    #ead6a6 0 12px,
+    #fbf2da 13px 17px,
+    #f1dfb8 18px 31px
+  );
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview > footer {
+  padding: 20px 12px 9px;
+  border-top: 0;
+  background:
+    url('/assets/website-themes/rong-phuong/hoi-van.svg') left top / auto 14px repeat-x,
+    var(--rp-lacquer);
+  color: var(--rp-gold-light);
+}
+/* Narrow pages drop the side ornaments, as the dragons will be dropped. */
+@container (max-width: 440px) {
+  .api-site-appearance-canvas.is-rong-phuong .api-site-preview-hero > small::before,
+  .api-site-appearance-canvas.is-rong-phuong .api-site-preview-hero > small::after {
+    display: none;
+  }
 }
 .api-site-appearance-block {
   display: flex;
