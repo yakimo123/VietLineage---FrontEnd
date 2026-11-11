@@ -7,6 +7,13 @@ import { SitePreview } from './SitePreview';
 
 const imageTypes = ['image/png', 'image/jpeg', 'image/webp'];
 
+const themes = [
+  { id: 'heritage', name: 'Truyền thống', note: 'Đầu trang xanh rừng trên ảnh nhà thờ họ' },
+  { id: 'garden', name: 'Xanh thanh nhã', note: 'Đầu trang xanh nhạt, chữ xanh đậm' },
+  { id: 'rong-phuong', name: 'Rồng phượng', note: 'Cổ trang: cuốn thư, hồi văn, son đỏ' },
+] as const;
+type Theme = (typeof themes)[number]['id'];
+
 function PreviewImage({
   label,
   value,
@@ -88,7 +95,7 @@ export function WebsiteAppearancePreview({
   description: string;
   onClose: () => void;
 }) {
-  const [theme, setTheme] = useState<'heritage' | 'garden'>('heritage');
+  const [theme, setTheme] = useState<Theme>('heritage');
   const [logo, setLogo] = useState('');
   const [cover, setCover] = useState('');
   const [introImage, setIntroImage] = useState('');
@@ -114,21 +121,44 @@ export function WebsiteAppearancePreview({
           khối nội dung ngay tại đây.
         </p>
       </div>
+      <fieldset className="api-site-theme-picker">
+        <legend>Mẫu giao diện</legend>
+        {themes.map((option) => (
+          <label key={option.id} className={theme === option.id ? 'is-selected' : undefined}>
+            {/* The card shows the real page in this theme, with the clan's own name and images. */}
+            <span
+              className={`api-site-theme-shot api-site-appearance-canvas is-${option.id}`}
+              aria-hidden="true"
+            >
+              <span className="api-site-theme-page">
+                <SitePreview
+                  clanName={clanName}
+                  title={title}
+                  description={description}
+                  posts={[]}
+                  mode="desktop"
+                  appearance={{ logo, cover, introImage, sections: null }}
+                />
+              </span>
+            </span>
+            <span className="api-site-theme-caption">
+              <span>
+                <strong>{option.name}</strong>
+                <small>{option.note}</small>
+              </span>
+              <input
+                type="radio"
+                name="website-preview-theme"
+                value={option.id}
+                checked={theme === option.id}
+                onChange={() => setTheme(option.id)}
+              />
+            </span>
+          </label>
+        ))}
+      </fieldset>
       <div className="api-site-appearance-layout">
         <div className="api-site-appearance-controls">
-          <label className="field">
-            Mẫu giao diện
-            <select
-              className="select"
-              value={theme}
-              onChange={(event) =>
-                setTheme(event.target.value === 'garden' ? 'garden' : 'heritage')
-              }
-            >
-              <option value="heritage">Truyền thống</option>
-              <option value="garden">Xanh thanh nhã</option>
-            </select>
-          </label>
           <PreviewImage label="Logo" value={logo} onChange={setLogo} />
           <PreviewImage label="Ảnh bìa" value={cover} onChange={setCover} />
           <PreviewImage label="Ảnh lời giới thiệu" value={introImage} onChange={setIntroImage} />

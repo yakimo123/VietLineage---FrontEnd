@@ -152,9 +152,22 @@ test('owner previews ancestors, website appearance and terms without writing to 
   await expect(ancestor).toHaveCount(0);
 
   await go(page, '/administration/public-page');
+  // Theme drawings and the font are local files; the card of each theme already loads them.
+  const themeAssets = new Map<string, number>();
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url());
+    if (pathname.startsWith('/assets/website-themes/'))
+      themeAssets.set(pathname, response.status());
+  });
   await page.getByRole('button', { name: 'Xem thử giao diện', exact: true }).click();
   const appearance = page.getByRole('dialog', { name: 'Xem thử giao diện website' });
-  await appearance.getByLabel('Mẫu giao diện').selectOption('garden');
+  const themes = appearance.getByRole('group', { name: 'Mẫu giao diện' });
+  await expect(themes.getByRole('radio')).toHaveCount(3);
+  await expect(themes.getByRole('radio', { name: /Truyền thống/ })).toBeChecked();
+  await themes.getByText('Xanh thanh nhã', { exact: true }).click();
+  await expect(themes.getByRole('radio', { name: /Xanh thanh nhã/ })).toBeChecked();
+  await expect(themes.locator('label.is-selected')).toHaveCount(1);
+  await expect(themes.locator('label.is-selected')).toContainText('Xanh thanh nhã');
   await appearance
     .getByLabel('Logo', { exact: true })
     .setInputFiles('public/assets/stitch-logo.png');
@@ -163,11 +176,38 @@ test('owner previews ancestors, website appearance and terms without writing to 
   await appearance.getByLabel('Hiện mục cây gia phả').check();
   await expect(appearance.getByText('Nhà thờ họ ở Hà Tĩnh', { exact: true })).toBeVisible();
   await expect(appearance.getByText('Vị trí mục cây trên website')).toBeVisible();
-  await expect(appearance.locator('.api-site-preview-hero')).toHaveCSS(
+  await expect(appearance.locator('.api-site-appearance-layout .api-site-preview-hero')).toHaveCSS(
     'background-color',
     'rgb(220, 233, 216)',
   );
   await appearance.screenshot({ path: testInfo.outputPath('website-appearance-preview.png') });
+
+  await themes.getByText('Rồng phượng', { exact: true }).click();
+  await expect(themes.getByRole('radio', { name: /Rồng phượng/ })).toBeChecked();
+  await expect(themes.locator('label.is-selected')).toHaveCount(1);
+  await expect(themes.locator('label.is-selected')).toContainText('Rồng phượng');
+  const hero = appearance.locator('.api-site-appearance-layout .api-site-preview-hero');
+  await expect(hero).toHaveCSS('background-color', 'rgb(154, 32, 21)');
+  // The scroll plaque holds the page title as text (not a picture), in the bundled script font.
+  await expect(hero.locator('h3')).toHaveText('Họ Lê Đình — Tiên Điền');
+  await expect(hero.locator('h3')).toHaveCSS('font-family', /^"?Dancing Script"?,/);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.fonts]
+          .filter((font) => font.family.replaceAll('"', '') === 'Dancing Script')
+          .map((font) => font.status),
+      ),
+    )
+    .toEqual(['loaded']);
+  await expect
+    .poll(() => Object.fromEntries(themeAssets))
+    .toEqual({
+      '/assets/website-themes/fonts/dancing-script.ttf': 200,
+      '/assets/website-themes/rong-phuong/cuon-thu.svg': 200,
+      '/assets/website-themes/rong-phuong/hoi-van.svg': 200,
+    });
+  await appearance.screenshot({ path: testInfo.outputPath('website-appearance-rong-phuong.png') });
   await appearance.getByRole('button', { name: 'Đóng', exact: true }).last().click();
   await expect(appearance).toHaveCount(0);
 
