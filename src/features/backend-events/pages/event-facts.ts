@@ -16,6 +16,28 @@ export function timeState(
   return start.slice(0, 10) === now.slice(0, 10) ? 'ongoing' : 'past';
 }
 
+/**
+ * “Còn 14 ngày”, “Ngày mai”, “Hôm nay”: calendar days from today to the start date on the
+ * Vietnam wall clock; “Đang diễn ra” once it has begun. Null without a usable date or when over.
+ */
+export function daysLeftLabel(
+  event: Pick<ServerEvent, 'startTime' | 'endTime'>,
+  now = vietnamWallClock(new Date()),
+) {
+  const start = eventDateParts(event.startTime);
+  const today = eventDateParts(now);
+  if (!start || !today) return null;
+  const state = timeState(event, now);
+  if (state === 'ongoing') return 'Đang diễn ra';
+  if (state !== 'upcoming') return null;
+  const days = Math.round(
+    (Date.UTC(start.year, start.month - 1, start.day) -
+      Date.UTC(today.year, today.month - 1, today.day)) /
+      86_400_000,
+  );
+  return days <= 0 ? 'Hôm nay' : days === 1 ? 'Ngày mai' : `Còn ${days} ngày`;
+}
+
 export const timeStateLabels: Record<TimeState, string> = {
   upcoming: 'Sắp diễn ra',
   ongoing: 'Đang diễn ra',
@@ -89,4 +111,25 @@ export function locationLine(location?: ServerLocation) {
   return [location.address, location.commune, location.district, location.province]
     .filter((part) => part && part.trim())
     .join(', ');
+}
+
+/**
+ * Why other members would not see an event once it is published. BE cc80755 shows a member an
+ * event only when its linked profile is visible to members (not hidden, not archived) and its
+ * place is not kept for the owner (`EventReadRepositoryImpl.visible`); reminders follow the same
+ * rule. Null when nothing hides it, or while the profile or place is not known.
+ */
+export function publishHiddenReason(
+  member: { visibility: 'MEMBERS_ONLY' | 'RESTRICTED'; archived: boolean } | undefined,
+  location: Pick<ServerLocation, 'visibility'> | undefined,
+) {
+  const reasons = [
+    member?.archived
+      ? 'gắn với hồ sơ đang lưu trữ'
+      : member?.visibility === 'RESTRICTED' && 'gắn với hồ sơ chỉ quản trị viên xem',
+    location?.visibility === 'PRIVATE' && 'ở địa điểm chỉ chủ dòng họ xem',
+  ].filter(Boolean);
+  return reasons.length
+    ? `Sự kiện này ${reasons.join(' và ')} nên thành viên khác sẽ không thấy và không nhận lời nhắc.`
+    : null;
 }

@@ -25,7 +25,21 @@ export type TreeMemberAction = {
   scope?: 'ANCESTORS' | 'DESCENDANTS';
   /** Opens the quick box over the tree; `href` stays as the full form for other callers. */
   quick?: QuickAdd;
+  /** A short note under the label, read as the item's description. */
+  hint?: string;
 };
+
+/**
+ * BE cc80755 saves a biological child with both parents, who must already be partners on the
+ * tree (`otherParentId`). Shown beside “Thêm con” while the person has no partner yet.
+ */
+export const CHILD_NEEDS_PARTNER = 'Con ruột cần cha mẹ là vợ chồng trên cây';
+
+/**
+ * A person with no partner on the tree is led to add one first, as a biological child needs it.
+ * `partners` is undefined while that is not known (the whole tree is not read): keep the order.
+ */
+export const spouseFirst = (partners: number | undefined) => partners === 0;
 
 /** Adding a child or a spouse in a box over the tree, without leaving it. */
 export type QuickAdd = { kind: 'child'; role: 'FATHER' | 'MOTHER' | null } | { kind: 'spouse' };
@@ -40,10 +54,13 @@ export function treeMemberActions({
   member,
   treeId,
   owner,
+  partners,
 }: {
   member: TreeMemberMenuPerson;
   treeId: number;
   owner: boolean;
+  /** Partners recorded with this person on the tree; undefined while not known. */
+  partners?: number;
 }): TreeMemberAction[] {
   if (!validId(member.id) || !validId(treeId)) return [];
   const profile = `/members/${member.id}`;
@@ -93,33 +110,32 @@ export function treeMemberActions({
           : member.gender === 'FEMALE'
             ? ['MOTHER']
             : ['FATHER', 'MOTHER'];
-      for (const role of roles)
-        actions.push({
-          id: `child-${role.toLowerCase()}`,
-          label:
-            roles.length === 1 ? 'Thêm con' : `Thêm con (vai ${role === 'FATHER' ? 'cha' : 'mẹ'})`,
-          group: 'Bổ sung gia đình',
-          icon: 'child',
-          href: `/members/new?parent=${member.id}&role=${role}&tree=${treeId}&from=tree`,
-          quick: { kind: 'child', role },
-        });
-      actions.push(
-        {
-          id: 'spouse',
-          label: 'Thêm vợ/chồng',
-          group: 'Bổ sung gia đình',
-          icon: 'spouse',
-          href: `/members/new?spouse=${member.id}&tree=${treeId}&from=tree`,
-          quick: { kind: 'spouse' },
-        },
-        {
-          id: 'parents',
-          label: 'Bổ sung cha/mẹ',
-          group: 'Bổ sung gia đình',
-          icon: 'parents',
-          href: `${profile}/edit?section=relations&from=tree`,
-        },
-      );
+      const first = spouseFirst(partners);
+      const children = roles.map((role): TreeMemberAction => ({
+        id: `child-${role.toLowerCase()}`,
+        label:
+          roles.length === 1 ? 'Thêm con' : `Thêm con (vai ${role === 'FATHER' ? 'cha' : 'mẹ'})`,
+        group: 'Bổ sung gia đình',
+        icon: 'child',
+        href: `/members/new?parent=${member.id}&role=${role}&tree=${treeId}&from=tree`,
+        quick: { kind: 'child', role },
+        ...(first ? { hint: CHILD_NEEDS_PARTNER } : {}),
+      }));
+      const spouse: TreeMemberAction = {
+        id: 'spouse',
+        label: 'Thêm vợ/chồng',
+        group: 'Bổ sung gia đình',
+        icon: 'spouse',
+        href: `/members/new?spouse=${member.id}&tree=${treeId}&from=tree`,
+        quick: { kind: 'spouse' },
+      };
+      actions.push(...(first ? [spouse, ...children] : [...children, spouse]), {
+        id: 'parents',
+        label: 'Bổ sung cha/mẹ',
+        group: 'Bổ sung gia đình',
+        icon: 'parents',
+        href: `${profile}/edit?section=relations&from=tree`,
+      });
     }
     actions.push({
       id: 'edit',

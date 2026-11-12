@@ -25,6 +25,7 @@ import { useMemberSearch, useTreeFacts, MEMBERS_PAGE_SIZE } from './queries';
 import { PersonPortrait } from './PersonPortrait';
 import { useMemberIntent } from './member-query';
 import { intentProps } from '@/shared/lib/intent';
+import { PlanLimit } from '@/features/backend-subscription/PlanLimit';
 import { TreeMissing } from './TreeMissing';
 import { genderLabels, lifeTone, lifeStatusText } from './labels';
 import '@/features/members/members.css';
@@ -160,10 +161,13 @@ function MembersDirectory({ treeId }: { treeId: number }) {
         description={`Tra cứu hồ sơ ${total.data !== undefined ? `của ${total.data} thành viên ` : ''}thuộc dòng họ ${clanName}.`}
         actions={
           owner && (
-            <Link className="button button-primary" to="/members/new">
-              <Plus size={18} />
-              Thêm thành viên
-            </Link>
+            <>
+              <PlanLimit kind="members" />
+              <Link className="button button-primary" to="/members/new">
+                <Plus size={18} />
+                Thêm thành viên
+              </Link>
+            </>
           )
         }
       />

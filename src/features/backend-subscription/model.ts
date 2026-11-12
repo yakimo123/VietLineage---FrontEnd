@@ -120,6 +120,19 @@ export function formatMoment(value: string | null | undefined) {
   });
 }
 
+/**
+ * Hạn mức cạnh nút thêm cây/hồ sơ, như “3 / 100 cây”. `full` khi máy chủ sẽ từ chối cái tiếp
+ * theo: BE cc80755 chặn khi số đã dùng `>=` hạn mức (`requireTreeSlot`, `requireMemberSlot`).
+ */
+export function planLimit(usage: SubscriptionUsage, kind: 'trees' | 'members') {
+  const used = kind === 'trees' ? usage.treeCount : usage.memberCount;
+  const max = kind === 'trees' ? usage.subscription.maxTrees : usage.subscription.maxMembers;
+  return {
+    text: `${formatCount(used)} / ${formatCount(max)} ${kind === 'trees' ? 'cây' : 'hồ sơ'}`,
+    full: used >= max,
+  };
+}
+
 /** Phần trăm cho thanh đo; không chia cho 0 và không vượt 100. */
 export function usagePercent(used: number, max: number) {
   if (max <= 0) return used > 0 ? 100 : 0;

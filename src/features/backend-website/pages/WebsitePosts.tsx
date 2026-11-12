@@ -298,7 +298,10 @@ export function WebsitePosts({
           remove.reset();
         }}
       >
-        <p>Bài “{removing?.title}” sẽ bị xóa khỏi danh sách và không thể khôi phục.</p>
+        <p>
+          Bài “{removing?.title}” sẽ bị xóa khỏi danh sách và không thể khôi phục. Bài đang là bản
+          nháp hoặc đã ẩn nên người đọc trang dòng họ không thấy gì thay đổi.
+        </p>
       </ConfirmDialog>
       <ConfirmDialog
         open={Boolean(reopening)}

@@ -162,7 +162,7 @@ test('owner previews ancestors, website appearance and terms without writing to 
   await page.getByRole('button', { name: 'Xem thử giao diện', exact: true }).click();
   const appearance = page.getByRole('dialog', { name: 'Xem thử giao diện website' });
   const themes = appearance.getByRole('group', { name: 'Mẫu giao diện' });
-  await expect(themes.getByRole('radio')).toHaveCount(3);
+  await expect(themes.getByRole('radio')).toHaveCount(4);
   await expect(themes.getByRole('radio', { name: /Truyền thống/ })).toBeChecked();
   await themes.getByText('Xanh thanh nhã', { exact: true }).click();
   await expect(themes.getByRole('radio', { name: /Xanh thanh nhã/ })).toBeChecked();
@@ -206,8 +206,35 @@ test('owner previews ancestors, website appearance and terms without writing to 
       '/assets/website-themes/fonts/dancing-script.ttf': 200,
       '/assets/website-themes/rong-phuong/cuon-thu.svg': 200,
       '/assets/website-themes/rong-phuong/hoi-van.svg': 200,
+      '/assets/website-themes/rong-phuong/rong.webp': 200,
+      '/assets/website-themes/rong-may/cuon-thu-do.svg': 200,
+      '/assets/website-themes/rong-may/rong-xanh.webp': 200,
+      '/assets/website-themes/rong-may/rong-do.webp': 200,
+      '/assets/website-themes/rong-may/rong-tron.webp': 200,
     });
   await appearance.screenshot({ path: testInfo.outputPath('website-appearance-rong-phuong.png') });
+
+  await themes.getByText('Rồng mây rực rỡ', { exact: true }).click();
+  await expect(themes.getByRole('radio', { name: /Rồng mây rực rỡ/ })).toBeChecked();
+  await expect(themes.locator('label.is-selected')).toHaveCount(1);
+  await expect(themes.locator('label.is-selected')).toContainText('Rồng mây rực rỡ');
+  // The large preview follows: cream page, gold title on the red plaque, pill menu buttons.
+  await expect(appearance.locator('.api-site-appearance-layout .api-site-preview')).toHaveCSS(
+    'background-color',
+    'rgb(255, 246, 223)',
+  );
+  await expect(hero.locator('h3')).toHaveText('Họ Lê Đình — Tiên Điền');
+  await expect(hero.locator('h3')).toHaveCSS('color', 'rgb(255, 230, 128)');
+  await expect(
+    appearance.locator('.api-site-appearance-layout .api-site-preview-menu > span').first(),
+  ).toHaveCSS('border-top-left-radius', '999px');
+  // This preview is the tallest; the controls beside it stay packed at the top: the next field
+  // starts right under the cover file input instead of after a stretched gap.
+  const fields = appearance.locator('.api-site-appearance-controls label.field');
+  const coverInput = (await fields.nth(1).locator('input').boundingBox())!;
+  const intro = (await fields.nth(2).boundingBox())!;
+  expect(intro.y - (coverInput.y + coverInput.height)).toBeLessThanOrEqual(10);
+  await appearance.screenshot({ path: testInfo.outputPath('website-appearance-rong-may.png') });
   await appearance.getByRole('button', { name: 'Đóng', exact: true }).last().click();
   await expect(appearance).toHaveCount(0);
 

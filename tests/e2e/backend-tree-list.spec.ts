@@ -4,6 +4,7 @@ import {
   answer,
   envelope,
   expectPlainWords,
+  go,
   paged,
   recording,
   serve,
@@ -187,5 +188,83 @@ test('members see the list and open a tree, without the tools to start one', asy
   await page.getByRole('button', { name: /^Mở cây / }).click();
   await expect(page.locator('.api-tree-person').first()).toBeVisible();
   expect(traffic.writes).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+const usageRead = (path: string) => /^\/clans\/\d+\/subscription\/usage$/.test(path);
+const freeTier = {
+  clanId: 3,
+  planCode: 'FREE',
+  startsAt: null,
+  endsAt: null,
+  maxTrees: 100,
+  maxMembers: 100000,
+};
+
+test('the plan quota sits beside the add buttons, with the server’s own counts', async ({
+  page,
+}) => {
+  // The replay answers the recorded clan on the free tier: 1 tree, 15 profiles.
+  const { errors, traffic } = await start(page, 'owner');
+  await go(page, '/trees');
+  const trees = page.getByRole('link', { name: 'Hạn mức gói: 1 / 100 cây', exact: true });
+  await expect(trees).toBeVisible();
+  await expect(trees).toHaveAttribute('href', '/subscription');
+  const reads = () => traffic.calls.filter((call) => usageRead(call.path)).length;
+  const first = reads();
+  await go(page, '/members');
+  await expect(
+    page.getByRole('link', { name: 'Hạn mức gói: 15 / 100.000 hồ sơ', exact: true }),
+  ).toBeVisible();
+  await go(page, '/tree');
+  await expect(
+    page
+      .locator('.genealogy-page-heading')
+      .getByRole('link', { name: 'Hạn mức gói: 15 / 100.000 hồ sơ', exact: true }),
+  ).toBeVisible();
+  // The first read serves the other screens while it is fresh.
+  expect(reads()).toBe(first);
+  expect(traffic.misses).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('a full plan says so beside the button', async ({ page }) => {
+  const { errors } = await start(page, 'owner', {
+    'GET /clans/3/subscription/usage': answer(200, {
+      subscription: { ...freeTier, maxTrees: 1 },
+      treeCount: 1,
+      memberCount: 15,
+      treesExceeded: false,
+      membersExceeded: false,
+    }),
+  });
+  await go(page, '/trees');
+  const full = page.getByRole('link', { name: 'Hạn mức gói: 1 / 1 cây · đã đủ', exact: true });
+  await expect(full).toBeVisible();
+  await expect(full).toHaveClass(/is-full/);
+  expect(errors).toEqual([]);
+});
+
+for (const [what, reply] of [
+  ['a failed', answer(500, null, 'INTERNAL_ERROR')],
+  ['a refused', answer(403, null, 'ACCESS_DENIED')],
+] as const)
+  test(`${what} usage read shows no number at all`, async ({ page }) => {
+    const { errors } = await start(page, 'owner', { 'GET /clans/3/subscription/usage': reply });
+    await go(page, '/trees');
+    await expect(page.getByRole('button', { name: 'Tạo cây gia phả' })).toBeVisible();
+    await expect(page.locator('.plan-limit')).toHaveCount(0);
+    await go(page, '/members');
+    await expect(page.getByRole('link', { name: 'Thêm thành viên' })).toBeVisible();
+    await expect(page.locator('.plan-limit')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+test('members are never asked for the quota and see none', async ({ page }) => {
+  const { errors, traffic } = await start(page, 'member');
+  await go(page, '/trees');
+  await go(page, '/members');
+  await expect(page.locator('.plan-limit')).toHaveCount(0);
+  expect(traffic.calls.some((call) => usageRead(call.path))).toBe(false);
   expect(errors).toEqual([]);
 });

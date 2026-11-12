@@ -67,6 +67,17 @@
   outline-offset: -2px;
   background: var(--green-soft);
 }
+/* An item with a note under its label (“Thêm con” before a partner is recorded). */
+.tree-member-menu-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.tree-member-menu-text small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
 .tree-member-menu-group {
   padding: 8px 10px 4px;
   color: var(--muted);

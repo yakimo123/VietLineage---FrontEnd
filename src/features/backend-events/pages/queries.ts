@@ -50,8 +50,36 @@ export function nowAndLater(years = 5) {
   return { now, later };
 }
 
+/**
+ * The next three published events within 400 days, read by the dashboard and the clan page
+ * alike. The window starts when the read runs; the server includes events already under way.
+ */
+export function useUpcomingEvents(clanId: number, enabled = true) {
+  const { userId } = useApiClan();
+  return useQuery({
+    queryKey: ['api', userId, 'upcoming-events', clanId],
+    queryFn: ({ signal }) => {
+      const now = new Date();
+      return repository.list(
+        clanId,
+        0,
+        {
+          status: 'PUBLISHED',
+          from: vietnamWallClock(now),
+          to: vietnamWallClock(new Date(now.getTime() + 400 * 86_400_000)),
+          size: 3,
+        },
+        signal,
+      );
+    },
+    enabled,
+    retry: false,
+    staleTime: 30_000,
+  });
+}
+
 /** The clan's places by id, to show where each event happens. */
-export function useLocations(clanId: number) {
+export function useLocations(clanId: number, enabled = true) {
   const { userId } = useApiClan();
   return useQuery({
     queryKey: ['api', userId, 'locations', clanId],
@@ -63,6 +91,7 @@ export function useLocations(clanId: number) {
         complete: first.last,
       };
     },
+    enabled,
     retry: false,
     staleTime: 60_000,
   });

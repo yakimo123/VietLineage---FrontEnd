@@ -72,7 +72,7 @@ import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { TreeMemberMenu } from './tree-editor/TreeMemberMenu';
 import { TreeQuickAddDialog } from './tree-editor/TreeQuickAddDialog';
 import { AncestorPreviewDialog } from './tree-editor/AncestorPreviewDialog';
-import type { QuickAdd } from './tree-editor/tree-member-actions';
+import { CHILD_NEEDS_PARTNER, spouseFirst, type QuickAdd } from './tree-editor/tree-member-actions';
 import { useTreeArrangement } from './tree-editor/use-tree-arrangement';
 import { scaleFamilyLayout } from './tree-editor/tree-arrangement';
 import {
@@ -82,6 +82,8 @@ import {
 } from './tree-editor/tree-appearance';
 import { TreeAppearancePanel } from './tree-editor/TreeAppearancePanel';
 import { TreeExportDialog } from './tree-export/TreeExportDialog';
+import { PlanLimit } from '@/features/backend-subscription/PlanLimit';
+import { subscriptionKeys } from '@/features/backend-subscription/queries';
 import './tree-editor/tree-editor.css';
 import './tree-editor/tree-appearance.css';
 import '@/features/genealogy/genealogy.css';
@@ -527,6 +529,17 @@ function TreeWorkspace({
     playZoom(drawing, intent.from / zoom, origin);
   }, [zoom]);
   const family = selected && graph.data ? familyOf(graph.data, selected.id) : null;
+  // Partners are counted on the whole tree: one outside a branch view still counts.
+  const partnersComplete =
+    wholeGraph.isSuccess && !wholeGraph.isPlaceholderData && !isPartial(wholeGraph.data);
+  const partnerCount = (memberId: number) => {
+    const source = wholeGraph.data ?? graph.data;
+    if (!source) return undefined;
+    const count = familyOf(source, memberId).partners.length;
+    // None found in a partial read is not “none”: the usual order stays then.
+    return count > 0 || partnersComplete ? count : undefined;
+  };
+  const addSpouseFirst = selected ? spouseFirst(partnerCount(selected.id)) : false;
   // Under the account's key so saving a profile elsewhere refreshes this panel too.
   const detail = useQuery({
     queryKey: ['api', userId, 'tree-member', treeId, selected?.id],
@@ -635,6 +648,11 @@ function TreeWorkspace({
                     scopeMode === 'all' && numbered ? numbered.count : (layout?.generations ?? 0)
                   } đời`}
           </p>
+          <p className="api-tree-purpose">
+            {owner
+              ? 'Xem các đời và quan hệ trong dòng họ, thêm vợ/chồng hay con cho từng người ngay trên cây.'
+              : 'Xem các đời và quan hệ cha mẹ, vợ chồng, con trong dòng họ.'}
+          </p>
         </div>
         <div className="inline-actions">
           {trees.length > 1 && (
@@ -655,14 +673,17 @@ function TreeWorkspace({
             </label>
           )}
           {owner && (
-            <button
-              type="button"
-              className="button button-primary"
-              onClick={() => showMemberDialog(true)}
-            >
-              <Plus size={17} />
-              Thêm thành viên
-            </button>
+            <>
+              <PlanLimit kind="members" />
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => showMemberDialog(true)}
+              >
+                <Plus size={17} />
+                Thêm thành viên
+              </button>
+            </>
           )}
         </div>
       </header>
@@ -1248,39 +1269,55 @@ function TreeWorkspace({
                       aria-labelledby="api-tree-family-actions"
                     >
                       <h3 id="api-tree-family-actions">Bổ sung gia đình</h3>
-                      <button
-                        type="button"
-                        className="button button-secondary"
-                        disabled={updating || arranging}
-                        onClick={() =>
-                          setQuickAdd({
-                            mode: {
-                              kind: 'child',
-                              role:
-                                selected.gender === 'MALE'
-                                  ? 'FATHER'
-                                  : selected.gender === 'FEMALE'
-                                    ? 'MOTHER'
-                                    : null,
-                            },
-                            memberId: selected.id,
-                          })
-                        }
-                      >
-                        <Plus size={16} />
-                        Thêm con
-                      </button>
-                      <button
-                        type="button"
-                        className="button button-secondary"
-                        disabled={updating || arranging}
-                        onClick={() =>
-                          setQuickAdd({ mode: { kind: 'spouse' }, memberId: selected.id })
-                        }
-                      >
-                        <Heart size={16} />
-                        Thêm vợ/chồng
-                      </button>
+                      {(addSpouseFirst
+                        ? (['spouse', 'child'] as const)
+                        : (['child', 'spouse'] as const)
+                      ).map((kind) =>
+                        kind === 'child' ? (
+                          <button
+                            key="child"
+                            type="button"
+                            className="button button-secondary"
+                            disabled={updating || arranging}
+                            aria-describedby={addSpouseFirst ? 'api-tree-child-hint' : undefined}
+                            onClick={() =>
+                              setQuickAdd({
+                                mode: {
+                                  kind: 'child',
+                                  role:
+                                    selected.gender === 'MALE'
+                                      ? 'FATHER'
+                                      : selected.gender === 'FEMALE'
+                                        ? 'MOTHER'
+                                        : null,
+                                },
+                                memberId: selected.id,
+                              })
+                            }
+                          >
+                            <Plus size={16} />
+                            Thêm con
+                          </button>
+                        ) : (
+                          <button
+                            key="spouse"
+                            type="button"
+                            className="button button-secondary"
+                            disabled={updating || arranging}
+                            onClick={() =>
+                              setQuickAdd({ mode: { kind: 'spouse' }, memberId: selected.id })
+                            }
+                          >
+                            <Heart size={16} />
+                            Thêm vợ/chồng
+                          </button>
+                        ),
+                      )}
+                      {addSpouseFirst && (
+                        <p id="api-tree-child-hint" className="api-tree-panel-hint">
+                          {CHILD_NEEDS_PARTNER}: thêm vợ/chồng trước.
+                        </p>
+                      )}
                       <button
                         type="button"
                         className="button button-ghost api-tree-ancestor-action"
@@ -1336,6 +1373,7 @@ function TreeWorkspace({
             treeId={treeId}
             member={permittedDetail ?? selected}
             owner={owner}
+            partners={partnerCount(selected.id)}
             ready={!!permittedDetail && menuReady === menu.ticket && !detail.isFetching}
             loading={
               detail.isPending ||
@@ -1379,10 +1417,7 @@ function TreeWorkspace({
                   person: relative,
                   // Partners outside a branch view still count: read them on the whole tree.
                   graph: wholeGraph.data ?? graph.data,
-                  partnersComplete:
-                    wholeGraph.isSuccess &&
-                    !wholeGraph.isPlaceholderData &&
-                    !isPartial(wholeGraph.data),
+                  partnersComplete,
                   mode: quickAdd.mode,
                   generation: numbered?.of.get(relative.id),
                 }
@@ -1471,6 +1506,7 @@ function NoTree({ owner, clanName }: { owner: boolean; clanName: string }) {
         String(form.get('description') ?? '') || undefined,
       );
       await client.invalidateQueries({ queryKey: apiKeys.access(userId, clanId) });
+      void client.invalidateQueries({ queryKey: subscriptionKeys.usage(userId, clanId) });
       setTreeId(tree.id);
     } catch (reason) {
       setError(reason);

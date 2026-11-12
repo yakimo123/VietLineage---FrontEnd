@@ -10,6 +10,11 @@
 .api-tree-page .genealogy-scroll {
   display: flex;
 }
+/* What the page is for, under the member and generation count. */
+.api-tree-page .genealogy-page-heading .api-tree-purpose {
+  margin-top: 3px;
+  color: #4e5a51;
+}
 /* Holds the drawing and the “updating” note, so the note stays put while the drawing scrolls. */
 .api-tree-stage {
   position: relative;
@@ -573,6 +578,13 @@
   margin: 2px 0 0;
   font-size: 12px;
   color: var(--muted);
+}
+.api-tree-panel-add > .api-tree-panel-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
 }
 .api-ancestor-preview,
 .api-ancestor-example {

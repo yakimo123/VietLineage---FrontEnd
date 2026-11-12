@@ -46,6 +46,8 @@ export type TreeMemberMenuProps = {
   member: TreeMemberMenuPerson;
   treeId: number;
   owner: boolean;
+  /** Partners recorded with this person on the tree; undefined while the whole tree is not read. */
+  partners?: number;
   /** True only after a current, permitted profile has been read and its ID/tree checked. */
   ready: boolean;
   loading?: boolean;
@@ -63,6 +65,7 @@ export function TreeMemberMenu({
   member,
   treeId,
   owner,
+  partners,
   ready,
   loading = false,
   problem,
@@ -81,7 +84,7 @@ export function TreeMemberMenu({
   // adding and editing wait for the fresh profile read. A failed read hides every action.
   const actions = problem
     ? []
-    : treeMemberActions({ member, treeId, owner }).filter(
+    : treeMemberActions({ member, treeId, owner, partners }).filter(
         (action) => ready || !WRITE_GROUPS.has(action.group),
       );
   const checking = !ready && !problem;
@@ -213,6 +216,18 @@ export function TreeMemberMenu({
         )}
         {actions.map((action, index) => {
           const Icon = icons[action.icon];
+          const textId = `${labelId}-${action.id}`;
+          const named = action.hint
+            ? { 'aria-labelledby': textId, 'aria-describedby': `${textId}-hint` }
+            : {};
+          const text = action.hint ? (
+            <span className="tree-member-menu-text">
+              <span id={textId}>{action.label}</span>
+              <small id={`${textId}-hint`}>{action.hint}</small>
+            </span>
+          ) : (
+            <span>{action.label}</span>
+          );
           return (
             <div key={action.id} role="none">
               {actions[index - 1]?.group !== action.group && (
@@ -225,20 +240,22 @@ export function TreeMemberMenu({
                   role="menuitem"
                   tabIndex={-1}
                   to={action.href}
+                  {...named}
                   onClick={() => activated(action)}
                 >
                   <Icon size={16} />
-                  <span>{action.label}</span>
+                  {text}
                 </Link>
               ) : (
                 <button
                   role="menuitem"
                   tabIndex={-1}
                   type="button"
+                  {...named}
                   onClick={() => activated(action)}
                 >
                   <Icon size={16} />
-                  <span>{action.label}</span>
+                  {text}
                 </button>
               )}
             </div>

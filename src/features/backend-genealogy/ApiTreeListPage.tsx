@@ -8,6 +8,8 @@ import { backendWorkspaceRepository } from '@/features/backend-workspace/reposit
 import { PanelDialog } from '@/features/backend-workspace/PanelDialog';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import type { BackendTree } from '@/features/backend-workspace/model';
+import { PlanLimit } from '@/features/backend-subscription/PlanLimit';
+import { subscriptionKeys } from '@/features/backend-subscription/queries';
 import { genealogyApi } from './queries';
 import './api-tree-list.css';
 
@@ -42,14 +44,17 @@ export function ApiTreeListPage() {
         description="Một dòng họ có thể có nhiều cây gia phả, ví dụ bên nội, bên ngoại hoặc từng chi. Chọn một cây để xem."
         actions={
           owner ? (
-            <button
-              type="button"
-              className="button button-primary"
-              onClick={() => setCreating(true)}
-            >
-              <Plus size={17} />
-              Tạo cây gia phả
-            </button>
+            <>
+              <PlanLimit kind="trees" />
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => setCreating(true)}
+              >
+                <Plus size={17} />
+                Tạo cây gia phả
+              </button>
+            </>
           ) : undefined
         }
       />
@@ -158,6 +163,7 @@ function CreateTreeDialog({
       );
       // The tree list of the clan comes from the access read; read it again to include the new one.
       await client.invalidateQueries({ queryKey: apiKeys.access(userId, clanId) });
+      void client.invalidateQueries({ queryKey: subscriptionKeys.usage(userId, clanId) });
       onCreated(created.id);
     } catch (reason) {
       setError(reason);

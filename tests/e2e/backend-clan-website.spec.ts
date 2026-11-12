@@ -1,9 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
+  answer,
   envelope,
   expectNoSideScroll,
   expectPlainWords,
   go,
+  paged,
   recording,
   serve,
   signIn,
@@ -11,10 +13,10 @@ import {
 } from '../support/stitch-replay';
 
 /**
- * The clan page editor (Quản trị → Trang dòng họ), the personal account page and the guest
- * page, on the Stitch screens. Reads of the fictional demo clan are replayed
- * (tests/fixtures/api-stitch/owner.json); every write is answered by the test itself.
- * Intercepted contracts only: not live backend evidence.
+ * The clan page editor (Quản trị → Trang dòng họ), the clan page members read, the personal
+ * account page and the guest page, on the Stitch screens. Reads of the fictional demo clan are
+ * replayed (tests/fixtures/api-stitch/owner.json, member.json); every write is answered by the
+ * test itself. Intercepted contracts only: not live backend evidence.
  */
 test.skip(
   process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true',
@@ -228,4 +230,203 @@ test('a guest link to an unshared clan page says so plainly and shows nothing of
   await expect(page.locator('a a')).toHaveCount(0);
   await expectPlainWords(page, 'guest website');
   await expectNoSideScroll(page);
+});
+
+/** A published clan page for the reader (the recorded clan had not published its page). */
+const readerSite = {
+  slug: 'ho-le-dinh-trinh-dien',
+  title: 'Họ Lê Đình — Uống nước nhớ nguồn',
+  description: [
+    'Họ Lê Đình khởi nghiệp từ một làng ven sông.',
+    'Mỗi năm vào ngày giỗ cụ tổ, con cháu lại về nhà thờ họ.',
+    'Trang này là nơi cả họ cùng giữ gia phả.',
+  ].join('\n\n'),
+  theme: 'DEFAULT',
+};
+const readerPosts = [
+  {
+    slug: 'thu-moi-gio-to',
+    title: 'Thư mời dự lễ giỗ cụ tổ',
+    excerpt: 'Mời con cháu về nhà thờ họ dự lễ.',
+    publishedAt: '2026-10-20T03:19:34Z',
+  },
+  {
+    slug: 'quy-khuyen-hoc',
+    title: 'Quỹ khuyến học trao thưởng',
+    excerpt: null,
+    publishedAt: '2026-10-18T03:19:34Z',
+  },
+];
+const publishedPage = (posts: unknown[]): Record<string, Handler> => ({
+  'GET /clans/3/website/content': answer(200, readerSite),
+  'GET /clans/3/website/content/posts': answer(200, paged(posts, 10)),
+});
+/** Whether a dragon beside the plaque is drawn, with which picture and which way it faces. */
+const dragon = (page: Page, side: '::before' | '::after') =>
+  page.locator('.api-clan-site-banner').evaluate((node, pseudo) => {
+    const style = getComputedStyle(node, pseudo);
+    return { display: style.display, image: style.backgroundImage, transform: style.transform };
+  }, side);
+
+test('a member reads the clan page laid out like a clan home page, with the next events and days left', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const member = recording('member');
+  const artwork = new Map<string, number>();
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url());
+    if (pathname.startsWith('/assets/website-themes/')) artwork.set(pathname, response.status());
+  });
+  const traffic = await serve(page, member, publishedPage(readerPosts));
+  await signIn(page, member);
+  await go(page, '/website');
+  const site = page.locator('.api-clan-site');
+  // The page title is real text on the scroll plaque, between two dragons facing it.
+  await expect(site.getByRole('heading', { level: 1 })).toHaveText(readerSite.title);
+  await expect(site.locator('h1')).toHaveClass('api-clan-site-plaque');
+  expect(await dragon(page, '::before')).toEqual({
+    display: 'block',
+    image: expect.stringContaining('/assets/website-themes/rong-may/rong-xanh.webp'),
+    transform: expect.stringMatching(/^matrix\(-1, 0, 0, 1, /),
+  });
+  expect(await dragon(page, '::after')).toMatchObject({
+    display: 'block',
+    image: expect.stringContaining('/assets/website-themes/rong-may/rong-xanh.webp'),
+  });
+  const menu = page.getByRole('navigation', { name: 'Mục trang dòng họ' });
+  await expect(menu.getByRole('link')).toHaveText(['Trang chủ', 'Phả đồ', 'Sự kiện', 'Bài viết']);
+  expect(
+    await menu.getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href'))),
+  ).toEqual(['#trang-chu', '/tree', '#su-kien', '#bai-viet']);
+  await expect(menu.getByRole('link', { name: 'Trang chủ' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  // Introduction, news and events follow in that order, each under its own heading.
+  await expect(site.getByRole('heading', { level: 2 })).toHaveText([
+    'Lời nói đầu',
+    'Tin tức dòng họ',
+    'Sự kiện sắp tới',
+  ]);
+  const intro = page.getByRole('region', { name: 'Lời nói đầu' });
+  await expect(intro.locator('.api-clan-site-intro-text > p')).toHaveText(
+    readerSite.description.split('\n\n'),
+  );
+  // The server keeps no clan picture: the stand-in photo is marked as an illustration.
+  await expect(intro.getByText('Ảnh minh họa', { exact: true })).toBeVisible();
+  await expect(intro.getByRole('link', { name: 'Xem cây gia phả' })).toHaveAttribute(
+    'href',
+    '/tree',
+  );
+  await expect(page.getByRole('link', { name: 'Chỉnh sửa trang' })).toHaveCount(0);
+  // News cards carry the date, title, summary and "Đọc bài", and no empty picture box.
+  const news = page.getByRole('region', { name: 'Tin tức dòng họ' });
+  await expect(
+    news.getByRole('link', {
+      name: /20\/10\/2026.*Thư mời dự lễ giỗ cụ tổ.*Mời con cháu.*Đọc bài/,
+    }),
+  ).toHaveAttribute('href', '/website?post=thu-moi-gio-to');
+  await expect(
+    news.getByRole('link', { name: /Quỹ khuyến học trao thưởng.*Đọc bài/ }),
+  ).toHaveAttribute('href', '/website?post=quy-khuyen-hoc');
+  await expect(news.locator('img')).toHaveCount(0);
+  // The next three published events (recorded on 22/10/2026), counted in calendar days.
+  const events = page.getByRole('region', { name: 'Sự kiện sắp tới' });
+  const rows = events.getByRole('listitem');
+  await expect(rows).toHaveCount(3);
+  for (const [index, parts] of [
+    ['Ngày giỗ', 'Giỗ cụ Lê Đình Thuận', 'Thứ Ba', '03/11/2026', '08:00 – 11:00', 'Còn 12 ngày'],
+    ['Hoạt động dòng họ', 'Lễ khuyến học họ Lê Đình 2026', 'Thứ Ba', '17/11/2026', 'Còn 26 ngày'],
+    ['Họp họ', 'Họp họ cuối năm', 'Thứ Bảy', '19/12/2026', '09:00 – 11:00', 'Còn 58 ngày'],
+  ].entries())
+    for (const part of parts) await expect(rows.nth(index)).toContainText(part);
+  await expect(rows.first()).toContainText('Địa điểm: Nhà thờ họ Lê Đình');
+  await expect(rows.nth(2)).not.toContainText('Địa điểm');
+  await expect(rows.first().getByRole('link', { name: 'Giỗ cụ Lê Đình Thuận' })).toHaveAttribute(
+    'href',
+    '/events/1',
+  );
+  await expect(rows.first().locator('time')).toHaveAttribute('datetime', '2026-11-03T08:00:00');
+  // Members get no lunar date from the server, so none is made up; the page says so once.
+  await expect(events).not.toContainText('Nhằm');
+  await expect(events.getByText('Ngày âm lịch của từng sự kiện: đang hoàn thiện.')).toBeVisible();
+  await expect(events.getByRole('link', { name: 'Lịch sự kiện sắp tới' })).toHaveAttribute(
+    'href',
+    '/events',
+  );
+  const footer = site.locator('footer');
+  await expect(footer).toContainText(readerSite.title);
+  await expect(
+    footer.getByRole('navigation', { name: 'Liên kết cuối trang dòng họ' }).getByRole('link'),
+  ).toHaveText(['Phả đồ', 'Lịch sự kiện', 'Tin tức dòng họ', 'Lên đầu trang']);
+  // The theme artwork and font are local files and all arrive.
+  await expect
+    .poll(() => Object.fromEntries(artwork))
+    .toEqual({
+      '/assets/website-themes/fonts/dancing-script.ttf': 200,
+      '/assets/website-themes/rong-phuong/hoi-van.svg': 200,
+      '/assets/website-themes/rong-may/cuon-thu-do.svg': 200,
+      '/assets/website-themes/rong-may/rong-xanh.webp': 200,
+      '/assets/website-themes/rong-may/rong-tron.webp': 200,
+    });
+  await expectPlainWords(page, 'member clan page');
+  await expectNoSideScroll(page);
+  // The menu moves within the page.
+  await menu.getByRole('link', { name: 'Sự kiện' }).click();
+  await expect(page).toHaveURL(/\/website#su-kien$/);
+  await expect(events.getByRole('heading', { name: 'Sự kiện sắp tới' })).toBeInViewport();
+  // A narrow window drops the dragons and still never scrolls sideways.
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await dragon(page, '::before')).display).toBe('none');
+  expect((await dragon(page, '::after')).display).toBe('none');
+  await expect(site.getByRole('heading', { level: 1 })).toBeVisible();
+  await expectNoSideScroll(page);
+  expect(traffic.misses).toEqual([]);
+  expect(traffic.writes).toEqual([]);
+});
+
+test('the owner edits from the clan page; empty news and events say so, and a failed events read retries', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  let events: 'fail' | 'none' = 'fail';
+  const traffic = await serve(page, rec, {
+    ...publishedPage([]),
+    'GET /clans/3/events': (route) =>
+      events === 'fail'
+        ? route.fulfill({ status: 500, json: envelope(500, null, 'INTERNAL_SERVER_ERROR') })
+        : route.fulfill({ json: envelope(200, paged([], 3)) }),
+  });
+  await signIn(page, rec);
+  await go(page, '/website');
+  await expect(page.getByRole('heading', { level: 1, name: readerSite.title })).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: 'Lời nói đầu' })
+      .getByRole('link', { name: 'Chỉnh sửa trang' }),
+  ).toHaveAttribute('href', '/administration/public-page');
+  const news = page.getByRole('region', { name: 'Tin tức dòng họ' });
+  await expect(news.getByText('Chưa có bài viết nào')).toBeVisible();
+  await expect(
+    news.getByText('Đăng bài đầu tiên ở mục Trang dòng họ trong khu quản trị.'),
+  ).toBeVisible();
+  const calendar = page.getByRole('region', { name: 'Sự kiện sắp tới' });
+  const problem = calendar.getByRole('alert');
+  await expect(problem).toContainText('Chưa tải được sự kiện');
+  await expectPlainWords(page, 'clan page events failed');
+  events = 'none';
+  await problem.getByRole('button', { name: 'Thử lại' }).click();
+  await expect(calendar.getByText('Chưa có sự kiện nào sắp diễn ra.')).toBeVisible();
+  await expect(calendar.getByRole('alert')).toHaveCount(0);
+  await expect(calendar.getByRole('listitem')).toHaveCount(0);
+  await expect(calendar.getByText(/Ngày âm lịch/)).toHaveCount(0);
+  await expect(calendar.getByRole('link', { name: 'Lịch sự kiện sắp tới' })).toBeVisible();
+  // Only published events are asked for, three at most.
+  const reads = traffic.calls.filter((call) => call.path === '/clans/3/events');
+  expect(reads.at(-1)?.query.get('status')).toBe('PUBLISHED');
+  expect(reads.at(-1)?.query.get('size')).toBe('3');
+  await expectNoSideScroll(page);
+  expect(traffic.misses).toEqual([]);
+  expect(traffic.writes).toEqual([]);
 });
