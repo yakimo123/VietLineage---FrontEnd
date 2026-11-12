@@ -4,6 +4,7 @@ import {
   clanSubscriptionSchema,
   formatMoney,
   orderSchema,
+  planLimit,
   planName,
   planSchema,
   readPaymentReturn,
@@ -110,5 +111,25 @@ describe('subscription contract (BE module/subscription)', () => {
     expect(usagePercent(250, 200)).toBe(100);
     expect(usagePercent(0, 0)).toBe(0);
     expect(usagePercent(1, 0)).toBe(100);
+  });
+
+  it('words the quota beside the add buttons from the server counts, full at the limit', () => {
+    const usage = {
+      subscription: free,
+      treeCount: 3,
+      memberCount: 84,
+      treesExceeded: false,
+      membersExceeded: false,
+    };
+    expect(planLimit(usage, 'trees')).toEqual({ text: '3 / 100 cây', full: false });
+    expect(planLimit(usage, 'members')).toEqual({ text: '84 / 100.000 hồ sơ', full: false });
+    // The server refuses another one once the count reaches the limit (`>=`), not only above it.
+    expect(planLimit({ ...usage, treeCount: 100 }, 'trees')).toEqual({
+      text: '100 / 100 cây',
+      full: true,
+    });
+    expect(planLimit({ ...usage, memberCount: 100_200, membersExceeded: true }, 'members')).toEqual(
+      { text: '100.200 / 100.000 hồ sơ', full: true },
+    );
   });
 });

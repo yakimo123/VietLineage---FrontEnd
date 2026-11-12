@@ -825,8 +825,12 @@ function DeactivateCard({ account }: { account: BackendAccount }) {
         }}
       >
         <p>
-          Thao tác này không tự hoàn tác được. Nhập email <strong>{account.email}</strong> để xác
-          nhận.
+          Bạn sẽ được đăng xuất và không đăng nhập lại được bằng tài khoản này; thao tác không tự
+          hoàn tác được. Hồ sơ gia phả vẫn được giữ, nhưng dòng họ bạn đang quản trị sẽ không còn
+          người quản trị.
+        </p>
+        <p>
+          Nhập email <strong>{account.email}</strong> để xác nhận.
         </p>
         <input
           className="input"

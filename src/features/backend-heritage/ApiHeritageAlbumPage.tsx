@@ -95,7 +95,10 @@ function AlbumView({ albumId }: { albumId: number }) {
       <PageHeading
         eyebrow="ALBUM"
         title={data.name}
-        description={data.description ?? undefined}
+        description={
+          data.description?.trim() ||
+          'Ảnh và tư liệu của album này; mọi thành viên dòng họ đều tải thêm được.'
+        }
         actions={
           <>
             {uploadButton}

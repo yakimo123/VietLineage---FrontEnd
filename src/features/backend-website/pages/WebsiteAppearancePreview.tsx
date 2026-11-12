@@ -10,7 +10,8 @@ const imageTypes = ['image/png', 'image/jpeg', 'image/webp'];
 const themes = [
   { id: 'heritage', name: 'Truyền thống', note: 'Đầu trang xanh rừng trên ảnh nhà thờ họ' },
   { id: 'garden', name: 'Xanh thanh nhã', note: 'Đầu trang xanh nhạt, chữ xanh đậm' },
-  { id: 'rong-phuong', name: 'Rồng phượng', note: 'Cổ trang: cuốn thư, hồi văn, son đỏ' },
+  { id: 'rong-phuong', name: 'Rồng phượng', note: 'Rồng chầu cuốn thư trên nền son đỏ' },
+  { id: 'rong-may', name: 'Rồng mây rực rỡ', note: 'Rồng xanh, cuốn thư đỏ trên nền kem' },
 ] as const;
 type Theme = (typeof themes)[number]['id'];
 
@@ -84,15 +85,20 @@ function PreviewImage({
   );
 }
 
+type PreviewPosts = Parameters<typeof SitePreview>[0]['posts'];
+
 export function WebsiteAppearancePreview({
   clanName,
   title,
   description,
+  posts = [],
   onClose,
 }: {
   clanName: string;
   title: string;
   description: string;
+  /** Posts already published, so each theme shows the page as members will read it. */
+  posts?: PreviewPosts;
   onClose: () => void;
 }) {
   const [theme, setTheme] = useState<Theme>('heritage');
@@ -135,7 +141,7 @@ export function WebsiteAppearancePreview({
                   clanName={clanName}
                   title={title}
                   description={description}
-                  posts={[]}
+                  posts={posts}
                   mode="desktop"
                   appearance={{ logo, cover, introImage, sections: null }}
                 />
@@ -186,7 +192,7 @@ export function WebsiteAppearancePreview({
             clanName={clanName}
             title={title}
             description={description}
-            posts={[]}
+            posts={posts}
             mode="desktop"
             appearance={{
               logo,

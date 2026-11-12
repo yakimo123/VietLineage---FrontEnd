@@ -21,14 +21,9 @@ import { intentProps } from '@/shared/lib/intent';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { useSession } from '@/features/auth/session';
 import { backendEventsRepository } from '@/features/backend-events/repository';
-import {
-  eventDateParts,
-  formatEventLong,
-  typeLabels,
-  vietnamWallClock,
-} from '@/features/backend-events/model';
+import { eventDateParts, formatEventLong, typeLabels } from '@/features/backend-events/model';
 import { useReminderEvent } from '@/features/backend-events/reminders';
-import { useEventIntent } from '@/features/backend-events/pages/queries';
+import { useEventIntent, useUpcomingEvents } from '@/features/backend-events/pages/queries';
 import { useMemberIntent } from '@/features/backend-members/member-query';
 import { backendWebsiteRepository } from '@/features/backend-website/repository';
 import { useSitePostIntent } from '@/features/backend-website/queries';
@@ -98,7 +93,6 @@ export function ApiDashboardPage() {
   const warmPost = useSitePostIntent(clanId);
   const [lineageSide, setLineageSide] = useState<LineageSide>('paternal');
   const sideGlide = useGlide<HTMLDivElement>(lineageSide);
-  const [now] = useState(() => new Date());
   const totals = useQueries({
     queries: trees.map((item) => ({
       queryKey: ['api', userId, 'member-total', item.id, {}],
@@ -111,23 +105,7 @@ export function ApiDashboardPage() {
     })),
   });
   const graph = useTreeGraph(tree?.id);
-  const upcoming = useQuery({
-    queryKey: ['api', userId, 'upcoming-events', clanId],
-    queryFn: ({ signal }) =>
-      backendEventsRepository.list(
-        clanId,
-        0,
-        {
-          status: 'PUBLISHED',
-          from: vietnamWallClock(now),
-          to: vietnamWallClock(new Date(now.getTime() + 400 * 86_400_000)),
-          size: 3,
-        },
-        signal,
-      ),
-    retry: false,
-    staleTime: 30_000,
-  });
+  const upcoming = useUpcomingEvents(clanId);
   const inbox = useQuery({
     queryKey: ['api', userId, 'inbox-preview'],
     queryFn: ({ signal }) => backendEventsRepository.inbox(0, signal),

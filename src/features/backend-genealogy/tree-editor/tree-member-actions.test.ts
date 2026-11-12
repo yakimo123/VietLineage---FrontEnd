@@ -65,6 +65,37 @@ describe('tree member action authority', () => {
     ).toBe(false);
   });
 
+  it('puts adding a spouse first for a person with no partner on the tree, and says why', () => {
+    const family = (partners?: number) =>
+      treeMemberActions({ member: person, treeId: 7, owner: true, partners })
+        .filter((item) => item.group === 'Bổ sung gia đình')
+        .map((item) => [item.id, item.hint ?? null]);
+    expect(family(0)).toEqual([
+      ['spouse', null],
+      ['child-father', 'Con ruột cần cha mẹ là vợ chồng trên cây'],
+      ['parents', null],
+    ]);
+    // With a partner, or while the whole tree is not read yet, nothing is claimed or reordered.
+    for (const partners of [1, 2, undefined])
+      expect(family(partners)).toEqual([
+        ['child-father', null],
+        ['spouse', null],
+        ['parents', null],
+      ]);
+    const unknownGender = treeMemberActions({
+      member: { ...person, gender: 'UNKNOWN' },
+      treeId: 7,
+      owner: true,
+      partners: 0,
+    }).filter((item) => item.group === 'Bổ sung gia đình');
+    expect(unknownGender.map((item) => item.id)).toEqual([
+      'spouse',
+      'child-father',
+      'child-mother',
+      'parents',
+    ]);
+  });
+
   it('uses the existing lifecycle confirmation and does not offer edits for archived profiles', () => {
     const owner = treeMemberActions({
       member: { ...person, archived: true },

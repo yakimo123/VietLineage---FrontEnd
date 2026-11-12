@@ -270,12 +270,17 @@ export function eventDateParts(value?: string | null) {
     : null;
 }
 const weekdays = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+/** “Thứ Bảy”, computed on the calendar date itself; null without a usable date. */
+export function eventWeekday(value?: string | null) {
+  const date = eventDateParts(value);
+  if (!date) return null;
+  return weekdays[new Date(Date.UTC(date.year, date.month - 1, date.day)).getUTCDay()] ?? null;
+}
 /** “Thứ Bảy, 31/10/2026 · 08:00” — weekday computed on the calendar date itself. */
 export function formatEventLong(value?: string | null) {
   const date = eventDateParts(value);
   if (!date) return value ? 'Ngày chưa xác định' : 'Chưa ấn định thời gian';
-  const weekday = weekdays[new Date(Date.UTC(date.year, date.month - 1, date.day)).getUTCDay()];
-  return `${weekday}, ${String(date.day).padStart(2, '0')}/${String(date.month).padStart(2, '0')}/${date.year} · ${date.time}`;
+  return `${eventWeekday(value)}, ${String(date.day).padStart(2, '0')}/${String(date.month).padStart(2, '0')}/${date.year} · ${date.time}`;
 }
 export function formatEventTime(value?: string | null) {
   if (!value) return 'Chưa ấn định';

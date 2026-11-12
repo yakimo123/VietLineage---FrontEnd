@@ -118,6 +118,15 @@ export async function serve(
     // The recorded accounts are plain users: the console probe answers like the server does.
     if (method === 'GET' && path === '/admin/me')
       return route.fulfill({ status: 403, json: envelope(403, null, 'ACCESS_DENIED') });
+    // The recordings predate subscriptions (BE a87a395). The owner's quota beside the main
+    // buttons answers like that server for a clan on the free tier, counting the recorded trees
+    // and profiles; a test that checks the quota answers it itself.
+    const quota = /^\/clans\/(\d+)\/subscription\/usage$/.exec(path);
+    if (method === 'GET' && quota)
+      return route.fulfill({
+        status: 200,
+        json: envelope(200, freeUsage(reads, Number(quota[1]))),
+      });
     if (guest && method === 'GET')
       return route.fulfill({
         status: 503,
@@ -136,6 +145,36 @@ export async function serve(
     return route.fulfill({ status: reply.status, json: reply.body });
   });
   return traffic;
+}
+
+/** A free-tier usage answer for a recorded clan: its trees, and the profiles they hold. */
+function freeUsage(reads: Map<string, Reply>, clanId: number) {
+  const data = <T>(key: string) =>
+    (reads.get(readKey(key))?.body as { data?: T } | undefined)?.data;
+  const trees = data<{ totalElements: number; content: { id: number }[] }>(
+    `/family-trees?clanId=${clanId}&page=0&size=50`,
+  );
+  const memberCount = (trees?.content ?? []).reduce(
+    (sum, tree) =>
+      sum +
+      (data<{ totalElements: number }>(`/family-trees/${tree.id}/members/search?page=0&size=1`)
+        ?.totalElements ?? 0),
+    0,
+  );
+  return {
+    subscription: {
+      clanId,
+      planCode: 'FREE',
+      startsAt: null,
+      endsAt: null,
+      maxTrees: 100,
+      maxMembers: 100_000,
+    },
+    treeCount: trees?.totalElements ?? 0,
+    memberCount,
+    treesExceeded: false,
+    membersExceeded: false,
+  };
 }
 
 /** Answer with the standard envelope. */

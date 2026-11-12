@@ -26,13 +26,19 @@ import {
   WorkspaceProblem,
   WorkspaceSkeleton,
 } from '@/features/backend-workspace/WorkspaceStates';
-import { useTreeFacts } from '@/features/backend-members/queries';
+import { useMemberProfile, useTreeFacts } from '@/features/backend-members/queries';
 import { lifeYears } from '@/features/backend-genealogy/lineage';
 import { useSession } from '@/features/auth/session';
 import { backendEventsRepository as repository } from '../repository';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { eventDateParts, formatEventLong } from '../model';
-import { eventBadge, eventTypeLabels, locationLine, timeRangeLabel } from './event-facts';
+import {
+  eventBadge,
+  eventTypeLabels,
+  locationLine,
+  publishHiddenReason,
+  timeRangeLabel,
+} from './event-facts';
 import { useEventDetail, useLocations } from './queries';
 import { EventGallery, MemberReminderNote, ReminderCard } from './EventSections';
 import '@/features/events/events.css';
@@ -48,6 +54,12 @@ export function ApiEventDetailPage() {
   const detail = useEventDetail(clanId, eventId);
   const locations = useLocations(clanId);
   const people = useTreeFacts(tree?.id);
+  // Before publishing, the linked profile is read: a hidden one keeps the event from members.
+  const draft = owner && detail.data?.status === 'DRAFT' ? detail.data : undefined;
+  const linked = useMemberProfile(
+    draft?.relatedTreeId ?? undefined,
+    draft?.relatedMemberId ?? undefined,
+  );
   const { session } = useSession();
   const [confirm, setConfirm] = useState<'publish' | 'cancel' | 'delete' | null>(null);
   // The event just published here (by id): its own confirmation replaces “Đã lưu sự kiện.”.
@@ -113,6 +125,10 @@ export function ApiEventDetailPage() {
   const event = detail.data;
   const location = event.locationId ? locations.data?.byId.get(event.locationId) : undefined;
   const member = event.relatedMemberId ? people.facts?.byId.get(event.relatedMemberId) : undefined;
+  const hiddenReason = publishHiddenReason(
+    linked.data?.id === event.relatedMemberId ? linked.data : undefined,
+    location,
+  );
   const badge = eventBadge(event);
   const date = eventDateParts(event.startTime);
   const memorial = event.type === 'MEMORIAL';
@@ -489,13 +505,30 @@ export function ApiEventDetailPage() {
         onConfirm={() => confirm && action.mutate(confirm)}
       >
         {confirm === 'publish' ? (
-          <p>Mọi thành viên dòng họ sẽ thấy sự kiện và nhận lời nhắc đã đặt.</p>
+          <>
+            <p>
+              Thành viên dòng họ thấy sự kiện ngay trong mục Sự kiện và nhận lời nhắc trong ứng dụng
+              đúng giờ đã đặt, trừ người đã tắt nhắc cho loại sự kiện này.
+            </p>
+            {hiddenReason && (
+              <p>
+                <strong>Lưu ý:</strong> {hiddenReason}
+              </p>
+            )}
+          </>
         ) : confirm === 'cancel' ? (
-          <p>
-            Sự kiện sẽ hiện là “Đã hủy” và không thể sửa lại. Muốn tổ chức lại cần tạo sự kiện mới.
-          </p>
+          <>
+            <p>
+              Thành viên vẫn thấy sự kiện với nhãn “Đã hủy”; lời nhắc chưa gửi sẽ dừng. Sẽ không có
+              tin báo hủy gửi tới thành viên, hãy nhắn mọi người nếu cần.
+            </p>
+            <p>Sự kiện đã hủy không sửa lại được; muốn tổ chức lại cần tạo sự kiện mới.</p>
+          </>
         ) : (
-          <p>Bản nháp sẽ bị xóa hẳn. Nếu đã có ảnh hoặc lời nhắc, hãy gỡ trước khi xóa.</p>
+          <p>
+            Bản nháp sẽ bị xóa hẳn; thành viên chưa thấy bản nháp nên lịch của họ không đổi. Bản
+            nháp còn ảnh hoặc lời nhắc thì chưa xóa được, hãy gỡ trước.
+          </p>
         )}
       </ConfirmDialog>
     </div>

@@ -36,6 +36,7 @@ const unknownUnion: SpouseTerms = {
 import { genealogyRepository } from '../repository';
 import { familyOf } from '../family-layout';
 import type { QuickAdd } from './tree-member-actions';
+import { childSummary } from './quick-add-summary';
 import '@/features/backend-members/api-members.css';
 import './tree-quick-add.css';
 
@@ -394,11 +395,26 @@ export function TreeQuickAddDialog({
     if (dirty && !leaving) setLeaving(true);
     else onClose();
   };
-  const subtitle = relation
-    ? `Từ: ${relation.person.fullName}${relation.generation ? ` (đời ${relation.generation})` : ''}`
-    : treeName;
   const formId = `${id}-form`;
   const otherWord = otherRole === 'FATHER' ? 'Cha' : 'Mẹ';
+  // The child box sums up the family being recorded, names as the tree has them.
+  const subtitle = child
+    ? childSummary({
+        parent: child.person.fullName,
+        role: draft.role,
+        other: needsParentChoice
+          ? null
+          : otherParentId !== null
+            ? nameOf(otherParentId) || null
+            : biological && draft.otherParent === 'unnamed'
+              ? `${otherWord.toLowerCase()} chưa rõ tên`
+              : null,
+        kind: draft.parentKind,
+        generation: child.generation,
+      })
+    : relation
+      ? `Từ: ${relation.person.fullName}${relation.generation ? ` (đời ${relation.generation})` : ''}`
+      : treeName;
   return (
     <PanelDialog
       title={child ? 'Thêm con' : spouse ? 'Thêm vợ / chồng' : 'Thêm thành viên'}

@@ -806,7 +806,8 @@ function OwnerTools({
           </button>
         </div>
         <p className="muted small">
-          Chỉ xóa hẳn được hồ sơ tạo nhầm: chưa có quan hệ, tên khác, nguồn, sự kiện hay ảnh.
+          Chỉ xóa hẳn được hồ sơ tạo nhầm: chưa có quan hệ (kể cả quan hệ đã gỡ), tên khác, nguồn,
+          sự kiện, ảnh hay gợi ý trùng hồ sơ.
         </p>
       </section>
       <ConfirmDialog
@@ -821,9 +822,10 @@ function OwnerTools({
         onClose={() => setDeleting(false)}
       >
         <p>
-          {member.fullName} sẽ bị xóa khỏi cây gia phả và không khôi phục được. Nếu chỉ muốn ẩn hồ
-          sơ, hãy dùng “Lưu trữ hồ sơ”.
+          {member.fullName} sẽ bị xóa khỏi cây gia phả và không khôi phục được. Không hồ sơ nào khác
+          bị xóa theo; lịch sử hoạt động vẫn ghi lại lần xóa này.
         </p>
+        <p>Nếu chỉ muốn ẩn hồ sơ, hãy dùng “Lưu trữ hồ sơ”.</p>
       </ConfirmDialog>
       {/* Beside the section, so the section’s title and text styles never reach the dialog. */}
       <dialog
@@ -844,8 +846,8 @@ function OwnerTools({
         </div>
         <p>
           {member.archived
-            ? `${member.fullName} sẽ hiển thị lại với thành viên dòng họ.`
-            : `${member.fullName} sẽ được ẩn khỏi danh sách và cây gia phả của thành viên. Dữ liệu và quan hệ vẫn được giữ.`}
+            ? `${member.fullName} sẽ hiện lại trong danh sách thành viên và trên cây gia phả, cùng các quan hệ đã ghi.`
+            : `${member.fullName} sẽ ẩn khỏi danh sách thành viên và cây gia phả, kèm các đường nối tới cha mẹ, vợ/chồng và con của người này. Hồ sơ và quan hệ vẫn được giữ; khôi phục thì hiện lại.`}
         </p>
         {mutation.isError && <WorkspaceProblem error={mutation.error} scope="hồ sơ" compact />}
         <div className="inline-actions dialog-actions">

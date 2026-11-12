@@ -235,6 +235,8 @@ test('with several wives the mother is chosen on purpose, and “Chưa rõ” re
   const box = page.getByRole('dialog', { name: 'Thêm con' });
   const mother = box.getByRole('combobox', { name: 'Mẹ', exact: true });
   await expect(mother).toHaveValue('choose');
+  // The summary names only who is known, from the tree: Hòa is đời 2, so the child is đời 3.
+  await expect(box.locator('.api-panel-dialog-subtitle')).toHaveText('Con của Lê Đình Hòa · đời 3');
   expect(await box.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
   // A biological child needs a mother who is his wife (BE cc80755): “Chưa rõ tên”, not “Chưa rõ”.
   await expect(mother.locator('option:not([disabled])')).toHaveText([
@@ -257,6 +259,9 @@ test('with several wives the mother is chosen on purpose, and “Chưa rõ” re
   expect(traffic.writes).toEqual([]);
   await box.screenshot({ path: testInfo.outputPath('child-box.png') });
   await mother.selectOption('none');
+  await expect(box.locator('.api-panel-dialog-subtitle')).toHaveText(
+    'Con nuôi của Lê Đình Hòa · đời 3',
+  );
   await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
   await expect(page).toHaveURL(/\/tree\?focus=77&saved=created$/);
   expect(relationships).toEqual([
@@ -297,6 +302,9 @@ test('a mother not known by name is saved as a temporary wife first, then the ch
   const box = page.getByRole('dialog', { name: 'Thêm con' });
   await box.getByLabel('Họ và tên *').fill('Lê Đình Khang');
   await box.getByRole('combobox', { name: 'Mẹ', exact: true }).selectOption('unnamed');
+  await expect(box.locator('.api-panel-dialog-subtitle')).toHaveText(
+    'Con của Lê Đình Hòa và mẹ chưa rõ tên · đời 3',
+  );
   await expect(box.locator('.tree-quick-add-hint')).toContainText(
     'Sẽ thêm hồ sơ tạm “Mẹ chưa rõ tên” làm mẹ của người con.',
   );
@@ -341,6 +349,9 @@ test('closing the box with something typed asks first, and nothing is saved', as
   await menu(page).getByRole('menuitem', { name: 'Thêm con', exact: true }).click();
   const box = page.getByRole('dialog', { name: 'Thêm con' });
   await expect(box.getByLabel('Họ và tên *')).toBeFocused();
+  await expect(box.locator('.api-panel-dialog-subtitle')).toHaveText(
+    'Con của Lê Đình Hòa và Nguyễn Thị Mai · đời 3',
+  );
   await box.getByLabel('Họ và tên *').fill('Lê Đình Tâm');
   await page.keyboard.press('Escape');
   await expect(box.getByRole('alert')).toHaveText('Bỏ thông tin đang nhập?');
@@ -351,6 +362,51 @@ test('closing the box with something typed asks first, and nothing is saved', as
   await expect(box).toHaveCount(0);
   await expect(page).toHaveURL(/\/tree\?focus=9$/);
   expect(traffic.writes).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('a person with no wife yet is led to add one before a child, and told why', async ({
+  page,
+}) => {
+  const rec = recording('owner');
+  const profile = (rec.reads['/family-members/9']!.body as { data: object }).data;
+  const { traffic, errors } = await openTree(page, {
+    'GET /family-members/18': answer(200, {
+      ...profile,
+      id: 18,
+      version: 0,
+      familyTreeId: 3,
+      fullName: 'Lê Đình Khang',
+      gender: 'MALE',
+    }),
+  });
+  const reason = 'Con ruột cần cha mẹ là vợ chồng trên cây';
+  await page.locator('.api-tree-person').filter({ hasText: 'Lê Đình Khang' }).click();
+  const khang = page.getByRole('menu', { name: 'Lê Đình Khang', exact: true });
+  const child = khang.getByRole('menuitem', { name: 'Thêm con', exact: true });
+  await expect(child).toHaveAccessibleDescription(reason);
+  const items = await khang.getByRole('menuitem').allTextContents();
+  expect(items.findIndex((text) => text.startsWith('Thêm vợ/chồng'))).toBeLessThan(
+    items.findIndex((text) => text.startsWith('Thêm con')),
+  );
+  // The side panel keeps the same order and reason.
+  await page.keyboard.press('Escape');
+  const panel = page.getByRole('group', { name: 'Bổ sung gia đình' });
+  await expect(panel.getByRole('button')).toHaveText(['Thêm vợ/chồng', 'Thêm con', 'Thêm tổ tiên']);
+  await expect(
+    panel.getByRole('button', { name: 'Thêm con', exact: true }),
+  ).toHaveAccessibleDescription(`${reason}: thêm vợ/chồng trước.`);
+  await panel.getByRole('button', { name: 'Thêm con', exact: true }).click();
+  const box = page.getByRole('dialog', { name: 'Thêm con' });
+  await expect(box.locator('.api-panel-dialog-subtitle')).toHaveText(
+    'Con của Lê Đình Khang · đời 4',
+  );
+  await box.getByRole('combobox', { name: 'Mẹ', exact: true }).selectOption('unnamed');
+  await expect(box.locator('.api-panel-dialog-subtitle')).toHaveText(
+    'Con của Lê Đình Khang và mẹ chưa rõ tên · đời 4',
+  );
+  expect(traffic.writes).toEqual([]);
+  expect(traffic.misses).toEqual([]);
   expect(errors).toEqual([]);
 });
 

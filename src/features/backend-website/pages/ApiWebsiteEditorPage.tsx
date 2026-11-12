@@ -60,6 +60,8 @@ function Editor() {
   const { clan, clanId } = useActiveClan();
   const site = useManagedWebsite(clanId);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  // Same query as the editor's own preview, so it is usually cached; only read while the dialog is open.
+  const published = useManagedPosts(clanId, 'PUBLISHED', appearanceOpen && Boolean(site.data));
   return (
     <div className="administration-page public-editor-page api-website-editor">
       <ApiAdminHeader
@@ -105,6 +107,7 @@ function Editor() {
           clanName={clan.name}
           title={site.data?.title ?? clan.name}
           description={site.data?.description ?? clan.description ?? ''}
+          posts={published.data?.pages.flatMap((page) => page.content) ?? []}
           onClose={() => setAppearanceOpen(false)}
         />
       )}

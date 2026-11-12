@@ -3,16 +3,27 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   CalendarDays,
   GitFork,
   LayoutTemplate,
+  MapPin,
   PenLine,
 } from 'lucide-react';
 import { EmptyState, PageHeading } from '@/shared/ui';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { formatServerDateTime } from '@/features/backend-clan/model';
+import { eventDateParts, eventWeekday, vietnamWallClock } from '@/features/backend-events/model';
+import {
+  daysLeftLabel,
+  eventTypeLabels,
+  timeRangeLabel,
+} from '@/features/backend-events/pages/event-facts';
+import {
+  useEventIntent,
+  useLocations,
+  useUpcomingEvents,
+} from '@/features/backend-events/pages/queries';
 import {
   isMissing,
   useSiteContent,
@@ -26,8 +37,15 @@ import { paragraphs, readingMinutes, summaryOf } from './website-text';
 import './api-website.css';
 
 const dateOnly = (value?: string | null) => formatServerDateTime(value)?.split(' · ')[0];
+const pad = (value: number) => String(value).padStart(2, '0');
+/** Under the heading while the page cannot be shown yet (not published, or not loaded). */
+const sitePurpose = 'Đọc lời giới thiệu và bài viết chung của dòng họ.';
 
-/** The clan page as members read it: introduction, then posts; `?post=` opens one post. */
+/**
+ * The clan page as members read it, laid out like a clan home page: the title on a scroll plaque
+ * between two dragons, a menu, the introduction, news, the next events, and a footer. `?post=`
+ * opens one post.
+ */
 export function ApiWebsitePage() {
   const { clan, clanId, isOwner } = useActiveClan();
   const [params] = useSearchParams();
@@ -40,7 +58,7 @@ export function ApiWebsitePage() {
   if (site.isError)
     return (
       <div className="api-page">
-        <PageHeading eyebrow="TRANG DÒNG HỌ" title={clan.name} />
+        <PageHeading eyebrow="TRANG DÒNG HỌ" title={clan.name} description={sitePurpose} />
         <WorkspaceProblem
           error={site.error}
           scope="trang dòng họ"
@@ -51,7 +69,7 @@ export function ApiWebsitePage() {
   if (!site.data)
     return (
       <div className="api-page">
-        <PageHeading eyebrow="TRANG DÒNG HỌ" title={clan.name} />
+        <PageHeading eyebrow="TRANG DÒNG HỌ" title={clan.name} description={sitePurpose} />
         <section className="card">
           <EmptyState
             title="Trang dòng họ chưa được xuất bản"
@@ -87,22 +105,38 @@ export function ApiWebsitePage() {
   const list = posts.data?.pages.flatMap((page) => page.content) ?? [];
   return (
     <ScreenTransition key="page">
-      <div className="api-site">
-        <section className="api-site-hero">
-          <img src="/assets/stitch-hero-temple.jpg" alt="" fetchPriority="high" />
-          <div className="api-site-couplet" aria-hidden="true">
-            Tổ tông công đức thiên niên thịnh
+      <div className="api-clan-site" id="trang-chu">
+        <header className="api-clan-site-head">
+          <div className="api-clan-site-banner">
+            <p className="api-clan-site-caption">
+              TRANG DÒNG HỌ · {clan.name.toLocaleUpperCase('vi')}
+            </p>
+            <h1 className="api-clan-site-plaque">{site.data.title}</h1>
           </div>
-          <div className="api-site-hero-inner">
-            <small>TRANG DÒNG HỌ · {clan.name.toLocaleUpperCase('vi')}</small>
-            <h1>{site.data.title}</h1>
-            <p>{site.data.description}</p>
+          <nav className="api-clan-site-menu" aria-label="Mục trang dòng họ">
+            <a href="#trang-chu" aria-current="page">
+              Trang chủ
+            </a>
+            <Link to="/tree">Phả đồ</Link>
+            <a href="#su-kien">Sự kiện</a>
+            <a href="#bai-viet">Bài viết</a>
+          </nav>
+        </header>
+        <section className="api-clan-site-intro" aria-labelledby="site-intro-title">
+          {/* The server keeps no picture for the clan page, so a VietLineage photo stands in. */}
+          <figure>
+            <img src="/assets/stitch-hero-temple.jpg" alt="" fetchPriority="high" />
+            <figcaption>Ảnh minh họa</figcaption>
+          </figure>
+          <div className="api-clan-site-intro-text">
+            <h2 id="site-intro-title" className="api-clan-site-ribbon">
+              Lời nói đầu
+            </h2>
+            {paragraphs(site.data.description).map((text, index) => (
+              <p key={index}>{text}</p>
+            ))}
             <div className="inline-actions">
-              <a className="button button-primary" href="#bai-viet">
-                <BookOpen size={17} aria-hidden="true" />
-                Đọc bài viết
-              </a>
-              <Link className="button button-secondary" to="/tree">
+              <Link className="button button-primary" to="/tree">
                 <GitFork size={17} aria-hidden="true" />
                 Xem cây gia phả
               </Link>
@@ -114,21 +148,11 @@ export function ApiWebsitePage() {
               )}
             </div>
           </div>
-          <div className="api-site-couplet" aria-hidden="true">
-            Tử tôn hiếu kính vạn đại vinh
-          </div>
         </section>
-        <section id="bai-viet" className="api-site-section" aria-labelledby="site-posts-title">
-          <div className="api-site-section-heading">
-            <div>
-              <p className="eyebrow">NHỊP SỐNG DÒNG HỌ</p>
-              <h2 id="site-posts-title">Bài viết của dòng họ</h2>
-            </div>
-            <Link className="text-link" to="/events">
-              <CalendarDays size={16} aria-hidden="true" />
-              Lịch sự kiện sắp tới
-            </Link>
-          </div>
+        <section id="bai-viet" className="api-clan-site-block" aria-labelledby="site-posts-title">
+          <h2 id="site-posts-title" className="api-clan-site-brush">
+            Tin tức dòng họ
+          </h2>
           {posts.isPending ? (
             <WorkspaceSkeleton rows={3} variant="cards" label="Đang tải bài viết…" />
           ) : posts.isError ? (
@@ -139,16 +163,19 @@ export function ApiWebsitePage() {
               retry={() => void posts.refetch()}
             />
           ) : list.length ? (
-            <div className="api-site-posts">
+            <div className="api-clan-site-posts">
               {list.map((post, index) => (
                 <Link
                   key={post.slug}
-                  className="api-site-post-card"
+                  className="api-clan-site-post"
                   style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
                   to={`/website?post=${encodeURIComponent(post.slug)}`}
                   {...intentProps(() => warm(post.slug))}
                 >
-                  <small>{dateOnly(post.publishedAt) ?? 'Bài viết'}</small>
+                  <small>
+                    <CalendarDays size={14} aria-hidden="true" />
+                    {dateOnly(post.publishedAt) ?? 'Bài viết'}
+                  </small>
                   <h3>
                     <Shared name={sharedName.post(post.slug)}>
                       <span className="vt-text">{post.title}</span>
@@ -163,7 +190,7 @@ export function ApiWebsitePage() {
               ))}
             </div>
           ) : (
-            <section className="card">
+            <div className="card api-clan-site-empty">
               <EmptyState
                 title="Chưa có bài viết nào"
                 description={
@@ -172,7 +199,7 @@ export function ApiWebsitePage() {
                     : 'Ban quản trị chưa đăng bài viết nào. Hãy quay lại sau nhé.'
                 }
               />
-            </section>
+            </div>
           )}
           {posts.hasNextPage && (
             <button
@@ -185,8 +212,107 @@ export function ApiWebsitePage() {
             </button>
           )}
         </section>
+        <UpcomingEvents clanId={clanId} />
+        <footer className="api-clan-site-foot">
+          <div>
+            <strong>{site.data.title}</strong>
+            <p>{clan.name}</p>
+            <small>Chỉ thành viên đang hoạt động của dòng họ xem được trang này.</small>
+          </div>
+          <nav aria-label="Liên kết cuối trang dòng họ">
+            <Link to="/tree">Phả đồ</Link>
+            <Link to="/events">Lịch sự kiện</Link>
+            <a href="#bai-viet">Tin tức dòng họ</a>
+            <a href="#trang-chu">Lên đầu trang</a>
+          </nav>
+        </footer>
       </div>
     </ScreenTransition>
+  );
+}
+
+/**
+ * The next published events as a timeline: the solar date and the days left on the left, what
+ * and where on the right. BE cc80755 gives members no lunar date for an event (only the owner's
+ * memorial preview converts dates), so none is shown or worked out here.
+ */
+function UpcomingEvents({ clanId }: { clanId: number }) {
+  const events = useUpcomingEvents(clanId);
+  const list = events.data?.content ?? [];
+  const places = useLocations(
+    clanId,
+    list.some((event) => event.locationId),
+  );
+  const warm = useEventIntent(clanId);
+  const now = vietnamWallClock(new Date());
+  return (
+    <section id="su-kien" className="api-clan-site-block" aria-labelledby="site-events-title">
+      <h2 id="site-events-title" className="api-clan-site-brush">
+        Sự kiện sắp tới
+      </h2>
+      {events.isPending ? (
+        <WorkspaceSkeleton rows={2} label="Đang tải sự kiện…" />
+      ) : events.isError ? (
+        <WorkspaceProblem
+          error={events.error}
+          scope="sự kiện"
+          compact
+          retry={() => void events.refetch()}
+        />
+      ) : list.length ? (
+        <>
+          <ol className="api-clan-timeline">
+            {list.map((event) => {
+              const date = eventDateParts(event.startTime);
+              const place = event.locationId ? places.data?.byId.get(event.locationId) : undefined;
+              const left = daysLeftLabel(event, now);
+              return (
+                <li key={event.id}>
+                  <article className="api-clan-event">
+                    <small>{eventTypeLabels[event.type]}</small>
+                    <h3>
+                      <Link to={`/events/${event.id}`} {...intentProps(() => warm(event.id))}>
+                        <Shared name={sharedName.event(event.id)}>
+                          <span className="vt-text">{event.name}</span>
+                        </Shared>
+                      </Link>
+                    </h3>
+                    {place && (
+                      <p>
+                        <MapPin size={15} aria-hidden="true" />
+                        Địa điểm: {place.name}
+                      </p>
+                    )}
+                  </article>
+                  <p className="api-clan-date">
+                    {date ? (
+                      <>
+                        <small>{eventWeekday(event.startTime)}</small>
+                        <time dateTime={event.startTime ?? undefined}>
+                          {pad(date.day)}/{pad(date.month)}/{date.year}
+                        </time>
+                        <span>{timeRangeLabel(event)}</span>
+                      </>
+                    ) : (
+                      <span>Chưa ấn định ngày</span>
+                    )}
+                    {left && <em>{left}</em>}
+                  </p>
+                  <span className="api-clan-event-dot" aria-hidden="true" />
+                </li>
+              );
+            })}
+          </ol>
+          <p className="api-clan-site-note">Ngày âm lịch của từng sự kiện: đang hoàn thiện.</p>
+        </>
+      ) : (
+        <p className="api-clan-site-note">Chưa có sự kiện nào sắp diễn ra.</p>
+      )}
+      <Link className="button button-secondary" to="/events">
+        <CalendarDays size={17} aria-hidden="true" />
+        Lịch sự kiện sắp tới
+      </Link>
+    </section>
   );
 }
 
