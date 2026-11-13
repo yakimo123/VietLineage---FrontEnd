@@ -6,6 +6,8 @@ import {
   graphSchema,
   memberDetailSchema,
   kinshipSchema,
+  clanKinshipSchema,
+  clanMemberSchema,
 } from './model';
 import type { GraphOptions, KinshipOptions } from './model';
 
@@ -15,6 +17,25 @@ function idPath(id: number) {
   return String(id);
 }
 export const backendWorkspaceRepository = {
+  clanMembers(clanId: number, q: string, page = 0, treeId?: number, signal?: AbortSignal) {
+    const query = new URLSearchParams({ q, page: String(page), size: '20' });
+    if (treeId) query.set('treeId', idPath(treeId));
+    return apiDataRequest(`/clans/${idPath(clanId)}/family-members?${query}`, pageSchema(clanMemberSchema), { signal });
+  },
+  async clanKinship(clanId: number, settingsTreeId: number, options: KinshipOptions, signal?: AbortSignal) {
+    const query = new URLSearchParams({
+      settingsTreeId: idPath(settingsTreeId),
+      fromMemberId: idPath(options.fromMemberId),
+      toMemberId: idPath(options.toMemberId),
+      mode: options.mode, maxDepth: '20', maxPaths: '5',
+    });
+    if (options.asOf) query.set('asOf', options.asOf);
+    const result = await apiDataRequest(`/clans/${idPath(clanId)}/kinship?${query}`, clanKinshipSchema, { signal });
+    if (result.clanId !== clanId || result.settingsTreeId !== settingsTreeId
+      || result.fromMemberId !== options.fromMemberId || result.toMemberId !== options.toMemberId)
+      throw new Error('Kết quả không thuộc phạm vi đang tra cứu. Hãy thử lại.');
+    return result;
+  },
   async createTree(clanId: number, name: string, description?: string) {
     if (name.trim().length < 2 || name.length > 255) throw new Error('Tên cây cần có 2–255 ký tự.');
     if ((description?.length ?? 0) > 2000) throw new Error('Mô tả tối đa 2.000 ký tự.');

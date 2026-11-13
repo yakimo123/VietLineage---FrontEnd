@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, Search, UserRound, X } from 'lucide-react';
 import { Avatar } from '@/shared/ui';
 import type { BackendNode } from '@/features/backend-workspace/model';
@@ -38,6 +38,8 @@ export function MemberPicker({
   required,
   variant = 'field',
   suggestions = [],
+  search,
+  details,
 }: {
   label: string;
   value: number | null;
@@ -57,6 +59,15 @@ export function MemberPicker({
   variant?: 'field' | 'card';
   /** One-click choices offered while nothing is chosen; never chosen automatically. */
   suggestions?: { id: number; label: string }[];
+  /** Server search keeps the same keyboard and selection behaviour as the local picker. */
+  search?: {
+    onQuery: (query: string) => void;
+    resultIds: number[];
+    pending: boolean;
+    error?: boolean;
+    footer?: ReactNode;
+  };
+  details?: (node: BackendNode) => string;
 }) {
   const id = useId();
   const listId = `${id}-list`;
@@ -67,6 +78,11 @@ export function MemberPicker({
   const selected = people.find((node) => node.id === value) ?? null;
   const matches = useMemo(() => {
     const blocked = new Set(exclude);
+    if (search) {
+      const byId = new Map(people.map((node) => [node.id, node]));
+      return search.resultIds.map((id) => byId.get(id))
+        .filter((node): node is BackendNode => Boolean(node && !blocked.has(node.id) && !node.archived));
+    }
     const folded = foldVietnamese(query);
     const words = folded.split(/\s+/).filter(Boolean);
     return people
@@ -85,7 +101,7 @@ export function MemberPicker({
         return ga - gb || a.fullName.localeCompare(b.fullName, 'vi');
       })
       .slice(0, 8);
-  }, [people, exclude, query, prefer, generations]);
+  }, [people, exclude, query, prefer, generations, search]);
   const choose = (node: BackendNode | null) => {
     onChange(node?.id ?? null);
     setQuery('');
@@ -96,6 +112,7 @@ export function MemberPicker({
     // reopen it too; relying only on focus leaves the card variant closed and read-only.
     if (!open) {
       setQuery('');
+      search?.onQuery('');
       setActive(0);
     }
     setOpen(true);
@@ -122,8 +139,13 @@ export function MemberPicker({
   // field would land on it just before it closes, dropping keyboard focus out of the form.
   // Its options are reached with the arrow keys (aria-activedescendant), never with Tab.
   const list = open && (
+    <>
     <ul className="api-picker-list" id={listId} role="listbox" aria-label={label} tabIndex={-1}>
-      {matches.length ? (
+      {search?.pending || search?.error ? (
+        <li className="api-picker-empty" role="presentation">
+          {search.pending ? 'Đang tìm thành viên…' : 'Chưa tải được danh sách thành viên.'}
+        </li>
+      ) : matches.length ? (
         matches.map((node, index) => (
           <li
             key={node.id}
@@ -138,16 +160,18 @@ export function MemberPicker({
             <Avatar name={node.fullName} size="sm" />
             <span>
               <strong>{node.fullName}</strong>
-              <small>{personDetails(node, generations?.get(node.id))}</small>
+              <small>{details?.(node) ?? personDetails(node, generations?.get(node.id))}</small>
             </span>
           </li>
         ))
       ) : (
         <li className="api-picker-empty" role="presentation">
-          Không thấy người phù hợp trong cây.
+          {search ? 'Không thấy người phù hợp trong dòng họ.' : 'Không thấy người phù hợp trong cây.'}
         </li>
       )}
     </ul>
+    {search?.footer}
+    </>
   );
   if (variant === 'card')
     return (
@@ -184,6 +208,7 @@ export function MemberPicker({
               onBlur={() => window.setTimeout(() => setOpen(false), 120)}
               onChange={(event) => {
                 setQuery(event.target.value);
+                search?.onQuery(event.target.value);
                 setActive(0);
               }}
               onKeyDown={keys}
@@ -191,7 +216,7 @@ export function MemberPicker({
             {!open && (
               <small>
                 {selected
-                  ? personDetails(selected, generations?.get(selected.id))
+                  ? (details?.(selected) ?? personDetails(selected, generations?.get(selected.id)))
                   : 'Tìm người trong gia phả'}
               </small>
             )}
@@ -233,6 +258,7 @@ export function MemberPicker({
           onBlur={() => window.setTimeout(() => setOpen(false), 120)}
           onChange={(event) => {
             setQuery(event.target.value);
+            search?.onQuery(event.target.value);
             setActive(0);
             setOpen(true);
           }}
@@ -255,7 +281,7 @@ export function MemberPicker({
       </div>
       {selected && !open && (
         <small className="api-picker-selected">
-          {personDetails(selected, generations?.get(selected.id))}
+          {details?.(selected) ?? personDetails(selected, generations?.get(selected.id))}
         </small>
       )}
       {list}

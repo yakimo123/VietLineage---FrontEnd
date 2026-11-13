@@ -1,0 +1,250 @@
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowUpRight, Link2 } from 'lucide-react';
+import { treeNavigationApi, type NavigationLink } from './tree-navigation';
+
+const message = (error: unknown) =>
+  error instanceof Error ? error.message : 'Không thực hiện được. Hãy thử lại.';
+
+export function TreeNavigationPanel({
+  userId,
+  clanId,
+  treeId,
+  treeName,
+  memberId,
+  memberName,
+  memberIds,
+  owner,
+}: {
+  userId: string;
+  clanId: number;
+  treeId: number;
+  treeName: string;
+  memberId: number;
+  memberName: string;
+  memberIds: number[];
+  owner: boolean;
+}) {
+  const client = useQueryClient();
+  const links = useQuery({
+    queryKey: ['tree-navigation', userId, treeId, memberIds],
+    queryFn: ({ signal }) => treeNavigationApi.links(treeId, memberIds, signal),
+    staleTime: 0,
+  });
+  const received = useQuery({
+    queryKey: ['tree-navigation-received', userId, clanId],
+    queryFn: ({ signal }) => treeNavigationApi.received(clanId, signal),
+    enabled: owner,
+    staleTime: 0,
+  });
+  const [label, setLabel] = useState('Xem gia phả bên kia');
+  const [code, setCode] = useState('');
+  const [preview, setPreview] = useState<NavigationLink | null>(null);
+  const [createdCode, setCreatedCode] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const mine = links.data?.filter((link) => link.sourceMemberId === memberId) ?? [];
+  const incoming =
+    received.data?.filter(
+      (link) => link.targetTreeId === treeId && link.targetFocusMemberId === memberId,
+    ) ?? [];
+  const refresh = async () => {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ['tree-navigation', userId, treeId] }),
+      client.invalidateQueries({ queryKey: ['tree-navigation-received', userId, clanId] }),
+    ]);
+  };
+
+  async function create(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    setCreatedCode(null);
+    try {
+      const result = await treeNavigationApi.invite(clanId, memberId, label);
+      setCreatedCode(result.invitationCode ?? null);
+      setNotice('Đã tạo mã mời. Hãy đưa mã cho chủ dòng họ đích.');
+    } catch (cause) {
+      setError(message(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function inspect(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    setPreview(null);
+    setNotice(null);
+    try {
+      setPreview(await treeNavigationApi.preview(code.trim().toUpperCase()));
+    } catch (cause) {
+      setError(message(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function accept() {
+    if (!preview) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await treeNavigationApi.accept(clanId, code.trim().toUpperCase(), treeId, memberId);
+      setPreview(null);
+      setCode('');
+      setNotice(
+        `Đã cho phép thành viên dòng họ nguồn xem các hồ sơ MEMBERS_ONLY của cây “${treeName}”.`,
+      );
+      await refresh();
+    } catch (cause) {
+      setError(message(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function revoke(linkId: number) {
+    setBusy(true);
+    setError(null);
+    try {
+      await treeNavigationApi.revoke(clanId, linkId);
+      setNotice('Đã thu hồi liên kết.');
+      await refresh();
+    } catch (cause) {
+      setError(message(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="api-tree-navigation" aria-label="Liên kết gia phả khác">
+      <h3>
+        <Link2 size={17} aria-hidden="true" /> Gia phả liên kết
+      </h3>
+      {links.isPending && <p role="status">Đang tải liên kết…</p>}
+      {links.isError && (
+        <p role="alert">
+          {message(links.error)}{' '}
+          <button type="button" onClick={() => void links.refetch()}>
+            Thử lại
+          </button>
+        </p>
+      )}
+      {links.isSuccess &&
+        (mine.length ? (
+          mine.map((link) => (
+            <div className="api-tree-navigation-item" key={link.id}>
+              <Link
+                className="button button-secondary"
+                to={`/linked-trees/${link.id}?from=${memberId}`}
+              >
+                {link.label} <ArrowUpRight size={15} aria-hidden="true" />
+              </Link>
+              <small>{link.targetTreeName}</small>
+              {owner && (
+                <button
+                  type="button"
+                  className="button button-ghost"
+                  disabled={busy}
+                  onClick={() => void revoke(link.id)}
+                >
+                  Thu hồi
+                </button>
+              )}
+            </div>
+          ))
+        ) : (
+          <p>Chưa có liên kết từ hồ sơ này.</p>
+        ))}
+      {owner && (
+        <>
+          {received.isError && (
+            <p role="alert">
+              {message(received.error)}{' '}
+              <button type="button" onClick={() => void received.refetch()}>
+                Thử lại
+              </button>
+            </p>
+          )}
+          {incoming.map((link) => (
+            <div className="api-tree-navigation-item" key={link.id}>
+              <span>
+                Đã chia sẻ cây này với dòng họ {link.sourceClanName} từ hồ sơ{' '}
+                {link.sourceMemberName}.
+              </span>
+              <button
+                type="button"
+                className="button button-ghost"
+                disabled={busy}
+                onClick={() => void revoke(link.id)}
+              >
+                Thu hồi quyền xem
+              </button>
+            </div>
+          ))}
+          <form onSubmit={(event) => void create(event)}>
+            <label htmlFor="navigation-label">Nhãn ở hồ sơ {memberName}</label>
+            <input
+              id="navigation-label"
+              className="input"
+              value={label}
+              maxLength={80}
+              onChange={(event) => setLabel(event.target.value)}
+              required
+            />
+            <button className="button button-ghost" type="submit" disabled={busy}>
+              Tạo mã mời liên kết
+            </button>
+          </form>
+          {createdCode && (
+            <p role="status">
+              Mã mời chỉ hiển thị lần này: <strong>{createdCode}</strong>
+            </p>
+          )}
+          <form onSubmit={(event) => void inspect(event)}>
+            <label htmlFor="navigation-code">Mã mời từ dòng họ khác</label>
+            <input
+              id="navigation-code"
+              className="input"
+              value={code}
+              autoComplete="off"
+              onChange={(event) => {
+                setCode(event.target.value);
+                setPreview(null);
+              }}
+              placeholder="TNL-…"
+              required
+            />
+            <button className="button button-ghost" type="submit" disabled={busy}>
+              Xem mã mời
+            </button>
+          </form>
+          {preview && (
+            <div className="api-tree-navigation-preview">
+              <p>
+                Liên kết “{preview.label}” từ {preview.sourceMemberName} (dòng họ{' '}
+                {preview.sourceClanName}) sẽ mở cây “{treeName}”, tập trung vào {memberName}.
+              </p>
+              <p>
+                Thành viên đang hoạt động của dòng họ nguồn sẽ xem được các hồ sơ MEMBERS_ONLY trong
+                cây này. Không cấp quyền sửa.
+              </p>
+              <button
+                className="button button-primary"
+                type="button"
+                disabled={busy}
+                onClick={() => void accept()}
+              >
+                Chấp nhận chia sẻ cây này
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      {notice && <p role="status">{notice}</p>}
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}

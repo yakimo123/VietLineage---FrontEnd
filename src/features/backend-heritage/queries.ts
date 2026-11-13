@@ -13,6 +13,7 @@ export function useAlbums(clanId: number, page: number, keyword: string) {
     placeholderData: keepPreviousData,
     retry: false,
     staleTime: 20_000,
+    refetchInterval: 4 * 60_000,
   });
 }
 
@@ -25,6 +26,7 @@ export function useAlbumChoices(clanId: number, enabled: boolean) {
     enabled,
     retry: false,
     staleTime: 20_000,
+    refetchInterval: 4 * 60_000,
   });
 }
 
@@ -36,6 +38,7 @@ export function useAlbum(clanId: number, albumId: number, page: number) {
     placeholderData: keepPreviousData,
     retry: false,
     staleTime: 20_000,
+    refetchInterval: 4 * 60_000,
   });
 }
 
@@ -47,6 +50,7 @@ export function useMemberMedia(clanId: number, memberId: number, page: number) {
     placeholderData: keepPreviousData,
     retry: false,
     staleTime: 20_000,
+    refetchInterval: 4 * 60_000,
   });
 }
 

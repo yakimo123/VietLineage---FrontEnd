@@ -42,6 +42,7 @@ function asset(id: number, uploaderId: number, caption: string | null, albumId =
     uploaderId,
     uploaderName: uploaderId === 1 ? 'Lê Đình Quang' : 'Lê Thị Ngọc',
     fileUrl: `${storage}/vietlineage-media/media/${uploaderId}/2026-10/${id}.jpg`,
+    viewUrl: `${storage}/vietlineage-media/media/${uploaderId}/2026-10/${id}.jpg?X-Amz-Signature=fixture`,
     thumbnailUrl: null,
     mediaType: 'IMAGE',
     mimeType: 'image/jpeg',
@@ -72,6 +73,7 @@ function library(seed: { albums?: boolean } = {}) {
       seed.albums === false ? [] : [asset(81, 1, 'Dâng hương ban thờ tổ'), asset(82, 2, null)],
     linked: new Set<number>([81]),
     storagePuts: [] as { url: string; headers: Record<string, string> }[],
+    storageGets: [] as string[],
   };
   const albumOf = (id: number) => state.albums.find((item) => item.id === id);
   const counted = (album: (typeof state.albums)[number]) => ({
@@ -176,6 +178,7 @@ async function open(page: Page, role: 'owner' | 'member', seed?: { albums?: bool
       state.storagePuts.push({ url: request.url(), headers: request.headers() });
       return route.fulfill({ status: 200, body: '' });
     }
+    state.storageGets.push(request.url());
     return route.fulfill({ status: 200, contentType: 'image/jpeg', body: picture });
   });
   const traffic = await serve(page, rec, handlers);
@@ -269,6 +272,8 @@ test('the owner edits a picture, sets the cover, links a person and reads refusa
   await page.getByRole('button', { name: 'Xem Dâng hương ban thờ tổ' }).click();
   const viewer = page.getByRole('dialog', { name: 'Dâng hương ban thờ tổ' });
   await expect(viewer.locator('.api-heritage-stage img')).toBeVisible();
+  await expect.poll(() => state.storageGets.some((url) => url.includes('/81.jpg?X-Amz-Signature=fixture')))
+    .toBe(true);
 
   await viewer.getByLabel('Chú thích').fill('Dâng hương ban thờ tổ, chi Hai');
   await viewer.getByRole('button', { name: 'Lưu chú thích' }).click();

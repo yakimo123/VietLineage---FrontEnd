@@ -185,6 +185,19 @@ export const kinshipSchema = z.object({
   pathNodes: z.array(graphNodeSchema),
   limitReached: z.boolean(),
 });
+export const clanKinshipSchema = kinshipSchema.omit({ treeId: true, graphVersion: true }).extend({
+  clanId: idSchema,
+  settingsTreeId: idSchema,
+  pathEdges: z.array(graphEdgeSchema),
+  memberTreeIds: z.record(z.string(), idSchema),
+  pathTrees: z.record(z.string(), z.object({ name: z.string(), version: versionSchema })),
+});
+export const clanMemberSchema = z.object({
+  member: graphNodeSchema,
+  treeId: idSchema,
+  treeName: z.string(),
+});
+export type ClanMember = z.infer<typeof clanMemberSchema>;
 export type BackendClan = z.infer<typeof clanSchema>;
 export type BackendTree = z.infer<typeof treeSchema>;
 export type BackendGraph = z.infer<typeof graphSchema>;

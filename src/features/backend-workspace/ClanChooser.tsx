@@ -141,27 +141,6 @@ function DirectoryList({ variant }: { variant: 'dialog' | 'page' }) {
       ) : (
         <ClanOnboarding compact={variant === 'dialog'} />
       )}
-      {directory.others.length > 0 && (
-        <details className="clan-directory-others">
-          <summary>
-            Dòng họ khác trên VietLineage <span>{directory.others.length}</span>
-          </summary>
-          <p>
-            Bạn chưa là thành viên của các dòng họ này. Hãy nhờ quản trị viên gửi mã mời tới email
-            của bạn.
-          </p>
-          <ul>
-            {directory.others.map((clan) => (
-              <li key={clan.id}>
-                <span className="clan-card-mark is-muted" aria-hidden="true">
-                  {clanInitial(clan.name)}
-                </span>
-                <span>{clan.name}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
     </div>
   );
 }
