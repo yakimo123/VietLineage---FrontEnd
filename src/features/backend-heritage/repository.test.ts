@@ -169,6 +169,8 @@ describe('Thư viện di sản display rules', () => {
     ])
       expect(webAddress(unsafe)).toBeNull();
     expect(previewAddress(asset)).toBe(asset.fileUrl);
+    expect(previewAddress({ ...asset, viewUrl: 'https://storage.example.test/signed?x=1' }))
+      .toBe('https://storage.example.test/signed?x=1');
     expect(previewAddress({ ...asset, mediaType: 'VIDEO' })).toBeNull();
     expect(
       previewAddress({

@@ -7,6 +7,38 @@
      drop to 0 once the drawing is larger, so panning still starts at its top-left edge. */
   margin: auto;
 }
+.api-tree-navigation {
+  display: grid;
+  gap: 10px;
+  padding: 18px 0;
+  border-top: 1px solid var(--gold-border);
+}
+.api-tree-navigation h3,
+.api-tree-navigation-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.api-tree-navigation h3 {
+  margin: 0;
+}
+.api-tree-navigation form {
+  display: grid;
+  gap: 7px;
+}
+.api-tree-navigation input {
+  width: 100%;
+  min-width: 0;
+}
+.api-tree-navigation-item small {
+  width: 100%;
+}
+.api-tree-navigation-preview {
+  padding: 12px;
+  border: 1px solid var(--gold-border);
+  background: var(--surface);
+}
 .api-tree-page .genealogy-scroll {
   display: flex;
 }

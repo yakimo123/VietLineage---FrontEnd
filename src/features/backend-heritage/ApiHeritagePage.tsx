@@ -191,7 +191,7 @@ function Library() {
 
 function AlbumCard({ album }: { album: MediaAlbum }) {
   const [broken, setBroken] = useState(false);
-  const cover = broken ? null : webAddress(album.coverUrl);
+  const cover = broken ? null : webAddress(album.coverViewUrl ?? album.coverUrl);
   return (
     <Link className="api-heritage-album" to={`/heritage/albums/${album.id}`}>
       <span className="api-heritage-album-cover">

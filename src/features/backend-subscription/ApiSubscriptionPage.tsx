@@ -19,6 +19,7 @@ import { Badge, PageHeading } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
 import { useDialogExit } from '@/shared/lib/dialog-exit';
+import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { clearReconciledCommand, financialCommand } from '@/features/backend-donations/idempotency';
@@ -44,6 +45,7 @@ import { subscriptionApi } from './repository';
 import {
   subscriptionKeys,
   useClanSubscription,
+  useClanSubscriptionOrders,
   useMySubscriptionOrders,
   useSubscriptionPlans,
   useSubscriptionUsage,
@@ -73,7 +75,9 @@ function leaveFor(url: string) {
 function CurrentPlanCard({
   current,
   plans,
+  onCancel,
 }: {
+  onCancel?: () => void;
   current: ClanSubscription;
   plans: readonly SubscriptionPlan[];
 }) {
@@ -96,6 +100,18 @@ function CurrentPlanCard({
               ? `Chưa có gói trả phí. Hạn mức miễn phí: ${limits}.`
               : `Hiệu lực từ ${formatMoment(current.startsAt)} đến ${formatMoment(current.endsAt)} · ${limits}.`}
           </p>
+          {!free && current.paidThrough && (
+            <p>Đã thanh toán đến {formatMoment(current.paidThrough)}.</p>
+          )}
+          {current.cancellationRequestedAt ? (
+            <p role="status">
+              Đã hẹn hủy khi hết hạn. Quyền lợi vẫn giữ đến {formatMoment(current.paidThrough)}.
+            </p>
+          ) : !free && onCancel ? (
+            <button type="button" className="button button-secondary" onClick={onCancel}>
+              Hủy gói khi hết hạn
+            </button>
+          ) : null}
         </div>
       </div>
     </section>
@@ -403,15 +419,17 @@ export function ApiSubscriptionPage() {
   }, [returned]);
   const [checkout, setCheckout] = useState<SubscriptionPlan | null>(null);
   const [paymentClosed, setPaymentClosed] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<ClanSubscription | null>(null);
   const [actionProblem, setActionProblem] = useState<unknown>(null);
   const plans = useSubscriptionPlans(userId);
   const current = useClanSubscription(userId, clanId);
   const usage = useSubscriptionUsage(userId, clanId, owner);
   const [orderSettled, setOrderSettled] = useState(false);
   const watching = Boolean(returned) && !watchExpired && !orderSettled;
-  const orders = useMySubscriptionOrders(userId, watching);
-  const allOrders = orders.data?.content ?? [];
-  const clanOrders = allOrders.filter((order) => order.clanId === clanId);
+  const personalOrders = useMySubscriptionOrders(userId, watching, Boolean(returned));
+  const orders = useClanSubscriptionOrders(userId, clanId, watching);
+  const allOrders = [...(orders.data?.content ?? []), ...(personalOrders.data?.content ?? [])];
+  const clanOrders = orders.data?.content ?? [];
   const returnedOrder = returned
     ? allOrders.find((order) => order.orderCode === returned.orderCode)
     : undefined;
@@ -426,7 +444,7 @@ export function ApiSubscriptionPage() {
   const pendingOrder = clanOrders.find((order) => order.state === 'PENDING');
   const resume = useMutation({
     mutationFn: async (order: SubscriptionOrder) => {
-      const fresh = await subscriptionApi.order(order.id);
+      const fresh = await subscriptionApi.clanOrder(clanId, order.id);
       if (fresh.state !== 'PENDING')
         throw new Error('Đơn không còn chờ thanh toán. Lịch sử đơn đã được tải lại.');
       return checkoutUrl(fresh.paymentUrl);
@@ -439,10 +457,30 @@ export function ApiSubscriptionPage() {
     },
   });
   const cancel = useMutation({
-    mutationFn: (order: SubscriptionOrder) => subscriptionApi.cancel(order.id, order.version),
+    mutationFn: (order: SubscriptionOrder) =>
+      subscriptionApi.cancel(clanId, order.id, order.version),
     onMutate: () => setActionProblem(null),
     onError: (error) => setActionProblem(error),
     onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: subscriptionKeys.orders(userId) });
+    },
+  });
+  const cancelPlan = useMutation({
+    mutationFn: (target: ClanSubscription) => {
+      if (!target.lastPeriodId) throw new Error('Hãy tải lại thông tin gói trước khi hủy.');
+      return subscriptionApi.cancelSubscription(target.clanId, target.lastPeriodId);
+    },
+    onSuccess: (value) => {
+      queryClient.setQueryData(subscriptionKeys.current(userId, value.clanId), value);
+      setCancelTarget(null);
+    },
+    onSettled: (_value, _error, target) => {
+      void queryClient.invalidateQueries({
+        queryKey: subscriptionKeys.current(userId, target.clanId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: subscriptionKeys.usage(userId, target.clanId),
+      });
       void queryClient.invalidateQueries({ queryKey: subscriptionKeys.orders(userId) });
     },
   });
@@ -485,7 +523,18 @@ export function ApiSubscriptionPage() {
           retry={() => void current.refetch()}
         />
       ) : (
-        <CurrentPlanCard current={current.data} plans={plansList} />
+        <CurrentPlanCard
+          current={current.data}
+          plans={plansList}
+          onCancel={
+            owner && current.data.lastPeriodId
+              ? () => {
+                  cancelPlan.reset();
+                  setCancelTarget(current.data);
+                }
+              : undefined
+          }
+        />
       )}
       <div className="subscription-usage-heading">
         <h2>Mức đã dùng</h2>
@@ -600,14 +649,14 @@ export function ApiSubscriptionPage() {
           </div>
         )}
       </section>
-      <section className="card subscription-history" aria-label="Đơn mua gói của bạn">
+      <section className="card subscription-history" aria-label="Đơn mua gói của dòng họ">
         <div className="subscription-section-heading">
           <div>
             <h2>
               <ReceiptText size={21} aria-hidden="true" />
-              Đơn mua gói của bạn
+              Đơn mua gói của dòng họ
             </h2>
-            <p className="muted">Các đơn do tài khoản này tạo cho {clan.name}.</p>
+            <p className="muted">20 đơn gần nhất của {clan.name}, kể cả đơn do chủ trước tạo.</p>
           </div>
           {orders.data && <Badge tone="neutral">{clanOrders.length} đơn</Badge>}
         </div>
@@ -723,9 +772,29 @@ export function ApiSubscriptionPage() {
       <p className="api-subscription-footnote">
         <Info size={15} aria-hidden="true" />
         <span>
-          Mỗi đơn có hạn thanh toán 15 phút. Lịch sử chỉ hiện đơn do chính tài khoản này tạo.
+          Chủ dòng họ hiện tại quản lý gói và đơn mua, kể cả sau khi chuyển giao quyền sở hữu.
         </span>
       </p>
+      <ConfirmDialog
+        open={cancelTarget !== null && cancelTarget.clanId === clanId && owner}
+        title="Hủy gói khi hết hạn?"
+        confirmLabel="Xác nhận hủy cuối kỳ"
+        pending={cancelPlan.isPending}
+        error={cancelPlan.error}
+        onConfirm={() => {
+          if (cancelTarget) cancelPlan.mutate(cancelTarget);
+        }}
+        onClose={() => setCancelTarget(null)}
+      >
+        <p>
+          Quyền lợi vẫn giữ đến {formatMoment(cancelTarget?.paidThrough)}, gồm mọi kỳ đã thanh toán
+          trước. Sau đó dòng họ về gói miễn phí; dữ liệu đã lưu được giữ nguyên.
+        </p>
+        <p>
+          Đơn gia hạn đang chờ sẽ được hủy. Thao tác này không hoàn tiền. Hệ thống không tự trừ tiền
+          gia hạn; bạn vẫn có thể chủ động mua thêm sau này.
+        </p>
+      </ConfirmDialog>
       {checkout && (
         <CheckoutDialog
           key={`${checkout.code}:${checkout.version}`}

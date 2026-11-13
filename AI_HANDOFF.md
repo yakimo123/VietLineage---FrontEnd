@@ -1,6 +1,13 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
+## 13/11/2026 — Clan directory riêng tư
+
+- Bỏ mục “Dòng họ khác trên VietLineage” ở ClanChooser; giữ nhập mã mời/tạo clan. BE GET /clans lọc owner hoặc membership ACTIVE trước phân trang; GET /clans/{id} trả 404 cho người ngoài.
+- Kiểm tra FE: typecheck, lint, test (1157/1157), build, build:mock, check:api-build PASS. Format toàn repo lỗi 788 file. Browser backend-workspace 5 pass/6 fail, chưa nghiệm thu UI đầy đủ. BE focused clean install 27/27 PASS. Cần restart BE.
+
 Cập nhật: **12/11/2026 tối — Duy đã yêu cầu commit/push toàn bộ gói FE Claude đang chờ lên `main`, từ gốc `ccb7492`: 4 cải tiến UX, ảnh rồng, mẫu Rồng mây, bài viết trong hộp xem thử và trang dòng họ thành viên mới. Codex đã rà và kiểm đủ trên đúng mã hiện tại: 7/7 cổng, unit 1152/1152, API 303 qua / 6 bỏ qua, mock 313 qua / 324 bỏ qua, không còn tệp kiểm thử thiếu kết quả.** Xem mục cuối về kiểm tra trước push; các mục Claude phía trước giữ làm lịch sử. Không sửa source/chính sách BE `cc80755`. Đọc cùng `AGENTS.md` trước khi tiếp tục; luôn kiểm tra Git để biết commit hiện tại.
+
+Cập nhật: **11/11/2026 — thêm luồng link điều hướng từ một hồ sơ sang cây của clan khác (BE V18/fresh V14, FE API mode); H2 live create→accept→open→revoke 1/1 PASS. Chưa commit/push.** Xem mục cuối; các mục trước giữ nguyên. Đọc cùng `AGENTS.md` trước khi tiếp tục; không dựa vào trí nhớ chat để đoán trạng thái code.
 
 ## Yêu cầu mới nhất của Duy
 
@@ -1194,3 +1201,15 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Lượt trình duyệt đầu bị ngắt lúc 17:14. Log ghi browser/context bị đóng, nhiều ca sau đó 0 ms; không coi đó là lỗi sản phẩm và không tính các ca chưa hoàn tất là đã qua. Đối chiếu manifest `--list` với log theo từng tệp, giữ 34 tệp API và 83 tệp mock đã hoàn tất; chạy lại 14 tệp API và 45 tệp mock còn lại. Ca `desktop-shared-polish` kiểm mọi route/nút đã chạy lại qua, không sửa hoặc nới assertion. Sau khi ghép kết quả theo tệp, cả hai bộ đều không còn `missingFiles`; không cộng trùng những ca chạy lại.
 - SHA-256 của cả 44 tệp khớp từ trước 7 cổng đến khi hoàn tất trình duyệt, nên kết quả áp dụng cho cùng một bản code. Chỉ sau đó cập nhật bàn giao. Log, manifest và kế hoạch tiếp tục nằm ngoài repo tại `C:\Users\USER\Documents\CAP\VietLineage-Prepush-2026-11-12` (`gates.json`, `api-coverage.json`, `mock-coverage.json`, `resume-plan.cjs`, các log); không đưa tài khoản, token hay dữ liệu DB vào commit.
 - Đã xem ảnh trang thành viên 1280×720 của gói Claude; bố cục/ảnh/font mới nằm trong các tệp được push. Không ghi thêm dữ liệu demo vào Docker trong lượt này.
+
+## Codex — 11/11/2026: liên kết điều hướng sang cây của clan khác
+
+- BE checkout kế bên có API mã mời TNL: chủ nguồn tạo từ một member và nhãn, chủ đích duyệt một cây/focus member, người đọc clan nguồn xem graph đích qua link chỉ đọc, hai chủ thu hồi được. Chỉ hiện hồ sơ `MEMBERS_ONLY` còn hiệu lực; mã mời hash trong DB. Ca tích hợp xác nhận chuyển chủ clan nguồn vẫn mở được link. Legacy migration V18, fresh-upgrade V14. `linkedClanId`/GLK cũ còn tồn tại để tương thích nhưng FE màn mới không dùng.
+- FE thêm `tree-navigation.ts`, `TreeNavigationPanel.tsx`, `LinkedTreePage.tsx`, route `/linked-trees/:linkId`, nhãn trên hồ sơ nguồn, form tạo/xem/duyệt mã và thu hồi. Màn tìm quan hệ hiện tại tiếp tục dùng API đúng một cây. UI link đích không có quyền ghi hoặc API hồ sơ chi tiết.
+- Verify: typecheck/lint/build/build:mock/check:api-build PASS; Vitest 1.137/1.137 PASS; Playwright API replay 10/10 PASS; thử 1280×720 trên ảnh chụp. Live trên H2/SMTP loopback tách riêng: đăng ký hai owner, tạo cây/hồ sơ giả, tạo mã qua UI, duyệt qua UI, mở graph, thu hồi qua UI và link biến mất: 1/1 PASS. Các server thử đã dừng. `format:check` toàn repo còn đỏ 762 file cũ; riêng các file đổi ở lượt này qua Prettier check. BE focused clean install 47/47 PASS; full install chạy 2.453 test còn 14 test cũ thất bại chủ yếu do fixture quan hệ con ruột thiếu `otherParentId`; native PostgreSQL16 chưa chạy.
+- Giữ nguyên dirty có sẵn của người khác ở `MemberPicker.tsx`, `backend-workspace/model.ts`, `backend-workspace/repository.ts` và hai file pnpm lock/workspace; không commit/push. Chưa tắt API cross-clan cũ vì dữ liệu/client cũ cần chuyển tiếp. Khi hết client dùng, nhóm quyết định thời điểm ngừng.
+
+## Codex — 13/11/2026: album rỗng có mô tả null
+
+- Sửa `src/features/backend-heritage/model.ts`: description đầu vào chấp nhận `string | null` trước transform về `null` cho chuỗi rỗng. Album dialog và repository cùng parse payload; trước đây parse lần hai nhận `null` rồi báo Zod expected string, nên request chưa tới backend.
+- Chưa chạy test/build ở lượt sửa này.

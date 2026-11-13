@@ -84,6 +84,8 @@ import { TreeAppearancePanel } from './tree-editor/TreeAppearancePanel';
 import { TreeExportDialog } from './tree-export/TreeExportDialog';
 import { PlanLimit } from '@/features/backend-subscription/PlanLimit';
 import { subscriptionKeys } from '@/features/backend-subscription/queries';
+
+import { TreeNavigationPanel } from './TreeNavigationPanel';
 import './tree-editor/tree-editor.css';
 import './tree-editor/tree-appearance.css';
 import '@/features/genealogy/genealogy.css';
@@ -242,7 +244,7 @@ function TreeWorkspace({
       },
       { replace: true, preventScrollReset: true },
     );
-  const { userId, refresh } = useActiveClan();
+  const { userId, refresh, clan } = useActiveClan();
   const navigate = useNavigate();
   const warm = useMemberIntent();
   const requestedFocus = Number(searchParams.get('focus'));
@@ -1247,6 +1249,16 @@ function TreeWorkspace({
                         )}
                     </dl>
                   </div>
+                  <TreeNavigationPanel
+                    userId={userId}
+                    clanId={clan.id}
+                    treeId={treeId}
+                    treeName={treeName}
+                    memberId={selected.id}
+                    memberName={selected.fullName}
+                    memberIds={graph.data.nodes.map((node) => node.id)}
+                    owner={owner}
+                  />
                   <Link
                     className="button button-primary"
                     to={`/members/${selected.id}`}

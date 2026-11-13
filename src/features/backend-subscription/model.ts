@@ -31,6 +31,9 @@ export const clanSubscriptionSchema = z.object({
   planCode: z.string().min(1).max(100),
   startsAt: instant.nullish(),
   endsAt: instant.nullish(),
+  lastPeriodId: id.nullish(),
+  paidThrough: instant.nullish(),
+  cancellationRequestedAt: instant.nullish(),
   maxTrees: limit,
   maxMembers: limit,
 });

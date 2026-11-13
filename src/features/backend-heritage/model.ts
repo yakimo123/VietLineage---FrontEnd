@@ -21,6 +21,7 @@ export const albumSchema = z.object({
   name: z.string(),
   description: z.string().nullish(),
   coverUrl: z.string().nullish(),
+  coverViewUrl: z.string().nullish(),
   assetCount: z.number().int().nonnegative().catch(0),
   createdAt: wallClock,
   updatedAt: wallClock,
@@ -34,6 +35,7 @@ export const assetSchema = z.object({
   uploaderId: mediaId.nullish(),
   uploaderName: z.string().nullish(),
   fileUrl: z.string(),
+  viewUrl: z.string().nullish(),
   thumbnailUrl: z.string().nullish(),
   mediaType,
   mimeType: z.string().nullish(),
@@ -63,6 +65,7 @@ export const albumInputSchema = z.object({
     .string()
     .trim()
     .max(TEXT_MAX, `Mô tả tối đa ${TEXT_MAX} ký tự.`)
+    .nullable()
     .transform((value) => value || null),
   coverUrl: z.string().max(TEXT_MAX).nullable(),
 });
@@ -94,6 +97,7 @@ export function webAddress(value?: string | null) {
 /** The picture to draw for a file: its thumbnail, or the file itself when it is an image. */
 export function previewAddress(asset: MediaAsset) {
   return (
+    (asset.mediaType === 'IMAGE' ? webAddress(asset.viewUrl) : null) ??
     webAddress(asset.thumbnailUrl) ??
     (asset.mediaType === 'IMAGE' ? webAddress(asset.fileUrl) : null)
   );

@@ -69,6 +69,7 @@ function reads(owner: boolean, extra: Record<string, Handler> = {}) {
         })
       : answer(403, null, 'ACCESS_DENIED'),
     'GET /me/subscription-orders': answer(200, paged([])),
+    [`GET /clans/${clanId}/subscription-orders`]: answer(200, paged([])),
     ...extra,
   };
 }
@@ -178,6 +179,11 @@ test('back from VNPay, the page waits for the server, drops vnp_ params and refr
     rec,
     reads(true, {
       'GET /me/subscription-orders': (route) =>
+        route.fulfill({
+          status: 200,
+          json: envelope(200, paged([order(paid ? 'PAID' : 'PENDING', paid ? null : gateway)])),
+        }),
+      [`GET /clans/${clanId}/subscription-orders`]: (route) =>
         route.fulfill({
           status: 200,
           json: envelope(200, paged([order(paid ? 'PAID' : 'PENDING', paid ? null : gateway)])),

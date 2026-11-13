@@ -308,8 +308,8 @@ export function UploadDialog({
         <p className="api-heritage-privacy">
           <ShieldCheck size={16} aria-hidden="true" />
           <span>
-            Ảnh được lưu trong kho tệp của hệ thống. Thư viện chỉ hiện cho thành viên dòng họ, nhưng
-            ai có đường dẫn trực tiếp của ảnh vẫn mở được ảnh đó.
+            Ảnh được lưu trong kho riêng tư. Thành viên dòng họ được cấp đường dẫn xem có thời hạn;
+            hãy tránh chia sẻ đường dẫn này cho người ngoài.
           </span>
         </p>
         {problem && (
@@ -406,7 +406,7 @@ export function MediaTile({
 
 function MediaStage({ asset }: { asset: MediaAsset }) {
   const [broken, setBroken] = useState(false);
-  const file = webAddress(asset.fileUrl);
+  const file = webAddress(asset.viewUrl ?? asset.fileUrl);
   const preview = previewAddress(asset);
   if (asset.mediaType === 'IMAGE' && file && !broken)
     return (

@@ -55,6 +55,37 @@ export const subscriptionApi = {
       { signal },
     );
   },
+  async clanOrders(clanId: number, signal?: AbortSignal) {
+    const page = await apiDataRequest(
+      `/clans/${pathId(clanId)}/subscription-orders?page=0&size=${ORDER_PAGE_SIZE}`,
+      pageSchema(orderSchema),
+      { signal },
+    );
+    page.content.forEach((order) => inClan(order, clanId));
+    return page;
+  },
+  async clanOrder(clanId: number, orderId: number, signal?: AbortSignal) {
+    return inClan(
+      sameOrder(
+        await apiDataRequest(
+          `/clans/${pathId(clanId)}/subscription-orders/${pathId(orderId)}`,
+          orderSchema,
+          { signal },
+        ),
+        orderId,
+      ),
+      clanId,
+    );
+  },
+  async cancelSubscription(clanId: number, periodId: number) {
+    return inClan(
+      await apiDataRequest(`/clans/${pathId(clanId)}/subscription/cancel`, clanSubscriptionSchema, {
+        method: 'POST',
+        body: JSON.stringify({ periodId: Number(pathId(periodId)) }),
+      }),
+      clanId,
+    );
+  },
   async order(orderId: number, signal?: AbortSignal) {
     return sameOrder(
       await apiDataRequest(`/me/subscription-orders/${pathId(orderId)}`, orderSchema, { signal }),
@@ -82,13 +113,20 @@ export const subscriptionApi = {
     );
   },
   /** Chỉ hủy được đơn còn chờ thanh toán, đúng phiên bản đang xem. */
-  async cancel(orderId: number, version: number) {
-    return sameOrder(
-      await apiDataRequest(`/me/subscription-orders/${pathId(orderId)}/cancel`, orderSchema, {
-        method: 'POST',
-        body: JSON.stringify({ version: versionValue.parse(version) }),
-      }),
-      orderId,
+  async cancel(clanId: number, orderId: number, version: number) {
+    return inClan(
+      sameOrder(
+        await apiDataRequest(
+          `/clans/${pathId(clanId)}/subscription-orders/${pathId(orderId)}/cancel`,
+          orderSchema,
+          {
+            method: 'POST',
+            body: JSON.stringify({ version: versionValue.parse(version) }),
+          },
+        ),
+        orderId,
+      ),
+      clanId,
     );
   },
 };

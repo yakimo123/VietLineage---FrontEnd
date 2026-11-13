@@ -1,0 +1,127 @@
+import { expect, test } from '@playwright/test';
+import {
+  assertOwnedLoopback,
+  call,
+  fixtureEmail,
+  register,
+  suffixOf,
+  uiLogin,
+  uiLogout,
+} from '../support/live-backend';
+
+test.skip(
+  process.env.PLAYWRIGHT_TREE_NAVIGATION_LIVE !== 'true',
+  'Opt-in only for owned loopback H2 18081, test mailbox and FE 5210.',
+);
+test.use({
+  trace: 'off',
+  video: 'off',
+  screenshot: 'off',
+  actionTimeout: 15_000,
+  viewport: { width: 1280, height: 720 },
+  reducedMotion: 'reduce',
+});
+test.setTimeout(180_000);
+const password = 'NavigationTest2026!';
+
+test.beforeAll(async ({ baseURL, request }) => {
+  assertOwnedLoopback(baseURL);
+  const health = await request.get('http://127.0.0.1:18081/actuator/health', { maxRedirects: 0 });
+  expect(health.status()).toBe(200);
+  expect((await health.json()).status).toBe('UP');
+});
+
+test('two real H2 clan owners approve a tree link, open it and revoke it', async ({
+  page,
+  request,
+}) => {
+  const sourceEmail = fixtureEmail();
+  const targetEmail = fixtureEmail();
+  const source = await register(request, sourceEmail, password, 'Chủ dòng họ nguồn thử');
+  const target = await register(request, targetEmail, password, 'Chủ dòng họ đích thử');
+  const suffix = suffixOf(sourceEmail);
+  const sourceName = `Dòng họ nguồn ${suffix}`;
+  const targetName = `Dòng họ đích ${suffix}`;
+  const sourceClan = await call<{ id: number }>(
+    request,
+    '/clans',
+    'POST',
+    { name: sourceName, code: `TNS-${suffix}` },
+    source.accessToken,
+  );
+  const targetClan = await call<{ id: number }>(
+    request,
+    '/clans',
+    'POST',
+    { name: targetName, code: `TNT-${suffix}` },
+    target.accessToken,
+  );
+  const sourceTree = await call<{ id: number }>(
+    request,
+    '/family-trees',
+    'POST',
+    { clanId: sourceClan.id, name: 'Cây nguồn thử' },
+    source.accessToken,
+  );
+  const targetTree = await call<{ id: number }>(
+    request,
+    '/family-trees',
+    'POST',
+    { clanId: targetClan.id, name: 'Cây đích thử' },
+    target.accessToken,
+  );
+  const person = (treeId: number, token: string, fullName: string) =>
+    call<{ id: number }>(
+      request,
+      '/family-members',
+      'POST',
+      {
+        familyTreeId: treeId,
+        fullName,
+        gender: 'UNKNOWN',
+        lifeStatus: 'ALIVE',
+        visibility: 'MEMBERS_ONLY',
+        names: [],
+      },
+      token,
+    );
+  await person(sourceTree.id, source.accessToken, 'Người con gái nguồn');
+  await person(targetTree.id, target.accessToken, 'Người ở cây đích');
+
+  await uiLogin(page, sourceEmail, password, sourceName);
+  await page.getByRole('link', { name: 'Mở cây gia phả' }).click();
+  await expect(page.getByRole('heading', { name: 'Gia phả liên kết' })).toBeVisible();
+  await page.getByLabel('Nhãn ở hồ sơ Người con gái nguồn').fill('Xem gia phả bên chồng');
+  await page.getByRole('button', { name: 'Tạo mã mời liên kết' }).click();
+  const invitation = page.getByRole('status').filter({ hasText: 'Mã mời chỉ hiển thị' });
+  await expect(invitation).toBeVisible();
+  const code = (await invitation.textContent())?.match(/TNL-[A-F0-9]{32}/)?.[0];
+  expect(code).toBeTruthy();
+  await uiLogout(page);
+
+  await uiLogin(page, targetEmail, password, targetName);
+  await page.getByRole('link', { name: 'Mở cây gia phả' }).click();
+  await page.getByLabel('Mã mời từ dòng họ khác').fill(code!);
+  await page.getByRole('button', { name: 'Xem mã mời' }).click();
+  await expect(page.getByText('Người con gái nguồn')).toBeVisible();
+  await page.getByRole('button', { name: 'Chấp nhận chia sẻ cây này' }).click();
+  await expect(page.getByText(/Đã chia sẻ cây này với dòng họ/)).toBeVisible();
+  await uiLogout(page);
+
+  await uiLogin(page, sourceEmail, password, sourceName);
+  await page.getByRole('link', { name: 'Mở cây gia phả' }).click();
+  await page.getByRole('link', { name: 'Xem gia phả bên chồng' }).click();
+  await expect(page.getByRole('heading', { name: 'Gia phả liên kết' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Người ở cây đích' })).toBeVisible();
+  await uiLogout(page);
+
+  await uiLogin(page, targetEmail, password, targetName);
+  await page.getByRole('link', { name: 'Mở cây gia phả' }).click();
+  await page.getByRole('button', { name: 'Thu hồi quyền xem' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Đã thu hồi liên kết.' })).toBeVisible();
+  await uiLogout(page);
+
+  await uiLogin(page, sourceEmail, password, sourceName);
+  await page.getByRole('link', { name: 'Mở cây gia phả' }).click();
+  await expect(page.getByRole('link', { name: 'Xem gia phả bên chồng' })).toHaveCount(0);
+});

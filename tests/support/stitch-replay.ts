@@ -115,6 +115,13 @@ export async function serve(
     if (method !== 'GET') traffic.writes.push(call);
     const handler = handlers[`${method} ${path}${url.search}`] ?? handlers[`${method} ${path}`];
     if (handler) return handler(route, call);
+    // Older H2 recordings predate approved tree navigation; its empty reads are the baseline.
+    if (
+      method === 'GET' &&
+      (/^\/family-trees\/\d+\/navigation-links$/.test(path) ||
+        /^\/clans\/\d+\/tree-navigation-links\/received$/.test(path))
+    )
+      return route.fulfill({ status: 200, json: envelope(200, []) });
     // The recorded accounts are plain users: the console probe answers like the server does.
     if (method === 'GET' && path === '/admin/me')
       return route.fulfill({ status: 403, json: envelope(403, null, 'ACCESS_DENIED') });
