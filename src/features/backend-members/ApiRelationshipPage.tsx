@@ -29,7 +29,6 @@ import '@/features/members/members.css';
 import './api-members.css';
 
 type Facts = { graph: BackendGraph; generations: TreeGenerations; byId: Map<number, BackendNode> };
-type Mode = 'BLOOD' | 'FAMILY';
 
 const idParam = (value: string | null) =>
   value && /^[1-9]\d{0,15}$/.test(value) ? Number(value) : null;
@@ -66,7 +65,7 @@ export function ApiRelationshipPage() {
         description={
           generationsView
             ? 'Tìm thành viên theo Đời và xác định vị trí trên tuyến gia phả đã ghi nhận.'
-            : 'Tra cứu mối liên hệ huyết thống hoặc hôn phối giữa hai thành viên trong gia phả.'
+            : 'Tra cứu mọi quan hệ gia đình đã ghi nhận giữa hai thành viên trong gia phả.'
         }
         actions={
           <div ref={viewGlide.ref} className="relationship-view-tabs">
@@ -113,8 +112,6 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
   const [params, setParams] = useSearchParams();
   const requestedFrom = idParam(params.get('from'));
   const requestedTo = idParam(params.get('to'));
-  const mode: Mode = params.get('mode') === 'family' ? 'FAMILY' : 'BLOOD';
-  const modeGlide = useGlide<HTMLDivElement>(mode);
   const [fromId, setFromId] = useState(requestedFrom);
   const [toId, setToId] = useState(requestedTo);
   useEffect(() => {
@@ -125,34 +122,21 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
   const submitted =
     known(requestedFrom) && known(requestedTo) && fromId === requestedFrom && toId === requestedTo;
   const same = submitted && requestedFrom === requestedTo;
-  const ask = (asked: Mode) => ({
-    queryKey: ['api', userId, 'kinship', treeId, requestedFrom, requestedTo, asked],
+  const primary = useQuery({
+    queryKey: ['api', userId, 'kinship', treeId, requestedFrom, requestedTo, 'FAMILY'],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       backendWorkspaceRepository.kinship(
         treeId,
-        { fromMemberId: requestedFrom!, toMemberId: requestedTo!, mode: asked, asOf: '' },
+        { fromMemberId: requestedFrom!, toMemberId: requestedTo!, asOf: '' },
         signal,
       ),
     retry: false,
     staleTime: 60_000,
+    enabled: submitted && !same,
   });
-  const primary = useQuery({ ...ask(mode), enabled: submitted && !same });
-  // No blood line between the two: look again through marriages before saying “not found”.
-  const needsFallback =
-    submitted &&
-    !same &&
-    mode === 'BLOOD' &&
-    primary.isSuccess &&
-    primary.data.relations.length === 0;
-  const fallback = useQuery({
-    ...ask('FAMILY'),
-    enabled: needsFallback,
-  });
-  const error = primary.error ?? (needsFallback ? fallback.error : null);
-  const answer =
-    submitted && !same && !error ? (needsFallback ? fallback.data : primary.data) : undefined;
-  const viaMarriage = needsFallback || mode === 'FAMILY';
-  const loading = primary.isFetching || (needsFallback && fallback.isFetching);
+  const error = primary.error;
+  const answer = submitted && !same && !error ? primary.data : undefined;
+  const loading = primary.isFetching;
   const people = useMemo(() => {
     const map = new Map(facts.byId);
     answer?.pathNodes.forEach((node) => map.set(node.id, map.get(node.id) ?? node));
@@ -169,15 +153,14 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
     : [];
   // How the first person calls each one along the path: the server's own answer for each pair
   // (the last one is the result above), asked the same way as the result.
-  const asked: Mode = viaMarriage ? 'FAMILY' : 'BLOOD';
   const between = walk.slice(1, -1);
   const callsAlong = useQueries({
     queries: between.map((person) => ({
-      queryKey: ['api', userId, 'kinship', treeId, requestedFrom, person.id, asked],
+      queryKey: ['api', userId, 'kinship', treeId, requestedFrom, person.id, 'FAMILY'],
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         backendWorkspaceRepository.kinship(
           treeId,
-          { fromMemberId: requestedFrom!, toMemberId: person.id, mode: asked, asOf: '' },
+          { fromMemberId: requestedFrom!, toMemberId: person.id, asOf: '' },
           signal,
         ),
       enabled: requestedFrom !== null,
@@ -192,7 +175,7 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
     return relation ? readableKinship(relation.fromCallsTo, walk[index]) : '';
   };
   const generation = (id: number) => facts.generations.of.get(id);
-  const submit = (next: { from?: number | null; to?: number | null; mode?: Mode }) => {
+  const submit = (next: { from?: number | null; to?: number | null }) => {
     const query = new URLSearchParams(params);
     const f = next.from === undefined ? fromId : next.from;
     const t = next.to === undefined ? toId : next.to;
@@ -200,8 +183,7 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
     else query.delete('from');
     if (t) query.set('to', String(t));
     else query.delete('to');
-    if ((next.mode ?? mode) === 'FAMILY') query.set('mode', 'family');
-    else query.delete('mode');
+    query.delete('mode');
     setParams(query);
   };
   const compare = (person: BackendNode) => {
@@ -290,30 +272,7 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
           />
         </div>
         <div className="relationship-form-actions">
-          <div
-            ref={modeGlide.ref}
-            className="api-segmented"
-            role="radiogroup"
-            aria-label="Phạm vi liên kết"
-          >
-            <button
-              type="button"
-              role="radio"
-              aria-checked={mode === 'BLOOD'}
-              onClick={() => submit({ mode: 'BLOOD' })}
-            >
-              Huyết thống
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={mode === 'FAMILY'}
-              onClick={() => submit({ mode: 'FAMILY' })}
-            >
-              Gồm cả hôn nhân
-            </button>
-            {modeGlide.pill}
-          </div>
+          <p>Tìm trên toàn bộ quan hệ gia đình được phép xem.</p>
           <div>
             <button
               className="button button-ghost"
@@ -354,7 +313,7 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
           <WorkspaceProblem
             error={error}
             scope="quan hệ giữa hai người"
-            retry={() => void (needsFallback ? fallback.refetch() : primary.refetch())}
+            retry={() => void primary.refetch()}
           />
         ) : submitted && best && from && to ? (
           <section className="relationship-result card">
@@ -362,7 +321,7 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
               <h2>Kết quả quan hệ</h2>
               <span>
                 <i />
-                {viaMarriage ? 'Tính cả quan hệ hôn nhân' : 'Theo quan hệ huyết thống'}
+                Toàn bộ quan hệ gia đình
               </span>
             </div>
             <div className="relationship-conclusion">
@@ -377,9 +336,7 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
                 )}
               </p>
               <div className="inline-actions">
-                <Badge tone="green">
-                  {viaMarriage ? 'Có liên kết hôn phối' : 'Liên kết huyết thống'}
-                </Badge>
+                <Badge tone="green">Quan hệ đã ghi nhận</Badge>
                 {generation(from.id) && generation(from.id) === generation(to.id) && (
                   <Badge tone="neutral">Cùng Đời thứ {generation(from.id)}</Badge>
                 )}
@@ -414,7 +371,7 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
                   {/* Drawn one step at a time like ink; a new result draws afresh. */}
                   <ol
                     className="relationship-path relationship-path--ink"
-                    key={`${from.id}-${to.id}-${asked}`}
+                    key={`${from.id}-${to.id}`}
                   >
                     {walk.map((person, index) => {
                       const call = callAlong(index);
@@ -482,8 +439,8 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
                 <li>“Đời thứ” tính từ người đứng đầu cây gia phả theo quan hệ cha mẹ – con.</li>
                 <li>Cách gọi được viết theo góc nhìn của người thứ nhất.</li>
                 <li>
-                  Đường dẫn là chuỗi liên kết ngắn nhất qua cha, mẹ, con
-                  {viaMarriage ? ' và vợ/chồng' : ''}.
+                  Đường dẫn thể hiện các liên kết gia đình đã ghi nhận, gồm cha mẹ – con và hôn
+                  phối.
                 </li>
                 <li>Chỉ các quan hệ đã ghi nhận và bạn được phép xem mới được xét.</li>
               </ul>

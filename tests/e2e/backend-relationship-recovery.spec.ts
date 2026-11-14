@@ -68,7 +68,7 @@ test('a selected relationship picker reopens on a second click without moving fo
   expect(traffic.writes).toEqual([]);
 });
 
-test('retry resumes a failed marriage lookup after the blood lookup found no relation', async ({
+test('lookup searches all relations directly even from an old blood link and supports retry', async ({
   page,
 }) => {
   const asked: string[] = [];
@@ -95,11 +95,11 @@ test('retry resumes a failed marriage lookup after the blood lookup found no rel
       });
     },
   });
-  await go(page, '/relationships?from=9&to=18');
+  await go(page, '/relationships?from=9&to=18&mode=blood');
   const problem = page.getByRole('alert').filter({ hasText: 'quan hệ giữa hai người' });
   await expect(problem).toBeVisible();
-  expect(asked).toContain('BLOOD');
-  expect(asked.filter((mode) => mode === 'FAMILY')).toHaveLength(1);
+  expect(asked).toEqual(['FAMILY']);
+  await expect(page.getByRole('radiogroup', { name: 'Phạm vi liên kết' })).toHaveCount(0);
 
   available = true;
   await problem.getByRole('button', { name: 'Thử lại', exact: true }).click();
@@ -107,7 +107,50 @@ test('retry resumes a failed marriage lookup after the blood lookup found no rel
     page.getByRole('heading', { name: 'Chưa tìm thấy quan hệ đã ghi nhận' }),
   ).toBeVisible();
   await expect(problem).toHaveCount(0);
-  expect(asked.filter((mode) => mode === 'FAMILY')).toHaveLength(2);
+  expect(asked).toEqual(['FAMILY', 'FAMILY']);
+  expect(errors).toEqual([]);
+  expect(traffic.misses).toEqual([]);
+  expect(traffic.writes).toEqual([]);
+});
+
+test('adoptive result is shown without labelling it a marriage', async ({ page }) => {
+  const asked: string[] = [];
+  const { errors, traffic } = await openRelationship(page, {
+    'GET /family-trees/3/kinship': async (route, call) => {
+      asked.push(call.query.get('mode')!);
+      return route.fulfill({
+        status: 200,
+        json: envelope(200, {
+          treeId: 3,
+          graphVersion: 1,
+          fromMemberId: 9,
+          toMemberId: 18,
+          mode: 'FAMILY',
+          status: 'RESOLVED',
+          relations: [
+            {
+              type: 'CHILD',
+              basis: 'ADOPTIVE',
+              fromCallsTo: 'con nuôi',
+              toCallsFrom: 'cha nuôi',
+              commonAncestorIds: [],
+              paths: [],
+              missingFacts: [],
+              explanationsTruncated: false,
+              temporalState: 'DEFINITELY_ACTIVE',
+            },
+          ],
+          pathNodes: [],
+          limitReached: false,
+        }),
+      });
+    },
+  });
+  await go(page, '/relationships?from=9&to=18');
+  await expect(page.getByRole('heading', { name: 'Con nuôi', exact: true })).toBeVisible();
+  await expect(page.locator('.relationship-conclusion')).toContainText('cha nuôi');
+  await expect(page.getByText('Có liên kết hôn phối', { exact: true })).toHaveCount(0);
+  expect(asked).toEqual(['FAMILY']);
   expect(errors).toEqual([]);
   expect(traffic.misses).toEqual([]);
   expect(traffic.writes).toEqual([]);

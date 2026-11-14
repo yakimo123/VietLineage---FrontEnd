@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import {
   Archive,
+  QrCode,
   ArrowDownToLine,
   ArrowUpFromLine,
   BookOpen,
@@ -29,6 +30,7 @@ const WRITE_GROUPS = new Set<TreeMemberAction['group']>(['Bổ sung gia đình',
 
 const icons = {
   profile: UserRound,
+  qr: QrCode,
   story: BookOpen,
   family: Users,
   ancestors: ArrowUpFromLine,

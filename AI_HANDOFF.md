@@ -1,5 +1,20 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
+## 14/11/2026 — Tìm toàn bộ quan hệ gia đình
+
+- ApiRelationshipPage và BackendWorkspacePage bỏ lựa chọn BLOOD/FAMILY. Repository luôn gửi FAMILY; KinshipOptions không còn mode do người dùng chọn. Link cũ có mode không thu hẹp tìm kiếm; khi submit xóa mode khỏi URL.
+- Bỏ truy vấn huyết thống rồi fallback gia đình: một truy vấn tìm tất cả. Nhãn kết quả dùng “Quan hệ đã ghi nhận”, không suy diễn FAMILY đồng nghĩa hôn phối. Giữ basis/loại quan hệ để trình bày và xử lý nghiệp vụ.
+- BE API cây/clan luôn hợp nhất hai calculator; chấp nhận BLOOD cũ nhưng trả mode FAMILY. Không đổi quyền xem hoặc loại dữ liệu quan hệ.
+- Build/build:mock/check:api-build PASS; format các file code sửa PASS, format toàn repo còn 783 file chưa đạt (ngoài phạm vi).
+- Verify: typecheck/lint PASS, unit 1157/1157 PASS; browser fixture backend-relationship-recovery 4/4 PASS (retry, link cũ, con nuôi, picker). BE clean install nhóm Kinship 469/469 PASS. Chưa nghiệm thu trên dữ liệu thật; cần restart BE.
+
+## 14/11/2026 — Cảnh báo tên trùng và QR thành viên
+
+- DuplicateNameWarning dùng POST /family-trees/{treeId}/members/duplicate-check, debounce 400ms, query theo user/tree/input; hiện trùng tên/khác dấu, năm sinh và cha mẹ. Lỗi kiểm tra không chặn lưu. Tích hợp ApiMemberFormPage và TreeQuickAddDialog.
+- MemberQrButton ở hồ sơ/panel cây; menu cây có Mã QR mở hồ sơ với qr=1. URL chứa clanId/treeId/memberId; clan-context chọn clan từ deep link, quyền vẫn do BE xác minh. QR PNG/sao chép dùng thư viện qrcode sẵn có. VITE_APP_PUBLIC_URL cấu hình origin khi in/chia sẻ; localhost có cảnh báo.
+- Verify: typecheck/lint/build/build:mock/check:api-build PASS. Unit toàn bộ lần đầu 1156 pass/1 fail do expectation menu; sửa expectation thêm QR và rerun file 12/12 PASS. Browser mới backend-member-duplicate-qr 1/1 PASS tại 1280×720 (API fixture, không phải BE live). Format toàn repo 789 file chưa đạt. Backend focused clean install 1/1 PASS.
+- Cần restart BE. Chưa thử quét điện thoại qua domain thật; chưa commit/push.
+
 ## 13/11/2026 — Clan directory riêng tư
 
 - Bỏ mục “Dòng họ khác trên VietLineage” ở ClanChooser; giữ nhập mã mời/tạo clan. BE GET /clans lọc owner hoặc membership ACTIVE trước phân trang; GET /clans/{id} trả 404 cho người ngoài.

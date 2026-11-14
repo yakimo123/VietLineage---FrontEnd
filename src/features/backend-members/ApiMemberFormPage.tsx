@@ -61,6 +61,7 @@ import {
 } from './relation-terms';
 import { ParentTermsFields, SpouseTermsFields } from './RelationTermsFields';
 import { TreeMissing } from './TreeMissing';
+import { DuplicateNameWarning } from './DuplicateNameWarning';
 import '@/features/members/members.css';
 import './api-members.css';
 import '@/features/backend-events/pages/api-events.css';
@@ -833,6 +834,8 @@ function MemberForm({
                 )}
               </div>
               <div className="form-grid">
+                {mode === 'create' && !draft.unknownName && <DuplicateNameWarning treeId={treeId}
+                  name={draft.fullName} year={draft.birth.year} fatherId={draft.fatherId} motherId={draft.motherId} />}
                 <label className="field">
                   Họ và tên *
                   <input

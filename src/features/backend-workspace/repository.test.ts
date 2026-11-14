@@ -39,7 +39,6 @@ describe('read-only backend workspace repository', () => {
     await repository.kinship(9, {
       fromMemberId: 21,
       toMemberId: 22,
-      mode: 'FAMILY',
       asOf: '2001-05-06',
     });
     expect(apiDataRequest.mock.calls[0][0]).toBe(
@@ -47,7 +46,7 @@ describe('read-only backend workspace repository', () => {
     );
   });
   it('omits blank optional asOf and focus instead of sending invalid parameters', async () => {
-    await repository.kinship(9, { fromMemberId: 21, toMemberId: 22, mode: 'BLOOD', asOf: '' });
+    await repository.kinship(9, { fromMemberId: 21, toMemberId: 22, asOf: '' });
     await repository.graph(9, { direction: 'FAMILY', depth: 3 });
     expect(apiDataRequest.mock.calls[0][0]).not.toContain('asOf');
     expect(apiDataRequest.mock.calls[1][0]).not.toContain('focusMemberId');

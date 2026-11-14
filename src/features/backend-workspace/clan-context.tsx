@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ApiError, apiDataRequest } from '@/shared/api/client';
 import { useSession } from '@/features/auth/session';
 import { clanSchema, pageSchema, treeSchema } from './model';
@@ -136,8 +137,13 @@ export function ApiClanProvider({ children }: { children: ReactNode }) {
 }
 
 function ScopedProvider({ userId, children }: { userId: string; children: ReactNode }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const requestedId = /^\/members\/[1-9]\d*$/.test(location.pathname)
+    ? Number(new URLSearchParams(location.search).get('clanId')) : 0;
+  const requestedClan = Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : null;
   const client = useQueryClient();
-  const [clanId, setClanId] = useState<number | null>(() => readId(clanKey(userId)));
+  const [clanId, setClanId] = useState<number | null>(() => requestedClan ?? readId(clanKey(userId)));
   const [chosenTree, setChosenTree] = useState<number | null>(() =>
     clanId ? readId(treeKey(userId, clanId)) : null,
   );
@@ -181,9 +187,23 @@ function ScopedProvider({ userId, children }: { userId: string; children: ReactN
   );
   // With no stored choice, open the only clan this account can read.
   useEffect(() => {
-    if (clanId === null && directory.ready && directory.mine.length === 1)
+    if (!/^\/members\/[1-9]\d*$/.test(location.pathname)) return;
+    const params = new URLSearchParams(location.search);
+    const requested = Number(params.get('clanId'));
+    if (!Number.isSafeInteger(requested) || requested <= 0) return;
+    if (requested !== clanId) {
+      choose(requested);
+      return;
+    }
+    params.delete('clanId');
+    writeId(clanKey(userId), requested);
+    navigate({ pathname: location.pathname, search: params.toString() }, { replace: true });
+  }, [location.pathname, location.search, clanId, choose, navigate, userId]);
+
+  useEffect(() => {
+    if (requestedClan === null && clanId === null && directory.ready && directory.mine.length === 1)
       choose(directory.mine[0]!.id);
-  }, [choose, clanId, directory.mine, directory.ready]);
+  }, [choose, clanId, directory.mine, directory.ready, requestedClan]);
 
   const trees = useMemo(
     () => [...(access.data?.trees ?? [])].sort((a, b) => a.id - b.id),
