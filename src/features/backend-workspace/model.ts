@@ -209,7 +209,6 @@ export type GraphOptions = { focusMemberId?: number; direction: GraphDirection; 
 export type KinshipOptions = {
   fromMemberId: number;
   toMemberId: number;
-  mode: 'BLOOD' | 'FAMILY';
   asOf: string;
 };
 

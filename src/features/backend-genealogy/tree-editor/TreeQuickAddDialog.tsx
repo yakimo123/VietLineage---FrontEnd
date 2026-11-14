@@ -7,6 +7,7 @@ import { PanelDialog } from '@/features/backend-workspace/PanelDialog';
 import type { BackendGraph, BackendNode } from '@/features/backend-workspace/model';
 import { draftToDate, emptyDateDraft, type DateDraft } from '@/features/backend-members/date-draft';
 import { GenealogyDateField } from '@/features/backend-members/GenealogyDateField';
+import { DuplicateNameWarning } from '@/features/backend-members/DuplicateNameWarning';
 import { SpouseTermsFields } from '@/features/backend-members/RelationTermsFields';
 import {
   DEFAULT_RELATION_SOURCE,
@@ -480,6 +481,9 @@ export function TreeQuickAddDialog({
         onSubmit={(event) => void submit(event)}
       >
         <fieldset disabled={busy} className="tree-quick-add-fields">
+          <DuplicateNameWarning treeId={treeId} name={draft.fullName} year={draft.birth.year}
+            fatherId={child?.person.id ?? null}
+            motherId={child && typeof draft.otherParent === 'number' ? draft.otherParent : null} />
           {/* First the tie to the person clicked on the tree, then the new person. */}
           {child ? (
             <section className="tree-quick-add-family" aria-label="Cha mẹ của người con">

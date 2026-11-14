@@ -1267,7 +1267,7 @@ function KinshipLookup({
         data.treeId !== treeId ||
         data.fromMemberId !== request!.fromMemberId ||
         data.toMemberId !== request!.toMemberId ||
-        data.mode !== request!.mode ||
+        data.mode !== 'FAMILY' ||
         (request!.asOf && data.asOf !== request!.asOf)
       )
         throw new Error('Kết quả không khớp hai hồ sơ đã chọn.');
@@ -1307,7 +1307,6 @@ function KinshipLookup({
           const next = {
             fromMemberId,
             toMemberId,
-            mode: form.get('mode') as KinshipOptions['mode'],
             asOf: String(form.get('asOf') ?? ''),
           };
           if (request && JSON.stringify(request) === JSON.stringify(next)) {
@@ -1339,13 +1338,6 @@ function KinshipLookup({
                 {node.fullName} · #{node.id}
               </option>
             ))}
-          </select>
-        </label>
-        <label>
-          Phạm vi quan hệ
-          <select name="mode" aria-label="Phạm vi quan hệ" defaultValue="BLOOD">
-            <option value="BLOOD">Huyết thống</option>
-            <option value="FAMILY">Gia đình (gồm nuôi dưỡng, hôn phối)</option>
           </select>
         </label>
         <label>
@@ -1386,7 +1378,7 @@ function KinshipLookup({
             <span>Trạng thái máy chủ: {lookup.data.status}</span>
           </div>
           <p className="bw-help">
-            Phạm vi đã tra cứu: {request.mode === 'BLOOD' ? 'Huyết thống' : 'Gia đình'} ·{' '}
+            Phạm vi đã tra cứu: Toàn bộ quan hệ gia đình ·{' '}
             {request.asOf ? `Tại ngày ${request.asOf}` : 'Không chỉ định thời điểm'}
           </p>
           {lookup.data.message && <p>{lookup.data.message}</p>}
