@@ -10,6 +10,7 @@ Read `AI_HANDOFF.md` selectively (see “Token budget” below) for the latest C
 - Do not call local simulations real OAuth, AI restoration, payment, bank receipt or server authorization. Keep proposed business policies configurable and labeled as provisional.
 - Use typed repositories and validation; do not scatter network calls or business storage into components. Include loading, error, empty, permission and persistence-failure states.
 - Verify changes with typecheck, lint, unit tests, build and relevant desktop browser tests. Report exact scope and remaining gaps honestly. Do not push or publish without authorization.
+- Frontend Git workflow (user instruction, 16 November 2026): push changes to a separate branch, using `codex/` by default. Never push directly to `main`. The user creates the pull request; do not create or merge it automatically.
 
 ## Token budget without lowering quality (Duy, 02/11/2026)
 
