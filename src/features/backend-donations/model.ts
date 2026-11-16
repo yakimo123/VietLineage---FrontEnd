@@ -76,6 +76,19 @@ export const refundSchema = z.object({
   completedAmount: money,
   releasedAmount: money,
   outstandingAmount: money,
+  destinationBankCode: text.optional(),
+  destinationAccountNumber: text.optional(),
+  destinationHolderName: text.optional(),
+  requestReason: text.optional(),
+  decisionReason: text.optional(),
+});
+export const sandboxRefundSchema = z.object({
+  id: apiId,
+  refundRequestId: apiId,
+  status: z.enum(['SUBMITTING', 'SUBMITTED', 'UNKNOWN', 'CONFIRMED']),
+  environment: z.literal('SANDBOX'),
+  amount: money,
+  transferCode: z.string().regex(/^RF[A-Z0-9]{16}$/),
 });
 export const commandSchema = z.object({ donation: donationSchema, entry: entrySchema });
 export const summarySchema = z.object({
@@ -88,13 +101,51 @@ export const summarySchema = z.object({
   purposeRecordedAmount: money,
   basis: z.string(),
 });
-export const instructionsSchema = z.object({
-  snapshotId: apiId,
-  bankSource: z.string(),
-  accountNumber: z.string(),
-  holderName: z.string(),
-  verificationBasis: z.string(),
-});
+export const instructionsSchema = z
+  .object({
+    snapshotId: apiId,
+    bankSource: z.string(),
+    accountNumber: z.string(),
+    holderName: z.string(),
+    verificationBasis: z.string(),
+    paymentCode: z
+      .string()
+      .regex(/^VL[A-Z0-9]{16}$/)
+      .nullish(),
+    transferContent: z.string().min(1).nullish(),
+    amount: money.positive().nullish(),
+    qrUrl: z
+      .url()
+      .refine((value) => {
+        const url = new URL(value);
+        return (
+          url.protocol === 'https:' &&
+          url.hostname === 'vietqr.app' &&
+          !url.port &&
+          !url.username &&
+          !url.password &&
+          (url.pathname === '/img' || url.pathname.startsWith('/img/'))
+        );
+      }, 'Địa chỉ QR không hợp lệ.')
+      .nullish(),
+    expiresAt: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?$/)
+      .nullish(),
+  })
+  .superRefine((value, context) => {
+    if (
+      value.verificationBasis === 'SEPAY_LINKED_ACCOUNT' &&
+      (!value.paymentCode ||
+        !value.transferContent?.includes(value.paymentCode) ||
+        !value.amount ||
+        !value.qrUrl ||
+        !value.expiresAt ||
+        !Number.isFinite(Date.parse(`${value.expiresAt}+07:00`)))
+    ) {
+      context.addIssue({ code: 'custom', message: 'Thông tin chuyển khoản tự động chưa đầy đủ.' });
+    }
+  });
 export const noticeSchema = z.object({
   id: apiId,
   donationId: apiId,

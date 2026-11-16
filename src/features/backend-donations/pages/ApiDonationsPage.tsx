@@ -40,10 +40,15 @@ import {
 } from './donation-text';
 import { CampaignDialog, CampaignStateDialog, DonateDialog, FundDialog } from './DonationDialogs';
 import { DonationDetailDialog } from './DonationDetail';
+import { PaymentDialog } from './PaymentDialog';
+import { RefundDialog } from './RefundDialog';
+import { BankHubPanel } from './BankHubPanel';
 import '@/features/donations/donations.css';
 import './api-donations.css';
 
 type Dialog =
+  | { kind: 'refund'; donationId: number }
+  | { kind: 'payment'; donationId: number }
   | { kind: 'donate'; campaign: Campaign }
   | { kind: 'campaign'; campaign: Campaign | null }
   | { kind: 'fund'; fund: FundAccount | null }
@@ -211,8 +216,8 @@ export function ApiDonationsPage() {
           </strong>
           <small>
             {owner
-              ? 'Quản trị viên đối chiếu sao kê trước khi xác nhận'
-              : 'Quản trị viên sẽ xác nhận khi nhận được chuyển khoản'}
+              ? 'Giao dịch chưa khớp cần được kiểm tra'
+              : 'Giao dịch được đối chiếu sau khi ngân hàng thông báo'}
           </small>
         </article>
         <article className="card">
@@ -232,6 +237,21 @@ export function ApiDonationsPage() {
 
       <div className="donation-content-layout">
         <div className="donation-primary-column">
+          {owner && (
+            <BankHubPanel
+              key={`${userId}:${clanId}`}
+              donations={ledgerItems}
+              onUpdated={() => {
+                setPledgeClosed(false);
+                void queryClient.invalidateQueries({
+                  predicate: (query) =>
+                    query.queryKey[0] === 'api' &&
+                    query.queryKey[1] === userId &&
+                    donationKeys.has(String(query.queryKey[2])),
+                });
+              }}
+            />
+          )}
           <section className="donation-campaign-section" aria-labelledby="donation-campaigns-title">
             <div className="donation-section-heading">
               <div>
@@ -430,6 +450,25 @@ export function ApiDonationsPage() {
                           <Chip tone={item.status ? donationTone[item.status] : 'draft'}>
                             {donationLabel(item)}
                           </Chip>
+                          {item.origin === 'MVP_RECORDED' && (item.confirmedAmount ?? 0) > 0 && (
+                            <button
+                              type="button"
+                              className="donation-text-button"
+                              onClick={() => setDialog({ kind: 'refund', donationId: item.id })}
+                            >
+                              {owner ? 'Quản lý hoàn tiền' : 'Yêu cầu hoàn tiền'}
+                            </button>
+                          )}
+                          {item.status === 'PENDING' &&
+                            myHere.some((own) => own.id === item.id) && (
+                              <button
+                                type="button"
+                                className="donation-text-button"
+                                onClick={() => setDialog({ kind: 'payment', donationId: item.id })}
+                              >
+                                Xem mã chuyển khoản
+                              </button>
+                            )}
                         </td>
                         <td>
                           <button
@@ -491,7 +530,7 @@ export function ApiDonationsPage() {
             <p className="donation-ledger-footnote">
               <LockKeyhole size={14} aria-hidden="true" />
               {owner
-                ? 'Chỉ quản trị viên dòng họ xem được toàn bộ sổ. Bấm “Đối chiếu” ở từng khoản để xác nhận theo sao kê và lưu chứng từ; hoàn tiền đang được hoàn thiện.'
+                ? 'Chỉ quản trị viên dòng họ xem được toàn bộ sổ. Xem giao dịch ngân hàng để xử lý các khoản cần đối chiếu.'
                 : 'Chỉ bạn và quản trị viên dòng họ xem được các khoản đóng góp của bạn.'}
             </p>
           </section>
@@ -572,7 +611,8 @@ export function ApiDonationsPage() {
                 Thêm tài khoản nhận
               </button>
               <p className="api-fund-note">
-                Do quản trị viên khai báo, chưa được ngân hàng xác minh.
+                Tài khoản liên kết SePay được đồng bộ từ ngân hàng. Tài khoản khai báo thủ công chưa
+                được ngân hàng xác minh và không tự động nhận đóng góp.
               </p>
             </section>
           )}
@@ -595,14 +635,19 @@ export function ApiDonationsPage() {
                 <span>2</span>
                 <div>
                   <strong>Chuyển khoản cho dòng họ</strong>
-                  <p>Chuyển thẳng vào tài khoản nhận do quản trị viên dòng họ khai báo.</p>
+                  <p>
+                    Dùng QR, đúng số tiền và giữ nguyên nội dung chuyển khoản do hệ thống cung cấp.
+                  </p>
                 </div>
               </li>
               <li>
                 <span>3</span>
                 <div>
-                  <strong>Quản trị viên đối chiếu</strong>
-                  <p>Đối chiếu sao kê rồi xác nhận khoản đã nhận. Bước này đang được hoàn thiện.</p>
+                  <strong>Tự động đối chiếu</strong>
+                  <p>
+                    Giao dịch đúng mã và số tiền được ghi nhận qua SePay. Khoản chưa khớp cần quản
+                    trị viên kiểm tra.
+                  </p>
                 </div>
               </li>
             </ol>
@@ -614,8 +659,8 @@ export function ApiDonationsPage() {
               hỗ trợ đối chiếu, không giữ hay trung chuyển tiền.
             </p>
             <p>
-              Đăng ký trực tuyến mở khi ngân hàng nhận đóng góp của dòng họ được phê duyệt. Đối
-              chiếu sao kê, hoàn tiền và chứng từ đang được hoàn thiện.
+              Đăng ký tự động mở khi tài khoản ngân hàng được liên kết và cấp quyền hợp lệ. Hoàn
+              tiền và chứng từ có quy trình riêng.
             </p>
             <small>
               Số liệu trên trang là sổ ghi nhận của dòng họ, không phải số dư ngân hàng.
@@ -624,12 +669,37 @@ export function ApiDonationsPage() {
         </aside>
       </div>
 
-      {dialog?.kind === 'donate' ? (
+      {dialog?.kind === 'refund' ? (
+        <RefundDialog
+          key={`${userId}:${clanId}:${dialog.donationId}`}
+          id={dialog.donationId}
+          owner={owner}
+          donor={myHere.some((d) => d.id === dialog.donationId)}
+          onClose={() => setDialog(null)}
+          onChanged={() =>
+            void queryClient.invalidateQueries({
+              predicate: (q) =>
+                q.queryKey[0] === 'api' &&
+                q.queryKey[1] === userId &&
+                donationKeys.has(String(q.queryKey[2])),
+            })
+          }
+        />
+      ) : dialog?.kind === 'payment' ? (
+        <PaymentDialog
+          key={`${userId}:${clanId}:${dialog.donationId}`}
+          id={dialog.donationId}
+          onClose={() => setDialog(null)}
+        />
+      ) : dialog?.kind === 'donate' ? (
         <DonateDialog
           campaign={dialog.campaign}
           knownUnavailable={pledgeClosed}
           onClose={() => setDialog(null)}
-          onDone={(text) => finish(text)}
+          onDone={(text, donationId) => {
+            finish(text);
+            setDialog({ kind: 'payment', donationId });
+          }}
           onUnavailable={() => setPledgeClosed(true)}
         />
       ) : dialog?.kind === 'campaign' ? (

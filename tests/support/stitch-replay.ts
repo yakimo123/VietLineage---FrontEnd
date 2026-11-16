@@ -115,6 +115,16 @@ export async function serve(
     if (method !== 'GET') traffic.writes.push(call);
     const handler = handlers[`${method} ${path}${url.search}`] ?? handlers[`${method} ${path}`];
     if (handler) return handler(route, call);
+    // Historical donation recordings have no Sandbox simulator enabled.
+    if (
+      method === 'GET' &&
+      /^\/donations\/\d+\/sandbox-payments$/.test(path) &&
+      !reads.has(`GET ${path}`)
+    )
+      return route.fulfill({
+        status: 200,
+        json: envelope(200, { enabled: false, environment: 'SANDBOX', attempt: null }),
+      });
     // Older H2 recordings predate approved tree navigation; its empty reads are the baseline.
     if (
       method === 'GET' &&
@@ -122,6 +132,19 @@ export async function serve(
         /^\/clans\/\d+\/tree-navigation-links\/received$/.test(path))
     )
       return route.fulfill({ status: 200, json: envelope(200, []) });
+    // These historical recordings predate Bank Hub; their accounts have no enabled provider.
+    if (method === 'GET' && path === '/clans/3/bank-hub')
+      return route.fulfill({
+        status: 200,
+        json: envelope(200, {
+          enabled: false,
+          environment: 'SANDBOX',
+          version: 0,
+          state: 'DISCONNECTED',
+          authorizationRequired: true,
+          pendingUntil: null,
+        }),
+      });
     // The recorded accounts are plain users: the console probe answers like the server does.
     if (method === 'GET' && path === '/admin/me')
       return route.fulfill({ status: 403, json: envelope(403, null, 'ACCESS_DENIED') });

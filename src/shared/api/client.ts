@@ -27,6 +27,8 @@ export const unavailableFeatureCodes = new Set([
   'REPORT_INTAKE_UNAVAILABLE',
   'DONATION_PROOF_UNAVAILABLE',
   'DONATION_BANK_POLICY_UNAPPROVED',
+  'DONATION_BANK_UNAVAILABLE',
+  'DONATION_SEPAY_UNAVAILABLE',
   'SERVICE_UNAVAILABLE',
   'RECOVERY_UNAVAILABLE',
   'GOONG_UNAVAILABLE',
@@ -42,6 +44,13 @@ export function isUnavailableFeature(error: unknown) {
   );
 }
 const codeMessages: Record<string, string> = {
+  DONATION_BANK_LINK_REQUIRED:
+    'Quản trị viên cần liên kết và cấp quyền cho tài khoản ngân hàng trước khi nhận đóng góp.',
+  DONATION_BANK_LINK_CONFLICT:
+    'Thông tin liên kết ngân hàng vừa thay đổi hoặc đang có yêu cầu khác. Tải lại và kiểm tra trước khi gửi lại.',
+  DONATION_BANK_UNAVAILABLE: 'Kết nối ngân hàng chưa sẵn sàng. Vui lòng thử lại sau.',
+  DONATION_SEPAY_UNAVAILABLE:
+    'SePay chưa sẵn sàng. Vui lòng thử lại sau; chưa xác nhận giao dịch thành công.',
   WEBSITE_SHARING_UNAVAILABLE:
     'Hệ thống chưa bật việc chia sẻ trang dòng họ theo cách này, nên thao tác chưa được thực hiện.',
   WEBSITE_ACCESS_LIMIT:

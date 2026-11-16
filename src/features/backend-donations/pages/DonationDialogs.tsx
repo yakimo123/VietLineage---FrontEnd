@@ -20,6 +20,7 @@ export function DonationDialog({
   eyebrow = 'ĐÓNG GÓP DÒNG HỌ',
   busy = false,
   closing = false,
+  className = '',
   onClose,
   children,
 }: {
@@ -28,6 +29,7 @@ export function DonationDialog({
   busy?: boolean;
   /** Settling out before the page removes it (useDialogExit in the caller). */
   closing?: boolean;
+  className?: string;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -45,7 +47,7 @@ export function DonationDialog({
   return (
     <dialog
       ref={ref}
-      className="donation-dialog"
+      className={`donation-dialog ${className}`.trim()}
       aria-labelledby={titleId}
       aria-busy={busy}
       data-closing={closing ? '' : undefined}
@@ -82,6 +84,7 @@ const notWritten = new Set([
   'DONATION_BANK_POLICY_UNAPPROVED',
   'DONATION_STATE_CONFLICT',
   'DONATION_VERSION_CONFLICT',
+  'DONATION_BANK_LINK_REQUIRED',
 ]);
 const bankPolicyClosed = new ApiError('', 409, 'DONATION_BANK_POLICY_UNAPPROVED');
 
@@ -97,7 +100,7 @@ export function DonateDialog({
   /** An earlier attempt in this session already learned that online pledging is closed. */
   knownUnavailable?: boolean;
   onClose: () => void;
-  onDone: (text: string) => void;
+  onDone: (text: string, donationId: number) => void;
   /** Called when online pledging is still closed for this clan (bank policy not approved). */
   onUnavailable: () => void;
 }) {
@@ -130,15 +133,13 @@ export function DonateDialog({
       const result = await financialCommand(userId, path, body, (key) =>
         donationApi.create(clanId, campaign.id, body, key),
       );
-      const bank = await donationApi.instructions(result.donation.id).catch(() => null);
-      return { result, bank };
+      return result;
     },
-    onSuccess: ({ result, bank }) => {
+    onSuccess: (result) => {
       markClean();
       onDone(
-        bank
-          ? `Đã ghi nhận đăng ký ${moneyLabel(result.donation.declaredAmount)}. Hãy chuyển khoản tới ${bank.bankSource} · ${groupDigits(bank.accountNumber)} (${bank.holderName}); quản trị viên sẽ đối chiếu rồi xác nhận.`
-          : `Đã ghi nhận đăng ký ${moneyLabel(result.donation.declaredAmount)}. Quản trị viên sẽ gửi thông tin chuyển khoản và xác nhận khi nhận được.`,
+        `Đã lưu đăng ký ${moneyLabel(result.donation.declaredAmount)}. Chuyển khoản theo hướng dẫn để hệ thống đối chiếu.`,
+        result.donation.id,
       );
     },
     onError: (error) => {
@@ -192,7 +193,7 @@ export function DonateDialog({
       >
         <fieldset
           disabled={busy || unavailable}
-          hidden={knownUnavailable}
+          hidden={knownUnavailable && unavailable}
           className="api-donation-fields"
         >
           <label className="field">
@@ -243,8 +244,8 @@ export function DonateDialog({
               onChange={(event) => setAgreed(event.target.checked)}
             />
             <span>
-              Tôi hiểu đây là đăng ký đóng góp. Khoản tiền chỉ được tính sau khi quản trị viên đối
-              chiếu sao kê; VietLineage không giữ hay chuyển tiền.
+              Tôi hiểu đây là đăng ký đóng góp. Khoản tiền chỉ được tính sau khi giao dịch ngân hàng
+              được đối chiếu; VietLineage không giữ hay chuyển tiền.
             </span>
           </label>
         </fieldset>
@@ -275,6 +276,19 @@ export function DonateDialog({
           >
             {unavailable ? 'Đóng' : 'Để sau'}
           </button>
+          {unavailable && (
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => {
+                create.reset();
+                setUnavailable(false);
+                setProblem('');
+              }}
+            >
+              Thử đăng ký lại
+            </button>
+          )}
           {!unavailable && (
             <button type="submit" className="button button-primary" disabled={busy}>
               <HandHeart size={17} aria-hidden="true" />
@@ -504,10 +518,10 @@ export function CampaignDialog({
                 </select>
                 <small className="api-donation-hint">
                   {!funds.length
-                    ? 'Hãy thêm tài khoản ở mục “Tài khoản nhận đóng góp” trước.'
+                    ? 'Liên kết ngân hàng qua SePay để có tài khoản nhận đóng góp tự động.'
                     : fundChanged
                       ? 'Tài khoản đang gắn đã được sửa thông tin sau khi gắn. Hãy chọn lại để dùng thông tin mới nhất.'
-                      : 'Thông tin tài khoản do quản trị viên khai, chưa được ngân hàng xác minh.'}
+                      : 'Chọn tài khoản đã liên kết SePay để nhận đóng góp tự động. Tài khoản khai báo thủ công chưa được ngân hàng xác minh.'}
                 </small>
               </label>
               <label className="field">

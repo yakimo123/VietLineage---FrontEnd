@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { ApiError } from '@/shared/api/client';
+import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { checkDuplicateName } from './duplicate-repository';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 
@@ -18,6 +20,7 @@ export function DuplicateNameWarning({
   motherId: number | null;
 }) {
   const { userId, clanId } = useActiveClan();
+  const [scopeEpoch] = useState(tokenSessionEpoch);
   const input = JSON.stringify({
     fullName: name.trim(),
     birthYear: /^[1-9]\d{0,3}$/.test(year) ? Number(year) : null,
@@ -26,16 +29,28 @@ export function DuplicateNameWarning({
   const [settled, setSettled] = useState('');
   const [dismissed, setDismissed] = useState('');
   useEffect(() => {
-    const timer = window.setTimeout(() => setSettled(input), 400);
+    const timer = window.setTimeout(() => {
+      if (tokenSessionEpoch() === scopeEpoch) setSettled(input);
+    }, 400);
     return () => window.clearTimeout(timer);
-  }, [input]);
+  }, [input, scopeEpoch]);
   const query = useQuery({
-    queryKey: ['api', userId, 'duplicate-name', treeId, settled],
-    queryFn: ({ signal }) => checkDuplicateName(treeId, settled, signal),
-    enabled: Boolean(name.trim()) && settled === input,
+    queryKey: ['api', userId, 'duplicate-name', scopeEpoch, treeId, settled],
+    queryFn: ({ signal }) => {
+      if (tokenSessionEpoch() !== scopeEpoch)
+        throw new ApiError('Phiên tài khoản đã thay đổi.', 401);
+      return checkDuplicateName(treeId, settled, signal);
+    },
+    enabled: tokenSessionEpoch() === scopeEpoch && Boolean(name.trim()) && settled === input,
     retry: false,
   });
-  if (!name.trim() || settled !== input || dismissed === input) return null;
+  if (
+    tokenSessionEpoch() !== scopeEpoch ||
+    !name.trim() ||
+    settled !== input ||
+    dismissed === input
+  )
+    return null;
   if (query.isPending) return <p role="status">Đang kiểm tra tên trong cây gia phả…</p>;
   if (query.isError)
     return (

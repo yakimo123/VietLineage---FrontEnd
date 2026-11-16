@@ -8,6 +8,7 @@ import {
   commandSchema,
   entrySchema,
   refundSchema,
+  sandboxRefundSchema,
   summarySchema,
   instructionsSchema,
   noticeSchema,
@@ -159,6 +160,25 @@ export const donationApi = {
       pageSchema(refundSchema),
       { signal },
     );
+  },
+  async sandboxTransfers(id: number, request: number, signal?: AbortSignal) {
+    const value = await apiDataRequest(
+      `/donations/${pathId(id)}/refund-requests/${pathId(request)}/sandbox-transfers`,
+      z.array(sandboxRefundSchema),
+      { signal },
+    );
+    if (value.some((item) => item.refundRequestId !== request))
+      throw new Error('Sai phạm vi yêu cầu hoàn tiền.');
+    return value;
+  },
+  async simulateRefund(id: number, request: number, body: Record<string, unknown>, key: string) {
+    const value = await apiDataRequest(
+      `/donations/${pathId(id)}/refund-requests/${pathId(request)}/sandbox-transfers`,
+      sandboxRefundSchema,
+      { ...json(body), headers: idempotencyHeader(key) },
+    );
+    if (value.refundRequestId !== request) throw new Error('Sai phạm vi yêu cầu hoàn tiền.');
+    return value;
   },
   async create(clanId: number, campaignId: number, input: Record<string, unknown>, key: string) {
     const value = await apiDataRequest(
