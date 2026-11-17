@@ -115,6 +115,13 @@ export async function serve(
     if (method !== 'GET') traffic.writes.push(call);
     const handler = handlers[`${method} ${path}${url.search}`] ?? handlers[`${method} ${path}`];
     if (handler) return handler(route, call);
+    // Older Event recordings have no coordinator assigned; this is a fixture-only API read.
+    if (
+      method === 'GET' &&
+      /^\/clans\/\d+\/events\/responsible-candidates$/.test(path) &&
+      !reads.has(readKey(`${path}${url.search}`))
+    )
+      return route.fulfill({ status: 200, json: envelope(200, paged([])) });
     // Historical donation recordings have no Sandbox simulator enabled.
     if (
       method === 'GET' &&

@@ -11,6 +11,7 @@ export type EventDraft = {
   endTime: string;
   locationId: number | null;
   memberId: number | null;
+  responsibleUserId: number | null;
   description: string;
 };
 
@@ -26,6 +27,7 @@ export function draftOf(event?: ServerEvent): EventDraft {
     endTime: end?.time ?? '',
     locationId: event?.locationId ?? null,
     memberId: event?.relatedMemberId ?? null,
+    responsibleUserId: event?.responsibleUserId ?? null,
     description: event?.description ?? '',
   };
 }
@@ -39,6 +41,7 @@ export const draftLabels: Record<keyof EventDraft, string> = {
   endTime: 'giờ kết thúc',
   locationId: 'địa điểm',
   memberId: 'người liên quan',
+  responsibleUserId: 'người phụ trách tổ chức',
   description: 'nội dung',
 };
 

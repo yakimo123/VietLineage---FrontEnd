@@ -73,6 +73,7 @@ async function openLedger(page: Page, { mine = false, extra = {} as Record<strin
   const traffic = await serve(page, rec, {
     'GET /clans/3/donations': answer(200, paged([pending])),
     'GET /donations/me': answer(200, paged(mine ? [pending] : [])),
+    'GET /donations/41': answer(200, pending),
     'GET /donations/41/history': answer(
       200,
       paged([entry(1, 'CREATE_DONATION', { amount: 500000 })]),
@@ -104,6 +105,7 @@ test('a manager confirms a waiting donation with the bank statement, and the led
 }, testInfo) => {
   const bodies: Record<string, unknown>[] = [];
   const keys: (string | undefined)[] = [];
+  let proofKept = false;
   const { traffic, errors, storageCalls } = await openLedger(page, {
     extra: {
       'POST /donations/41/proof-uploads': (route, call) => {
@@ -111,6 +113,7 @@ test('a manager confirms a waiting donation with the bank statement, and the led
         return route.fulfill({ status: 201, json: envelope(201, ticket(7)) });
       },
       'POST /donations/41/proof-uploads/7/finalize': (route, call) => {
+        proofKept = true;
         bodies.push(call.body as Record<string, unknown>);
         return route.fulfill({
           json: envelope(200, {
@@ -124,7 +127,8 @@ test('a manager confirms a waiting donation with the bank statement, and the led
         });
       },
       // Keeping the image moved the donation on; the confirmation names the version it has now.
-      'GET /donations/41': answer(200, { ...pending, version: 1 }),
+      'GET /donations/41': (route) =>
+        route.fulfill({ json: envelope(200, { ...pending, version: proofKept ? 1 : 0 }) }),
       'POST /donations/41/reviews': (route, call) => {
         bodies.push(call.body as Record<string, unknown>);
         keys.push(route.request().headers()['idempotency-key']);

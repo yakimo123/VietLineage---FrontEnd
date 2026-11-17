@@ -356,8 +356,15 @@ export function ApiEventDetailPage() {
                 </div>
               )}
               <div>
-                <dt>Người tổ chức</dt>
+                <dt>Người tạo sự kiện</dt>
                 <dd>{organizer}</dd>
+              </div>
+              <div>
+                <dt>{memorial ? 'Người phụ trách tổ chức giỗ' : 'Người phụ trách tổ chức'}</dt>
+                <dd>
+                  {event.responsibleName ||
+                    (event.responsibleUserId ? 'Tài khoản được giao phụ trách' : 'Chưa phân công')}
+                </dd>
               </div>
               <div>
                 <dt>Trạng thái</dt>
@@ -462,7 +469,7 @@ export function ApiEventDetailPage() {
           </section>
           <section className="card event-organizer-card">
             <div className="event-rsvp-heading">
-              <h2>Người tổ chức</h2>
+              <h2>Người tạo sự kiện</h2>
               {organizerNote && <Badge tone="gold">Đang hoàn thiện</Badge>}
             </div>
             <div>

@@ -1,6 +1,15 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
-Cập nhật: **16/11/2026 tối — Chuẩn bị push theo yêu cầu user: BE main d0a400c đã lên remote, full clean install 2688/2688 PASS. FE unit1197/1197, 6/7 gate PASS sau sửa lint test helper; format toàn repo còn784 file. API browser302 PASS/6 SKIP/19 FAIL, donation21/21 PASS. Xem mục kiểm tra trước push cuối file; không suy toàn FE đã xanh.**
+## 17/11/2026 — Phân công người phụ trách tổ chức giỗ
+
+- Owner chọn tài khoản ACTIVE cùng clan ở form tạo/sửa, ngay dưới người được giỗ; có tải thêm danh sách, lỗi/retry và bỏ phân công. Chi tiết hiện riêng người tạo/người phụ trách. Backend giữ quyền Owner, không tự cấp quyền quản lý hoặc tài chính cho người được giao; không đổi donation/refund.
+- Contract mới GET /clans/{clanId}/events/responsible-candidates; responsibleUserId optional nullable trong create/update/generate. PATCH omitted giữ, null xóa; rebase phát hiện xung đột phân công. Historical Stitch fixtures có candidate read rỗng chỉ trong tests, production không fake fallback.
+- FE typecheck/lint/unit1199/1199/build/build:mock/check:api-build PASS; format toàn repo774 file chưa đạt. Browser tính năng1280×720 1/1 PASS; liveH2 1/1 PASS qua đăng ký/OTP/login→Owner tạo/công bố→member đọc/PATCH403→Owner đổi phân công. FullAPI307PASS/6SKIP/18FAIL, baseline302/6/19, không failure mới; event/donation34/34 PASS. BE full2695/2695, nativePG16 23/23 PASS.
+- DB local đã backup + rehearsal rồi Flyway V25, dữ liệu donation/refund giữ nguyên; BE8080 Java17 trong IntelliJ có API mới, FE5173 hoạt động. H2/mailbox/probe/nativePG tạm đã dừng, cloneDB đã xóa, backup retained. Artifacts E:/SEP_490/target/event-responsibility-2026-11-17.
+- Chưa commit/push; nhánh codex/donation-sepay-refunds, giữ fix snapshot donation local và stash. FE chỉ push nhánh riêng khi user yêu cầu. Contract/validation chi tiết BE docs/event-responsibility-2026-11-17.md.
+
+
+Cập nhật: **16/11/2026 đêm — Fix cửa sổ chi tiết donation giữ snapshot PENDING dù BE đã SUCCESS. Final unit1197/1197, browser donation24/24, typecheck/lint/API+mock builds/isolation PASS; format toàn repo782 file chưa đạt, scoped5filePASS. Sửa local trên codex/donation-sepay-refunds, chưa commit/push; FE chỉ push nhánh riêng theo user.**
 
 ## 14/11/2026 — Tìm toàn bộ quan hệ gia đình
 
@@ -1368,3 +1377,16 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - User chốt sau lượt push: FE không push trực tiếp main; push nhánh riêng để user tự tạo pull request. Đã thêm quy tắc vào AGENTS.md; không tự tạo/merge PR.
 - Trước chỉ dẫn này, commit FE fd475e05f56932dc82d6914df951fc9cc1ae6ce4 đã lên origin/main. Tạo nhánh codex/donation-sepay-refunds từ đúng commit đó và chuyển checkout sang nhánh riêng; lượt này chỉ thêm quy tắc/bàn giao, không revert/reset/force-push main. Code cũ đã nằm trên main nên nhánh này không tạo lại diff tính năng khi so với main; không gọi đó là PR tính năng đang chờ merge.
 - Không thay đổi source hoặc chạy lại test trên code giữ nguyên. Kết quả kiểm thử feature là lượt trước: BE2688, FEunit1197, donation21 PASS; browser toàn FE302/6/19 và format784 còn giới hạn. Trước push nhánh sẽ kiểm diff và remote; không đổi BE/DB/runtime hoặc stash.
+## Codex — 16/11/2026 đêm: chi tiết donation cập nhật receipt tự động
+
+- User gửi ảnh khoản10000đ vẫn Chờ đối chiếu. Kiểm tra main DB bằng read-only: donation8 SUCCESS/confirmed10000, intent PAID, attempt SUBMITTED, event CONFIRMED lúc16:32:41UTC=23:32:41VN, reviewedByIdnull, đúng1SEPAY_RECEIPT. Backend đã tự xác nhận; modal FE dùng snapshot ledger và copy/manual receipt cố định. Không tạo giao dịch mới, replay IPN, duyệt tay hoặc đổi SQL/config/runtime.
+- DonationDetailDialog nay GET detail khi mở; poll4s khi PENDING tối đa35phút, refresh history theo version, invalidate ledger/summary khi cập nhật. Kiểm id/clan/session epoch, lỗi đọc thì ẩn fields cũ và dừng polling; remount theo user/clan/donation. SePay có hướng dẫn tự động/nút kiểm tra lại/mở QR, không bắt gửi ảnh; manual receipt/review giữ nguyên. History có nhãn SEPAY_RECEIPT và auto success không ghi là quản trị viên xác nhận. Giữ cảnh báo mở QR chưa là nhận tiền.
+- Red1caseFAIL tái hiện snapshot trước sửa. Final3specs/24browser PASS gồm3ca mới (detail đã SUCCESS trước mở, receipt đến khi modal mở, mất quyền polling), đã xem ảnh1280×720. Browser đầu23PASS/1FAIL assertion cảnh báo cũ; bổ sung lại cảnh báo và chạy lại24PASS. Fixture manual review nay GET detail thực tế, chỉ tăng version sau khi finalize proof; không nới assertion tài chính.
+- Final unit133files1197/1197PASS. Lượt đồng thời đầu1196PASS/1timeout5000ms ở offline-accounts; full rerun riêng PASS, không sửa test/timeout đó. Bảy gates đã chạy: typecheck/lint/test/build/build:mock/check:api-build PASS; formatfullFAIL782file, scoped5filePASS. Build API/mock cuối đã chạy sau cập nhật copy. Không rerun full50CI specs hoặc toànBE, không suy24PASS thành toànFE xanh.
+- Evidence E:/SEP_490/target/donation-detail-2026-11-16/{main-readonly-evidence.json,red-browser.json,green-browser.json,final-browser.json,test-final.log,final-checks.json,final-build-gates.json,format-scoped-final.log}; helpers/config/artifacts ignored. FE5173 đọc source sửa qua Vite; user đóng/mở lại chi tiết hoặc F5/đăng nhập lại. Không cần chuyển lại khoản10000đ.
+- Nhánh hiện tại codex/donation-sepay-refunds; thay đổi mới chưa commit/push, không push trực tiếp main, không tự tạo PR. Source BE/DB/migration/credentials giữ nguyên; memory BE cập nhật chẩn đoán và kết quả. Các PID/tổng tiền snapshot trước là lịch sử vì user đang tự thao tác và restart app.
+
+## 17/11/2026 — Đóng gói Git theo yêu cầu user
+
+- User yêu cầu push code: BE main gồm phân công giỗ/migration; FE codex/donation-sepay-refunds gồm phân công giỗ và fix snapshot donation đã kiểm thử. Không tạo PR hoặc push FE main.
+- Source không đổi sau bộ kiểm chứng ở mục phân công giỗ; dùng lại kết quả BE2695/native23/FE1199/live1/UIevent-donation34. Còn18 failure ngoài scope và format774 file như đã ghi. Không tuyên bố full FE suite xanh. Secret audit48 file không finding, không đưa runtime/backup/.env vào commit; stash giữ nguyên.
