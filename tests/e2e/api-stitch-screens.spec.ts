@@ -125,7 +125,7 @@ function restorationReads(owner: boolean): Record<string, Handler> {
     : { 'GET /clans/3/restoration-usage': answer(403, null, 'RESTORATION_ACCESS_DENIED') };
 }
 
-test('owner previews ancestors, website appearance and terms without writing to the server', async ({
+test('owner previews ancestors and website, then sees the real term form without writing', async ({
   page,
 }, testInfo) => {
   test.setTimeout(90_000);
@@ -239,15 +239,16 @@ test('owner previews ancestors, website appearance and terms without writing to 
   await expect(appearance).toHaveCount(0);
 
   await go(page, '/administration/permissions');
-  await page.getByRole('button', { name: 'Xem thử nhiệm kỳ', exact: true }).click();
-  const term = page.getByRole('dialog', { name: 'Xem thử nhiệm kỳ ban liên lạc' });
-  await term.getByLabel('Ngày bắt đầu').fill('2027-01-01');
-  await term.getByLabel('Ngày kết thúc').fill('2026-12-31');
-  await expect(term.getByRole('alert')).toHaveText('Ngày kết thúc phải từ ngày bắt đầu trở đi.');
-  await term.getByLabel('Ngày kết thúc').fill('2030-12-31');
-  await expect(term.getByRole('status')).toContainText('01/01/2027 đến 31/12/2030');
-  await term.getByRole('button', { name: 'Đóng', exact: true }).last().click();
-  await expect(term).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Ban liên lạc', exact: true }).click();
+  const term = page.getByRole('heading', { name: 'Nhiệm kỳ ban liên lạc', exact: true });
+  await expect(term).toBeVisible();
+  await expect(page.getByText('Chưa có nhiệm kỳ nào được ghi nhận.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tạo nhiệm kỳ', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Tạo nhiệm kỳ', exact: true }).click();
+  const termDialog = page.getByRole('dialog', { name: 'Tạo nhiệm kỳ', exact: true });
+  await expect(termDialog.getByRole('button', { name: 'Lưu nhiệm kỳ' })).toBeDisabled();
+  await termDialog.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(termDialog).toHaveCount(0);
 
   await go(page, '/family-records?member=9');
   await expect(page.getByRole('heading', { name: 'Quan hệ & tư liệu', exact: true })).toBeVisible({
@@ -355,7 +356,7 @@ test('a confirmation opened from a styled section still reads like every other d
   );
 
   await go(page, '/administration/permissions');
-  await page.getByRole('button', { name: /Lê Thị Ngọc/ }).click();
+  await page.getByRole('button', { name: /^Lê Thị Ngọc/ }).click();
   await page.getByRole('button', { name: 'Gỡ liên kết', exact: true }).click();
   await expectOwnLook(page.getByRole('dialog', { name: 'Gỡ liên kết hồ sơ?' }), 'Gỡ liên kết');
 

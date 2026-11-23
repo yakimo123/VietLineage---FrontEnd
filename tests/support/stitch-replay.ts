@@ -148,6 +148,8 @@ export async function serve(
     // The recorded accounts are plain users: the console probe answers like the server does.
     if (method === 'GET' && path === '/admin/me')
       return route.fulfill({ status: 403, json: envelope(403, null, 'ACCESS_DENIED') });
+    if (method === 'GET' && /^\/clans\/\d+\/committee-terms$/.test(path))
+      return route.fulfill({ status: 200, json: envelope(200, []) });
     // The recordings predate subscriptions (BE a87a395). The owner's quota beside the main
     // buttons answers like that server for a clan on the free tier, counting the recorded trees
     // and profiles; a test that checks the quota answers it itself.

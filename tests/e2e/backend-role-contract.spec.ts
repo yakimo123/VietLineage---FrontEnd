@@ -14,17 +14,23 @@ test('Stitch permissions assign current BE role IDs without promoting labels int
   await loginApi(page, '/administration/permissions');
   await chooseMainClan(page);
   await expect(
-    page.getByRole('heading', { name: 'Ban liên lạc & phân quyền', exact: true }),
+    page.getByRole('heading', { name: 'Thành viên & phân quyền', exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tạo vai trò', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: /Nguyễn Minh Quân Đã liên kết/ }).click();
-  await expect(page.getByRole('combobox', { name: 'Chức danh', exact: true })).toHaveValue('12');
-  await page.getByRole('combobox', { name: 'Chức danh', exact: true }).selectOption('13');
-  await page.getByRole('button', { name: 'Lưu chức danh', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText(
-    'Đã cập nhật chức danh cho Nguyễn Minh Quân',
+  await expect(page.getByRole('combobox', { name: 'Quyền hệ thống', exact: true })).toHaveValue(
+    '12',
   );
-  await expect(page.getByRole('combobox', { name: 'Chức danh', exact: true })).toHaveValue('13');
+  await page
+    .getByRole('combobox', { name: 'Quyền hệ thống', exact: true })
+    .selectOption('13');
+  await page.getByRole('button', { name: 'Lưu quyền', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText(
+    'Đã cập nhật quyền hệ thống cho Nguyễn Minh Quân',
+  );
+  await expect(page.getByRole('combobox', { name: 'Quyền hệ thống', exact: true })).toHaveValue(
+    '13',
+  );
   expect(writesOf(state)).toEqual([
     { method: 'PUT', path: '/clans/1/members/99/role', query: '', body: { roleId: 13 } },
   ]);
@@ -55,11 +61,54 @@ test('forged administrator login role cannot open protected forms when owner-onl
     page.getByRole('heading', { name: 'Khu vực dành cho quản trị viên dòng họ', exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mời thành viên', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Lưu chức danh', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Lưu quyền', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Quản trị dòng họ', exact: true })).toHaveCount(0);
   expect(state.requests.some((request) => request.path === '/clans/1/members')).toBe(true);
   expect(state.requests.some((request) => request.path === '/clans/1/roles')).toBe(false);
   expect(writesOf(state)).toEqual([]);
+  expect(state.unknown).toEqual([]);
+});
+
+test('owner records a committee term at 1280×720', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const state = await stitchContracts(page, true);
+  await loginApi(page, '/administration/permissions');
+  await chooseMainClan(page);
+  await page.getByRole('tab', { name: 'Ban liên lạc', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Nhiệm kỳ ban liên lạc' })).toBeVisible();
+  await page.getByRole('button', { name: 'Tạo nhiệm kỳ', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Tạo nhiệm kỳ', exact: true });
+  await dialog.getByLabel('Tên nhiệm kỳ', { exact: true }).fill('Khóa I');
+  await dialog.getByLabel('Ngày bắt đầu', { exact: true }).fill('2026-01-01');
+  await dialog.getByLabel('Ngày kết thúc', { exact: true }).fill('2030-12-31');
+  await dialog.getByRole('button', { name: 'Lưu nhiệm kỳ' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('Khóa I', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Bản nháp', { exact: true })).toBeVisible();
+  expect(writesOf(state).some((call) => call.path === '/clans/1/committee-terms')).toBe(true);
+  await page.getByRole('button', { name: 'Ghi chức vụ', exact: true }).click();
+  const appointment = page.getByRole('dialog', { name: 'Ghi chức vụ', exact: true });
+  await appointment.getByRole('combobox', { name: 'Người đảm nhiệm' }).fill('Quân');
+  await appointment.getByRole('option', { name: /Nguyễn Minh Quân/ }).click();
+  await appointment.getByLabel('Bắt đầu đảm nhiệm', { exact: true }).fill('2026-02-01');
+  await appointment.getByRole('button', { name: 'Lưu chức vụ', exact: true }).click();
+  await expect(appointment).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'Đã ghi nhận chức vụ.' })).toBeVisible();
+  await expect(
+    page.locator('.api-term-box').getByText('Nguyễn Minh Quân', { exact: true }),
+  ).toBeVisible();
+  expect(
+    writesOf(state).some((call) => call.path === '/clans/1/committee-terms/501/appointments'),
+  ).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)).toBe(
+    false,
+  );
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.screenshot({
+    path: testInfo.outputPath('committee-term-1280x720.png'),
+    fullPage: true,
+  });
   expect(state.unknown).toEqual([]);
 });
 

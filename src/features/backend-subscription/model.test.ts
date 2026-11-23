@@ -62,6 +62,22 @@ describe('subscription contract (BE module/subscription)', () => {
       }).memberCount,
     ).toBe(84);
     expect(orderSchema.parse(pending).state).toBe('PENDING');
+    expect(
+      orderSchema.parse({
+        ...pending,
+        paymentProvider: 'SEPAY',
+        paymentUrl: null,
+        transfer: {
+          environment: 'LIVE',
+          bankCode: 'MB',
+          accountNumber: '0000123456',
+          holderName: 'LE QUANG HUNG',
+          amount: 12000,
+          transferContent: 'VLS0123456789ABCDEF',
+          qrUrl: 'https://vietqr.app/img?acc=0000123456',
+        },
+      }).transfer?.accountNumber,
+    ).toBe('0000123456');
     expect(orderSchema.parse({ ...pending, state: 'EXPIRED', paymentUrl: null }).paymentUrl).toBe(
       null,
     );

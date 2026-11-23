@@ -1,6 +1,31 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
+## 17/11/2026 — Pull FE và nối mua gói SePay
+
+- FE fast-forward 91ea497 → origin/main 03e3f7f trên nhánh codex/kinship-settings-20261102; giữ 19 file local bằng stash, áp lại, gộp conflict AI_HANDOFF giữ cả ghi chú upstream/local. Stash backup còn nguyên, không commit/push.
+- Mua gói đọc `paymentProvider` và `transfer` từ BE; SePay hiển thị số tài khoản, chủ tài khoản, số tiền, nội dung và QR VietQR; có thể mở lại đơn PENDING, poll trạng thái, chỉ nhận quyền khi BE báo PAID. VNPay lịch sử vẫn dùng redirect. Phần BE SePay webhook thường ở checkout sibling đã qua focused test 175/175, nhưng FE chưa chạy với BE thật.
+- FE typecheck/lint PASS; unit 1199/1199 PASS; build/build:mock/check:api-build PASS; browser API fixture 6 VNPay + 1 SePay PASS. `format:check` toàn FE còn 805 file chưa đạt; ba file subscription vừa sửa đã format. Browser mock cũ subscription-order-refresh không chạy vì 5173 chưa bật. Chưa kiểm end-to-end SePay thật: Sau đó thấy BE 8080 lắng nghe và endpoint danh sách gói trả 401 khi không có JWT; .env.local FE đã trỏ API_PROXY_TARGET=http://127.0.0.1:8080. Chưa thử tạo đơn/webhook thật hoặc xác minh runtime BE đã nạp V26. Không sửa DB/secret.
+
+
 Cập nhật: **16/11/2026 tối — Chuẩn bị push theo yêu cầu user: BE main d0a400c đã lên remote, full clean install 2688/2688 PASS. FE unit1197/1197, 6/7 gate PASS sau sửa lint test helper; format toàn repo còn784 file. API browser302 PASS/6 SKIP/19 FAIL, donation21/21 PASS. Xem mục kiểm tra trước push cuối file; không suy toàn FE đã xanh.**
+
+## 14/11/2026 — Thiết kế lại hộp nhiệm kỳ ban liên lạc
+
+- `/administration/permissions`: CommitteeTermsPanel chuyển từ card dài sang lưới hộp nhiệm kỳ (Đương nhiệm/Bản nháp/Đã kết thúc), tóm tắt nhiệm kỳ đương nhiệm, danh sách chức vụ ngay trong từng hộp, nút kết thúc chức vụ. “Tạo nhiệm kỳ” và “Ghi chức vụ” mở dialog hộp; kích hoạt/kết thúc nhiệm kỳ và kết thúc chức vụ có ConfirmDialog. Giữ loading/error/empty, validate ngày và hiển thị lỗi BE tại chỗ.
+- e2e cập nhật luồng mở dialog tạo nhiệm kỳ, thêm luồng ghi chức vụ và kiểm tra 1280×720; empty state giữ câu “Chưa có nhiệm kỳ nào được ghi nhận.”.
+- Verify: typecheck/lint PASS, unit 1159/1159 PASS, build/build:mock/check:api-build PASS; Playwright chromium backend-role-contract (tạo nhiệm kỳ + chức vụ) và api-stitch term form PASS. Chạy cả api-stitch còn 2 test nền subscription thiếu fixture `/clans/3/subscription-orders` (ngoài phạm vi thay đổi này). Format 4 file đổi PASS; `format:check` toàn FE còn 776 file cũ chưa đạt. Chưa nghiệm thu trên BE/PostgreSQL thật.
+
+## 14/11/2026 — Nhiệm kỳ ban liên lạc thật
+
+- `/administration/permissions` dùng CommitteeTermsPanel và typed repository thay màn “Xem thử nhiệm kỳ”. Owner tạo nhiệm kỳ nháp hoặc ghi lịch sử, ghi chức vụ cho hồ sơ cây, kích hoạt/kết thúc nhiệm kỳ, kết thúc chức vụ. Có loading/error/empty và tách rõ chức vụ nhiệm kỳ khỏi quyền tài khoản.
+- BE API `/clans/{clanId}/committee-terms` có migration V21 (V20 là subscription), khóa ghi theo clan, audit, chặn trùng thời gian/chức vụ trưởng ban, chặn người ngoài và hồ sơ khác clan; chuyển owner vẫn quản lý được. Danh sách với thành viên ACTIVE ẩn bản nháp và hồ sơ RESTRICTED. User ID chỉ nhận khi account link CONFIRMED.
+- Verify: BE focused clean install 7/7 PASS. FE typecheck/lint, unit 1159/1159, build/build:mock/check:api-build PASS; Playwright fixture 5/5 (gồm 1280×720) PASS. Format 7 file FE đổi PASS; `format:check` toàn FE còn 781 file cũ chưa đạt. Chưa chạy màn này trên BE đang hoạt động hoặc PostgreSQL thật; cần restart BE để Flyway áp V21.
+
+## 14/11/2026 — Danh xưng cụ thể trong tìm quan hệ
+
+- BE xác định vợ/chồng ở từng cạnh bằng giới tính người đó; cháu dâu/rể và ông/bà nội/ngoại của chồng/vợ ở tuyến con → con → hôn phối. Dùng thứ bậc ghi nhận để nói vợ của anh, em của chồng; thiếu dữ kiện phải mô tả rõ.
+- kinship-text.ts không đổi phối ngẫu ở giữa câu thành nhóm vợ/chồng nữa; PARTNER hiển thị Bạn đời, giới tính không rõ được ghi rõ. Thêm test giữ nguyên danh xưng do BE trả về.
+- Verify: typecheck/lint/build/build:mock/check:api-build PASS; unit 1159/1159, browser fixture relationship-recovery 4/4, format hai file sửa PASS. BE clean install nhóm Kinship 471/471 PASS. Cần restart BE, chưa nghiệm thu lại dữ liệu thật của người dùng.
 
 ## 14/11/2026 — Tìm toàn bộ quan hệ gia đình
 

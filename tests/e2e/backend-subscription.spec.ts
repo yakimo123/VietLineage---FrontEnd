@@ -115,7 +115,7 @@ test('owner sees the free tier, usage and plans; a closed VNPay is explained and
   await expect(card).toContainText('Tối đa 200 cây gia phả');
   await card.getByRole('button', { name: 'Mua gói này' }).click();
   const dialog = page.getByRole('dialog', { name: /Mua gói cho/ });
-  const pay = dialog.getByRole('button', { name: 'Thanh toán qua VNPay' });
+  const pay = dialog.getByRole('button', { name: 'Tạo đơn thanh toán' });
   await expect(pay).toBeDisabled();
   await dialog.getByRole('checkbox').check();
   await pay.click();
@@ -129,7 +129,7 @@ test('owner sees the free tier, usage and plans; a closed VNPay is explained and
   await dialog.getByRole('button', { name: 'Để sau' }).click();
   await expect(card.getByRole('button', { name: 'Mua gói này' })).toBeDisabled();
   await expect(page.locator('.subscription-plans')).toContainText(
-    'Thanh toán VNPay chưa được bật trên hệ thống này',
+    'Thanh toán chưa được bật trên hệ thống này',
   );
   expect(traffic.misses).toEqual([]);
   expect(traffic.unauthorized).toEqual([]);
@@ -159,12 +159,61 @@ test('a created order leaves only for the VNPay gateway; any other link is refus
   await card.getByRole('button', { name: 'Mua gói này' }).click();
   const dialog = page.getByRole('dialog', { name: /Mua gói cho/ });
   await dialog.getByRole('checkbox').check();
-  await dialog.getByRole('button', { name: 'Thanh toán qua VNPay' }).click();
+  await dialog.getByRole('button', { name: 'Tạo đơn thanh toán' }).click();
   await expect(dialog.getByRole('alert')).toContainText('không thuộc cổng VNPay đã duyệt');
   await expect(page).toHaveURL(/\/subscription$/);
   paymentUrl = gateway;
-  await dialog.getByRole('button', { name: 'Thanh toán qua VNPay' }).click();
+  await dialog.getByRole('button', { name: 'Tạo đơn thanh toán' }).click();
   await expect(page).toHaveURL(/^https:\/\/sandbox\.vnpayment\.vn\/paymentv2\/vpcpay\.html/);
+});
+
+test('SePay checkout shows transfer details and resumes the pending order', async ({ page }) => {
+  const rec = recording('owner');
+  const sepay = {
+    ...order('PENDING'),
+    orderCode: 'VLS0123456789ABCDEF',
+    paymentProvider: 'SEPAY',
+    transfer: {
+      environment: 'SANDBOX',
+      bankCode: 'MB',
+      accountNumber: '0000123456',
+      holderName: 'LE QUANG HUNG',
+      amount: 12000,
+      transferContent: 'VLS0123456789ABCDEF',
+      qrUrl: 'https://vietqr.app/img?acc=0000123456&bank=MB&amount=12000',
+    },
+  };
+  let created = false;
+  await serve(
+    page,
+    rec,
+    reads(true, {
+      [`POST /clans/${clanId}/subscription-orders`]: (route) => {
+        created = true;
+        return route.fulfill({ status: 201, json: envelope(201, sepay) });
+      },
+      [`GET /clans/${clanId}/subscription-orders`]: (route) =>
+        route.fulfill({ status: 200, json: envelope(200, paged(created ? [sepay] : [])) }),
+      [`GET /clans/${clanId}/subscription-orders/${sepay.id}`]: answer(200, sepay),
+    }),
+  );
+  await signIn(page, rec);
+  await openPlans(page);
+  await page
+    .locator('.subscription-plan')
+    .filter({ hasText: 'Gói 30 ngày' })
+    .getByRole('button', { name: 'Mua gói này' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: /Mua gói cho/ });
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByRole('button', { name: 'Tạo đơn thanh toán' }).click();
+  const transfer = page.getByRole('region', { name: 'Thông tin chuyển khoản mua gói' });
+  await expect(transfer).toContainText('0000123456');
+  await expect(transfer).toContainText('VLS0123456789ABCDEF');
+  await expect(transfer.getByRole('img', { name: 'Mã QR chuyển khoản mua gói' })).toBeVisible();
+  await transfer.getByRole('button', { name: 'Đóng thông tin chuyển khoản' }).click();
+  await page.getByRole('button', { name: 'Tiếp tục thanh toán' }).click();
+  await expect(transfer).toContainText('0000123456');
 });
 
 test('back from VNPay, the page waits for the server, drops vnp_ params and refreshes the plan', async ({

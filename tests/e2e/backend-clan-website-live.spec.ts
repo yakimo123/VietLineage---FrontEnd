@@ -152,11 +152,15 @@ test('the owner invites, publishes the clan page and a post; the invitee joins, 
   await uiLogin(page, ownerEmail, password, clan.name);
   await go(page, '/administration/permissions');
   // Other accounts are shown by the e-mail they were invited with.
-  await page.getByRole('row').filter({ hasText: memberEmail }).getByRole('button').click();
-  const title = page.locator('.api-person-editor').getByRole('combobox', { name: /^Chức danh/ });
-  await title.selectOption({ label: 'Quản lý dòng họ' });
-  await page.getByRole('button', { name: 'Lưu chức danh' }).click();
-  await expect(page.getByText(/Đã cập nhật chức danh/)).toBeVisible();
+  await page
+    .getByRole('row')
+    .filter({ hasText: memberEmail })
+    .getByRole('button', { name: new RegExp(memberEmail) })
+    .click();
+  const role = page.getByRole('combobox', { name: 'Quyền hệ thống', exact: true });
+  await role.selectOption({ label: 'Quản lý dòng họ' });
+  await page.getByRole('button', { name: 'Lưu quyền', exact: true }).click();
+  await expect(page.getByText(/Đã cập nhật quyền hệ thống/)).toBeVisible();
   const memberships = await call<{
     content: { userId: number; status: string; roleId: number }[];
   }>(request, `/clans/${clan.id}/members?page=0&size=20`, 'GET', undefined, owner.accessToken);

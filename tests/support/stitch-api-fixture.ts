@@ -159,6 +159,7 @@ export async function stitchContracts(page: Page, owner = false): Promise<Stitch
     roleName: 'Clan Member',
     status: 'ACTIVE',
   };
+  const committeeTerms: Array<Record<string, unknown>> = [];
   const reply = (route: Route, data: unknown, status = 200) =>
     route.fulfill({ status, json: { status, data } });
   const deny = (route: Route, status: number) =>
@@ -215,6 +216,46 @@ export async function stitchContracts(page: Page, owner = false): Promise<Stitch
       return reply(route, pagination(Number(membersMatch[1]) === 1 ? [membership] : []));
     }
     if (path === '/clans/1/roles') return reply(route, roles);
+    if (path === '/clans/1/committee-terms' && method === 'GET')
+      return reply(route, committeeTerms);
+    if (path === '/clans/1/committee-terms' && method === 'POST') {
+      const input = body as Record<string, unknown>;
+      const term = {
+        id: 501,
+        clanId: 1,
+        termName: input.termName,
+        termStartDate: input.termStartDate,
+        termEndDate: input.termEndDate,
+        status: input.historical ? 'PAST' : 'DRAFT',
+        description: null,
+        appointments: [],
+      };
+      committeeTerms.push(term);
+      return reply(route, term, 201);
+    }
+    const committeePath =
+      /^\/clans\/1\/committee-terms\/(\d+)(?:\/(activate|close|appointments))?$/.exec(path);
+    if (committeePath && method === 'POST') {
+      const term = committeeTerms.find((row) => row.id === Number(committeePath[1]));
+      if (!term) return deny(route, 404);
+      if (committeePath[2] === 'activate') term.status = 'CURRENT';
+      if (committeePath[2] === 'close') term.status = 'PAST';
+      if (committeePath[2] === 'appointments') {
+        const input = body as Record<string, unknown>;
+        (term.appointments as Array<Record<string, unknown>>).push({
+          id: 701,
+          familyMemberId: input.familyMemberId,
+          fullName:
+            people.find((person) => person.id === input.familyMemberId)?.fullName ?? 'Hồ sơ',
+          userId: null,
+          position: input.position,
+          customPositionTitle: input.customPositionTitle ?? null,
+          startDate: input.startDate,
+          endDate: input.endDate ?? null,
+        });
+      }
+      return reply(route, term, committeePath[2] === 'appointments' ? 201 : 200);
+    }
     if (path === '/clans/1/members/99/role' && method === 'PUT') {
       expect(state.owner).toBe(true);
       membership = {

@@ -18,6 +18,7 @@ import {
 } from '@/features/backend-genealogy/model';
 import { genealogyRepository } from '@/features/backend-genealogy/repository';
 import { useTreeFacts } from '@/features/backend-members/queries';
+import { committeeRepository } from './committee-repository';
 
 type Status = 'ACTIVE' | 'PENDING' | 'INACTIVE' | 'REMOVED' | 'BANNED';
 
@@ -51,6 +52,19 @@ export function useClanRoles(clanId: number) {
       apiDataRequest(`/clans/${resourceId(clanId)}/roles`, z.array(roleSchema), { signal }),
     retry: false,
     staleTime: 60_000,
+  });
+}
+
+export function committeeTermsKey(userId: string, clanId: number) {
+  return ['api', userId, 'committee-terms', clanId] as const;
+}
+
+export function useCommitteeTerms(clanId: number) {
+  const { userId } = useApiClan();
+  return useQuery({
+    queryKey: committeeTermsKey(userId, clanId),
+    queryFn: ({ signal }) => committeeRepository.list(clanId, signal),
+    retry: false,
   });
 }
 
