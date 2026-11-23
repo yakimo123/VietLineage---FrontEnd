@@ -11,11 +11,9 @@ export function readableKinship(text: string | null | undefined, target?: Backen
   if (value.startsWith('phối ngẫu'))
     value = value.replace(
       /^phối ngẫu/,
-      target?.gender === 'FEMALE' ? 'vợ' : target?.gender === 'MALE' ? 'chồng' : 'vợ/chồng',
+      target?.gender === 'FEMALE' ? 'vợ' : target?.gender === 'MALE' ? 'chồng' : 'người kết hôn',
     );
-  value = value
-    .replace(/phối ngẫu/g, 'vợ/chồng')
-    .replace(' (quan hệ lịch sử)', ' (theo quan hệ trước đây)');
+  value = value.replace(' (quan hệ lịch sử)', ' (theo quan hệ trước đây)');
   return value;
 }
 
@@ -65,7 +63,13 @@ export function stepLabel(graph: Pick<BackendGraph, 'edges'>, from: BackendNode,
     return to.gender === 'FEMALE' ? 'Con gái' : to.gender === 'MALE' ? 'Con trai' : 'Con';
   }
   if (edge.type === 'SPOUSE' || edge.type === 'PARTNER')
-    return to.gender === 'FEMALE' ? 'Vợ' : to.gender === 'MALE' ? 'Chồng' : 'Vợ/chồng';
+    return edge.type === 'PARTNER'
+      ? 'Bạn đời'
+      : to.gender === 'FEMALE'
+        ? 'Vợ'
+        : to.gender === 'MALE'
+          ? 'Chồng'
+          : 'Người kết hôn (chưa rõ giới tính)';
   return 'Liên kết';
 }
 

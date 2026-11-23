@@ -45,7 +45,7 @@ const titles: Readonly<Record<string, string>> = {
   '/notifications': 'Thông báo',
   '/settings/privacy': 'Cài đặt riêng tư',
   '/administration': 'Quản trị dòng họ',
-  '/administration/permissions': 'Ban liên lạc & phân quyền',
+  '/administration/permissions': 'Thành viên & phân quyền',
   '/administration/approvals': 'Phê duyệt thay đổi',
   '/administration/activity': 'Lịch sử hoạt động',
   '/administration/public-page': 'Tùy chỉnh trang dòng họ',

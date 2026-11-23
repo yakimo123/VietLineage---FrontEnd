@@ -1,97 +1,41 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  Check,
-  Copy,
-  KeyRound,
-  Link2,
-  MailPlus,
-  Search,
-  ShieldCheck,
-  Unlink,
-  UserPlus,
-  Users,
-} from 'lucide-react';
-import { Badge, EmptyState, SavedMark } from '@/shared/ui';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useMutation } from '@tanstack/react-query';
+import { Check, Copy, Ellipsis, KeyRound, MailPlus, Search, UserPlus } from 'lucide-react';
+import { Badge, EmptyState, MoreActions, SavedMark } from '@/shared/ui';
 import { useGlide } from '@/shared/lib/glide';
+import { nextTabIndex } from '@/shared/lib/tab-navigation';
 import { ApiError } from '@/shared/api/client';
 import { useSession } from '@/features/auth/session';
 import { AdminDialog } from '@/features/administration/components';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
-import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
-import { PanelDialog } from '@/features/backend-workspace/PanelDialog';
 import { backendClanRepository } from '@/features/backend-clan/repository';
 import { formatServerDateTime, type BackendMembership } from '@/features/backend-clan/model';
-import { genealogyRepository } from '@/features/backend-genealogy/repository';
-import { useTreeFacts } from '@/features/backend-members/queries';
-import { MemberPicker, foldVietnamese } from '@/features/backend-members/MemberPicker';
 import { PersonPortrait } from '@/features/backend-members/PersonPortrait';
+import { foldVietnamese } from '@/features/backend-members/MemberPicker';
 import { ApiAdminHeader, OwnerOnly } from './AdminFrame';
-import { useAccountNames, useClanMemberships, useClanRoles, useInvitations } from './queries';
+import {
+  useAccountNames,
+  useClanMemberships,
+  useClanRoles,
+  useCommitteeTerms,
+  useInvitations,
+} from './queries';
 import { AccountPortrait } from './AccountPortrait';
-import { invitationTexts, membershipTexts, roleHint, roleText } from './roles';
+import { invitationTexts, membershipTexts, roleText } from './roles';
+import { CommitteeTermsPanel } from './CommitteeTermsPanel';
+import { MemberAccessDrawer, currentCommitteePositions } from './MemberAccessDrawer';
+import { committeeAppointmentTitle } from './committee-text';
 
 type StatusFilter = 'ACTIVE' | 'PENDING' | 'INACTIVE' | 'REMOVED' | 'BANNED' | 'all';
 
-function TermPreview({ clanName, onClose }: { clanName: string; onClose: () => void }) {
-  const [start, setStart] = useState('');
-  const [end, setEnd] = useState('');
-  const reversed = Boolean(start && end && end < start);
-  return (
-    <PanelDialog
-      title="Xem thử nhiệm kỳ ban liên lạc"
-      subtitle={clanName}
-      onClose={onClose}
-      footer={
-        <button type="button" className="button button-secondary" onClick={onClose}>
-          Đóng
-        </button>
-      }
-    >
-      <Badge tone="gold">Đang hoàn thiện</Badge>
-      <p>
-        Chọn ngày để xem cách nhiệm kỳ hiển thị. Việc lưu nhiệm kỳ và áp dụng chức danh theo thời
-        hạn đang chờ tích hợp.
-      </p>
-      <label className="field">
-        Ngày bắt đầu
-        <input
-          type="date"
-          className="input"
-          value={start}
-          onChange={(event) => setStart(event.target.value)}
-        />
-      </label>
-      <label className="field">
-        Ngày kết thúc
-        <input
-          type="date"
-          className="input"
-          min={start || undefined}
-          value={end}
-          onChange={(event) => setEnd(event.target.value)}
-          aria-invalid={reversed}
-        />
-      </label>
-      {reversed ? (
-        <p className="field-error" role="alert">
-          Ngày kết thúc phải từ ngày bắt đầu trở đi.
-        </p>
-      ) : (
-        start &&
-        end && (
-          <p role="status">
-            Nhiệm kỳ dự kiến từ {start.split('-').reverse().join('/')} đến{' '}
-            {end.split('-').reverse().join('/')}.
-          </p>
-        )
-      )}
-    </PanelDialog>
-  );
-}
+const permissionTabs = [
+  { key: 'members', label: 'Thành viên & quyền' },
+  { key: 'committee', label: 'Ban liên lạc' },
+  { key: 'invitations', label: 'Lời mời' },
+] as const;
+type TabKey = (typeof permissionTabs)[number]['key'];
 
 export function ApiPermissionsPage() {
   return (
@@ -131,16 +75,24 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 function Permissions() {
   const { clan, clanId, tree, refresh } = useActiveClan();
   const { session } = useSession();
+  const [params, setParams] = useSearchParams();
+  const tabParam = params.get('tab');
+  const tab: TabKey = permissionTabs.some((item) => item.key === tabParam)
+    ? (tabParam as TabKey)
+    : 'members';
   const [status, setStatus] = useState<StatusFilter>('ACTIVE');
   const [roleFilter, setRoleFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [dialog, setDialog] = useState<'invite' | 'add' | 'term' | null>(null);
+  const [dialog, setDialog] = useState<'invite' | 'add' | null>(null);
   const [feedback, setFeedback] = useState('');
+  const tabGlide = useGlide<HTMLDivElement>(tab);
+  const activeTab = useRef<HTMLButtonElement>(null);
   const memberships = useClanMemberships(clanId, status === 'all' ? undefined : status);
   const allActive = useClanMemberships(clanId, 'ACTIVE');
   const roles = useClanRoles(clanId);
   const invitations = useInvitations(clanId);
+  const terms = useCommitteeTerms(clanId);
   const names = useAccountNames(clanId, tree?.id);
   const rows = useMemo(() => {
     const words = foldVietnamese(search).split(/\s+/).filter(Boolean);
@@ -156,184 +108,209 @@ function Permissions() {
   const pendingInvites = (invitations.data?.content ?? []).filter(
     (item) => item.status === 'PENDING',
   );
+  const currentTerm = terms.data?.find((term) => term.status === 'CURRENT');
   const me = Number(session?.user.id);
+  const hasFilters = Boolean(search || roleFilter !== 'all' || status !== 'ACTIVE');
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = window.setTimeout(() => setFeedback(''), 6000);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
   const changed = (text: string) => {
     setFeedback(text);
     refresh();
   };
+  const chooseTab = (next: TabKey) => {
+    setSelectedId(null);
+    const nextParams = new URLSearchParams(params);
+    if (next === 'members') nextParams.delete('tab');
+    else nextParams.set('tab', next);
+    setParams(nextParams, { replace: true });
+  };
+  const tabKeyDown = (event: React.KeyboardEvent, index: number) => {
+    const next = nextTabIndex(event.key, index, permissionTabs.length);
+    if (next === null || event.ctrlKey || event.altKey || event.metaKey) return;
+    event.preventDefault();
+    const target = permissionTabs[next]!;
+    chooseTab(target.key);
+    requestAnimationFrame(() => document.getElementById(`permission-tab-${target.key}`)?.focus());
+  };
+  const openMember = (row: BackendMembership) => setSelectedId(row.userId);
   return (
     <div className="administration-page">
       <ApiAdminHeader
-        title="Ban liên lạc & phân quyền"
-        description="Quản lý tài khoản, chức danh và lời mời. Một tài khoản có thể liên kết với hồ sơ của người đó trên cây gia phả."
+        title="Thành viên & phân quyền"
+        description="Quản lý quyền truy cập, liên kết hồ sơ gia phả và chức vụ trong dòng họ."
         actions={
           <>
-            <Link className="button button-secondary" to="/administration">
-              <ArrowLeft size={16} aria-hidden="true" />
-              Quay lại quản trị
-            </Link>
-            <button
-              className="button button-secondary"
-              type="button"
-              onClick={() => setDialog('add')}
-            >
-              <UserPlus size={17} />
-              Thêm tài khoản có sẵn
-            </button>
+            <MoreActions text="Thêm" icon={<UserPlus size={16} aria-hidden="true" />}>
+              <button
+                type="button"
+                className="button button-ghost"
+                onClick={() => setDialog('add')}
+              >
+                <UserPlus size={16} aria-hidden="true" />
+                Thêm tài khoản có sẵn
+              </button>
+            </MoreActions>
             <button
               className="button button-primary"
               type="button"
               onClick={() => setDialog('invite')}
             >
-              <MailPlus size={17} />
+              <MailPlus size={17} aria-hidden="true" />
               Mời thành viên
             </button>
           </>
         }
       />
+      <p className="api-permission-summary">
+        <span>{clan.name}</span>
+        <span aria-hidden="true">·</span>
+        <span>
+          {allActive.data ? `${allActive.data.totalElements} thành viên` : 'Đang tải thành viên…'}
+        </span>
+        <span aria-hidden="true">·</span>
+        <span>
+          {invitations.data ? `${pendingInvites.length} lời mời đang chờ` : 'Đang tải lời mời…'}
+        </span>
+      </p>
       {feedback && (
         <p key={feedback} className="admin-feedback" role="status">
           <SavedMark size={18} /> {feedback}
         </p>
       )}
-      <section className="card admin-term-card">
-        <div>
-          <span className="admin-square-icon">
-            <Users size={26} />
-          </span>
-          <div>
-            <h2>{clan.name}</h2>
-            <p>Tài khoản tham gia và chức danh trong không gian dòng họ.</p>
-          </div>
-          <Badge tone="green">Đang hoạt động</Badge>
-        </div>
-        <dl>
-          <div>
-            <dt>Mã dòng họ</dt>
-            <dd>{clan.code || 'Chưa đặt'}</dd>
-          </div>
-          <div>
-            <dt>Tài khoản tham gia</dt>
-            <dd>{allActive.data ? `${allActive.data.totalElements} tài khoản` : '—'}</dd>
-          </div>
-          <div>
-            <dt>Lời mời đang chờ</dt>
-            <dd>{invitations.data ? `${pendingInvites.length} lời mời` : '—'}</dd>
-          </div>
-          <div>
-            <dt>Quản trị viên chính</dt>
-            <dd>{session?.user.fullName ?? 'Bạn'}</dd>
-          </div>
-        </dl>
-        <div className="notice">
-          <ShieldCheck size={17} />
-          <p>
-            Chức danh giúp mọi người biết ai phụ trách việc gì. Hiện chỉ quản trị viên chính (người
-            tạo dòng họ) được thêm, sửa hoặc duyệt dữ liệu; các thành viên khác gửi đề xuất để
-            duyệt.
-          </p>
-        </div>
-        <div className="inline-actions">
+      <div
+        ref={tabGlide.ref}
+        className="admin-status-tabs api-permission-tabs"
+        role="tablist"
+        aria-label="Khu vực thành viên và phân quyền"
+      >
+        {permissionTabs.map((item, index) => (
           <button
+            key={item.key}
+            ref={tab === item.key ? activeTab : undefined}
+            id={`permission-tab-${item.key}`}
             type="button"
-            className="button button-secondary"
-            onClick={() => setDialog('term')}
+            role="tab"
+            aria-selected={tab === item.key}
+            aria-controls={`permission-panel-${item.key}`}
+            tabIndex={tab === item.key ? 0 : -1}
+            className={tab === item.key ? 'active' : ''}
+            onClick={() => chooseTab(item.key)}
+            onKeyDown={(event) => tabKeyDown(event, index)}
           >
-            Xem thử nhiệm kỳ
+            {item.label}
+            {item.key === 'invitations' && pendingInvites.length > 0 && (
+              <span>{pendingInvites.length}</span>
+            )}
           </button>
-          <Badge tone="gold">Đang hoàn thiện</Badge>
-        </div>
-      </section>
-      {dialog === 'term' && <TermPreview clanName={clan.name} onClose={() => setDialog(null)} />}
-      <div className="admin-permission-layout">
-        <div className="admin-permission-list">
-          <section className="card admin-filter-bar">
-            <label className="admin-search">
-              <Search size={18} />
-              <input
-                className="input"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Tìm theo tên hoặc email…"
-                aria-label="Tìm tài khoản"
-              />
-            </label>
-            <select
-              className="select"
-              value={roleFilter}
-              onChange={(event) => setRoleFilter(event.target.value)}
-              aria-label="Lọc chức danh"
-            >
-              <option value="all">Chức danh: Tất cả</option>
-              {roles.data?.map((role) => (
-                <option key={role.id} value={role.id}>
-                  {roleText(role.code, role.name)}
-                </option>
-              ))}
-            </select>
-            <select
-              className="select"
-              value={status}
-              onChange={(event) => setStatus(event.target.value as StatusFilter)}
-              aria-label="Lọc trạng thái"
-            >
-              <option value="all">Trạng thái: Tất cả</option>
-              {Object.entries(membershipTexts).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <button
-              className="button button-ghost"
-              type="button"
-              onClick={() => {
-                setSearch('');
-                setRoleFilter('all');
-                setStatus('ACTIVE');
-              }}
-            >
-              Đặt lại
-            </button>
-          </section>
-          <section className="card admin-people-table">
-            <div className="admin-section-heading">
-              <h2>Tài khoản & chức danh</h2>
-              <Badge tone="neutral">{rows.length} tài khoản</Badge>
+        ))}
+        {tabGlide.pill}
+      </div>
+      <div
+        id="permission-panel-members"
+        role="tabpanel"
+        aria-labelledby="permission-tab-members"
+        hidden={tab !== 'members'}
+        tabIndex={0}
+      >
+        {tab === 'members' ? (
+          <section className="card api-permission-surface">
+            <div className="api-members-toolbar">
+              <label className="admin-search">
+                <Search size={18} />
+                <input
+                  className="input"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Tìm theo tên hoặc email…"
+                  aria-label="Tìm thành viên"
+                />
+              </label>
+              <select
+                className="select"
+                value={roleFilter}
+                onChange={(event) => setRoleFilter(event.target.value)}
+                aria-label="Lọc quyền hệ thống"
+              >
+                <option value="all">Quyền hệ thống: Tất cả</option>
+                {roles.data?.map((role) => (
+                  <option key={role.id} value={role.id}>
+                    {roleText(role.code, role.name)}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="select"
+                value={status}
+                onChange={(event) => setStatus(event.target.value as StatusFilter)}
+                aria-label="Lọc trạng thái"
+              >
+                <option value="all">Trạng thái: Tất cả</option>
+                {Object.entries(membershipTexts).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              {hasFilters && (
+                <button
+                  className="button button-ghost"
+                  type="button"
+                  onClick={() => {
+                    setSearch('');
+                    setRoleFilter('all');
+                    setStatus('ACTIVE');
+                  }}
+                >
+                  Đặt lại
+                </button>
+              )}
+              <span className="api-members-count">{rows.length} thành viên</span>
             </div>
             {memberships.isPending ? (
-              <WorkspaceSkeleton rows={3} label="Đang tải tài khoản…" />
+              <WorkspaceSkeleton rows={4} label="Đang tải thành viên…" />
             ) : memberships.isError ? (
               <WorkspaceProblem
                 error={memberships.error}
-                scope="danh sách tài khoản"
+                scope="danh sách thành viên"
                 retry={() => void memberships.refetch()}
               />
             ) : rows.length ? (
               <div className="table-wrap">
-                <table className="data-table">
+                <table className="data-table api-members-table">
                   <thead>
                     <tr>
                       <th>Thành viên</th>
-                      <th>Chức danh</th>
+                      <th>Quyền hệ thống</th>
+                      <th>Chức vụ ban liên lạc</th>
                       <th>Trạng thái</th>
+                      <th>
+                        <span className="sr-only">Thao tác</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map((row) => {
                       const person = names.nameOf(row.userId);
                       const role = roles.data?.find((item) => item.id === row.roleId);
+                      const positions = currentTerm
+                        ? currentCommitteePositions(
+                            currentTerm,
+                            row.userId,
+                            person.memberId,
+                            person.linkPending,
+                          ).filter((appointment) => !appointment.endDate)
+                        : [];
                       return (
-                        <tr
-                          key={row.id}
-                          className={selectedId === row.userId ? 'admin-selected-row' : ''}
-                        >
+                        <tr key={row.id} className={selectedId === row.userId ? 'is-selected' : ''}>
                           <td>
                             <button
                               type="button"
                               className="admin-person admin-person-button"
-                              aria-pressed={selectedId === row.userId}
-                              onClick={() => setSelectedId(row.userId)}
+                              aria-haspopup="dialog"
+                              onClick={() => openMember(row)}
                             >
                               <AccountPortrait person={person} />
                               <span>
@@ -360,6 +337,17 @@ function Permissions() {
                                 : ''}
                             </small>
                           </td>
+                          <td className="api-member-positions">
+                            {terms.isPending ? (
+                              <span className="muted">Đang tải…</span>
+                            ) : terms.isError ? (
+                              <span className="muted">—</span>
+                            ) : positions.length ? (
+                              positions.map(committeeAppointmentTitle).join(', ')
+                            ) : (
+                              <span className="muted">Chưa có</span>
+                            )}
+                          </td>
                           <td>
                             <Badge
                               tone={
@@ -373,6 +361,17 @@ function Permissions() {
                               {membershipTexts[row.status]}
                             </Badge>
                           </td>
+                          <td className="api-member-row-action">
+                            <button
+                              type="button"
+                              className="icon-button"
+                              aria-label={`Mở thông tin ${person.name}`}
+                              title={`Mở thông tin ${person.name}`}
+                              onClick={() => openMember(row)}
+                            >
+                              <Ellipsis size={18} aria-hidden="true" />
+                            </button>
+                          </td>
                         </tr>
                       );
                     })}
@@ -381,29 +380,45 @@ function Permissions() {
               </div>
             ) : (
               <EmptyState
-                title="Không có tài khoản phù hợp"
+                title="Không có thành viên phù hợp"
                 description="Thử bỏ bớt bộ lọc hoặc mời thêm thành viên."
               />
             )}
           </section>
-        </div>
-        {selected ? (
-          <PersonEditor
-            key={`${selected.id}-${selected.roleId}`}
+        ) : null}
+      </div>
+      <div
+        id="permission-panel-committee"
+        role="tabpanel"
+        aria-labelledby="permission-tab-committee"
+        hidden={tab !== 'committee'}
+        tabIndex={0}
+      >
+        {tab === 'committee' ? <CommitteeTermsPanel /> : null}
+      </div>
+      <div
+        id="permission-panel-invitations"
+        role="tabpanel"
+        aria-labelledby="permission-tab-invitations"
+        hidden={tab !== 'invitations'}
+        tabIndex={0}
+      >
+        {tab === 'invitations' ? <InvitationsPanel /> : null}
+      </div>
+      {selected && (
+        <AdminDialog title="Chỉnh sửa thành viên" drawer onClose={() => setSelectedId(null)}>
+          <MemberAccessDrawer
+            key={selected.id}
             row={selected}
             isMe={selected.userId === me}
-            onDone={changed}
+            onChanged={refresh}
+            onManageCommittee={() => {
+              setSelectedId(null);
+              chooseTab('committee');
+            }}
           />
-        ) : (
-          <section className="card admin-section">
-            <EmptyState
-              title="Chọn một tài khoản"
-              description="Chức danh và liên kết hồ sơ gia phả sẽ hiện ở đây."
-            />
-          </section>
-        )}
-      </div>
-      <InvitationList onInvite={() => setDialog('invite')} />
+        </AdminDialog>
+      )}
       {dialog === 'invite' && (
         <InviteDialog
           onClose={() => setDialog(null)}
@@ -425,222 +440,7 @@ function Permissions() {
   );
 }
 
-/** The "Quản lý dòng họ" title before the clan has it: created on save, then given. */
-const newManagerTitle = -1;
-
-function PersonEditor({
-  row,
-  isMe,
-  onDone,
-}: {
-  row: BackendMembership;
-  isMe: boolean;
-  onDone: (text: string) => void;
-}) {
-  const { clanId, tree, userId } = useActiveClan();
-  const client = useQueryClient();
-  const roles = useClanRoles(clanId);
-  const names = useAccountNames(clanId, tree?.id);
-  const facts = useTreeFacts(tree?.id);
-  const person = names.nameOf(row.userId);
-  const [roleId, setRoleId] = useState(row.roleId ?? 0);
-  const [memberId, setMemberId] = useState<number | null>(null);
-  const [confirmRevoke, setConfirmRevoke] = useState(false);
-  const link = names.links.find(
-    (item) => item.targetUserId === row.userId && item.status !== 'REVOKED',
-  );
-  const hasManager = roles.data?.some((item) => item.code === 'CLAN_MANAGER') ?? true;
-  const saveRole = useMutation({
-    mutationFn: async () => {
-      let id = roleId;
-      // A new clan starts with two titles; "Quản lý dòng họ" is added the first time it is given.
-      if (id === newManagerTitle) {
-        const created = await backendClanRepository.createRole(clanId, {
-          code: 'CLAN_MANAGER',
-          name: roleText('CLAN_MANAGER'),
-          description: roleHint('CLAN_MANAGER'),
-        });
-        void client.invalidateQueries({ queryKey: ['api', userId, 'clan-roles', clanId] });
-        if (!created)
-          throw new Error('Chưa thêm được chức danh “Quản lý dòng họ”. Vui lòng thử lại.');
-        // Trying again after a refused assignment gives the title just added, not a second one.
-        setRoleId(created.id);
-        id = created.id;
-      }
-      return backendClanRepository.assignRole(clanId, row.userId, id);
-    },
-    onSuccess: () => onDone(`Đã cập nhật chức danh cho ${person.name}.`),
-    onError: () =>
-      void client.invalidateQueries({ queryKey: ['api', userId, 'clan-roles', clanId] }),
-  });
-  const createLink = useMutation({
-    mutationFn: () => genealogyRepository.link(tree!.id, memberId!, row.userId),
-    onSuccess: () =>
-      onDone(
-        `Đã gửi liên kết hồ sơ. ${person.name} cần đăng nhập và xác nhận trong trang Hồ sơ cá nhân.`,
-      ),
-  });
-  const revoke = useMutation({
-    mutationFn: () => genealogyRepository.linkCommand(tree!.id, link!.id, link!.version, 'revoke'),
-    onSuccess: () => {
-      setConfirmRevoke(false);
-      onDone(`Đã gỡ liên kết hồ sơ của ${person.name}.`);
-    },
-  });
-  const role =
-    roleId === newManagerTitle
-      ? { code: 'CLAN_MANAGER' }
-      : roles.data?.find((item) => item.id === roleId);
-  const profile = link ? facts.facts?.byId.get(link.memberId) : undefined;
-  const linkedIds = names.links
-    .filter((item) => item.status !== 'REVOKED')
-    .map((item) => item.memberId);
-  return (
-    <section className="card admin-section api-person-editor">
-      <div className="api-person-head">
-        <AccountPortrait person={person} size="lg" />
-        <div>
-          <h2>{person.name}</h2>
-          <p>{person.email ?? 'Tài khoản VietLineage'}</p>
-          <Badge tone={row.status === 'ACTIVE' ? 'green' : 'neutral'}>
-            {membershipTexts[row.status]}
-          </Badge>
-        </div>
-      </div>
-      <div className="api-editor-block">
-        <h3>Chức danh trong dòng họ</h3>
-        <label className="field">
-          Chức danh
-          <select
-            className="select"
-            value={roleId}
-            disabled={saveRole.isPending || roles.isPending}
-            onChange={(event) => setRoleId(Number(event.target.value))}
-          >
-            {!row.roleId && <option value={0}>Thành viên dòng họ (mặc định)</option>}
-            {roles.data
-              ?.filter((item) => row.roleId || item.code !== 'CLAN_MEMBER')
-              .map((item) => (
-                <option key={item.id} value={item.id}>
-                  {roleText(item.code, item.name)}
-                </option>
-              ))}
-            {!hasManager && <option value={newManagerTitle}>{roleText('CLAN_MANAGER')}</option>}
-          </select>
-        </label>
-        {role && <p className="muted">{roleHint(role.code)}</p>}
-        {isMe && (
-          <p className="muted">
-            Bạn là quản trị viên chính; quyền quản trị của bạn không phụ thuộc chức danh.
-          </p>
-        )}
-        {saveRole.isError && <WorkspaceProblem error={saveRole.error} scope="chức danh" compact />}
-        <button
-          type="button"
-          className="button button-primary"
-          disabled={!roleId || roleId === row.roleId || saveRole.isPending}
-          onClick={() => saveRole.mutate()}
-        >
-          {saveRole.isPending ? 'Đang lưu…' : 'Lưu chức danh'}
-        </button>
-      </div>
-      <div className="api-editor-block">
-        <h3>Hồ sơ trong cây gia phả</h3>
-        {!tree ? (
-          <p className="muted">Dòng họ chưa có cây gia phả để liên kết.</p>
-        ) : link ? (
-          <>
-            <div className="api-link-card">
-              <Link2 size={18} aria-hidden="true" />
-              <span>
-                {profile ? (
-                  <Link to={`/members/${profile.id}`}>{profile.fullName}</Link>
-                ) : (
-                  'Hồ sơ trong cây'
-                )}
-                <small>
-                  {link.status === 'PENDING'
-                    ? 'Đang chờ người dùng xác nhận'
-                    : 'Đã xác nhận liên kết'}
-                </small>
-              </span>
-            </div>
-            <button
-              type="button"
-              className="button button-ghost"
-              onClick={() => setConfirmRevoke(true)}
-            >
-              <Unlink size={16} aria-hidden="true" />
-              Gỡ liên kết
-            </button>
-          </>
-        ) : (
-          <>
-            <p className="muted">
-              Liên kết giúp người này thấy “Hồ sơ của bạn” và dòng dõi của mình trên bảng điều
-              khiển.
-            </p>
-            {facts.facts && (
-              <MemberPicker
-                label="Chọn hồ sơ"
-                value={memberId}
-                onChange={setMemberId}
-                people={facts.facts.graph.nodes}
-                generations={facts.facts.generations.of}
-                exclude={linkedIds}
-              />
-            )}
-            {createLink.isError && (
-              <WorkspaceProblem
-                error={createLink.error}
-                scope="liên kết"
-                compact
-                description={
-                  createLink.error instanceof ApiError && createLink.error.status === 409
-                    ? 'Hồ sơ hoặc tài khoản này đã có liên kết khác.'
-                    : undefined
-                }
-              />
-            )}
-            <button
-              type="button"
-              className="button button-secondary"
-              disabled={!memberId || createLink.isPending}
-              onClick={() => createLink.mutate()}
-            >
-              <Link2 size={16} aria-hidden="true" />
-              {createLink.isPending ? 'Đang gửi…' : 'Gửi liên kết để xác nhận'}
-            </button>
-          </>
-        )}
-      </div>
-      {/* Outside the block above, so the block's text styles never reach the dialog. */}
-      {tree && link && (
-        <ConfirmDialog
-          open={confirmRevoke}
-          title="Gỡ liên kết hồ sơ?"
-          confirmLabel="Gỡ liên kết"
-          danger
-          pending={revoke.isPending}
-          error={revoke.isError ? revoke.error : undefined}
-          onConfirm={() => revoke.mutate()}
-          onClose={() => {
-            setConfirmRevoke(false);
-            revoke.reset();
-          }}
-        >
-          <p>
-            Tài khoản {person.email ?? person.name} sẽ không còn gắn với hồ sơ{' '}
-            {profile?.fullName ?? 'này'} trong cây gia phả. Hồ sơ vẫn giữ nguyên và có thể liên kết
-            lại sau.
-          </p>
-        </ConfirmDialog>
-      )}
-    </section>
-  );
-}
-
-function InvitationList({ onInvite }: { onInvite: () => void }) {
+function InvitationsPanel() {
   const { clanId } = useActiveClan();
   const invitations = useInvitations(clanId);
   const [show, setShow] = useState<'PENDING' | 'all'>('PENDING');
@@ -649,44 +449,35 @@ function InvitationList({ onInvite }: { onInvite: () => void }) {
     (item) => show === 'all' || item.status === 'PENDING',
   );
   return (
-    <section className="card admin-section api-invitations">
+    <section className="card api-permission-surface api-invitations">
       <div className="admin-section-heading">
         <div>
           <h2>Lời mời tham gia</h2>
-          <p>
-            Mỗi lời mời có hiệu lực 7 ngày. Người nhận đăng nhập bằng đúng email được mời rồi nhập
-            mã.
-          </p>
+          <p>Lời mời có hiệu lực 7 ngày. Sao chép liên kết để gửi lại cho người nhận.</p>
         </div>
-        <div className="inline-actions">
-          <div
-            ref={filterGlide.ref}
-            className="api-segmented"
-            role="radiogroup"
-            aria-label="Lọc lời mời"
+        <div
+          ref={filterGlide.ref}
+          className="api-segmented"
+          role="radiogroup"
+          aria-label="Lọc lời mời"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={show === 'PENDING'}
+            onClick={() => setShow('PENDING')}
           >
-            <button
-              type="button"
-              role="radio"
-              aria-checked={show === 'PENDING'}
-              onClick={() => setShow('PENDING')}
-            >
-              Đang chờ
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={show === 'all'}
-              onClick={() => setShow('all')}
-            >
-              Tất cả
-            </button>
-            {filterGlide.pill}
-          </div>
-          <button type="button" className="button button-secondary" onClick={onInvite}>
-            <MailPlus size={16} aria-hidden="true" />
-            Mời thêm
+            Đang chờ
           </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={show === 'all'}
+            onClick={() => setShow('all')}
+          >
+            Tất cả
+          </button>
+          {filterGlide.pill}
         </div>
       </div>
       {invitations.isPending ? (
@@ -700,7 +491,7 @@ function InvitationList({ onInvite }: { onInvite: () => void }) {
         />
       ) : rows.length ? (
         <div className="table-wrap">
-          <table className="data-table">
+          <table className="data-table api-invitations-table">
             <thead>
               <tr>
                 <th>Email được mời</th>
@@ -743,7 +534,7 @@ function InvitationList({ onInvite }: { onInvite: () => void }) {
           </table>
         </div>
       ) : (
-        <p className="muted">
+        <p className="api-invitations-empty">
           {show === 'PENDING' ? 'Không có lời mời nào đang chờ.' : 'Chưa gửi lời mời nào.'}
         </p>
       )}
@@ -758,16 +549,13 @@ function InviteDialog({
   onClose: () => void;
   onCreated: (email: string) => void;
 }) {
-  const { clanId, clan, refresh } = useActiveClan();
+  const { clanId, clan } = useActiveClan();
   const { session } = useSession();
   const [email, setEmail] = useState('');
   const create = useMutation({
     mutationFn: () =>
       backendClanRepository.createInvitation(clanId, Number(session!.user.id), email),
-    onSuccess: () => {
-      onCreated(email.trim());
-      refresh();
-    },
+    onSuccess: () => onCreated(email.trim()),
   });
   const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   return (
@@ -802,7 +590,7 @@ function InviteDialog({
             if (valid) create.mutate();
           }}
         >
-          <p className="muted">Người được mời sẽ tham gia {clan.name} với chức danh thành viên.</p>
+          <p className="muted">Người được mời sẽ tham gia {clan.name} với vai trò thành viên.</p>
           <label className="field">
             Email người được mời
             <input
@@ -928,7 +716,7 @@ function AddExistingDialog({
         )}
         {candidate && !candidate.alreadyMember && (
           <label className="field">
-            Chức danh
+            Quyền hệ thống
             <select
               className="select"
               value={roleId}

@@ -163,7 +163,7 @@ function Overview() {
             },
             {
               path: '/administration/permissions',
-              label: 'Ban liên lạc & phân quyền',
+              label: 'Thành viên & phân quyền',
               icon: ShieldCheck,
             },
             { path: '/administration/activity', label: 'Lịch sử hoạt động', icon: History },

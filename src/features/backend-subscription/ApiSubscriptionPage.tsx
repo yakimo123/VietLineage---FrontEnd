@@ -242,11 +242,13 @@ function CheckoutDialog({
   clanName,
   onClose,
   onPaymentClosed,
+  onTransfer,
 }: {
   plan: SubscriptionPlan;
   clanName: string;
   onClose: () => void;
   onPaymentClosed: () => void;
+  onTransfer: (order: SubscriptionOrder) => void;
 }) {
   const { clanId, userId } = useActiveClan();
   const queryClient = useQueryClient();
@@ -284,11 +286,19 @@ function CheckoutDialog({
         throw error;
       }
       // The order exists now; an unexpected link stops here and the order stays in history.
-      return checkoutUrl(order.paymentUrl);
+      if (order.paymentProvider === 'SEPAY' && !order.transfer)
+        throw new Error('Máy chủ chưa trả thông tin chuyển khoản cho đơn này.');
+      if (order.paymentProvider !== 'SEPAY') checkoutUrl(order.paymentUrl);
+      return order;
     },
-    onSuccess: (url) => {
+    onSuccess: (order) => {
+      if (order.paymentProvider === 'SEPAY' && order.transfer) {
+        onTransfer(order);
+        requestClose();
+        return;
+      }
       setLeaving(true);
-      leaveFor(url);
+      leaveFor(checkoutUrl(order.paymentUrl));
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: subscriptionKeys.orders(userId) });
@@ -329,11 +339,11 @@ function CheckoutDialog({
           <X size={21} />
         </button>
       </div>
-      <p className="eyebrow">Thanh toán qua VNPay</p>
+      <p className="eyebrow">Thanh toán gói dịch vụ</p>
       <h2 id="api-subscription-checkout-title">Mua gói cho {clanName}</h2>
       <p className="muted">
-        Bạn sẽ được chuyển sang trang VNPay để thanh toán. Gói chỉ có hiệu lực khi VNPay xác nhận
-        với VietLineage.
+        Sau khi tạo đơn, VietLineage sẽ hiển thị hướng dẫn chuyển khoản hoặc mở cổng thanh toán. Gói
+        có hiệu lực khi máy chủ xác nhận đã nhận tiền.
       </p>
       <div className="subscription-checkout-summary">
         <div>
@@ -348,8 +358,8 @@ function CheckoutDialog({
       <div className="subscription-notice">
         <ShieldCheck size={18} aria-hidden="true" />
         <p>
-          Cổng VNPay đang dùng là môi trường thử (sandbox): thanh toán bằng thẻ thử của VNPay, không
-          trừ tiền thật. Đơn chờ thanh toán tự hết hạn sau 15 phút; mỗi dòng họ chỉ có một đơn chờ.
+          Kiểm tra tài khoản nhận, số tiền, nội dung và môi trường thanh toán trên đơn trước khi trả
+          tiền. Mỗi dòng họ chỉ có một đơn chờ thanh toán.
         </p>
       </div>
       <label className="subscription-consent">
@@ -359,10 +369,7 @@ function CheckoutDialog({
           disabled={busy}
           onChange={(event) => setAccepted(event.target.checked)}
         />
-        <span>
-          Tôi hiểu việc quay lại trang này sau khi thanh toán chưa phải là xác nhận; gói chỉ kích
-          hoạt khi VietLineage nhận kết quả từ VNPay.
-        </span>
+        <span>Tôi hiểu gói chỉ kích hoạt khi VietLineage nhận được xác nhận thanh toán.</span>
       </label>
       {create.isError && (
         <p className="api-subscription-error" role="alert">
@@ -385,10 +392,10 @@ function CheckoutDialog({
           onClick={() => create.mutate()}
         >
           {leaving
-            ? 'Đang chuyển sang VNPay…'
+            ? 'Đang mở thanh toán…'
             : create.isPending
               ? 'Đang tạo đơn…'
-              : 'Thanh toán qua VNPay'}
+              : 'Tạo đơn thanh toán'}
           {!busy && <ArrowUpRight size={16} aria-hidden="true" />}
         </button>
       </div>
@@ -419,13 +426,14 @@ export function ApiSubscriptionPage() {
   }, [returned]);
   const [checkout, setCheckout] = useState<SubscriptionPlan | null>(null);
   const [paymentClosed, setPaymentClosed] = useState(false);
+  const [transferOrder, setTransferOrder] = useState<SubscriptionOrder | null>(null);
   const [cancelTarget, setCancelTarget] = useState<ClanSubscription | null>(null);
   const [actionProblem, setActionProblem] = useState<unknown>(null);
   const plans = useSubscriptionPlans(userId);
   const current = useClanSubscription(userId, clanId);
   const usage = useSubscriptionUsage(userId, clanId, owner);
   const [orderSettled, setOrderSettled] = useState(false);
-  const watching = Boolean(returned) && !watchExpired && !orderSettled;
+  const watching = (Boolean(returned) && !watchExpired && !orderSettled) || Boolean(transferOrder);
   const personalOrders = useMySubscriptionOrders(userId, watching, Boolean(returned));
   const orders = useClanSubscriptionOrders(userId, clanId, watching);
   const allOrders = [...(orders.data?.content ?? []), ...(personalOrders.data?.content ?? [])];
@@ -442,15 +450,32 @@ export function ApiSubscriptionPage() {
     void queryClient.invalidateQueries({ queryKey: subscriptionKeys.usage(userId, clanId) });
   }, [settledNow, orderSettled, queryClient, userId, clanId]);
   const pendingOrder = clanOrders.find((order) => order.state === 'PENDING');
+  const transferCurrent =
+    transferOrder && clanOrders.find((order) => order.id === transferOrder.id);
+  useEffect(() => {
+    if (!transferOrder || !transferCurrent || transferCurrent.state === 'PENDING') return;
+    setTransferOrder(null);
+    void queryClient.invalidateQueries({ queryKey: subscriptionKeys.current(userId, clanId) });
+    void queryClient.invalidateQueries({ queryKey: subscriptionKeys.usage(userId, clanId) });
+  }, [transferOrder, transferCurrent, queryClient, userId, clanId]);
   const resume = useMutation({
     mutationFn: async (order: SubscriptionOrder) => {
       const fresh = await subscriptionApi.clanOrder(clanId, order.id);
       if (fresh.state !== 'PENDING')
         throw new Error('Đơn không còn chờ thanh toán. Lịch sử đơn đã được tải lại.');
-      return checkoutUrl(fresh.paymentUrl);
+      if (fresh.paymentProvider === 'SEPAY' && !fresh.transfer)
+        throw new Error('Máy chủ chưa trả thông tin chuyển khoản cho đơn này.');
+      if (fresh.paymentProvider !== 'SEPAY') checkoutUrl(fresh.paymentUrl);
+      return fresh;
     },
     onMutate: () => setActionProblem(null),
-    onSuccess: (url) => leaveFor(url),
+    onSuccess: (order) => {
+      if (order.paymentProvider === 'SEPAY' && order.transfer) {
+        setTransferOrder(order);
+      } else {
+        leaveFor(checkoutUrl(order.paymentUrl));
+      }
+    },
     onError: (error) => {
       setActionProblem(error);
       void queryClient.invalidateQueries({ queryKey: subscriptionKeys.orders(userId) });
@@ -487,14 +512,15 @@ export function ApiSubscriptionPage() {
   const plansList = plans.data ?? [];
   const runningPaid =
     current.data && current.data.planCode !== FREE_PLAN ? current.data.planCode : null;
-  const knownPaymentClosed = paymentClosed || Boolean(pendingOrder && !pendingOrder.paymentUrl);
+  const knownPaymentClosed =
+    paymentClosed || Boolean(pendingOrder && !pendingOrder.paymentUrl && !pendingOrder.transfer);
   const buyDisabledReason =
     isOwner === undefined
       ? 'Đang kiểm tra quyền của bạn trong dòng họ…'
       : !owner
         ? 'Chỉ chủ dòng họ mua hoặc gia hạn gói.'
         : knownPaymentClosed
-          ? 'Thanh toán VNPay chưa được bật trên hệ thống này nên chưa mua được gói.'
+          ? 'Thanh toán chưa được bật trên hệ thống này nên chưa mua được gói.'
           : pendingOrder
             ? 'Dòng họ đang có một đơn chờ thanh toán. Hãy tiếp tục hoặc hủy đơn đó trước.'
             : null;
@@ -609,7 +635,7 @@ export function ApiSubscriptionPage() {
                     <span>/ {formatCount(plan.durationDays)} ngày</span>
                   </div>
                   <p className="subscription-plan-price-note">
-                    Thanh toán qua VNPay · không tự gia hạn
+                    Thanh toán chuyển khoản hoặc VNPay · không tự gia hạn
                   </p>
                   <ul>
                     <li>
@@ -667,16 +693,20 @@ export function ApiSubscriptionPage() {
               <strong>Có đơn chờ thanh toán</strong>
               <small>
                 Hết hạn lúc {formatMoment(pendingOrder.paymentExpiresAt)}. Gói chỉ thay đổi khi
-                VNPay xác nhận với VietLineage.
+                VietLineage nhận xác nhận thanh toán.
               </small>
             </span>
             <button
               className="button button-primary"
               type="button"
-              disabled={resume.isPending || cancel.isPending || !pendingOrder.paymentUrl}
+              disabled={
+                resume.isPending ||
+                cancel.isPending ||
+                (!pendingOrder.paymentUrl && !pendingOrder.transfer)
+              }
               onClick={() => resume.mutate(pendingOrder)}
             >
-              {resume.isPending ? 'Đang mở VNPay…' : 'Tiếp tục thanh toán'}
+              {resume.isPending ? 'Đang tải đơn…' : 'Tiếp tục thanh toán'}
             </button>
             <button
               className="button button-secondary"
@@ -687,6 +717,51 @@ export function ApiSubscriptionPage() {
               {cancel.isPending ? 'Đang hủy…' : 'Hủy đơn'}
             </button>
           </div>
+        )}
+        {transferOrder?.transfer && pendingOrder?.id === transferOrder.id && (
+          <section className="subscription-transfer" aria-label="Thông tin chuyển khoản mua gói">
+            <h3>Chuyển khoản để thanh toán gói</h3>
+            {transferOrder.transfer.environment === 'SANDBOX' && (
+              <p>Đơn thử nghiệm SePay. Chỉ dùng giao dịch mô phỏng trong Test Mode.</p>
+            )}
+            <p>
+              Ngân hàng: <strong>{transferOrder.transfer.bankCode}</strong>
+            </p>
+            <p>
+              Số tài khoản: <strong>{transferOrder.transfer.accountNumber}</strong>
+            </p>
+            <p>
+              Chủ tài khoản: <strong>{transferOrder.transfer.holderName}</strong>
+            </p>
+            <p>
+              Số tiền:{' '}
+              <strong>{formatMoney(transferOrder.transfer.amount, transferOrder.currency)}</strong>
+            </p>
+            <p>
+              Nội dung chuyển khoản: <strong>{transferOrder.transfer.transferContent}</strong>
+            </p>
+            {(() => {
+              try {
+                const qr = new URL(transferOrder.transfer.qrUrl);
+                return qr.protocol === 'https:' && qr.hostname === 'vietqr.app' ? (
+                  <img src={qr.href} alt="Mã QR chuyển khoản mua gói" width="220" height="220" />
+                ) : null;
+              } catch {
+                return null;
+              }
+            })()}
+            <p>
+              Giữ nguyên số tiền và nội dung. Gói chỉ kích hoạt sau khi VietLineage nhận webhook
+              SePay.
+            </p>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => setTransferOrder(null)}
+            >
+              Đóng thông tin chuyển khoản
+            </button>
+          </section>
         )}
         {actionProblem !== null && (
           <WorkspaceProblem error={actionProblem} scope="đơn mua gói" compact />
@@ -802,6 +877,7 @@ export function ApiSubscriptionPage() {
           clanName={clan.name}
           onClose={() => setCheckout(null)}
           onPaymentClosed={() => setPaymentClosed(true)}
+          onTransfer={setTransferOrder}
         />
       )}
     </div>

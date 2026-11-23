@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Gói dịch vụ của dòng họ (BE `module/subscription`, VNPay sandbox). Giá, thời hạn và hạn mức
+ * Gói dịch vụ của dòng họ (BE `module/subscription`, SePay và VNPay). Giá, thời hạn và hạn mức
  * luôn do máy chủ trả về; trình duyệt chỉ hiển thị và không bao giờ tự coi một đơn là đã trả.
  */
 const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
@@ -67,6 +67,18 @@ export const orderSchema = z.object({
   version,
   paymentExpiresAt: instant,
   paymentUrl: z.string().max(4096).nullish(),
+  paymentProvider: z.enum(['VNPAY', 'SEPAY']).nullish(),
+  transfer: z
+    .object({
+      environment: z.enum(['SANDBOX', 'LIVE']),
+      bankCode: z.string().min(2).max(32),
+      accountNumber: z.string().min(6).max(64),
+      holderName: z.string().min(1).max(255),
+      amount: money,
+      transferContent: z.string().min(1).max(128),
+      qrUrl: z.string().url().max(4096),
+    })
+    .nullish(),
 });
 export type SubscriptionOrder = z.infer<typeof orderSchema>;
 

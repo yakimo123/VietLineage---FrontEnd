@@ -74,6 +74,8 @@ const codeMessages: Record<string, string> = {
   RECOVERY_UNAVAILABLE: 'Khôi phục tài khoản qua email đang tạm gián đoạn. Vui lòng thử lại sau.',
   CLAN_DELETE_BLOCKED:
     'Chưa thể xóa dòng họ khi còn cây gia phả, sự kiện hoặc website liên quan. Dữ liệu được giữ nguyên.',
+  COMMITTEE_TERM_CONFLICT:
+    'Nhiệm kỳ hoặc chức vụ đang trùng thời gian, chưa đủ điều kiện kích hoạt, hoặc đã được thay đổi. Hãy tải lại và kiểm tra.',
   ALREADY_MEMBER: 'Tài khoản này đã là thành viên của dòng họ.',
   MEMBERSHIP_PENDING: 'Tài khoản này đang chờ xác nhận tham gia dòng họ.',
   MEMBERSHIP_BANNED: 'Tài khoản này đang bị chặn khỏi dòng họ.',
