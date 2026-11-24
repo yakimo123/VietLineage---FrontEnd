@@ -1,5 +1,5 @@
 import { lazy, useState, type ComponentType } from 'react';
-import { Navigate, Route } from 'react-router-dom';
+import { Navigate, Route, useLocation } from 'react-router-dom';
 import { registerScreens } from '@/shared/lib/screen-preload';
 import { ApiAppLayout } from '../layouts/ApiAppLayout';
 
@@ -146,11 +146,17 @@ const framedScreens: ReadonlyArray<readonly [string, Screen]> = [
   ['/administration/permissions', ApiPermissionsPage],
   ['/administration/approvals', ApiApprovalsPage],
   ['/administration/activity', ApiActivityPage],
-  ['/administration/public-page', ApiWebsiteEditorPage],
   ['/website', ApiWebsitePage],
+  ['/website/edit', ApiWebsiteEditorPage],
   ['/settings/privacy', ApiSettingsPage],
   ['/account', ApiAccountPage],
 ];
+
+/** The editor left the administration area; its old address (links, bookmarks) still opens it. */
+function WebsiteEditorMoved() {
+  const { search, hash } = useLocation();
+  return <Navigate to={`/website/edit${search}${hash}`} replace />;
+}
 
 /** Server-connected routes: the same Stitch URLs and frame as the local demo. */
 export function apiAppRoutes() {
@@ -160,6 +166,7 @@ export function apiAppRoutes() {
       <Route path="/workspace/*" element={<Navigate to="/dashboard" replace />} />
       <Route path="/join" element={<ApiJoinPage />} />
       <Route path="/families/:familySlug/join" element={<Navigate to="/join" replace />} />
+      <Route path="/administration/public-page" element={<WebsiteEditorMoved />} />
       <Route path="/platform" element={<ApiPlatformPage />} />
       <Route element={<ApiAppLayout />}>
         {framedScreens.map(([path, Screen]) => (

@@ -75,18 +75,18 @@ test('a save refused as stale keeps the draft, says why and publishes nothing', 
     },
   });
   await signIn(page, rec);
-  const websiteLink = page.locator('aside.desktop-sidebar').getByRole('link', {
-    name: 'Website dòng họ',
-    exact: true,
-  });
+  // The clan website is its own sidebar group (leader, 14/11): the page, then its editor.
+  const sidebar = page.locator('aside.desktop-sidebar');
+  await expect(sidebar.getByRole('button', { name: 'Website dòng họ' })).toBeVisible();
+  const websiteLink = sidebar.getByRole('link', { name: 'Tùy chỉnh trang', exact: true });
   await websiteLink.click();
+  await expect(page).toHaveURL(/\/website\/edit$/);
   await expect(websiteLink).toHaveAttribute('aria-current', 'page');
-  await expect(
-    page.locator('aside.desktop-sidebar').getByRole('link', {
-      name: 'Quản trị dòng họ',
-      exact: true,
-    }),
-  ).not.toHaveAttribute('aria-current', 'page');
+  for (const other of ['Trang dòng họ', 'Quản trị dòng họ'])
+    await expect(sidebar.getByRole('link', { name: other, exact: true })).not.toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   await expect(page.getByRole('navigation', { name: 'Chức năng quản trị' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Tùy chỉnh trang dòng họ' })).toBeVisible();
   const title = page.getByLabel(/^Tên trang/);
@@ -119,7 +119,7 @@ test('a save refused as stale keeps the draft, says why and publishes nothing', 
   const leave = page.getByRole('dialog', { name: 'Rời trang khi chưa lưu?' });
   await expect(leave).toBeVisible();
   await leave.getByRole('button', { name: 'Tiếp tục chỉnh sửa' }).click();
-  await expect(page).toHaveURL(/\/administration\/public-page$/);
+  await expect(page).toHaveURL(/\/website\/edit$/);
   await expect(title).toHaveValue('Bản mới chưa lưu vì xung đột');
   // The page was read again, so the next save carries the newer copy's number.
   await page.getByRole('button', { name: 'Lưu thay đổi' }).click();
@@ -151,7 +151,9 @@ test('publishing needs an explicit acknowledgement and keeps the page inside the
     },
   });
   await signIn(page, rec);
+  // The editor's old address still opens it, at its new one.
   await go(page, '/administration/public-page');
+  await expect(page).toHaveURL(/\/website\/edit$/);
   await expect(page.getByText('Chưa xuất bản', { exact: true })).toBeVisible();
   // Opening and leaving the dialog sends nothing.
   await page.getByRole('button', { name: 'Xuất bản cho thành viên' }).click();
@@ -332,6 +334,13 @@ test('a member reads the clan page laid out like a clan home page, with the next
     '/tree',
   );
   await expect(page.getByRole('link', { name: 'Chỉnh sửa trang' })).toHaveCount(0);
+  // A member finds the page in the website group, lit, without the owner's editor.
+  const sidebar = page.locator('aside.desktop-sidebar');
+  await expect(sidebar.getByRole('link', { name: 'Trang dòng họ', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(sidebar.getByRole('link', { name: 'Tùy chỉnh trang', exact: true })).toHaveCount(0);
   // News cards carry the date, title, summary and "Đọc bài", and no empty picture box.
   const news = page.getByRole('region', { name: 'Tin tức dòng họ' });
   await expect(
@@ -398,6 +407,94 @@ test('a member reads the clan page laid out like a clan home page, with the next
   expect(traffic.writes).toEqual([]);
 });
 
+test('the clan page goes full screen on its own, keeps it while a post is read, and leaves it every way', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const member = recording('member');
+  const post = readerPosts[0]!;
+  const traffic = await serve(page, member, {
+    ...publishedPage(readerPosts),
+    [`GET /clans/3/website/content/posts/${post.slug}`]: answer(200, {
+      ...post,
+      content: 'Mời con cháu về nhà thờ họ dự lễ giỗ cụ tổ.',
+    }),
+  });
+  await signIn(page, member);
+  await go(page, '/website');
+  const sidebar = page.locator('aside.desktop-sidebar');
+  const stage = page.locator('.api-site-stage');
+  const enter = page.getByRole('button', { name: 'Xem toàn màn hình' });
+  const leave = page.getByRole('button', { name: 'Thoát toàn màn hình' });
+  const browserFullScreen = () => page.evaluate(() => document.fullscreenElement?.tagName ?? null);
+  const coversWindow = async () => {
+    await expect(leave).toBeVisible();
+    await expect(sidebar).toBeHidden();
+    expect(await stage.boundingBox()).toEqual({ x: 0, y: 0, width: 1280, height: 720 });
+  };
+  const isOff = async () => {
+    await expect(enter).toBeVisible();
+    await expect(sidebar).toBeVisible();
+    await expect.poll(browserFullScreen).toBeNull();
+  };
+  // Off: the switch sits above the page, inside the app frame.
+  await expect(page.getByRole('heading', { level: 1, name: readerSite.title })).toBeVisible();
+  await isOff();
+  // On: the page alone covers the window and the browser goes full screen; the app frame under
+  // it leaves sight and the keyboard.
+  await enter.click();
+  await coversWindow();
+  await expect.poll(browserFullScreen).toBe('HTML');
+  await expect(page.getByText('Đang xem toàn màn hình. Nhấn Esc để thoát.')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Đường dẫn trang' })).toBeHidden();
+  await expectPlainWords(page, 'clan page full screen');
+  // The page scrolls under the switch, which stays at the top.
+  await page
+    .getByRole('navigation', { name: 'Mục trang dòng họ' })
+    .getByRole('link', { name: 'Sự kiện' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Sự kiện sắp tới' })).toBeInViewport();
+  await expect(leave).toBeInViewport();
+  // A post opens from its top inside the full screen, and the way back stays in it.
+  await page.getByRole('link', { name: new RegExp(post.title) }).click();
+  await expect(page.getByRole('heading', { level: 1, name: post.title })).toBeInViewport();
+  expect(await stage.evaluate((node) => node.scrollTop)).toBe(0);
+  await coversWindow();
+  await page.getByRole('link', { name: 'Trang dòng họ', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: readerSite.title })).toBeInViewport();
+  await coversWindow();
+  // Esc leaves, and so does the switch.
+  await page.keyboard.press('Escape');
+  await isOff();
+  await enter.click();
+  await expect.poll(browserFullScreen).toBe('HTML');
+  await leave.click();
+  await isOff();
+  // Leaving the browser's full screen by its own control leaves the page's too.
+  await enter.click();
+  await expect.poll(browserFullScreen).toBe('HTML');
+  await page.evaluate(() => document.exitFullscreen());
+  await isOff();
+  // Another screen ends it and gives the browser's full screen back.
+  await enter.click();
+  await expect.poll(browserFullScreen).toBe('HTML');
+  await go(page, '/dashboard');
+  await expect(sidebar).toBeVisible();
+  await expect.poll(browserFullScreen).toBeNull();
+  // Where the browser refuses its full screen, the page still covers the window.
+  await go(page, '/website');
+  await page.evaluate(() => {
+    Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('refused'));
+  });
+  await enter.click();
+  await coversWindow();
+  expect(await browserFullScreen()).toBeNull();
+  await page.keyboard.press('Escape');
+  await isOff();
+  expect(traffic.misses).toEqual([]);
+  expect(traffic.writes).toEqual([]);
+});
+
 test('the owner edits from the clan page; empty news and events say so, and a failed events read retries', async ({
   page,
 }) => {
@@ -417,7 +514,7 @@ test('the owner edits from the clan page; empty news and events say so, and a fa
     page
       .getByRole('region', { name: 'Lời nói đầu' })
       .getByRole('link', { name: 'Chỉnh sửa trang' }),
-  ).toHaveAttribute('href', '/administration/public-page');
+  ).toHaveAttribute('href', '/website/edit');
   const news = page.getByRole('region', { name: 'Tin tức dòng họ' });
   await expect(news.getByText('Chưa có bài viết nào')).toBeVisible();
   await expect(

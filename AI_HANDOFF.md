@@ -6,8 +6,7 @@
 - Mua gói đọc `paymentProvider` và `transfer` từ BE; SePay hiển thị số tài khoản, chủ tài khoản, số tiền, nội dung và QR VietQR; có thể mở lại đơn PENDING, poll trạng thái, chỉ nhận quyền khi BE báo PAID. VNPay lịch sử vẫn dùng redirect. Phần BE SePay webhook thường ở checkout sibling đã qua focused test 175/175, nhưng FE chưa chạy với BE thật.
 - FE typecheck/lint PASS; unit 1199/1199 PASS; build/build:mock/check:api-build PASS; browser API fixture 6 VNPay + 1 SePay PASS. `format:check` toàn FE còn 805 file chưa đạt; ba file subscription vừa sửa đã format. Browser mock cũ subscription-order-refresh không chạy vì 5173 chưa bật. Chưa kiểm end-to-end SePay thật: Sau đó thấy BE 8080 lắng nghe và endpoint danh sách gói trả 401 khi không có JWT; .env.local FE đã trỏ API_PROXY_TARGET=http://127.0.0.1:8080. Chưa thử tạo đơn/webhook thật hoặc xác minh runtime BE đã nạp V26. Không sửa DB/secret.
 
-
-Cập nhật: **16/11/2026 tối — Chuẩn bị push theo yêu cầu user: BE main d0a400c đã lên remote, full clean install 2688/2688 PASS. FE unit1197/1197, 6/7 gate PASS sau sửa lint test helper; format toàn repo còn784 file. API browser302 PASS/6 SKIP/19 FAIL, donation21/21 PASS. Xem mục kiểm tra trước push cuối file; không suy toàn FE đã xanh.**
+Cập nhật: **24/11/2026 — Claude trên máy Duy: kéo FE `main` `35cb593` (commit 23/11 của Hùng, 24/11 của Hiếu), gộp lại gói sửa chưa commit của Duy (CI đỏ + 6 mục soát), nâng Docker BE lên `858aeb0` (V26, V27; đã sao lưu DB), rồi làm "Website dòng họ" thành nhóm riêng trên thanh bên (trang soạn ở `/website/edit`, địa chỉ cũ tự chuyển) và thêm nút "Xem toàn màn hình" trên trang dòng họ. Gói 45 tệp: 7/7 cổng qua, unit 1203/1203, API như CI 331 qua / 0 lỗi / 6 bỏ qua, mock 314 qua / 0 lỗi. Duy cho push: 2 commit lên nhánh `codex/ci-review-website-20261124`, Duy tự tạo PR. Xem ba mục cuối file.**
 
 ## 14/11/2026 — Thiết kế lại hộp nhiệm kỳ ban liên lạc
 
@@ -1256,6 +1255,7 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 
 - Sửa `src/features/backend-heritage/model.ts`: description đầu vào chấp nhận `string | null` trước transform về `null` cho chuỗi rỗng. Album dialog và repository cùng parse payload; trước đây parse lần hai nhận `null` rồi báo Zod expected string, nên request chưa tới backend.
 - Chưa chạy test/build ở lượt sửa này.
+
 ## Codex — 12/11/2026: nối FE donation với SePay Bank Hub
 
 - **Yêu cầu:** Duy yêu cầu kết nối FE sau khi BE donation/Bank Hub ở `E:\SEP_490` đã hoàn thiện. Duy chưa có quyền/credentials SePay Sandbox, tiếp tục kiểm thử giả lập. FE ở `E:\SEP490_FE\VietLineage---FrontEnd`; không sửa source BE, DB chung, `.env.local`, không commit/push trong đợt FE này.
@@ -1349,7 +1349,6 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - **User tự test tiếp:** user chọn “Để tôi tự test bước duyệt sau”. Đã giữ tab login localhost5173 trong trình duyệt Codex; các Chrome cũ đã đóng. Owner19 vào Đóng góp → Sổ ghi nhận dòng họ → Quản lý hoàn tiền ở khoản20000đ/campaign34, duyệt request1/10000đ, xác nhận Sandbox và Mô phỏng hoàn tiền. Cần kiểm đúng1 debit, request completed/refunded10000/reserved0/gross20000 và UI hai vai trò; không tuyên bố đã nghiệm thu provider. Provider từng nhanh hơn đồng hồ~168s nên chờ worker retry RECEIVED, không sửa clock/check hoặc POST lại UNKNOWN.
 - Không commit/push; giữ BE/FE/ngrok local cho user. Nguồn chuẩn hợp đồng refund ở BE docs/donation-sandbox-refunds.md. Những PID/log/runtime của mục trước là lịch sử, không tái sử dụng thiếu kiểm tra.
 
-
 ## Codex — 15/11/2026: pull và hợp nhất code Git BE/FE
 
 - **User chốt:** kiểm tra/pull code mới cả BE/FE; trả lời “merge giúp tôi luôn” khi phát hiện lịch sử migration trùng nhau. FE main9059267→f9c5fa4 (14commit), BE maincc80755→786d3db (5commit). Fetch lại cuối lượt vẫn khớp origin/main cả hai. Không commit/push; mọi thay đổi local vẫn trong working tree, không còn unmerged paths.
@@ -1377,6 +1376,7 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Red2cases1failure+1error trướcfix; reboot18:44 ngắtgreen/nativeđầu, khôngtínhPASS. Chạy lại focusedBE cleaninstall70/70PASS, nativePG16real17/17PASS; khôngchạyfullBE/FE lại, khôngsửaFEsource. WindowsTimeRunning/Automatic; resynccommandnodatakhôngclaimNTPsync, HTTPSDateSePay/GooglekhớpOS<1s.
 - Đãmở vàRun đúngIntelliJLocalSePayhistory bằngcomputer-use saugreen, BE8080Java17/PID2268/targetclassesquerymới. MainDB15433/schema24, FE5173 vàngrokdomaincũ→8080đãbậtlại. KhôngBE nền thứhai. Worker tựSUCCESS donation2=30000/6=200000/7=100000; reviewedByIdnull, mỗiSEPAYentry1, tổngconfirmed350000/refunded0. GETprovidertransaction7verified; publicIPNreplaycanonicalevent+metadataIDđạidiện200/success:true, khôngnhânđôi. Khôngtạoprovidertransactionmới hoặcclaimreplaydeliverygốcbyte-identical. UserđăngnhậplạiFE/F5sau reboot đểxemSUCCESS.
 - DocsBE docs/sepay-ipn-clock-recovery-2026-11-16.md; target/sepay-ipn-clock-{focused-after-reboot,native-after-reboot}.log, sepay-clock-recovery-after.json, sepay-ipn-public-replay-result.json, sepay-ipn-final-dedup.json, sepay-recovery-runtime.json. OwnnativePGcontainerđãdừng, mainDB/IDE/FE/ngrokgiữchạy. Khôngmigration/credentials/bucket/commit/push.
+
 ## Codex — 16/11/2026: kiểm tra và chuẩn bị push BE/FE
 
 - User yêu cầu rõ “push code lên git giúp tôi”. Fetch cả hai repo main trước commit khớp origin/main; giữ hai stash trước merge, không force-push. BE commit d0a400ce2fe6e74d5703fc6b31f82ba1248afb32 đã push và đối chiếu refs/heads/main trên remote thành công. FE vẫn đang chuẩn bị commit tại thời điểm ghi mục này; kiểm Git remote để xác minh kết quả cuối.
@@ -1393,6 +1393,121 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - User chốt sau lượt push: FE không push trực tiếp main; push nhánh riêng để user tự tạo pull request. Đã thêm quy tắc vào AGENTS.md; không tự tạo/merge PR.
 - Trước chỉ dẫn này, commit FE fd475e05f56932dc82d6914df951fc9cc1ae6ce4 đã lên origin/main. Tạo nhánh codex/donation-sepay-refunds từ đúng commit đó và chuyển checkout sang nhánh riêng; lượt này chỉ thêm quy tắc/bàn giao, không revert/reset/force-push main. Code cũ đã nằm trên main nên nhánh này không tạo lại diff tính năng khi so với main; không gọi đó là PR tính năng đang chờ merge.
 - Không thay đổi source hoặc chạy lại test trên code giữ nguyên. Kết quả kiểm thử feature là lượt trước: BE2688, FEunit1197, donation21 PASS; browser toàn FE302/6/19 và format784 còn giới hạn. Trước push nhánh sẽ kiểm diff và remote; không đổi BE/DB/runtime hoặc stash.
+
+## Claude — 20/11/2026: kiểm git mới, kéo FE `03e3f7f`, nâng Docker BE `b698241`
+
+- Duy yêu cầu: “check kiểm tra giúp tôi đi, bên be thấy git có push code mới”, sau đó chọn “Cập nhật máy”. Commit/push: chưa (chỉ thêm mục này, chưa commit).
+- Git: BE `cc80755` → `b698241` (7 commit 13–17/11). FE `main` kéo fast-forward `21c3065` → `03e3f7f` (14 commit của nhóm, PR #2–#4), không sửa code. Nhánh `origin/codex/donation-sepay-refunds` còn `21f94d7` (người phụ trách sự kiện, 17 tệp) chưa vào `main`. `AGENTS.md` có quy tắc mới từ commit `5a820e1` (không push thẳng `main`, push nhánh `codex/…`, người dùng tự tạo PR): chưa được Duy xác nhận.
+- BE ảnh hưởng FE (đọc source `b698241`):
+  - Tra xưng hô chỉ còn chế độ FAMILY; gửi BLOOD vẫn nhận nhưng trả FAMILY. FE `21c3065` báo “Kết quả không khớp hai hồ sơ đã chọn.” ở KinshipLookup; `main` mới đã sửa.
+  - Sự kiện tạo sau V23 có `finance_plan_required=true`: mở chiến dịch gắn sự kiện đó cần kế hoạch APPROVED (`EventFinanceGate`, 409). Chưa FE nào có màn dự toán. Sự kiện cũ và chiến dịch không gắn sự kiện không bị ảnh hưởng.
+  - Còn lại chỉ thêm trường/endpoint; API mã mời GLK bị gỡ (FE không dùng). Website vẫn chỉ nhận `DEFAULT`, sự kiện vẫn chưa có ngày âm.
+- Kiểm `main` mới `03e3f7f` (bản chép riêng, dòng LF như CI):
+  - Qua: typecheck, lint, test 1197/1197 (133 tệp), build, build:mock, check:api-build.
+  - `format:check` lỗi 9 tệp: `AI_HANDOFF.md`, `pnpm-lock.yaml`, `ApiTreePage`, `TreeQuickAddDialog`, `backend-heritage/repository.test`, `ApiMemberFormPage`, `MemberPicker`, `clan-context`, `backend-heritage.spec`. CI GitHub sẽ đỏ ở job đầu.
+  - API 50 tệp như CI (4 worker, retry 1, cờ encoder như CI): 308 qua / 12 lỗi / 1 chập chờn / 6 bỏ qua; cả 13 ca đều qua trên `21c3065`. Nguyên nhân:
+    - 7 ca thiếu fixture `GET /family-trees/{id}/navigation-links`;
+    - 2 ca còn đòi BLOOD (`backend-tree-explore:284`, `backend-workspace:301`);
+    - `backend-tree-quick-add:144` lấy `traffic.writes[0]`, nhưng đó là POST duplicate-check;
+    - `backend-tree-member-menu:46/408`: mục “Mã QR” mới chen trước “Xem tiểu sử”;
+    - ca chập chờn `api-stitch-screens:286` (`/subscription` hiện trạng thái lỗi).
+  - Mock 137 tệp: 312 qua / 1 lỗi (`stitch-palette-restoration:80`). Ca này lỗi cả trên `21c3065`: sự kiện mẫu đã qua ngày 20/11, cần cố định đồng hồ trong test.
+- Docker:
+  - Sao lưu trước khi nâng: `C:\Users\USER\Documents\CAP\VietLineage-Update-2026-11-20\db-backup\before-b698241.dump` (pg_dump `-Fc`, 82 bảng), kèm số dòng trước/sau ở cùng thư mục.
+  - Hai bảng committee có 0 dòng nên V19 chạy được. `Start-LocalDev.ps1` mất 103 s: health UP, Flyway V18–V25 thành công, 82 → 98 bảng (16 bảng mới, đang rỗng), bảng cũ giữ nguyên số dòng (87 hồ sơ).
+  - Không chạy lại BE cũ trên DB này nữa; muốn lùi thì restore từ dump.
+- Chạy thử: `playwright-report/local/demo/docker-demo-2026-11-20.spec.ts` (gitignore, chỉ xem, mật khẩu demo đọc từ `.env.docker`, không in ra) qua 37/37 bước. Có thêm bước tra xưng hô thật (ra kết quả) và `/website` (6 bài). Chỉ còn 403 dò quyền đã biết (`/admin/me`, reader đọc danh sách thành viên). Ảnh ở `...\VietLineage-Update-2026-11-20\demo-docker\`.
+- Lưu ý máy: git hệ thống đặt `core.autocrlf=true`. Lần kéo này ghi 76 tệp dạng CRLF, trong khi checkout của Duy là LF, nên Prettier báo oan. Đã ghi lại 76 tệp từ index bằng `rm` rồi `git -c core.autocrlf=false checkout --`: status sạch, `git ls-files --eol` còn 0 tệp `w/crlf`. Chưa đổi config, nên lần kéo sau sẽ lặp lại.
+- Còn dở / chưa kiểm:
+  - Chưa chạy luồng ghi trên BE mới (sự kiện có người phụ trách, SePay, kiểm trùng khi thêm người, liên kết cây). SePay trên Docker mặc định tắt.
+  - Chưa sửa CI đỏ.
+- Bước tiếp theo:
+  1. Duy chọn có sửa CI đỏ không (9 tệp format, 12 test chưa cập nhật, test mock phụ thuộc ngày), theo quy tắc nhánh nếu Duy xác nhận.
+  2. Hỏi nhóm ai làm FE dự toán sự kiện trước khi demo quyên góp cho sự kiện mới.
+
+## Claude — 20/11/2026 (tiếp): sửa CI đỏ trên `main` `03e3f7f`
+
+- Duy yêu cầu: "Sửa CI đỏ". Commit/push: chưa. Chờ Duy nói "push" và chốt push nhánh `codex/…` (theo `AGENTS.md` mới) hay push thẳng `main`.
+- Đã đổi (chỉ định dạng và test, không đổi code chạy của app):
+  - `.prettierignore`: thêm `pnpm-lock.yaml` (tệp khóa sinh tự động, như `package-lock.json`). Hai tệp `pnpm-lock.yaml` và `pnpm-workspace.yaml` thừa trong dự án npm vẫn để nguyên, chờ nhóm quyết.
+  - Chạy Prettier cho 8 tệp, chỉ đổi khoảng trắng và xuống dòng: `AI_HANDOFF.md` (3 dòng trống trong mục của Codex), `ApiTreePage.tsx`, `TreeQuickAddDialog.tsx`, `backend-heritage/repository.test.ts`, `ApiMemberFormPage.tsx`, `MemberPicker.tsx`, `clan-context.tsx`, `backend-heritage.spec.ts`.
+  - `tests/support/stitch-api-fixture.ts`: trả `[]` cho `GET /family-trees/{id}/navigation-links`; tra xưng hô kỳ vọng và trả `mode: 'FAMILY'` (BE `3fd1b9b`).
+  - `tests/support/stitch-replay.ts`: POST `/family-trees/{id}/members/duplicate-check` là lệnh đọc nên không tính vào `traffic.writes`; khi không có handler thì trả "không ai trùng tên" (`total: 0`). Sửa luôn ca chập chờn ở `backend-member-relation-terms` mà nhóm đã báo.
+  - `tests/e2e/backend-tree-explore.spec.ts`: kỳ vọng FAMILY.
+  - `tests/e2e/backend-tree-member-menu.spec.ts` (2 ca): phím mũi tên đi qua "Mã QR" rồi mới tới "Xem tiểu sử".
+  - `tests/e2e/api-stitch-screens.spec.ts`: thêm câu trả lời rỗng cho `GET /clans/3/subscription-orders` (trang giờ đọc đơn của dòng họ; BE cho mọi reader đọc). Đây là nguyên nhân ca chập chờn ở màn thành viên.
+  - `tests/e2e/stitch-palette-restoration.spec.ts`: cố định đồng hồ ở 20/09/2026, vì sự kiện mẫu nằm trong 01/10–15/11/2026.
+- Kiểm tra (trên máy Duy, sau khi sửa):
+  - 7/7 cổng qua (unit 1197/1197, 133 tệp).
+  - API 50 tệp như CI (4 worker, retry 1, cờ encoder như CI): 321 qua / 0 lỗi / 0 chập chờn / 6 bỏ qua.
+  - Mock 137 tệp: 313 qua / 0 lỗi / 352 bỏ qua. `api-stitch-screens` chạy lặp 3 lần không retry: 27/27.
+  - Sau đó chỉ sửa chú thích ghi mã commit, rồi chạy lại typecheck, lint, format:check: đều qua.
+- Còn dở / rủi ro:
+  - Nhánh `origin/codex/donation-sepay-refunds` (`21f94d7`) cũng sửa `tests/support/stitch-replay.ts` (khoảng dòng 115–124), sát chỗ `nameCheck`. Khi gộp nhánh có thể phải gộp tay.
+  - Chưa có kết quả CI thật trên GitHub vì chưa push. Luồng ghi trên BE mới vẫn chưa kiểm (xem mục trên).
+- Bước tiếp theo:
+  1. Duy nói "push" và chọn nhánh `codex/…` hay `main`.
+  2. Hỏi nhóm về `pnpm-lock.yaml` thừa và ai làm FE dự toán sự kiện.
+
+## Claude — 20/11/2026 (tiếp 2): kế hoạch đợt mới và soát phần nhóm làm (phần A)
+
+- Duy yêu cầu: "Lên kế hoạch thật kỹ lại check coi phần gì mới ui ux hợp lý chưa, có lỗi nào không, bên be có gì mới mà bên fe tui cần làm và làm thêm". Duy đã duyệt kế hoạch tại `C:\Users\USER\.claude\plans\partitioned-seeking-wall.md`. Commit/push: chưa.
+- Kế hoạch:
+  - A: soát phần nhóm làm.
+  - B1: gợi ý đường dẫn website (`suggest-slug`).
+  - B2: hiện `donorName`/`paymentMethod`/`actorName`, làm sau khi nhánh `21f94d7` vào `main`.
+  - B3: soát nhánh người phụ trách sự kiện, Duy tự tạo PR.
+  - B4: tài chính sự kiện, 22 API, chia 4 lát, mỗi lát một phiên mới.
+  - Ban quản trị theo nhiệm kỳ: BE chưa có API, giữ "Đang hoàn thiện".
+- Đã làm phần A, chưa sửa code:
+  - Báo cáo `docs/review-team-features-2026-11-20.md` có 8 mục:
+    - Phải sửa: 1 — mã thô `MEMBERS_ONLY` ở bước đồng ý chia sẻ cây.
+    - Nên sửa: 2 — cảnh báo trùng tên đẩy form; 3 — "Sandbox"/"IPN" trong SePay thử; 4 — thu hồi liên kết không hỏi lại; 5 — khung liên kết khó hiểu, thiếu nút sao chép mã; 6 — test mới thiếu `expectPlainWords`.
+    - Có thì tốt: 7 — hộp hoàn tiền gọi API thừa; 8 — chữ trong hộp QR.
+    - Báo nhóm BE: gói mẫu "Sandbox 30 ngày — … backend".
+  - Spec chỉ xem (gitignore): `playwright-report/local/review/team-features-2026-11-20.spec.ts`. Ảnh ở `CAP\VietLineage-Update-2026-11-20\review\`.
+  - H2 riêng: jar BE `b698241` build từ archive (`CAP\VietLineage-Update-2026-11-20\backend-live\`), script `...\live\Start-Live.ps1` và `Stop-Live.ps1` (đã tắt, cổng trống). Thêm `playwright-report/local/local-h2-port.config.ts` (gitignore) để chạy live ở cổng FE tùy chọn (`LOCAL_PORT`).
+- Kiểm tra:
+  - Docker chỉ xem: 13 màn với owner, reader và outsider, ở 1280×720 và 1366×768. Kết quả 0 tràn ngang, 0 lỗi trang, 0 lệnh ghi; chỉ còn 403 dò quyền đã biết.
+  - H2 riêng: `tree-navigation-live` 1/1, `backend-donation-sepay-live` 1/1.
+- Còn dở / chưa kiểm: `subscription-cancel-live` (cần seed SQL và IPN có ký); hoàn tiền thật qua SePay (cần tài khoản thử và ngrok); bấm lưu người trùng tên trên H2.
+- Bước tiếp theo:
+  1. Duy chọn mục sửa trong báo cáo, ví dụ "sửa 1–6".
+  2. Làm B1.
+  3. Mở phiên mới cho B4 lát 1, đọc kế hoạch và mục này trước.
+
+## Claude — 20/11/2026 (tiếp 3): sửa mục 1–6 của báo cáo soát
+
+- Duy yêu cầu: "Sửa 1–6". Commit/push: chưa.
+- Đã đổi:
+  - `TreeNavigationPanel.tsx` + `api-tree.css`:
+    - bỏ chữ `MEMBERS_ONLY`, thay bằng "các hồ sơ chỉ thành viên dòng họ được xem";
+    - thêm `ConfirmDialog` trước khi thu hồi (chỉ gắn vào trang khi đang hỏi);
+    - gom hai form sau nút "Liên kết với gia phả khác", kèm câu giải thích;
+    - thêm nút "Sao chép mã".
+  - `DuplicateNameWarning.tsx`: thêm prop `className`; danh sách tối đa 3 người kèm "Và N hồ sơ khác"; dòng "đang kiểm tra" chỉ cho trình đọc màn hình (`sr-only`).
+  - Cảnh báo trùng tên dời xuống dưới hàng tên và giới tính:
+    - hộp thêm nhanh: `TreeQuickAddDialog.tsx`; `tree-quick-add.css` ghim hộp cách đỉnh 12px (`margin-block`) để hộp chỉ dài xuống;
+    - form thành viên: `ApiMemberFormPage.tsx` + `members.css`.
+  - SePay: "Sandbox" thành "thử nghiệm", "IPN" thành "ngân hàng báo kết quả", trong `RefundDialog.tsx`, `BankTransactionsPanel.tsx`, `donation-text.ts`, `SandboxPaymentForm.tsx`.
+  - Test:
+    - thêm `expectPlainWords` vào các spec SePay, hoàn tiền, hủy gói, liên kết cây, trùng tên/QR;
+    - test mới cho xem mã mời và hỏi lại khi thu hồi;
+    - test mới: cảnh báo 5 người trùng tên, ô tên đứng yên;
+    - `tree-navigation-live.spec.ts` sửa theo nút mở form và hộp xác nhận.
+  - `.github/workflows/ci.yml`: thêm `tree-navigation-api`, `backend-member-duplicate-qr`, `subscription-cancellation` vào nhóm session (tổng 53 tệp).
+- Kiểm tra:
+  - 7 cổng qua (unit 1197/1197). `format:check` lần đầu báo 2 tệp, đã chạy Prettier rồi kiểm lại.
+  - API như CI, 53 tệp: 328 qua / 0 lỗi / 6 bỏ qua.
+  - Mock: 313 qua / 0 lỗi.
+- Chưa làm:
+  - chụp lại màn sau khi sửa trên Docker;
+  - chạy lại `tree-navigation-live` trên H2 (spec đã sửa nhưng chưa chạy lại);
+  - đánh dấu mục 1–6 đã sửa trong `docs/review-team-features-2026-11-20.md`.
+- Bước tiếp theo:
+  1. Chạy lại `tree-navigation-live` (script `CAP\VietLineage-Update-2026-11-20\live\Start-Live.ps1`, cờ `PLAYWRIGHT_TREE_NAVIGATION_LIVE=true`).
+  2. Duy nói "push" và chọn nhánh hay `main`.
+  3. B1, rồi B4 ở phiên mới.
 
 ## Codex — 24/11/2026 — các task FE từ ba ảnh leader
 
@@ -1423,10 +1538,116 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Nghiệm thu cuối bản mẫu chạy tuần tự 22/22 qua. Lượt song song trước đó 21 qua/1 lỗi khi heading Platform chưa xuất hiện và snapshot trở về login; chạy riêng ca đó qua, rồi chạy cả nhóm tuần tự 22/22 qua, không nới timeout/assertion. Bản API ba tệp platform/subscription/clan-website 26/26 qua trên dev, mọi API bị chặn bằng fixture.
 - Kiểm trực tiếp Platform bằng trình duyệt riêng: nút Tải lại dữ liệu và F5 giữ danh tính. Không tràn ngang ở 1280, 768, 390px. Đã xem ảnh platform-tabs-1280x720.png. Phiên API vẫn RAM, F5 ở bản kết nối BE còn cần cơ chế server; không nghiệm thu phần này là hoàn tất. Không có BE thật hoặc thanh toán thật trong lượt này.
 - Bảy gate trên mã cuối: typecheck/lint/test/build/build:mock/check:api-build qua, 134 tệp unit 1199/1199. Format toàn repo còn 793 tệp báo lỗi cũ; scoped Prettier các tệp đổi qua và diff-check qua. Không chạy lại bộ 329 ca trên phần backend giữ nguyên; kết quả và giới hạn của lượt rộng ở mục trước vẫn áp dụng.
-- Evidence E:/tmp/vietlineage-leader-ui-20261124/acceptance-{final-mock,api,platform-green}*, acceptance-gates.json, acceptance-*.log. Dev mẫu 5174 và API 5173 đang chạy. Code local ở codex/frontend-leader-ui-tasks, chưa tạo commit cho các sửa này.
+- Evidence E:/tmp/vietlineage-leader-ui-20261124/acceptance-{final-mock,api,platform-green}_, acceptance-gates.json, acceptance-_.log. Dev mẫu 5174 và API 5173 đang chạy. Code local ở codex/frontend-leader-ui-tasks, chưa tạo commit cho các sửa này.
 
 ## Codex — 24/11/2026 — user yêu cầu commit và đưa lên main
 
 - User chỉ định rõ commit lên main và bảo toàn cả code main lẫn code của mình. Chỉ dẫn hiện tại cho phép đưa bản đã nghiệm thu trực tiếp lên main trong lượt này, thay cho quy trình nhánh/PR mặc định.
 - Fetch trước commit xác nhận origin/main và HEAD cùng 78604cb, không có thay đổi upstream cần gộp. Giữ nhánh hiện tại feat/frontend-ui-tasks. Đã sao lưu và kiểm hash đủ 27 tệp dirty/untracked tại E:/tmp/vietlineage-before-main-20261124-144012, kèm patch và SHA main cũ.
 - Dùng tác giả cohieu1803-debug và email noreply đã cấu hình. Đưa lên main bằng push fast-forward thông thường. Kết quả nghiệm thu và các giới hạn format/F5 API/bộ API rộng xem các mục trên. SHA cuối và kết quả push phải đối chiếu Git/remote thực tế.
+
+## Claude — 24/11/2026: soát commit nhóm, cập nhật máy lên FE `35cb593` + BE `858aeb0`
+
+- Duy yêu cầu:
+  - check code mới của BE;
+  - đọc tin nhắn nhóm và file endpoint thiếu của leader;
+  - check commit của Hùng, Phong và nhánh của Hiếu;
+  - "Cập nhật máy".
+    Commit/push: chưa.
+- Tài khoản Git: `yakimo123` là Hùng (email FPT; "Lê Quang Hùng" chỉ để merge PR), `phonglvn212` là Phong, `cohieu1803-debug` là Hiếu.
+- Soát nhóm (chỉ báo cáo, chưa sửa code của nhóm):
+  - Hùng `54f06e3` (ban liên lạc theo nhiệm kỳ, mua gói SePay):
+    - ban liên lạc ổn (chỉ chủ dòng họ, có hỏi lại, đủ trạng thái, đúng API);
+    - trang gói còn chữ kỹ thuật ("Máy chủ…", "Test Mode", "webhook");
+    - thiếu nút sao chép thông tin chuyển khoản.
+  - Phong `21f94d7` (người phụ trách sự kiện) vẫn chưa vào `main`:
+    - code ổn, chỉ có chữ "Owner";
+    - gộp vào `main` chỉ xung đột `AI_HANDOFF.md`;
+    - file endpoint thiếu của leader giao phần này cho Duy, nên tạo PR từ nhánh của Phong.
+  - Hiếu `35cb593`:
+    - đã xong website ra mục riêng, platform admin có khung riêng, bỏ chữ VNPay;
+    - F5 bản BE thật và đăng nhập Google chưa làm;
+    - push thẳng `main` (trái quy tắc nhánh + PR);
+    - không có lỗi test mới.
+      Duy đã gửi danh sách cho Hiếu.
+- `main` `35cb593` khi chưa có gói của Duy: `format:check` lỗi 10 tệp, 9 test API lỗi + 1 chập chờn, 2 test menu, 1 test mock.
+- Cập nhật máy:
+  - Sao lưu gói: `CAP\VietLineage-Update-2026-11-24\duy-package-before-merge.patch` + danh sách tệp; `git stash` vẫn giữ (`duy-package-2026-11-24 …`), có thể xóa sau khi Duy xem.
+  - Kéo fast-forward `03e3f7f` → `35cb593` bằng `-c core.autocrlf=false`, để không ghi CRLF.
+  - Gộp tay 3 tệp:
+    - `stitch-replay.ts`: giữ cả fixture nhiệm kỳ của Hùng và kiểm trùng tên;
+    - `api-stitch-screens.spec.ts`: Hiếu thêm cùng fixture `subscription-orders`, chỉ giữ chú thích;
+    - `AI_HANDOFF.md`: giữ mục 17/11 của Hùng ở đầu tệp, các mục cuối tệp xếp theo ngày.
+  - Prettier thêm `tests/e2e/backend-role-contract.spec.ts` (của Hùng), nên gói thành 34 tệp.
+  - Docker:
+    - sao lưu `…\db-backup\before-858aeb0.dump` (98 bảng);
+    - BE fast-forward `b698241` → `858aeb0`; `Start-LocalDev.ps1` qua;
+    - Flyway V26, V27 thành công;
+    - 98 → 99 bảng (thêm `subscription_sepay_events` rỗng), mọi bảng cũ giữ số dòng.
+- Kiểm trên bản gộp:
+  - 7/7 cổng qua (unit 1199/1199, 134 tệp);
+  - API như CI 53 tệp: 330 qua / 0 lỗi / 6 bỏ qua;
+  - mock: 314 qua / 0 lỗi;
+  - demo Docker chỉ xem `playwright-report/local/demo/docker-demo-2026-11-24.spec.ts` (gitignore) 40/40, gồm tab ban liên lạc, mục "Website dòng họ", trang platform;
+  - chỉ còn 403 dò quyền đã biết và 503 chia sẻ công khai đang tắt trên Docker.
+- Còn dở:
+  - Phần việc của Duy theo file endpoint thiếu: `suggest-slug` (P1), geocoding `/maps/geocode`, `/maps/reverse-geocode` (P2).
+  - Report 6: Duy để sau, hạn "thứ 5".
+  - Leader chưa chốt cách giữ đăng nhập khi F5 (cần cookie HttpOnly ở BE).
+  - Việc "xóa quan hệ cũ trong trang sửa thành viên" chưa có người làm.
+- Bước tiếp theo:
+  1. Duy nói "push": đẩy gói 34 tệp lên nhánh `codex/…`, Duy tạo PR.
+  2. Tạo PR cho nhánh `codex/donation-sepay-refunds` của Phong.
+  3. Làm `suggest-slug`, rồi geocoding.
+
+## Claude — 24/11/2026 (tối): "Website dòng họ" thành nhóm riêng trên thanh bên
+
+- Duy yêu cầu: leader muốn website ra khỏi các tab quản trị (Hiếu đã tách ở `35cb593`); Duy: "Chỉnh thêm", làm như giaphadaiviet (menu có nhóm "Website" riêng), không đụng phần đã giao Hiếu.
+  Commit/push: chưa.
+- Đã đổi (9 tệp, gói chưa commit từ 34 lên 43 tệp):
+  - `src/app/layouts/ApiAppLayout.tsx`: nhóm "Website dòng họ" ngay sau "Gia phả", gồm "Trang dòng họ" (`/website`, mọi thành viên) và "Tùy chỉnh trang" (`/website/edit`, chỉ chủ dòng họ); bỏ mục `/administration/public-page` trong "Quản lý"; khi ở `/website/edit` chỉ mục "Tùy chỉnh trang" sáng.
+  - `src/app/routes/api-routes.tsx`: trang soạn chuyển sang `/website/edit`, vẫn bọc `OwnerOnly`; địa chỉ cũ tự chuyển sang địa chỉ mới, giữ `?` và `#`.
+  - `src/app/routes/navigation-context.ts`: tiêu đề "Tùy chỉnh trang dòng họ"; đường dẫn "Bảng điều khiển › Trang dòng họ › Tùy chỉnh trang dòng họ".
+  - `src/features/backend-admin/ApiAdministrationPage.tsx`: nút đầu trang "Trang dòng họ" mở `/website`; lối tắt và dòng hướng dẫn mở `/website/edit`, cùng tên "Tùy chỉnh trang dòng họ".
+  - `src/features/backend-website/pages/ApiWebsitePage.tsx`: hai nút của chủ dòng họ mở `/website/edit`.
+  - Test: `src/app/layouts/api-navigation.test.ts` (mới, 3 test), `navigation-context.test.ts` (+1), `tests/e2e/backend-clan-website.spec.ts` (nhóm, mục sáng, chuyển hướng, thành viên không thấy mục sửa), `tests/e2e/backend-dialog-phase4.spec.ts` (đi thẳng địa chỉ mới).
+  - Bản mock giữ nguyên `/administration/public-page`.
+- Kiểm tra:
+  - 7/7 cổng qua; unit 1203/1203 (135 tệp);
+  - API như CI 53 tệp: 330 qua / 0 lỗi / 6 bỏ qua; mock 314 qua / 0 lỗi;
+  - Docker `858aeb0`, chỉ xem, 1280×720: `playwright-report/local/review/website-tab-2026-11-24.spec.ts` (gitignore) 1/1; ảnh ở `CAP\VietLineage-Update-2026-11-24\website-group\` (chủ dòng họ: quản trị, tùy chỉnh trang; thành viên: trang dòng họ).
+- Còn dở / rủi ro:
+  - Hiếu đang làm tiếp danh sách Duy gửi; nếu Hiếu sửa `ApiAppLayout.tsx` hoặc `api-routes.tsx` thì khi gộp có thể xung đột (chưa kiểm).
+  - Các việc còn dở ở mục trên giữ nguyên.
+- Bước tiếp theo:
+  1. Duy nói "push": đẩy gói 43 tệp lên nhánh `codex/…`, Duy tạo PR.
+  2. Tạo PR cho nhánh `codex/donation-sepay-refunds` của Phong.
+  3. Làm `suggest-slug` trên trang `/website/edit`, rồi geocoding.
+
+## Claude — 24/11/2026 (khuya): nút "Xem toàn màn hình" trên trang dòng họ
+
+- Duy yêu cầu: "thêm nút hay chức năng… hiện full màn hình trang web dòng họ… để có thể nhìn toàn bộ tổng thể trang".
+  Commit/push: Duy cho push 24/11, nhánh `codex/ci-review-website-20261124`, 2 commit: (1) sửa CI đỏ + 6 mục soát 20/11; (2) website nhóm riêng + toàn màn hình + bàn giao.
+- Đã đổi (gói chưa commit từ 43 lên 45 tệp):
+  - `src/features/backend-website/pages/SiteStage.tsx` (mới): khung bọc trang dòng họ và bài viết, có nút "Xem toàn màn hình" / "Thoát toàn màn hình".
+    - Khi bật: trang phủ kín cửa sổ và xin trình duyệt vào toàn màn hình (`document.documentElement.requestFullscreen`); trình duyệt từ chối thì trang vẫn phủ kín cửa sổ.
+    - Thoát bằng nút, Esc hoặc nút thoát của trình duyệt (`fullscreenchange`); rời trang dòng họ thì tự trả toàn màn hình; bấm thoát trước khi trình duyệt kịp bật thì trả lại ngay.
+  - `src/features/backend-website/pages/ApiWebsitePage.tsx`: bọc cả trang lẫn bài viết trong `SiteStage`, nên đọc bài vẫn giữ toàn màn hình; đổi trang hay bài thì cuộn về đầu.
+  - `src/features/backend-website/pages/api-website.css`:
+    - thanh nút nằm trên trang; khi bật thì khung `position: fixed`, z-index 40, thanh nút dính trên cùng, trang rộng tối đa 1416px ở giữa;
+    - nhảy mục (`#su-kien`) dừng dưới thanh nút; `html` không cuộn;
+    - khung ứng dụng bên dưới (`.app-shell`, `.workspace` trừ phần chính và dialog) `visibility: hidden`, để bàn phím và trình đọc màn hình không vào được.
+  - `tests/e2e/backend-clan-website.spec.ts`: thêm 1 test cho bật/tắt, cuộn, đọc bài, Esc, nút, nút thoát của trình duyệt, rời trang, trình duyệt từ chối.
+- Kiểm tra:
+  - 7/7 cổng qua; unit 1203/1203 (135 tệp; logic chạy trong trình duyệt nên không thêm unit);
+  - Playwright API: `backend-clan-website` + `backend-view-transitions` 30/30 (máy bàn + điện thoại), `api-stitch-screens` 18/18;
+  - thử bỏ bước trả toàn màn hình khi thoát thì test mới đỏ; đã trả lại code;
+  - Docker `858aeb0`, chỉ xem, tài khoản thành viên, 1280×720 và 1920×1080: `playwright-report/local/review/website-fullscreen-2026-11-24.spec.ts` (gitignore) 2/2; ảnh ở `CAP\VietLineage-Update-2026-11-24\website-fullscreen\`;
+  - trước push: API như CI 53 tệp 331 qua / 0 lỗi / 6 bỏ qua (294 + 37 có cờ encoder); mock 314 qua / 0 lỗi / 357 bỏ qua.
+- Còn dở / rủi ro:
+  - Chrome chạy ngầm đưa Esc vào trang chứ không tự thoát toàn màn hình; đường Chrome thật tự thoát bằng Esc mới kiểm qua `document.exitFullscreen()` giả lập, chưa bấm tay.
+  - Bản mock không có nút này.
+- Bước tiếp theo:
+  1. Duy tạo PR từ nhánh `codex/ci-review-website-20261124` vào `main`; CI xanh thì nhóm merge.
+  2. Tạo PR cho nhánh `codex/donation-sepay-refunds` của Phong.
+  3. Làm `suggest-slug` trên trang `/website/edit`, rồi geocoding.

@@ -86,7 +86,7 @@ function Overview() {
         description="Quản lý thành viên, phân quyền, phê duyệt thay đổi và bảo tồn dữ liệu gia phả của dòng họ."
         actions={
           <>
-            <Link className="button button-secondary" to="/administration/public-page">
+            <Link className="button button-secondary" to="/website">
               <Eye size={17} />
               Trang dòng họ
             </Link>
@@ -167,7 +167,7 @@ function Overview() {
               icon: ShieldCheck,
             },
             { path: '/administration/activity', label: 'Lịch sử hoạt động', icon: History },
-            { path: '/administration/public-page', label: 'Trang dòng họ', icon: LayoutTemplate },
+            { path: '/website/edit', label: 'Tùy chỉnh trang dòng họ', icon: LayoutTemplate },
           ].map(({ path, label, icon: Icon }) => (
             <Link to={path} key={path}>
               <Icon size={22} />
@@ -298,9 +298,9 @@ function Overview() {
             </h2>
           </div>
           <div className="admin-setting-links">
-            <Link to="/administration/public-page">
+            <Link to="/website/edit">
               <span>
-                <strong>Trang dòng họ</strong>
+                <strong>Tùy chỉnh trang dòng họ</strong>
                 <small>Giới thiệu, bài viết và quyền xem</small>
               </span>
               <ArrowRight size={17} />

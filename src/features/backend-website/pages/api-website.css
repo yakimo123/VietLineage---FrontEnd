@@ -1401,6 +1401,71 @@
     scroll-margin-top: 88px;
   }
 }
+
+/* Full screen (Duy, 24/11): a switch above the clan page. When on, the page alone covers the
+   window over the app frame, which leaves sight, the keyboard and screen readers; the switch
+   stays at the top while the page scrolls under it. */
+.api-site-stage-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.api-site-stage-bar p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.api-site-stage.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 32px 48px;
+  background: var(--paper);
+}
+.api-site-stage.is-full .api-site-stage-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  justify-content: space-between;
+  margin: 0 -32px 20px;
+  padding: 10px 32px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+.api-site-stage.is-full > .api-clan-site {
+  max-width: 1416px;
+  margin-inline: auto;
+}
+/* A jump within the page lands below the switch. */
+.api-site-stage.is-full .api-clan-site,
+.api-site-stage.is-full .api-clan-site [id] {
+  scroll-margin-top: 80px;
+}
+html:has(.api-site-stage.is-full) {
+  overflow: hidden;
+}
+.app-shell:has(.api-site-stage.is-full) > :not(.workspace, dialog),
+.workspace:has(.api-site-stage.is-full) > :not(.main-content) {
+  visibility: hidden;
+}
+@media (max-width: 760px) {
+  .api-site-stage.is-full {
+    padding-inline: 12px;
+  }
+  .api-site-stage.is-full .api-site-stage-bar {
+    margin-inline: -12px;
+    padding-inline: 12px;
+  }
+  /* A phone has no Esc key. */
+  .api-site-stage-bar p {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .api-clan-site,
   .api-clan-site-post {

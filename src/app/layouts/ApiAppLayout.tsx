@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Plus, ServerCog } from 'lucide-react';
+import { Globe2, PenLine, Plus, ServerCog } from 'lucide-react';
 import { useSession } from '@/features/auth/session';
 import { PageSkeleton } from '@/shared/ui';
 import { ApiClanProvider, useApiClan } from '@/features/backend-workspace/clan-context';
@@ -26,37 +26,49 @@ const groupOf: Record<string, string> = {
   '/events': 'Hoạt động dòng họ',
   '/donations': 'Hoạt động dòng họ',
   '/heritage': 'Hoạt động dòng họ',
+  '/website': 'Website dòng họ',
+  '/website/edit': 'Website dòng họ',
   '/notifications': 'Hộp thư',
   '/requests': 'Hộp thư',
   '/administration': 'Quản lý',
-  '/administration/public-page': 'Quản lý',
-  '/website': 'Quản lý',
   '/subscription': 'Quản lý',
   '/settings/privacy': 'Quản lý',
   '/account': 'Tài khoản',
 };
+/**
+ * The clan website is a main flow (leader, 14/11): its own group right after the tree, as a
+ * page to read for everyone and, for the owner, the page that edits it.
+ */
+function websiteItems(isOwner: boolean): ShellNavItem[] {
+  return [
+    { to: '/website', label: 'Trang dòng họ', icon: Globe2 },
+    ...(isOwner ? [{ to: '/website/edit', label: 'Tùy chỉnh trang', icon: PenLine }] : []),
+  ];
+}
 
 export function apiNavigation(isOwner: boolean, platformAdmin = false): ShellNavItem[] {
-  const items = stitchNavigation
+  const listed = stitchNavigation
     .filter((item) => item.to !== '/administration' || isOwner)
+    .filter((item) => item.to !== '/administration/public-page')
     .map((item) =>
       item.to === '/members/an'
         ? { ...item, to: '/account' }
         : // A clan may hold several trees: the item opens their list, and stays lit on one tree.
           item.to === '/tree'
           ? { ...item, to: '/trees', activeOn: ['/tree'] }
-          : item.to === '/administration/public-page'
-            ? isOwner
-              ? { ...item, activeOn: ['/website'] }
-              : { ...item, to: '/website' }
-            : developingPaths.has(item.to)
-              ? { ...item, note: 'Đang hoàn thiện' }
-              : item,
-    )
-    .map((item) => ({
-      ...item,
-      group: item.to === '/dashboard' ? undefined : (groupOf[item.to] ?? 'Gia phả'),
-    }));
+          : developingPaths.has(item.to)
+            ? { ...item, note: 'Đang hoàn thiện' }
+            : item,
+    );
+  const afterTree = listed.findIndex((item) => item.to === '/family-records') + 1;
+  const items = [
+    ...listed.slice(0, afterTree),
+    ...websiteItems(isOwner),
+    ...listed.slice(afterTree),
+  ].map((item) => ({
+    ...item,
+    group: item.to === '/dashboard' ? undefined : (groupOf[item.to] ?? 'Gia phả'),
+  }));
   // Only for accounts the server confirms on `/admin/me`; never from a role name.
   return platformAdmin
     ? [
@@ -81,10 +93,9 @@ function ScopedLayout() {
   const { clan, state, isOwner, clanId, tree } = useApiClan();
   const owner = isOwner === true;
   const platformAdmin = Boolean(usePlatformAdmin().data);
+  // The page to read sits above its editor in the URL: only the editor is lit while editing.
   const navigation = apiNavigation(owner, platformAdmin).map((item) =>
-    item.to === '/administration' && pathname === '/administration/public-page'
-      ? { ...item, inactive: true }
-      : item,
+    item.to === '/website' && pathname === '/website/edit' ? { ...item, inactive: true } : item,
   );
   const resolved = resolveAppNavigation(pathname, search, '/account', owner);
   // One tree is opened from the clan's tree list.

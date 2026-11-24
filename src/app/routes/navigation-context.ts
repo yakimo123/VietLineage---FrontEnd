@@ -50,6 +50,7 @@ const titles: Readonly<Record<string, string>> = {
   '/administration/activity': 'Lịch sử hoạt động',
   '/administration/public-page': 'Tùy chỉnh trang dòng họ',
   '/website': 'Trang dòng họ',
+  '/website/edit': 'Tùy chỉnh trang dòng họ',
   '/account': 'Hồ sơ cá nhân',
   '/platform': 'Quản trị hệ thống',
 };
@@ -75,6 +76,8 @@ export function resolveAppNavigation(
   if (pathname.startsWith('/events/')) parents.push({ label: 'Sự kiện dòng họ', to: '/events' });
   if (pathname.startsWith('/heritage/'))
     parents.push({ label: 'Thư viện di sản', to: '/heritage' });
+  // The editor belongs to the clan website, not to the administration area.
+  if (pathname === '/website/edit') parents.push({ label: 'Trang dòng họ', to: '/website' });
   // Content managers can open the editor but must not be sent to an admin-only parent.
   if (
     pathname.startsWith('/administration/') &&

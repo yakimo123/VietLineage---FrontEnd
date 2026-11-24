@@ -70,6 +70,14 @@ describe('application page navigation', () => {
     expect(resolveAppNavigation('/administration/public-page', '', null, true).parents).toEqual([]);
   });
 
+  it('puts the website editor under the clan website, never under administration', () => {
+    for (const owner of [true, false])
+      expect(resolveAppNavigation('/website/edit', '', null, owner)).toEqual({
+        title: 'Tùy chỉnh trang dòng họ',
+        parents: [{ label: 'Trang dòng họ', to: '/website' }],
+      });
+  });
+
   it('keeps unknown routes generic rather than claiming they are member details', () => {
     expect(resolveAppNavigation('/members/unrelated/unsupported', '', null, true)).toEqual({
       title: 'VietLineage',

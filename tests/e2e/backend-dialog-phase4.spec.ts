@@ -299,18 +299,11 @@ test('the main dialogs keep keyboard focus inside, close with Escape and give fo
   const draft = () =>
     page.locator('.api-post-list li').filter({ hasText: 'Lịch sử chi trưởng họ Lê Đình' });
   const sidebar = page.locator('aside.desktop-sidebar');
+  // The website editor's own address (its old one only redirects there).
   const cases: [string, string, () => ReturnType<Page['locator']>][] = [
-    [
-      '/administration/public-page',
-      'composer',
-      () => page.getByRole('button', { name: 'Viết bài mới' }),
-    ],
-    [
-      '/administration/public-page',
-      'publish',
-      () => draft().getByRole('button', { name: 'Đăng bài' }),
-    ],
-    ['/administration/public-page', 'remove', () => draft().getByRole('button', { name: 'Xóa' })],
+    ['/website/edit', 'composer', () => page.getByRole('button', { name: 'Viết bài mới' })],
+    ['/website/edit', 'publish', () => draft().getByRole('button', { name: 'Đăng bài' })],
+    ['/website/edit', 'remove', () => draft().getByRole('button', { name: 'Xóa' })],
     [
       '/requests',
       'report',
