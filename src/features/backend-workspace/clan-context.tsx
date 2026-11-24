@@ -140,10 +140,13 @@ function ScopedProvider({ userId, children }: { userId: string; children: ReactN
   const location = useLocation();
   const navigate = useNavigate();
   const requestedId = /^\/members\/[1-9]\d*$/.test(location.pathname)
-    ? Number(new URLSearchParams(location.search).get('clanId')) : 0;
+    ? Number(new URLSearchParams(location.search).get('clanId'))
+    : 0;
   const requestedClan = Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : null;
   const client = useQueryClient();
-  const [clanId, setClanId] = useState<number | null>(() => requestedClan ?? readId(clanKey(userId)));
+  const [clanId, setClanId] = useState<number | null>(
+    () => requestedClan ?? readId(clanKey(userId)),
+  );
   const [chosenTree, setChosenTree] = useState<number | null>(() =>
     clanId ? readId(treeKey(userId, clanId)) : null,
   );

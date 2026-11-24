@@ -272,7 +272,8 @@ test('the owner edits a picture, sets the cover, links a person and reads refusa
   await page.getByRole('button', { name: 'Xem Dâng hương ban thờ tổ' }).click();
   const viewer = page.getByRole('dialog', { name: 'Dâng hương ban thờ tổ' });
   await expect(viewer.locator('.api-heritage-stage img')).toBeVisible();
-  await expect.poll(() => state.storageGets.some((url) => url.includes('/81.jpg?X-Amz-Signature=fixture')))
+  await expect
+    .poll(() => state.storageGets.some((url) => url.includes('/81.jpg?X-Amz-Signature=fixture')))
     .toBe(true);
 
   await viewer.getByLabel('Chú thích').fill('Dâng hương ban thờ tổ, chi Hai');

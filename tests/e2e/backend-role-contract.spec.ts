@@ -21,9 +21,7 @@ test('Stitch permissions assign current BE role IDs without promoting labels int
   await expect(page.getByRole('combobox', { name: 'Quyền hệ thống', exact: true })).toHaveValue(
     '12',
   );
-  await page
-    .getByRole('combobox', { name: 'Quyền hệ thống', exact: true })
-    .selectOption('13');
+  await page.getByRole('combobox', { name: 'Quyền hệ thống', exact: true }).selectOption('13');
   await page.getByRole('button', { name: 'Lưu quyền', exact: true }).click();
   await expect(page.getByRole('status')).toContainText(
     'Đã cập nhật quyền hệ thống cho Nguyễn Minh Quân',

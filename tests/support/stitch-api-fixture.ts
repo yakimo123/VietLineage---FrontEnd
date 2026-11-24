@@ -331,9 +331,13 @@ export async function stitchContracts(page: Page, owner = false): Promise<Stitch
       return reply(route, pagination([], 100));
     if (/^\/family-trees\/\d+\/(proposals|history)$/.test(path))
       return reply(route, pagination([]));
+    // Links from a person to another clan's tree; none in these fixtures.
+    if (method === 'GET' && /^\/family-trees\/\d+\/navigation-links$/.test(path))
+      return reply(route, []);
     if (path === '/family-trees/11/kinship') {
       expect(url.searchParams.get('fromMemberId')).toBe('4');
-      expect(url.searchParams.get('mode')).toBe('BLOOD');
+      // Since BE 3fd1b9b every lookup covers the whole family and answers in FAMILY mode.
+      expect(url.searchParams.get('mode')).toBe('FAMILY');
       // The father on the way: how the first person calls him, shown along the path.
       if (url.searchParams.get('toMemberId') === '1')
         return reply(route, {
@@ -341,7 +345,7 @@ export async function stitchContracts(page: Page, owner = false): Promise<Stitch
           graphVersion: 7,
           fromMemberId: 4,
           toMemberId: 1,
-          mode: 'BLOOD',
+          mode: 'FAMILY',
           status: 'RESOLVED',
           ruleSetVersion: 'v2',
           limitReached: false,
@@ -374,7 +378,7 @@ export async function stitchContracts(page: Page, owner = false): Promise<Stitch
         graphVersion: 7,
         fromMemberId: 4,
         toMemberId: 5,
-        mode: 'BLOOD',
+        mode: 'FAMILY',
         status: 'RESOLVED',
         ruleSetVersion: 'v2',
         limitReached: false,

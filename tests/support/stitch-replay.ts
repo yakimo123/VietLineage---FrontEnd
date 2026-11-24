@@ -68,6 +68,9 @@ export type Traffic = {
   calls: Call[];
 };
 
+/** The name check before adding a person (BE 3fd1b9b) is a POST that saves nothing. */
+const nameCheck = /^\/family-trees\/(\d+)\/members\/duplicate-check$/;
+
 /**
  * Serve recorded reads. A handler keyed `METHOD /path?query` or `METHOD /path` answers first
  * (reads included, to change one answer); a write without a handler is refused with 409.
@@ -112,7 +115,7 @@ export async function serve(
       body: request.postData() ? (request.postDataJSON() as unknown) : null,
     };
     traffic.calls.push(call);
-    if (method !== 'GET') traffic.writes.push(call);
+    if (method !== 'GET' && !nameCheck.test(path)) traffic.writes.push(call);
     const handler = handlers[`${method} ${path}${url.search}`] ?? handlers[`${method} ${path}`];
     if (handler) return handler(route, call);
     // Historical donation recordings have no Sandbox simulator enabled.
@@ -150,6 +153,13 @@ export async function serve(
       return route.fulfill({ status: 403, json: envelope(403, null, 'ACCESS_DENIED') });
     if (method === 'GET' && /^\/clans\/\d+\/committee-terms$/.test(path))
       return route.fulfill({ status: 200, json: envelope(200, []) });
+    // Unless a test answers it, the name check finds nobody else with the same name.
+    const checked = nameCheck.exec(path);
+    if (method === 'POST' && checked)
+      return route.fulfill({
+        status: 200,
+        json: envelope(200, { treeId: Number(checked[1]), total: 0, candidates: [] }),
+      });
     // The recordings predate subscriptions (BE a87a395). The owner's quota beside the main
     // buttons answers like that server for a clan on the free tier, counting the recorded trees
     // and profiles; a test that checks the quota answers it itself.

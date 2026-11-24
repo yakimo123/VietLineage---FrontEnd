@@ -106,8 +106,8 @@ export function SandboxPaymentForm({
   if (!state.data.enabled || state.data.environment !== 'SANDBOX') return null;
   const attempt = state.data.attempt;
   return (
-    <section className="sandbox-payment-form" aria-label="Chuyển khoản thử Sandbox">
-      <h3>Chuyển khoản thử · SePay Sandbox</h3>
+    <section className="sandbox-payment-form" aria-label="Chuyển khoản thử nghiệm">
+      <h3>Chuyển khoản thử nghiệm qua SePay</h3>
       <p>
         Không chuyển tiền thật. Tài khoản gửi bên dưới chỉ là ghi chú giả lập, không được ngân hàng
         xác minh hoặc trừ tiền.
@@ -116,7 +116,7 @@ export function SandboxPaymentForm({
         <>
           <p role="status">
             {attempt?.status === 'SUBMITTED'
-              ? 'Đã gửi giao dịch thử tới SePay. Đang chờ IPN hoặc đối soát xác nhận.'
+              ? 'Đã gửi giao dịch thử tới SePay. Đang chờ ngân hàng báo kết quả hoặc đối soát xác nhận.'
               : 'Chưa có kết quả chắc chắn. Đang chờ đối soát; không tạo thêm giao dịch thử cho khoản này.'}
           </p>
           {attempt && <p>Tài khoản gửi giả lập: {attempt.senderAccountNumber}</p>}

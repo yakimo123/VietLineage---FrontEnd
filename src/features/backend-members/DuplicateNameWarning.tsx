@@ -6,18 +6,28 @@ import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { checkDuplicateName } from './duplicate-repository';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 
+/** At most this many look-alikes are listed; the rest are counted. */
+const shownCandidates = 3;
+
+/**
+ * Warns while a new person's name matches people already on the tree. Placed right under the
+ * name field (`className` lets each form give it a full row), so the field being typed in never
+ * moves; the check itself is only announced to screen readers.
+ */
 export function DuplicateNameWarning({
   treeId,
   name,
   year,
   fatherId,
   motherId,
+  className,
 }: {
   treeId: number;
   name: string;
   year: string;
   fatherId: number | null;
   motherId: number | null;
+  className?: string;
 }) {
   const { userId, clanId } = useActiveClan();
   const [scopeEpoch] = useState(tokenSessionEpoch);
@@ -51,10 +61,15 @@ export function DuplicateNameWarning({
     dismissed === input
   )
     return null;
-  if (query.isPending) return <p role="status">Đang kiểm tra tên trong cây gia phả…</p>;
+  if (query.isPending)
+    return (
+      <p role="status" className="sr-only">
+        Đang kiểm tra tên trong cây gia phả…
+      </p>
+    );
   if (query.isError)
     return (
-      <p role="status">
+      <p role="status" className={className}>
         Chưa kiểm tra được tên trùng. Bạn vẫn có thể lưu hồ sơ.
         <button type="button" className="text-link" onClick={() => void query.refetch()}>
           Thử lại
@@ -62,12 +77,17 @@ export function DuplicateNameWarning({
       </p>
     );
   if (!query.data.candidates.length) return null;
+  const total = Math.max(query.data.total, query.data.candidates.length);
+  const shown = query.data.candidates.slice(0, shownCandidates);
   return (
-    <aside className="members-notice" aria-label="Cảnh báo trùng tên">
+    <aside
+      className={className ? `members-notice ${className}` : 'members-notice'}
+      aria-label="Cảnh báo trùng tên"
+    >
       <div>
-        <strong>Có {query.data.total} hồ sơ có tên trùng hoặc gần giống</strong>
+        <strong>Có {total} hồ sơ có tên trùng hoặc gần giống</strong>
         <ul>
-          {query.data.candidates.map((person) => (
+          {shown.map((person) => (
             <li key={person.memberId}>
               <strong>{person.fullName}</strong>
               {person.birthYear ? ` · Sinh năm ${person.birthYear}` : ''}
@@ -91,6 +111,7 @@ export function DuplicateNameWarning({
             </li>
           ))}
         </ul>
+        {total > shown.length && <p>Và {total - shown.length} hồ sơ khác.</p>}
         <button
           type="button"
           className="button button-secondary"

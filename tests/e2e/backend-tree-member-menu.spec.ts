@@ -62,6 +62,9 @@ test('card menu is keyboard operable, fits desktop bounds, and returns focus on 
   expect(bounds.y).toBeGreaterThanOrEqual(0);
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(1366);
   await page.screenshot({ path: testInfo.outputPath('member-menu-desktop.png') });
+  // The member QR link sits right under “Xem hồ sơ”; the arrows reach it, then the story.
+  await page.keyboard.press('ArrowDown');
+  await expect(actions.getByRole('menuitem', { name: 'Mã QR', exact: true })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(actions.getByRole('menuitem', { name: 'Xem tiểu sử', exact: true })).toBeFocused();
   await page.keyboard.press('End');
@@ -422,6 +425,8 @@ test('context menu fits 1024×640 and Space activates a focused navigation item'
   expect(bounds.y + bounds.height).toBeLessThanOrEqual(640);
   expect(await page.locator('.api-tree-canvas button button').count()).toBe(0);
   await page.screenshot({ path: testInfo.outputPath('member-menu-1024x640.png') });
+  await page.keyboard.press('ArrowDown');
+  await expect(actions.getByRole('menuitem', { name: 'Mã QR', exact: true })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(actions.getByRole('menuitem', { name: 'Xem tiểu sử', exact: true })).toBeFocused();
   await page.keyboard.press('Space');

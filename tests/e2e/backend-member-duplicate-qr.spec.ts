@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { answer, go, paged, recording, serve, signIn } from '../support/stitch-replay';
+import {
+  answer,
+  expectPlainWords,
+  go,
+  paged,
+  recording,
+  serve,
+  signIn,
+} from '../support/stitch-replay';
 
 test.skip(process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true', 'API contract fixtures.');
 test.use({ viewport: { width: 1280, height: 720 } });
@@ -26,8 +34,13 @@ test('name warning is advisory and QR contains the scoped profile link', async (
   });
   await signIn(page, rec);
   await go(page, '/members/new');
-  await page.getByLabel('Họ và tên *', { exact: true }).fill('Lê Đình Hòa');
+  const name = page.getByLabel('Họ và tên *', { exact: true });
+  const before = (await name.boundingBox())!.y;
+  await name.fill('Lê Đình Hòa');
   await expect(page.getByLabel('Cảnh báo trùng tên')).toBeVisible();
+  // The warning opens under the name and gender: the field being typed in stays put.
+  expect((await name.boundingBox())!.y).toBe(before);
+  await expectPlainWords(page, 'member form look-alikes');
   await page.getByRole('button', { name: 'Vẫn thêm người mới' }).click();
   await expect(page.getByLabel('Cảnh báo trùng tên')).toHaveCount(0);
   await page.getByLabel('Họ và tên *', { exact: true }).fill('');
@@ -40,4 +53,5 @@ test('name warning is advisory and QR contains the scoped profile link', async (
     'download',
     'thanh-vien-9-qr.png',
   );
+  await expectPlainWords(page, 'member QR');
 });

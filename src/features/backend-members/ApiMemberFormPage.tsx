@@ -834,8 +834,6 @@ function MemberForm({
                 )}
               </div>
               <div className="form-grid">
-                {mode === 'create' && !draft.unknownName && <DuplicateNameWarning treeId={treeId}
-                  name={draft.fullName} year={draft.birth.year} fatherId={draft.fatherId} motherId={draft.motherId} />}
                 <label className="field">
                   Họ và tên *
                   <input
@@ -860,6 +858,17 @@ function MemberForm({
                     <option value="UNKNOWN">Chưa rõ</option>
                   </select>
                 </label>
+                {/* Under the name and gender, so the name field never moves while typing. */}
+                {mode === 'create' && !draft.unknownName && (
+                  <DuplicateNameWarning
+                    className="member-form-duplicate"
+                    treeId={treeId}
+                    name={draft.fullName}
+                    year={draft.birth.year}
+                    fatherId={draft.fatherId}
+                    motherId={draft.motherId}
+                  />
+                )}
                 <label className="field">
                   Tình trạng
                   <select

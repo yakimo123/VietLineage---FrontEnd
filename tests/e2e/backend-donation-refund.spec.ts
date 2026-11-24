@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { envelope, go, paged, recording, serve, signIn, type Call } from '../support/stitch-replay';
+import {
+  envelope,
+  expectPlainWords,
+  go,
+  paged,
+  recording,
+  serve,
+  signIn,
+  type Call,
+} from '../support/stitch-replay';
 
 test.skip(
   process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true',
@@ -166,7 +175,9 @@ test('owner approves first, simulates once and waits for the server to confirm t
   await dialog.getByRole('button', { name: 'Kiểm tra kết quả' }).click();
   await expect(dialog.getByRole('heading', { name: /^Đã hoàn đủ/ })).toBeVisible();
   await expect(dialog.getByText(/chưa xác nhận đã hoàn tiền/)).toHaveCount(0);
-  await expect(dialog.getByText(/Đã đối soát hoàn tiền \(Sandbox\)/)).toBeVisible();
+  await expect(dialog.getByText(/Đã đối soát hoàn tiền \(thử nghiệm\)/)).toBeVisible();
+  await expect(dialog).not.toContainText(/Sandbox/);
+  await expectPlainWords(page, 'refund dialog');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('refund-owner-1280.png') });
 });

@@ -6,6 +6,7 @@ coverage
 playwright-report
 test-results
 package-lock.json
+pnpm-lock.yaml
 public/assets
 # Recorded API answers (tests/support/record-stitch-fixtures.mjs); data, not hand-written code.
 tests/fixtures/api-stitch

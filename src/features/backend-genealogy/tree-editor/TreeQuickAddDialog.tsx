@@ -481,9 +481,6 @@ export function TreeQuickAddDialog({
         onSubmit={(event) => void submit(event)}
       >
         <fieldset disabled={busy} className="tree-quick-add-fields">
-          <DuplicateNameWarning treeId={treeId} name={draft.fullName} year={draft.birth.year}
-            fatherId={child?.person.id ?? null}
-            motherId={child && typeof draft.otherParent === 'number' ? draft.otherParent : null} />
           {/* First the tie to the person clicked on the tree, then the new person. */}
           {child ? (
             <section className="tree-quick-add-family" aria-label="Cha mẹ của người con">
@@ -680,6 +677,15 @@ export function TreeQuickAddDialog({
                   <option value="UNKNOWN">Chưa rõ</option>
                 </select>
               </label>
+              {/* Right under the name, so the field being typed in never moves. */}
+              <DuplicateNameWarning
+                className="tree-quick-add-duplicate"
+                treeId={treeId}
+                name={draft.fullName}
+                year={draft.birth.year}
+                fatherId={child?.person.id ?? null}
+                motherId={child && typeof draft.otherParent === 'number' ? draft.otherParent : null}
+              />
               <GenealogyDateField
                 compact
                 label="Ngày sinh"

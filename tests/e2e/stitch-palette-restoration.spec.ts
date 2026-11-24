@@ -80,6 +80,9 @@ test('palette defaults never overwrite a saved public-page custom accent', async
 test('workspace gold roles remain distinct from forest-green primary actions', async ({
   page,
 }, testInfo) => {
+  // The mock events fall between 1 October and 15 November 2026: read the dashboard on a day
+  // before them, so its gold date badge is there whatever today's date is.
+  await page.clock.setFixedTime(new Date('2026-09-20T08:00:00+07:00'));
   await signInAccount(page);
   await expect(page.locator('.desktop-sidebar .nav-item.active')).toHaveCSS(
     'background-color',

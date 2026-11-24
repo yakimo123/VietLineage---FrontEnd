@@ -299,8 +299,9 @@ test('the relationship path is drawn step by step, with how the first person cal
     'Con trai',
     'Con trai',
   ]);
-  // The people on the way are asked about the same way as the result (by blood here).
-  expect(asked).toEqual(expect.arrayContaining(['9→18:BLOOD', '9→7:BLOOD', '9→11:BLOOD']));
+  // The people on the way are asked about the same way as the result: the BE answers every
+  // lookup over the whole family (FAMILY mode) since 3fd1b9b.
+  expect(asked).toEqual(expect.arrayContaining(['9→18:FAMILY', '9→7:FAMILY', '9→11:FAMILY']));
   // One step after another: each person after the line that leads to them.
   expect(
     await path

@@ -630,6 +630,11 @@
 .members-notice p {
   margin: 0;
 }
+/* The look-alike warning under the name field takes the whole row of the form grid. */
+.form-grid > .member-form-duplicate {
+  grid-column: 1 / -1;
+  margin: 0;
+}
 .member-create-page {
   max-width: 1200px;
   margin: 0 auto;

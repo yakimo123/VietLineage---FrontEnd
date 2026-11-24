@@ -2,10 +2,15 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUpRight, Link2 } from 'lucide-react';
+import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
+import { copyPublicLink } from '@/features/public/QrImage';
 import { treeNavigationApi, type NavigationLink } from './tree-navigation';
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : 'Không thực hiện được. Hãy thử lại.';
+
+/** A link to take away: one this profile opens, or one that lets another clan read this tree. */
+type Revoking = { link: NavigationLink; side: 'mine' | 'incoming' };
 
 export function TreeNavigationPanel({
   userId,
@@ -38,6 +43,7 @@ export function TreeNavigationPanel({
     enabled: owner,
     staleTime: 0,
   });
+  const [linking, setLinking] = useState(false);
   const [label, setLabel] = useState('Xem gia phả bên kia');
   const [code, setCode] = useState('');
   const [preview, setPreview] = useState<NavigationLink | null>(null);
@@ -45,6 +51,8 @@ export function TreeNavigationPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState<Revoking | null>(null);
+  const [revokeError, setRevokeError] = useState<unknown>(null);
   const mine = links.data?.filter((link) => link.sourceMemberId === memberId) ?? [];
   const incoming =
     received.data?.filter(
@@ -65,7 +73,7 @@ export function TreeNavigationPanel({
     try {
       const result = await treeNavigationApi.invite(clanId, memberId, label);
       setCreatedCode(result.invitationCode ?? null);
-      setNotice('Đã tạo mã mời. Hãy đưa mã cho chủ dòng họ đích.');
+      setNotice('Đã tạo mã mời. Hãy gửi mã cho chủ dòng họ bên kia.');
     } catch (cause) {
       setError(message(cause));
     } finally {
@@ -88,6 +96,7 @@ export function TreeNavigationPanel({
   }
   async function accept() {
     if (!preview) return;
+    const source = preview.sourceClanName;
     setBusy(true);
     setError(null);
     try {
@@ -95,7 +104,7 @@ export function TreeNavigationPanel({
       setPreview(null);
       setCode('');
       setNotice(
-        `Đã cho phép thành viên dòng họ nguồn xem các hồ sơ MEMBERS_ONLY của cây “${treeName}”.`,
+        `Đã cho thành viên dòng họ ${source} xem cây “${treeName}”, kể cả các hồ sơ chỉ thành viên dòng họ được xem.`,
       );
       await refresh();
     } catch (cause) {
@@ -104,17 +113,31 @@ export function TreeNavigationPanel({
       setBusy(false);
     }
   }
-  async function revoke(linkId: number) {
+  async function revoke() {
+    if (!revoking) return;
     setBusy(true);
-    setError(null);
+    setRevokeError(null);
     try {
-      await treeNavigationApi.revoke(clanId, linkId);
+      await treeNavigationApi.revoke(clanId, revoking.link.id);
+      setRevoking(null);
       setNotice('Đã thu hồi liên kết.');
       await refresh();
     } catch (cause) {
-      setError(message(cause));
+      setRevokeError(cause);
     } finally {
       setBusy(false);
+    }
+  }
+  function askRevoke(link: NavigationLink, side: Revoking['side']) {
+    setRevokeError(null);
+    setRevoking({ link, side });
+  }
+  async function copyCode(value: string) {
+    try {
+      await copyPublicLink(value);
+      setNotice('Đã sao chép mã mời.');
+    } catch {
+      setNotice('Hãy chọn và sao chép mã mời hiển thị ở trên.');
     }
   }
 
@@ -148,7 +171,7 @@ export function TreeNavigationPanel({
                   type="button"
                   className="button button-ghost"
                   disabled={busy}
-                  onClick={() => void revoke(link.id)}
+                  onClick={() => askRevoke(link, 'mine')}
                 >
                   Thu hồi
                 </button>
@@ -178,73 +201,126 @@ export function TreeNavigationPanel({
                 type="button"
                 className="button button-ghost"
                 disabled={busy}
-                onClick={() => void revoke(link.id)}
+                onClick={() => askRevoke(link, 'incoming')}
               >
                 Thu hồi quyền xem
               </button>
             </div>
           ))}
-          <form onSubmit={(event) => void create(event)}>
-            <label htmlFor="navigation-label">Nhãn ở hồ sơ {memberName}</label>
-            <input
-              id="navigation-label"
-              className="input"
-              value={label}
-              maxLength={80}
-              onChange={(event) => setLabel(event.target.value)}
-              required
-            />
-            <button className="button button-ghost" type="submit" disabled={busy}>
-              Tạo mã mời liên kết
-            </button>
-          </form>
-          {createdCode && (
-            <p role="status">
-              Mã mời chỉ hiển thị lần này: <strong>{createdCode}</strong>
-            </p>
-          )}
-          <form onSubmit={(event) => void inspect(event)}>
-            <label htmlFor="navigation-code">Mã mời từ dòng họ khác</label>
-            <input
-              id="navigation-code"
-              className="input"
-              value={code}
-              autoComplete="off"
-              onChange={(event) => {
-                setCode(event.target.value);
-                setPreview(null);
-              }}
-              placeholder="TNL-…"
-              required
-            />
-            <button className="button button-ghost" type="submit" disabled={busy}>
-              Xem mã mời
-            </button>
-          </form>
-          {preview && (
-            <div className="api-tree-navigation-preview">
+          <button
+            type="button"
+            className="button button-secondary"
+            aria-expanded={linking}
+            aria-controls="tree-navigation-forms"
+            onClick={() => setLinking((value) => !value)}
+          >
+            Liên kết với gia phả khác
+          </button>
+          {linking && (
+            <div id="tree-navigation-forms" className="api-tree-navigation-forms">
               <p>
-                Liên kết “{preview.label}” từ {preview.sourceMemberName} (dòng họ{' '}
-                {preview.sourceClanName}) sẽ mở cây “{treeName}”, tập trung vào {memberName}.
+                Muốn thành viên mở được cây của dòng họ khác từ hồ sơ này (ví dụ cây bên ngoại hay
+                nhà chồng): tạo mã mời rồi gửi cho chủ dòng họ bên kia. Khi họ chấp nhận, hồ sơ này
+                có nút mở cây bên kia.
               </p>
+              <form onSubmit={(event) => void create(event)}>
+                <label htmlFor="navigation-label">Nhãn ở hồ sơ {memberName}</label>
+                <input
+                  id="navigation-label"
+                  className="input"
+                  value={label}
+                  maxLength={80}
+                  onChange={(event) => setLabel(event.target.value)}
+                  required
+                />
+                <button className="button button-secondary" type="submit" disabled={busy}>
+                  Tạo mã mời liên kết
+                </button>
+              </form>
+              {createdCode && (
+                <div className="api-tree-navigation-code">
+                  <p role="status">
+                    Mã mời chỉ hiển thị lần này: <strong>{createdCode}</strong>
+                  </p>
+                  <button
+                    type="button"
+                    className="button button-ghost"
+                    onClick={() => void copyCode(createdCode)}
+                  >
+                    Sao chép mã
+                  </button>
+                </div>
+              )}
               <p>
-                Thành viên đang hoạt động của dòng họ nguồn sẽ xem được các hồ sơ MEMBERS_ONLY trong
-                cây này. Không cấp quyền sửa.
+                Nhận được mã từ dòng họ khác: nhập ở dưới để cho họ xem cây của mình từ hồ sơ này.
               </p>
-              <button
-                className="button button-primary"
-                type="button"
-                disabled={busy}
-                onClick={() => void accept()}
-              >
-                Chấp nhận chia sẻ cây này
-              </button>
+              <form onSubmit={(event) => void inspect(event)}>
+                <label htmlFor="navigation-code">Mã mời từ dòng họ khác</label>
+                <input
+                  id="navigation-code"
+                  className="input"
+                  value={code}
+                  autoComplete="off"
+                  onChange={(event) => {
+                    setCode(event.target.value);
+                    setPreview(null);
+                  }}
+                  placeholder="TNL-…"
+                  required
+                />
+                <button className="button button-secondary" type="submit" disabled={busy}>
+                  Xem mã mời
+                </button>
+              </form>
+              {preview && (
+                <div className="api-tree-navigation-preview">
+                  <p>
+                    Liên kết “{preview.label}” từ {preview.sourceMemberName} (dòng họ{' '}
+                    {preview.sourceClanName}) sẽ mở cây “{treeName}”, tập trung vào {memberName}.
+                  </p>
+                  <p>
+                    Thành viên đang hoạt động của dòng họ {preview.sourceClanName} sẽ xem được cây
+                    này, kể cả các hồ sơ chỉ thành viên dòng họ được xem. Họ không sửa được gì.
+                  </p>
+                  <button
+                    className="button button-primary"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void accept()}
+                  >
+                    Chấp nhận chia sẻ cây này
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </>
       )}
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
+      {/* Only in the page while asking, so its title never joins the member panel's headings. */}
+      {revoking && (
+        <ConfirmDialog
+          open
+          title={revoking.side === 'incoming' ? 'Thu hồi quyền xem cây?' : 'Thu hồi liên kết?'}
+          confirmLabel="Thu hồi"
+          danger
+          pending={busy}
+          error={revokeError}
+          onConfirm={() => void revoke()}
+          onClose={() => {
+            setRevoking(null);
+            setRevokeError(null);
+          }}
+        >
+          <p>
+            {revoking.side === 'incoming'
+              ? `Thành viên dòng họ ${revoking.link.sourceClanName} sẽ không xem được cây “${treeName}” nữa.`
+              : `Nút “${revoking.link.label}” sẽ biến mất khỏi hồ sơ ${memberName}.`}{' '}
+            Muốn nối lại phải tạo mã mời mới và chờ bên kia chấp nhận.
+          </p>
+        </ConfirmDialog>
+      )}
     </section>
   );
 }

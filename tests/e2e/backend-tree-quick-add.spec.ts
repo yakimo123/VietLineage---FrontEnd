@@ -452,3 +452,46 @@ test('members see no add buttons in the side panel', async ({ page }) => {
   expect(traffic.writes).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test('a name already on the tree is flagged under the name field, which stays where it is', async ({
+  page,
+}) => {
+  const lookAlikes = [9, 101, 102, 103, 104].map((memberId, index) => ({
+    memberId,
+    fullName: index % 2 ? 'Lê Đình Hoà' : 'Lê Đình Hòa',
+    birthYear: 1960 + index,
+    parents: [],
+    exactName: index % 2 === 0,
+    sharedParent: false,
+    sameBirthYear: false,
+  }));
+  const { traffic, errors } = await openTree(page, {
+    'POST /family-trees/3/members/duplicate-check': answer(200, {
+      treeId: 3,
+      total: 5,
+      candidates: lookAlikes,
+    }),
+  });
+  await personCard(page).click();
+  await menu(page).getByRole('menuitem', { name: 'Thêm con', exact: true }).click();
+  const box = page.getByRole('dialog', { name: 'Thêm con' });
+  await expect(box).toBeVisible();
+  const name = box.getByLabel('Họ và tên *');
+  const before = (await name.boundingBox())!.y;
+  await name.fill('Lê Đình Hòa');
+  const warning = box.getByLabel('Cảnh báo trùng tên');
+  await expect(warning).toBeVisible();
+  // The warning opens below the field being typed in; the field itself never jumps.
+  expect((await name.boundingBox())!.y).toBe(before);
+  expect((await warning.boundingBox())!.y).toBeGreaterThan(before);
+  // A short list: three look-alikes, the rest counted.
+  await expect(warning.getByRole('listitem')).toHaveCount(3);
+  await expect(warning).toContainText('Có 5 hồ sơ có tên trùng hoặc gần giống');
+  await expect(warning).toContainText('Và 2 hồ sơ khác.');
+  await expectPlainWords(page, 'quick add look-alikes');
+  await warning.getByRole('button', { name: 'Vẫn thêm người mới' }).click();
+  await expect(warning).toHaveCount(0);
+  expect((await name.boundingBox())!.y).toBe(before);
+  expect(traffic.writes).toEqual([]);
+  expect(errors).toEqual([]);
+});

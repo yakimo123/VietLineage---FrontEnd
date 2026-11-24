@@ -3,6 +3,9 @@
 .info-dialog.api-panel-dialog.tree-quick-add {
   width: min(760px, calc(100vw - 32px));
   max-height: calc(100vh - 24px);
+  /* Pinned at the top instead of centred: when the look-alike warning opens under the name,
+     the box only grows downwards and the field being typed in stays where it is. */
+  margin-block: 12px auto;
   padding: 0 24px 24px;
   border-top: 0;
 }
@@ -185,6 +188,24 @@
   align-items: start;
   gap: 12px 16px;
 }
+/* The look-alike warning sits under the name and gender, across both columns. */
+.tree-quick-add-identity > .tree-quick-add-duplicate {
+  grid-column: 2 / -1;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--gold-border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.tree-quick-add-duplicate ul {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+.tree-quick-add-duplicate p {
+  margin: 0;
+}
 .tree-quick-add-photo-column {
   grid-row: 1 / span 2;
   align-self: stretch;
@@ -364,6 +385,9 @@
   }
   .tree-quick-add-identity {
     grid-template-columns: 1fr;
+  }
+  .tree-quick-add-identity > .tree-quick-add-duplicate {
+    grid-column: auto;
   }
   .tree-quick-add-photo-column {
     grid-row: auto;

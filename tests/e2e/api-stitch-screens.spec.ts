@@ -102,6 +102,7 @@ function subscriptionReads(owner: boolean) {
         })
       : answer(403, null, 'ACCESS_DENIED'),
     'GET /me/subscription-orders': answer(200, paged([])),
+    // The page also lists the clan's own orders; the BE lets any reader see them.
     'GET /clans/3/subscription-orders': answer(200, paged([])),
   };
 }

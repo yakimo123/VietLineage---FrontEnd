@@ -76,6 +76,9 @@ jobs:
               tests/e2e/api-stitch-screens.spec.ts
               tests/e2e/backend-donation-sepay.spec.ts
               tests/e2e/backend-donation-refund.spec.ts
+              tests/e2e/tree-navigation-api.spec.ts
+              tests/e2e/backend-member-duplicate-qr.spec.ts
+              tests/e2e/subscription-cancellation.spec.ts
               tests/e2e/reports-contract.spec.ts
               tests/e2e/backend-proposal-parentage.spec.ts
               tests/e2e/backend-clan-website.spec.ts

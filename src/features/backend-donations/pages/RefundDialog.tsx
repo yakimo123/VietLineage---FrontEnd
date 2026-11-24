@@ -132,7 +132,7 @@ export function RefundDialog({
       path += `/${request.id}`;
       if (action.kind === 'simulate') {
         if (!sandbox || !acknowledged[request.id])
-          throw new Error('Xác nhận đây là giao dịch Sandbox trước khi gửi.');
+          throw new Error('Hãy xác nhận đây là giao dịch thử nghiệm trước khi gửi.');
         const value = parseMoney(values[request.id] ?? String(request.outstandingAmount));
         if (value > request.outstandingAmount)
           throw new Error('Số tiền vượt phần được duyệt còn chờ hoàn.');
@@ -230,7 +230,7 @@ export function RefundDialog({
           query.data?.transfers.some((r) =>
             r.attempts.some((a) => a.id === lastSimulationId && a.status === 'CONFIRMED'),
           )
-            ? 'Đã đối soát hoàn tiền Sandbox. Số liệu đã được cập nhật.'
+            ? 'Đã đối soát lần hoàn tiền thử nghiệm. Số liệu đã được cập nhật.'
             : notice}
         </p>
       )}
@@ -373,18 +373,18 @@ export function RefundDialog({
                     )}
                     {transfers.length > 0 && (
                       <p>
-                        Sandbox: các lần hoàn dưới đây chỉ mô phỏng tiền ra, không chuyển tiền thật
-                        đến tài khoản nhận hoàn.
+                        Thử nghiệm: các lần hoàn dưới đây chỉ mô phỏng tiền ra, không chuyển tiền
+                        thật đến tài khoản nhận hoàn.
                       </p>
                     )}
                     {transfers.map((t) => (
                       <p role="status" key={t.id}>
                         {moneyLabel(t.amount)} —{' '}
                         {t.status === 'CONFIRMED'
-                          ? 'Đã đối soát hoàn tiền (Sandbox)'
+                          ? 'Đã đối soát hoàn tiền (thử nghiệm)'
                           : t.status === 'UNKNOWN'
                             ? 'Chưa rõ kết quả, đang đối soát. Không tạo lần hoàn mới.'
-                            : 'Đang chờ đối soát hoàn tiền (Sandbox)'}
+                            : 'Đang chờ đối soát hoàn tiền (thử nghiệm)'}
                       </p>
                     ))}
                     <fieldset className="api-donation-fields" disabled={mutation.isPending}>
@@ -453,7 +453,7 @@ export function RefundDialog({
                                     })
                                   }
                                 />
-                                Tôi xác nhận đây là mô phỏng Sandbox, không chuyển tiền thật.
+                                Tôi xác nhận đây là mô phỏng thử nghiệm, không chuyển tiền thật.
                               </label>
                               <button
                                 type="button"
@@ -467,7 +467,8 @@ export function RefundDialog({
                           )}
                           {approved && !sandbox && (
                             <p>
-                              Mô phỏng hoàn tiền chỉ khả dụng khi kết nối Sandbox được xác nhận.
+                              Mô phỏng hoàn tiền chỉ dùng được khi dòng họ đã bật chế độ thử nghiệm
+                              của SePay.
                             </p>
                           )}
                         </>

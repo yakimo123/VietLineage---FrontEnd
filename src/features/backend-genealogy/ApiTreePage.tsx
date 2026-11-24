@@ -1276,7 +1276,11 @@ function TreeWorkspace({
                     Tìm quan hệ
                   </Link>
                   {permittedDetail && !permittedDetail.archived && (
-                    <MemberQrButton memberId={selected.id} name={selected.fullName} treeId={treeId} />
+                    <MemberQrButton
+                      memberId={selected.id}
+                      name={selected.fullName}
+                      treeId={treeId}
+                    />
                   )}
                   {owner && permittedDetail && !permittedDetail.archived && (
                     <div

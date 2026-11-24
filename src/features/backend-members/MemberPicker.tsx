@@ -80,8 +80,11 @@ export function MemberPicker({
     const blocked = new Set(exclude);
     if (search) {
       const byId = new Map(people.map((node) => [node.id, node]));
-      return search.resultIds.map((id) => byId.get(id))
-        .filter((node): node is BackendNode => Boolean(node && !blocked.has(node.id) && !node.archived));
+      return search.resultIds
+        .map((id) => byId.get(id))
+        .filter((node): node is BackendNode =>
+          Boolean(node && !blocked.has(node.id) && !node.archived),
+        );
     }
     const folded = foldVietnamese(query);
     const words = folded.split(/\s+/).filter(Boolean);
@@ -140,37 +143,39 @@ export function MemberPicker({
   // Its options are reached with the arrow keys (aria-activedescendant), never with Tab.
   const list = open && (
     <>
-    <ul className="api-picker-list" id={listId} role="listbox" aria-label={label} tabIndex={-1}>
-      {search?.pending || search?.error ? (
-        <li className="api-picker-empty" role="presentation">
-          {search.pending ? 'Đang tìm thành viên…' : 'Chưa tải được danh sách thành viên.'}
-        </li>
-      ) : matches.length ? (
-        matches.map((node, index) => (
-          <li
-            key={node.id}
-            id={optionId(index)}
-            role="option"
-            aria-selected={node.id === value}
-            className={index === active ? 'is-active' : undefined}
-            onMouseDown={(event) => event.preventDefault()}
-            onMouseEnter={() => setActive(index)}
-            onClick={() => choose(node)}
-          >
-            <Avatar name={node.fullName} size="sm" />
-            <span>
-              <strong>{node.fullName}</strong>
-              <small>{details?.(node) ?? personDetails(node, generations?.get(node.id))}</small>
-            </span>
+      <ul className="api-picker-list" id={listId} role="listbox" aria-label={label} tabIndex={-1}>
+        {search?.pending || search?.error ? (
+          <li className="api-picker-empty" role="presentation">
+            {search.pending ? 'Đang tìm thành viên…' : 'Chưa tải được danh sách thành viên.'}
           </li>
-        ))
-      ) : (
-        <li className="api-picker-empty" role="presentation">
-          {search ? 'Không thấy người phù hợp trong dòng họ.' : 'Không thấy người phù hợp trong cây.'}
-        </li>
-      )}
-    </ul>
-    {search?.footer}
+        ) : matches.length ? (
+          matches.map((node, index) => (
+            <li
+              key={node.id}
+              id={optionId(index)}
+              role="option"
+              aria-selected={node.id === value}
+              className={index === active ? 'is-active' : undefined}
+              onMouseDown={(event) => event.preventDefault()}
+              onMouseEnter={() => setActive(index)}
+              onClick={() => choose(node)}
+            >
+              <Avatar name={node.fullName} size="sm" />
+              <span>
+                <strong>{node.fullName}</strong>
+                <small>{details?.(node) ?? personDetails(node, generations?.get(node.id))}</small>
+              </span>
+            </li>
+          ))
+        ) : (
+          <li className="api-picker-empty" role="presentation">
+            {search
+              ? 'Không thấy người phù hợp trong dòng họ.'
+              : 'Không thấy người phù hợp trong cây.'}
+          </li>
+        )}
+      </ul>
+      {search?.footer}
     </>
   );
   if (variant === 'card')

@@ -112,7 +112,7 @@ const noticeTexts: Record<string, string> = {
   WITHDRAW_REFUND: 'Yêu cầu hoàn tiền đã được rút lại',
   RELEASE_REFUND: 'Yêu cầu hoàn tiền đã được đóng lại',
   REFUND_TRANSFER: 'Tiền hoàn đã được chuyển',
-  SANDBOX_REFUND: 'Đã đối soát hoàn tiền thử nghiệm Sandbox',
+  SANDBOX_REFUND: 'Đã đối soát hoàn tiền thử nghiệm',
   OPEN_ISSUE: 'Có thắc mắc mới về khoản đóng góp',
   REVIEW_ISSUE: 'Thắc mắc về khoản đóng góp đã được trả lời',
   AMOUNT_CONSENT: 'Có xác nhận về số tiền thực nhận',

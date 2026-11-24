@@ -2,6 +2,7 @@ import { expect, test, type Route } from '@playwright/test';
 import {
   answer,
   envelope,
+  expectPlainWords,
   go,
   paged,
   recording,
@@ -656,6 +657,9 @@ test('sandbox sender submits once and waits for the normal receipt; keeps its su
   await page.screenshot({ path: testInfo.outputPath('sandbox-sender-1280.png') });
   await dialog.getByRole('button', { name: 'Chuyển khoản thử', exact: true }).click();
   await expect(dialog.getByText('Đã gửi giao dịch thử tới SePay.', { exact: false })).toBeVisible();
+  // A donor reads "thử nghiệm" and "ngân hàng báo kết quả", not the provider's own words.
+  await expect(dialog).not.toContainText(/Sandbox|IPN/);
+  await expectPlainWords(page, 'sandbox sender');
   expect(simulations).toHaveLength(1);
   expect(simulations[0]!.body).toEqual({ expectedVersion: 0, senderAccountNumber: '0000123456' });
   expect(simulations[0]!.headers['idempotency-key']).toBeTruthy();

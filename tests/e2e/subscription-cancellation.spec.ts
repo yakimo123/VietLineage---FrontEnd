@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import {
   answer,
   envelope,
+  expectPlainWords,
   go,
   paged,
   recording,
@@ -93,6 +94,7 @@ test('current owner cancels a prepaid plan, retains its term, and sees a former 
   await expect(card).toContainText('31/12/2026');
   await expect(page.locator('.api-subscription-usage')).toContainText('2/ 200 cây');
   await expect(page.locator('.subscription-history')).toContainText('Đã hủy');
+  await expectPlainWords(page, 'subscription cancellation');
   await page.screenshot({ path: 'test-results/subscription-cancel-1280.png' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
