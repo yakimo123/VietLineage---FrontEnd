@@ -6,7 +6,7 @@
 - Mua gói đọc `paymentProvider` và `transfer` từ BE; SePay hiển thị số tài khoản, chủ tài khoản, số tiền, nội dung và QR VietQR; có thể mở lại đơn PENDING, poll trạng thái, chỉ nhận quyền khi BE báo PAID. VNPay lịch sử vẫn dùng redirect. Phần BE SePay webhook thường ở checkout sibling đã qua focused test 175/175, nhưng FE chưa chạy với BE thật.
 - FE typecheck/lint PASS; unit 1199/1199 PASS; build/build:mock/check:api-build PASS; browser API fixture 6 VNPay + 1 SePay PASS. `format:check` toàn FE còn 805 file chưa đạt; ba file subscription vừa sửa đã format. Browser mock cũ subscription-order-refresh không chạy vì 5173 chưa bật. Chưa kiểm end-to-end SePay thật: Sau đó thấy BE 8080 lắng nghe và endpoint danh sách gói trả 401 khi không có JWT; .env.local FE đã trỏ API_PROXY_TARGET=http://127.0.0.1:8080. Chưa thử tạo đơn/webhook thật hoặc xác minh runtime BE đã nạp V26. Không sửa DB/secret.
 
-Cập nhật: **24/11/2026 — Claude trên máy Duy: kéo FE `main` `35cb593` (commit 23/11 của Hùng, 24/11 của Hiếu), gộp lại gói sửa chưa commit của Duy (CI đỏ + 6 mục soát), nâng Docker BE lên `858aeb0` (V26, V27; đã sao lưu DB), rồi làm "Website dòng họ" thành nhóm riêng trên thanh bên (trang soạn ở `/website/edit`, địa chỉ cũ tự chuyển) và thêm nút "Xem toàn màn hình" trên trang dòng họ. Gói 45 tệp: 7/7 cổng qua, unit 1203/1203, API như CI 331 qua / 0 lỗi / 6 bỏ qua, mock 314 qua / 0 lỗi. Duy cho push: 2 commit lên nhánh `codex/ci-review-website-20261124`, Duy tự tạo PR. Xem ba mục cuối file.**
+Cập nhật: **25/11/2026 — Claude: gợi ý đường dẫn khi tạo trang dòng họ (`GET /clans/{clanId}/website/suggest-slug`, phần P1 của Duy trong danh sách endpoint thiếu của leader), Duy cho push 25/11: đã đẩy thẳng `main` (gốc `afb5526`). Trước push: 7/7 cổng qua, unit 1208/1208, API như CI 336 qua / 0 lỗi / 6 bỏ qua, mock 314 qua / 0 lỗi. Trang tham gia: BE `858aeb0` không cho người chưa là thành viên đọc tên dòng họ (lời mời chỉ có `clanId`, `GET /clans/{id}` 404 từ `b6df026`), nên giữ tên dự phòng, không đổi code FE; spec live chỉnh theo hợp đồng BE và locator cũ, H2 riêng `backend-clan-website-live` 1/1 qua hết; spec API mới cho trang tham gia `backend-join-invitation` 8/8. Xem hai mục cuối file.**
 
 ## 14/11/2026 — Thiết kế lại hộp nhiệm kỳ ban liên lạc
 
@@ -1651,3 +1651,70 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   1. Duy tạo PR từ nhánh `codex/ci-review-website-20261124` vào `main`; CI xanh thì nhóm merge.
   2. Tạo PR cho nhánh `codex/donation-sepay-refunds` của Phong.
   3. Làm `suggest-slug` trên trang `/website/edit`, rồi geocoding.
+
+## Claude — 25/11/2026: gợi ý đường dẫn khi tạo trang dòng họ (`suggest-slug`, P1)
+
+- Duy yêu cầu: phần P1 của Duy trong danh sách endpoint FE còn thiếu của leader (23/11) — gợi ý đường dẫn khi tạo trang dòng họ.
+  Commit/push: Duy cho push 25/11; cùng gói với mục dưới, commit tên Duy, đẩy thẳng `main`.
+- Hợp đồng BE `858aeb0` (`WebsiteController`, `WebsiteServiceImpl.suggestSlug`, `SlugSuggestionResponse`):
+  - `GET /clans/{clanId}/website/suggest-slug?desiredSlug=…`; có body hoặc tham số lạ → 400;
+  - trả `{ baseSlug, available, suggestions[] }`: còn trống thì `suggestions[0] = baseSlug`; đã có thì tối đa 4 đường dẫn còn trống, không chứa `baseSlug`;
+  - chỉ chủ dòng họ (`WebsiteAuthorization.owner`), người khác 403.
+- Đã đổi (9 tệp sửa, 2 tệp mới):
+  - `backend-website/model.ts`: `slugSuggestionSchema`; `slugAlternatives` (tối đa 3, bỏ trùng, bỏ đường dẫn đã có và cái FE không nhận).
+  - `backend-website/repository.ts`: `suggestSlug` kiểm `slugSchema` trước khi gửi, từ chối câu trả lời về đường dẫn khác.
+  - `backend-website/queries.ts`: `useSlugCheck` hỏi khi ngừng gõ 400 ms và đường dẫn hợp lệ; trạng thái none/checking/free/taken/denied/failed.
+  - `backend-website/pages/SlugCheck.tsx` (mới): dòng `role="status"`, tối đa 3 nút gợi ý (bấm là điền, con trỏ về ô), "Kiểm tra lại" khi lỗi mạng.
+  - `pages/ApiWebsiteEditorPage.tsx` (`CreateWebsite`): gắn dưới ô "Địa chỉ trang" (`aria-describedby`, `aria-invalid` khi đã có); giữ `slugProblem` và báo 409 `WEBSITE_SLUG_CONFLICT`; sau 409 tự hỏi lại để hiện gợi ý; đổi đường dẫn thì bỏ thông báo 409 cũ; lỗi mạng không chặn nút tạo.
+  - `pages/api-website.css`: khối `.api-slug-*`.
+  - `src/shared/lib/use-settled.ts` (mới): `useSettled` dời từ `PlaceSearch.tsx` để dùng chung (`PlaceSearch` vẫn chờ 450 ms).
+  - Test: `repository.test.ts` +5 unit; `backend-clan-website.spec.ts` +1 test, test thành viên thêm bước mở `/website/edit` mà không gọi `suggest-slug`; `backend-clan-website-live.spec.ts` kiểm "Đường dẫn còn trống." trên BE thật, sau khi tạo thì đã có + gợi ý không lặp đường dẫn cũ, người chưa là thành viên 403.
+- Kiểm tra:
+  - 7/7 cổng qua; unit 1208/1208 (135 tệp).
+  - Playwright API (chromium, 4 worker): `backend-clan-website` 8/8; `api-stitch-screens` + `backend-dialog-phase4` + `backend-website-sharing` + `backend-content-feedback` 29/29.
+  - Bỏ bước hỏi lại sau 409 thì test mới đỏ (dòng 645); đã trả code.
+  - H2 riêng (jar `b698241`, module website giống hệt `858aeb0`; H2 trong RAM, tài khoản giả): `backend-clan-website-live` qua cả phần chủ dòng họ (gồm 3 kiểm tra mới), dừng ở dòng 143 (lỗi có sẵn, xem dưới). Đã tắt bằng `Stop-Live.ps1`.
+  - 1280×720: `playwright-report/local/shots/slug-check.spec.ts` (gitignore) 1/1, không cuộn ngang; ảnh ở `CAP\VietLineage-Update-2026-11-24\website-suggest-slug\`.
+  - Chưa chạy: bộ API như CI đủ 53 tệp, bộ mock, khung điện thoại.
+- Còn dở / rủi ro:
+  - Lỗi có sẵn: trang tham gia (`ApiJoinPage.tsx`) hiện "Dòng họ trên VietLineage" thay tên dòng họ, vì từ BE `b6df026` (13/11) `GET /clans/{id}` trả 404 cho người chưa là thành viên. Cần nguồn tên khác (chưa kiểm BE có trả tên trong lời mời không).
+  - Bản dev (StrictMode) hỏi đường dẫn đầu tiên 2 lần (lần đầu bị hủy); test chấp nhận như `backend-guest`.
+  - `PlaceSearch` không có e2e; chỉ dời hook. Bản mock không có phần này.
+  - Bản ghi H2 cũ đổi tên: `live\owned-processes-2026-11-20.json`, `owned-processes-2026-11-24-ended-with-session.json`.
+- Bước tiếp theo:
+  1. Duy nói "push": chạy bộ API như CI + mock, rồi đẩy thẳng `main` dạng fast-forward (Duy chốt 24/11: quy tắc nhánh `codex/` + PR dành cho thành viên khác).
+  2. Geocoding `/maps/geocode`, `/maps/reverse-geocode` (P2); có thể dùng `useSettled`.
+  3. Tạo PR cho nhánh `codex/donation-sepay-refunds` của Phong; sửa tên dòng họ ở trang tham gia.
+
+## Claude — 25/11/2026 (tiếp): tên dòng họ ở trang tham gia bằng mã mời
+
+- Duy yêu cầu (qua phiên gợi ý đường dẫn): người được mời thấy đúng tên dòng họ ở `/join`; BE không có nguồn thì giữ tên dự phòng, không giả lập, báo lại. Sau đó Duy bảo viết luôn e2e API cho trang tham gia ("Viết ở đây").
+  Commit/push: Duy cho push 25/11; cùng gói với mục trên, commit tên Duy, đẩy thẳng `main`.
+- Kết luận BE `858aeb0` (chỉ đọc): người chưa là thành viên không đọc được tên dòng họ ở đâu.
+  - `GET /invitations/code/{code}` trả `InvitationResponse` chỉ gồm `id, clanId, inviterId, inviteeEmail, inviteeId, inviteCode, status, expiredAt`;
+  - `GET /clans/{id}` trả 404 khi không phải chủ hay thành viên ACTIVE (`ClanServiceImpl.getClanById`, thêm ở `b6df026`); `GET /clans` chỉ trả dòng họ của mình;
+  - trang dòng họ theo `clanId` chỉ cho chủ và thành viên; trang công khai đi theo `slug`, lời mời không có `slug`; lời mời không tạo thông báo.
+  - Vì vậy giữ nguyên `ApiJoinPage.tsx`: tiêu đề dự phòng "Dòng họ trên VietLineage"; chủ hoặc người đã là thành viên vẫn thấy tên qua `detail`. Không đổi code FE.
+- Đã đổi (2 tệp, chỉ test):
+  - `tests/e2e/backend-clan-website-live.spec.ts`:
+    - dòng 143: người được mời thấy tiêu đề dự phòng và dòng "Mời {email} tham gia…", có ghi chú lý do; tên dòng họ vẫn được kiểm sau khi tham gia (thanh bên, như cũ);
+    - bước chủ cấp quyền: bấm nút "Mở thông tin {email}". Từ `54f06e3` (23/11) mỗi hàng có 2 nút cùng mở hộp, locator cũ vi phạm strict mode. Lỗi này trước bị lỗi dòng 143 che.
+  - `tests/e2e/backend-join-invitation.spec.ts` (mới, kiểu `stitch-replay`, bản ghi tài khoản thành viên; danh bạ và dòng họ được mời trả lời theo hợp đồng `858aeb0`), 4 ca:
+    - người chưa là thành viên mở link `/join?code=`: tiêu đề dự phòng, dòng "Mời … · hết hạn …", không hiện tên; `GET /clans/7` 404 không bị hiểu thành "không tìm thấy lời mời"; tham gia (ô xác nhận bắt buộc) → `/dashboard` hiện tên dòng họ mới; ghi đúng 1 lần `POST …/accept`;
+    - mã trống, sai dạng, có dấu cách/gạch/chữ thường (được chuẩn hóa), 404, 403: đúng câu hướng dẫn, không ghi gì;
+    - tham gia bị từ chối (400): lỗi trong hộp, vẫn ở `/join`; đóng hộp rồi từ chối lời mời: báo "Đã từ chối…", thẻ biến mất;
+    - lời mời quá hạn theo ngày: không có nút; lời mời vào dòng họ của mình: hiện tên (qua `GET /clans/3`), "Bạn đã ở trong dòng họ này.", "Mở dòng họ" → `/dashboard`.
+- Kiểm tra:
+  - H2 riêng (jar `b698241`; module lời mời và `ClanServiceImpl` giống hệt `858aeb0`, đã `git diff`; tài khoản giả): `backend-clan-website-live` 1/1 qua (14,7 s). Lần đầu dừng ở bước cấp quyền (dòng 181), sửa locator rồi chạy lại. Đã tắt bằng `Stop-Live.ps1`, 4 cổng trống.
+  - 7/7 cổng qua (`typecheck`, `lint`, `format:check`, `test`, `build`, `build:mock`, `check:api-build`); unit 1208/1208 (135 tệp). Không thêm unit vì không đổi code FE.
+  - Spec mới (`PLAYWRIGHT_AUTH_API_AUDIT=true`, `local.config.ts`, 4 worker): 8/8 (máy bàn + điện thoại, khung 1280×720). Bỏ `.catch(() => null)` ở lượt đọc dòng họ thì ca 1 đỏ (dòng 109); đã trả code, `git diff` của `ApiJoinPage.tsx` rỗng.
+  - Sau khi thêm spec: `typecheck`, `lint`, `format:check` chạy lại đều qua. Unit và 3 cổng build không chạy lại vì `src` không đổi (vitest chỉ quét `src/**/*.test.ts`).
+  - Trước push (phiên chính): thêm `backend-join-invitation.spec.ts` vào `ci.yml` (54 tệp API); 7/7 cổng, unit 1208/1208; API như CI 336 qua / 0 lỗi / 6 bỏ qua; mock 314 qua / 0 lỗi / 362 bỏ qua.
+- Còn dở / rủi ro:
+  - Muốn hiện tên trước khi tham gia, BE cần thêm `clanName` vào `InvitationResponse` (`InvitationMapper`, nguồn `clan.name`), chỉ trả cho chủ và đúng người được mời như `requireInvitationViewer`. FE không sửa BE.
+  - Jar H2 `b698241` chưa có API nhiệm kỳ (`CommitteeTermController` có từ `858aeb0`).
+  - Spec mới chưa có ca 409 khi tham gia (cùng hàm `inviteProblem` với ca 400) và chưa có ca tạo dòng họ mới (đã có ở `backend-role-contract`).
+  - `Start-Live.ps1` từ chối chạy khi còn `live\owned-processes.json` (kể cả đã có `stoppedAt`): đổi tên bản ghi trước. Bản ghi 00:00 đã đổi thành `owned-processes-2026-11-25-0000-suggest-slug.json`; bản ghi lần này (00:36, có `stoppedAt`) vẫn là `owned-processes.json`.
+- Bước tiếp theo:
+  1. Đã đẩy lên `main` (25/11). Tiếp: gộp nhánh người phụ trách sự kiện của Phong (`codex/donation-sepay-refunds`). Phong sang nhóm BE cùng leader; Duy nhận phần FE của Phong (tài chính sự kiện, 22 API), có thể chia với Hiếu.
+  2. Nhờ nhóm BE thêm `clanName` vào `InvitationResponse`. Có rồi thì FE thêm `clanName` vào `invitationSchema`, hiện ở `InvitationCard` (có thể bỏ gọi `detail`), đổi dòng 143 của spec live về `clan.name` và đổi ca 1 của spec mới.

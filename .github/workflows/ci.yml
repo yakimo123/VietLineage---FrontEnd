@@ -82,6 +82,7 @@ jobs:
               tests/e2e/reports-contract.spec.ts
               tests/e2e/backend-proposal-parentage.spec.ts
               tests/e2e/backend-clan-website.spec.ts
+              tests/e2e/backend-join-invitation.spec.ts
               tests/e2e/backend-events.spec.ts
               tests/e2e/backend-guest.spec.ts
               tests/e2e/backend-role-contract.spec.ts

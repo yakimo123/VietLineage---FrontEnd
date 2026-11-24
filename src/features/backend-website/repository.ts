@@ -15,6 +15,7 @@ import {
   postSummarySchema,
   siteContentSchema,
   slugSchema,
+  slugSuggestionSchema,
   websiteInputSchema,
   websiteSchema,
 } from './model';
@@ -52,6 +53,18 @@ export const backendWebsiteRepository = {
     const site = await apiDataRequest(base(clanId), websiteSchema, { signal });
     if (site.clanId !== clanId) throw new Error('Website không thuộc dòng họ đang chọn.');
     return site;
+  },
+  /** Owner only: whether an address is free for the clan's new page, with free alternatives. */
+  async suggestSlug(clanId: number, slug: string, signal?: AbortSignal) {
+    const desiredSlug = slugSchema.parse(slug);
+    const answer = await apiDataRequest(
+      `${base(clanId)}/suggest-slug?${new URLSearchParams({ desiredSlug })}`,
+      slugSuggestionSchema,
+      { signal },
+    );
+    if (answer.baseSlug !== desiredSlug)
+      throw new Error('Phản hồi không khớp đường dẫn đang kiểm tra.');
+    return answer;
   },
   create: (clanId: number, input: z.infer<typeof websiteInputSchema>) =>
     websiteResponse(

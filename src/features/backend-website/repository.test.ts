@@ -5,7 +5,12 @@ const { apiDataRequest, apiVoidRequest } = vi.hoisted(() => ({
 }));
 vi.mock('@/shared/api/client', () => ({ apiDataRequest, apiVoidRequest }));
 import { backendWebsiteRepository as repo } from './repository';
-import { postInputSchema, websiteInputSchema } from './model';
+import {
+  postInputSchema,
+  slugAlternatives,
+  slugSuggestionSchema,
+  websiteInputSchema,
+} from './model';
 describe('native website/post/sharing contracts', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -170,5 +175,52 @@ describe('native website/post/sharing contracts', () => {
     apiDataRequest.mockRejectedValueOnce(closed);
     await expect(repo.publicSite('dong-ho-nguyen')).rejects.toBe(closed);
     expect(apiDataRequest).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('address check for a new clan page (suggest-slug)', () => {
+  beforeEach(() => vi.clearAllMocks());
+  const taken = (suggestions: string[]) => ({ baseSlug: 'ho-tran', available: false, suggestions });
+  it('asks about the typed address only, in the one query field the server accepts', async () => {
+    const free = { baseSlug: 'ho-tran', available: true, suggestions: ['ho-tran', 'ho-tran-1'] };
+    apiDataRequest.mockResolvedValueOnce(free);
+    const signal = new AbortController().signal;
+    await expect(repo.suggestSlug(8, 'ho-tran', signal)).resolves.toEqual(free);
+    expect(apiDataRequest).toHaveBeenCalledWith(
+      '/clans/8/website/suggest-slug?desiredSlug=ho-tran',
+      slugSuggestionSchema,
+      { signal },
+    );
+  });
+  it('never sends an address the page itself refuses', async () => {
+    for (const slug of ['ab', 'Ho Tran', 'ho--tran', 'ho-tran-', 'admin', 'a'.repeat(64)])
+      await expect(repo.suggestSlug(8, slug)).rejects.toThrow();
+    expect(apiDataRequest).not.toHaveBeenCalled();
+  });
+  it('refuses an answer about another address', async () => {
+    apiDataRequest.mockResolvedValueOnce({ ...taken([]), baseSlug: 'clan-ho-tran' });
+    await expect(repo.suggestSlug(8, 'ho-tran')).rejects.toThrow('không khớp');
+  });
+  it('reads only the documented answer shape', () => {
+    expect(slugSuggestionSchema.safeParse(taken(['ho-tran-1'])).success).toBe(true);
+    expect(slugSuggestionSchema.safeParse({ ...taken([]), available: 'false' }).success).toBe(
+      false,
+    );
+    expect(slugSuggestionSchema.safeParse({ baseSlug: 'ho-tran', available: false }).success).toBe(
+      false,
+    );
+  });
+  it('offers up to three valid free addresses, each once and never the taken one', () => {
+    expect(
+      slugAlternatives(
+        taken(['ho-tran', 'ho-tran-ht01', 'ho-tran-ht01', 'Ho Tran 2', 'posts', 'ho-tran-1']),
+      ),
+    ).toEqual(['ho-tran-ht01', 'ho-tran-1']);
+    expect(slugAlternatives(taken(['ho-tran-1', 'ho-tran-2', 'ho-tran-3', 'ho-tran-4']))).toEqual([
+      'ho-tran-1',
+      'ho-tran-2',
+      'ho-tran-3',
+    ]);
+    expect(slugAlternatives(taken([]))).toEqual([]);
   });
 });

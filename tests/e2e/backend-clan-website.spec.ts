@@ -405,6 +405,12 @@ test('a member reads the clan page laid out like a clan home page, with the next
   await expectNoSideScroll(page);
   expect(traffic.misses).toEqual([]);
   expect(traffic.writes).toEqual([]);
+  // The editor and its address check stay the owner's: a member opening it asks nothing.
+  await go(page, '/website/edit');
+  await expect(
+    page.getByRole('heading', { name: 'Khu vực dành cho quản trị viên dòng họ' }),
+  ).toBeVisible();
+  expect(traffic.calls.filter((call) => call.path.endsWith('/suggest-slug'))).toEqual([]);
 });
 
 test('the clan page goes full screen on its own, keeps it while a post is read, and leaves it every way', async ({
@@ -538,4 +544,124 @@ test('the owner edits from the clan page; empty news and events say so, and a fa
   await expectNoSideScroll(page);
   expect(traffic.misses).toEqual([]);
   expect(traffic.writes).toEqual([]);
+});
+
+test('a new clan page checks its address once typing pauses, offers free ones, and a failed check never blocks creating', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // From the clan name, as the form fills it in.
+  const initial = 'dong-ho-le-dinh-khong-gian-trinh-dien';
+  const asked: string[] = [];
+  const posted: { slug: string }[] = [];
+  let created: Site | null = null;
+  const reply = (route: Parameters<Handler>[0], baseSlug: string, suggestions: string[]) =>
+    route.fulfill({
+      json: envelope(200, { baseSlug, available: suggestions[0] === baseSlug, suggestions }),
+    });
+  const traffic = await serve(page, rec, {
+    // No clan page yet, until it is created.
+    'GET /clans/3/website': (route) =>
+      created
+        ? route.fulfill({ json: envelope(200, created) })
+        : route.fulfill({ status: 404, json: envelope(404, null, 'RESOURCE_NOT_FOUND') }),
+    'GET /clans/3/website/suggest-slug': (route, call) => {
+      const slug = call.query.get('desiredSlug') ?? '';
+      asked.push(slug);
+      const times = asked.filter((value) => value === slug).length;
+      if (slug === 'ho-tran')
+        return reply(route, slug, ['ho-tran-ho-le-dinh', 'ho-tran-1', 'ho-tran-2', 'ho-tran-3']);
+      if (slug === 'da-chuyen-quyen')
+        return route.fulfill({ status: 403, json: envelope(403, null, 'ACCESS_DENIED') });
+      // Offline for the first two checks, then someone else has taken it.
+      if (slug === 'mat-mang')
+        return times <= 2
+          ? route.abort('internetdisconnected')
+          : reply(route, slug, ['mat-mang-2']);
+      return reply(route, slug, [slug, `${slug}-1`]);
+    },
+    'POST /clans/3/website': (route, call) => {
+      const body = call.body as { slug: string; title: string; description: string };
+      posted.push(body);
+      if (body.slug === 'mat-mang')
+        return route.fulfill({ status: 409, json: envelope(409, null, 'WEBSITE_SLUG_CONFLICT') });
+      created = { ...recordedSite, ...body, visibility: 'PRIVATE', isPublished: false, version: 0 };
+      return route.fulfill({ status: 201, json: envelope(201, created) });
+    },
+  });
+  await signIn(page, rec);
+  await go(page, '/website/edit');
+  await expect(page.getByRole('heading', { name: 'Tạo trang dòng họ' })).toBeVisible();
+  const address = page.getByLabel('Địa chỉ trang');
+  const status = page.locator('.api-slug-status');
+  const create = page.getByRole('button', { name: 'Tạo trang dòng họ' });
+  const offers = page.getByRole('group', { name: 'Gợi ý đường dẫn còn trống' });
+  // The address from the clan name is checked at once.
+  await expect(address).toHaveValue(initial);
+  await expect(status).toHaveText('Đường dẫn còn trống.');
+  await expect(address).toHaveAccessibleDescription('Đường dẫn còn trống.');
+  await expect(address).toHaveAttribute('aria-invalid', 'false');
+  // Typing asks once, after the pause, never for the letters in between. (The first check may
+  // run twice under the dev server's double mount, so it is left out of the counts.)
+  const typed = () => asked.filter((value) => value !== initial);
+  await address.fill('');
+  await address.pressSequentially('ho-tran', { delay: 60 });
+  await expect(status).toHaveText('Đã có trang dùng đường dẫn này. Bấm một gợi ý để dùng:');
+  await expect(address).toHaveAttribute('aria-invalid', 'true');
+  await expect(offers.getByRole('button')).toHaveText([
+    'ho-tran-ho-le-dinh',
+    'ho-tran-1',
+    'ho-tran-2',
+  ]);
+  expect(asked[0]).toBe(initial);
+  expect(typed()).toEqual(['ho-tran']);
+  // One click fills it in and goes back to the field.
+  await offers.getByRole('button', { name: 'ho-tran-1', exact: true }).click();
+  await expect(address).toHaveValue('ho-tran-1');
+  await expect(address).toBeFocused();
+  await expect(status).toHaveText('Đường dẫn còn trống.');
+  await expect(offers).toHaveCount(0);
+  // An address the page refuses is never sent; the field says why on creating.
+  await address.fill('ab');
+  await expect(status).toBeHidden();
+  await create.click();
+  await expect(page.getByText('Địa chỉ cần ít nhất 3 ký tự.')).toBeVisible();
+  // Someone who is no longer the owner is told so.
+  await address.fill('da-chuyen-quyen');
+  await expect(status).toHaveText('Chỉ chủ dòng họ mới kiểm tra được đường dẫn.');
+  // Offline: the check can be tried again, and creating is still allowed.
+  await address.fill('mat-mang');
+  await expect(status).toHaveText('Chưa kiểm tra được đường dẫn. Bạn vẫn có thể tạo trang.');
+  await page.getByRole('button', { name: 'Kiểm tra lại' }).click();
+  await expect.poll(() => asked.filter((value) => value === 'mat-mang').length).toBe(2);
+  await expect(status).toHaveText('Chưa kiểm tra được đường dẫn. Bạn vẫn có thể tạo trang.');
+  await expect(address).toHaveAttribute('aria-invalid', 'false');
+  await expectPlainWords(page, 'address check offline');
+  await create.click();
+  // Taken meanwhile: the refusal shows as before, and free addresses are offered again.
+  const refusal = page.locator('.workspace-problem');
+  await expect(refusal).toContainText('Đường dẫn website đã được dùng. Hãy chọn đường dẫn khác.');
+  await expect(address).toHaveAttribute('aria-invalid', 'true');
+  await expect(offers.getByRole('button')).toHaveText(['mat-mang-2']);
+  await offers.getByRole('button', { name: 'mat-mang-2', exact: true }).click();
+  await expect(refusal).toHaveCount(0);
+  await expect(status).toHaveText('Đường dẫn còn trống.');
+  await expectNoSideScroll(page);
+  await create.click();
+  await expect(page.getByRole('button', { name: 'Xuất bản cho thành viên' })).toBeVisible();
+  expect(posted.map((body) => body.slug)).toEqual(['mat-mang', 'mat-mang-2']);
+  expect(typed()).toEqual([
+    'ho-tran',
+    'ho-tran-1',
+    'da-chuyen-quyen',
+    'mat-mang',
+    'mat-mang',
+    'mat-mang',
+    'mat-mang-2',
+  ]);
+  // Only the address goes out, in the one query field the server accepts.
+  for (const call of traffic.calls.filter((item) => item.path.endsWith('/suggest-slug')))
+    expect([...call.query.keys()]).toEqual(['desiredSlug']);
+  expect(traffic.misses).toEqual([]);
+  expect(traffic.unauthorized).toEqual([]);
 });

@@ -67,6 +67,49 @@
   min-height: 132px;
   line-height: 1.7;
 }
+/* A new page's address: whether it is free, and free ones to pick when it is not. */
+.api-slug-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.api-slug-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.api-slug-status:empty {
+  display: none;
+}
+.api-slug-status.is-free {
+  color: var(--success);
+}
+.api-slug-status.is-taken,
+.api-slug-status.is-denied {
+  color: var(--danger);
+}
+.api-slug-status svg {
+  flex: none;
+}
+.api-slug-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.api-slug-options .button,
+.api-slug-retry {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.api-slug-retry {
+  justify-self: start;
+}
 .api-published-lock {
   display: flex;
   gap: 10px;

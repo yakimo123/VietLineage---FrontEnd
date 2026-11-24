@@ -50,7 +50,7 @@ test('the owner invites, publishes the clan page and a post; the invitee joins, 
   const memberEmail = fixtureEmail();
   const suffix = suffixOf(ownerEmail);
   const owner = await register(request, ownerEmail, password, 'Chủ trang dòng họ thử riêng');
-  await register(request, memberEmail, password, 'Thành viên được mời thử riêng');
+  const invitee = await register(request, memberEmail, password, 'Thành viên được mời thử riêng');
   const clan = await call<{ id: number; name: string }>(
     request,
     '/clans',
@@ -82,8 +82,25 @@ test('the owner invites, publishes the clan page and a post; the invitee joins, 
   await page.getByLabel(/^Tên trang/).fill('Nơi lưu giữ ký ức gia đình');
   await page.getByLabel(/^Lời giới thiệu/).fill('Nội dung trang nội bộ lưu bởi máy BE thật.');
   await page.getByLabel('Địa chỉ trang').fill(`dong-ho-${suffix}`);
+  // The server checks the address once typing pauses.
+  await expect(page.locator('.api-slug-status')).toHaveText('Đường dẫn còn trống.');
   await page.getByRole('button', { name: 'Tạo trang dòng họ' }).click();
   await expect(page.getByText('Chưa xuất bản', { exact: true })).toBeVisible();
+  // Now the address is taken: free ones are offered, never the taken one, and only the owner
+  // may ask (the invitee is not even a member yet).
+  const checkPath = `/clans/${clan.id}/website/suggest-slug?desiredSlug=dong-ho-${suffix}`;
+  const check = await call<{ baseSlug: string; available: boolean; suggestions: string[] }>(
+    request,
+    checkPath,
+    'GET',
+    undefined,
+    owner.accessToken,
+  );
+  expect(check.baseSlug).toBe(`dong-ho-${suffix}`);
+  expect(check.available).toBe(false);
+  expect(check.suggestions.length).toBeGreaterThan(0);
+  expect(check.suggestions).not.toContain(`dong-ho-${suffix}`);
+  await call(request, checkPath, 'GET', undefined, invitee.accessToken, 403);
   await page.getByRole('button', { name: 'Xuất bản cho thành viên' }).click();
   const publishSite = page.getByRole('dialog', { name: 'Xuất bản trang dòng họ?', exact: true });
   await expect(publishSite.getByRole('button', { name: 'Xuất bản', exact: true })).toBeDisabled();
@@ -123,7 +140,12 @@ test('the owner invites, publishes the clan page and a post; the invitee joins, 
   await uiLogin(page, memberEmail, password);
   await go(page, `/join?code=${encodeURIComponent(code)}`);
   const found = page.getByRole('region', { name: 'Lời mời tìm thấy' });
-  await expect(found.getByRole('heading', { name: clan.name })).toBeVisible();
+  // The BE gives a non-member no clan name: the invitation carries only `clanId` and
+  // GET /clans/{id} is 404 until they join (BE b6df026), so the card keeps its generic title.
+  await expect(
+    found.getByRole('heading', { name: 'Dòng họ trên VietLineage', exact: true }),
+  ).toBeVisible();
+  await expect(found.getByText(`Mời ${memberEmail} tham gia`)).toBeVisible();
   await found.getByRole('button', { name: 'Tham gia dòng họ' }).click();
   const accept = page.getByRole('dialog', { name: 'Xác nhận tham gia dòng họ' });
   await accept.getByRole('checkbox').check();
@@ -155,7 +177,7 @@ test('the owner invites, publishes the clan page and a post; the invitee joins, 
   await page
     .getByRole('row')
     .filter({ hasText: memberEmail })
-    .getByRole('button', { name: new RegExp(memberEmail) })
+    .getByRole('button', { name: `Mở thông tin ${memberEmail}`, exact: true })
     .click();
   const role = page.getByRole('combobox', { name: 'Quyền hệ thống', exact: true });
   await role.selectOption({ label: 'Quản lý dòng họ' });

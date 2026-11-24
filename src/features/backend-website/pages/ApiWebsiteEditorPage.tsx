@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -34,8 +34,9 @@ import { OwnerOnly } from '@/features/backend-admin/AdminFrame';
 import { backendWebsiteRepository as repository } from '../repository';
 import { audienceReaders, audienceShort, type BackendWebsite } from '../model';
 import { rememberCodesEnded } from '../code-reset';
-import { useManagedPosts, useManagedWebsite } from '../queries';
+import { useManagedPosts, useManagedWebsite, useSlugCheck } from '../queries';
 import { SitePreview, type PreviewMode } from './SitePreview';
+import { SlugCheck } from './SlugCheck';
 import { WebsitePosts } from './WebsitePosts';
 import { WebsiteAppearancePreview } from './WebsiteAppearancePreview';
 import {
@@ -212,6 +213,9 @@ const textsValid = (title: string, description: string) =>
     description.trim().length <= 5000,
   );
 
+const slugTaken = (error: unknown) =>
+  error instanceof ApiError && error.errorCode === 'WEBSITE_SLUG_CONFLICT';
+
 function CreateWebsite() {
   const { clan, clanId, userId } = useActiveClan();
   const client = useQueryClient();
@@ -225,13 +229,24 @@ function CreateWebsite() {
   );
   const [tried, setTried] = useState(false);
   const slugIssue = slugProblem(slug);
+  const slugInput = useRef<HTMLInputElement>(null);
+  const checkId = useId();
+  const check = useSlugCheck(clanId, slug);
   const create = useMutation({
     mutationFn: () =>
       repository.create(clanId, { slug, title: title.trim(), description: description.trim() }),
     onSuccess: (site) => client.setQueryData(['api', userId, 'website', clanId], site),
+    // Taken since it was checked: ask again, so free addresses show under the field.
+    onError: (error) => {
+      if (slugTaken(error)) check.recheck();
+    },
   });
-  const conflict =
-    create.error instanceof ApiError && create.error.errorCode === 'WEBSITE_SLUG_CONFLICT';
+  const conflict = slugTaken(create.error);
+  const changeSlug = (next: string) => {
+    setSlug(next);
+    // That refusal was about the previous address.
+    if (conflict) create.reset();
+  };
   return (
     <div className="public-editor-layout">
       <form
@@ -259,27 +274,43 @@ function CreateWebsite() {
             disabled={create.isPending}
             tried={tried}
           />
-          <label className="field">
-            Địa chỉ trang
-            <div className="public-editor-slug">
-              <span>/families/</span>
-              <input
-                className="input"
-                value={slug}
-                maxLength={63}
-                disabled={create.isPending}
-                aria-invalid={(tried && Boolean(slugIssue)) || conflict}
-                onChange={(event) => setSlug(event.target.value.toLowerCase())}
-              />
-            </div>
-            {tried && slugIssue ? (
-              <span className="field-error">{slugIssue}</span>
-            ) : (
-              <span className="muted small">
-                Không đổi được sau khi tạo. Chỉ dùng chữ thường không dấu, số và dấu gạch ngang.
-              </span>
-            )}
-          </label>
+          <div className="api-slug-field">
+            <label className="field">
+              Địa chỉ trang
+              <div className="public-editor-slug">
+                <span>/families/</span>
+                <input
+                  ref={slugInput}
+                  className="input"
+                  value={slug}
+                  maxLength={63}
+                  disabled={create.isPending}
+                  aria-invalid={
+                    (tried && Boolean(slugIssue)) || conflict || check.state.kind === 'taken'
+                  }
+                  aria-describedby={checkId}
+                  onChange={(event) => changeSlug(event.target.value.toLowerCase())}
+                />
+              </div>
+              {tried && slugIssue ? (
+                <span className="field-error">{slugIssue}</span>
+              ) : (
+                <span className="muted small">
+                  Không đổi được sau khi tạo. Chỉ dùng chữ thường không dấu, số và dấu gạch ngang.
+                </span>
+              )}
+            </label>
+            <SlugCheck
+              id={checkId}
+              state={check.state}
+              disabled={create.isPending}
+              onPick={(next) => {
+                changeSlug(next);
+                slugInput.current?.focus();
+              }}
+              onRetry={check.recheck}
+            />
+          </div>
           {create.isError && (
             <WorkspaceProblem error={create.error} scope="trang dòng họ" compact />
           )}

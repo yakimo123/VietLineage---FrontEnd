@@ -2,6 +2,8 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { ApiError, isUnavailableFeature } from '@/shared/api/client';
 import { useApiClan } from '@/features/backend-workspace/clan-context';
 import { preloadScreen } from '@/shared/lib/screen-preload';
+import { useSettled } from '@/shared/lib/use-settled';
+import { slugAlternatives, slugSchema } from './model';
 import { backendWebsiteRepository as repository } from './repository';
 
 /** A missing website answers 404; that is “not created yet”, not a failure. */
@@ -24,6 +26,48 @@ export function useManagedWebsite(clanId: number, enabled = true) {
     retry: false,
     staleTime: 15_000,
   });
+}
+
+/** What the address field of a new clan page says about the address typed. */
+export type SlugCheckState =
+  | { kind: 'none' }
+  | { kind: 'checking' }
+  | { kind: 'free' }
+  | { kind: 'taken'; alternatives: string[] }
+  | { kind: 'denied' }
+  | { kind: 'failed' };
+
+/** Typing pauses this long before an address is checked, so the server is asked once per word. */
+const slugPause = 400;
+
+/**
+ * Whether the address typed for a new clan page is still free, and free ones to offer if not.
+ * Asked only by the owner (the editor is owner-only) and only for an address the page accepts.
+ * It is advice: creating the page still decides, so a failed check never stops it.
+ */
+export function useSlugCheck(clanId: number, slug: string) {
+  const { userId } = useApiClan();
+  const settled = useSettled(slug, slugPause);
+  const valid = slugSchema.safeParse(slug).success;
+  const query = useQuery({
+    queryKey: ['api', userId, 'website-slug', clanId, settled],
+    queryFn: ({ signal }) => repository.suggestSlug(clanId, settled, signal),
+    enabled: valid && settled === slug,
+    retry: false,
+    staleTime: 15_000,
+  });
+  let state: SlugCheckState;
+  if (!valid) state = { kind: 'none' };
+  else if (settled !== slug || query.isFetching || query.isPending) state = { kind: 'checking' };
+  else if (query.isError)
+    state = {
+      kind: query.error instanceof ApiError && query.error.status === 403 ? 'denied' : 'failed',
+    };
+  else
+    state = query.data.available
+      ? { kind: 'free' }
+      : { kind: 'taken', alternatives: slugAlternatives(query.data) };
+  return { state, recheck: () => void query.refetch() };
 }
 
 /** Owner list of posts, newest first, ten at a time. */

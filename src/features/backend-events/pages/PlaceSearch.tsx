@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { MapPin, Search } from 'lucide-react';
 import { ApiError, isUnavailableFeature } from '@/shared/api/client';
+import { useSettled } from '@/shared/lib/use-settled';
 import { DevelopingNote } from '@/features/backend-workspace/WorkspaceStates';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { backendEventsRepository as repository } from '../repository';
@@ -9,15 +10,6 @@ import type { PlaceDetail, PlaceSuggestion } from '../model';
 
 /** Each keystroke counts against the map quota (about 20 lookups a minute), so wait for a pause. */
 const pause = 450;
-
-function useSettled(value: string) {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSettled(value), pause);
-    return () => window.clearTimeout(timer);
-  }, [value]);
-  return settled;
-}
 
 const lineOf = (place: PlaceSuggestion) =>
   place.secondaryText ||
@@ -37,7 +29,7 @@ export function PlaceSearch({ onPick }: { onPick: (place: PlaceDetail) => void }
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const settled = useSettled(query.trim());
+  const settled = useSettled(query.trim(), pause);
   const searchable = settled.length >= 2 && settled.length <= 120;
   const suggestions = useQuery({
     queryKey: ['api', userId, 'maps', 'suggestions', settled],

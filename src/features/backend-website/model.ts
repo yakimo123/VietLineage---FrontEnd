@@ -65,6 +65,21 @@ export const slugSchema = z
   .max(63)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   .refine((value) => !reserved.has(value));
+/**
+ * The server's answer on a new page address: the address it checked, whether it is free, and
+ * free addresses (when it is free, the first one is the address itself).
+ */
+export const slugSuggestionSchema = z.object({
+  baseSlug: z.string(),
+  available: z.boolean(),
+  suggestions: z.array(z.string()),
+});
+export type SlugSuggestion = z.infer<typeof slugSuggestionSchema>;
+/** Up to three free addresses to offer instead of a taken one: each once, and valid here too. */
+export const slugAlternatives = (answer: SlugSuggestion) =>
+  [...new Set(answer.suggestions)]
+    .filter((slug) => slug !== answer.baseSlug && slugSchema.safeParse(slug).success)
+    .slice(0, 3);
 export const postSlugSchema = z
   .string()
   .min(3)
