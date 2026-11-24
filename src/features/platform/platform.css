@@ -71,6 +71,33 @@
   align-items: center;
   color: var(--muted);
 }
+.platform-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 24px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+.platform-tabs button {
+  flex: none;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.platform-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--gold-accent);
+  color: var(--green);
+}
+.platform-tabs button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
 .platform-disclosure {
   display: flex;
   gap: 12px;

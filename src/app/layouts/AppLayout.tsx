@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Plus, Settings } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useSession } from '@/features/auth/session';
 import { canManageClan, canManageContent } from '@/features/auth/access';
 import { accountRoleLabels } from '@/features/auth/role-labels';
@@ -23,22 +23,18 @@ export function AppLayout() {
     .filter(
       (item) =>
         (item.to !== '/administration' || canManageClan(session?.user)) &&
+        (item.to !== '/administration/public-page' || canManageContent(session?.user)) &&
         (item.to !== '/members/an' || personalPath),
     )
     .map((item) =>
-      item.to === '/members/an' && personalPath
-        ? { ...item, to: personalPath }
-        : item.to === '/members' && isPersonalPage
-          ? { ...item, inactive: true }
-          : item,
+      item.to === '/administration' && pathname === '/administration/public-page'
+        ? { ...item, inactive: true }
+        : item.to === '/members/an' && personalPath
+          ? { ...item, to: personalPath }
+          : item.to === '/members' && isPersonalPage
+            ? { ...item, inactive: true }
+            : item,
     );
-  if (canManageContent(session?.user) && !canManageClan(session?.user)) {
-    navigation.splice(
-      navigation.findIndex((item) => item.to === '/settings/privacy'),
-      0,
-      { to: '/administration/public-page', label: 'Tùy chỉnh trang dòng họ', icon: Settings },
-    );
-  }
   const { title, parents } = resolveAppNavigation(
     pathname,
     search,

@@ -76,7 +76,11 @@ export function resolveAppNavigation(
   if (pathname.startsWith('/heritage/'))
     parents.push({ label: 'Thư viện di sản', to: '/heritage' });
   // Content managers can open the editor but must not be sent to an admin-only parent.
-  if (pathname.startsWith('/administration/') && clanAdministrator)
+  if (
+    pathname.startsWith('/administration/') &&
+    pathname !== '/administration/public-page' &&
+    clanAdministrator
+  )
     parents.push({ label: 'Quản trị dòng họ', to: '/administration' });
 
   if (titles[pathname]) return { title: titles[pathname], parents };

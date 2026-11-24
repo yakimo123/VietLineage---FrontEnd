@@ -75,7 +75,19 @@ test('a save refused as stale keeps the draft, says why and publishes nothing', 
     },
   });
   await signIn(page, rec);
-  await go(page, '/administration/public-page');
+  const websiteLink = page.locator('aside.desktop-sidebar').getByRole('link', {
+    name: 'Website dòng họ',
+    exact: true,
+  });
+  await websiteLink.click();
+  await expect(websiteLink).toHaveAttribute('aria-current', 'page');
+  await expect(
+    page.locator('aside.desktop-sidebar').getByRole('link', {
+      name: 'Quản trị dòng họ',
+      exact: true,
+    }),
+  ).not.toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('navigation', { name: 'Chức năng quản trị' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Tùy chỉnh trang dòng họ' })).toBeVisible();
   const title = page.getByLabel(/^Tên trang/);
   await expect(title).toHaveValue(recordedSite.title);

@@ -102,7 +102,7 @@ const codeMessages: Record<string, string> = {
     'Đã có một phản ánh đang chờ cho nội dung này. Hãy đợi kết quả trước khi gửi thêm.',
   EVENT_PRIVACY_HOLD: 'Sự kiện đang tạm giữ vì yêu cầu riêng tư của hồ sơ liên quan.',
   SUBSCRIPTION_PAYMENT_UNAVAILABLE:
-    'Thanh toán VNPay chưa được bật trên hệ thống này nên chưa tạo đơn nào. Hãy báo người quản lý hệ thống.',
+    'Thanh toán chưa được bật trên hệ thống này nên chưa tạo đơn nào. Hãy báo người quản lý hệ thống.',
   SUBSCRIPTION_QUOTA_EXCEEDED:
     'Dòng họ đã dùng hết hạn mức của gói hiện tại (số cây gia phả hoặc hồ sơ) nên chưa thêm được. Xem mục Gói dịch vụ.',
   SUBSCRIPTION_PLAN_UNAVAILABLE: 'Gói này hiện không còn bán. Hãy tải lại danh sách gói.',

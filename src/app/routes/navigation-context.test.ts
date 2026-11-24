@@ -67,9 +67,7 @@ describe('application page navigation', () => {
     expect(resolveAppNavigation('/administration/public-page', '', null, false).parents).toEqual(
       [],
     );
-    expect(resolveAppNavigation('/administration/public-page', '', null, true).parents).toEqual([
-      { label: 'Quản trị dòng họ', to: '/administration' },
-    ]);
+    expect(resolveAppNavigation('/administration/public-page', '', null, true).parents).toEqual([]);
   });
 
   it('keeps unknown routes generic rather than claiming they are member details', () => {

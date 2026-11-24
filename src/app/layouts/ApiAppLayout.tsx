@@ -29,6 +29,8 @@ const groupOf: Record<string, string> = {
   '/notifications': 'Hộp thư',
   '/requests': 'Hộp thư',
   '/administration': 'Quản lý',
+  '/administration/public-page': 'Quản lý',
+  '/website': 'Quản lý',
   '/subscription': 'Quản lý',
   '/settings/privacy': 'Quản lý',
   '/account': 'Tài khoản',
@@ -43,9 +45,13 @@ export function apiNavigation(isOwner: boolean, platformAdmin = false): ShellNav
         : // A clan may hold several trees: the item opens their list, and stays lit on one tree.
           item.to === '/tree'
           ? { ...item, to: '/trees', activeOn: ['/tree'] }
-          : developingPaths.has(item.to)
-            ? { ...item, note: 'Đang hoàn thiện' }
-            : item,
+          : item.to === '/administration/public-page'
+            ? isOwner
+              ? { ...item, activeOn: ['/website'] }
+              : { ...item, to: '/website' }
+            : developingPaths.has(item.to)
+              ? { ...item, note: 'Đang hoàn thiện' }
+              : item,
     )
     .map((item) => ({
       ...item,
@@ -75,6 +81,11 @@ function ScopedLayout() {
   const { clan, state, isOwner, clanId, tree } = useApiClan();
   const owner = isOwner === true;
   const platformAdmin = Boolean(usePlatformAdmin().data);
+  const navigation = apiNavigation(owner, platformAdmin).map((item) =>
+    item.to === '/administration' && pathname === '/administration/public-page'
+      ? { ...item, inactive: true }
+      : item,
+  );
   const resolved = resolveAppNavigation(pathname, search, '/account', owner);
   // One tree is opened from the clan's tree list.
   const parents =
@@ -99,7 +110,7 @@ function ScopedLayout() {
   return (
     <>
       <StitchShell
-        navigation={apiNavigation(owner, platformAdmin)}
+        navigation={navigation}
         title={title}
         parents={parents}
         pageIdentity={`${pageIdentity}#${clanId ?? ''}`}

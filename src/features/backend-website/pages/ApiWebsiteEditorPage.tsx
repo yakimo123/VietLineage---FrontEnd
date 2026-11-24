@@ -17,7 +17,7 @@ import {
   Undo2,
   Users,
 } from 'lucide-react';
-import { Badge, SavedMark } from '@/shared/ui';
+import { Badge, PageHeading, SavedMark } from '@/shared/ui';
 import { useGlide } from '@/shared/lib/glide';
 import { ApiError } from '@/shared/api/client';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
@@ -30,7 +30,7 @@ import {
   WorkspaceSkeleton,
   problemKind,
 } from '@/features/backend-workspace/WorkspaceStates';
-import { ApiAdminHeader, OwnerOnly } from '@/features/backend-admin/AdminFrame';
+import { OwnerOnly } from '@/features/backend-admin/AdminFrame';
 import { backendWebsiteRepository as repository } from '../repository';
 import { audienceReaders, audienceShort, type BackendWebsite } from '../model';
 import { rememberCodesEnded } from '../code-reset';
@@ -64,7 +64,7 @@ function Editor() {
   const published = useManagedPosts(clanId, 'PUBLISHED', appearanceOpen && Boolean(site.data));
   return (
     <div className="administration-page public-editor-page api-website-editor">
-      <ApiAdminHeader
+      <PageHeading
         title="Tùy chỉnh trang dòng họ"
         description="Lời giới thiệu và bài viết để cả dòng họ cùng đọc, cùng nhớ."
         actions={

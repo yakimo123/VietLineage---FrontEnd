@@ -399,6 +399,11 @@ async function openConsole(page: Page, extra: Record<string, Handler> = {}) {
     .getByRole('link', { name: 'Quản trị hệ thống', exact: true })
     .click();
   await expect(page.getByRole('heading', { name: 'Quản trị hệ thống', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'Điều hướng quản trị hệ thống' }),
+  ).toBeVisible();
+  await expect(page.locator('aside.desktop-sidebar')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Cây gia phả', exact: true })).toHaveCount(0);
   return { state, traffic, errors };
 }
 
@@ -406,13 +411,23 @@ test('a confirmed administrator reads the figures and locks an account with a re
   page,
 }, testInfo) => {
   const { traffic, errors } = await openConsole(page);
+  await page.screenshot({ path: testInfo.outputPath('platform-overview-1280x720.png') });
   const cards = page.locator('.api-platform-card');
   await expect(cards.filter({ hasText: 'Tài khoản' })).toContainText('Quản trị hệ thống1');
   await expect(cards.filter({ hasText: 'Gói dịch vụ' })).toContainText('Đã thanh toán1');
   await expect(cards.filter({ hasText: 'Phản ánh' })).toContainText('Đang mở1');
   await expectPlainWords(page, 'overview');
 
-  await page.getByRole('tab', { name: 'Tài khoản' }).click();
+  const navigation = page.getByRole('navigation', { name: 'Điều hướng quản trị hệ thống' });
+  await navigation.getByRole('link', { name: 'Tài khoản', exact: true }).click();
+  await expect(navigation.getByRole('link', { name: 'Tài khoản', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(page.getByRole('tab', { name: 'Tài khoản', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await page.getByRole('searchbox', { name: 'Tìm theo email' }).fill('member');
   await expect(page.locator('.api-platform-table tbody tr')).toHaveCount(1);
   await page.getByRole('button', { name: 'Xem Lê Thị Ngọc', exact: true }).click();

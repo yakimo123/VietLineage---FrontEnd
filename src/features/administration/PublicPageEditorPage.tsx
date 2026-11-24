@@ -21,14 +21,13 @@ import {
   Upload,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Badge } from '@/shared/ui';
+import { Badge, PageHeading } from '@/shared/ui';
 import { preferredScrollBehavior } from '@/shared/lib/motion';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useGlide } from '@/shared/lib/glide';
 import { QrImage, copyPublicLink } from '@/features/public/QrImage';
 import {
   AdministrationFeedback,
-  AdministrationHeader,
   AdminDialog,
   AdminLoading,
   formatAdministrationDate,
@@ -1235,7 +1234,7 @@ export function PublicPageEditorPage() {
     );
   return (
     <div className="administration-page public-editor-page">
-      <AdministrationHeader
+      <PageHeading
         title="Tùy chỉnh trang dòng họ công khai"
         description={`Thiết kế nhận diện và quản lý nội dung hiển thị trên trang dòng họ.${query.data.draftSavedAt ? ` Bản nháp lưu: ${formatAdministrationDate(query.data.draftSavedAt)}.` : ''}`}
         actions={

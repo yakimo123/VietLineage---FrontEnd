@@ -76,7 +76,7 @@ for (const account of [
     name: 'Nguyễn Đình An',
     role: 'Quản trị dòng họ',
     administration: true,
-    content: false,
+    content: true,
   },
   {
     email: 'member@example.test',
@@ -111,9 +111,9 @@ for (const account of [
     await expect(sidebar.getByRole('link', { name: 'Quản trị dòng họ', exact: true })).toHaveCount(
       account.administration ? 1 : 0,
     );
-    await expect(
-      sidebar.getByRole('link', { name: 'Tùy chỉnh trang dòng họ', exact: true }),
-    ).toHaveCount(account.content ? 1 : 0);
+    await expect(sidebar.getByRole('link', { name: 'Website dòng họ', exact: true })).toHaveCount(
+      account.content ? 1 : 0,
+    );
     await expect(card.getByRole('button')).toHaveCount(0);
     await expect(card.getByRole('link')).toHaveCount(0);
   });

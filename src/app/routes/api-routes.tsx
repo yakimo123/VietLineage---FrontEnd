@@ -150,17 +150,17 @@ const framedScreens: ReadonlyArray<readonly [string, Screen]> = [
   ['/website', ApiWebsitePage],
   ['/settings/privacy', ApiSettingsPage],
   ['/account', ApiAccountPage],
-  ['/platform', ApiPlatformPage],
 ];
 
 /** Server-connected routes: the same Stitch URLs and frame as the local demo. */
 export function apiAppRoutes() {
-  registerScreens(framedScreens);
+  registerScreens([...framedScreens, ['/platform', ApiPlatformPage]]);
   return (
     <>
       <Route path="/workspace/*" element={<Navigate to="/dashboard" replace />} />
       <Route path="/join" element={<ApiJoinPage />} />
       <Route path="/families/:familySlug/join" element={<Navigate to="/join" replace />} />
+      <Route path="/platform" element={<ApiPlatformPage />} />
       <Route element={<ApiAppLayout />}>
         {framedScreens.map(([path, Screen]) => (
           <Route key={path} path={path} element={<Screen />} />

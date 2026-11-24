@@ -71,7 +71,10 @@ test('a pending write prevents SPA departure and a successful save releases the 
   await page.getByLabel('Tên hiển thị dòng họ', { exact: true }).fill('Bản nháp đang chờ kết nối');
   await context.setOffline(true);
   await page.getByRole('button', { name: 'Lưu bản nháp', exact: true }).click();
-  await page.locator('.admin-navigation').getByRole('link', { name: 'Lịch sử hoạt động' }).click();
+  await page
+    .locator('aside.desktop-sidebar')
+    .getByRole('link', { name: 'Quản trị dòng họ', exact: true })
+    .click();
   const pending = page.getByRole('dialog', { name: 'Đang lưu thay đổi', exact: true });
   await expect(pending).toBeVisible();
   await expect(pending.getByRole('button', { name: 'Bỏ thay đổi', exact: true })).toHaveCount(0);
@@ -79,8 +82,11 @@ test('a pending write prevents SPA departure and a successful save releases the 
   await expect(page).toHaveURL(/\/administration\/public-page$/);
   await context.setOffline(false);
   await expect(page.getByRole('button', { name: 'Hủy thay đổi', exact: true })).toBeDisabled();
-  await page.locator('.admin-navigation').getByRole('link', { name: 'Lịch sử hoạt động' }).click();
-  await expect(page).toHaveURL(/\/administration\/activity$/);
+  await page
+    .locator('aside.desktop-sidebar')
+    .getByRole('link', { name: 'Quản trị dòng họ', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/administration$/);
   await expect(
     page.getByRole('dialog', { name: 'Rời trang khi chưa lưu?', exact: true }),
   ).toHaveCount(0);
@@ -110,8 +116,8 @@ test('dirty public-page changes survive Stay and failed writes, then retry saves
   await expect(name).toBeEnabled();
   await expect(name).toHaveValue('Bản nháp giữ lại sau khi lưu lỗi');
   await page
-    .locator('.admin-navigation')
-    .getByRole('link', { name: 'Tổng quan', exact: true })
+    .locator('aside.desktop-sidebar')
+    .getByRole('link', { name: 'Quản trị dòng họ', exact: true })
     .click();
   const guard = page.getByRole('dialog', { name: 'Rời trang khi chưa lưu?', exact: true });
   await expect(guard).toBeVisible();
@@ -123,8 +129,8 @@ test('dirty public-page changes survive Stay and failed writes, then retry saves
   await page.getByRole('button', { name: 'Lưu bản nháp', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Hủy thay đổi', exact: true })).toBeDisabled();
   await page
-    .locator('.admin-navigation')
-    .getByRole('link', { name: 'Tổng quan', exact: true })
+    .locator('aside.desktop-sidebar')
+    .getByRole('link', { name: 'Quản trị dòng họ', exact: true })
     .click();
   await expect(page).toHaveURL(/\/administration$/);
 });
@@ -173,16 +179,16 @@ test('new edits re-arm public editor navigation and Discard leaves only the save
   await expect(page.getByRole('button', { name: 'Hủy thay đổi', exact: true })).toBeDisabled();
   await name.fill('Bản sửa sau lần lưu');
   await page
-    .locator('.admin-navigation')
-    .getByRole('link', { name: 'Tổng quan', exact: true })
+    .locator('aside.desktop-sidebar')
+    .getByRole('link', { name: 'Quản trị dòng họ', exact: true })
     .click();
   const guard = page.getByRole('dialog', { name: 'Rời trang khi chưa lưu?', exact: true });
   await expect(guard).toBeVisible();
   await guard.getByRole('button', { name: 'Bỏ thay đổi', exact: true }).click();
   await expect(page).toHaveURL(/\/administration$/);
   await page
-    .locator('.admin-navigation')
-    .getByRole('link', { name: 'Trang công khai', exact: true })
+    .locator('aside.desktop-sidebar')
+    .getByRole('link', { name: 'Website dòng họ', exact: true })
     .click();
   await expect(name).toHaveValue('Bản đã lưu riêng');
 });

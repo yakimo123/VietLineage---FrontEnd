@@ -181,7 +181,7 @@ export function checkoutUrl(value: string | null | undefined) {
     url.password ||
     !paymentOrigins().has(url.origin)
   )
-    throw new Error('Đường dẫn thanh toán không thuộc cổng VNPay đã duyệt nên chưa chuyển trang.');
+    throw new Error('Đường dẫn thanh toán không thuộc cổng đã duyệt nên chưa chuyển trang.');
   return url.href;
 }
 

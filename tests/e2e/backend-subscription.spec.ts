@@ -120,7 +120,7 @@ test('owner sees the free tier, usage and plans; a closed VNPay is explained and
   await dialog.getByRole('checkbox').check();
   await pay.click();
   await expect(dialog.getByRole('alert')).toContainText(
-    'Thanh toán VNPay chưa được bật trên hệ thống này nên chưa tạo đơn nào',
+    'Thanh toán chưa được bật trên hệ thống này nên chưa tạo đơn nào',
   );
   await expect(page).toHaveURL(/\/subscription$/);
   expect(posts).toHaveLength(1);
@@ -160,7 +160,7 @@ test('a created order leaves only for the VNPay gateway; any other link is refus
   const dialog = page.getByRole('dialog', { name: /Mua gói cho/ });
   await dialog.getByRole('checkbox').check();
   await dialog.getByRole('button', { name: 'Tạo đơn thanh toán' }).click();
-  await expect(dialog.getByRole('alert')).toContainText('không thuộc cổng VNPay đã duyệt');
+  await expect(dialog.getByRole('alert')).toContainText('không thuộc cổng đã duyệt');
   await expect(page).toHaveURL(/\/subscription$/);
   paymentUrl = gateway;
   await dialog.getByRole('button', { name: 'Tạo đơn thanh toán' }).click();
@@ -263,7 +263,7 @@ test('back from VNPay, the page waits for the server, drops vnp_ params and refr
   );
   await expect(page).toHaveURL(/\/subscription$/);
   const notice = page.locator('.api-subscription-return');
-  await expect(notice).toContainText('Đang chờ VNPay xác nhận với VietLineage');
+  await expect(notice).toContainText('Đang chờ xác nhận thanh toán với VietLineage');
   // The vnp_ answer says nothing until the server's own order turns PAID.
   await expect(page.getByRole('region', { name: 'Gói hiện tại' })).toContainText('Miễn phí');
   paid = true;

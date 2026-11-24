@@ -102,6 +102,7 @@ function subscriptionReads(owner: boolean) {
         })
       : answer(403, null, 'ACCESS_DENIED'),
     'GET /me/subscription-orders': answer(200, paged([])),
+    'GET /clans/3/subscription-orders': answer(200, paged([])),
   };
 }
 
@@ -274,6 +275,10 @@ test('owner: every Stitch screen opens with the clan data in plain words', async
   await expect(sidebar.getByRole('link', { name: 'Quản trị dòng họ', exact: true })).toBeVisible();
   for (const screen of ownerScreens) {
     await go(page, screen);
+    if (screen === '/subscription') {
+      await expect(page.getByText('Chưa có đơn mua gói', { exact: true })).toBeVisible();
+      await expect(page.locator('main')).not.toContainText(/vnpay/i);
+    }
     await expect.soft(page.locator('main h1').first(), screen).toBeVisible();
     await expect.soft(page.locator('main [role="alert"]'), `${screen}: error state`).toHaveCount(0);
     await expectPlainWords(page, screen);

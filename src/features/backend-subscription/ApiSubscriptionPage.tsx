@@ -198,7 +198,7 @@ function ReturnNotice({
         : state === 'CANCELLED' || state === 'EXPIRED'
           ? 'Đơn không còn chờ thanh toán; gói hiện tại không thay đổi.'
           : watching
-            ? 'Đang chờ VNPay xác nhận với VietLineage…'
+            ? 'Đang chờ xác nhận thanh toán với VietLineage…'
             : 'VietLineage chưa nhận được xác nhận thanh toán.';
   const code =
     pending.orderCode.length > 12 ? `${pending.orderCode.slice(0, 12)}…` : pending.orderCode;
@@ -206,7 +206,7 @@ function ReturnNotice({
     `Đơn ${code}`,
     state ? orderStateLabels[state] : !watching ? 'chưa thấy trong lịch sử đơn của bạn' : '',
     pending.responseCode && pending.responseCode !== '00' && state !== 'PAID'
-      ? 'VNPay báo giao dịch chưa thành công'
+      ? 'Cổng thanh toán báo giao dịch chưa thành công'
       : '',
     elsewhere ? 'đơn này thuộc một dòng họ khác của bạn' : '',
   ].filter(Boolean);
@@ -220,8 +220,7 @@ function ReturnNotice({
       <div>
         <strong>{title}</strong>
         <small>
-          {details.join(' · ')}. Trạng thái luôn lấy từ VietLineage, không dựa vào trang VNPay trả
-          về.
+          {details.join(' · ')}. Trạng thái thanh toán được xác nhận từ hệ thống VietLineage.
         </small>
         {elsewhere && (
           <button
@@ -635,7 +634,7 @@ export function ApiSubscriptionPage() {
                     <span>/ {formatCount(plan.durationDays)} ngày</span>
                   </div>
                   <p className="subscription-plan-price-note">
-                    Thanh toán chuyển khoản hoặc VNPay · không tự gia hạn
+                    Thanh toán gói dịch vụ · không tự gia hạn
                   </p>
                   <ul>
                     <li>
@@ -811,7 +810,7 @@ export function ApiSubscriptionPage() {
             <strong>Chưa có đơn mua gói</strong>
             <p>
               {owner
-                ? 'Chọn một gói phía trên để thanh toán qua VNPay.'
+                ? 'Chọn một gói phía trên để thanh toán.'
                 : 'Chủ dòng họ là người mua gói cho dòng họ.'}
             </p>
           </div>
@@ -825,8 +824,9 @@ export function ApiSubscriptionPage() {
         <details open>
           <summary>Khi nào gói được kích hoạt?</summary>
           <p>
-            Chỉ khi VNPay gửi xác nhận có chữ ký về VietLineage. Trang VNPay chuyển bạn về đây chỉ
-            để xem trạng thái; thanh toán lệch tiền hoặc đến muộn chuyển sang đối soát thủ công.
+            Gói được kích hoạt khi VietLineage nhận được xác nhận thanh toán hợp lệ. Bạn có thể theo
+            dõi trạng thái tại đây. Thanh toán lệch tiền hoặc đến muộn chuyển sang đối soát thủ
+            công.
           </p>
         </details>
         <details>

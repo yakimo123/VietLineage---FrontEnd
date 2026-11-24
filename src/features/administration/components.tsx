@@ -6,7 +6,7 @@ import { Badge, EmptyState, PageHeading } from '@/shared/ui';
 import { cycleDialogFocus, useLockedDialogFocus } from '@/shared/lib/dialog-focus';
 import { isDialogBackdropClick } from '@/shared/lib/dialog-backdrop';
 import { useSession } from '@/features/auth/session';
-import { canManageClan, canManageContent } from '@/features/auth/access';
+import { canManageClan } from '@/features/auth/access';
 import type { ReviewStatus } from './types';
 
 export function AdministrationHeader({
@@ -40,9 +40,6 @@ export function AdministrationHeader({
             <NavLink to="/administration/approvals">Phê duyệt thay đổi</NavLink>
             <NavLink to="/administration/activity">Lịch sử hoạt động</NavLink>
           </>
-        )}
-        {canManageContent(session?.user) && (
-          <NavLink to="/administration/public-page">Trang công khai</NavLink>
         )}
       </nav>
     </>

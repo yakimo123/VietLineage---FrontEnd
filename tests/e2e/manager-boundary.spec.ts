@@ -9,9 +9,7 @@ test('content manager can manage events and website drafts without clan-admin ge
 
   const opener = page.getByRole('button', { name: 'Mở menu', exact: true });
   if (await opener.isVisible()) await opener.click();
-  await expect(
-    page.getByRole('link', { name: 'Tùy chỉnh trang dòng họ', exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Website dòng họ', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Quản trị dòng họ', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Thêm thành viên', exact: true })).toHaveCount(0);
   if (await page.getByRole('dialog', { name: 'Điều hướng VietLineage' }).isVisible())

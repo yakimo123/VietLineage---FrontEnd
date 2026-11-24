@@ -50,14 +50,8 @@ import {
   SettingsEditor,
 } from './SubscriptionAdmin';
 import './platform.css';
-
-const tabs = [
-  { key: 'overview', label: 'Tổng quan' },
-  { key: 'users', label: 'Tài khoản' },
-  { key: 'clans', label: 'Dòng họ' },
-  { key: 'subscription', label: 'Gói dịch vụ' },
-  { key: 'audit', label: 'Nhật ký' },
-] as const;
+import { ApiPlatformLayout } from './ApiPlatformLayout';
+import { platformSections as tabs } from './platform-navigation';
 type Tab = (typeof tabs)[number]['key'];
 
 /**
@@ -67,29 +61,31 @@ type Tab = (typeof tabs)[number]['key'];
 export function ApiPlatformPage() {
   const admin = usePlatformAdmin();
   return (
-    <div className="api-platform-page">
-      <PageHeading
-        eyebrow="VIETLINEAGE"
-        title="Quản trị hệ thống"
-        description="Theo dõi tài khoản, dòng họ, gói dịch vụ và nhật ký thao tác của toàn hệ thống."
-      />
-      {admin.isPending ? (
-        <WorkspaceSkeleton rows={4} label="Đang kiểm tra quyền quản trị…" />
-      ) : admin.isError ? (
-        <WorkspaceProblem
-          error={admin.error}
-          scope="quyền quản trị hệ thống"
-          retry={() => void admin.refetch()}
+    <ApiPlatformLayout>
+      <div className="api-platform-page">
+        <PageHeading
+          eyebrow="VIETLINEAGE"
+          title="Quản trị hệ thống"
+          description="Theo dõi tài khoản, dòng họ, gói dịch vụ và nhật ký thao tác của toàn hệ thống."
         />
-      ) : admin.data === null ? (
-        <EmptyState
-          title="Bạn chưa có quyền quản trị hệ thống"
-          description="Trang này dành cho người vận hành VietLineage. Quyền được cấp riêng cho từng tài khoản, không theo chức danh trong dòng họ."
-        />
-      ) : (
-        <Console me={admin.data} />
-      )}
-    </div>
+        {admin.isPending ? (
+          <WorkspaceSkeleton rows={4} label="Đang kiểm tra quyền quản trị…" />
+        ) : admin.isError ? (
+          <WorkspaceProblem
+            error={admin.error}
+            scope="quyền quản trị hệ thống"
+            retry={() => void admin.refetch()}
+          />
+        ) : admin.data === null ? (
+          <EmptyState
+            title="Bạn chưa có quyền quản trị hệ thống"
+            description="Trang này dành cho người vận hành VietLineage. Quyền được cấp riêng cho từng tài khoản, không theo chức danh trong dòng họ."
+          />
+        ) : (
+          <Console me={admin.data} />
+        )}
+      </div>
+    </ApiPlatformLayout>
   );
 }
 
