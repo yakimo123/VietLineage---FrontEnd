@@ -20,6 +20,17 @@ const event: ServerEvent = {
 };
 
 describe('event drafts changed elsewhere', () => {
+  it('preserves coordinator edits and reports concurrent reassignments separately from the deceased person', () => {
+    const started = draftOf({ ...event, responsibleUserId: 70 });
+    const latest = draftOf({ ...event, responsibleUserId: 80 });
+    expect(
+      rebaseDraft(started, { ...started, name: 'New title' }, latest).draft.responsibleUserId,
+    ).toBe(80);
+    const conflict = rebaseDraft(started, { ...started, responsibleUserId: 90 }, latest);
+    expect(conflict.draft.responsibleUserId).toBe(90);
+    expect(conflict.draft.memberId).toBe(event.relatedMemberId);
+    expect(conflict.both).toEqual(['responsibleUserId']);
+  });
   it('reads the server event into Vietnam wall-clock fields', () => {
     expect(draftOf(event)).toMatchObject({
       startDate: '2026-11-02',

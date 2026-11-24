@@ -29,6 +29,8 @@ export const eventSchema = z.object({
   id: serverId,
   clanId: serverId,
   organizerId: serverId,
+  responsibleUserId: serverId.nullish(),
+  responsibleName: optionalText,
   name: z.string(),
   description: optionalText,
   type: eventType,
@@ -76,6 +78,7 @@ export const eventInputSchema = z
     endTime: localDateTime.nullable(),
     relatedMemberId: serverId.nullable(),
     locationId: serverId.nullable(),
+    responsibleUserId: serverId.nullable().optional(),
   })
   .strict()
   .refine((value) => !value.endTime || (!!value.startTime && value.endTime > value.startTime), {

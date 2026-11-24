@@ -127,6 +127,33 @@ describe('BE event/notification adapter boundaries', () => {
       expectedMemberVersion: 11,
     });
   });
+  it('keeps a coordinator account distinct from the deceased profile when generating a memorial', async () => {
+    apiDataRequest.mockResolvedValueOnce([data]);
+    await repository.generateAnniversary(
+      2,
+      {
+        memberId: 10,
+        year: 2027,
+        memberVersion: 11,
+        treeVersion: 12,
+        status: 'READY',
+        occurrences: [],
+      },
+      'Giỗ ông',
+      '08:00:00',
+      700,
+    );
+    const [path, , request] = apiDataRequest.mock.calls[0];
+    expect(path).toBe('/clans/2/members/10/anniversaries');
+    expect(JSON.parse(request.body)).toMatchObject({
+      responsibleUserId: 700,
+      expectedMemberVersion: 11,
+      expectedTreeVersion: 12,
+    });
+    apiDataRequest.mockClear();
+    await expect(repository.responsibleCandidates(2, -1)).rejects.toThrow();
+    expect(apiDataRequest).not.toHaveBeenCalled();
+  });
   it('checks anniversary scope instead of accepting another member preview', async () => {
     apiDataRequest.mockResolvedValueOnce({ memberId: 11, year: 2027 });
     await expect(repository.anniversary(2, 10, 2027)).rejects.toThrow('sai phạm vi');

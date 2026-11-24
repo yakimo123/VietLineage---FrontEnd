@@ -139,6 +139,7 @@ export function groupDigits(value?: string | null) {
 const entryTexts: Record<string, string> = {
   CREATE_DONATION: 'Đăng ký đóng góp',
   CONFIRM_RECEIPT: 'Quản trị viên xác nhận đã nhận tiền',
+  SEPAY_RECEIPT: 'SePay tự động xác nhận đã nhận tiền',
   REJECT_CLAIM: 'Quản trị viên không ghi nhận khoản này',
   REQUEST_REFUND: 'Yêu cầu hoàn tiền',
   APPROVE_REFUND: 'Duyệt yêu cầu hoàn tiền',

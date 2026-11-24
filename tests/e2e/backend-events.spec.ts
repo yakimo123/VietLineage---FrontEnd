@@ -56,6 +56,80 @@ async function expectUnderMore(page: Page, action: string) {
   await expect(more).toBeFocused();
 }
 
+test('the owner assigns a memorial coordinator and can clear the assignment without changing its creator', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const coordinatorId = 700;
+  const server = eventServer({
+    id: 88,
+    clanId: 3,
+    organizerId: rec.meta.user.id,
+    name: 'Giỗ thử phân công',
+    type: 'MEMORIAL',
+    status: 'DRAFT',
+    version: 0,
+    timeZone: 'Asia/Ho_Chi_Minh',
+  });
+  const bodies: Record<string, unknown>[] = [];
+  const traffic = await serve(page, rec, {
+    ...server.handlers,
+    'GET /clans/3/events/responsible-candidates': answer(
+      200,
+      paged([
+        { userId: rec.meta.user.id, fullName: 'Chủ dòng họ' },
+        { userId: coordinatorId, fullName: 'Nguyễn Văn Phụ Trách' },
+      ]),
+    ),
+    'POST /clans/3/events': async (route, call) => {
+      bodies.push(call.body as Record<string, unknown>);
+      server.state.event = {
+        ...server.state.event,
+        ...(call.body as object),
+        responsibleName: 'Nguyễn Văn Phụ Trách',
+      };
+      await route.fulfill({ status: 201, json: envelope(201, server.state.event) });
+    },
+    'PATCH /clans/3/events/88': async (route, call) => {
+      bodies.push(call.body as Record<string, unknown>);
+      server.state.event = {
+        ...server.state.event,
+        ...(call.body as object),
+        version: 1,
+        responsibleName: null,
+      };
+      await route.fulfill({ json: envelope(200, server.state.event) });
+    },
+  });
+  await signIn(page, rec);
+  await go(page, '/events/new');
+  await page.getByLabel('Tên sự kiện *', { exact: true }).fill('Giỗ thử phân công');
+  await page
+    .getByRole('combobox', { name: 'Người phụ trách tổ chức giỗ', exact: true })
+    .selectOption(String(coordinatorId));
+  await expect(page.getByLabel('Người được giỗ (người đã mất)', { exact: true })).toBeVisible();
+  await expectNoSideScroll(page);
+  await page.screenshot({ path: testInfo.outputPath('responsibility-form-1280.png') });
+  await page.getByRole('button', { name: 'Lưu nháp', exact: true }).click();
+  await expect(page).toHaveURL(/\/events\/88\?saved=1$/);
+  await expect(page.locator('.event-information-grid')).toContainText('Nguyễn Văn Phụ Trách');
+  expect(bodies[0]?.responsibleUserId).toBe(coordinatorId);
+  expect(server.state.event.organizerId).toBe(rec.meta.user.id);
+  await page.screenshot({ path: testInfo.outputPath('responsibility-detail-1280.png') });
+  await go(page, '/events/88/edit');
+  await expect(
+    page.getByRole('combobox', { name: 'Người phụ trách tổ chức giỗ', exact: true }),
+  ).toHaveValue(String(coordinatorId));
+  await page
+    .getByRole('combobox', { name: 'Người phụ trách tổ chức giỗ', exact: true })
+    .selectOption('');
+  await page.getByRole('button', { name: 'Lưu bản nháp', exact: true }).click();
+  await expect(page).toHaveURL(/\/events\/88\?saved=1$/);
+  await expect(page.locator('.event-information-grid')).toContainText('Chưa phân công');
+  expect(bodies[1]).toMatchObject({ expectedVersion: 0, responsibleUserId: null });
+  expect(traffic.unauthorized).toEqual([]);
+});
+
 test('a new event keeps Vietnam wall-clock times and is published only after confirming', async ({
   page,
 }) => {

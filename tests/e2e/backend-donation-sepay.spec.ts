@@ -74,6 +74,127 @@ const qr = (route: Route) =>
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="white"/><text x="25" y="100">QR contract fixture</text></svg>',
   });
 
+for (const mode of ['already-confirmed', 'receipt-arrives'] as const) {
+  test(`donation details refresh the server receipt instead of keeping the ledger snapshot (${mode})`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const rec = recording('member');
+    let received = mode === 'already-confirmed';
+    let detailReads = 0;
+    let ledgerReads = 0;
+    const current = () => ({
+      ...donation,
+      version: received ? 1 : 0,
+      status: received ? 'SUCCESS' : 'PENDING',
+      confirmedAmount: received ? 500000 : 0,
+    });
+    const traffic = await serve(page, rec, {
+      'GET /donations/me': (route) => {
+        ledgerReads++;
+        return route.fulfill({
+          json: envelope(200, paged([ledgerReads === 1 ? donation : current()])),
+        });
+      },
+      'GET /donations/55': (route) => {
+        detailReads++;
+        return route.fulfill({ json: envelope(200, current()) });
+      },
+      'GET /donations/55/transfer-instructions': answer(200, bank(expiry(rec.meta.recordedAt))),
+      'GET /donations/55/history': (route) =>
+        route.fulfill({
+          json: envelope(
+            200,
+            paged([
+              {
+                id: 1,
+                kind: 'CREATE_DONATION',
+                resultVersion: 0,
+                selfReviewed: false,
+                amount: 500000,
+                recordedAt: donation.createdAt,
+              },
+              ...(received
+                ? [
+                    {
+                      id: 2,
+                      kind: 'SEPAY_RECEIPT',
+                      resultVersion: 1,
+                      selfReviewed: false,
+                      amount: 500000,
+                      recordedAt: donation.createdAt,
+                    },
+                  ]
+                : []),
+            ]),
+          ),
+        }),
+    });
+    await signIn(page, rec);
+    await go(page, '/donations');
+    await page.getByRole('button', { name: /^Chi tiết khoản 500\.000 đ/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Chi tiết khoản đóng góp' });
+    if (!received) {
+      await expect(dialog.locator('.donation-detail-facts')).toContainText('Chờ đối chiếu');
+      await expect(
+        dialog.getByRole('button', { name: 'Xem mã chuyển khoản', exact: true }),
+      ).toBeVisible();
+      await expect(dialog.locator('input[type="file"]')).toHaveCount(0);
+      received = true;
+    }
+    await expect(dialog.locator('.donation-detail-facts')).toContainText('Đã xác nhận', {
+      timeout: 8000,
+    });
+    await expect(
+      dialog.getByText('SePay tự động xác nhận đã nhận tiền', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByText('Quản trị viên đã đối chiếu sao kê', { exact: false }),
+    ).toHaveCount(0);
+    await expect(dialog.locator('input[type="file"]')).toHaveCount(0);
+    expect(detailReads).toBeGreaterThan(0);
+    expect(traffic.writes).toEqual([]);
+    await dialog.screenshot({ path: testInfo.outputPath(`donation-detail-${mode}-1280.png`) });
+    await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
+    await expect(page.locator('.donation-table tbody tr').first()).toContainText('Đã xác nhận');
+  });
+}
+
+test('donation details remove stale financial fields when a polling read loses permission', async ({
+  page,
+}) => {
+  const rec = recording('member');
+  let denied = false;
+  let reads = 0;
+  await serve(page, rec, {
+    'GET /donations/me': answer(200, paged([donation])),
+    'GET /donations/55': (route) => {
+      reads++;
+      return route.fulfill({
+        status: denied ? 403 : 200,
+        json: denied ? envelope(403, null, 'ACCESS_DENIED') : envelope(200, donation),
+      });
+    },
+    'GET /donations/55/transfer-instructions': answer(200, bank(expiry(rec.meta.recordedAt))),
+    'GET /donations/55/history': answer(200, paged([])),
+  });
+  await signIn(page, rec);
+  await go(page, '/donations');
+  await page.getByRole('button', { name: /^Chi tiết khoản 500\.000 đ/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Chi tiết khoản đóng góp' });
+  await expect(dialog.locator('.donation-detail-facts')).toBeVisible();
+  denied = true;
+  await expect(dialog.locator('.donation-detail-facts')).toHaveCount(0, { timeout: 8000 });
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(dialog.locator('.donation-bank-line')).toHaveCount(0);
+  await expect(
+    dialog.getByRole('button', { name: 'Xem mã chuyển khoản', exact: true }),
+  ).toHaveCount(0);
+  const stopped = reads;
+  await page.waitForTimeout(4500);
+  expect(reads).toBe(stopped);
+});
+
 test('create once, retry instructions independently, show exact QR content and wait for confirmed receipt', async ({
   page,
 }, testInfo) => {

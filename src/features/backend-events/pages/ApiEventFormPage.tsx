@@ -38,6 +38,7 @@ import { PlaceFields } from './PlaceFields';
 import { PlacesSheet } from './PlacesSheet';
 import { emptyPlace, placeInput, placeProblem, type PlaceDraft } from './place-draft';
 import { useEventDetail, useLocations } from './queries';
+import { ResponsibleUserField } from './ResponsibleUserField';
 import '@/features/events/events.css';
 import '@/features/events/event-form.css';
 import '@/features/backend-members/api-members.css';
@@ -227,6 +228,9 @@ function EventForm({ event }: { event?: ServerEvent }) {
       startTime: start,
       endTime: end,
       relatedMemberId: draft.memberId,
+      ...(draft.responsibleUserId != null || base?.responsibleUserId != null
+        ? { responsibleUserId: draft.responsibleUserId }
+        : {}),
       locationId: draft.locationId,
     };
   };
@@ -366,15 +370,24 @@ function EventForm({ event }: { event?: ServerEvent }) {
                           !tree
                             ? 'Dòng họ chưa có cây gia phả nên chưa chọn được người; có thể để trống mục này.'
                             : memorial
-                              ? 'Chọn người đã mất trong gia phả để gợi ý ngày giỗ trong năm. Người tổ chức là bạn, người tạo sự kiện.'
+                              ? 'Chọn người đã mất trong gia phả để gợi ý ngày giỗ trong năm. Người phụ trách tổ chức được chọn riêng bên dưới.'
                               : undefined
                         }
                       />
                     )}
                   </div>
+                  <ResponsibleUserField
+                    key={`${userId}:${clanId}`}
+                    value={draft.responsibleUserId}
+                    name={base?.responsibleName}
+                    memorial={memorial}
+                    disabled={busy || blocked}
+                    onChange={(id) => set('responsibleUserId', id)}
+                  />
                 </div>
                 {memorial && member && (
                   <AnniversaryHelper
+                    responsibleUserId={draft.responsibleUserId}
                     clanId={clanId}
                     memberId={member.id}
                     memberName={member.fullName}
@@ -672,6 +685,7 @@ function ChangedElsewhere({
 }
 
 function AnniversaryHelper({
+  responsibleUserId,
   clanId,
   memberId,
   memberName,
@@ -682,6 +696,7 @@ function AnniversaryHelper({
   onCreated,
   disabled,
 }: {
+  responsibleUserId: number | null;
   clanId: number;
   memberId: number;
   memberName: string;
@@ -792,6 +807,7 @@ function AnniversaryHelper({
                     preview.data!,
                     name,
                     `${time}:00`,
+                    responsibleUserId,
                   );
                   if (created[0]) onCreated(created[0]);
                 } catch (cause) {

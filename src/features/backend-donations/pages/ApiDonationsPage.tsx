@@ -717,12 +717,14 @@ export function ApiDonationsPage() {
         />
       ) : dialog?.kind === 'detail' ? (
         <DonationDetailDialog
+          key={`${userId}:${clanId}:${dialog.donation.id}`}
           donation={dialog.donation}
           campaign={list.find((item) => item.id === dialog.donation.campaignId)}
           owner={owner}
           mine={!owner || myHere.some((own) => own.id === dialog.donation.id)}
           onClose={() => setDialog(null)}
           onChanged={(text) => finish(text)}
+          onPayment={() => setDialog({ kind: 'payment', donationId: dialog.donation.id })}
         />
       ) : dialog?.kind === 'state' ? (
         <CampaignStateDialog

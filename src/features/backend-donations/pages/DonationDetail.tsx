@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, History, Landmark, ReceiptText } from 'lucide-react';
 import { ApiError } from '@/shared/api/client';
+import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { useDialogExit } from '@/shared/lib/dialog-exit';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { formatServerDateTime } from '@/features/backend-clan/model';
@@ -17,14 +18,20 @@ import { donationApi } from '../repository';
 import { financialCommand } from '../idempotency';
 import { donationImageProblem, sendDonationImage } from '../donation-images';
 import { hasControlCharacter } from '../forms';
-import { moneyLabel, parseMoney, type Campaign, type Donation } from '../model';
+import {
+  assertDonationScope,
+  moneyLabel,
+  parseMoney,
+  type Campaign,
+  type Donation,
+} from '../model';
 import { bankTime, donationLabel, donationTone, entryText, groupDigits } from './donation-text';
 import { DonationDialog } from './DonationDialogs';
 
 const stateTexts: Record<NonNullable<Donation['status']>, string> = {
   PENDING:
-    'Đang chờ quản trị viên đối chiếu sao kê ngân hàng. Mở mã QR hay bấm chuyển khoản chưa có nghĩa là tiền đã được ghi nhận.',
-  SUCCESS: 'Quản trị viên đã đối chiếu sao kê và xác nhận khoản này.',
+    'Đang chờ xác nhận giao dịch. Giao dịch SePay đúng mã và số tiền được ghi nhận tự động; khoản chưa khớp cần được kiểm tra. Mở mã QR hay bấm chuyển khoản chưa có nghĩa là tiền đã được ghi nhận.',
+  SUCCESS: 'Khoản đóng góp đã được xác nhận nhận tiền.',
   FAILED: 'Quản trị viên không ghi nhận khoản này. Lý do có trong lịch sử bên dưới.',
   REFUNDED: 'Khoản này đã được hoàn tiền.',
 };
@@ -32,16 +39,17 @@ const stateTexts: Record<NonNullable<Donation['status']>, string> = {
 type Decision = 'confirm' | 'reject';
 
 /**
- * One donation: what it is for, where it stands and its history. The donor sends the transfer
- * receipt while it waits; a clan manager confirms it with the bank statement, or declines it.
+ * Read the current donation while the dialog is open. SePay receipts arrive independently
+ * of the ledger snapshot; manually recorded transfers retain their evidence/review flow.
  */
 export function DonationDetailDialog({
-  donation,
+  donation: listedDonation,
   campaign,
   owner,
   mine,
   onClose,
   onChanged,
+  onPayment,
 }: {
   donation: Donation;
   campaign?: Campaign;
@@ -51,22 +59,82 @@ export function DonationDetailDialog({
   mine: boolean;
   onClose: () => void;
   onChanged: (text: string) => void;
+  onPayment: () => void;
 }) {
   const exit = useDialogExit(onClose);
   const { clanId, userId } = useActiveClan();
+  const client = useQueryClient();
+  const [epoch] = useState(tokenSessionEpoch);
+  const [openedAt] = useState(Date.now);
+  function assertSession() {
+    if (tokenSessionEpoch() !== epoch)
+      throw new ApiError('Phiên tài khoản đã thay đổi. Hãy mở lại khoản đóng góp.', 401);
+  }
+  const detail = useQuery({
+    queryKey: ['api', userId, 'donations', 'detail', clanId, listedDonation.id, epoch],
+    queryFn: async ({ signal }) => {
+      assertSession();
+      return assertDonationScope(await donationApi.detail(listedDonation.id, signal), {
+        id: listedDonation.id,
+        clanId,
+      });
+    },
+    retry: false,
+    refetchInterval: (query) =>
+      query.state.data?.status === 'PENDING' &&
+      !query.state.error &&
+      tokenSessionEpoch() === epoch &&
+      Date.now() < openedAt + 35 * 60_000
+        ? 4000
+        : false,
+    refetchOnWindowFocus: false,
+  });
+  const donation = detail.data ?? listedDonation;
   const waiting = donation.origin === 'MVP_RECORDED' && donation.status === 'PENDING';
+  useEffect(() => {
+    if (
+      !detail.isSuccess ||
+      (detail.data.version === listedDonation.version &&
+        detail.data.status === listedDonation.status)
+    )
+      return;
+    void client.invalidateQueries({
+      predicate: (query) =>
+        query.queryKey[0] === 'api' &&
+        query.queryKey[1] === userId &&
+        (query.queryKey[2] === 'donation-summary' ||
+          (query.queryKey[2] === 'donations' &&
+            ['clan', 'mine'].includes(String(query.queryKey[3])))),
+    });
+  }, [
+    client,
+    detail.data,
+    detail.isSuccess,
+    listedDonation.status,
+    listedDonation.version,
+    userId,
+  ]);
   const history = useQuery({
-    queryKey: ['api', userId, 'donations', 'history', donation.id, donation.version],
-    queryFn: ({ signal }) => donationApi.history(donation.id, 0, signal),
+    queryKey: ['api', userId, 'donations', 'history', clanId, donation.id, donation.version, epoch],
+    queryFn: ({ signal }) => {
+      assertSession();
+      return donationApi.history(donation.id, 0, signal);
+    },
+    enabled: detail.isSuccess,
     retry: false,
   });
   const bank = useQuery({
-    queryKey: ['api', userId, 'donations', 'instructions', donation.id],
-    queryFn: ({ signal }) => donationApi.instructions(donation.id, signal),
-    enabled: mine && waiting,
+    queryKey: ['api', userId, 'donations', 'instructions', clanId, donation.id, epoch],
+    queryFn: ({ signal }) => {
+      assertSession();
+      return donationApi.instructions(donation.id, signal);
+    },
+    enabled: detail.isSuccess && mine && waiting,
     retry: false,
     staleTime: 60_000,
   });
+  const sepayTransfer = bank.data?.verificationBasis === 'SEPAY_LINKED_ACCOUNT';
+  const sepayReceipt = history.data?.content.some((entry) => entry.kind === 'SEPAY_RECEIPT');
   const event = useEventDetail(clanId, campaign?.eventId ?? null);
 
   const [receipt, setReceipt] = useState<File | null>(null);
@@ -172,6 +240,22 @@ export function DonationDetailDialog({
 
   const campaignName =
     campaign?.name ?? (donation.campaignId == null ? 'Quỹ chung của dòng họ' : 'Đợt đóng góp');
+  if (tokenSessionEpoch() !== epoch || detail.isPending || detail.isError)
+    return (
+      <DonationDialog title="Chi tiết khoản đóng góp" onClose={onClose}>
+        {tokenSessionEpoch() !== epoch ? (
+          <p role="alert">Phiên tài khoản đã thay đổi. Hãy đóng và mở lại khoản đóng góp.</p>
+        ) : detail.isError ? (
+          <WorkspaceProblem
+            error={detail.error}
+            scope="khoản đóng góp"
+            retry={() => void detail.refetch()}
+          />
+        ) : (
+          <WorkspaceSkeleton rows={3} label="Đang cập nhật khoản đóng góp…" />
+        )}
+      </DonationDialog>
+    );
   return (
     <DonationDialog
       title="Chi tiết khoản đóng góp"
@@ -231,9 +315,11 @@ export function DonationDetailDialog({
             <span className="donation-detail-state">
               {donation.origin === 'LEGACY_UNRECONCILED'
                 ? 'Khoản ghi từ dữ liệu cũ, chưa được đối chiếu.'
-                : donation.status
-                  ? stateTexts[donation.status]
-                  : ''}
+                : donation.status === 'SUCCESS' && sepayReceipt
+                  ? 'Hệ thống đã tự động đối chiếu giao dịch qua SePay và ghi nhận khoản đóng góp.'
+                  : donation.status
+                    ? stateTexts[donation.status]
+                    : ''}
             </span>
           </dd>
         </div>
@@ -248,7 +334,7 @@ export function DonationDetailDialog({
         <section className="donation-detail-section" aria-labelledby="donation-receipt-title">
           <h3 id="donation-receipt-title">
             <ReceiptText size={17} aria-hidden="true" />
-            Chuyển khoản và gửi biên nhận
+            {sepayTransfer ? 'Theo dõi chuyển khoản SePay' : 'Chuyển khoản và gửi biên nhận'}
           </h3>
           {bank.data ? (
             <p className="donation-bank-line">
@@ -263,36 +349,64 @@ export function DonationDetailDialog({
           ) : (
             <WorkspaceProblem error={bank.error} scope="thông tin chuyển khoản" compact />
           )}
-          <label className="field">
-            Ảnh biên nhận chuyển khoản (JPG, PNG hoặc WebP, dưới 5 MB)
-            <input
-              className="input"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              disabled={busy}
-              onChange={(event) => {
-                setProblem('');
-                setReceipt(event.target.files?.[0] ?? null);
-              }}
-            />
-          </label>
-          <div className="donation-dialog-actions">
-            <button
-              type="button"
-              className="button button-primary"
-              disabled={busy}
-              onClick={() => {
-                const issue = donationImageProblem(receipt);
-                setProblem(issue === 'Hãy chọn một ảnh.' ? 'Hãy chọn ảnh biên nhận.' : issue);
-                if (!issue) sendReceipt.mutate(receipt!);
-              }}
-            >
-              {sendReceipt.isPending ? 'Đang gửi…' : 'Gửi biên nhận'}
-            </button>
-          </div>
-          {sendReceipt.isError && (
-            <WorkspaceProblem error={sendReceipt.error} scope="ảnh biên nhận" compact />
-          )}
+          {sepayTransfer ? (
+            <>
+              <p>
+                Giao dịch đúng mã và số tiền được xác nhận tự động. Trạng thái tại đây sẽ cập nhật
+                khi hệ thống ghi nhận tiền.
+              </p>
+              <div className="donation-dialog-actions">
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => void detail.refetch()}
+                  disabled={detail.isFetching}
+                >
+                  Kiểm tra lại
+                </button>
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => confirmDiscard(onPayment)}
+                >
+                  Xem mã chuyển khoản
+                </button>
+              </div>
+            </>
+          ) : bank.isSuccess ? (
+            <>
+              <label className="field">
+                Ảnh biên nhận chuyển khoản (JPG, PNG hoặc WebP, dưới 5 MB)
+                <input
+                  className="input"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={busy}
+                  onChange={(event) => {
+                    setProblem('');
+                    setReceipt(event.target.files?.[0] ?? null);
+                  }}
+                />
+              </label>
+              <div className="donation-dialog-actions">
+                <button
+                  type="button"
+                  className="button button-primary"
+                  disabled={busy}
+                  onClick={() => {
+                    const issue = donationImageProblem(receipt);
+                    setProblem(issue === 'Hãy chọn một ảnh.' ? 'Hãy chọn ảnh biên nhận.' : issue);
+                    if (!issue) sendReceipt.mutate(receipt!);
+                  }}
+                >
+                  {sendReceipt.isPending ? 'Đang gửi…' : 'Gửi biên nhận'}
+                </button>
+              </div>
+              {sendReceipt.isError && (
+                <WorkspaceProblem error={sendReceipt.error} scope="ảnh biên nhận" compact />
+              )}
+            </>
+          ) : null}
         </section>
       )}
 

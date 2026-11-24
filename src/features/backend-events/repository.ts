@@ -44,6 +44,13 @@ function eventScope(result: z.infer<typeof eventSchema>, clanId: number, eventId
 }
 const json = (body: unknown, method = 'POST') => ({ method, body: JSON.stringify(body) });
 export const backendEventsRepository = {
+  async responsibleCandidates(clanId: number, index: number, signal?: AbortSignal) {
+    return apiDataRequest(
+      `${events(clanId)}/responsible-candidates?page=${page(index)}&size=20`,
+      serverPage(z.object({ userId: serverId, fullName: z.string().min(1) })),
+      { signal },
+    );
+  },
   async trees(clanId: number, index: number, signal?: AbortSignal) {
     const result = await apiDataRequest(
       `/family-trees?clanId=${id(clanId)}&page=${page(index)}&size=20`,
@@ -209,7 +216,13 @@ export const backendEventsRepository = {
       throw new Error('Phản hồi lịch giỗ sai phạm vi.');
     return result;
   },
-  async generateAnniversary(clanId: number, preview: Anniversary, name: string, time: string) {
+  async generateAnniversary(
+    clanId: number,
+    preview: Anniversary,
+    name: string,
+    time: string,
+    responsibleUserId?: number | null,
+  ) {
     const input = z
       .object({
         year: z.number().int().min(1900).max(2098),
@@ -217,6 +230,7 @@ export const backendEventsRepository = {
         time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/),
         expectedTreeVersion: serverVersion,
         expectedMemberVersion: serverVersion,
+        responsibleUserId: serverId.nullable().optional(),
       })
       .parse({
         year: preview.year,
@@ -224,6 +238,7 @@ export const backendEventsRepository = {
         time,
         expectedTreeVersion: preview.treeVersion,
         expectedMemberVersion: preview.memberVersion,
+        ...(responsibleUserId != null ? { responsibleUserId } : {}),
       });
     const result = await apiDataRequest(
       `${base(clanId)}/members/${id(preview.memberId)}/anniversaries`,
