@@ -1759,3 +1759,18 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   1. Duy nói "push": `git commit` bản gộp (tên Duy, giữ commit của Phong), đẩy thẳng `main`. Xóa nhánh `codex/donation-sepay-refunds` chỉ khi Duy đồng ý (nhánh của Phong).
   2. Tài chính sự kiện (22 API, phần FE của Phong nay Duy nhận): 4 phần theo mục 11 của `docs/frontend/15-event-finance-integration.md` bên BE (dự toán, thu tiền mặt, khoản chi, báo cáo và quyết toán), mỗi phần một phiên. Duy chốt 25/11: Duy làm cả 4 phần, không chia cho Hiếu.
   3. Tra địa chỉ `/maps/geocode`, `/maps/reverse-geocode` (P2).
+
+## Claude — 25/11/2026 (tối): CI đỏ ở `main` `d0625fe`, test dòng thời gian bị race
+
+- Duy hỏi dấu ✗ trên GitHub. Commit/push: chưa; chờ Duy nói "push", đẩy cùng bản gộp của Phong ở mục trên (commit riêng).
+- CI #38 (`d0625fe`): nhóm "API contracts (calendar-timeline)" đỏ ở `backend-timeline-motion.spec.ts:43` ("life moments reveal once…"): danh sách ghi lại thiếu `death`, sau khi đổi tab thì có thêm `death`, lỗi cả 2 lượt. `backend-tree-motion` ("with reduced motion nothing moves") lỗi lượt đầu (1548 hiệu ứng đang chạy) rồi qua khi chạy lại: chập chờn, chưa sửa. CI #37 (`afb5526`) xanh với cùng code trang.
+- Nguyên nhân: `timeline-reveal.ts` cho tối đa 3 mốc chạy hiệu ứng cùng lúc; mốc nằm dưới mép màn hình chỉ được xét khi trình duyệt báo nó đã vào màn hình (IntersectionObserver). Test cuộn tới mốc cuối rồi chỉ chờ "không còn hiệu ứng"; trên CI, báo hiệu đến sau bước đó nên danh sách ghi lại thiếu `death`.
+- Đã sửa (chỉ test): `tests/e2e/backend-timeline-motion.spec.ts`. Sau khi cuộn tới mốc cuối, test chờ một IntersectionObserver thăm dò cùng ngưỡng 0.08 báo mốc đó vào màn hình (cùng bước với observer của trang), rồi mới chờ hết hiệu ứng và ghi danh sách.
+- Kiểm tra:
+  - Không tái hiện được lỗi CI trên máy Duy (thử cửa sổ 560/700 px, CPU chậm 4–10 lần, chờ 800 ms trước khi cuộn; bài thử `playwright-report/local/review/timeline-race-2026-11-25.spec.ts`, gitignore). Bản sửa đầu (chờ mọi `[data-timeline-key]`) sai vì chỉ tối đa 3 mốc có hiệu ứng, đã bỏ.
+  - Spec thật 12/12 (4 test × 3 lần); typecheck, format qua.
+  - Cả bộ API như CI và mock chạy theo giờ UTC (`playwright-report/local/local-utc.config.ts`, gitignore): 340 qua / 0 lỗi, mock 314 qua / 0 lỗi, nên giờ giấc không gây lỗi.
+- Còn dở / rủi ro: chỉ CI mới xác nhận được bản sửa; `backend-tree-motion` (reduced motion) vẫn có thể chập chờn trên CI.
+- Bước tiếp theo:
+  1. Duy nói "push": commit bản gộp (chỉ phần đã stage), rồi commit riêng bản sửa test kèm mục này, đẩy thẳng `main`, xem CI.
+  2. Tài chính sự kiện phần 1 (dự toán), phiên mới.

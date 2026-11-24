@@ -55,6 +55,27 @@ test('life moments reveal once, remain aligned and keep recorded year/day/lunar 
   await expect(story.locator('[data-timeline-key="death"]')).toContainText('12/03/1989');
   await expect(story.locator('[data-timeline-key="death"]')).toContainText('âm lịch');
   await story.locator('article').last().scrollIntoViewIfNeeded();
+  // Where the last moment starts below the fold (Linux fonts on CI make the page taller), its
+  // reveal waits for the page's own viewport check. A probe with the same threshold is notified in
+  // the same step, after the page's observer, so once it reports the last moment has been revealed
+  // or skipped, and only then is the record taken.
+  await story
+    .locator('article')
+    .last()
+    .evaluate(
+      (row) =>
+        new Promise<void>((resolve) => {
+          const probe = new IntersectionObserver(
+            (entries) => {
+              if (!entries.some((entry) => entry.isIntersecting)) return;
+              probe.disconnect();
+              resolve();
+            },
+            { threshold: 0.08 },
+          );
+          probe.observe(row);
+        }),
+    );
   await expect
     .poll(() => story.evaluate((el) => el.getAnimations({ subtree: true }).length))
     .toBe(0);
