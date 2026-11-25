@@ -1889,3 +1889,14 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Bước tiếp theo:
   1. Đã đẩy lên `main` (25/11); xem CI.
   2. (Tùy) câu riêng cho `DonateDialog` khi 409 `EVENT_FINANCE_STATE_CONFLICT`. Ghi chú chung: `tai-chinh-su-kien-phan-4.md` (side-session-notes).
+
+## Claude — 25/11/2026 (khuya): bật AI phục hồi ảnh trên Docker của Duy (không đổi code)
+
+- Duy yêu cầu: dùng env BE leader gửi để demo AI phục hồi ảnh ("Làm giúp tui"). Không đổi code FE/BE; không ghi giá trị bí mật ở đâu.
+- Env leader gửi dành cho BE chạy trong IntelliJ (database, JWT, Flyway, kho R2 thật, Gmail, Twilio, Google, Goong). Không áp nguyên tệp vào Docker: `compose.yaml` tự đặt database, JWT và kho MinIO cho container backend.
+- Đã làm (sao lưu trước ở `CAP\VietLineage-Update-2026-11-25\env-backup\`):
+  - `.env.docker` (BE, git bỏ qua): thêm `RESTORATION_PROVIDER`, `RESTORATION_AI_MODEL`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` chép từ env leader;
+  - `.env` (BE, git bỏ qua): thêm `RESTORATION_WORKER_ENABLED=true` (env leader không có);
+  - tạo lại riêng container backend (`docker compose --env-file .env.docker up -d --no-deps backend`); BE khỏe, provider CLOUDFLARE, worker bật, không lỗi khởi động.
+- Kiểm (chỉ đọc, `playwright-report/local/review/restore-check-2026-11-25.spec.ts`, gitignore): trang "Phục hồi ảnh AI" vẫn "0/0 lượt" vì dòng họ chưa có kỳ gói trả phí. BE không có API cấp kỳ gói bằng tay (admin chỉ sửa gói/cài đặt); mua gói cần SePay sandbox gọi ngược về máy (env leader để trống thông tin ngân hàng). Duy đang hỏi Hùng cách có lượt trên local.
+- Docker Desktop từng tự tắt hai lần trong ngày; nếu tắt, chạy lại bằng `docker start` postgres, minio rồi backend (không chạy seed).
