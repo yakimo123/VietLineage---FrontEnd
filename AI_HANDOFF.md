@@ -14,7 +14,7 @@
 - DB local đã backup + rehearsal rồi Flyway V25, dữ liệu donation/refund giữ nguyên; BE8080 Java17 trong IntelliJ có API mới, FE5173 hoạt động. H2/mailbox/probe/nativePG tạm đã dừng, cloneDB đã xóa, backup retained. Artifacts E:/SEP_490/target/event-responsibility-2026-11-17.
 - Chưa commit/push; nhánh codex/donation-sepay-refunds, giữ fix snapshot donation local và stash. FE chỉ push nhánh riêng khi user yêu cầu. Contract/validation chi tiết BE docs/event-responsibility-2026-11-17.md.
 
-Cập nhật: **25/11/2026 tối — Claude: tài chính sự kiện phần 3/4 (tab "Khoản chi": nháp → trình duyệt → duyệt giữ tiền → ghi chi kèm minh chứng; từ chối/sửa, hủy, thu hồi; thành viên chỉ thấy khoản đã duyệt/đã chi), Duy cho push, đã lên `main` (nền `c3cec72`): 7/7 cổng, unit 1348/1348, API như CI 355 qua / 0 lỗi / 6 bỏ qua, mock 314 qua / 0 lỗi / 385 bỏ qua, H2 riêng không kho 2/2 + có kho giả 2/2. Phần 1–2 đã lên `main` (`5b19532`, `c3cec72`). Xem mục cuối file (và mục chuẩn bị demo 26/11 ngay trước).**
+Cập nhật: **25/11/2026 đêm — Claude: tài chính sự kiện phần 4/4 (tab "Báo cáo": đã thu/đã chi/còn lại theo nguồn, dự toán so với thực chi; chủ họ: đóng đợt → đóng thu → xử lý tồn → quyết toán, sổ đóng góp/thu chi kèm minh chứng/lịch sử; thành viên chỉ xem tóm tắt), Duy cho push, đã lên `main` (nền `dddcbf0`): 7/7 cổng, unit 1367/1367, API như CI 359 qua / 0 lỗi / 6 bỏ qua, mock 314 qua / 0 lỗi / 390 bỏ qua, H2 riêng không kho 4/4 + có kho giả 4/4. Phần 1–3 đã lên `main` (`5b19532`, `c3cec72`, `dddcbf0`). Xem mục cuối file.**
 
 ## 14/11/2026 — Thiết kế lại hộp nhiệm kỳ ban liên lạc
 
@@ -1863,3 +1863,29 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Bước tiếp theo:
   1. Đã đẩy lên `main` (25/11); xem CI.
   2. Phần 4 "Báo cáo và quyết toán" (phiên mới): ghi chú `tai-chinh-su-kien-phan-3.md` (side-session-notes) liệt kê phần dùng lại và điều đã kiểm trên H2.
+
+## Claude — 25/11/2026 (đêm): tài chính sự kiện phần 4/4 — tab "Báo cáo", sổ, đóng thu và quyết toán
+
+- Duy yêu cầu (qua phiên chính): phần cuối (mục 11.4–11.5 tài liệu BE) — tab "Báo cáo" lấy số từ `/report` (mentor 10/11: đã thu bao nhiêu, đã chi bao nhiêu, còn lại bao nhiêu, kèm minh chứng); chỉ chủ họ xem đóng góp/sổ/lịch sử; đóng đợt quyên góp → CLOSE → xử lý tồn → SETTLE, nút chỉ bật khi đủ điều kiện; rà ca nghiệm thu 11.5; sửa nợ hoàn tiền mặt trùng số chứng từ. Commit/push: Duy nói "push" 25/11; phiên chính kiểm diff, commit tên Duy, đẩy thẳng `main` (nền `dddcbf0`).
+- Hợp đồng BE `858aeb0` (chỉ đọc): doc 15 mục 2, 4, 8–12; `EventFinanceServiceImpl` (planAction CLOSE/SETTLE, `settle()`, history, entries), `EventFinanceReportReader`, `EventFinanceTotals`; doc 11 donation mục 6, 9 (`?status=OPEN`; close trả bản rút gọn).
+- Đã đổi (`src/features/backend-event-finance/`):
+  - `model.ts`: `reportSchema` đủ §8, `contributionSchema`, `entrySchema`, `auditSchema`; `settleFrom`/`eventOver` (giờ kết thúc, không có thì giờ bắt đầu; giờ VN).
+  - `repository.ts`: `report`, `contributions`/`entries`/`history` (20/trang), `planAction` thêm CLOSE/SETTLE, `openCampaigns` (đợt OPEN của sự kiện), `openWork` (phiếu chờ, đóng góp ngân hàng chờ, khoản chi chưa xong; 100/trang). `queries.ts`: hook tương ứng + `useReloadCampaigns`.
+  - `ReportTab.tsx` (mới, `?tab=report`): 3 số chính (đã thu tách chuyển khoản/tiền mặt, đã chi, còn lại), bảng theo nguồn (đã hoàn, thu hồi, đang giữ, có thể chi), dự toán so với thực chi theo hạng mục; ghi "không phải số dư tài khoản ngân hàng". Thành viên chỉ thấy phần này.
+  - `SettlementPanel.tsx` (mới, chủ họ): 4 bước — đóng đợt (API donation close; chặn bấm đúp bằng `useRef` vì không có khóa replay), Đóng thu, xử lý tồn (sự kiện đã kết thúc, phiếu chờ, khoản chi chưa xong, đóng góp ngân hàng chờ, tiền giữ hoàn; nút sang tab liên quan), Quyết toán; nút tắt kèm "Còn thiếu: …". Sau quyết toán: số còn lại không bắt buộc bằng 0, không được chuyển đi đâu.
+  - `FinanceBooks.tsx` (mới, chủ họ): 3 mục `<details>` đọc khi mở — đóng góp (khóa resourceType+id, không giả tên người ghi), sổ thu chi (+/−, xem minh chứng qua `ProofFiles`), lịch sử (thao tác/kết quả tiếng Việt; ẩn lý do tiếng Anh BE ghi cho cập nhật tiến độ).
+  - `finance-text.ts` (nhãn, câu lỗi close/settle, `campaignCloseProblem`), `finance.css`. `CashReceipt.tsx`: hoàn tiền trùng số chứng từ giữ hộp thoại, tệp, minh chứng READY, báo dưới ô. `PlanTab.tsx`: mốc "Đóng thu", liên kết sang "Báo cáo" thay ghi chú "đang hoàn thiện". `ApiEventDetailPage.tsx`: tab thứ 5 "Báo cáo".
+  - Test: unit `report-model`, `report-repository`, `report-text` (+19); e2e `backend-event-finance.spec.ts` (đã trong CI) mở rộng `planServer` (CLOSE/SETTLE §9, snapshot, sổ 403 với thành viên, audit, entry, đợt quyên góp, cờ lỗi tải lên/sai mục đích/báo cáo lỗi) + 4 ca; live thêm 1 ca 2 chế độ.
+- Ca 11.5 đã có test: lệch phiên bản (quyết toán, đóng đợt; đóng thu trên H2), khóa trùng body khác (H2 409), bấm hai lần, thành viên 403/không gọi sổ, đổi tài khoản không tải lại trang, kho 503 (phần 2–3), tải lên lỗi → PUT lại cùng vé, minh chứng sai mục đích → 409 rồi xin vé mới, kế hoạch thử nghiệm.
+- Kiểm tra:
+  - 7/7 cổng qua; unit 1367/1367 (146 tệp). Đổi tạm code (mốc "đã kết thúc" dùng `<`; bỏ APPROVED khỏi khoản chi chưa xong) → 2 test đỏ, đã trả code. Bấm đúp "Đóng đợt" gửi 2 lệnh → test đỏ trước khi sửa.
+  - Giờ UTC, 4 worker: spec tài chính 19/19; API như CI 322 + 37 = 359 qua / 0 lỗi / 6 bỏ qua; mock 314 qua / 0 lỗi / 390 bỏ qua.
+  - H2 riêng (jar `b698241`, tài khoản giả): không kho 4/4, có kho giả 4/4 (3 ca phần 1–3 chạy lại qua). Vòng đủ: dự toán → mở đợt (tự mở thu) → thu 500.000 + chi 150.000 kèm ảnh → báo cáo 500.000/150.000/350.000 → đóng đợt → đóng thu (lần đầu 409 vì máy khác đổi tiến độ → tải lại) → SETTLE sớm 409 → từ chối phiếu chờ, hủy khoản chi nháp → quyết toán, snapshot giữ số; sau đó tạo phiếu/tiến độ/CLOSE → 409; cùng khóa + body → ack cũ, body khác → 409 COMMAND_CONFLICT; đúng 1 PLAN_SETTLE; thành viên report 200, sổ 403. Hoàn tiền trùng số trên BE thật → giữ hộp thoại, không ghi. Đã tắt; bản ghi `owned-processes-2026-11-25-settle-no-store.json`, `-settle-with-store.json`, `owned-object-store-2026-11-25-settle.json`; các cổng trống.
+  - 1280×720: ảnh báo cáo chủ họ, sau quyết toán, sổ sách, thành viên (stub và BE thật); không tràn ngang.
+- Còn dở / rủi ro:
+  - Chưa thử trên Docker (không ghi dữ liệu thử lên Docker).
+  - Yêu cầu hoàn tiền chuyển khoản REQUESTED không đếm được theo sự kiện từ FE → chỉ ghi chú; BE kiểm khi quyết toán. `DonateDialog` sai loại tiền/chưa mở thu vẫn câu 409 chung (từ phần 1).
+  - `recordedAt` của sổ/lịch sử theo giờ JVM (Docker đặt `TZ=Asia/Ho_Chi_Minh`); chưa có ca "Xem thêm" cho 3 sổ (>20 dòng); bố cục điện thoại chưa kiểm.
+- Bước tiếp theo:
+  1. Đã đẩy lên `main` (25/11); xem CI.
+  2. (Tùy) câu riêng cho `DonateDialog` khi 409 `EVENT_FINANCE_STATE_CONFLICT`. Ghi chú chung: `tai-chinh-su-kien-phan-4.md` (side-session-notes).

@@ -32,6 +32,7 @@ import { useSession } from '@/features/auth/session';
 import { PlanTab } from '@/features/backend-event-finance/PlanTab';
 import { CashTab } from '@/features/backend-event-finance/CashTab';
 import { ExpenseTab } from '@/features/backend-event-finance/ExpenseTab';
+import { ReportTab } from '@/features/backend-event-finance/ReportTab';
 import { backendEventsRepository as repository } from '../repository';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { useGlide } from '@/shared/lib/glide';
@@ -49,12 +50,13 @@ import { EventGallery, MemberReminderNote, ReminderCard } from './EventSections'
 import '@/features/events/events.css';
 import './api-events.css';
 
-/** `?tab=plan` (or `cash`, `expenses`) opens a tab directly, e.g. from a campaign waiting for the plan. */
+/** `?tab=plan` (or `cash`, `expenses`, `report`) opens a tab directly, e.g. from a campaign waiting for the plan. */
 const eventTabs = [
   { key: 'info', label: 'Thông tin sự kiện' },
   { key: 'plan', label: 'Kế hoạch & dự toán' },
   { key: 'cash', label: 'Thu tiền mặt' },
   { key: 'expenses', label: 'Khoản chi' },
+  { key: 'report', label: 'Báo cáo' },
 ] as const;
 type EventTab = (typeof eventTabs)[number]['key'];
 
@@ -366,6 +368,8 @@ export function ApiEventDetailPage() {
             isOwner={isOwner}
             onOpenPlan={() => setTab('plan')}
           />
+        ) : tab === 'report' ? (
+          <ReportTab clanId={clanId} event={event} isOwner={isOwner} onOpenTab={setTab} />
         ) : (
           <div className="event-detail-layout">
             <div className="event-detail-main">

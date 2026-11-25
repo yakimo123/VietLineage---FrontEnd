@@ -554,6 +554,138 @@ export type ReturnDraft = RefundDraft;
 export type ReturnInput = RefundInput;
 export type ReturnProblems = RefundProblems;
 
+// Báo cáo, sổ và quyết toán (BE 858aeb0, tài liệu 15 mục 8 và 9).
+/** balance = received − refunded − spent + returned + allocationIn − allocationOut. */
+const sourceTotals = z.object({
+  received: total,
+  refunded: total,
+  /** Bank money held for refunds being handed back (cash has none). */
+  refundReserved: total,
+  spent: total,
+  returned: total,
+  expenseReserved: total,
+  /** Moved in from, or out to, another campaign by a donor's choice (bank only). */
+  allocationIn: total,
+  allocationOut: total,
+  balance: signed,
+  /** Balance less what is held for refunds and approved expenses. */
+  available: signed,
+});
+export type SourceTotals = z.infer<typeof sourceTotals>;
+
+/**
+ * GET …/finance/report whole: the server's own figures, bank and cash apart. Once settled it is
+ * the snapshot stored at settlement, not a new count.
+ */
+export const reportSchema = z.object({
+  planId: serverId,
+  eventId: serverId,
+  eventName: z.string(),
+  environment,
+  state: planState,
+  budgetRevision: z.number().int().positive(),
+  budgetTotal: money,
+  bank: sourceTotals,
+  cash: sourceTotals,
+  totalReceived: total,
+  totalRefunded: total,
+  totalSpent: total,
+  totalReturned: total,
+  balance: signed,
+  available: signed,
+  budgetItems: z.array(
+    z.object({
+      id: serverId,
+      name: z.string(),
+      workState,
+      plannedAmount: money,
+      /** Paid less returned. */
+      actualExpense: signed,
+      /** Approved, held, not paid yet. */
+      reservedExpense: signed,
+      remainingBudget: signed,
+    }),
+  ),
+  // Vietnam business time of the count (or of the settlement), may carry fractions of a second.
+  reportedAt: z.string(),
+  basis: z.string(),
+});
+export type Report = z.infer<typeof reportSchema>;
+
+/** One pledge of the event, bank or cash; ids of the two kinds are separate namespaces. */
+export const contributionSchema = z.object({
+  resourceType: z.enum(['BANK_DONATION', 'CASH_CONTRIBUTION']),
+  id: serverId,
+  campaignId: serverId.nullish(),
+  donorId: serverId,
+  donorName: accountName,
+  method: payMethod,
+  source: z.enum(['SEPAY_SANDBOX', 'SEPAY', 'OWNER_ATTESTED']),
+  /** Bank: PENDING, SUCCESS, FAILED, REFUNDED. Cash: PENDING, CONFIRMED, REJECTED. */
+  state: z.enum(['PENDING', 'SUCCESS', 'FAILED', 'REFUNDED', 'CONFIRMED', 'REJECTED']),
+  declaredAmount: total,
+  confirmedAmount: total,
+  refundedAmount: total,
+  /** Nobody when a provider recorded it, or nothing confirmed it yet: never the owner's name. */
+  recordedById: serverId.nullish(),
+  recordedByName: accountName,
+  recordedAt: z.string(),
+});
+export type Contribution = z.infer<typeof contributionSchema>;
+
+export const entryKind = z.enum([
+  'CASH_RECEIPT',
+  'CASH_REFUND',
+  'EXPENSE_PAYMENT',
+  'EXPENSE_RETURN',
+]);
+export type EntryKind = z.infer<typeof entryKind>;
+/** One movement of money the event finance wrote down, each with its own evidence. */
+export const entrySchema = z.object({
+  id: serverId,
+  planId: serverId,
+  kind: entryKind,
+  method: payMethod,
+  source: z.string(),
+  amount: positiveMoney,
+  cashContributionId: serverId.nullish(),
+  expenseId: serverId.nullish(),
+  proofId: serverId,
+  actorId: serverId.nullish(),
+  actorName: accountName,
+  reference: z.string(),
+  reason: optionalText,
+  /** The Vietnam time the owner typed for it. */
+  occurredAt: z.string(),
+  /** When it was written, in the server's own clock. */
+  recordedAt: z.string(),
+});
+export type Entry = z.infer<typeof entrySchema>;
+
+/** One finance command and what it resulted in, newest first. */
+export const auditSchema = z.object({
+  id: serverId,
+  actorId: serverId,
+  actorName: accountName,
+  operation: z.string(),
+  reason: optionalText,
+  result: commandSchema,
+  recordedAt: z.string(),
+});
+export type Audit = z.infer<typeof auditSchema>;
+
+/** `yyyy-MM-ddTHH:mm[:ss]` to seconds, so wall clocks compare as text. */
+const toSeconds = (value: string) => (value.length === 16 ? `${value}:00` : value.slice(0, 19));
+/**
+ * When the event is over for settlement: its end, or its start when it has no end (BE
+ * EventFinanceServiceImpl.settle, Vietnam time). Null when the event has neither.
+ */
+export function settleFrom(event: { startTime?: string | null; endTime?: string | null }) {
+  const end = event.endTime ?? event.startTime;
+  return end ? toSeconds(end) : null;
+}
+export const eventOver = (from: string | null, now: string) => from !== null && from <= now;
+
 /** Money the payee gave back: no more than is still out, not before it was paid, not later than now. */
 export function checkReturnDraft(
   draft: ReturnDraft,

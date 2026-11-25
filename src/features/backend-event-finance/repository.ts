@@ -8,15 +8,20 @@ import {
   serverPage,
   serverVersion,
 } from '@/features/backend-events/model';
+import { campaignSchema, type Campaign } from '@/features/backend-donations/model';
 import {
+  auditSchema,
   cashReportSchema,
   cashSchema,
   commandSchema,
+  contributionSchema,
+  entrySchema,
   expenseReportSchema,
   expenseSchema,
   planSchema,
   proofSchema,
   proofUploadSchema,
+  reportSchema,
   workState,
   type CashInput,
   type ExpenseInput,
@@ -93,6 +98,21 @@ export function sendCommand<T>(
   return running;
 }
 
+/** Every page of a list, 100 rows a page, up to a bound; `complete` says whether the end was met. */
+async function everyPage<T>(
+  read: (index: number) => Promise<{ content: T[]; last: boolean }>,
+  pages = 20,
+) {
+  const items: T[] = [];
+  for (let index = 0; index < pages; index++) {
+    const result = await read(index);
+    items.push(...result.content);
+    if (result.last || !result.content.length) return { items, complete: true };
+  }
+  return { items, complete: false };
+}
+const unfinished = new Set(['DRAFT', 'SUBMITTED', 'APPROVED']);
+
 function write(path: string, method: 'POST' | 'PUT' | 'PATCH', body: unknown) {
   return sendCommand(`${method} ${path}`, body, (key, text) =>
     apiDataRequest(path, commandSchema, {
@@ -126,12 +146,15 @@ export const eventFinanceRepository = {
       ...input,
     });
   },
-  /** CLOSE and SETTLE belong to settlement and are not offered here. */
+  /**
+   * APPROVE locks the budget, OPEN starts collection, CLOSE ends it (no campaign of the event may
+   * still be open) and SETTLE closes the books for good; every one needs a reason.
+   */
   planAction(
     clanId: number,
     eventId: number,
     expectedVersion: number,
-    action: 'APPROVE' | 'OPEN',
+    action: 'APPROVE' | 'OPEN' | 'CLOSE' | 'SETTLE',
     reason: string,
   ) {
     return write(`${finance(clanId, eventId)}/plan/actions`, 'POST', {
@@ -310,6 +333,87 @@ export const eventFinanceRepository = {
     );
     if (proof.id !== proofId) throw foreign();
     return proof;
+  },
+  /**
+   * The whole report: the server's authoritative figures, bank and cash apart. Members may read
+   * it once the plan is approved; after settlement it is the snapshot stored then.
+   */
+  async report(clanId: number, eventId: number, signal?: AbortSignal) {
+    const report = await apiDataRequest(`${finance(clanId, eventId)}/report`, reportSchema, {
+      signal,
+    });
+    if (report.eventId !== eventId) throw foreign();
+    return report;
+  },
+  /** Bank and cash pledges of the event together, newest first. Owner only (members: 403). */
+  contributions(clanId: number, eventId: number, index: number, signal?: AbortSignal) {
+    return apiDataRequest(
+      `${finance(clanId, eventId)}/contributions?page=${page(index)}&size=20`,
+      serverPage(contributionSchema),
+      { signal },
+    );
+  },
+  /** Money written in the event books (cash in and back, paid and returned), newest first. Owner only. */
+  entries(clanId: number, eventId: number, index: number, signal?: AbortSignal) {
+    return apiDataRequest(
+      `${finance(clanId, eventId)}/entries?page=${page(index)}&size=20`,
+      serverPage(entrySchema),
+      { signal },
+    );
+  },
+  /** Every finance command and its result, newest first. Owner only. */
+  history(clanId: number, eventId: number, index: number, signal?: AbortSignal) {
+    return apiDataRequest(
+      `${finance(clanId, eventId)}/history?page=${page(index)}&size=20`,
+      serverPage(auditSchema),
+      { signal },
+    );
+  },
+  /** Bank campaigns of this event that still take donations: each must close before collection does. */
+  async openCampaigns(clanId: number, eventId: number, signal?: AbortSignal) {
+    const found = await everyPage(
+      (index) =>
+        apiDataRequest(
+          `/clans/${id(clanId)}/donation-campaigns?status=OPEN&page=${page(index)}&size=100`,
+          serverPage(campaignSchema),
+          { signal },
+        ),
+      10,
+    );
+    if (found.items.some((campaign) => campaign.clanId !== clanId || campaign.status !== 'OPEN'))
+      throw foreign();
+    const campaigns: Campaign[] = found.items.filter((campaign) => campaign.eventId === eventId);
+    return { campaigns, complete: found.complete };
+  },
+  /**
+   * What the event's own records still leave open before settlement: cash receipts and bank
+   * pledges waiting, and expenses not finished (draft, submitted or approved). Owner only.
+   */
+  async openWork(clanId: number, eventId: number, signal?: AbortSignal) {
+    const [pledges, spending] = await Promise.all([
+      everyPage((index) =>
+        apiDataRequest(
+          `${finance(clanId, eventId)}/contributions?page=${page(index)}&size=100`,
+          serverPage(contributionSchema),
+          { signal },
+        ),
+      ),
+      everyPage((index) =>
+        apiDataRequest(
+          `${finance(clanId, eventId)}/expenses?page=${page(index)}&size=100`,
+          serverPage(expenseSchema),
+          { signal },
+        ),
+      ),
+    ]);
+    const waiting = (kind: 'CASH_CONTRIBUTION' | 'BANK_DONATION') =>
+      pledges.items.filter((row) => row.resourceType === kind && row.state === 'PENDING').length;
+    return {
+      pendingCash: waiting('CASH_CONTRIBUTION'),
+      pendingBank: waiting('BANK_DONATION'),
+      openExpenses: spending.items.filter((row) => unfinished.has(row.state)).length,
+      complete: pledges.complete && spending.complete,
+    };
   },
   /** The evidence file itself; its short-lived link is used at once, never kept or shown. */
   async proofFile(clanId: number, eventId: number, proofId: number, signal?: AbortSignal) {

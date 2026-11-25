@@ -4,11 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { ArrowRight, Check, ClipboardList, Pencil, Plus, Send, ShieldCheck } from 'lucide-react';
 import { Badge, SavedMark } from '@/shared/ui';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
-import {
-  DevelopingNote,
-  WorkspaceProblem,
-  WorkspaceSkeleton,
-} from '@/features/backend-workspace/WorkspaceStates';
+import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { formatServerDateTime } from '@/features/backend-clan/model';
 import { moneyLabel } from '@/features/backend-donations/model';
 import type { ServerEvent } from '@/features/backend-events/model';
@@ -44,6 +40,7 @@ const rank: Record<PlanState, number> = {
 const milestones = [
   { label: 'Duyệt dự toán', reached: 1 },
   { label: 'Mở thu đóng góp', reached: 2 },
+  { label: 'Đóng thu', reached: 3 },
   { label: 'Quyết toán', reached: 4 },
 ];
 const stateTone: Record<PlanState, 'green' | 'gold' | 'neutral'> = {
@@ -404,7 +401,15 @@ export function PlanTab({
         <p className="finance-plan-note">Sự kiện đã hủy; kế hoạch được giữ lại để tra cứu.</p>
       )}
       {level >= rank.APPROVED && (
-        <DevelopingNote>Báo cáo và quyết toán của sự kiện đang hoàn thiện.</DevelopingNote>
+        <p className="finance-plan-note">
+          {owner && (current.state === 'FUNDRAISING' || current.state === 'CLOSED')
+            ? 'Đóng thu và quyết toán ở tab “Báo cáo”, cùng số đã thu, đã chi và còn lại. '
+            : 'Số đã thu, đã chi và còn lại của sự kiện ở tab “Báo cáo”. '}
+          <Link className="text-link" to={{ search: '?tab=report' }} replace preventScrollReset>
+            Xem báo cáo
+            <ArrowRight size={15} aria-hidden="true" />
+          </Link>
+        </p>
       )}
       <ConfirmDialog
         open={dialogOpen}

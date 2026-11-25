@@ -541,6 +541,204 @@
   color: var(--gold-text);
 }
 
+/* Báo cáo: the plan card's figures and tables; settlement and the owner's books below. */
+.finance-report-part,
+.finance-books {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.finance-report-part h3,
+.finance-settle h3,
+.finance-books h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: #012d1d;
+}
+.finance-report-headline dd {
+  font-size: 22px;
+}
+.finance-report-table tbody th {
+  min-width: 220px;
+  font-weight: 500;
+}
+.finance-report-table tbody tr.is-total th,
+.finance-report-table tbody tr.is-total td {
+  background: #f0ece2;
+  font-weight: 700;
+  color: #012d1d;
+}
+.finance-report-over {
+  color: var(--danger);
+  font-weight: 600;
+}
+.finance-settle {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid #deded4;
+  border-radius: 12px;
+  background: #fffdf8;
+}
+.finance-settle.is-settled {
+  border-color: var(--success);
+  background: var(--green-soft);
+}
+.finance-settle > p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #2e3a32;
+}
+.finance-settle-steps {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.finance-settle-steps > li {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid #e6e2d6;
+  border-radius: 10px;
+  background: #fff;
+}
+.finance-settle-steps h4 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #012d1d;
+}
+.finance-settle-steps .inline-actions {
+  justify-content: flex-start;
+}
+.finance-checks,
+.finance-settle-campaigns {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.finance-checks > li,
+.finance-settle-campaigns > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #2e3a32;
+}
+.finance-checks > li > svg,
+.finance-settle-campaigns > li > svg {
+  flex: none;
+}
+.finance-checks > li.is-done > svg {
+  color: var(--success);
+}
+.finance-checks > li.is-missing > svg,
+.finance-settle-campaigns > li > svg {
+  color: var(--gold-accent);
+}
+.finance-checks > li > span,
+.finance-settle-campaigns > li > span {
+  flex: 1 1 280px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.finance-checks .text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.finance-settle-missing {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--gold-text);
+}
+.finance-book {
+  border: 1px solid #deded4;
+  border-radius: 12px;
+  background: #fff;
+}
+.finance-book > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 14px 18px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #012d1d;
+  cursor: pointer;
+}
+.finance-book > summary small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.finance-book[open] > summary {
+  border-bottom: 1px solid #e6e2d6;
+}
+.finance-book-body {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 18px 18px;
+}
+.finance-book-table tbody th {
+  min-width: 140px;
+  white-space: normal;
+}
+.finance-book-table .finance-cash-date,
+.finance-book-table td .badge {
+  white-space: nowrap;
+}
+/* break-word, not anywhere: a name or a voucher number must not decide its column's width. */
+.finance-book-person {
+  overflow-wrap: break-word;
+}
+.finance-book-reference {
+  min-width: 8.5rem;
+  overflow-wrap: break-word;
+}
+.finance-book-reason {
+  min-width: 160px;
+  overflow-wrap: break-word;
+}
+.finance-book-table tbody tr.is-selected td,
+.finance-book-table tbody tr.is-selected th {
+  background: var(--gold-soft);
+}
+.finance-amount-in {
+  color: var(--success);
+}
+.finance-amount-out {
+  color: #26352d;
+}
+.finance-book-entry h4 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #012d1d;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 900px) {
   .finance-facts,
   .finance-editor-fields,

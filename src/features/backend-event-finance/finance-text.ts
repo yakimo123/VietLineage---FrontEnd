@@ -1,6 +1,8 @@
 import { ApiError } from '@/shared/api/client';
 import type {
   CashState,
+  Contribution,
+  EntryKind,
   Environment,
   ExpenseState,
   PayMethod,
@@ -44,7 +46,76 @@ export const payMethodLabels: Record<PayMethod, string> = {
   BANK_TRANSFER: 'Chuyển khoản',
 };
 
-type PlanAction = 'create' | 'update' | 'approve' | 'open' | 'progress';
+// Báo cáo, sổ thu chi và lịch sử (tài liệu 15 mục 8).
+export const entryKindLabels: Record<EntryKind, string> = {
+  CASH_RECEIPT: 'Thu tiền mặt',
+  CASH_REFUND: 'Hoàn tiền mặt cho người đóng góp',
+  EXPENSE_PAYMENT: 'Chi tiền',
+  EXPENSE_RETURN: 'Thu hồi tiền đã chi',
+};
+/** Whether an entry brought money into the event (+) or took it out (−). */
+export const entryIncoming: Record<EntryKind, boolean> = {
+  CASH_RECEIPT: true,
+  CASH_REFUND: false,
+  EXPENSE_PAYMENT: false,
+  EXPENSE_RETURN: true,
+};
+export const contributionSourceLabels: Record<Contribution['source'], string> = {
+  SEPAY_SANDBOX: 'SePay thử nghiệm',
+  SEPAY: 'SePay',
+  OWNER_ATTESTED: 'Chủ dòng họ ghi nhận',
+};
+const bankStateLabels: Partial<Record<Contribution['state'], string>> = {
+  PENDING: 'Chờ đối soát',
+  SUCCESS: 'Đã ghi nhận',
+  FAILED: 'Không được ghi nhận',
+  REFUNDED: 'Đã hoàn',
+};
+/** Bank and cash pledges name their states apart (the donation and the cash receipt). */
+export function contributionStateLabel(row: Pick<Contribution, 'resourceType' | 'state'>) {
+  const label =
+    row.resourceType === 'CASH_CONTRIBUTION'
+      ? (cashStateLabels as Partial<Record<Contribution['state'], string>>)[row.state]
+      : bankStateLabels[row.state];
+  return label ?? 'Chưa rõ trạng thái';
+}
+const operationLabels: Record<string, string> = {
+  CREATE_PLAN: 'Lập kế hoạch',
+  UPDATE_PLAN: 'Sửa dự toán nháp',
+  PLAN_APPROVE: 'Duyệt dự toán',
+  PLAN_OPEN: 'Mở thu đóng góp',
+  PLAN_CLOSE: 'Đóng thu',
+  PLAN_SETTLE: 'Quyết toán',
+  WORK_PROGRESS: 'Cập nhật tiến độ hạng mục',
+  CREATE_CASH: 'Ghi phiếu thu tiền mặt',
+  CASH_CONFIRM: 'Xác nhận phiếu thu',
+  CASH_REJECT: 'Từ chối phiếu thu',
+  CASH_REFUND: 'Ghi nhận hoàn tiền mặt',
+  CREATE_EXPENSE: 'Ghi khoản chi',
+  UPDATE_EXPENSE: 'Sửa khoản chi',
+  EXPENSE_SUBMIT: 'Trình duyệt khoản chi',
+  EXPENSE_APPROVE: 'Duyệt khoản chi',
+  EXPENSE_REJECT: 'Từ chối khoản chi',
+  EXPENSE_CANCEL: 'Hủy khoản chi',
+  EXPENSE_RECORD_PAYMENT: 'Ghi nhận đã chi',
+  EXPENSE_RECORD_RETURN: 'Ghi nhận thu hồi',
+};
+/** A recorded command (`PLAN_APPROVE:501`, `CASH_CONFIRM:801`…) in plain words. */
+export const operationLabel = (operation: string) =>
+  operationLabels[operation.split(':')[0]!] ?? 'Thao tác khác';
+/** Progress updates carry no reason of the owner's; the server notes one in English. */
+export const isProgress = (operation: string) => operation.startsWith('WORK_PROGRESS:');
+const resultLabels: Record<string, Partial<Record<string, string>>> = {
+  PLAN: planStateLabels,
+  CASH_CONTRIBUTION: cashStateLabels,
+  EXPENSE: expenseStateLabels,
+  BUDGET_ITEM: workStateLabels,
+};
+/** What a command left its resource in, e.g. “Đã duyệt”; null for a kind not known here. */
+export const resultLabel = (result: { resourceType: string; state: string }) =>
+  resultLabels[result.resourceType]?.[result.state] ?? null;
+
+type PlanAction = 'create' | 'update' | 'approve' | 'open' | 'progress' | 'close' | 'settle';
 export type CashAction = 'cash-create' | 'cash-confirm' | 'cash-reject' | 'cash-refund';
 export type ExpenseAction =
   | 'expense-create'
@@ -201,6 +272,10 @@ const stateMessages: Record<PlanAction, string> = {
     'Chưa duyệt được: dự toán cần là bản nháp, có hạng mục và tổng lớn hơn 0, và sự kiện chưa bị hủy. Kế hoạch đã được tải lại; hãy xem rồi chọn lại.',
   open: 'Chưa mở thu được: sự kiện cần được công bố và dự toán phải đã duyệt. Kế hoạch đã được tải lại; hãy xem rồi chọn lại.',
   progress: 'Kế hoạch đã quyết toán nên không cập nhật tiến độ được nữa. Kế hoạch đã được tải lại.',
+  close:
+    'Chưa đóng thu được: kế hoạch cần đang mở thu, và mọi đợt quyên góp chuyển khoản của sự kiện phải đã đóng. Dữ liệu đã được tải lại; hãy xem rồi chọn lại.',
+  settle:
+    'Chưa quyết toán được: cần đã đóng thu, sự kiện đã kết thúc, và không còn phiếu tiền mặt chờ xác nhận, khoản chi chưa xong, đợt quyên góp đang mở, đóng góp chuyển khoản chờ đối soát, yêu cầu hoàn tiền đang xử lý hay tiền đang giữ để hoàn. Dữ liệu đã được tải lại; hãy xem các việc còn dở rồi thử lại.',
 };
 const changedMessages: Record<PlanAction, string> = {
   create: 'Kế hoạch vừa được tạo ở nơi khác. Kế hoạch đã được tải lại; hãy xem trước khi làm tiếp.',
@@ -211,7 +286,12 @@ const changedMessages: Record<PlanAction, string> = {
   open: 'Kế hoạch vừa được cập nhật ở nơi khác nên chưa mở thu. Kế hoạch đã được tải lại; hãy xem rồi chọn lại.',
   progress:
     'Hạng mục vừa được cập nhật ở nơi khác nên chưa đổi tiến độ. Kế hoạch đã được tải lại; hãy chọn lại.',
+  close:
+    'Kế hoạch vừa được cập nhật ở nơi khác nên chưa đóng thu. Dữ liệu đã được tải lại; hãy xem rồi chọn lại.',
+  settle:
+    'Kế hoạch vừa được cập nhật ở nơi khác nên chưa quyết toán. Dữ liệu đã được tải lại; hãy xem rồi chọn lại.',
 };
+const settlementStep = (action: PlanAction) => action === 'close' || action === 'settle';
 
 /**
  * The server answers a refused finance command with a code; the owner reads what it means for
@@ -236,12 +316,32 @@ export function financeProblem(error: unknown, action: FinanceAction): unknown {
             ? changedMessages.create
             : 'Yêu cầu này trùng với một yêu cầu đã gửi trước đó. Kế hoạch đã được tải lại; hãy xem rồi thử lại.'
           : error.status === 400
-            ? 'Thông tin kế hoạch chưa hợp lệ nên chưa được ghi (ví dụ người phụ trách không còn trong dòng họ). Hãy kiểm tra rồi thử lại.'
+            ? settlementStep(plan)
+              ? 'Lý do chưa hợp lệ nên chưa được ghi. Hãy kiểm tra rồi thử lại.'
+              : 'Thông tin kế hoạch chưa hợp lệ nên chưa được ghi (ví dụ người phụ trách không còn trong dòng họ). Hãy kiểm tra rồi thử lại.'
             : error.status === 403
-              ? 'Chỉ chủ dòng họ được lập, sửa và duyệt kế hoạch tài chính của sự kiện.'
+              ? settlementStep(plan)
+                ? 'Chỉ chủ dòng họ được đóng thu và quyết toán tài chính của sự kiện.'
+                : 'Chỉ chủ dòng họ được lập, sửa và duyệt kế hoạch tài chính của sự kiện.'
               : error.status === 404
                 ? 'Không tìm thấy sự kiện hoặc kế hoạch này nữa (có thể đã bị xóa).'
                 : null;
+  return message ? new ApiError(message, error.status, error.errorCode, error.fields) : error;
+}
+
+/** Closing a bank campaign of the event from the settlement steps (the donation module answers). */
+export function campaignCloseProblem(error: unknown): unknown {
+  if (!(error instanceof ApiError)) return error;
+  const message =
+    error.errorCode === 'DONATION_VERSION_CONFLICT'
+      ? 'Đợt quyên góp vừa được cập nhật ở nơi khác nên chưa đóng. Danh sách đã được tải lại; hãy xem rồi chọn lại.'
+      : error.errorCode === 'DONATION_STATE_CONFLICT'
+        ? 'Đợt quyên góp không còn đang mở nên không cần đóng nữa. Danh sách đã được tải lại.'
+        : error.status === 403
+          ? 'Chỉ chủ dòng họ được đóng đợt quyên góp.'
+          : error.status === 404
+            ? 'Không tìm thấy đợt quyên góp này nữa.'
+            : null;
   return message ? new ApiError(message, error.status, error.errorCode, error.fields) : error;
 }
 

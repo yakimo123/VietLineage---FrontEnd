@@ -20,7 +20,13 @@ import {
   type RefundInput,
   type RefundProblems,
 } from './model';
-import { cashStateLabels, financeProblem, needsReload, type CashAction } from './finance-text';
+import {
+  cashStateLabels,
+  duplicateReference,
+  financeProblem,
+  needsReload,
+  type CashAction,
+} from './finance-text';
 import { readyProof, startProof, type ProofAttempt } from './cash-proof';
 import { eventFinanceRepository as repository } from './repository';
 import { useCashReceipt, useReloadFinance } from './queries';
@@ -321,7 +327,18 @@ function CashActionDialog({
       );
     },
     onError: (error) => {
-      // Anything else stays here: pressing again resumes the same proof and the same command.
+      // A voucher number the clan already used: the dialog, the file and its ready proof stay,
+      // and only the number has to change.
+      if (step === 'REFUND' && duplicateReference(error)) {
+        const problem = financeProblem(error, action);
+        setProblems((current) => ({
+          ...current,
+          reference: problem instanceof Error ? problem.message : undefined,
+        }));
+        return;
+      }
+      // Anything else that is not a 409 stays here: pressing again resumes the same proof and
+      // the same command.
       if (!needsReload(error)) return;
       attempt.current = null;
       onRefused(financeProblem(error, action));
@@ -399,7 +416,9 @@ function CashActionDialog({
       }
       danger={step === 'REJECT'}
       pending={pending}
-      error={act.isError ? financeProblem(act.error, action) : undefined}
+      // A conflict is told where it belongs: a used voucher number beside its field, anything
+      // else on the tab once the dialog has closed and the receipt was read again.
+      error={act.isError && !needsReload(act.error) ? financeProblem(act.error, action) : undefined}
       onClose={() => {
         // After an unclear failure the server may have acted: show what it holds now.
         if (act.isError) void reload();

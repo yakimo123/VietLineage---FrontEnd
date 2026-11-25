@@ -104,6 +104,80 @@ export function useExpenseReport(clanId: number, eventId: number, enabled: boole
   });
 }
 
+/** The whole report, parsed apart from the cash and spending sides, so it has its own key. */
+export function useFinanceReport(clanId: number, eventId: number, enabled: boolean) {
+  const { userId } = useApiClan();
+  return useQuery({
+    queryKey: [...financeKey(userId, clanId, eventId), 'report', 'full'],
+    queryFn: ({ signal }) => repository.report(clanId, eventId, signal),
+    enabled,
+    retry: false,
+    staleTime: 5_000,
+  });
+}
+
+type Book = 'contributions' | 'entries' | 'history';
+/** One of the owner's books of the event, 20 rows a page, newest first. */
+function useBook<T extends { last: boolean; pageNumber: number }>(
+  clanId: number,
+  eventId: number,
+  book: Book,
+  enabled: boolean,
+  read: (index: number, signal: AbortSignal) => Promise<T>,
+) {
+  const { userId } = useApiClan();
+  return useInfiniteQuery({
+    queryKey: [...financeKey(userId, clanId, eventId), 'book', book],
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) => read(pageParam, signal),
+    getNextPageParam: (last) => (last.last ? undefined : last.pageNumber + 1),
+    enabled,
+    retry: false,
+    staleTime: 5_000,
+  });
+}
+export const useContributions = (clanId: number, eventId: number, enabled: boolean) =>
+  useBook(clanId, eventId, 'contributions', enabled, (index, signal) =>
+    repository.contributions(clanId, eventId, index, signal),
+  );
+export const useEntries = (clanId: number, eventId: number, enabled: boolean) =>
+  useBook(clanId, eventId, 'entries', enabled, (index, signal) =>
+    repository.entries(clanId, eventId, index, signal),
+  );
+export const useHistory = (clanId: number, eventId: number, enabled: boolean) =>
+  useBook(clanId, eventId, 'history', enabled, (index, signal) =>
+    repository.history(clanId, eventId, index, signal),
+  );
+
+/** Bank campaigns of the event still open, and what else is left before settlement. */
+export function useSettlementChecks(clanId: number, eventId: number, enabled: boolean) {
+  const { userId } = useApiClan();
+  const key = financeKey(userId, clanId, eventId);
+  const campaigns = useQuery({
+    queryKey: [...key, 'settlement', 'campaigns'],
+    queryFn: ({ signal }) => repository.openCampaigns(clanId, eventId, signal),
+    enabled,
+    retry: false,
+    staleTime: 5_000,
+  });
+  const work = useQuery({
+    queryKey: [...key, 'settlement', 'work'],
+    queryFn: ({ signal }) => repository.openWork(clanId, eventId, signal),
+    enabled,
+    retry: false,
+    staleTime: 5_000,
+  });
+  return { campaigns, work };
+}
+
+/** A campaign closed from the settlement steps: the donation pages read their campaigns again. */
+export function useReloadCampaigns(clanId: number) {
+  const client = useQueryClient();
+  const { userId } = useApiClan();
+  return () =>
+    client.invalidateQueries({ queryKey: ['api', userId, 'donation-campaigns', clanId] });
+}
+
 /** After a command, or a refusal meaning the plan moved on: read the server's plan again. */
 export function useReloadFinance(clanId: number, eventId: number) {
   const client = useQueryClient();
