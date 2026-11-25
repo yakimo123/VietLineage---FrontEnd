@@ -772,3 +772,52 @@
 .event-organizer-card > .developing-note {
   margin: 0 0 14px;
 }
+/* Thông tin sự kiện | Kế hoạch & dự toán: the same tabs as a member profile. */
+.event-detail-tabs {
+  display: flex;
+  gap: 20px;
+  border-bottom: 1px solid #d8cebc;
+  overflow: auto;
+}
+.event-detail-tabs > button {
+  min-height: 44px;
+  padding: 13px 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  font-size: 13px;
+  color: #667067;
+  white-space: nowrap;
+}
+.event-detail-tabs > button:hover {
+  color: var(--green);
+  background: var(--green-soft);
+}
+.event-detail-tabs > button[aria-selected='true'] {
+  border-bottom-color: var(--gold-accent);
+  background: var(--green-soft);
+  color: #012d1d;
+  font-weight: 600;
+}
+.event-detail-tabs > button:focus-visible {
+  outline-offset: -4px;
+}
+.event-tab-panel {
+  min-width: 0;
+}
+.event-tab-panel:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .event-detail-tabs > button {
+    transition:
+      color var(--motion-selection) ease-out,
+      border-color var(--motion-selection) ease-out,
+      background-color var(--motion-selection) ease-out;
+  }
+  .event-tab-panel {
+    animation: workspace-content-enter var(--motion-selection) ease-out;
+  }
+}

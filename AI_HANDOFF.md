@@ -14,7 +14,7 @@
 - DB local đã backup + rehearsal rồi Flyway V25, dữ liệu donation/refund giữ nguyên; BE8080 Java17 trong IntelliJ có API mới, FE5173 hoạt động. H2/mailbox/probe/nativePG tạm đã dừng, cloneDB đã xóa, backup retained. Artifacts E:/SEP_490/target/event-responsibility-2026-11-17.
 - Chưa commit/push; nhánh codex/donation-sepay-refunds, giữ fix snapshot donation local và stash. FE chỉ push nhánh riêng khi user yêu cầu. Contract/validation chi tiết BE docs/event-responsibility-2026-11-17.md.
 
-Cập nhật: **25/11/2026 — Claude: gói gợi ý đường dẫn (`GET /clans/{clanId}/website/suggest-slug`, P1 của Duy) + trang tham gia đã lên `main` `d0625fe` (Duy cho push; trước push 7/7 cổng, API như CI 336 qua / 0 lỗi, mock 314 qua / 0 lỗi). Sau đó gộp nhánh người phụ trách sự kiện của Phong (`21f94d7`) trên `main` máy Duy, chưa commit, chờ Duy nói "push": 7/7 cổng, unit 1210/1210, API như CI 340 qua / 0 lỗi, mock 314 qua / 0 lỗi, H2 riêng 1/1. Phong sang nhóm BE; Duy nhận phần FE tài chính sự kiện. Trang tham gia: BE `858aeb0` không cho người chưa là thành viên đọc tên dòng họ (lời mời chỉ có `clanId`, `GET /clans/{id}` 404 từ `b6df026`), nên giữ tên dự phòng, không đổi code FE; spec live chỉnh theo hợp đồng BE và locator cũ, H2 riêng `backend-clan-website-live` 1/1 qua hết; spec API mới cho trang tham gia `backend-join-invitation` 8/8. Xem ba mục cuối file.**
+Cập nhật: **25/11/2026 khuya — Claude: tài chính sự kiện phần 1/4 (tab "Kế hoạch & dự toán" trên chi tiết sự kiện + báo 409 khi mở quyên góp), trên `main` `08d6409` máy Duy, Duy cho push, đã lên `main`: 7/7 cổng, unit 1257/1257, API như CI 346 qua / 0 lỗi / 6 bỏ qua, mock 314 qua / 0 lỗi, H2 riêng 1/1. `08d6409` đã có gợi ý đường dẫn, người phụ trách sự kiện (Phong) và bản sửa test dòng thời gian. Xem ba mục cuối file.**
 
 ## 14/11/2026 — Thiết kế lại hộp nhiệm kỳ ban liên lạc
 
@@ -1774,3 +1774,28 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Bước tiếp theo:
   1. Duy nói "push": commit bản gộp (chỉ phần đã stage), rồi commit riêng bản sửa test kèm mục này, đẩy thẳng `main`, xem CI.
   2. Tài chính sự kiện phần 1 (dự toán), phiên mới.
+
+## Claude — 25/11/2026 (khuya): tài chính sự kiện phần 1/4 — tab "Kế hoạch & dự toán"
+
+- Duy yêu cầu (qua phiên chính): phần 1 tài chính sự kiện (mục 11.1 tài liệu BE): chủ dòng họ lập/sửa dự toán nháp, duyệt, mở thu, cập nhật tiến độ; thành viên chỉ đọc kế hoạch đã duyệt; 404 → "Chưa có kế hoạch"; mở quyên góp bị 409 `EVENT_FINANCE_STATE_CONFLICT` → báo rõ + nút sang tab dự toán. Commit/push: Duy cho push 25/11 ("làm xong nốt phần đó rồi push"); commit tên Duy, đẩy thẳng `main` (nền `08d6409`).
+- Hợp đồng BE `858aeb0` (chỉ đọc): `docs/frontend/15-event-finance-integration.md` mục 2, 4, 10–12; `EventFinanceInput`, `EventFinanceServiceImpl`, `EventFinanceAccess`, `EventFinanceGate`. Module `eventfinance` giống hệt `b698241` (`git diff` rỗng).
+- Đã đổi:
+  - `src/features/backend-event-finance/` (mới): `model.ts` (zod Plan/BudgetItem/Command; kiểm tra nháp như BE: tên ≤255, mục đích ≤2000 một dòng, số lượng 1–1.000.000, đơn giá 0–999.999.999.999, 1–100 hạng mục, tổng >0 và ≤ giới hạn, tính bằng BigInt); `repository.ts` (GET plan 404 → `null`; POST/PUT plan, actions APPROVE/OPEN, PATCH progress, luôn gửi `expectedVersion` — progress dùng version hạng mục; `sendCommand`: hành động mới → `Idempotency-Key` mới, mất kết nối/5xx → bấm lại gửi đúng khóa và đúng chuỗi body, bấm hai lần ghép một yêu cầu, đổi phiên → khóa mới; chỉ giữ trong bộ nhớ); `queries.ts`; `finance-text.ts` (nhãn, lỗi theo từng bước); `PlanTab.tsx`, `PlanEditor.tsx`, `finance.css`.
+  - `ApiEventDetailPage.tsx` + `api-events.css`: 2 tab "Thông tin sự kiện" / "Kế hoạch & dự toán" (`?tab=plan`, phím mũi tên như trang hồ sơ); kế hoạch chỉ được đọc khi mở tab.
+  - `DonationDialogs.tsx` (`CampaignStateDialog`): mở đợt bị 409 `EVENT_FINANCE_STATE_CONFLICT` → "Sự kiện cần dự toán đã duyệt và đang mở thu…" + nút "Mở kế hoạch & dự toán của sự kiện" (`/events/{id}?tab=plan`).
+  - Loại tiền mặc định theo SePay của dòng họ: bật → đúng môi trường SePay; tắt → "Tiền thật" (BE tính khoản tự khai là LIVE, kế hoạch thử nghiệm sẽ chặn đóng góp).
+  - 409: tải lại kế hoạch, hộp thoại đóng, người dùng chọn lại; form sửa giữ nội dung, chỉ ghi đè khi bấm lưu lần nữa sau khi bản mới đã về. Thành viên không gọi `responsible-candidates`/`bank-hub`, không ghi.
+  - Test: unit `model.test.ts`, `repository.test.ts`, `finance-text.test.ts` (47); E2E `tests/e2e/backend-event-finance.spec.ts` (6 ca, `stitch-replay` + `planServer` giả theo hợp đồng), đã thêm vào `ci.yml` (suite session); live `tests/e2e/backend-event-finance-live.spec.ts` (`PLAYWRIGHT_EVENT_FINANCE_LIVE=true`).
+- Kiểm tra:
+  - 7/7 cổng qua; unit 1257/1257 (138 tệp). Đổi tạm code (giữ khóa khi gửi lại, nhân BigInt) → test đỏ 3 và 1 ca; đã trả code.
+  - API như CI 55 tệp: 346 qua / 0 lỗi / 6 bỏ qua (309 + 37 có cờ encoder); mock 314 qua / 0 lỗi / 374 bỏ qua (thêm 7 bỏ qua của 2 spec mới).
+  - H2 riêng (jar `b698241`, tài khoản giả): `backend-event-finance-live` 1/1 (10,4 s): mở đợt → 409 + nút sang tab; lập/sửa/duyệt/mở thu qua giao diện; tiến độ; 409 version thật → tải lại → chọn lại; mở đợt thành công sau khi mở thu; thành viên: nháp 404, sau duyệt 200, PATCH 403; cùng khóa + cùng body chỉ ghi 1 lần, body khác → 409 `EVENT_FINANCE_COMMAND_CONFLICT`. Đã tắt bằng `Stop-Live.ps1`, 4 cổng trống. Bản ghi H2 trước đổi tên `owned-processes-2026-11-25-0201-responsibility.json`; bản ghi lần này vẫn là `owned-processes.json` (có `stoppedAt`).
+  - 1280×720: ảnh form, chủ dòng họ, thành viên (bản ghi và BE thật), không tràn ngang.
+- Còn dở / rủi ro:
+  - Phần 2–4 (thu tiền mặt, khoản chi, báo cáo/quyết toán, CLOSE/SETTLE) chưa làm; tab ghi "đang hoàn thiện".
+  - Sự kiện đã hủy: tab chỉ đọc (BE vẫn cho sửa nháp nhưng không cho duyệt).
+  - Đóng góp (`DonateDialog`) khi kế hoạch chưa mở thu hoặc sai loại tiền vẫn hiện câu 409 chung; chưa nối câu riêng.
+  - Bố cục điện thoại mới có media query cơ bản, chưa kiểm.
+- Bước tiếp theo:
+  1. Đã đẩy lên `main` (25/11); xem CI.
+  2. Phần 2 "Thu tiền mặt" (phiên mới): dùng lại `sendCommand`, `financeProblem`, `useAssigneeOptions` (picker người đóng/người thu), mở rộng `planServer`; ghi chú chung ở thư mục side-session-notes `tai-chinh-su-kien-phan-1.md`.

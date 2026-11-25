@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { CircleCheck, CircleDashed, HandHeart, Landmark, X } from 'lucide-react';
+import { ArrowRight, CircleCheck, CircleDashed, HandHeart, Landmark, X } from 'lucide-react';
 import { ApiError } from '@/shared/api/client';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
 import { useDialogExit } from '@/shared/lib/dialog-exit';
@@ -760,6 +761,11 @@ export function CampaignStateDialog({
       ),
   });
   const blocked = action === 'open' && gaps.length > 0;
+  // A new event's campaign opens only on an approved plan of that event (BE EventFinanceGate).
+  const needsPlan =
+    action === 'open' &&
+    run.error instanceof ApiError &&
+    run.error.errorCode === 'EVENT_FINANCE_STATE_CONFLICT';
   const title =
     action === 'open'
       ? 'Mở tiếp nhận đóng góp?'
@@ -820,7 +826,27 @@ export function CampaignStateDialog({
             />
           </label>
         )}
-        {run.isError && <WorkspaceProblem error={run.error} scope="đợt đóng góp" compact />}
+        {needsPlan ? (
+          <>
+            <WorkspaceProblem
+              error={run.error}
+              compact
+              title="Chưa mở được đợt đóng góp"
+              description="Sự kiện cần dự toán đã duyệt và đang mở thu trước khi mở quyên góp. Hãy xem kế hoạch của sự kiện: dự toán đã được duyệt, đúng loại tiền (thật hay thử nghiệm) và mục tiêu của đợt không vượt tổng dự toán."
+            />
+            {campaign.eventId != null && (
+              <Link
+                className="button button-secondary donation-plan-link"
+                to={`/events/${campaign.eventId}?tab=plan`}
+              >
+                Mở kế hoạch &amp; dự toán của sự kiện
+                <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            )}
+          </>
+        ) : (
+          run.isError && <WorkspaceProblem error={run.error} scope="đợt đóng góp" compact />
+        )}
         <div className="donation-dialog-actions">
           <button
             type="button"

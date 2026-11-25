@@ -29,8 +29,11 @@ import {
 import { useMemberProfile, useTreeFacts } from '@/features/backend-members/queries';
 import { lifeYears } from '@/features/backend-genealogy/lineage';
 import { useSession } from '@/features/auth/session';
+import { PlanTab } from '@/features/backend-event-finance/PlanTab';
 import { backendEventsRepository as repository } from '../repository';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
+import { useGlide } from '@/shared/lib/glide';
+import { nextTabIndex } from '@/shared/lib/tab-navigation';
 import { eventDateParts, formatEventLong } from '../model';
 import {
   eventBadge,
@@ -43,6 +46,13 @@ import { useEventDetail, useLocations } from './queries';
 import { EventGallery, MemberReminderNote, ReminderCard } from './EventSections';
 import '@/features/events/events.css';
 import './api-events.css';
+
+/** `?tab=plan` opens the plan directly, e.g. from a campaign that is waiting for it. */
+const eventTabs = [
+  { key: 'info', label: 'Thông tin sự kiện' },
+  { key: 'plan', label: 'Kế hoạch & dự toán' },
+] as const;
+type EventTab = (typeof eventTabs)[number]['key'];
 
 export function ApiEventDetailPage() {
   const { eventId: raw } = useParams();
@@ -65,6 +75,18 @@ export function ApiEventDetailPage() {
   // The event just published here (by id): its own confirmation replaces “Đã lưu sự kiện.”.
   const [published, setPublished] = useState<number | null>(null);
   const [copied, setCopied] = useState('');
+  const tab: EventTab = params.get('tab') === 'plan' ? 'plan' : 'info';
+  const tabGlide = useGlide<HTMLDivElement>(tab);
+  const setTab = (value: EventTab) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value === 'info') next.delete('tab');
+        else next.set('tab', value);
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
   const action = useMutation({
     mutationFn: async (kind: 'publish' | 'cancel' | 'delete') => {
       const event = detail.data!;
@@ -286,208 +308,264 @@ export function ApiEventDetailPage() {
           </div>
         </div>
       </header>
-      <div className="event-detail-layout">
-        <div className="event-detail-main">
-          {memorial && (
-            <section className="card event-detail-section event-honoree-card">
-              <h2>
-                <UserRound size={23} aria-hidden="true" />
-                Người được giỗ
-              </h2>
-              {member ? (
-                <div className="event-honoree">
+      <div
+        ref={tabGlide.ref}
+        className="event-detail-tabs"
+        role="tablist"
+        aria-label="Nội dung sự kiện"
+      >
+        {eventTabs.map((item, index) => (
+          <button
+            key={item.key}
+            type="button"
+            role="tab"
+            id={`event-${event.id}-tab-${item.key}`}
+            aria-selected={tab === item.key}
+            aria-controls={`event-${event.id}-panel-${item.key}`}
+            tabIndex={tab === item.key ? 0 : -1}
+            onKeyDown={(press) => {
+              const next = nextTabIndex(press.key, index, eventTabs.length);
+              if (next === null || press.ctrlKey || press.altKey || press.metaKey) return;
+              press.preventDefault();
+              const target = eventTabs[next]!;
+              setTab(target.key);
+              document.getElementById(`event-${event.id}-tab-${target.key}`)?.focus();
+            }}
+            onClick={() => setTab(item.key)}
+          >
+            {item.label}
+          </button>
+        ))}
+        {tabGlide.pill}
+      </div>
+      <div
+        key={tab}
+        className="event-tab-panel"
+        id={`event-${event.id}-panel-${tab}`}
+        role="tabpanel"
+        aria-labelledby={`event-${event.id}-tab-${tab}`}
+        tabIndex={0}
+      >
+        {tab === 'plan' ? (
+          <PlanTab clanId={clanId} event={event} isOwner={isOwner} />
+        ) : (
+          <div className="event-detail-layout">
+            <div className="event-detail-main">
+              {memorial && (
+                <section className="card event-detail-section event-honoree-card">
+                  <h2>
+                    <UserRound size={23} aria-hidden="true" />
+                    Người được giỗ
+                  </h2>
+                  {member ? (
+                    <div className="event-honoree">
+                      <div>
+                        <strong>{member.fullName}</strong>
+                        <span>
+                          {[generation ? `Đời thứ ${generation}` : null, lifeYears(member)]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                        {member.lifeStatus !== 'DECEASED' && (
+                          <span className="event-honoree-warning">
+                            Hồ sơ này chưa ghi là đã mất; hãy kiểm tra lại người được giỗ.
+                          </span>
+                        )}
+                      </div>
+                      <div className="event-card-links">
+                        <Link className="text-link" to={`/members/${member.id}`}>
+                          Xem hồ sơ
+                          <ArrowRight size={15} aria-hidden="true" />
+                        </Link>
+                        <Link className="text-link" to={`/tree?focus=${member.id}`}>
+                          Xem trên cây
+                          <ArrowRight size={15} aria-hidden="true" />
+                        </Link>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="muted">
+                      {event.relatedMemberId
+                        ? 'Hồ sơ người được giỗ không có trong cây bạn đang xem.'
+                        : `Chưa chọn người được giỗ.${owner ? ' Hãy sửa sự kiện và chọn người đã mất trong gia phả.' : ''}`}
+                    </p>
+                  )}
+                  <p className="event-honoree-note">
+                    Người được giỗ là người đã mất trong gia phả; người tổ chức là người còn sống
+                    đứng ra làm giỗ.
+                  </p>
+                </section>
+              )}
+              <section className="card event-detail-section">
+                <h2>
+                  <Info size={23} aria-hidden="true" />
+                  Thông tin sự kiện
+                </h2>
+                <p className="event-description">
+                  {event.description || 'Chưa có mô tả chi tiết cho sự kiện này.'}
+                </p>
+                <dl className="event-information-grid">
                   <div>
-                    <strong>{member.fullName}</strong>
-                    <span>
-                      {[generation ? `Đời thứ ${generation}` : null, lifeYears(member)]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                    {member.lifeStatus !== 'DECEASED' && (
-                      <span className="event-honoree-warning">
-                        Hồ sơ này chưa ghi là đã mất; hãy kiểm tra lại người được giỗ.
-                      </span>
+                    <dt>Loại sự kiện</dt>
+                    <dd>{eventTypeLabels[event.type]}</dd>
+                  </div>
+                  {memorial && (
+                    <div>
+                      <dt>Người được giỗ</dt>
+                      <dd>
+                        {member?.fullName ??
+                          (event.relatedMemberId ? 'Hồ sơ trong gia phả' : 'Chưa chọn')}
+                      </dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>Người tạo sự kiện</dt>
+                    <dd>{organizer}</dd>
+                  </div>
+                  <div>
+                    <dt>{memorial ? 'Người phụ trách tổ chức giỗ' : 'Người phụ trách tổ chức'}</dt>
+                    <dd>
+                      {event.responsibleName ||
+                        (event.responsibleUserId
+                          ? 'Tài khoản được giao phụ trách'
+                          : 'Chưa phân công')}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Trạng thái</dt>
+                    <dd className="event-information-status">{badge.label}</dd>
+                  </div>
+                  <div>
+                    <dt>Bắt đầu</dt>
+                    <dd>{event.startTime ? formatEventLong(event.startTime) : 'Chưa ấn định'}</dd>
+                  </div>
+                  <div>
+                    <dt>Kết thúc</dt>
+                    <dd>
+                      {event.endTime ? formatEventLong(event.endTime) : 'Không ghi giờ kết thúc'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Địa điểm</dt>
+                    <dd>{location?.name ?? 'Chưa chọn địa điểm'}</dd>
+                  </div>
+                  <div>
+                    <dt>Phạm vi</dt>
+                    <dd>Thành viên {clan.name}</dd>
+                  </div>
+                </dl>
+              </section>
+              {owner ? (
+                <ReminderCard
+                  clanId={clanId}
+                  event={event}
+                  onChanged={() => void detail.refetch()}
+                />
+              ) : (
+                <MemberReminderNote />
+              )}
+              <EventGallery
+                clanId={clanId}
+                event={event}
+                owner={owner}
+                onChanged={() => void detail.refetch()}
+              />
+            </div>
+            <aside className="event-detail-sidebar">
+              <section className="card event-location-card">
+                <h2>
+                  <MapPin size={17} aria-hidden="true" />
+                  Thời gian &amp; địa điểm
+                </h2>
+                <div className="event-location-fact">
+                  <CalendarDays size={19} aria-hidden="true" />
+                  <div>
+                    <strong>
+                      {event.startTime
+                        ? formatEventLong(event.startTime).split(' · ')[0]
+                        : 'Chưa ấn định ngày'}
+                    </strong>
+                    <span>{timeRangeLabel(event)}</span>
+                  </div>
+                </div>
+                <div className="event-location-fact">
+                  <MapPin size={19} aria-hidden="true" />
+                  <div>
+                    <strong>{location?.name ?? 'Chưa chọn địa điểm'}</strong>
+                    <span>{locationLine(location) || 'Chưa cập nhật địa chỉ chi tiết.'}</span>
+                  </div>
+                </div>
+                {(mapUrl || address) && (
+                  <div className="event-card-links event-location-links">
+                    {mapUrl && (
+                      <a
+                        className="text-link"
+                        href={mapUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <MapIcon size={15} aria-hidden="true" />
+                        Xem bản đồ
+                      </a>
+                    )}
+                    {address && (
+                      <button
+                        className="text-link"
+                        type="button"
+                        onClick={() =>
+                          void navigator.clipboard
+                            ?.writeText(address)
+                            .then(() => setCopied('Đã sao chép địa chỉ.'))
+                            .catch(() =>
+                              setCopied('Chưa sao chép được; hãy chọn và sao chép thủ công.'),
+                            )
+                        }
+                      >
+                        <Copy size={15} aria-hidden="true" />
+                        Sao chép địa chỉ
+                      </button>
                     )}
                   </div>
-                  <div className="event-card-links">
-                    <Link className="text-link" to={`/members/${member.id}`}>
-                      Xem hồ sơ
-                      <ArrowRight size={15} aria-hidden="true" />
-                    </Link>
-                    <Link className="text-link" to={`/tree?focus=${member.id}`}>
-                      Xem trên cây
-                      <ArrowRight size={15} aria-hidden="true" />
-                    </Link>
+                )}
+                {copied && (
+                  <p className="event-location-feedback" role="status">
+                    {copied}
+                  </p>
+                )}
+              </section>
+              <section className="card event-rsvp">
+                <div className="event-rsvp-heading">
+                  <h2>Phản hồi tham dự</h2>
+                  <Badge tone="gold">Đang hoàn thiện</Badge>
+                </div>
+                <DevelopingNote>
+                  Đăng ký tham dự trực tuyến đang hoàn thiện. Hiện bạn có thể báo trực tiếp với ban
+                  tổ chức.
+                </DevelopingNote>
+              </section>
+              <section className="card event-organizer-card">
+                <div className="event-rsvp-heading">
+                  <h2>Người tạo sự kiện</h2>
+                  {organizerNote && <Badge tone="gold">Đang hoàn thiện</Badge>}
+                </div>
+                <div>
+                  <span className="event-organizer-icon">
+                    <Users size={25} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <strong>{organizer}</strong>
+                    <p>{mine ? `Bạn đã tạo sự kiện này trong ${clan.name}.` : clan.name}</p>
                   </div>
                 </div>
-              ) : (
-                <p className="muted">
-                  {event.relatedMemberId
-                    ? 'Hồ sơ người được giỗ không có trong cây bạn đang xem.'
-                    : `Chưa chọn người được giỗ.${owner ? ' Hãy sửa sự kiện và chọn người đã mất trong gia phả.' : ''}`}
-                </p>
-              )}
-              <p className="event-honoree-note">
-                Người được giỗ là người đã mất trong gia phả; người tổ chức là người còn sống đứng
-                ra làm giỗ.
-              </p>
-            </section>
-          )}
-          <section className="card event-detail-section">
-            <h2>
-              <Info size={23} aria-hidden="true" />
-              Thông tin sự kiện
-            </h2>
-            <p className="event-description">
-              {event.description || 'Chưa có mô tả chi tiết cho sự kiện này.'}
-            </p>
-            <dl className="event-information-grid">
-              <div>
-                <dt>Loại sự kiện</dt>
-                <dd>{eventTypeLabels[event.type]}</dd>
-              </div>
-              {memorial && (
-                <div>
-                  <dt>Người được giỗ</dt>
-                  <dd>
-                    {member?.fullName ??
-                      (event.relatedMemberId ? 'Hồ sơ trong gia phả' : 'Chưa chọn')}
-                  </dd>
-                </div>
-              )}
-              <div>
-                <dt>Người tạo sự kiện</dt>
-                <dd>{organizer}</dd>
-              </div>
-              <div>
-                <dt>{memorial ? 'Người phụ trách tổ chức giỗ' : 'Người phụ trách tổ chức'}</dt>
-                <dd>
-                  {event.responsibleName ||
-                    (event.responsibleUserId ? 'Tài khoản được giao phụ trách' : 'Chưa phân công')}
-                </dd>
-              </div>
-              <div>
-                <dt>Trạng thái</dt>
-                <dd className="event-information-status">{badge.label}</dd>
-              </div>
-              <div>
-                <dt>Bắt đầu</dt>
-                <dd>{event.startTime ? formatEventLong(event.startTime) : 'Chưa ấn định'}</dd>
-              </div>
-              <div>
-                <dt>Kết thúc</dt>
-                <dd>{event.endTime ? formatEventLong(event.endTime) : 'Không ghi giờ kết thúc'}</dd>
-              </div>
-              <div>
-                <dt>Địa điểm</dt>
-                <dd>{location?.name ?? 'Chưa chọn địa điểm'}</dd>
-              </div>
-              <div>
-                <dt>Phạm vi</dt>
-                <dd>Thành viên {clan.name}</dd>
-              </div>
-            </dl>
-          </section>
-          {owner ? (
-            <ReminderCard clanId={clanId} event={event} onChanged={() => void detail.refetch()} />
-          ) : (
-            <MemberReminderNote />
-          )}
-          <EventGallery
-            clanId={clanId}
-            event={event}
-            owner={owner}
-            onChanged={() => void detail.refetch()}
-          />
-        </div>
-        <aside className="event-detail-sidebar">
-          <section className="card event-location-card">
-            <h2>
-              <MapPin size={17} aria-hidden="true" />
-              Thời gian &amp; địa điểm
-            </h2>
-            <div className="event-location-fact">
-              <CalendarDays size={19} aria-hidden="true" />
-              <div>
-                <strong>
-                  {event.startTime
-                    ? formatEventLong(event.startTime).split(' · ')[0]
-                    : 'Chưa ấn định ngày'}
-                </strong>
-                <span>{timeRangeLabel(event)}</span>
-              </div>
-            </div>
-            <div className="event-location-fact">
-              <MapPin size={19} aria-hidden="true" />
-              <div>
-                <strong>{location?.name ?? 'Chưa chọn địa điểm'}</strong>
-                <span>{locationLine(location) || 'Chưa cập nhật địa chỉ chi tiết.'}</span>
-              </div>
-            </div>
-            {(mapUrl || address) && (
-              <div className="event-card-links event-location-links">
-                {mapUrl && (
-                  <a className="text-link" href={mapUrl} target="_blank" rel="noopener noreferrer">
-                    <MapIcon size={15} aria-hidden="true" />
-                    Xem bản đồ
-                  </a>
-                )}
-                {address && (
-                  <button
-                    className="text-link"
-                    type="button"
-                    onClick={() =>
-                      void navigator.clipboard
-                        ?.writeText(address)
-                        .then(() => setCopied('Đã sao chép địa chỉ.'))
-                        .catch(() =>
-                          setCopied('Chưa sao chép được; hãy chọn và sao chép thủ công.'),
-                        )
-                    }
-                  >
-                    <Copy size={15} aria-hidden="true" />
-                    Sao chép địa chỉ
-                  </button>
-                )}
-              </div>
-            )}
-            {copied && (
-              <p className="event-location-feedback" role="status">
-                {copied}
-              </p>
-            )}
-          </section>
-          <section className="card event-rsvp">
-            <div className="event-rsvp-heading">
-              <h2>Phản hồi tham dự</h2>
-              <Badge tone="gold">Đang hoàn thiện</Badge>
-            </div>
-            <DevelopingNote>
-              Đăng ký tham dự trực tuyến đang hoàn thiện. Hiện bạn có thể báo trực tiếp với ban tổ
-              chức.
-            </DevelopingNote>
-          </section>
-          <section className="card event-organizer-card">
-            <div className="event-rsvp-heading">
-              <h2>Người tạo sự kiện</h2>
-              {organizerNote && <Badge tone="gold">Đang hoàn thiện</Badge>}
-            </div>
-            <div>
-              <span className="event-organizer-icon">
-                <Users size={25} aria-hidden="true" />
-              </span>
-              <div>
-                <strong>{organizer}</strong>
-                <p>{mine ? `Bạn đã tạo sự kiện này trong ${clan.name}.` : clan.name}</p>
-              </div>
-            </div>
-            {organizerNote && <DevelopingNote>{organizerNote}</DevelopingNote>}
-            <Link className="text-link" to="/members">
-              Xem thành viên dòng họ
-              <ArrowRight size={15} aria-hidden="true" />
-            </Link>
-          </section>
-        </aside>
+                {organizerNote && <DevelopingNote>{organizerNote}</DevelopingNote>}
+                <Link className="text-link" to="/members">
+                  Xem thành viên dòng họ
+                  <ArrowRight size={15} aria-hidden="true" />
+                </Link>
+              </section>
+            </aside>
+          </div>
+        )}
       </div>
       <ConfirmDialog
         open={confirm !== null}
