@@ -1900,3 +1900,13 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   - tạo lại riêng container backend (`docker compose --env-file .env.docker up -d --no-deps backend`); BE khỏe, provider CLOUDFLARE, worker bật, không lỗi khởi động.
 - Kiểm (chỉ đọc, `playwright-report/local/review/restore-check-2026-11-25.spec.ts`, gitignore): trang "Phục hồi ảnh AI" vẫn "0/0 lượt" vì dòng họ chưa có kỳ gói trả phí. BE không có API cấp kỳ gói bằng tay (admin chỉ sửa gói/cài đặt); mua gói cần SePay sandbox gọi ngược về máy (env leader để trống thông tin ngân hàng). Duy đang hỏi Hùng cách có lượt trên local.
 - Docker Desktop từng tự tắt hai lần trong ngày; nếu tắt, chạy lại bằng `docker start` postgres, minio rồi backend (không chạy seed).
+
+## Claude — 26/11/2026: sửa 2 lỗi nhỏ thấy khi tập dượt demo
+
+- Duy yêu cầu: "Hai lỗi nhỏ fix luôn đi rồi push". Commit/push: Duy cho push; commit tên Duy, đẩy thẳng `main`.
+- Đã đổi:
+  - `src/app/routes/navigation-context.ts`: trang `/linked-trees/:id` có tên "Gia phả liên kết", nằm dưới "Cây gia phả" (trước ghi "VietLineage"); unit mới trong `navigation-context.test.ts`.
+  - `src/features/backend-restoration/ApiRestorationPage.tsx`: thành viên đã biết không phải chủ dòng họ (`isOwner === false`) thấy ngay "Chỉ chủ dòng họ dùng được phục hồi ảnh AI", không gọi `/restoration-usage` (BE trả 403); khi chưa biết quyền vẫn hỏi BE như cũ; 403 của chủ (vd. chưa xác minh email) vẫn hiện cùng thông báo.
+  - `tests/e2e/backend-restoration.spec.ts`: ca thành viên nay không có lời gọi phục hồi nào; thêm ca chủ dòng họ bị BE từ chối.
+- Không sửa được ở FE: lời dò quyền `GET /clans/{id}/members?page=0&size=1` (`probeClanOwner`) vẫn 403 với thành viên, vì `ClanResponse` của BE `858aeb0` không có `ownerId` và không có API "vai trò của tôi". Muốn bỏ thì nhờ BE thêm `ownerId` vào `ClanResponse`.
+- Kiểm tra: đổi tạm về code cũ thì unit mới và ca thành viên đỏ, đã trả code; unit tên trang 26/26; `backend-restoration` + `tree-navigation-api` 8/8. 7/7 cổng, unit 1368/1368, API như CI (UTC, 55 tệp) 360 qua / 0 lỗi / 6 bỏ qua, mock 314 qua / 0 lỗi.

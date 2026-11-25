@@ -403,11 +403,31 @@ test('a member is told the service belongs to the owner and nothing else is aske
     page.getByRole('heading', { name: 'Chỉ chủ dòng họ dùng được phục hồi ảnh AI' }),
   ).toBeVisible();
   await expect(page.locator('input[type="file"]')).toHaveCount(0);
+  // Known not to own the clan, a member never asks for the clan's usage the server would refuse.
+  expect(traffic.calls.filter((call) => call.path.includes('/restoration'))).toEqual([]);
+  await expectPlainWords(page, 'restoration member');
+  expect(errors).toEqual([]);
+});
+
+test('an owner the server still refuses (e.g. email not verified) is told the same', async ({
+  page,
+}) => {
+  const errors = watchConsole(page);
+  const rec = recording('owner');
+  const traffic = await serve(page, rec, {
+    'GET /clans/3/restoration-usage': answer(403, null, 'RESTORATION_ACCESS_DENIED'),
+  });
+  await signIn(page, rec);
+  await go(page, '/heritage/restore');
+  await expect(
+    page.getByRole('heading', { name: 'Chỉ chủ dòng họ dùng được phục hồi ảnh AI' }),
+  ).toBeVisible();
+  await expect(page.locator('input[type="file"]')).toHaveCount(0);
   expect(
     new Set(
       traffic.calls.filter((call) => call.path.includes('/restoration')).map((call) => call.path),
     ),
   ).toEqual(new Set(['/clans/3/restoration-usage']));
-  await expectPlainWords(page, 'restoration member');
+  expect(restorationWrites(traffic.writes)).toEqual([]);
   expect(errors).toEqual([]);
 });

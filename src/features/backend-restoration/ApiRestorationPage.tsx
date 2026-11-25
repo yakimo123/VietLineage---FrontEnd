@@ -46,10 +46,13 @@ export function ApiRestorationPage() {
 }
 
 function Restoration() {
-  const { clan, clanId } = useActiveClan();
-  // The server is the only judge of who may use it (current owner, active, verified email).
-  const usage = useRestorationUsage(clanId, true);
-  const denied = usage.error instanceof ApiError && usage.error.status === 403;
+  const { clan, clanId, isOwner } = useActiveClan();
+  // Only the clan owner may use it, and the server also asks for an active, verified account. A
+  // member already known not to own the clan is told so without asking the server for the clan's
+  // usage (which it would refuse); while ownership is unknown the server still decides.
+  const usage = useRestorationUsage(clanId, isOwner !== false);
+  const denied =
+    isOwner === false || (usage.error instanceof ApiError && usage.error.status === 403);
   return (
     <div className="api-restoration-page">
       <PageHeading
@@ -63,9 +66,7 @@ function Restoration() {
           </Link>
         }
       />
-      {usage.isPending ? (
-        <WorkspaceSkeleton rows={3} label="Đang mở phục hồi ảnh…" />
-      ) : denied ? (
+      {denied ? (
         <section className="card api-restoration-locked">
           <LockKeyhole size={22} aria-hidden="true" />
           <div>
@@ -80,6 +81,8 @@ function Restoration() {
             </Link>
           </div>
         </section>
+      ) : usage.isPending ? (
+        <WorkspaceSkeleton rows={3} label="Đang mở phục hồi ảnh…" />
       ) : usage.error ? (
         <WorkspaceProblem
           error={usage.error}

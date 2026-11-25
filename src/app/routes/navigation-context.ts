@@ -121,5 +121,8 @@ export function resolveAppNavigation(
     };
   }
   if (/^\/heritage\/albums\/[^/]+$/.test(pathname)) return { title: 'Album tư liệu', parents };
+  // Another clan's tree, opened read only from a profile in one's own tree.
+  if (/^\/linked-trees\/[^/]+$/.test(pathname))
+    return { title: 'Gia phả liên kết', parents: [{ label: 'Cây gia phả', to: '/tree' }] };
   return { title: 'VietLineage', parents: [] };
 }

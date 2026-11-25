@@ -78,6 +78,14 @@ describe('application page navigation', () => {
       });
   });
 
+  it('names a tree shared by another clan and files it under the tree', () => {
+    for (const owner of [true, false])
+      expect(resolveAppNavigation('/linked-trees/2', '', null, owner)).toEqual({
+        title: 'Gia phả liên kết',
+        parents: [{ label: 'Cây gia phả', to: '/tree' }],
+      });
+  });
+
   it('keeps unknown routes generic rather than claiming they are member details', () => {
     expect(resolveAppNavigation('/members/unrelated/unsupported', '', null, true)).toEqual({
       title: 'VietLineage',
