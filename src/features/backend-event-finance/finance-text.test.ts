@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/shared/api/client';
-import { financeProblem, needsReload, proofViewProblem, storageUnavailable } from './finance-text';
+import {
+  duplicateReference,
+  financeProblem,
+  needsReload,
+  proofViewProblem,
+  refusalTitle,
+  storageUnavailable,
+} from './finance-text';
 
 const refused = (status: number, errorCode?: string) => new ApiError('raw', status, errorCode);
 
@@ -71,6 +78,79 @@ describe('finance refusals in plain words', () => {
     expect((store as Error).message).toMatch(/chưa mở được tệp/);
     const hidden = proofViewProblem(refused(404, 'RESOURCE_NOT_FOUND'));
     expect((hidden as Error).message).toMatch(/không được xem nó/);
+  });
+  it('says why an expense step was refused, in the words of that step', () => {
+    const message = (status: number, code: string, action: Parameters<typeof financeProblem>[1]) =>
+      (financeProblem(refused(status, code), action) as Error).message;
+    expect(message(409, 'EVENT_FINANCE_BUDGET_EXCEEDED', 'expense-approve')).toMatch(
+      /vượt phần dự toán còn lại của hạng mục/,
+    );
+    expect(message(409, 'EVENT_FINANCE_INSUFFICIENT_FUNDS', 'expense-approve')).toMatch(
+      /tiền mặt và chuyển khoản tính riêng/,
+    );
+    expect(message(409, 'EVENT_FINANCE_INSUFFICIENT_FUNDS', 'expense-return')).toMatch(
+      /vượt phần chưa thu hồi/,
+    );
+    expect(message(409, 'EVENT_FINANCE_VERSION_CONFLICT', 'expense-create')).toMatch(
+      /nội dung bạn đang nhập vẫn được giữ/,
+    );
+    expect(message(409, 'EVENT_FINANCE_VERSION_CONFLICT', 'expense-update')).toMatch(
+      /nội dung bạn đang nhập vẫn được giữ/,
+    );
+    expect(message(409, 'EVENT_FINANCE_VERSION_CONFLICT', 'expense-cancel')).toMatch(
+      /vừa được cập nhật ở nơi khác nên chưa hủy/,
+    );
+    expect(message(409, 'EVENT_FINANCE_STATE_CONFLICT', 'expense-pay')).toMatch(
+      /khoản chi cần đã duyệt/,
+    );
+    expect(message(409, 'EVENT_FINANCE_STATE_CONFLICT', 'expense-create')).toMatch(
+      /đang mở thu hoặc đã đóng thu/,
+    );
+    expect(message(409, 'EVENT_FINANCE_COMMAND_CONFLICT', 'expense-pay')).toMatch(
+      /Số chứng từ này đã dùng/,
+    );
+    expect(message(409, 'EVENT_FINANCE_PROOF_REQUIRED', 'expense-return')).toMatch(
+      /Tệp minh chứng chưa dùng được/,
+    );
+    expect(message(400, 'INVALID_EVENT_FINANCE_REQUEST', 'expense-pay')).toMatch(
+      /ngày giờ ở tương lai/,
+    );
+    expect(message(403, 'ACCESS_DENIED', 'expense-approve')).toMatch(/Chỉ chủ dòng họ/);
+    expect(message(503, 'EVENT_FINANCE_STORAGE_UNAVAILABLE', 'expense-pay')).toMatch(
+      /tiền vẫn được giữ và chưa tính là đã chi/,
+    );
+  });
+  it('keeps a technical code out of every expense message', () => {
+    const codes = [
+      'EVENT_FINANCE_VERSION_CONFLICT',
+      'EVENT_FINANCE_STATE_CONFLICT',
+      'EVENT_FINANCE_COMMAND_CONFLICT',
+      'EVENT_FINANCE_INSUFFICIENT_FUNDS',
+      'EVENT_FINANCE_BUDGET_EXCEEDED',
+      'EVENT_FINANCE_PROOF_REQUIRED',
+    ];
+    const actions = [
+      'expense-create',
+      'expense-update',
+      'expense-submit',
+      'expense-approve',
+      'expense-reject',
+      'expense-cancel',
+      'expense-pay',
+      'expense-return',
+    ] as const;
+    for (const action of actions)
+      for (const code of codes) {
+        const text = (financeProblem(refused(409, code), action) as Error).message;
+        expect(text).not.toMatch(/EVENT_FINANCE|undefined|raw/);
+      }
+  });
+  it('tells a used voucher number apart from a change made elsewhere', () => {
+    expect(duplicateReference(refused(409, 'EVENT_FINANCE_COMMAND_CONFLICT'))).toBe(true);
+    expect(duplicateReference(refused(409, 'EVENT_FINANCE_VERSION_CONFLICT'))).toBe(false);
+    expect(refusalTitle(refused(409, 'EVENT_FINANCE_BUDGET_EXCEEDED'))).toBe('Chưa thực hiện được');
+    expect(refusalTitle(refused(409, 'EVENT_FINANCE_VERSION_CONFLICT'))).toBeUndefined();
+    expect(refusalTitle(refused(0))).toBeUndefined();
   });
   it('reloads the plan after any conflict, and only then', () => {
     expect(needsReload(refused(409, 'EVENT_FINANCE_COMMAND_CONFLICT'))).toBe(true);

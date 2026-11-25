@@ -270,7 +270,9 @@ export const proofSchema = z.object({
   version: serverVersion,
   planId: serverId,
   purpose: z.string(),
+  /** Exactly one of the two names what the proof is for. */
   cashContributionId: serverId.nullish(),
+  expenseId: serverId.nullish(),
   mime: z.string(),
   sizeBytes: z.number().int().positive(),
   state: z.enum(['PENDING', 'VERIFYING', 'READY', 'FAILED']),
@@ -391,6 +393,187 @@ export function checkRefundDraft(
   else if (occurredAt < cash.receivedAt.slice(0, 19))
     problems.occurredAt = 'Ngày giờ trả lại không được trước lúc nhận tiền.';
   const reason = text(draft.reason, 2000, 'lý do hoàn tiền', true);
+  if (reason.problem) problems.reason = reason.problem;
+  if (Object.keys(problems).length) return { ok: false, problems };
+  return {
+    ok: true,
+    input: {
+      amount: amount!,
+      reference: reference.value!,
+      occurredAt: occurredAt!,
+      reason: reason.value!,
+    },
+  };
+}
+
+// Khoản chi (BE 858aeb0, tài liệu 15 mục 6 và 7).
+export const expenseState = z.enum([
+  'DRAFT',
+  'SUBMITTED',
+  'APPROVED',
+  'REJECTED',
+  'CANCELLED',
+  'PAID',
+]);
+export type ExpenseState = z.infer<typeof expenseState>;
+export const payMethod = z.enum(['CASH', 'BANK_TRANSFER']);
+export type PayMethod = z.infer<typeof payMethod>;
+
+/**
+ * Money paid out of the event against one budget item (OWNER_ATTESTED). Members only receive
+ * APPROVED and PAID ones, without payee, payment reference, decision reason or evidence.
+ */
+export const expenseSchema = z.object({
+  id: serverId,
+  version: serverVersion,
+  planId: serverId,
+  budgetItemId: serverId,
+  description: z.string(),
+  payee: optionalText,
+  method: payMethod,
+  state: expenseState,
+  amount: positiveMoney,
+  returnedAmount: money,
+  createdById: serverId,
+  approvedById: serverId.nullish(),
+  paidById: serverId.nullish(),
+  // Vietnam business time: approvedAt may carry fractions of a second, paidAt is the time typed.
+  approvedAt: optionalText,
+  paidAt: optionalText,
+  paymentReference: optionalText,
+  decisionReason: optionalText,
+  /** Every ready evidence file of the expense: the payment and any return. */
+  proofIds: z.array(serverId),
+});
+export type Expense = z.infer<typeof expenseSchema>;
+
+/** What may still come back: a paid expense stays PAID however much of it was returned. */
+export const returnable = (expense: Pick<Expense, 'amount' | 'returnedAmount'>) =>
+  Math.max(0, expense.amount - expense.returnedAmount);
+
+const signed = z.number().int().safe();
+const spendingTotals = z.object({
+  spent: total,
+  returned: total,
+  expenseReserved: total,
+  /** Balance less what is held for refunds and approved expenses; one source never pays another's. */
+  available: signed,
+});
+/** The spending side of GET …/finance/report, per source and per budget item (the server's). */
+export const expenseReportSchema = z.object({
+  planId: serverId,
+  eventId: serverId,
+  bank: spendingTotals,
+  cash: spendingTotals,
+  totalSpent: total,
+  totalReturned: total,
+  budgetItems: z.array(
+    z.object({
+      id: serverId,
+      plannedAmount: money,
+      /** Paid less returned. */
+      actualExpense: signed,
+      /** Approved, held, not paid yet. */
+      reservedExpense: signed,
+      remainingBudget: signed,
+    }),
+  ),
+});
+export type ExpenseReport = z.infer<typeof expenseReportSchema>;
+
+export type ExpenseDraft = {
+  budgetItemId: number | null;
+  description: string;
+  payee: string;
+  method: PayMethod | null;
+  amount: string;
+};
+/** The body of POST/PUT …/expenses, without expectedVersion (the plan's, or the expense's). */
+export type ExpenseInput = {
+  budgetItemId: number;
+  description: string;
+  payee: string;
+  method: PayMethod;
+  amount: number;
+};
+export type ExpenseProblems = Partial<Record<keyof ExpenseDraft, string>>;
+
+/** Mirrors the server's expense rules: one item of this plan, one line of text, whole đồng. */
+export function checkExpenseDraft(
+  draft: ExpenseDraft,
+  itemIds: readonly number[],
+): { ok: true; input: ExpenseInput } | { ok: false; problems: ExpenseProblems } {
+  const problems: ExpenseProblems = {};
+  if (draft.budgetItemId == null || !itemIds.includes(draft.budgetItemId))
+    problems.budgetItemId = 'Chọn hạng mục dự toán của khoản chi.';
+  const description = text(draft.description, 2000, 'nội dung chi', true);
+  if (description.problem) problems.description = description.problem;
+  const payee = text(draft.payee, 255, 'người nhận tiền', true);
+  if (payee.problem) problems.payee = payee.problem;
+  if (!draft.method) problems.method = 'Chọn chi bằng tiền mặt hay chuyển khoản.';
+  const amount = amountOf(draft.amount);
+  if (amount === null) problems.amount = amountProblem;
+  if (Object.keys(problems).length) return { ok: false, problems };
+  return {
+    ok: true,
+    input: {
+      budgetItemId: draft.budgetItemId!,
+      description: description.value!,
+      payee: payee.value!,
+      method: draft.method!,
+      amount: amount!,
+    },
+  };
+}
+
+export type PaymentDraft = { reference: string; occurredAt: string; reason: string };
+export type PaymentInput = PaymentDraft;
+export type PaymentProblems = Partial<Record<keyof PaymentDraft, string>>;
+
+/** The approved amount was paid in full: its voucher, when (not in the future), and a note. */
+export function checkPaymentDraft(
+  draft: PaymentDraft,
+  now: string,
+): { ok: true; input: PaymentInput } | { ok: false; problems: PaymentProblems } {
+  const problems: PaymentProblems = {};
+  const reference = text(draft.reference, 128, 'số chứng từ chi', true);
+  if (reference.problem) problems.reference = reference.problem;
+  const occurredAt = wallClockOf(draft.occurredAt);
+  if (!occurredAt) problems.occurredAt = 'Chọn ngày giờ chi tiền.';
+  else if (occurredAt > now) problems.occurredAt = 'Ngày giờ chi không được ở tương lai.';
+  const reason = text(draft.reason, 2000, 'ghi chú chi', true);
+  if (reason.problem) problems.reason = reason.problem;
+  if (Object.keys(problems).length) return { ok: false, problems };
+  return {
+    ok: true,
+    input: { reference: reference.value!, occurredAt: occurredAt!, reason: reason.value! },
+  };
+}
+
+export type ReturnDraft = RefundDraft;
+export type ReturnInput = RefundInput;
+export type ReturnProblems = RefundProblems;
+
+/** Money the payee gave back: no more than is still out, not before it was paid, not later than now. */
+export function checkReturnDraft(
+  draft: ReturnDraft,
+  expense: Pick<Expense, 'amount' | 'returnedAmount' | 'paidAt'>,
+  now: string,
+): { ok: true; input: ReturnInput } | { ok: false; problems: ReturnProblems } {
+  const problems: ReturnProblems = {};
+  const left = returnable(expense);
+  const amount = amountOf(draft.amount);
+  if (amount === null) problems.amount = amountProblem;
+  else if (amount > left)
+    problems.amount = `Tối đa ${left.toLocaleString('vi-VN')} đ, phần chưa thu hồi của khoản chi.`;
+  const reference = text(draft.reference, 128, 'số chứng từ thu hồi', true);
+  if (reference.problem) problems.reference = reference.problem;
+  const occurredAt = wallClockOf(draft.occurredAt);
+  if (!occurredAt) problems.occurredAt = 'Chọn ngày giờ nhận lại tiền.';
+  else if (occurredAt > now) problems.occurredAt = 'Ngày giờ nhận lại không được ở tương lai.';
+  else if (expense.paidAt && occurredAt < expense.paidAt.slice(0, 19))
+    problems.occurredAt = 'Ngày giờ nhận lại không được trước lúc chi.';
+  const reason = text(draft.reason, 2000, 'lý do thu hồi', true);
   if (reason.problem) problems.reason = reason.problem;
   if (Object.keys(problems).length) return { ok: false, problems };
   return {

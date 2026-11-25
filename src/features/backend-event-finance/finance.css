@@ -500,6 +500,47 @@
   font-size: 14px;
 }
 
+/* Khoản chi: the cash tab's list, detail and form, with a longer first column. */
+.finance-facts dd .finance-expense-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.finance-expense-source {
+  display: block;
+  font-size: 15px;
+}
+.finance-expense-table thead th {
+  white-space: nowrap;
+}
+.finance-expense-table tbody th {
+  min-width: 200px;
+  white-space: normal;
+}
+.finance-expense-payee {
+  min-width: 120px;
+  overflow-wrap: anywhere;
+}
+.finance-expense-method {
+  white-space: nowrap;
+}
+.finance-expense-advice {
+  display: grid;
+  gap: 4px;
+  padding: 10px 14px;
+  border: 1px solid var(--gold-accent);
+  border-radius: 10px;
+  background: var(--gold-soft);
+}
+.finance-expense-advice p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--gold-text);
+}
+
 @media (max-width: 900px) {
   .finance-facts,
   .finance-editor-fields,

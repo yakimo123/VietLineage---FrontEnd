@@ -34,6 +34,20 @@ type Cash = {
   decisionReason?: string | null;
   proofIds: number[];
 };
+type Expense = {
+  id: number;
+  version: number;
+  state: string;
+  budgetItemId: number;
+  description: string;
+  method: string;
+  amount: number;
+  returnedAmount: number;
+  payee?: string | null;
+  paymentReference?: string | null;
+  decisionReason?: string | null;
+  proofIds: number[];
+};
 /**
  * The evidence store of this run: `memory` is tests/support/local-object-store.mjs on 18083,
  * wired into the isolated H2 backend only; without it the backend has no private bucket (503).
@@ -692,6 +706,503 @@ test(`real HTTP: cash receipts — the owner writes them for a member, ${
       ).toBeVisible();
     }
     await donorPage.screenshot({ path: testInfo.outputPath('live-cash-donor-1280.png') });
+  } finally {
+    await context.close();
+  }
+});
+
+test(`real HTTP: expenses — the owner drafts, submits, is refused over the budget and approves within it${
+  storageOn ? ', pays with evidence and records a return' : ', but no cash is on hand'
+}; a member sees approved and paid ones only, without private details`, async ({
+  page,
+  browser,
+  request,
+  baseURL,
+}, testInfo) => {
+  assertOwnedLoopback(baseURL);
+  expect((await request.get(`${backendOrigin}/actuator/health`)).status()).toBe(200);
+  const password = 'EventSpend2026!';
+  const emails = [fixtureEmail(), fixtureEmail()] as const;
+  const owner = await register(request, emails[0], password, 'Chủ họ kiểm thử khoản chi');
+  const member = await register(request, emails[1], password, 'Thành viên xem khoản chi');
+  const suffix = suffixOf(emails[0]);
+  const clanName = `Dòng họ khoản chi ${suffix}`;
+  const clan = await call<{ id: number }>(
+    request,
+    '/clans',
+    'POST',
+    { name: clanName, code: `SPEND-${suffix}` },
+    owner.accessToken,
+  );
+  const invite = await call<{ inviteCode: string }>(
+    request,
+    '/invitations',
+    'POST',
+    {
+      clanId: clan.id,
+      inviterId: owner.user.id,
+      inviteeEmail: emails[1],
+      inviteeId: member.user.id,
+    },
+    owner.accessToken,
+  );
+  await call(
+    request,
+    `/invitations/code/${invite.inviteCode}/accept`,
+    'POST',
+    undefined,
+    member.accessToken,
+    200,
+  );
+  const created = await call<{ id: number; version: number }>(
+    request,
+    `/clans/${clan.id}/events`,
+    'POST',
+    {
+      name: 'Giỗ kiểm thử khoản chi',
+      description: null,
+      type: 'MEMORIAL',
+      startTime: '2027-01-20T08:00:00',
+      endTime: null,
+      relatedMemberId: null,
+      locationId: null,
+    },
+    owner.accessToken,
+  );
+  const eventId = created.id;
+  await call(
+    request,
+    `/clans/${clan.id}/events/${eventId}/publish`,
+    'POST',
+    { expectedVersion: created.version },
+    owner.accessToken,
+    200,
+  );
+  // Parts 1 and 2 through the API: an approved plan, open for collection.
+  const base = `/clans/${clan.id}/events/${eventId}/finance`;
+  const plan = await command(
+    request,
+    `${base}/plan`,
+    'POST',
+    {
+      name: 'Kế hoạch giỗ có khoản chi',
+      purpose: 'Dự trù chi phí lễ giỗ (dữ liệu hư cấu)',
+      environment: 'LIVE',
+      items: [
+        { name: 'Mâm cỗ', quantity: 2, unitCost: 500000 },
+        { name: 'Hương hoa', quantity: 1, unitCost: 200000 },
+      ],
+    },
+    owner.accessToken,
+  );
+  expect(plan.status()).toBe(201);
+  for (const [expectedVersion, action] of [
+    [0, 'APPROVE'],
+    [1, 'OPEN'],
+  ] as const) {
+    const step = await command(
+      request,
+      `${base}/plan/actions`,
+      'POST',
+      { expectedVersion, action, reason: 'Kiểm thử khoản chi' },
+      owner.accessToken,
+    );
+    expect(step.status(), action).toBe(200);
+  }
+  const readPlan = () => call<Plan>(request, `${base}/plan`, 'GET', undefined, owner.accessToken);
+  const opened = await readPlan();
+  const feast = opened.items.find((item) => item.name === 'Mâm cỗ')!;
+  const flowers = opened.items.find((item) => item.name === 'Hương hoa')!;
+  const readExpense = (id: number, token = owner.accessToken) =>
+    call<Expense>(request, `${base}/expenses/${id}`, 'GET', undefined, token);
+  const allExpenses = async (token = owner.accessToken) =>
+    (
+      await call<{ content: Expense[] }>(
+        request,
+        `${base}/expenses?page=0&size=20`,
+        'GET',
+        undefined,
+        token,
+      )
+    ).content;
+  type Totals = { spent: number; returned: number; expenseReserved: number; available: number };
+  const totals = () =>
+    call<{ cash: Totals; bank: Totals }>(
+      request,
+      `${base}/report`,
+      'GET',
+      undefined,
+      owner.accessToken,
+    );
+  const statusOf = async (path: string, token: string) =>
+    (
+      await request.get(`${backendOrigin}/api/v1${path}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        maxRedirects: 0,
+      })
+    ).status();
+  const resourceOf = async (response: Awaited<ReturnType<typeof command>>) =>
+    ((await response.json()) as { data: { resourceId: number } }).data.resourceId;
+  const png = (name: string) => ({ name, mimeType: 'image/png', buffer: evidence });
+
+  if (storageOn) {
+    // Cash on hand: a receipt confirmed with evidence, straight through the API and the store.
+    const receipt = await command(
+      request,
+      `${base}/cash-contributions`,
+      'POST',
+      {
+        expectedVersion: opened.version,
+        donorId: member.user.id,
+        collectedById: owner.user.id,
+        receiptNumber: `PT-${suffix}-1`,
+        amount: 500000,
+        receivedAt: vietnamMinuteAgo(),
+        note: 'Tiền mặt để chi lễ giỗ (dữ liệu hư cấu)',
+      },
+      owner.accessToken,
+    );
+    expect(receipt.status()).toBe(201);
+    const cashId = await resourceOf(receipt);
+    const ticket = await call<{
+      proof: { id: number };
+      upload: { url: string; requiredHeaders: Record<string, string> };
+    }>(
+      request,
+      `${base}/proof-uploads`,
+      'POST',
+      {
+        expectedVersion: 0,
+        purpose: 'CASH_RECEIPT',
+        cashContributionId: cashId,
+        mime: 'image/png',
+        sizeBytes: evidence.length,
+      },
+      owner.accessToken,
+    );
+    expect(new URL(ticket.upload.url).origin).toBe(store);
+    const put = await request.fetch(ticket.upload.url, {
+      method: 'PUT',
+      data: evidence,
+      headers: ticket.upload.requiredHeaders,
+    });
+    expect(put.status()).toBe(200);
+    const ready = await call<{ state: string }>(
+      request,
+      `${base}/proof-uploads/${ticket.proof.id}/finalize`,
+      'POST',
+      { expectedVersion: 0 },
+      owner.accessToken,
+      200,
+    );
+    expect(ready.state).toBe('READY');
+    const confirm = await command(
+      request,
+      `${base}/cash-contributions/${cashId}/actions`,
+      'POST',
+      {
+        expectedVersion: 0,
+        action: 'CONFIRM',
+        reason: 'Đã nhận tiền mặt',
+        proofId: ticket.proof.id,
+      },
+      owner.accessToken,
+    );
+    expect(confirm.status()).toBe(200);
+    expect((await totals()).cash.available).toBe(500000);
+  }
+
+  // 1. A draft over its item's budget: written and submitted, then refused at approval.
+  await uiLogin(page, emails[0], password, clanName);
+  await go(page, `/events/${eventId}?tab=expenses`);
+  const panel = page.getByRole('tabpanel');
+  await expect(panel.getByText('Chưa có khoản chi nào', { exact: true })).toBeVisible();
+  const form = page.locator('.finance-expense-form');
+  await page.getByRole('button', { name: 'Ghi khoản chi', exact: true }).click();
+  await form.getByLabel('Hạng mục dự toán *').selectOption(String(flowers.id));
+  await form.getByLabel('Số tiền (đồng) *').fill('300000');
+  await form.getByLabel('Nội dung chi *').fill('Mua hương hoa và nến (dữ liệu hư cấu)');
+  await form.getByLabel('Người nhận tiền *').fill('Cửa hàng hoa hư cấu');
+  await form.getByLabel('Tiền mặt', { exact: true }).check();
+  await expect(form.locator('.finance-expense-advice')).toContainText('vượt phần dự toán còn lại');
+  await form.getByRole('button', { name: 'Lưu bản nháp', exact: true }).click();
+  await expect(page.getByText(/Đã lưu bản nháp khoản chi/)).toBeVisible();
+  const [draft] = await allExpenses();
+  expect([draft!.state, draft!.amount, draft!.budgetItemId, draft!.method, draft!.version]).toEqual(
+    ['DRAFT', 300000, flowers.id, 'CASH', 0],
+  );
+  expect((await totals()).cash.expenseReserved).toBe(0);
+  const detail = page.locator('.finance-cash-detail');
+  const submit = async () => {
+    await detail.getByRole('button', { name: 'Trình duyệt', exact: true }).click();
+    await page
+      .getByRole('dialog', { name: 'Trình duyệt khoản chi?' })
+      .getByRole('button', { name: 'Trình duyệt', exact: true })
+      .click();
+    await expect(detail.locator('.finance-plan-badges')).toHaveText('Chờ duyệt');
+  };
+  await submit();
+  const approve = page.getByRole('dialog', { name: 'Duyệt khoản chi?' });
+  await detail.getByRole('button', { name: 'Duyệt chi', exact: true }).click();
+  await approve.getByRole('button', { name: 'Duyệt chi', exact: true }).click();
+  await expect(approve).toBeHidden();
+  const refusal = panel.getByRole('alert');
+  await expect(refusal).toContainText('vượt phần dự toán còn lại của hạng mục');
+  expect((await readExpense(draft!.id)).state).toBe('SUBMITTED');
+
+  // 2. Sent back, corrected within the budget (a draft again), submitted and approved again.
+  await detail.getByRole('button', { name: 'Từ chối', exact: true }).click();
+  const reject = page.getByRole('dialog', { name: 'Từ chối khoản chi?' });
+  await reject.getByLabel('Lý do từ chối *').fill('Vượt dự toán hương hoa');
+  await reject.getByRole('button', { name: 'Từ chối', exact: true }).click();
+  await expect(detail.locator('.finance-plan-badges')).toHaveText('Bị từ chối');
+  await detail.getByRole('button', { name: 'Sửa lại', exact: true }).click();
+  await form.getByLabel('Số tiền (đồng) *').fill('150000');
+  await form.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
+  await expect(detail.locator('.finance-plan-badges')).toHaveText('Bản nháp');
+  const corrected = await readExpense(draft!.id);
+  expect([corrected.state, corrected.amount, corrected.decisionReason]).toEqual([
+    'DRAFT',
+    150000,
+    'Vượt dự toán hương hoa',
+  ]);
+  await submit();
+  await detail.getByRole('button', { name: 'Duyệt chi', exact: true }).click();
+  await approve.getByRole('button', { name: 'Duyệt chi', exact: true }).click();
+  await expect(approve).toBeHidden();
+  if (!storageOn) {
+    // No cash was confirmed (that needs the evidence store): refused for its own source.
+    await expect(refusal).toContainText('tiền mặt và chuyển khoản tính riêng');
+    expect((await readExpense(draft!.id)).state).toBe('SUBMITTED');
+    expect((await totals()).cash.expenseReserved).toBe(0);
+    await page.screenshot({ path: testInfo.outputPath('live-expense-refused-1280.png') });
+    await detail.getByRole('button', { name: 'Hủy khoản chi', exact: true }).click();
+    const cancel = page.getByRole('dialog', { name: 'Hủy khoản chi?' });
+    await cancel.getByLabel('Lý do hủy *').fill('Chưa có tiền mặt, ghi lại sau');
+    await cancel.getByRole('button', { name: 'Hủy khoản chi', exact: true }).click();
+    await expect(cancel).toBeHidden();
+    await expect(detail.locator('.finance-plan-badges')).toHaveText('Đã hủy');
+    expect((await readExpense(draft!.id)).state).toBe('CANCELLED');
+  } else {
+    await expect(detail.locator('.finance-plan-badges')).toHaveText('Đã duyệt, chờ chi');
+    expect((await totals()).cash).toMatchObject({
+      expenseReserved: 150000,
+      available: 350000,
+      spent: 0,
+    });
+    // The member sees it once approved, without the owner's private details.
+    const seen = await readExpense(draft!.id, member.accessToken);
+    expect([seen.state, seen.payee ?? null, seen.decisionReason ?? null, seen.proofIds]).toEqual([
+      'APPROVED',
+      null,
+      null,
+      [],
+    ]);
+    // 3. Paid with evidence: only now it counts as spent.
+    await detail.getByRole('button', { name: 'Ghi nhận đã chi', exact: true }).click();
+    const pay = page.getByRole('dialog', { name: 'Ghi nhận đã chi?' });
+    await pay.getByLabel('Số chứng từ chi *').fill(`PC-${suffix}-1`);
+    await pay.getByLabel('Minh chứng đã chi *').setInputFiles(png('hoa-don.png'));
+    await pay.getByRole('button', { name: 'Ghi nhận đã chi', exact: true }).click();
+    await expect(pay).toBeHidden();
+    await expect(detail.locator('.finance-plan-badges')).toHaveText('Đã chi');
+    const paid = await readExpense(draft!.id);
+    expect([paid.state, paid.paymentReference, paid.proofIds.length]).toEqual([
+      'PAID',
+      `PC-${suffix}-1`,
+      1,
+    ]);
+    expect((await totals()).cash).toMatchObject({
+      spent: 150000,
+      expenseReserved: 0,
+      available: 350000,
+    });
+    await detail.getByRole('button', { name: 'Xem minh chứng 1', exact: true }).click();
+    await expect(detail.getByRole('img', { name: /Minh chứng 1 của khoản chi/ })).toBeVisible();
+    // 4. Part of it handed back, with its own evidence; still paid, the return counted apart.
+    await detail.getByRole('button', { name: 'Ghi nhận thu hồi', exact: true }).click();
+    const back = page.getByRole('dialog', { name: 'Ghi nhận thu hồi tiền chi?' });
+    await back.getByLabel('Số tiền thu hồi (đồng) *').fill('50000');
+    await back.getByLabel('Số chứng từ thu hồi *').fill(`TH-${suffix}-1`);
+    await back.getByLabel('Minh chứng đã nhận lại tiền *').setInputFiles(png('bien-nhan.png'));
+    await back.getByRole('button', { name: 'Ghi nhận thu hồi', exact: true }).click();
+    await expect(back).toBeHidden();
+    const returned = await readExpense(draft!.id);
+    expect([returned.state, returned.returnedAmount, returned.proofIds.length]).toEqual([
+      'PAID',
+      50000,
+      2,
+    ]);
+    expect((await totals()).cash).toMatchObject({
+      spent: 150000,
+      returned: 50000,
+      available: 400000,
+    });
+    await expect(page.locator('.finance-expense .finance-facts')).toContainText('400.000 đ');
+    // Evidence of an expense is the owner's alone.
+    expect(
+      await statusOf(`${base}/proofs/${returned.proofIds[0]}/download`, member.accessToken),
+    ).toBe(403);
+    // The browser put both files in the store; the backend checked and sealed every proof.
+    const journal = (await (await request.get(`${store}/__journal`)).json()) as {
+      method: string;
+      key: string;
+      status: number;
+      browser: boolean;
+    }[];
+    const ofPlan = (kind: string) =>
+      journal.filter((entry) => entry.key.includes(`/${kind}/${opened.id}/`));
+    expect(
+      ofPlan('pending').filter((e) => e.browser && e.method === 'PUT' && e.status === 200),
+    ).toHaveLength(2);
+    expect(ofPlan('sealed').filter((e) => !e.browser && e.method === 'PUT')).toHaveLength(3);
+    expect(ofPlan('sealed').some((e) => e.browser && e.method === 'GET' && e.status === 200)).toBe(
+      true,
+    );
+    await page.screenshot({ path: testInfo.outputPath('live-expense-paid-1280.png') });
+  }
+
+  // 5. A transfer expense with no transfer received: refused for its own source.
+  const transfer = await command(
+    request,
+    `${base}/expenses`,
+    'POST',
+    {
+      expectedVersion: (await readPlan()).version,
+      budgetItemId: feast.id,
+      description: 'Đặt cỗ chuyển khoản (dữ liệu hư cấu)',
+      payee: 'Nhà hàng hư cấu',
+      method: 'BANK_TRANSFER',
+      amount: 400000,
+    },
+    owner.accessToken,
+  );
+  expect(transfer.status()).toBe(201);
+  const transferId = await resourceOf(transfer);
+  const submitted = await command(
+    request,
+    `${base}/expenses/${transferId}/actions`,
+    'POST',
+    { expectedVersion: 0, action: 'SUBMIT', reason: 'Trình duyệt từ thiết bị khác' },
+    owner.accessToken,
+  );
+  expect(submitted.status()).toBe(200);
+  await detail.getByRole('button', { name: 'Danh sách khoản chi' }).click();
+  await page.getByRole('button', { name: /Xem khoản chi Đặt cỗ chuyển khoản/ }).click();
+  await detail.getByRole('button', { name: 'Duyệt chi', exact: true }).click();
+  await expect(approve).toContainText('chuyển khoản có thể chi 0 đ');
+  await approve.getByRole('button', { name: 'Duyệt chi', exact: true }).click();
+  await expect(approve).toBeHidden();
+  await expect(refusal).toContainText('tiền mặt và chuyển khoản tính riêng');
+  expect((await readExpense(transferId)).state).toBe('SUBMITTED');
+
+  // 6. Changed on another device: the old screen is refused, reloaded and shows what it is now.
+  const elsewhere = await command(
+    request,
+    `${base}/expenses/${transferId}/actions`,
+    'POST',
+    { expectedVersion: 1, action: 'REJECT', reason: 'Từ chối ở thiết bị khác' },
+    owner.accessToken,
+  );
+  expect(elsewhere.status()).toBe(200);
+  await detail.getByRole('button', { name: 'Từ chối', exact: true }).click();
+  await reject.getByLabel('Lý do từ chối *').fill('Từ chối trên màn hình cũ');
+  await reject.getByRole('button', { name: 'Từ chối', exact: true }).click();
+  await expect(reject).toBeHidden();
+  await expect(panel).toContainText('Khoản chi vừa được cập nhật ở nơi khác nên chưa từ chối');
+  await expect(detail.locator('.finance-plan-badges')).toHaveText('Bị từ chối');
+  expect((await readExpense(transferId)).decisionReason).toBe('Từ chối ở thiết bị khác');
+
+  // 7. What the screen relies on: the same key and body replay one expense; another is refused.
+  const key = randomUUID();
+  const chairs = {
+    expectedVersion: (await readPlan()).version,
+    budgetItemId: feast.id,
+    description: 'Thuê bàn ghế (dữ liệu hư cấu)',
+    payee: 'Dịch vụ hư cấu',
+    method: 'CASH',
+    amount: 100000,
+  };
+  const once = await command(request, `${base}/expenses`, 'POST', chairs, owner.accessToken, key);
+  const again = await command(request, `${base}/expenses`, 'POST', chairs, owner.accessToken, key);
+  expect([once.status(), again.status()]).toEqual([201, 201]);
+  expect((await again.json()).data).toEqual((await once.json()).data);
+  expect(
+    (await allExpenses()).filter((row) => row.description === chairs.description),
+  ).toHaveLength(1);
+  const changed = await command(
+    request,
+    `${base}/expenses`,
+    'POST',
+    { ...chairs, amount: 120000 },
+    owner.accessToken,
+    key,
+  );
+  expect([changed.status(), (await changed.json()).errorCode]).toEqual([
+    409,
+    'EVENT_FINANCE_COMMAND_CONFLICT',
+  ]);
+
+  // 8. Members: approved and paid expenses only, without the owner's details; no writes.
+  const memberRows = await allExpenses(member.accessToken);
+  expect(memberRows.map((row) => row.state)).toEqual(storageOn ? ['PAID'] : []);
+  for (const row of memberRows)
+    expect([
+      row.payee ?? null,
+      row.paymentReference ?? null,
+      row.decisionReason ?? null,
+      row.proofIds,
+    ]).toEqual([null, null, null, []]);
+  expect(await statusOf(`${base}/expenses/${transferId}`, member.accessToken)).toBe(404);
+  const memberWrite = await command(
+    request,
+    `${base}/expenses`,
+    'POST',
+    { ...chairs, description: 'Thành viên tự ghi khoản chi' },
+    member.accessToken,
+  );
+  expect(memberWrite.status()).toBe(403);
+  expect(await statusOf(`${base}/report`, member.accessToken)).toBe(200);
+  await detail.getByRole('button', { name: 'Danh sách khoản chi' }).click();
+  await expect(page.locator('.finance-expense-table tbody tr')).toHaveCount(3);
+  await expect(page.locator('.finance-expense')).not.toContainText('undefined');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // Signed links and tokens never reach browser storage.
+  expect(
+    await page.evaluate(() =>
+      JSON.stringify({ ...localStorage, ...sessionStorage }).includes('X-Amz-'),
+    ),
+  ).toBe(false);
+  await page.screenshot({ path: testInfo.outputPath('live-expense-owner-1280.png') });
+
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const memberPage = await context.newPage();
+  try {
+    await uiLogin(memberPage, emails[1], password, clanName);
+    await go(memberPage, `/events/${eventId}?tab=expenses`);
+    const own = memberPage.getByRole('tabpanel');
+    await expect(own.getByRole('heading', { name: 'Khoản chi', exact: true })).toBeVisible();
+    await expect(
+      memberPage.getByRole('button', { name: 'Ghi khoản chi', exact: true }),
+    ).toHaveCount(0);
+    if (storageOn) {
+      const rows = own.locator('.finance-expense-table tbody tr');
+      await expect(rows).toHaveCount(1);
+      await expect(own).not.toContainText('Cửa hàng hoa hư cấu');
+      await rows
+        .first()
+        .getByRole('button', { name: /Xem khoản chi/ })
+        .click();
+      const seen = memberPage.locator('.finance-cash-detail');
+      await expect(seen.locator('.finance-plan-badges')).toContainText('Đã chi');
+      await expect(seen).not.toContainText(`PC-${suffix}-1`);
+      await expect(seen.getByRole('heading', { name: 'Minh chứng' })).toHaveCount(0);
+    } else {
+      await expect(
+        own.getByText('Chưa có khoản chi nào được duyệt', { exact: true }),
+      ).toBeVisible();
+    }
+    await memberPage.screenshot({ path: testInfo.outputPath('live-expense-member-1280.png') });
   } finally {
     await context.close();
   }

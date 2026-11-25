@@ -14,7 +14,7 @@
 - DB local đã backup + rehearsal rồi Flyway V25, dữ liệu donation/refund giữ nguyên; BE8080 Java17 trong IntelliJ có API mới, FE5173 hoạt động. H2/mailbox/probe/nativePG tạm đã dừng, cloneDB đã xóa, backup retained. Artifacts E:/SEP_490/target/event-responsibility-2026-11-17.
 - Chưa commit/push; nhánh codex/donation-sepay-refunds, giữ fix snapshot donation local và stash. FE chỉ push nhánh riêng khi user yêu cầu. Contract/validation chi tiết BE docs/event-responsibility-2026-11-17.md.
 
-Cập nhật: **25/11/2026 chiều — Claude: tài chính sự kiện phần 2/4 (tab "Thu tiền mặt": ghi phiếu, xác nhận kèm minh chứng, từ chối, hoàn tiền; "Phiếu tiền mặt của tôi"), Duy cho push, đã lên `main` (nền `5b19532`): 7/7 cổng, unit 1320/1320, API như CI 350 qua / 0 lỗi / 6 bỏ qua, mock 314 qua / 0 lỗi, H2 riêng 2/2 (không kho → 503; có kho giả trong RAM). Phần 1 đã lên `main` `5b19532`. Xem hai mục cuối file.**
+Cập nhật: **25/11/2026 tối — Claude: tài chính sự kiện phần 3/4 (tab "Khoản chi": nháp → trình duyệt → duyệt giữ tiền → ghi chi kèm minh chứng; từ chối/sửa, hủy, thu hồi; thành viên chỉ thấy khoản đã duyệt/đã chi), Duy cho push, đã lên `main` (nền `c3cec72`): 7/7 cổng, unit 1348/1348, API như CI 355 qua / 0 lỗi / 6 bỏ qua, mock 314 qua / 0 lỗi / 385 bỏ qua, H2 riêng không kho 2/2 + có kho giả 2/2. Phần 1–2 đã lên `main` (`5b19532`, `c3cec72`). Xem mục cuối file (và mục chuẩn bị demo 26/11 ngay trước).**
 
 ## 14/11/2026 — Thiết kế lại hộp nhiệm kỳ ban liên lạc
 
@@ -1826,3 +1826,40 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Bước tiếp theo:
   1. Đã đẩy lên `main` (25/11); xem CI.
   2. Phần 3 "Khoản chi": mở rộng `cash-proof.ts` cho EXPENSE_PAYMENT/EXPENSE_RETURN (`expenseId`), `planServer` thêm expense; ghi chú chung `tai-chinh-su-kien-phan-2.md` (side-session-notes).
+
+## Claude — 25/11/2026 (chiều): chuẩn bị demo 26/11 trên Docker (không đổi code)
+
+- Duy yêu cầu: kiểm 3 luồng leader muốn demo (website, AI phục hồi ảnh, liên kết cây) rồi "Tạo giúp tui" dữ liệu cho liên kết cây. Không đổi code FE/BE; không commit.
+- Docker Desktop bị tắt; đã chỉ `docker start` lại postgres, minio, backend (không chạy seed/minio-init, không build), BE 18080 khỏe.
+- Kiểm chỉ đọc (`playwright-report/local/review/demo-check-2026-11-25.spec.ts`, gitignore; ảnh `CAP\VietLineage-Update-2026-11-25\demo-check\`):
+  - website: chạy đủ (6 bài, toàn màn hình, tùy chỉnh trang); chia sẻ công khai/mã truy cập "chưa bật" (`WEBSITE_SHARING_ENABLED` tắt);
+  - AI phục hồi ảnh: trang mở được nhưng "0/0 lượt" vì dòng họ chưa có gói trả phí; BE cần khóa AI + `RESTORATION_WORKER_ENABLED` (Hùng sẽ gửi env, chưa có);
+  - kho minh chứng tài chính sự kiện trên Docker sẵn sàng, MinIO CORS PUT/GET từ cổng 5173 được; ảnh quyên góp cũ tắt (`DONATION_PROOF_PROVIDER` chưa đặt, Duy chọn giữ nguyên).
+- Dữ liệu demo đã tạo trên Docker (Duy đồng ý): dòng họ "Họ Đỗ — dữ liệu giả lập" (id 900002, chủ `outsider@vietlineage.test`), cây "Gia phả họ Đỗ" 5 người (Đỗ Văn Lâm, Phạm Thị Nga, Đỗ Văn Tuấn 903034, Đỗ Thị Thu Trang, Trần Thị Hoa) và 4 quan hệ; liên kết số 2 ACTIVE nhãn "Xem gia phả nhà chồng" từ Trần Thị Hoa (901006, Họ Trần) tới Đỗ Văn Tuấn, mở `/linked-trees/2`. Liên kết số 1 PENDING không dùng (mã không lưu dạng rõ), không hiện trên giao diện, hết hạn 02/12. Script: `playwright-report/local/review/demo-data-tree-link-2026-11-25.spec.ts`, `demo-link-finish-2026-11-25.spec.ts` (gitignore).
+- Ghi nhận nhỏ: trang `/linked-trees/:id` có đường dẫn "Bảng điều khiển › VietLineage" (chưa có tên trang riêng).
+- Bước tiếp theo: nhận env của Hùng thì đặt vào `.env` BE, khởi động lại backend, kiểm phục hồi ảnh (cần thêm gói trả phí); làm tiếp tài chính sự kiện phần 3 (phiên `event-finance-expense` dừng vì giới hạn 5 giờ, chưa sửa tệp nào).
+
+## Claude — 25/11/2026 (tối): tài chính sự kiện phần 3/4 — tab "Khoản chi"
+
+- Duy yêu cầu (qua phiên chính): phần 3 (mục 11.3 tài liệu BE) — chủ dòng họ ghi khoản chi theo hạng mục dự toán, DRAFT → SUBMITTED → APPROVED (giữ tiền) → minh chứng → PAID (mới tính đã chi); REJECT để sửa, CANCEL giải phóng tiền giữ, thu hồi tiền chi kèm minh chứng mới; vượt dự toán/vượt tiền khả dụng hiện đúng lý do BE. Thành viên chỉ thấy khoản đã duyệt/đã chi, không thấy người nhận, số chứng từ, lý do, minh chứng (mentor 10/11: tiền đã chi vào đâu, số tiền, minh chứng). Commit/push: Duy nói "push" 25/11; phiên chính kiểm diff, commit tên Duy, đẩy thẳng `main` (nền `c3cec72`).
+- Hợp đồng BE `858aeb0` (chỉ đọc): doc 15 mục 2, 6, 7, 8, 10, 12; `EventFinanceInput` (allowlist theo action), `EventFinanceServiceImpl` (create/update/expenseAction: APPROVE kiểm dự toán hạng mục rồi tiền khả dụng đúng nguồn), `EventFinanceProofServiceImpl` (EXPENSE_PAYMENT cần APPROVED, EXPENSE_RETURN cần PAID), `EventFinanceMapper` (ẩn với thành viên).
+- Đã đổi (`src/features/backend-event-finance/`):
+  - `model.ts`: `expenseSchema`, `expenseReportSchema` (phần chi của `/report`), `checkExpenseDraft`/`checkPaymentDraft`/`checkReturnDraft` như BE; `proofSchema` thêm `expenseId`.
+  - `repository.ts`: `expenses`, `expense`, `expenseReport`, `createExpense` (version kế hoạch), `updateExpense` (PUT, version khoản chi), `expenseAction` qua `sendCommand`; `ProofRequest` thành union, proof trả về phải đúng đích.
+  - `cash-proof.ts`: `startProof` nhận `expenseId`/`expenseVersion` (EXPENSE_PAYMENT/RETURN). `ProofFiles.tsx` (mới): phần xem minh chứng tách từ `CashReceipt.tsx`, giữ nguyên chữ và hành vi, dùng chung.
+  - `ExpenseTab.tsx`, `ExpenseForm.tsx`, `ExpenseDetail.tsx` (mới) + `finance.css`: tab "Khoản chi" (`?tab=expenses`) trên `ApiEventDetailPage.tsx`. Chủ dòng họ: số liệu từ `/report` (đã chi + đã thu hồi, đang giữ, có thể chi tách tiền mặt/chuyển khoản), danh sách, form tạo/sửa (gợi ý không chặn khi vượt phần còn lại hoặc vượt số có thể chi), chi tiết + hộp thoại 6 bước. Thành viên: danh sách/chi tiết khoản APPROVED/PAID, không gọi report/minh chứng.
+  - `finance-text.ts`: nhãn, câu lỗi theo bước (vượt dự toán, thiếu tiền đúng nguồn, kho 503 "tiền vẫn được giữ", trùng số chứng từ…), `duplicateReference`, `refusalTitle`. `queries.ts`: 3 query (khóa report riêng `['report','expense']`). `PlanTab.tsx`: "đang hoàn thiện" chỉ còn báo cáo/quyết toán.
+  - Trùng số chứng từ khi ghi chi/thu hồi (409 COMMAND_CONFLICT): giữ hộp thoại, tệp và minh chứng READY, báo dưới ô; 409 khác: đóng hộp thoại, tải lại, báo ở tab.
+  - Test: unit `expense-model.test.ts`, `expense-repository.test.ts`, thêm `cash-proof`, `finance-text` (+28); e2e `backend-event-finance.spec.ts` (đã trong CI) mở rộng `planServer` (khoản chi, report đủ §8, proof `EXPENSE_*`, minh chứng khoản chi chỉ chủ họ tải) + 5 ca; live thêm 1 ca 2 chế độ.
+- Kiểm tra:
+  - 7/7 cổng qua; unit 1348/1348 (143 tệp). Đổi tạm code (bỏ chặn "thu hồi trước lúc chi"; gửi sai trường đích của proof) → 2 test đỏ; đã trả code.
+  - Giờ UTC, 4 worker: spec tài chính 15/15; API như CI 318 + 37 = 355 qua / 0 lỗi / 6 bỏ qua; mock 314 qua / 0 lỗi / 385 bỏ qua.
+  - H2 riêng (jar `b698241`, tài khoản giả): không kho 2/2 — khoản chi vượt dự toán → 409 BUDGET_EXCEEDED hiện đúng lý do; từ chối → sửa (về nháp, giữ lý do cũ) → trình lại → chưa có tiền mặt → INSUFFICIENT_FUNDS; hủy; khoản chuyển khoản → INSUFFICIENT_FUNDS; đổi ở thiết bị khác → 409 lệch phiên bản → tải lại; cùng khóa/body → 1 khoản, body khác → 409; thành viên: danh sách rỗng, khoản bị từ chối 404, POST 403, report 200. Có kho giả (`Start-LiveWithStore.ps1`) 2/2 — phiếu 500.000 xác nhận qua API → duyệt 150.000 (giữ 150.000, khả dụng 350.000) → ghi chi kèm ảnh (đã chi 150.000) → thu hồi 50.000 kèm ảnh (khả dụng 400.000); thành viên thấy khoản PAID không có người nhận/số chứng từ/minh chứng, tải minh chứng → 403; kho ghi 2 PUT từ trình duyệt, BE niêm phong 3 bản. Ca tiền mặt (phần 2) chạy lại cả 2 chế độ, qua. Đã tắt (`Stop-Live.ps1`, `Stop-Store.ps1`); bản ghi `owned-processes-2026-11-25-expense-no-store.json`, `-expense-with-store.json`, `owned-object-store-2026-11-25-expense.json`.
+  - 1280×720: ảnh form, chi tiết đã chi, danh sách chủ họ, thành viên, màn từ chối trên BE thật; không tràn ngang.
+- Còn dở / rủi ro:
+  - Chưa thử trên Docker (không ghi dữ liệu thử lên Docker). H2 không kho thì không có tiền để duyệt, nên 503 khi ghi chi chỉ kiểm bằng `planServer`.
+  - Ghi chi/thu hồi bị từ chối sau finalize để lại minh chứng READY chưa dùng → hiện thêm "Minh chứng n" (theo BE). BE chỉ trả id người duyệt/ghi chi, không có tên → không hiện tên.
+  - Hoàn tiền mặt (phần 2) trùng số chứng từ vẫn đóng hộp thoại; khoản chi đã giữ hộp thoại. Chưa có ca e2e "Xem thêm khoản chi" (>20); bố cục điện thoại chưa kiểm.
+- Bước tiếp theo:
+  1. Đã đẩy lên `main` (25/11); xem CI.
+  2. Phần 4 "Báo cáo và quyết toán" (phiên mới): ghi chú `tai-chinh-su-kien-phan-3.md` (side-session-notes) liệt kê phần dùng lại và điều đã kiểm trên H2.

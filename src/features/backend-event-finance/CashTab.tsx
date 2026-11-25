@@ -256,7 +256,7 @@ function NotCollecting({
 }
 
 /** The day on one line and the time under it, so the names keep the room. */
-function DayAndTime({ value }: { value: string }) {
+export function DayAndTime({ value }: { value: string }) {
   const [day, time] = (formatServerDateTime(value) ?? 'Chưa rõ').split(' · ');
   return (
     <>

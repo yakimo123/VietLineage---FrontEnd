@@ -67,6 +67,43 @@ export function useCashReport(clanId: number, eventId: number, enabled: boolean)
   });
 }
 
+/** Expenses, 20 a page: every one for the owner, the approved and paid ones for members. */
+export function useExpenses(clanId: number, eventId: number, enabled: boolean) {
+  const { userId } = useApiClan();
+  return useInfiniteQuery({
+    queryKey: [...financeKey(userId, clanId, eventId), 'expense', 'list'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) => repository.expenses(clanId, eventId, pageParam, signal),
+    getNextPageParam: (last) => (last.last ? undefined : last.pageNumber + 1),
+    enabled,
+    retry: false,
+    staleTime: 5_000,
+  });
+}
+
+export function useExpense(clanId: number, eventId: number, expenseId: number | null) {
+  const { userId } = useApiClan();
+  return useQuery({
+    queryKey: [...financeKey(userId, clanId, eventId), 'expense', 'one', expenseId],
+    queryFn: ({ signal }) => repository.expense(clanId, eventId, expenseId!, signal),
+    enabled: expenseId != null,
+    retry: false,
+    staleTime: 5_000,
+  });
+}
+
+/** The spending side of the report, parsed apart from the cash side, so it has its own key. */
+export function useExpenseReport(clanId: number, eventId: number, enabled: boolean) {
+  const { userId } = useApiClan();
+  return useQuery({
+    queryKey: [...financeKey(userId, clanId, eventId), 'report', 'expense'],
+    queryFn: ({ signal }) => repository.expenseReport(clanId, eventId, signal),
+    enabled,
+    retry: false,
+    staleTime: 5_000,
+  });
+}
+
 /** After a command, or a refusal meaning the plan moved on: read the server's plan again. */
 export function useReloadFinance(clanId: number, eventId: number) {
   const client = useQueryClient();

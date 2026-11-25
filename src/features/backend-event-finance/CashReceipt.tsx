@@ -1,8 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { ArrowLeft, Ban, CheckCircle2, FileText, RotateCcw } from 'lucide-react';
-import { ApiError } from '@/shared/api/client';
-import { tokenSessionEpoch } from '@/shared/api/token-session';
+import { ArrowLeft, Ban, CheckCircle2, RotateCcw } from 'lucide-react';
 import { Badge } from '@/shared/ui';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
@@ -22,16 +20,11 @@ import {
   type RefundInput,
   type RefundProblems,
 } from './model';
-import {
-  cashStateLabels,
-  financeProblem,
-  needsReload,
-  proofViewProblem,
-  type CashAction,
-} from './finance-text';
+import { cashStateLabels, financeProblem, needsReload, type CashAction } from './finance-text';
 import { readyProof, startProof, type ProofAttempt } from './cash-proof';
 import { eventFinanceRepository as repository } from './repository';
 import { useCashReceipt, useReloadFinance } from './queries';
+import { ProofFiles, sizeLabel } from './ProofFiles';
 
 type Step = 'CONFIRM' | 'REJECT' | 'REFUND';
 const actionOf: Record<Step, CashAction> = {
@@ -46,11 +39,7 @@ export const cashTone: Record<CashState, 'green' | 'gold' | 'neutral'> = {
 };
 export const nameOf = (name?: string | null) => name?.trim() || 'Tài khoản chưa có tên';
 const when = (value?: string | null) => formatServerDateTime(value) ?? 'Chưa rõ';
-const oneLine = (value: string) => value.replace(/[\r\n\t]+/g, ' ');
-const sizeLabel = (bytes: number) =>
-  bytes < 1024 * 1024
-    ? `${Math.max(1, Math.round(bytes / 1024)).toLocaleString('vi-VN')} KB`
-    : `${(bytes / 1024 / 1024).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} MB`;
+export const oneLine = (value: string) => value.replace(/[\r\n\t]+/g, ' ');
 
 /** Only the owner can confirm; the name is the account's when the receipt already names it. */
 function confirmerOf(cash: Cash) {
@@ -227,7 +216,10 @@ export function CashReceipt({
       <ProofFiles
         clanId={clanId}
         eventId={eventId}
-        cash={cash}
+        proofIds={cash.proofIds}
+        subject={`phiếu ${cash.receiptNumber}`}
+        fileStem={cash.receiptNumber}
+        headingId={`cash-${cash.id}-proofs`}
         empty={
           cash.state === 'PENDING'
             ? 'Chưa có minh chứng: tệp được tải lên khi chủ dòng họ xác nhận phiếu.'
@@ -533,132 +525,5 @@ function CashActionDialog({
         </div>
       )}
     </ConfirmDialog>
-  );
-}
-
-type Shown = { id: number; index: number; url: string; kind: 'image' | 'pdf' | 'file' };
-const previewable = ['image/jpeg', 'image/png', 'image/webp'];
-const extension: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'application/pdf': 'pdf',
-};
-
-/** Ready evidence of the receipt, opened on demand; the file lives only as a page-local link. */
-function ProofFiles({
-  clanId,
-  eventId,
-  cash,
-  empty,
-}: {
-  clanId: number;
-  eventId: number;
-  cash: Cash;
-  empty: string;
-}) {
-  const [shown, setShown] = useState<Shown | null>(null);
-  const [type, setType] = useState('');
-  const view = useMutation({
-    mutationFn: async ({ id }: { id: number; index: number }) => {
-      const epoch = tokenSessionEpoch();
-      const blob = await repository.proofFile(clanId, eventId, id);
-      if (tokenSessionEpoch() !== epoch)
-        throw new ApiError('Phiên tài khoản đã thay đổi nên tệp không được mở.', 401);
-      return blob;
-    },
-    onSuccess: (blob, { id, index }) => {
-      const kind = blob.type.split(';')[0]!.trim().toLowerCase();
-      // Only images and PDF open in the page; anything else is offered as a plain download.
-      const safe = previewable.includes(kind)
-        ? 'image'
-        : kind === 'application/pdf'
-          ? 'pdf'
-          : 'file';
-      const file = new Blob([blob], { type: safe === 'file' ? 'application/octet-stream' : kind });
-      setType(kind);
-      setShown({ id, index, url: URL.createObjectURL(file), kind: safe });
-    },
-  });
-  useEffect(() => {
-    if (!shown) return;
-    return () => URL.revokeObjectURL(shown.url);
-  }, [shown]);
-  const problem = view.isError ? proofViewProblem(view.error) : null;
-  return (
-    <section className="finance-cash-proofs" aria-labelledby={`cash-${cash.id}-proofs`}>
-      <h4 id={`cash-${cash.id}-proofs`}>
-        <FileText size={17} aria-hidden="true" />
-        Minh chứng
-      </h4>
-      {cash.proofIds.length ? (
-        <ul>
-          {cash.proofIds.map((id, index) => (
-            <li key={id}>
-              <button
-                type="button"
-                className="button button-secondary"
-                disabled={view.isPending}
-                aria-pressed={shown?.id === id}
-                onClick={() => view.mutate({ id, index })}
-              >
-                {view.isPending && view.variables?.id === id
-                  ? 'Đang mở…'
-                  : `Xem minh chứng ${index + 1}`}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="finance-plan-note">{empty}</p>
-      )}
-      {problem ? (
-        <WorkspaceProblem
-          error={problem}
-          scope="tệp minh chứng"
-          compact
-          title="Chưa mở được minh chứng"
-          description={problem instanceof Error ? problem.message : undefined}
-          retry={view.variables ? () => view.mutate(view.variables!) : undefined}
-        />
-      ) : null}
-      {shown && (
-        <figure className="finance-cash-proof">
-          {shown.kind === 'image' ? (
-            <img
-              src={shown.url}
-              alt={`Minh chứng ${shown.index + 1} của phiếu ${cash.receiptNumber}`}
-            />
-          ) : (
-            <p>
-              {shown.kind === 'pdf'
-                ? `Minh chứng ${shown.index + 1} là tệp PDF.`
-                : `Minh chứng ${shown.index + 1} không xem trực tiếp được; hãy tải về để mở.`}
-            </p>
-          )}
-          <figcaption className="inline-actions">
-            {shown.kind === 'pdf' && (
-              <a className="text-link" href={shown.url} target="_blank" rel="noopener noreferrer">
-                Mở tệp PDF
-              </a>
-            )}
-            <a
-              className="text-link"
-              href={shown.url}
-              download={`minh-chung-${cash.receiptNumber}-${shown.index + 1}.${extension[type] ?? 'bin'}`}
-            >
-              Tải về
-            </a>
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={() => setShown(null)}
-            >
-              Đóng
-            </button>
-          </figcaption>
-        </figure>
-      )}
-    </section>
   );
 }

@@ -404,9 +404,7 @@ export function PlanTab({
         <p className="finance-plan-note">Sự kiện đã hủy; kế hoạch được giữ lại để tra cứu.</p>
       )}
       {level >= rank.APPROVED && (
-        <DevelopingNote>
-          Khoản chi, báo cáo và quyết toán của sự kiện đang hoàn thiện.
-        </DevelopingNote>
+        <DevelopingNote>Báo cáo và quyết toán của sự kiện đang hoàn thiện.</DevelopingNote>
       )}
       <ConfirmDialog
         open={dialogOpen}

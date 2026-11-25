@@ -67,6 +67,27 @@ describe('evidence for one receipt', () => {
     expect(steps.finalize).toHaveBeenCalledWith(3, 88, 901, 2);
     expect(proof).toMatchObject({ id: 901, state: 'READY' });
   });
+  it('names an expense by its own id and version, never a receipt', async () => {
+    await readyProof(
+      startProof({
+        clanId: 3,
+        eventId: 88,
+        expenseId: 701,
+        expenseVersion: 4,
+        purpose: 'EXPENSE_RETURN',
+        file,
+      }),
+      using(),
+    );
+    expect(steps.reserve).toHaveBeenCalledWith(3, 88, {
+      expectedVersion: 4,
+      purpose: 'EXPENSE_RETURN',
+      expenseId: 701,
+      mime: 'image/png',
+      sizeBytes: 4,
+    });
+    expect(steps.finalize).toHaveBeenCalledWith(3, 88, 901, 4);
+  });
   it('refuses a file the server would not keep, before anything is sent', () => {
     expect(() =>
       startProof({

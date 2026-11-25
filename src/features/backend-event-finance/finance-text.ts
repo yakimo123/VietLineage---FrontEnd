@@ -1,5 +1,12 @@
 import { ApiError } from '@/shared/api/client';
-import type { CashState, Environment, PlanState, WorkState } from './model';
+import type {
+  CashState,
+  Environment,
+  ExpenseState,
+  PayMethod,
+  PlanState,
+  WorkState,
+} from './model';
 
 export const planStateLabels: Record<PlanState, string> = {
   DRAFT: 'Bản nháp',
@@ -24,9 +31,31 @@ export const cashStateLabels: Record<CashState, string> = {
   REJECTED: 'Đã từ chối',
 };
 
+export const expenseStateLabels: Record<ExpenseState, string> = {
+  DRAFT: 'Bản nháp',
+  SUBMITTED: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt, chờ chi',
+  REJECTED: 'Bị từ chối',
+  CANCELLED: 'Đã hủy',
+  PAID: 'Đã chi',
+};
+export const payMethodLabels: Record<PayMethod, string> = {
+  CASH: 'Tiền mặt',
+  BANK_TRANSFER: 'Chuyển khoản',
+};
+
 type PlanAction = 'create' | 'update' | 'approve' | 'open' | 'progress';
 export type CashAction = 'cash-create' | 'cash-confirm' | 'cash-reject' | 'cash-refund';
-export type FinanceAction = PlanAction | CashAction;
+export type ExpenseAction =
+  | 'expense-create'
+  | 'expense-update'
+  | 'expense-submit'
+  | 'expense-approve'
+  | 'expense-reject'
+  | 'expense-cancel'
+  | 'expense-pay'
+  | 'expense-return';
+export type FinanceAction = PlanAction | CashAction | ExpenseAction;
 const cashAgain = 'Dữ liệu đã được tải lại; hãy xem rồi chọn lại.';
 const cashMessages: Record<CashAction, Record<'changed' | 'state' | 'invalid', string>> = {
   'cash-create': {
@@ -93,6 +122,76 @@ function cashProblem(error: ApiError, action: CashAction) {
   return null;
 }
 
+const expenseAgain = 'Dữ liệu đã được tải lại; hãy xem rồi chọn lại.';
+type ExpenseStep = Exclude<ExpenseAction, 'expense-create' | 'expense-update'>;
+const expenseVerbs: Record<ExpenseStep, string> = {
+  'expense-submit': 'trình duyệt',
+  'expense-approve': 'duyệt chi',
+  'expense-reject': 'từ chối',
+  'expense-cancel': 'hủy',
+  'expense-pay': 'ghi nhận đã chi',
+  'expense-return': 'ghi nhận thu hồi',
+};
+const expenseChanged: Record<'expense-create' | 'expense-update', string> = {
+  'expense-create':
+    'Kế hoạch vừa thay đổi ở nơi khác nên khoản chi chưa được ghi. Dữ liệu đã được tải lại; nội dung bạn đang nhập vẫn được giữ, hãy bấm lưu lại.',
+  'expense-update':
+    'Khoản chi vừa được cập nhật ở nơi khác nên chưa lưu. Bản mới nhất đã được tải lại; nội dung bạn đang nhập vẫn được giữ, hãy xem rồi bấm lưu lại.',
+};
+const expenseStates: Record<ExpenseAction, string> = {
+  'expense-create':
+    'Chưa ghi được khoản chi: kế hoạch cần đang mở thu hoặc đã đóng thu và chưa quyết toán. Dữ liệu đã được tải lại.',
+  'expense-update':
+    'Không sửa được nữa: chỉ sửa khoản chi bản nháp hoặc bị từ chối, khi kế hoạch chưa quyết toán. Dữ liệu đã được tải lại.',
+  'expense-submit': `Chưa trình duyệt được: khoản chi cần là bản nháp và kế hoạch chưa quyết toán. ${expenseAgain}`,
+  'expense-approve': `Chưa duyệt được: khoản chi cần đang chờ duyệt và kế hoạch chưa quyết toán. ${expenseAgain}`,
+  'expense-reject': `Chưa từ chối được: khoản chi cần đang chờ duyệt và kế hoạch chưa quyết toán. ${expenseAgain}`,
+  'expense-cancel': `Chưa hủy được: khoản chi đã chi hoặc đã hủy, hoặc kế hoạch đã quyết toán. ${expenseAgain}`,
+  'expense-pay': `Chưa ghi nhận đã chi được: khoản chi cần đã duyệt và kế hoạch chưa quyết toán. ${expenseAgain}`,
+  'expense-return': `Chưa ghi nhận thu hồi được: khoản chi cần đã chi và kế hoạch chưa quyết toán. ${expenseAgain}`,
+};
+
+function expenseProblem(error: ApiError, action: ExpenseAction) {
+  const step = action === 'expense-create' || action === 'expense-update' ? null : action;
+  switch (error.errorCode) {
+    case 'EVENT_FINANCE_VERSION_CONFLICT':
+      return step
+        ? `Khoản chi vừa được cập nhật ở nơi khác nên chưa ${expenseVerbs[step]}. ${expenseAgain}`
+        : expenseChanged[action as keyof typeof expenseChanged];
+    case 'EVENT_FINANCE_STATE_CONFLICT':
+      return expenseStates[action];
+    case 'EVENT_FINANCE_BUDGET_EXCEEDED':
+      return 'Chưa duyệt được: số tiền vượt phần dự toán còn lại của hạng mục (đã tính các khoản đã duyệt và đã chi). Khoản chi vẫn chờ duyệt; có thể từ chối để sửa số tiền, hoặc hủy khoản chi. Dữ liệu đã được tải lại.';
+    case 'EVENT_FINANCE_INSUFFICIENT_FUNDS':
+      return action === 'expense-return'
+        ? `Số tiền thu hồi vượt phần chưa thu hồi của khoản chi, hoặc ngày nhận lại trước lúc chi. ${expenseAgain}`
+        : 'Chưa duyệt được: số tiền sự kiện đang có theo hình thức chi này không đủ (tiền mặt và chuyển khoản tính riêng, đã trừ phần đang giữ cho các khoản đã duyệt). Khoản chi vẫn chờ duyệt. Dữ liệu đã được tải lại.';
+    case 'EVENT_FINANCE_PROOF_REQUIRED':
+      return `Tệp minh chứng chưa dùng được (đã hết hạn, đã dùng cho giao dịch khác, hoặc khoản chi vừa thay đổi). ${expenseAgain}`;
+    case 'EVENT_FINANCE_COMMAND_CONFLICT':
+      return action === 'expense-pay' || action === 'expense-return'
+        ? 'Số chứng từ này đã dùng cho một giao dịch khác của dòng họ (cùng hình thức tiền mặt hoặc chuyển khoản). Hãy dùng số khác.'
+        : `Yêu cầu này trùng với một yêu cầu đã gửi trước đó. ${expenseAgain}`;
+    case 'EVENT_FINANCE_STORAGE_UNAVAILABLE':
+      return action === 'expense-pay'
+        ? 'Kho lưu minh chứng chưa sẵn sàng nên chưa ghi nhận đã chi. Khoản chi vẫn đã duyệt, tiền vẫn được giữ và chưa tính là đã chi; hãy thử lại sau hoặc báo người quản lý hệ thống.'
+        : action === 'expense-return'
+          ? 'Kho lưu minh chứng chưa sẵn sàng nên chưa ghi nhận thu hồi. Khoản chi giữ nguyên; hãy thử lại sau hoặc báo người quản lý hệ thống.'
+          : null;
+  }
+  if (error.status === 400)
+    return !step
+      ? 'Thông tin khoản chi chưa hợp lệ nên chưa được ghi (ví dụ hạng mục không còn trong dự toán). Hãy kiểm tra rồi thử lại.'
+      : step === 'expense-pay' || step === 'expense-return'
+        ? 'Thông tin chưa hợp lệ nên chưa được ghi (ví dụ ngày giờ ở tương lai). Hãy kiểm tra rồi thử lại.'
+        : 'Lý do chưa hợp lệ nên chưa được ghi. Hãy kiểm tra rồi thử lại.';
+  if (error.status === 403)
+    return 'Chỉ chủ dòng họ được lập, duyệt và ghi nhận khoản chi của sự kiện.';
+  if (error.status === 404)
+    return 'Không tìm thấy khoản chi, hạng mục hoặc kế hoạch này nữa (có thể đã bị xóa).';
+  return null;
+}
+
 const stateMessages: Record<PlanAction, string> = {
   create:
     'Sự kiện đã có kế hoạch hoặc đã bị hủy nên chưa tạo được. Kế hoạch đã được tải lại; hãy xem trước khi làm tiếp.',
@@ -120,8 +219,10 @@ const changedMessages: Record<PlanAction, string> = {
  */
 export function financeProblem(error: unknown, action: FinanceAction): unknown {
   if (!(error instanceof ApiError)) return error;
-  if (action.startsWith('cash-')) {
-    const message = cashProblem(error, action as CashAction);
+  if (action.startsWith('cash-') || action.startsWith('expense-')) {
+    const message = action.startsWith('cash-')
+      ? cashProblem(error, action as CashAction)
+      : expenseProblem(error, action as ExpenseAction);
     return message ? new ApiError(message, error.status, error.errorCode, error.fields) : error;
   }
   const plan = action as PlanAction;
@@ -166,4 +267,18 @@ export function proofViewProblem(error: unknown): unknown {
 /** The evidence store is not set up: the form stays, nothing is confirmed without a proof. */
 export function storageUnavailable(error: unknown) {
   return error instanceof ApiError && error.errorCode === 'EVENT_FINANCE_STORAGE_UNAVAILABLE';
+}
+
+/** A voucher number the clan already used: nothing changed, the owner only types another one. */
+export function duplicateReference(error: unknown) {
+  return error instanceof ApiError && error.errorCode === 'EVENT_FINANCE_COMMAND_CONFLICT';
+}
+
+/** A refusal (over budget, not enough money, wrong state…) is not a change made elsewhere. */
+export function refusalTitle(error: unknown) {
+  return error instanceof ApiError &&
+    error.status === 409 &&
+    error.errorCode !== 'EVENT_FINANCE_VERSION_CONFLICT'
+    ? 'Chưa thực hiện được'
+    : undefined;
 }

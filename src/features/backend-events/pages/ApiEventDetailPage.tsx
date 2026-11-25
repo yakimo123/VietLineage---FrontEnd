@@ -31,6 +31,7 @@ import { lifeYears } from '@/features/backend-genealogy/lineage';
 import { useSession } from '@/features/auth/session';
 import { PlanTab } from '@/features/backend-event-finance/PlanTab';
 import { CashTab } from '@/features/backend-event-finance/CashTab';
+import { ExpenseTab } from '@/features/backend-event-finance/ExpenseTab';
 import { backendEventsRepository as repository } from '../repository';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { useGlide } from '@/shared/lib/glide';
@@ -48,11 +49,12 @@ import { EventGallery, MemberReminderNote, ReminderCard } from './EventSections'
 import '@/features/events/events.css';
 import './api-events.css';
 
-/** `?tab=plan` (or `cash`) opens a tab directly, e.g. from a campaign waiting for the plan. */
+/** `?tab=plan` (or `cash`, `expenses`) opens a tab directly, e.g. from a campaign waiting for the plan. */
 const eventTabs = [
   { key: 'info', label: 'Thông tin sự kiện' },
   { key: 'plan', label: 'Kế hoạch & dự toán' },
   { key: 'cash', label: 'Thu tiền mặt' },
+  { key: 'expenses', label: 'Khoản chi' },
 ] as const;
 type EventTab = (typeof eventTabs)[number]['key'];
 
@@ -352,6 +354,13 @@ export function ApiEventDetailPage() {
           <PlanTab clanId={clanId} event={event} isOwner={isOwner} />
         ) : tab === 'cash' ? (
           <CashTab
+            clanId={clanId}
+            event={event}
+            isOwner={isOwner}
+            onOpenPlan={() => setTab('plan')}
+          />
+        ) : tab === 'expenses' ? (
+          <ExpenseTab
             clanId={clanId}
             event={event}
             isOwner={isOwner}

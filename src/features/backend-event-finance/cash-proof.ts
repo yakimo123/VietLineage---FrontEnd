@@ -6,8 +6,9 @@ import { proofFileProblem, type Proof, type ProofUpload } from './model';
 import { eventFinanceRepository, type ProofRequest } from './repository';
 
 /**
- * One evidence file on its way to a READY proof for one receipt at one version. Memory only:
- * the signed upload link is dropped once the proof is ready, and a reload signs out anyway.
+ * One evidence file on its way to a READY proof for one receipt or expense at one version.
+ * Memory only: the signed upload link is dropped once the proof is ready, and a reload signs
+ * out anyway.
  */
 export type ProofAttempt = {
   clanId: number;
@@ -31,28 +32,36 @@ const steps: Steps = {
   finalize: (...args) => eventFinanceRepository.finalizeProof(...args),
 };
 
-export function startProof(input: {
-  clanId: number;
-  eventId: number;
-  cashId: number;
-  cashVersion: number;
-  purpose: ProofRequest['purpose'];
-  file: Blob;
-}): ProofAttempt {
+/** What the proof is for, at the version the owner is looking at. */
+type ProofTarget =
+  | { purpose: 'CASH_RECEIPT' | 'CASH_REFUND'; cashId: number; cashVersion: number }
+  | { purpose: 'EXPENSE_PAYMENT' | 'EXPENSE_RETURN'; expenseId: number; expenseVersion: number };
+
+export function startProof(
+  input: { clanId: number; eventId: number; file: Blob } & ProofTarget,
+): ProofAttempt {
   const problem = proofFileProblem(input.file);
   if (problem) throw new Error(problem);
+  const file = { mime: input.file.type, sizeBytes: input.file.size };
   return {
     clanId: input.clanId,
     eventId: input.eventId,
     file: input.file,
     epoch: tokenSessionEpoch(),
-    request: {
-      expectedVersion: serverVersion.parse(input.cashVersion),
-      purpose: input.purpose,
-      cashContributionId: serverId.parse(input.cashId),
-      mime: input.file.type,
-      sizeBytes: input.file.size,
-    },
+    request:
+      'expenseId' in input
+        ? {
+            expectedVersion: serverVersion.parse(input.expenseVersion),
+            purpose: input.purpose,
+            expenseId: serverId.parse(input.expenseId),
+            ...file,
+          }
+        : {
+            expectedVersion: serverVersion.parse(input.cashVersion),
+            purpose: input.purpose,
+            cashContributionId: serverId.parse(input.cashId),
+            ...file,
+          },
   };
 }
 

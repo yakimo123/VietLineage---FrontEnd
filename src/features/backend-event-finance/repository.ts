@@ -12,13 +12,18 @@ import {
   cashReportSchema,
   cashSchema,
   commandSchema,
+  expenseReportSchema,
+  expenseSchema,
   planSchema,
   proofSchema,
   proofUploadSchema,
   workState,
   type CashInput,
+  type ExpenseInput,
+  type PaymentInput,
   type PlanInput,
   type RefundInput,
+  type ReturnInput,
   type WorkState,
 } from './model';
 
@@ -33,13 +38,16 @@ export type CashActionBody =
   | { action: 'CONFIRM'; reason: string; proofId: number }
   | { action: 'REJECT'; reason: string }
   | ({ action: 'REFUND'; proofId: number } & RefundInput);
-export type ProofRequest = {
-  expectedVersion: number;
-  purpose: 'CASH_RECEIPT' | 'CASH_REFUND';
-  cashContributionId: number;
-  mime: string;
-  sizeBytes: number;
-};
+/** SUBMIT, APPROVE, REJECT and CANCEL say why; a payment or a return names its ready proof. */
+export type ExpenseActionBody =
+  | { action: 'SUBMIT' | 'APPROVE' | 'REJECT' | 'CANCEL'; reason: string }
+  | ({ action: 'RECORD_PAYMENT'; proofId: number } & PaymentInput)
+  | ({ action: 'RECORD_RETURN'; proofId: number } & ReturnInput);
+/** A proof is for one cash receipt or one expense, never both (BE: exactly one of the ids). */
+export type ProofRequest = { expectedVersion: number; mime: string; sizeBytes: number } & (
+  | { purpose: 'CASH_RECEIPT' | 'CASH_REFUND'; cashContributionId: number }
+  | { purpose: 'EXPENSE_PAYMENT' | 'EXPENSE_RETURN'; expenseId: number }
+);
 
 type Pending = { epoch: number; body: string; key: string; running?: Promise<unknown> };
 /** Memory only: a reload signs out, and the key alone never holds any money or personal data. */
@@ -200,11 +208,74 @@ export const eventFinanceRepository = {
       ...body,
     });
   },
+  /** Expenses of the event, newest first: every one for the owner, APPROVED and PAID for members. */
+  expenses(clanId: number, eventId: number, index: number, signal?: AbortSignal) {
+    return apiDataRequest(
+      `${finance(clanId, eventId)}/expenses?page=${page(index)}&size=20`,
+      serverPage(expenseSchema),
+      { signal },
+    );
+  },
+  /** One expense; a member asking for one that is not approved or paid is answered as not found. */
+  async expense(clanId: number, eventId: number, expenseId: number, signal?: AbortSignal) {
+    const expense = await apiDataRequest(
+      `${finance(clanId, eventId)}/expenses/${id(expenseId)}`,
+      expenseSchema,
+      { signal },
+    );
+    if (expense.id !== expenseId) throw foreign();
+    return expense;
+  },
+  /** The server's spending totals: approved holds money, only paid counts as spent. */
+  async expenseReport(clanId: number, eventId: number, signal?: AbortSignal) {
+    const report = await apiDataRequest(`${finance(clanId, eventId)}/report`, expenseReportSchema, {
+      signal,
+    });
+    if (report.eventId !== eventId) throw foreign();
+    return report;
+  },
+  /** A new expense is a draft that holds no money yet; its expected version is the plan's. */
+  createExpense(clanId: number, eventId: number, expectedVersion: number, input: ExpenseInput) {
+    return write(`${finance(clanId, eventId)}/expenses`, 'POST', {
+      expectedVersion: serverVersion.parse(expectedVersion),
+      ...input,
+    });
+  },
+  /** A draft or rejected expense, sent whole, becomes a draft again; the version is its own. */
+  updateExpense(
+    clanId: number,
+    eventId: number,
+    expenseId: number,
+    expectedVersion: number,
+    input: ExpenseInput,
+  ) {
+    return write(`${finance(clanId, eventId)}/expenses/${id(expenseId)}`, 'PUT', {
+      expectedVersion: serverVersion.parse(expectedVersion),
+      ...input,
+    });
+  },
+  /** One step of an expense; the expected version is the expense's own. */
+  expenseAction(
+    clanId: number,
+    eventId: number,
+    expenseId: number,
+    expectedVersion: number,
+    body: ExpenseActionBody,
+  ) {
+    return write(`${finance(clanId, eventId)}/expenses/${id(expenseId)}/actions`, 'POST', {
+      expectedVersion: serverVersion.parse(expectedVersion),
+      ...body,
+    });
+  },
   /**
-   * Reserve a proof for one receipt. Reserve and finalize carry no Idempotency-Key and no replay
-   * promise, so neither is ever sent again on its own; the signed link stays in memory only.
+   * Reserve a proof for one receipt or expense. Reserve and finalize carry no Idempotency-Key and
+   * no replay promise, so neither is ever sent again on its own; the signed link stays in memory.
    */
   async reserveProof(clanId: number, eventId: number, request: ProofRequest) {
+    const target =
+      'expenseId' in request
+        ? { expenseId: serverId.parse(request.expenseId) }
+        : { cashContributionId: serverId.parse(request.cashContributionId) };
     const reserved = await apiDataRequest(
       `${finance(clanId, eventId)}/proof-uploads`,
       proofUploadSchema,
@@ -213,20 +284,21 @@ export const eventFinanceRepository = {
         body: JSON.stringify({
           expectedVersion: serverVersion.parse(request.expectedVersion),
           purpose: request.purpose,
-          cashContributionId: serverId.parse(request.cashContributionId),
+          ...target,
           mime: request.mime,
           sizeBytes: request.sizeBytes,
         }),
       },
     );
-    if (
-      reserved.proof.cashContributionId !== request.cashContributionId ||
-      reserved.proof.purpose !== request.purpose
-    )
-      throw foreign();
+    const { proof } = reserved;
+    const bound =
+      'expenseId' in request
+        ? proof.expenseId === request.expenseId && proof.cashContributionId == null
+        : proof.cashContributionId === request.cashContributionId && proof.expenseId == null;
+    if (!bound || proof.purpose !== request.purpose) throw foreign();
     return reserved;
   },
-  /** After the file reached storage; the expected version is still the receipt's. */
+  /** After the file reached storage; the expected version is still the receipt's or expense's. */
   async finalizeProof(clanId: number, eventId: number, proofId: number, expectedVersion: number) {
     const proof = await apiDataRequest(
       `${finance(clanId, eventId)}/proof-uploads/${id(proofId)}/finalize`,
