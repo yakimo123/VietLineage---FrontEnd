@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/shared/api/client';
-import { financeProblem, needsReload } from './finance-text';
+import { financeProblem, needsReload, proofViewProblem, storageUnavailable } from './finance-text';
 
 const refused = (status: number, errorCode?: string) => new ApiError('raw', status, errorCode);
 
@@ -32,6 +32,45 @@ describe('finance refusals in plain words', () => {
     expect(financeProblem(offline, 'update')).toBe(offline);
     const plain = new Error('x');
     expect(financeProblem(plain, 'update')).toBe(plain);
+  });
+  it('says why a cash receipt was refused, step by step', () => {
+    const message = (status: number, code: string, action: Parameters<typeof financeProblem>[1]) =>
+      (financeProblem(refused(status, code), action) as Error).message;
+    expect(message(409, 'EVENT_FINANCE_COMMAND_CONFLICT', 'cash-create')).toMatch(
+      /Số phiếu thu này đã có trong dòng họ/,
+    );
+    expect(message(409, 'EVENT_FINANCE_VERSION_CONFLICT', 'cash-create')).toMatch(
+      /nội dung bạn đang nhập vẫn được giữ/,
+    );
+    expect(message(409, 'EVENT_FINANCE_STATE_CONFLICT', 'cash-create')).toMatch(
+      /kế hoạch cần đang mở thu và sự kiện đã công bố/,
+    );
+    expect(message(409, 'EVENT_FINANCE_INSUFFICIENT_FUNDS', 'cash-refund')).toMatch(
+      /vượt phần chưa hoàn/,
+    );
+    expect(message(409, 'EVENT_FINANCE_PROOF_REQUIRED', 'cash-confirm')).toMatch(
+      /Tệp minh chứng chưa dùng được/,
+    );
+    expect(message(409, 'EVENT_FINANCE_COMMAND_CONFLICT', 'cash-refund')).toMatch(
+      /Số chứng từ này đã dùng/,
+    );
+    expect(message(403, 'ACCESS_DENIED', 'cash-reject')).toMatch(/Chỉ chủ dòng họ/);
+  });
+  it('tells the owner the evidence store is not ready, and that nothing was confirmed', () => {
+    const result = financeProblem(
+      refused(503, 'EVENT_FINANCE_STORAGE_UNAVAILABLE'),
+      'cash-confirm',
+    );
+    expect((result as Error).message).toMatch(/Kho lưu minh chứng chưa sẵn sàng/);
+    expect((result as Error).message).toMatch(/chưa cộng vào số đã thu/);
+    expect(storageUnavailable(result)).toBe(true);
+    expect(needsReload(result)).toBe(false);
+  });
+  it('says why an evidence file did not open', () => {
+    const store = proofViewProblem(refused(503, 'EVENT_FINANCE_STORAGE_UNAVAILABLE'));
+    expect((store as Error).message).toMatch(/chưa mở được tệp/);
+    const hidden = proofViewProblem(refused(404, 'RESOURCE_NOT_FOUND'));
+    expect((hidden as Error).message).toMatch(/không được xem nó/);
   });
   it('reloads the plan after any conflict, and only then', () => {
     expect(needsReload(refused(409, 'EVENT_FINANCE_COMMAND_CONFLICT'))).toBe(true);

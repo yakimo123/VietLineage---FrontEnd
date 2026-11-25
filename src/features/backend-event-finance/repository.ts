@@ -1,11 +1,45 @@
+import { z } from 'zod';
 import { ApiError, apiDataRequest } from '@/shared/api/client';
 import { tokenSessionEpoch } from '@/shared/api/token-session';
-import { serverId, serverVersion } from '@/features/backend-events/model';
-import { commandSchema, planSchema, workState, type PlanInput, type WorkState } from './model';
+import { downloadSignedFile } from '@/shared/api/signed-transfer';
+import {
+  privateFileSchema,
+  serverId,
+  serverPage,
+  serverVersion,
+} from '@/features/backend-events/model';
+import {
+  cashReportSchema,
+  cashSchema,
+  commandSchema,
+  planSchema,
+  proofSchema,
+  proofUploadSchema,
+  workState,
+  type CashInput,
+  type PlanInput,
+  type RefundInput,
+  type WorkState,
+} from './model';
 
 const id = (value: number) => String(serverId.parse(value));
+const page = (value: number) => z.number().int().min(0).max(100_000).parse(value);
 const finance = (clanId: number, eventId: number) =>
   `/clans/${id(clanId)}/events/${id(eventId)}/finance`;
+const foreign = () => new Error('Phản hồi không thuộc sự kiện đang xem.');
+
+/** CONFIRM and REFUND name a ready proof of the receipt; REJECT only says why. */
+export type CashActionBody =
+  | { action: 'CONFIRM'; reason: string; proofId: number }
+  | { action: 'REJECT'; reason: string }
+  | ({ action: 'REFUND'; proofId: number } & RefundInput);
+export type ProofRequest = {
+  expectedVersion: number;
+  purpose: 'CASH_RECEIPT' | 'CASH_REFUND';
+  cashContributionId: number;
+  mime: string;
+  sizeBytes: number;
+};
 
 type Pending = { epoch: number; body: string; key: string; running?: Promise<unknown> };
 /** Memory only: a reload signs out, and the key alone never holds any money or personal data. */
@@ -110,5 +144,108 @@ export const eventFinanceRepository = {
       expectedVersion: serverVersion.parse(expectedVersion),
       workState: workState.parse(state),
     });
+  },
+
+  /** Every cash receipt of the event, newest first. Owner only: members are refused (403). */
+  cashList(clanId: number, eventId: number, index: number, signal?: AbortSignal) {
+    return apiDataRequest(
+      `${finance(clanId, eventId)}/cash-contributions?page=${page(index)}&size=20`,
+      serverPage(cashSchema),
+      { signal },
+    );
+  },
+  /** The receipts written with the signed-in account as the donor. */
+  cashMine(clanId: number, eventId: number, index: number, signal?: AbortSignal) {
+    return apiDataRequest(
+      `${finance(clanId, eventId)}/cash-contributions/me?page=${page(index)}&size=20`,
+      serverPage(cashSchema),
+      { signal },
+    );
+  },
+  /** One receipt, for the owner or the donor it names; anyone else is answered as not found. */
+  async cash(clanId: number, eventId: number, cashId: number, signal?: AbortSignal) {
+    const cash = await apiDataRequest(
+      `${finance(clanId, eventId)}/cash-contributions/${id(cashId)}`,
+      cashSchema,
+      { signal },
+    );
+    if (cash.id !== cashId) throw foreign();
+    return cash;
+  },
+  /** The server's own cash totals: a receipt counts once confirmed, never while it waits. */
+  async cashReport(clanId: number, eventId: number, signal?: AbortSignal) {
+    const report = await apiDataRequest(`${finance(clanId, eventId)}/report`, cashReportSchema, {
+      signal,
+    });
+    if (report.eventId !== eventId) throw foreign();
+    return report;
+  },
+  /** A new receipt waits for confirmation; its expected version is the plan's. */
+  createCash(clanId: number, eventId: number, expectedVersion: number, input: CashInput) {
+    return write(`${finance(clanId, eventId)}/cash-contributions`, 'POST', {
+      expectedVersion: serverVersion.parse(expectedVersion),
+      ...input,
+    });
+  },
+  /** CONFIRM, REJECT or REFUND one receipt; the expected version is the receipt's own. */
+  cashAction(
+    clanId: number,
+    eventId: number,
+    cashId: number,
+    expectedVersion: number,
+    body: CashActionBody,
+  ) {
+    return write(`${finance(clanId, eventId)}/cash-contributions/${id(cashId)}/actions`, 'POST', {
+      expectedVersion: serverVersion.parse(expectedVersion),
+      ...body,
+    });
+  },
+  /**
+   * Reserve a proof for one receipt. Reserve and finalize carry no Idempotency-Key and no replay
+   * promise, so neither is ever sent again on its own; the signed link stays in memory only.
+   */
+  async reserveProof(clanId: number, eventId: number, request: ProofRequest) {
+    const reserved = await apiDataRequest(
+      `${finance(clanId, eventId)}/proof-uploads`,
+      proofUploadSchema,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          expectedVersion: serverVersion.parse(request.expectedVersion),
+          purpose: request.purpose,
+          cashContributionId: serverId.parse(request.cashContributionId),
+          mime: request.mime,
+          sizeBytes: request.sizeBytes,
+        }),
+      },
+    );
+    if (
+      reserved.proof.cashContributionId !== request.cashContributionId ||
+      reserved.proof.purpose !== request.purpose
+    )
+      throw foreign();
+    return reserved;
+  },
+  /** After the file reached storage; the expected version is still the receipt's. */
+  async finalizeProof(clanId: number, eventId: number, proofId: number, expectedVersion: number) {
+    const proof = await apiDataRequest(
+      `${finance(clanId, eventId)}/proof-uploads/${id(proofId)}/finalize`,
+      proofSchema,
+      {
+        method: 'POST',
+        body: JSON.stringify({ expectedVersion: serverVersion.parse(expectedVersion) }),
+      },
+    );
+    if (proof.id !== proofId) throw foreign();
+    return proof;
+  },
+  /** The evidence file itself; its short-lived link is used at once, never kept or shown. */
+  async proofFile(clanId: number, eventId: number, proofId: number, signal?: AbortSignal) {
+    const link = await apiDataRequest(
+      `${finance(clanId, eventId)}/proofs/${id(proofId)}/download`,
+      privateFileSchema,
+      { signal },
+    );
+    return downloadSignedFile(link, signal);
   },
 };

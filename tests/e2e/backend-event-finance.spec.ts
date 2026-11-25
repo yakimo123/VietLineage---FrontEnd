@@ -63,8 +63,63 @@ type Plan = {
   approvedAt: string | null;
   items: Item[];
 };
+type Cash = {
+  id: number;
+  version: number;
+  planId: number;
+  method: 'CASH';
+  source: 'OWNER_ATTESTED';
+  state: 'PENDING' | 'CONFIRMED' | 'REJECTED';
+  donorId: number;
+  donorName: string | null;
+  collectedById: number;
+  collectedByName: string | null;
+  recordedById: number;
+  recordedByName: string | null;
+  confirmedById: number | null;
+  receiptNumber: string;
+  amount: number;
+  refundedAmount: number;
+  receivedAt: string;
+  confirmedAt: string | null;
+  note: string;
+  decisionReason: string | null;
+};
+type Proof = {
+  id: number;
+  purpose: 'CASH_RECEIPT' | 'CASH_REFUND';
+  cashContributionId: number;
+  mime: string;
+  sizeBytes: number;
+  state: 'PENDING' | 'READY' | 'FAILED';
+  /** The receipt version the proof was reserved for. */
+  target: number;
+  uploaded: boolean;
+  used: boolean;
+};
 type Sent = { method: string; path: string; key: string; raw: string; body: unknown; type: string };
 type Reply = { status: number; data?: unknown; errorCode?: string };
+const storage = 'http://127.0.0.1:19000';
+const png = Buffer.from(
+  '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4ea0000000049454e44ae426082',
+  'hex',
+);
+const cashFields = [
+  'expectedVersion',
+  'donorId',
+  'collectedById',
+  'receiptNumber',
+  'amount',
+  'receivedAt',
+  'note',
+];
+const actionFields: Record<string, string[]> = {
+  CONFIRM: ['expectedVersion', 'action', 'reason', 'proofId'],
+  REJECT: ['expectedVersion', 'action', 'reason'],
+  REFUND: ['expectedVersion', 'action', 'reason', 'proofId', 'amount', 'reference', 'occurredAt'],
+};
+const exactly = (value: unknown, fields: string[]) =>
+  only(value, fields) && fields.every((key) => key in (value as object));
 
 const planFields = ['name', 'purpose', 'environment', 'items'];
 const rowFields = ['name', 'description', 'quantity', 'unitCost', 'assigneeId'];
@@ -79,14 +134,25 @@ const only = (value: unknown, allowed: string[]) =>
  * and a known key with the same body replays its first answer instead of writing again.
  */
 function planServer(rec: Recording, eventId: number, initial: Plan | null = null) {
-  const state = { plan: initial, reads: 0, failReads: false };
+  const state = {
+    plan: initial,
+    reads: 0,
+    failReads: false,
+    cash: [] as Cash[],
+    proofs: [] as Proof[],
+    storageDown: false,
+  };
   const sent: Sent[] = [];
+  /** Reserve and finalize: no Idempotency-Key, no replay promise. */
+  const proofCalls: { path: string; key?: string; body: unknown; status: number }[] = [];
   const seen = new Map<string, { op: string; raw: string; reply: Reply }>();
   const base = `/clans/3/events/${eventId}/finance`;
   const names = new Map([
     [coordinator.userId, coordinator.fullName],
-    [rec.meta.user.id, rec.meta.user.fullName],
+    [owner.meta.user.id, owner.meta.user.fullName],
+    [member.meta.user.id, member.meta.user.fullName],
   ]);
+  const ownerView = rec.meta.user.id === owner.meta.user.id;
   let nextId = 601;
   const toItems = (rows: Row[]): Item[] =>
     rows.map((row, position) => ({
@@ -259,7 +325,274 @@ function planServer(rec: Recording, eventId: number, initial: Plan | null = null
           return ack('BUDGET_ITEM', id, item.version, item.workState);
         },
       );
-  return { state, sent, handlers, base, loseNext };
+
+  // Thu tiền mặt (§5) and its evidence (§7): every cash command also touches the plan version.
+  const reply = (route: Route, status: number, data: unknown, errorCode?: string) =>
+    route.fulfill({ status, json: envelope(status, data, errorCode) });
+  const view = (row: Cash) => ({
+    ...row,
+    proofIds: state.proofs
+      .filter((proof) => proof.cashContributionId === row.id && proof.state === 'READY')
+      .map((proof) => proof.id),
+  });
+  const proofView = (proof: Proof) => ({
+    id: proof.id,
+    version: 0,
+    planId: 501,
+    purpose: proof.purpose,
+    cashContributionId: proof.cashContributionId,
+    mime: proof.mime,
+    sizeBytes: proof.sizeBytes,
+    state: proof.state,
+    expiresAt: '2099-01-01T00:00:00Z',
+  });
+  const visible = (row?: Cash) => row && (ownerView || row.donorId === rec.meta.user.id);
+  const newestFirst = (rows: Cash[]) => [...rows].sort((a, b) => b.id - a.id).map(view);
+  const listQuery = (call: Call) => call.query.toString() === 'page=0&size=20';
+  handlers[`GET ${base}/cash-contributions`] = (route, call) => {
+    if (!ownerView) return reply(route, 403, null, 'ACCESS_DENIED');
+    if (!state.plan || !listQuery(call)) return reply(route, 404, null, 'RESOURCE_NOT_FOUND');
+    return reply(route, 200, paged(newestFirst(state.cash)));
+  };
+  handlers[`GET ${base}/cash-contributions/me`] = (route, call) => {
+    if (!state.plan || !listQuery(call)) return reply(route, 404, null, 'RESOURCE_NOT_FOUND');
+    const mine = state.cash.filter((row) => row.donorId === rec.meta.user.id);
+    return reply(route, 200, paged(newestFirst(mine)));
+  };
+  handlers[`GET ${base}/report`] = (route) => {
+    if (!state.plan || (!ownerView && state.plan.state === 'DRAFT'))
+      return reply(route, 404, null, 'RESOURCE_NOT_FOUND');
+    const received = state.cash
+      .filter((row) => row.state === 'CONFIRMED')
+      .reduce((sum, row) => sum + row.amount, 0);
+    const refunded = state.cash.reduce((sum, row) => sum + row.refundedAmount, 0);
+    const cash = { received, refunded, spent: 0, returned: 0, balance: received - refunded };
+    return reply(route, 200, {
+      planId: 501,
+      eventId,
+      cash: { ...cash, available: cash.balance, refundReserved: 0, expenseReserved: 0 },
+      basis: 'RECORDED_EVENT_FINANCE_NOT_BANK_BALANCE',
+    });
+  };
+  handlers[`POST ${base}/cash-contributions`] = (route, call) =>
+    command(
+      route,
+      call,
+      'cash-create',
+      (body) => exactly(body, cashFields),
+      (body) => {
+        const plan = state.plan;
+        if (!ownerView) return refuse(403, 'ACCESS_DENIED');
+        if (!plan) return refuse(404, 'RESOURCE_NOT_FOUND');
+        if (body.expectedVersion !== plan.version)
+          return refuse(409, 'EVENT_FINANCE_VERSION_CONFLICT');
+        if (plan.state !== 'FUNDRAISING') return refuse(409, 'EVENT_FINANCE_STATE_CONFLICT');
+        const donor = names.get(body.donorId as number);
+        const collector = names.get(body.collectedById as number);
+        if (
+          !donor ||
+          !collector ||
+          !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(body.receivedAt as string)
+        )
+          return refuse(400, 'INVALID_EVENT_FINANCE_REQUEST');
+        if (state.cash.some((row) => row.receiptNumber === body.receiptNumber))
+          return refuse(409, 'EVENT_FINANCE_COMMAND_CONFLICT');
+        const row: Cash = {
+          id: 801 + state.cash.length,
+          version: 0,
+          planId: plan.id,
+          method: 'CASH',
+          source: 'OWNER_ATTESTED',
+          state: 'PENDING',
+          donorId: body.donorId as number,
+          donorName: donor,
+          collectedById: body.collectedById as number,
+          collectedByName: collector,
+          recordedById: rec.meta.user.id,
+          recordedByName: rec.meta.user.fullName,
+          confirmedById: null,
+          receiptNumber: body.receiptNumber as string,
+          amount: body.amount as number,
+          refundedAmount: 0,
+          receivedAt: body.receivedAt as string,
+          confirmedAt: null,
+          note: body.note as string,
+          decisionReason: null,
+        };
+        state.cash.push(row);
+        plan.version += 1;
+        return { ...ack('CASH_CONTRIBUTION', row.id, 0, 'PENDING'), status: 201 };
+      },
+      loseNext.delete('cash-create'),
+    );
+  handlers[`POST ${base}/proof-uploads`] = async (route, call) => {
+    const body = call.body as Record<string, unknown>;
+    const answer = async (status: number, data: unknown, errorCode?: string) => {
+      proofCalls.push({ path: call.path, key: call.headers['idempotency-key'], body, status });
+      await reply(route, status, data, errorCode);
+    };
+    if (!ownerView) return answer(403, null, 'ACCESS_DENIED');
+    if (!exactly(body, ['expectedVersion', 'purpose', 'cashContributionId', 'mime', 'sizeBytes']))
+      return answer(400, null, 'INVALID_EVENT_FINANCE_REQUEST');
+    if (state.storageDown) return answer(503, null, 'EVENT_FINANCE_STORAGE_UNAVAILABLE');
+    const row = state.cash.find((item) => item.id === body.cashContributionId);
+    if (!row) return answer(404, null, 'RESOURCE_NOT_FOUND');
+    if (body.expectedVersion !== row.version)
+      return answer(409, null, 'EVENT_FINANCE_VERSION_CONFLICT');
+    const purpose = body.purpose as Proof['purpose'];
+    if (row.state !== (purpose === 'CASH_RECEIPT' ? 'PENDING' : 'CONFIRMED'))
+      return answer(409, null, 'EVENT_FINANCE_STATE_CONFLICT');
+    const proof: Proof = {
+      id: 901 + state.proofs.length,
+      purpose,
+      cashContributionId: row.id,
+      mime: body.mime as string,
+      sizeBytes: body.sizeBytes as number,
+      state: 'PENDING',
+      target: row.version,
+      uploaded: false,
+      used: false,
+    };
+    state.proofs.push(proof);
+    return answer(201, {
+      proof: proofView(proof),
+      upload: {
+        url: `${storage}/event-finance/${proof.id}?X-Amz-Signature=fixture`,
+        httpMethod: 'PUT',
+        expiresAt: '2099-01-01T00:00:00Z',
+        requiredHeaders: { 'content-type': proof.mime },
+      },
+    });
+  };
+  for (let id = 801; id <= 820; id++) {
+    handlers[`GET ${base}/cash-contributions/${id}`] = (route) => {
+      const row = state.cash.find((item) => item.id === id);
+      return visible(row)
+        ? reply(route, 200, view(row!))
+        : reply(route, 404, null, 'RESOURCE_NOT_FOUND');
+    };
+    handlers[`POST ${base}/cash-contributions/${id}/actions`] = (route, call) =>
+      command(
+        route,
+        call,
+        `cash-action:${id}`,
+        (body) => exactly(body, actionFields[(body as { action?: string }).action ?? ''] ?? []),
+        (body) => {
+          const plan = state.plan;
+          const row = state.cash.find((item) => item.id === id);
+          if (!ownerView) return refuse(403, 'ACCESS_DENIED');
+          if (!plan || !row) return refuse(404, 'RESOURCE_NOT_FOUND');
+          if (plan.state === 'SETTLED') return refuse(409, 'EVENT_FINANCE_STATE_CONFLICT');
+          if (body.expectedVersion !== row.version)
+            return refuse(409, 'EVENT_FINANCE_VERSION_CONFLICT');
+          const proof = (purpose: Proof['purpose']) =>
+            state.proofs.find(
+              (item) =>
+                item.id === body.proofId &&
+                item.state === 'READY' &&
+                item.purpose === purpose &&
+                item.cashContributionId === id &&
+                item.target === row.version &&
+                !item.used,
+            );
+          if (body.action === 'REJECT') {
+            if (row.state !== 'PENDING') return refuse(409, 'EVENT_FINANCE_STATE_CONFLICT');
+            Object.assign(row, { state: 'REJECTED', decisionReason: body.reason });
+          } else if (body.action === 'CONFIRM') {
+            if (row.state !== 'PENDING') return refuse(409, 'EVENT_FINANCE_STATE_CONFLICT');
+            const used = proof('CASH_RECEIPT');
+            if (!used) return refuse(409, 'EVENT_FINANCE_PROOF_REQUIRED');
+            used.used = true;
+            Object.assign(row, {
+              state: 'CONFIRMED',
+              confirmedById: rec.meta.user.id,
+              confirmedAt: '2026-10-22T10:25:00.123456',
+            });
+          } else {
+            if (row.state !== 'CONFIRMED') return refuse(409, 'EVENT_FINANCE_STATE_CONFLICT');
+            if (
+              (body.amount as number) > row.amount - row.refundedAmount ||
+              (body.occurredAt as string) < row.receivedAt
+            )
+              return refuse(409, 'EVENT_FINANCE_INSUFFICIENT_FUNDS');
+            const used = proof('CASH_REFUND');
+            if (!used) return refuse(409, 'EVENT_FINANCE_PROOF_REQUIRED');
+            used.used = true;
+            row.refundedAmount += body.amount as number;
+          }
+          row.version += 1;
+          plan.version += 1;
+          return ack('CASH_CONTRIBUTION', id, row.version, row.state);
+        },
+        loseNext.delete('cash-action'),
+      );
+  }
+  for (let id = 901; id <= 920; id++) {
+    handlers[`POST ${base}/proof-uploads/${id}/finalize`] = async (route, call) => {
+      const body = call.body as Record<string, unknown>;
+      const answer = async (status: number, data: unknown, errorCode?: string) => {
+        proofCalls.push({ path: call.path, key: call.headers['idempotency-key'], body, status });
+        await reply(route, status, data, errorCode);
+      };
+      const proof = state.proofs.find((item) => item.id === id);
+      const row = state.cash.find((item) => item.id === proof?.cashContributionId);
+      if (!proof || !row || !ownerView) return answer(404, null, 'RESOURCE_NOT_FOUND');
+      if (!exactly(body, ['expectedVersion']))
+        return answer(400, null, 'INVALID_EVENT_FINANCE_REQUEST');
+      if (proof.state === 'READY') return answer(200, proofView(proof));
+      if (proof.state === 'FAILED') return answer(409, null, 'EVENT_FINANCE_STATE_CONFLICT');
+      if (state.storageDown || !proof.uploaded) {
+        proof.state = 'FAILED';
+        return answer(503, null, 'EVENT_FINANCE_STORAGE_UNAVAILABLE');
+      }
+      if (body.expectedVersion !== proof.target || row.version !== proof.target)
+        return answer(409, null, 'EVENT_FINANCE_VERSION_CONFLICT');
+      proof.state = 'READY';
+      return answer(200, proofView(proof));
+    };
+    handlers[`GET ${base}/proofs/${id}/download`] = (route) => {
+      const proof = state.proofs.find((item) => item.id === id);
+      const row = state.cash.find((item) => item.id === proof?.cashContributionId);
+      if (!proof || !visible(row)) return reply(route, 404, null, 'RESOURCE_NOT_FOUND');
+      if (proof.state !== 'READY') return reply(route, 409, null, 'EVENT_FINANCE_PROOF_REQUIRED');
+      if (state.storageDown) return reply(route, 503, null, 'EVENT_FINANCE_STORAGE_UNAVAILABLE');
+      return reply(route, 200, {
+        url: `${storage}/event-finance/${id}?X-Amz-Signature=download`,
+        httpMethod: 'GET',
+        expiresAt: '2099-01-01T00:00:00Z',
+        requiredHeaders: {},
+      });
+    };
+  }
+  return { state, sent, handlers, base, loseNext, proofCalls };
+}
+
+/** The private evidence store: PUT marks the proof uploaded, GET hands back a small PNG. */
+async function serveStorage(page: Page, server: ReturnType<typeof planServer>) {
+  const calls: { method: string; url: string; headers: Record<string, string>; size: number }[] =
+    [];
+  await page.route(`${storage}/**`, async (route) => {
+    const request = route.request();
+    calls.push({
+      method: request.method(),
+      url: request.url(),
+      headers: request.headers(),
+      size: request.postDataBuffer()?.length ?? 0,
+    });
+    const id = Number(/\/event-finance\/(\d+)\?/.exec(request.url())?.[1]);
+    if (request.method() === 'PUT') {
+      const proof = server.state.proofs.find((item) => item.id === id);
+      if (proof) proof.uploaded = true;
+      return route.fulfill({ status: 200, body: '' });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: 'image/png',
+      headers: { 'access-control-allow-origin': '*' },
+      body: png,
+    });
+  });
+  return calls;
 }
 
 const approvedPlan = (eventId: number, overrides: Partial<Plan> = {}): Plan => ({
@@ -672,4 +1005,415 @@ test('a campaign that needs the event plan says so and leads to the plan tab', a
   await expect(
     panel(page).getByRole('button', { name: 'Lập kế hoạch', exact: true }),
   ).toBeVisible();
+});
+
+// Thu tiền mặt (part 2 of event finance, tài liệu 15 mục 5 và 7).
+const cashReads = {
+  'GET /clans/3/events/responsible-candidates': answer(
+    200,
+    paged([
+      { userId: owner.meta.user.id, fullName: owner.meta.user.fullName },
+      { userId: member.meta.user.id, fullName: member.meta.user.fullName },
+      coordinator,
+    ]),
+  ),
+};
+const waiting = (id: number, overrides: Partial<Cash> = {}): Cash => ({
+  id,
+  version: 0,
+  planId: 501,
+  method: 'CASH',
+  source: 'OWNER_ATTESTED',
+  state: 'PENDING',
+  donorId: member.meta.user.id,
+  donorName: member.meta.user.fullName,
+  collectedById: coordinator.userId,
+  collectedByName: coordinator.fullName,
+  recordedById: owner.meta.user.id,
+  recordedByName: owner.meta.user.fullName,
+  confirmedById: null,
+  receiptNumber: `PT-20261021-00${id - 800}`,
+  amount: 300_000,
+  refundedAmount: 0,
+  receivedAt: '2026-10-21T08:30:00',
+  confirmedAt: null,
+  note: 'Nộp trực tiếp tại nhà thờ họ',
+  decisionReason: null,
+  ...overrides,
+});
+const fact = (page: Page, label: string) =>
+  page.locator('.finance-cash .finance-facts > div').filter({ hasText: label }).locator('dd');
+const proofFile = (name: string) => ({ name, mimeType: 'image/png', buffer: png });
+
+async function openCash(page: Page, rec: Recording, server: ReturnType<typeof planServer>) {
+  const uploads = await serveStorage(page, server);
+  const traffic = await serve(page, rec, {
+    ...server.handlers,
+    ...(rec === owner ? cashReads : {}),
+  });
+  await signIn(page, rec);
+  await go(page, '/events/1?tab=cash');
+  return { traffic, uploads };
+}
+
+test('the owner writes a cash receipt, confirms it with evidence, refunds part of it and rejects another', async ({
+  page,
+}, testInfo) => {
+  const server = planServer(owner, 1, approvedPlan(1));
+  const { traffic, uploads } = await openCash(page, owner, server);
+  await expect(page.getByRole('tab', { name: 'Thu tiền mặt', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(panel(page).getByText('Chưa có phiếu tiền mặt nào', { exact: true })).toBeVisible();
+  await expect(fact(page, 'Đã thu tiền mặt')).toHaveText('0 đ');
+
+  // A receipt: who gave the money, who took it in hand; it waits and does not count yet.
+  await page.getByRole('button', { name: 'Ghi phiếu thu', exact: true }).click();
+  const form = page.locator('.finance-cash-form');
+  await form.getByRole('button', { name: 'Ghi phiếu thu', exact: true }).click();
+  await expect(form.getByText('Chọn người đóng góp.', { exact: true })).toBeVisible();
+  await expect(form.getByText('Nhập số phiếu thu.', { exact: true })).toBeVisible();
+  expect(server.sent).toHaveLength(0);
+  await form.getByLabel('Người đóng góp *').selectOption(String(member.meta.user.id));
+  await form.getByLabel('Người nhận tiền *').selectOption(String(coordinator.userId));
+  await form.getByLabel('Số phiếu thu *').fill('PT-20261022-001');
+  await form.getByLabel('Số tiền (đồng) *').fill('500.000');
+  await expect(form.getByLabel('Số tiền (đồng) *')).toHaveValue('500000');
+  await expect(form.locator('.finance-cash-hint')).toHaveText('500.000 đ');
+  // The time defaults to now on the Vietnam clock (the test clock is 22/10/2026 10:19).
+  await expect(form.getByLabel('Ngày giờ nhận tiền (giờ Việt Nam) *')).toHaveValue(
+    '2026-10-22T10:19',
+  );
+  await form.getByLabel('Ghi chú *').fill('Chị Ngọc nộp trực tiếp,\ncho anh phụ trách');
+  await expect(form.getByLabel('Ghi chú *')).toHaveValue(
+    'Chị Ngọc nộp trực tiếp, cho anh phụ trách',
+  );
+  await expectNoSideScroll(page);
+  await page.screenshot({ path: testInfo.outputPath('cash-form-1280.png') });
+  await form.getByRole('button', { name: 'Ghi phiếu thu', exact: true }).click();
+  await expect(page.getByText(/Đã ghi phiếu PT-20261022-001: đang chờ xác nhận/)).toBeVisible();
+  expect(server.sent[0]).toMatchObject({
+    method: 'POST',
+    path: '/clans/3/events/1/finance/cash-contributions',
+    type: expect.stringContaining('application/json'),
+  });
+  expect(server.sent[0]!.body).toEqual({
+    expectedVersion: 4,
+    donorId: member.meta.user.id,
+    collectedById: coordinator.userId,
+    receiptNumber: 'PT-20261022-001',
+    amount: 500000,
+    receivedAt: '2026-10-22T10:19:00',
+    note: 'Chị Ngọc nộp trực tiếp, cho anh phụ trách',
+  });
+  const detail = page.locator('.finance-cash-detail');
+  await expect(detail.getByRole('heading', { name: 'Phiếu PT-20261022-001' })).toBeVisible();
+  await expect(detail.locator('.finance-plan-badges')).toHaveText('Chờ xác nhận');
+  await expect(detail).toContainText('chưa được cộng vào số đã thu');
+  const facts = detail.locator('.finance-cash-facts');
+  for (const [label, value] of [
+    ['Người đóng góp', member.meta.user.fullName],
+    ['Người nhận tiền', coordinator.fullName],
+    ['Người ghi nhận', owner.meta.user.fullName],
+    ['Ngày giờ nhận tiền', '22/10/2026 · 10:19'],
+  ])
+    await expect(facts.locator('div').filter({ hasText: label }).locator('dd')).toHaveText(value);
+  await expect(fact(page, 'Đã thu tiền mặt')).toHaveText('0 đ');
+  await expect(fact(page, 'Chờ xác nhận')).toHaveText('1 phiếu · 500.000 đ');
+
+  // Confirmation needs a proof: reserve → storage → finalize → CONFIRM, then it counts.
+  await detail.getByRole('button', { name: 'Xác nhận đã nhận tiền', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Xác nhận đã nhận tiền?' });
+  await confirm.getByRole('button', { name: 'Xác nhận', exact: true }).click();
+  await expect(confirm.getByText('Chọn ảnh hoặc tệp PDF làm minh chứng.')).toBeVisible();
+  expect(server.proofCalls).toHaveLength(0);
+  await confirm.getByLabel('Minh chứng đã nhận tiền *').setInputFiles(proofFile('phieu-thu.png'));
+  await confirm.getByRole('button', { name: 'Xác nhận', exact: true }).click();
+  await expect(confirm).toBeHidden();
+  await expect(
+    page.getByText('Đã xác nhận phiếu PT-20261022-001: 500.000 đ được cộng vào số đã thu.'),
+  ).toBeVisible();
+  expect(server.proofCalls.map((call) => [call.path, call.status, call.key])).toEqual([
+    ['/clans/3/events/1/finance/proof-uploads', 201, undefined],
+    ['/clans/3/events/1/finance/proof-uploads/901/finalize', 200, undefined],
+  ]);
+  expect(server.proofCalls[0]!.body).toEqual({
+    expectedVersion: 0,
+    purpose: 'CASH_RECEIPT',
+    cashContributionId: 801,
+    mime: 'image/png',
+    sizeBytes: png.length,
+  });
+  expect(server.proofCalls[1]!.body).toEqual({ expectedVersion: 0 });
+  // The file went straight to storage, as raw bytes, without the app's sign-in.
+  expect(
+    uploads.map((call) => [
+      call.method,
+      call.size,
+      call.headers['content-type'],
+      call.headers.authorization,
+    ]),
+  ).toEqual([['PUT', png.length, 'image/png', undefined]]);
+  expect(server.sent[1]!.body).toEqual({
+    expectedVersion: 0,
+    action: 'CONFIRM',
+    reason: 'Đã đối chiếu phiếu thu và minh chứng',
+    proofId: 901,
+  });
+  await expect(detail.locator('.finance-plan-badges')).toHaveText('Đã xác nhận');
+  await expect(fact(page, 'Đã thu tiền mặt')).toHaveText('500.000 đ');
+  await expect(fact(page, 'Chờ xác nhận')).toHaveText('0 phiếu · 0 đ');
+  await detail.getByRole('button', { name: 'Xem minh chứng 1', exact: true }).click();
+  await expect(
+    detail.getByRole('img', { name: 'Minh chứng 1 của phiếu PT-20261022-001' }),
+  ).toBeVisible();
+  expect(uploads[1]).toMatchObject({ method: 'GET' });
+  expect(uploads[1]!.headers.authorization).toBeUndefined();
+  await expectNoSideScroll(page);
+  await page.screenshot({ path: testInfo.outputPath('cash-confirmed-1280.png') });
+
+  // Cash handed back: a new proof, no more than is left; the receipt stays confirmed.
+  await detail.getByRole('button', { name: 'Ghi nhận hoàn tiền', exact: true }).click();
+  const refund = page.getByRole('dialog', { name: 'Ghi nhận hoàn tiền mặt?' });
+  await expect(refund).toContainText('không phải lệnh chuyển tiền');
+  await expect(refund.getByLabel('Số tiền hoàn (đồng) *')).toHaveValue('500000');
+  await refund.getByLabel('Số tiền hoàn (đồng) *').fill('600000');
+  await refund.getByRole('button', { name: 'Ghi nhận hoàn tiền', exact: true }).click();
+  await expect(refund.getByText('Tối đa 500.000 đ, phần chưa hoàn của phiếu.')).toBeVisible();
+  await refund.getByLabel('Số tiền hoàn (đồng) *').fill('100000');
+  await refund.getByLabel('Số chứng từ hoàn tiền *').fill('PH-20261022-001');
+  await refund.getByLabel('Minh chứng đã trả lại tiền *').setInputFiles(proofFile('bien-nhan.png'));
+  await refund.getByRole('button', { name: 'Ghi nhận hoàn tiền', exact: true }).click();
+  await expect(refund).toBeHidden();
+  await expect(
+    page.getByText('Đã ghi nhận hoàn 100.000 đ cho phiếu PT-20261022-001.'),
+  ).toBeVisible();
+  expect(server.proofCalls[2]!.body).toMatchObject({
+    expectedVersion: 1,
+    purpose: 'CASH_REFUND',
+    cashContributionId: 801,
+  });
+  expect(server.sent[2]!.body).toEqual({
+    expectedVersion: 1,
+    action: 'REFUND',
+    reason: 'Ghi nhận tiền đã trả lại người đóng góp',
+    proofId: 902,
+    amount: 100000,
+    reference: 'PH-20261022-001',
+    occurredAt: '2026-10-22T10:19:00',
+  });
+  await expect(fact(page, 'Đã hoàn lại')).toHaveText('100.000 đ');
+  await expect(facts.locator('div').filter({ hasText: 'Đã hoàn lại' }).locator('dd')).toHaveText(
+    '100.000 đ · còn 400.000 đ',
+  );
+  await expect(detail.getByRole('button', { name: /Xem minh chứng/ })).toHaveCount(2);
+
+  // A second receipt, the owner's own, rejected with a reason: it never counts.
+  await detail.getByRole('button', { name: 'Danh sách phiếu' }).click();
+  await expect(page.locator('.finance-cash-table tbody tr').first()).toContainText(
+    'đã hoàn 100.000 đ',
+  );
+  await page.getByRole('button', { name: 'Ghi phiếu thu', exact: true }).click();
+  await form.getByLabel('Người đóng góp *').selectOption(String(owner.meta.user.id));
+  await form.getByLabel('Người nhận tiền *').selectOption(String(owner.meta.user.id));
+  await form.getByLabel('Số phiếu thu *').fill('PT-20261022-002');
+  await form.getByLabel('Số tiền (đồng) *').fill('200000');
+  await form.getByLabel('Ghi chú *').fill('Chủ họ tự nộp');
+  await form.getByRole('button', { name: 'Ghi phiếu thu', exact: true }).click();
+  await expect(page.getByText(/Đã ghi phiếu PT-20261022-002/)).toBeVisible();
+  // The plan version after three cash commands, read again after each one.
+  expect(server.sent[3]!.body).toMatchObject({
+    expectedVersion: 7,
+    receiptNumber: 'PT-20261022-002',
+  });
+  await detail.getByRole('button', { name: 'Từ chối phiếu', exact: true }).click();
+  const reject = page.getByRole('dialog', { name: 'Từ chối phiếu thu?' });
+  await reject.getByRole('button', { name: 'Từ chối phiếu', exact: true }).click();
+  await expect(reject.getByText('Nhập lý do từ chối.', { exact: true })).toBeVisible();
+  await reject.getByLabel('Lý do từ chối *').fill('Phiếu ghi nhầm số tiền');
+  await reject.getByRole('button', { name: 'Từ chối phiếu', exact: true }).click();
+  await expect(reject).toBeHidden();
+  await expect(
+    page.getByText('Đã từ chối phiếu PT-20261022-002. Phiếu không được cộng vào số đã thu.'),
+  ).toBeVisible();
+  expect(server.sent[4]!.body).toEqual({
+    expectedVersion: 0,
+    action: 'REJECT',
+    reason: 'Phiếu ghi nhầm số tiền',
+  });
+  await expect(detail.locator('.finance-plan-badges')).toHaveText('Đã từ chối');
+  await expect(detail).toContainText('Phiếu ghi nhầm số tiền');
+  await expect(fact(page, 'Đã thu tiền mặt')).toHaveText('500.000 đ');
+  await detail.getByRole('button', { name: 'Danh sách phiếu' }).click();
+  const rows = page.locator('.finance-cash-table tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('Đã từ chối');
+  await expect(rows.nth(1)).toContainText('Đã xác nhận');
+
+  // Five actions, five keys; only commands carry one.
+  const keys = server.sent.map((item) => item.key);
+  expect(keys.every((key) => keyPattern.test(key))).toBe(true);
+  expect(new Set(keys).size).toBe(5);
+  expect(traffic.unauthorized).toEqual([]);
+  expect(traffic.misses).toEqual([]);
+  await expectPlainWords(page, 'thu tiền mặt của chủ họ');
+  await expectNoSideScroll(page);
+  await page.screenshot({ path: testInfo.outputPath('cash-owner-1280.png') });
+});
+
+test('without the evidence store nothing is confirmed; a lost answer is resent once; stale and duplicate input asks again', async ({
+  page,
+}) => {
+  const server = planServer(owner, 1, approvedPlan(1));
+  server.state.cash.push(waiting(801), waiting(802, { amount: 150_000 }));
+  server.state.storageDown = true;
+  const { uploads } = await openCash(page, owner, server);
+  await page.getByRole('button', { name: 'Xem phiếu PT-20261021-001', exact: true }).click();
+  const detail = page.locator('.finance-cash-detail');
+  await detail.getByRole('button', { name: 'Xác nhận đã nhận tiền', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Xác nhận đã nhận tiền?' });
+  await confirm.getByLabel('Minh chứng đã nhận tiền *').setInputFiles(proofFile('phieu-thu.png'));
+  await confirm.getByRole('button', { name: 'Xác nhận', exact: true }).click();
+  // The store is not set up: the dialog stays with the chosen file, nothing is confirmed.
+  await expect(confirm.getByRole('alert')).toContainText('Kho lưu minh chứng chưa sẵn sàng');
+  await expect(confirm.getByRole('alert')).toContainText('chưa cộng vào số đã thu');
+  await expect(confirm.locator('.finance-cash-hint')).toContainText('phieu-thu.png');
+  expect(server.sent).toHaveLength(0);
+  expect(uploads).toHaveLength(0);
+  expect(server.state.cash[0]!.state).toBe('PENDING');
+  await expectPlainWords(page, 'kho minh chứng chưa sẵn sàng');
+
+  // The store is back; the confirmation goes through but its answer is lost on the way.
+  server.state.storageDown = false;
+  server.loseNext.add('cash-action');
+  await confirm.getByRole('button', { name: 'Xác nhận', exact: true }).click();
+  await expect(confirm.getByText('Chưa kết nối được', { exact: true })).toBeVisible();
+  await confirm.getByRole('button', { name: 'Xác nhận', exact: true }).click();
+  await expect(confirm).toBeHidden();
+  await expect(detail.locator('.finance-plan-badges')).toHaveText('Đã xác nhận');
+  // The second press reused the ready proof and replayed the same command: written once.
+  expect(server.proofCalls.map((call) => call.status)).toEqual([503, 201, 200]);
+  expect(uploads.filter((call) => call.method === 'PUT')).toHaveLength(1);
+  expect(server.sent).toHaveLength(2);
+  expect(server.sent[1]!.key).toBe(server.sent[0]!.key);
+  expect(server.sent[1]!.raw).toBe(server.sent[0]!.raw);
+  expect(server.state.cash[0]!.version).toBe(1);
+
+  // The other receipt changed elsewhere: the refusal reloads it, and the owner chooses again.
+  await detail.getByRole('button', { name: 'Danh sách phiếu' }).click();
+  await page.getByRole('button', { name: 'Xem phiếu PT-20261021-002', exact: true }).click();
+  server.state.cash[1]!.version = 1;
+  await detail.getByRole('button', { name: 'Từ chối phiếu', exact: true }).click();
+  const reject = page.getByRole('dialog', { name: 'Từ chối phiếu thu?' });
+  await reject.getByLabel('Lý do từ chối *').fill('Nộp trùng với phiếu khác');
+  await reject.getByRole('button', { name: 'Từ chối phiếu', exact: true }).click();
+  await expect(reject).toBeHidden();
+  await expect(panel(page)).toContainText(
+    'Phiếu vừa được cập nhật ở nơi khác nên chưa từ chối. Dữ liệu đã được tải lại',
+  );
+  expect(server.sent[2]!.body).toMatchObject({ expectedVersion: 0, action: 'REJECT' });
+  await detail.getByRole('button', { name: 'Từ chối phiếu', exact: true }).click();
+  await reject.getByLabel('Lý do từ chối *').fill('Nộp trùng với phiếu khác');
+  // A double press sends one command.
+  await reject.getByRole('button', { name: 'Từ chối phiếu', exact: true }).dblclick();
+  await expect(reject).toBeHidden();
+  await expect(detail.locator('.finance-plan-badges')).toHaveText('Đã từ chối');
+  expect(server.sent).toHaveLength(4);
+  expect(server.sent[3]!.body).toMatchObject({ expectedVersion: 1, action: 'REJECT' });
+  expect(server.sent[3]!.key).not.toBe(server.sent[2]!.key);
+
+  // A receipt number already used in the clan keeps what was typed until it is changed.
+  await detail.getByRole('button', { name: 'Danh sách phiếu' }).click();
+  await page.getByRole('button', { name: 'Ghi phiếu thu', exact: true }).click();
+  const form = page.locator('.finance-cash-form');
+  await form.getByLabel('Người đóng góp *').selectOption(String(member.meta.user.id));
+  await form.getByLabel('Người nhận tiền *').selectOption(String(owner.meta.user.id));
+  await form.getByLabel('Số phiếu thu *').fill('PT-20261021-001');
+  await form.getByLabel('Số tiền (đồng) *').fill('100000');
+  await form.getByLabel('Ghi chú *').fill('Nộp thêm');
+  await form.getByRole('button', { name: 'Ghi phiếu thu', exact: true }).click();
+  await expect(form.getByRole('alert')).toContainText('Số phiếu thu này đã có trong dòng họ');
+  await expect(form.getByLabel('Ghi chú *')).toHaveValue('Nộp thêm');
+  await form.getByLabel('Số phiếu thu *').fill('PT-20261021-003');
+  await form.getByRole('button', { name: 'Ghi phiếu thu', exact: true }).click();
+  await expect(page.getByText(/Đã ghi phiếu PT-20261021-003/)).toBeVisible();
+  expect(server.sent[5]!.key).not.toBe(server.sent[4]!.key);
+  await expectPlainWords(page, 'thu tiền mặt sau xung đột');
+});
+
+test('a member sees only the cash receipts written for them, with their evidence, and no owner tools', async ({
+  page,
+}, testInfo) => {
+  const server = planServer(member, 1, approvedPlan(1));
+  server.state.cash.push(
+    waiting(801, {
+      state: 'CONFIRMED',
+      version: 1,
+      confirmedById: owner.meta.user.id,
+      confirmedAt: '2026-10-21T09:00:00.5',
+    }),
+    waiting(802, { donorId: coordinator.userId, donorName: coordinator.fullName }),
+  );
+  server.state.proofs.push({
+    id: 901,
+    purpose: 'CASH_RECEIPT',
+    cashContributionId: 801,
+    mime: 'image/png',
+    sizeBytes: png.length,
+    state: 'READY',
+    target: 0,
+    uploaded: true,
+    used: true,
+  });
+  const { traffic, uploads } = await openCash(page, member, server);
+  await expect(panel(page).getByRole('heading', { name: 'Phiếu tiền mặt của tôi' })).toBeVisible();
+  const rows = page.locator('.finance-cash-table tbody tr');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('PT-20261021-001');
+  await expect(rows.first()).toContainText('Đã xác nhận');
+  await expect(page.locator('.finance-cash .finance-facts')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Ghi phiếu thu', exact: true })).toHaveCount(0);
+  await rows.first().getByRole('button', { name: 'Xem phiếu PT-20261021-001' }).click();
+  const detail = page.locator('.finance-cash-detail');
+  await expect(detail.locator('.finance-plan-badges')).toHaveText('Đã xác nhận');
+  await expect(
+    detail.locator('.finance-cash-facts div').filter({ hasText: 'Người xác nhận' }).locator('dd'),
+  ).toHaveText(`${owner.meta.user.fullName} · 21/10/2026 · 09:00`);
+  for (const name of ['Xác nhận đã nhận tiền', 'Từ chối phiếu', 'Ghi nhận hoàn tiền'])
+    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+  await detail.getByRole('button', { name: 'Xem minh chứng 1', exact: true }).click();
+  await expect(detail.getByRole('img', { name: /Minh chứng 1 của phiếu/ })).toBeVisible();
+  expect(uploads.map((call) => [call.method, call.headers.authorization])).toEqual([
+    ['GET', undefined],
+  ]);
+  // A member never asks for the owner's lists, and writes nothing.
+  const asked = traffic.calls.map((call) => `${call.path}?${call.query}`);
+  expect(asked).toContain('/clans/3/events/1/finance/cash-contributions/me?page=0&size=20');
+  expect(asked.some((path) => /\/finance\/cash-contributions\?/.test(path))).toBe(false);
+  expect(asked.some((path) => /\/finance\/(contributions|entries|history)/.test(path))).toBe(false);
+  expect(traffic.writes).toEqual([]);
+  expect(traffic.unauthorized).toEqual([]);
+  await expectPlainWords(page, 'phiếu tiền mặt của thành viên');
+  await expectNoSideScroll(page);
+  await page.screenshot({ path: testInfo.outputPath('cash-member-1280.png') });
+});
+
+test('before collection opens, the cash tab says so, reads no receipt, and leads the owner to the plan', async ({
+  page,
+}) => {
+  const server = planServer(owner, 1, approvedPlan(1, { state: 'APPROVED', version: 1 }));
+  const { traffic } = await openCash(page, owner, server);
+  await expect(panel(page).getByText('Chưa mở thu', { exact: true })).toBeVisible();
+  await expect(panel(page)).toContainText('Dự toán đã duyệt nhưng chưa mở thu');
+  expect(traffic.calls.some((call) => /cash-contributions|\/finance\/report/.test(call.path))).toBe(
+    false,
+  );
+  await panel(page).getByRole('button', { name: 'Đến Kế hoạch & dự toán' }).click();
+  await expect(page).toHaveURL(/\/events\/1\?tab=plan$/);
+  await expect(page.getByRole('tab', { name: 'Kế hoạch & dự toán', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expectPlainWords(page, 'chưa mở thu tiền mặt');
 });

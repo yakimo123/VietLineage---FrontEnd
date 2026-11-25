@@ -405,7 +405,7 @@ export function PlanTab({
       )}
       {level >= rank.APPROVED && (
         <DevelopingNote>
-          Ghi nhận tiền mặt, khoản chi, báo cáo và quyết toán của sự kiện đang hoàn thiện.
+          Khoản chi, báo cáo và quyết toán của sự kiện đang hoàn thiện.
         </DevelopingNote>
       )}
       <ConfirmDialog

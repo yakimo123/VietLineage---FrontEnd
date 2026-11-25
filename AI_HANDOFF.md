@@ -14,7 +14,7 @@
 - DB local đã backup + rehearsal rồi Flyway V25, dữ liệu donation/refund giữ nguyên; BE8080 Java17 trong IntelliJ có API mới, FE5173 hoạt động. H2/mailbox/probe/nativePG tạm đã dừng, cloneDB đã xóa, backup retained. Artifacts E:/SEP_490/target/event-responsibility-2026-11-17.
 - Chưa commit/push; nhánh codex/donation-sepay-refunds, giữ fix snapshot donation local và stash. FE chỉ push nhánh riêng khi user yêu cầu. Contract/validation chi tiết BE docs/event-responsibility-2026-11-17.md.
 
-Cập nhật: **25/11/2026 khuya — Claude: tài chính sự kiện phần 1/4 (tab "Kế hoạch & dự toán" trên chi tiết sự kiện + báo 409 khi mở quyên góp), trên `main` `08d6409` máy Duy, Duy cho push, đã lên `main`: 7/7 cổng, unit 1257/1257, API như CI 346 qua / 0 lỗi / 6 bỏ qua, mock 314 qua / 0 lỗi, H2 riêng 1/1. `08d6409` đã có gợi ý đường dẫn, người phụ trách sự kiện (Phong) và bản sửa test dòng thời gian. Xem ba mục cuối file.**
+Cập nhật: **25/11/2026 chiều — Claude: tài chính sự kiện phần 2/4 (tab "Thu tiền mặt": ghi phiếu, xác nhận kèm minh chứng, từ chối, hoàn tiền; "Phiếu tiền mặt của tôi"), Duy cho push, đã lên `main` (nền `5b19532`): 7/7 cổng, unit 1320/1320, API như CI 350 qua / 0 lỗi / 6 bỏ qua, mock 314 qua / 0 lỗi, H2 riêng 2/2 (không kho → 503; có kho giả trong RAM). Phần 1 đã lên `main` `5b19532`. Xem hai mục cuối file.**
 
 ## 14/11/2026 — Thiết kế lại hộp nhiệm kỳ ban liên lạc
 
@@ -1799,3 +1799,30 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Bước tiếp theo:
   1. Đã đẩy lên `main` (25/11); xem CI.
   2. Phần 2 "Thu tiền mặt" (phiên mới): dùng lại `sendCommand`, `financeProblem`, `useAssigneeOptions` (picker người đóng/người thu), mở rộng `planServer`; ghi chú chung ở thư mục side-session-notes `tai-chinh-su-kien-phan-1.md`.
+
+## Claude — 25/11/2026 (chiều): tài chính sự kiện phần 2/4 — tab "Thu tiền mặt"
+
+- Duy yêu cầu (qua phiên chính): phần 2 (mục 11.2 tài liệu BE) — chủ dòng họ ghi phiếu tiền mặt thay thành viên, xác nhận kèm minh chứng mới cộng thu, từ chối có lý do, hoàn tiền mặt kèm minh chứng mới; người đóng xem "Phiếu của tôi" và minh chứng của mình (yêu cầu mentor 10/11: tách tiền mặt với chuyển khoản, có người ghi nhận, lịch sử, minh chứng). Commit/push: Duy cho push 25/11 ("làm xong nốt phần đó rồi push"); phiên chính kiểm diff, commit tên Duy, đẩy thẳng `main` (nền `5b19532`).
+- Hợp đồng BE `858aeb0` (chỉ đọc): doc 15 mục 2, 5, 7, 10, 12; `EventFinanceInput`, `EventFinanceServiceImpl`, `EventFinanceProofServiceImpl`, `EventFinanceAccess`, `PrivateFinancialObjects`. Ghi nhận: mỗi lệnh tiền mặt cũng tăng version kế hoạch; số phiếu và số chứng từ hoàn phải duy nhất trong dòng họ (trùng → 409 `EVENT_FINANCE_COMMAND_CONFLICT`); `proofIds` gồm mọi minh chứng READY của phiếu.
+- Đã đổi (`src/features/backend-event-finance/`):
+  - `model.ts`: zod Cash/Proof/Upload, phần `cash` của report; `checkCashDraft`/`checkRefundDraft` như BE (VND nguyên 1–999.999.999.999, một dòng, giờ Việt Nam không tương lai, hoàn ≤ phần chưa hoàn và không trước lúc nhận), `proofFileProblem` (JPEG/PNG/WebP/PDF ≤ 5 MiB), `wallClockOf`.
+  - `repository.ts`: danh sách, `/me`, chi tiết, report; tạo phiếu (version kế hoạch) và CONFIRM/REJECT/REFUND (version phiếu) qua `sendCommand`; reserve/finalize không gửi khóa; `proofFile` lấy link rồi tải ngay, chỉ trả Blob.
+  - `cash-proof.ts` (mới): reserve → PUT → finalize tiếp tục từ chỗ dừng, không tự reserve lại, minh chứng READY dùng lại cho lần bấm sau, bấm hai lần ghép một.
+  - `CashTab.tsx`, `CashForm.tsx`, `CashReceipt.tsx` (mới) + `finance.css`: tab "Thu tiền mặt" (`?tab=cash`). Chủ dòng họ: số đã thu/đã hoàn từ `/report`, số chờ xác nhận (chưa cộng), danh sách, form, chi tiết (người đóng/nhận/ghi nhận/xác nhận), hộp thoại xác nhận/từ chối/hoàn tiền, xem minh chứng (ảnh trong trang, PDF mở thẻ mới, loại khác chỉ tải về; link ký không lưu đâu cả). Thành viên: "Phiếu tiền mặt của tôi" (`/me`), không gọi list/contributions/entries/history/report. Chưa mở thu → giải thích + nút sang tab dự toán.
+  - `finance-text.ts`: câu lỗi theo bước cho tiền mặt (409 lệch phiên bản/trạng thái/trùng số/thiếu tiền/minh chứng; 503 kho chưa sẵn sàng → giữ form), `proofViewProblem`. `queries.ts`: 3 query mới (khóa report riêng `['report','cash']`).
+  - `ApiEventDetailPage.tsx`: tab thứ ba; `PlanTab.tsx`: ghi chú "đang hoàn thiện" bỏ phần tiền mặt.
+  - Test: unit `cash-model`, `cash-proof`, `cash-repository`, thêm `finance-text` (+63); e2e `backend-event-finance.spec.ts` (đã trong CI) mở rộng `planServer` (tiền mặt, minh chứng, report, kho 19000 giả) + 4 ca; live thêm 1 ca tiền mặt 2 chế độ; `tests/support/local-object-store.mjs` (mới, chỉ test): kho S3 giả trong RAM 127.0.0.1:18083.
+- Kiểm tra:
+  - 7/7 cổng qua; unit 1320/1320 (141 tệp). Đổi tạm code (bỏ dùng lại minh chứng READY; bỏ chặn ngày tương lai) → 2 test đỏ; đã trả code.
+  - Giờ UTC như CI, 4 worker: API như CI 313 + 37 = 350 qua / 0 lỗi / 6 bỏ qua; mock 314 qua / 0 lỗi / 379 bỏ qua.
+  - H2 riêng (jar `b698241`, tài khoản giả): không kho 1/1 (9,1 s) — 503 → giữ form và tệp, phiếu vẫn chờ, số thu 0; từ chối; 409 lệch phiên bản → tải lại; cùng khóa/body → 1 phiếu, body khác → 409; thành viên gọi list/contributions/entries/history → 403, phiếu người khác → 404. Có kho giả (`live\Start-LiveWithStore.ps1`, chỉ tiến trình H2, khóa dùng một lần) 1/1 (11,1 s) — xác nhận kèm ảnh → report thu 500.000; chủ họ và người đóng xem được ảnh; hoàn 100.000 kèm ảnh mới; kho ghi 2 PUT từ trình duyệt, BE niêm phong 2 bản. Đã tắt (`Stop-Live.ps1`, `Stop-Store.ps1`); bản ghi `owned-processes-2026-11-25-cash-no-store.json`, `-cash-with-store.json`, `owned-object-store-2026-11-25-cash.json`; bản ghi phần 1 đổi tên `owned-processes-2026-11-25-0310-finance-plan.json`.
+  - 1280×720: ảnh form, danh sách, chi tiết, thành viên, hộp thoại 503 trên BE thật; không tràn ngang.
+  - Sau các lượt trên sửa thêm 2 chỗ nhỏ (khóa cache report riêng; câu báo khi sự kiện đã hủy): chạy lại 7/7 cổng và spec tài chính 10/10; bộ API/mock đầy đủ và H2 không chạy lại.
+- Còn dở / rủi ro:
+  - Docker của Duy có MinIO bucket private `vietlineage-evidence` (compose) nhưng chưa thử xác nhận trên Docker (không đụng Docker). Xem minh chứng dùng fetch nên kho cần CORS GET cho origin FE.
+  - Xác nhận/hoàn bị từ chối sau finalize để lại minh chứng READY chưa dùng → hiện thêm "Minh chứng n" (theo BE).
+  - Chưa có ca e2e "Xem thêm phiếu" (>20 phiếu); số chờ xác nhận tính trên các trang đã tải (ghi "+").
+  - Lịch sử từng lần xác nhận/hoàn (entries/history) và tổng thu cho thành viên thuộc phần 4. Bố cục điện thoại chưa kiểm.
+- Bước tiếp theo:
+  1. Đã đẩy lên `main` (25/11); xem CI.
+  2. Phần 3 "Khoản chi": mở rộng `cash-proof.ts` cho EXPENSE_PAYMENT/EXPENSE_RETURN (`expenseId`), `planServer` thêm expense; ghi chú chung `tai-chinh-su-kien-phan-2.md` (side-session-notes).

@@ -30,6 +30,7 @@ import { useMemberProfile, useTreeFacts } from '@/features/backend-members/queri
 import { lifeYears } from '@/features/backend-genealogy/lineage';
 import { useSession } from '@/features/auth/session';
 import { PlanTab } from '@/features/backend-event-finance/PlanTab';
+import { CashTab } from '@/features/backend-event-finance/CashTab';
 import { backendEventsRepository as repository } from '../repository';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { useGlide } from '@/shared/lib/glide';
@@ -47,10 +48,11 @@ import { EventGallery, MemberReminderNote, ReminderCard } from './EventSections'
 import '@/features/events/events.css';
 import './api-events.css';
 
-/** `?tab=plan` opens the plan directly, e.g. from a campaign that is waiting for it. */
+/** `?tab=plan` (or `cash`) opens a tab directly, e.g. from a campaign waiting for the plan. */
 const eventTabs = [
   { key: 'info', label: 'Thông tin sự kiện' },
   { key: 'plan', label: 'Kế hoạch & dự toán' },
+  { key: 'cash', label: 'Thu tiền mặt' },
 ] as const;
 type EventTab = (typeof eventTabs)[number]['key'];
 
@@ -75,7 +77,7 @@ export function ApiEventDetailPage() {
   // The event just published here (by id): its own confirmation replaces “Đã lưu sự kiện.”.
   const [published, setPublished] = useState<number | null>(null);
   const [copied, setCopied] = useState('');
-  const tab: EventTab = params.get('tab') === 'plan' ? 'plan' : 'info';
+  const tab: EventTab = eventTabs.find((item) => item.key === params.get('tab'))?.key ?? 'info';
   const tabGlide = useGlide<HTMLDivElement>(tab);
   const setTab = (value: EventTab) =>
     setParams(
@@ -348,6 +350,13 @@ export function ApiEventDetailPage() {
       >
         {tab === 'plan' ? (
           <PlanTab clanId={clanId} event={event} isOwner={isOwner} />
+        ) : tab === 'cash' ? (
+          <CashTab
+            clanId={clanId}
+            event={event}
+            isOwner={isOwner}
+            onOpenPlan={() => setTab('plan')}
+          />
         ) : (
           <div className="event-detail-layout">
             <div className="event-detail-main">

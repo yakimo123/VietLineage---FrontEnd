@@ -22,6 +22,51 @@ export function useEventPlan(clanId: number, eventId: number, enabled = true) {
   });
 }
 
+/** Cash receipts, 20 a page: every one for the owner, or the account's own as the donor. */
+export function useCashReceipts(
+  clanId: number,
+  eventId: number,
+  scope: 'all' | 'mine',
+  enabled: boolean,
+) {
+  const { userId } = useApiClan();
+  return useInfiniteQuery({
+    queryKey: [...financeKey(userId, clanId, eventId), 'cash', scope],
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) =>
+      scope === 'all'
+        ? repository.cashList(clanId, eventId, pageParam, signal)
+        : repository.cashMine(clanId, eventId, pageParam, signal),
+    getNextPageParam: (last) => (last.last ? undefined : last.pageNumber + 1),
+    enabled,
+    retry: false,
+    staleTime: 5_000,
+  });
+}
+
+export function useCashReceipt(clanId: number, eventId: number, cashId: number | null) {
+  const { userId } = useApiClan();
+  return useQuery({
+    queryKey: [...financeKey(userId, clanId, eventId), 'cash', 'receipt', cashId],
+    queryFn: ({ signal }) => repository.cash(clanId, eventId, cashId!, signal),
+    enabled: cashId != null,
+    retry: false,
+    staleTime: 5_000,
+  });
+}
+
+/** Only the cash side of the report is parsed here, so it keeps a key of its own. */
+export function useCashReport(clanId: number, eventId: number, enabled: boolean) {
+  const { userId } = useApiClan();
+  return useQuery({
+    queryKey: [...financeKey(userId, clanId, eventId), 'report', 'cash'],
+    queryFn: ({ signal }) => repository.cashReport(clanId, eventId, signal),
+    enabled,
+    retry: false,
+    staleTime: 5_000,
+  });
+}
+
 /** After a command, or a refusal meaning the plan moved on: read the server's plan again. */
 export function useReloadFinance(clanId: number, eventId: number) {
   const client = useQueryClient();
