@@ -502,3 +502,65 @@
 .sandbox-payment-form .button {
   justify-self: start;
 }
+
+/* Bank transactions read like a banking app: who, how much (green in, red out), then the details. */
+.sepay-transactions li.sepay-transaction {
+  --sepay-flow: var(--success);
+  --sepay-flow-soft: var(--green-soft);
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+.sepay-transactions li.sepay-transaction.is-debit {
+  --sepay-flow: var(--danger);
+  --sepay-flow-soft: var(--danger-soft);
+}
+.sepay-transaction-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--sepay-flow-soft);
+  color: var(--sepay-flow);
+}
+.sepay-transactions .sepay-transaction-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.sepay-transaction-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.sepay-transaction-line strong {
+  overflow-wrap: anywhere;
+}
+.sepay-transaction-amount {
+  flex-shrink: 0;
+  color: var(--sepay-flow);
+  font-family: var(--font-figures);
+  font-weight: 700;
+  font-size: 1.08rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sepay-transaction-content {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.sepay-transaction-status.is-review_required {
+  color: var(--gold-text);
+  font-weight: 600;
+}
+.sepay-transaction-status.is-confirmed {
+  color: var(--success);
+}
+/* The review button sits under the details, so every amount lines up on the right. */
+.sepay-transactions li.sepay-transaction > .button {
+  grid-column: 2;
+  justify-self: start;
+}

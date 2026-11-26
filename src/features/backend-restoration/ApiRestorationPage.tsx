@@ -4,6 +4,7 @@ import { useMutation, type UseQueryResult } from '@tanstack/react-query';
 import { ArrowLeft, Download, ImagePlus, LockKeyhole, ShieldCheck, Sparkles } from 'lucide-react';
 import { PageHeading } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
+import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { NativePager } from '@/features/backend-common';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
@@ -150,6 +151,12 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
   const counts = usage.data;
   const outOfSlots = counts !== undefined && counts.remaining < 1;
   const busy = stage !== 'idle';
+  // The chosen picture lives only on this page: another menu asks first, and waits while it is sent.
+  useUnsavedChanges({
+    dirty: file !== null,
+    pending: busy,
+    description: 'Ảnh đã chọn chưa được gửi phục hồi.',
+  });
 
   function showPreview(url: string | null) {
     if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);

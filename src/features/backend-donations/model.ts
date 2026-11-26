@@ -52,6 +52,8 @@ export const donationSchema = z.object({
   refundState: z.enum(['NONE', 'PARTIAL', 'FULL']).nullable(),
   refundDue: z.boolean(),
   createdAt: text,
+  // BE 858aeb0 names the donor; older answers have no such field.
+  donorName: z.string().nullish(),
 });
 export const entrySchema = z.object({
   id: apiId,

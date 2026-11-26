@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import { formatServerDateTime } from '@/features/backend-clan/model';
@@ -101,43 +102,72 @@ export function BankTransactionsPanel({
       ) : !transactions.data.content.length ? (
         <p>Chưa có giao dịch ngân hàng.</p>
       ) : (
-        <ul className="sepay-accounts">
-          {transactions.data.content.map((item) => (
-            <li key={item.id}>
-              <div>
-                <strong>
-                  {item.direction === 'credit' ? 'Tiền vào' : 'Tiền ra'} · {moneyLabel(item.amount)}
-                </strong>
-                <span>{item.content || 'Không có nội dung chuyển khoản'}</span>
-                <small>
-                  {formatServerDateTime(item.bankOccurredAt)} · {statusLabels[item.status]}
-                </small>
-                {item.reason && (
+        <ul className="sepay-accounts sepay-transactions">
+          {transactions.data.content.map((item) => {
+            const credit = item.direction === 'credit';
+            // The bank feed carries no sender; a transfer matched to a donation shows its donor.
+            const donor = donations.find((entry) => entry.id === item.donationId)?.donorName;
+            const party = donor
+              ? credit
+                ? donor
+                : `Hoàn cho ${donor}`
+              : credit
+                ? 'Chưa rõ người gửi'
+                : 'Chưa rõ người nhận';
+            const reasonText = item.reason
+              ? (reasonLabels[item.reason] ??
+                (item.status === 'REVIEW_REQUIRED'
+                  ? 'Cần kiểm tra chi tiết và đối chiếu với khoản đăng ký.'
+                  : null))
+              : null;
+            return (
+              <li
+                key={item.id}
+                className={`sepay-transaction ${credit ? 'is-credit' : 'is-debit'}`}
+              >
+                <span className="sepay-transaction-icon" aria-hidden="true">
+                  {credit ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
+                </span>
+                <div className="sepay-transaction-main">
+                  <div className="sepay-transaction-line">
+                    <strong>{party}</strong>
+                    <span className="sepay-transaction-amount">
+                      {credit ? '+' : '−'}
+                      {moneyLabel(item.amount)}
+                    </span>
+                  </div>
+                  <span className="sepay-transaction-content">
+                    {item.content ? `Nội dung: ${item.content}` : 'Không có nội dung chuyển khoản'}
+                  </span>
                   <small>
-                    {reasonLabels[item.reason] ??
-                      'Cần kiểm tra chi tiết và đối chiếu với khoản đăng ký.'}
+                    {credit ? 'Tiền vào' : 'Tiền ra'} · {formatServerDateTime(item.bankOccurredAt)}{' '}
+                    ·{' '}
+                    <span className={`sepay-transaction-status is-${item.status.toLowerCase()}`}>
+                      {statusLabels[item.status]}
+                    </span>
                   </small>
+                  {reasonText && <small>{reasonText}</small>}
+                </div>
+                {item.status === 'REVIEW_REQUIRED' && (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={review.isPending || transactions.isFetching}
+                    onClick={() => {
+                      review.reset();
+                      setSelected(item);
+                      setReason('');
+                      setDonationId('');
+                      setDecision('MATCH');
+                      setNotice('');
+                    }}
+                  >
+                    Đối chiếu giao dịch
+                  </button>
                 )}
-              </div>
-              {item.status === 'REVIEW_REQUIRED' && (
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={review.isPending || transactions.isFetching}
-                  onClick={() => {
-                    review.reset();
-                    setSelected(item);
-                    setReason('');
-                    setDonationId('');
-                    setDecision('MATCH');
-                    setNotice('');
-                  }}
-                >
-                  Đối chiếu giao dịch
-                </button>
-              )}
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
       {transactions.data && transactions.data.totalPages > 1 && (

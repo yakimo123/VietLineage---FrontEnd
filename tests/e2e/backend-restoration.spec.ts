@@ -266,6 +266,47 @@ test('the owner sends an old picture: ticket, signed store without the session, 
   expect(errors).toEqual([]);
 });
 
+test('a chosen picture not sent yet is not lost silently when the owner leaves the page', async ({
+  page,
+}) => {
+  const { traffic, errors } = await open(page, 'owner');
+  await page.getByRole('link', { name: 'Thư viện di sản', exact: true }).click();
+  await page.getByRole('link', { name: 'Phục hồi ảnh AI' }).click();
+  await expect(page.getByRole('heading', { name: 'Phục hồi ảnh AI', exact: true })).toBeVisible();
+  const sidebar = page.locator('aside.desktop-sidebar');
+  // Nothing chosen yet: the menu leaves at once.
+  await sidebar.getByRole('link', { name: 'Bảng điều khiển' }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Phục hồi ảnh AI', exact: true })).toBeVisible();
+
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'ảnh cụ tổ.jpg',
+    mimeType: 'image/jpeg',
+    buffer: photo,
+  });
+  const chosen = page.getByRole('img', { name: 'Ảnh đã chọn: ảnh cụ tổ.jpg' });
+  await expect(chosen).toBeVisible();
+  await page.getByRole('radio', { name: /^Phục hồi và tô màu/ }).check();
+
+  // Another menu asks first; staying keeps the picture and the choice.
+  await sidebar.getByRole('link', { name: 'Bảng điều khiển' }).click();
+  const leave = page.getByRole('dialog', { name: 'Rời trang khi chưa lưu?' });
+  await expect(leave).toBeVisible();
+  await expect(leave).toContainText('Ảnh đã chọn chưa được gửi phục hồi.');
+  await leave.getByRole('button', { name: 'Tiếp tục chỉnh sửa' }).click();
+  await expect(page).toHaveURL(/\/heritage\/restore$/);
+  await expect(chosen).toBeVisible();
+  await expect(page.getByRole('radio', { name: /^Phục hồi và tô màu/ })).toBeChecked();
+
+  // Choosing to drop it leaves, and nothing was sent.
+  await sidebar.getByRole('link', { name: 'Bảng điều khiển' }).click();
+  await leave.getByRole('button', { name: 'Bỏ thay đổi' }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  expect(restorationWrites(traffic.writes)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test('a finished request shows both pictures from short-lived links and a waiting one can be cancelled', async ({
   page,
 }, testInfo) => {

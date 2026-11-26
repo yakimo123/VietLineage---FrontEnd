@@ -412,6 +412,125 @@ test('owner creates a hosted link, refreshes verified accounts, and unlinks with
   });
 });
 
+test('bank transactions read like a banking app: money in green with the sender, money out red', async ({
+  page,
+}, testInfo) => {
+  const rec = recording('owner');
+  const base = {
+    version: 1,
+    reason: null,
+    bankAccountXid: 'contract-bank',
+    content: null,
+    reviewReason: null,
+    processedAt: '2026-11-17T10:06:00',
+  };
+  const paid = {
+    ...donation,
+    id: 61,
+    status: 'SUCCESS',
+    declaredAmount: 150000,
+    donorName: 'Trần Văn Bình',
+  };
+  const refunded = {
+    ...donation,
+    id: 62,
+    status: 'REFUNDED',
+    declaredAmount: 100000,
+    donorName: 'Lê Thị Hoa',
+  };
+  await serve(page, rec, {
+    'GET /clans/3/bank-hub': answer(200, {
+      ...status,
+      state: 'CONNECTED',
+      authorizationRequired: false,
+    }),
+    'GET /clans/3/bank-hub/accounts': answer(200, paged([account])),
+    'GET /clans/3/donations': answer(200, paged([paid, refunded, donation])),
+    'GET /clans/3/donation-bank-transactions': answer(
+      200,
+      paged([
+        {
+          ...base,
+          id: 21,
+          status: 'CONFIRMED',
+          // An internal code the panel has no words for: a recorded transfer needs no warning.
+          reason: 'AUTO_MATCHED',
+          transactionId: 'tx-21',
+          direction: 'credit',
+          amount: 150000,
+          content: 'VL3TO2UXRXRTEZG5IC',
+          bankOccurredAt: '2026-11-17T10:05:00',
+          donationId: 61,
+        },
+        {
+          ...base,
+          id: 22,
+          status: 'CONFIRMED',
+          transactionId: 'tx-22',
+          direction: 'debit',
+          amount: 100000,
+          content: 'HOAN TIEN VLFFP3',
+          bankOccurredAt: '2026-11-17T09:56:00',
+          donationId: 62,
+        },
+        {
+          ...base,
+          id: 23,
+          version: 2,
+          status: 'REVIEW_REQUIRED',
+          reason: 'MISSING_PAYMENT_CODE',
+          transactionId: 'tx-23',
+          direction: 'credit',
+          amount: 100000,
+          bankOccurredAt: '2026-11-17T09:35:00',
+          donationId: null,
+          processedAt: null,
+        },
+      ]),
+    ),
+  });
+  await signIn(page, rec);
+  await go(page, '/donations');
+  const rows = page.locator('.sepay-transaction');
+  await expect(rows).toHaveCount(3);
+
+  const moneyIn = rows.nth(0);
+  await expect(moneyIn).toHaveClass(/is-credit/);
+  await expect(moneyIn).toContainText('Trần Văn Bình');
+  await expect(moneyIn.locator('.sepay-transaction-amount')).toHaveText('+150.000 đ');
+  await expect(moneyIn).toContainText('Tiền vào');
+  await expect(moneyIn).toContainText('Nội dung: VL3TO2UXRXRTEZG5IC');
+  await expect(moneyIn).not.toContainText('Cần kiểm tra chi tiết');
+
+  const moneyOut = rows.nth(1);
+  await expect(moneyOut).toHaveClass(/is-debit/);
+  await expect(moneyOut).toContainText('Hoàn cho Lê Thị Hoa');
+  await expect(moneyOut.locator('.sepay-transaction-amount')).toHaveText('−100.000 đ');
+  await expect(moneyOut).toContainText('Tiền ra');
+
+  const unknown = rows.nth(2);
+  await expect(unknown).toContainText('Chưa rõ người gửi');
+  await expect(unknown).toContainText('Không có nội dung chuyển khoản');
+  await expect(unknown).toContainText('Chưa tìm thấy mã đóng góp');
+  await expect(unknown.getByRole('button', { name: 'Đối chiếu giao dịch' })).toBeVisible();
+
+  // Green in, red out — by colour and by sign, so the colour is never the only clue.
+  const colour = (row: typeof moneyIn) =>
+    row.locator('.sepay-transaction-amount').evaluate((node) => getComputedStyle(node).color);
+  const rgb = (value: string) =>
+    value.match(/\d+/g)!.slice(0, 3).map(Number) as [number, number, number];
+  const [inR, inG] = rgb(await colour(moneyIn));
+  const [outR, outG] = rgb(await colour(moneyOut));
+  expect(inG).toBeGreaterThan(inR);
+  expect(outR).toBeGreaterThan(outG);
+  await expectPlainWords(page, 'bank transactions');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await rows.first().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('bank-transactions.png') });
+});
+
 test('owner handles a review conflict by reloading and selecting again, never blindly replaying', async ({
   page,
 }) => {

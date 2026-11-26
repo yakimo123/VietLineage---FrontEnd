@@ -1910,3 +1910,48 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   - `tests/e2e/backend-restoration.spec.ts`: ca thành viên nay không có lời gọi phục hồi nào; thêm ca chủ dòng họ bị BE từ chối.
 - Không sửa được ở FE: lời dò quyền `GET /clans/{id}/members?page=0&size=1` (`probeClanOwner`) vẫn 403 với thành viên, vì `ClanResponse` của BE `858aeb0` không có `ownerId` và không có API "vai trò của tôi". Muốn bỏ thì nhờ BE thêm `ownerId` vào `ClanResponse`.
 - Kiểm tra: đổi tạm về code cũ thì unit mới và ca thành viên đỏ, đã trả code; unit tên trang 26/26; `backend-restoration` + `tree-navigation-api` 8/8. 7/7 cổng, unit 1368/1368, API như CI (UTC, 55 tệp) 360 qua / 0 lỗi / 6 bỏ qua, mock 314 qua / 0 lỗi.
+
+## Claude — 26/11/2026: mẫu website "Cổ trang sơn son" theo khung live AI Studio (CHƯA commit)
+
+- Duy yêu cầu: thêm một mẫu trang dòng họ có chuyển động, bám giao diện và chuyển động của khung `Downloads\khung-live-c-trang-studio-nov-26-2026-12-46-13-am` ("Khung Live Cổ Trang Studio"), dùng chính ảnh trong khung. Bản đầu "Lễ hội rực rỡ" (SVG tự vẽ) Duy không ưng, đã xóa hết.
+- BE `858aeb0` chỉ nhận `theme: "DEFAULT"`, nên mẫu này giống "Rồng phượng": chỉ xem thử trong hộp "Xem thử giao diện" ở `/website/edit`, không lưu, không đổi trang thành viên `/website`.
+- Đã đổi:
+  - `WebsiteAppearancePreview.tsx`: thêm thẻ thứ 5 `co-trang` "Cổ trang sơn son" (chú thích không được chứa "Rồng phượng", vì test cũ tìm radio theo regex đó).
+  - `api-website.css`: khối `.is-co-trang`. Nền sơn mài + gấm của khung, mái đình, 2 đèn lồng đung đưa, song long hai bên, long phụng mờ sau tên trang, chữ Dancing Script ánh vàng, mây sơn son trôi, lương long, kim long, ngọc bội, cành đào trên quạt, vệt sáng quét 11 s, cánh đào và vảy vàng rơi. Thời gian và biên độ chuyển động lấy theo khung. Khi bật `prefers-reduced-motion` thì tắt hết chuyển động. Trang hẹp (≤ 440 px) bỏ rồng, mây, cành đào.
+  - `public/assets/website-themes/co-trang/`: 13 WebP (~510 KB) + `gam.svg`, `hoa-roi.svg` (chuyển từ code khung) + `README.md` ghi nguồn từng tệp:
+    - 8 ảnh Google AI có C2PA "Created by Google Generative AI", tách nền trắng theo đúng cách khung làm (`prepareOrnamentCutout`);
+    - 5 rồng `*_reconstructed`: AI Studio dựng lại từ ảnh Duy tải lên, nguồn ảnh gốc chưa rõ (có dấu đã xóa watermark). Duy quyết định dùng ngày 26/11.
+  - Test: `backend-clan-website.spec.ts` thêm 1 ca, kiểm: chọn mẫu, màu nền, chữ, 7 chuyển động đang chạy, 15 tệp ảnh trả 200, giảm chuyển động thì 0 chuyển động, không ghi gì lên BE. `api-stitch-screens.spec.ts`: 5 thẻ + 15 tệp ảnh mới.
+- Kiểm tra:
+  - 2 spec liên quan 4/4 (desktop + mobile);
+  - 7/7 cổng, unit 1368/1368;
+  - API như CI (UTC, 55 tệp) 361 qua / 0 lỗi / 6 bỏ qua;
+  - mock 314 qua / 0 lỗi / 392 bỏ qua.
+- Ảnh 1280×720: `C:\Users\USER\Documents\CAP\VietLineage-Theme-CoTrang-2026-11-26\`. Spec chụp tạm (gitignore): `playwright-report/local/le-hoi/shots.spec.ts`, chạy với `playwright-report/local/le-hoi.config.ts` (cổng 5212). Script tách nền nằm ngoài repo (scratchpad `cutout.cjs`); muốn làm lại thì đọc phương pháp trong README.
+- Còn dở / rủi ro:
+  - Ảnh rồng nguồn gốc chưa rõ (Duy đã chấp nhận).
+  - Mẫu chưa lưu được vì BE chỉ nhận DEFAULT; muốn dùng thật thì nhờ BE cho phép giá trị theme mới.
+
+## Claude — 26/11/2026 (chiều): cảnh báo rời trang Phục hồi ảnh AI + bản xem thử mẫu tạm (CHƯA commit)
+
+- Duy báo: chọn ảnh ở Phục hồi ảnh AI rồi chuyển menu khác, quay lại thì mất ảnh, không báo gì.
+- Đã sửa (CHƯA commit, chờ Duy nói "push"):
+  - `src/features/backend-restoration/ApiRestorationPage.tsx`: gắn `useUnsavedChanges` như các form khác. Đã chọn ảnh mà chưa gửi thì đổi menu sẽ hỏi "Rời trang khi chưa lưu?" (mô tả "Ảnh đã chọn chưa được gửi phục hồi."); đang tải/gửi thì chặn tới khi xong. Gửi xong `clearFile()` nên rời trang không hỏi.
+  - `tests/e2e/backend-restoration.spec.ts`: ca mới "a chosen picture not sent yet is not lost silently…". Đỏ trên code cũ (không có hộp thoại), xanh sau khi sửa; cả spec 7/7 (cần `PLAYWRIGHT_AUTH_API_AUDIT=true`, nếu không spec bị bỏ qua).
+- (Đã gỡ trước khi push 26/11) Từng có khối tạm trong `src/features/backend-website/pages/ApiWebsitePage.tsx` ghi chú "TẠM — CHỈ XEM THỬ TRÊN MÁY DUY": `/website?mau=co-trang` (hoặc `rong-phuong`, `rong-may`, `garden`, `heritage`) vẽ trang dòng họ bằng `SitePreview` trong `.api-site-appearance-canvas.is-<mẫu>`, nhớ trong `sessionStorage` (`vl-trial-theme`), `?mau=off` tắt. Gỡ khối này và import `SitePreview` trước khi push. Lý do: BE chỉ nhận `theme: "DEFAULT"`; Duy sẽ nhắn nhóm BE mở trường `theme`.
+- Tài liệu demo: doc "Hướng dẫn demo VietLineage — 26/11/2026" (bản nhóm, không mật khẩu) và 2 file Word ở `CAP\VietLineage-Update-2026-11-26\huong-dan-demo\` (bản của Duy có mật khẩu demo của máy Duy — không gửi nhóm). Video demo: `CAP\VietLineage-Update-2026-11-26\demo-video\demo-vietlineage-26-11.mp4` (ảnh AI không gửi thật).
+- Spec chỉ chạy trên máy (gitignore): `playwright-report/local/review/{demo-guide-marks,demo-video,theme-trial}-2026-11-26.spec.ts`; `playwright-report/local/reuse.config.ts` dùng lại dev server Duy đang chạy ở 5173.
+- 26/11 14:06, Duy cho phép: Docker DB `subscription_settings` (id 1) `retro_requests_enabled` false → true (version 0 → 1). Trước đó gửi phục hồi bị BE trả 503 `RESTORATION_UNAVAILABLE` ở `policy.current().isRetroRequestsEnabled()`. Sao lưu: `CAP\VietLineage-Update-2026-11-26\db-backup\before-retro-enable.sql`. Không đổi code BE.
+- 26/11 14:15, Duy cho phép: vẫn 503 sau khi bật cờ vì `CloudflareRestorationProvider.ready()` (BE `858aeb0`, cả `origin/main`) chỉ nhận model `@cf/black-forest-labs/flux-2-klein-9b`, còn env leader gửi để `...flux-2-klein-4b`. Đã đổi `RESTORATION_AI_MODEL` trong BE `.env.docker` sang `9b` (sao lưu `CAP\VietLineage-Update-2026-11-26\env-backup\.env.docker.before-model-9b`), tạo lại riêng container backend; healthy. Cần báo leader sửa env chung.
+- 26/11 14:25, Duy cho phép: thêm `APP_EVENTREMINDERS_ENABLED=true` vào BE `.env` (sao lưu `env-backup\.env.before-reminders`), tạo lại backend. Lý do: `RestorationWorker` có `@Scheduled` nhưng BE chỉ bật `@EnableScheduling` trong `EventReminderScheduler` (khi bật nhắc lịch) và `SubscriptionSePayWorker` (khi bật SePay); Docker tắt cả hai nên worker không bao giờ chạy (yêu cầu #1 kẹt PENDING, attempt 0).
+- Sau đó worker chạy: yêu cầu #1 FAILED `PROVIDER_INVALID_IMAGE`, lượt RELEASED (hoàn). Gọi thử Workers AI 1 lần (script scratchpad `cf-probe.mjs`, không in khóa): HTTP 200, `result.image` là base64 **JPEG** (ffd8ffe0). `CloudflareRestorationProvider.image()` gọi `RestorationImages.normalize(..., "image/png", ...)` nên mọi kết quả JPEG bị coi là ảnh hỏng. Lỗi BE (có trên cả `origin/main` 858aeb0), FE/env không gỡ được. Cần BE: nhận JPEG (hoặc đổi sang PNG trước khi normalize), bật `@EnableScheduling` riêng cho worker phục hồi, và thống nhất model 4b/9b với env leader.
+
+## Claude — 26/11/2026 (chiều): Đối soát giao dịch ngân hàng kiểu app ngân hàng (CHƯA commit)
+
+- Phong chuyển lời thầy: phần "Đối soát giao dịch ngân hàng" phải như app ngân hàng: tiền vào xanh lá, tiền ra đỏ, hiện người gửi.
+- Đã đổi:
+  - `src/features/backend-donations/pages/BankTransactionsPanel.tsx`: mỗi giao dịch có vòng biểu tượng (mũi tên vào/ra), tên người, số tiền bên phải `+150.000 đ` xanh (`--success`) hoặc `−100.000 đ` đỏ (`--danger`), dòng "Nội dung: …", dòng "Tiền vào/Tiền ra · giờ · trạng thái". Dấu +/− và chữ "Tiền vào/ra" giữ lại để màu không là manh mối duy nhất. Lý do (reason) không có nhãn chỉ hiện "Cần kiểm tra chi tiết…" khi trạng thái là `REVIEW_REQUIRED` (trước đây hiện cả với giao dịch đã ghi nhận). Nút "Đối chiếu giao dịch" nằm dưới phần chi tiết để số tiền thẳng hàng.
+  - Người gửi: BE `SePayBankEventResponse` không có tên người chuyển. FE lấy `donorName` của khoản đóng góp khớp `donationId` (trong danh sách đã tải); tiền ra ghi "Hoàn cho <tên>"; không khớp thì "Chưa rõ người gửi/nhận". Muốn hiện tên người chuyển cho mọi giao dịch thì BE cần trả thêm tên tài khoản đối ứng từ SePay.
+  - `src/features/backend-donations/model.ts`: `donationSchema` thêm `donorName` (nullish; BE 858aeb0 đã trả).
+  - `api-donations.css`: khối `.sepay-transaction*`.
+  - `tests/e2e/backend-donation-sepay.spec.ts`: ca mới "bank transactions read like a banking app…" (đỏ trên code cũ: 0 hàng `.sepay-transaction`), kiểm tên, dấu, màu xanh/đỏ, không cảnh báo thừa, chữ dễ hiểu, không cuộn ngang, chụp `bank-transactions.png`. Cả spec desktop 19/19 qua (3 bỏ qua). Trên `mobile-chromium` hàm `signIn` dùng thanh bên desktop nên không chạy được (CI chỉ chạy desktop).

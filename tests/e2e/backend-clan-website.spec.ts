@@ -665,3 +665,92 @@ test('a new clan page checks its address once typing pauses, offers free ones, a
   expect(traffic.misses).toEqual([]);
   expect(traffic.unauthorized).toEqual([]);
 });
+
+test('the old-court lacquer theme moves like the live frame, stands still for reduced motion and saves nothing', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const artwork = new Map<string, number>();
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url());
+    if (pathname.startsWith('/assets/website-themes/co-trang/'))
+      artwork.set(pathname, response.status());
+  });
+  const traffic = await serve(page, rec);
+  await signIn(page, rec);
+  await go(page, '/website/edit');
+  await page.getByRole('button', { name: 'Xem thử giao diện', exact: true }).click();
+  const appearance = page.getByRole('dialog', { name: 'Xem thử giao diện website' });
+  const themes = appearance.getByRole('group', { name: 'Mẫu giao diện' });
+  await expect(themes.getByRole('radio')).toHaveCount(5);
+  await themes.getByText('Cổ trang sơn son', { exact: true }).click();
+  await expect(themes.getByRole('radio', { name: /Cổ trang sơn son/ })).toBeChecked();
+  await expect(themes.locator('label.is-selected')).toHaveCount(1);
+  await expect(themes.locator('label.is-selected')).toContainText('Cổ trang sơn son');
+  // The large preview follows: the frame's dark lacquer, the title as gold script text.
+  const preview = appearance.locator('.api-site-appearance-layout .api-site-preview');
+  await expect(preview).toHaveCSS('background-color', 'rgb(42, 10, 16)');
+  const title = preview.locator('.api-site-preview-hero h3');
+  await expect(title).toHaveText(recordedSite.title);
+  await expect(title).toHaveCSS('font-family', /^"?Dancing Script"?,/);
+  // Lanterns and pendant swing, dragons float, clouds drift, the branch sways, the title shines,
+  // the sheen sweeps and petals fall.
+  const moving = () =>
+    preview.evaluate((element) =>
+      [
+        ...new Set(
+          element
+            .getAnimations({ subtree: true })
+            .map((animation) => (animation as CSSAnimation).animationName),
+        ),
+      ].sort(),
+    );
+  await expect
+    .poll(moving)
+    .toEqual([
+      'co-trang-branch',
+      'co-trang-cloud-right',
+      'co-trang-fall',
+      'co-trang-float',
+      'co-trang-lantern',
+      'co-trang-sheen',
+      'co-trang-shimmer',
+    ]);
+  const lantern = () =>
+    preview
+      .locator('.api-site-preview-hero h3')
+      .evaluate((title) => getComputedStyle(title, '::before').backgroundImage);
+  expect(await lantern()).toContain('/assets/website-themes/co-trang/den-long.webp');
+  // The drawings are local files and all arrive.
+  await expect
+    .poll(() => Object.fromEntries(artwork))
+    .toEqual({
+      '/assets/website-themes/co-trang/canh-dao.webp': 200,
+      '/assets/website-themes/co-trang/den-long.webp': 200,
+      '/assets/website-themes/co-trang/gam.svg': 200,
+      '/assets/website-themes/co-trang/goc-cham.webp': 200,
+      '/assets/website-themes/co-trang/hoa-roi.svg': 200,
+      '/assets/website-themes/co-trang/kim-long.webp': 200,
+      '/assets/website-themes/co-trang/long-phung.webp': 200,
+      '/assets/website-themes/co-trang/luong-long.webp': 200,
+      '/assets/website-themes/co-trang/mai-dinh.webp': 200,
+      '/assets/website-themes/co-trang/may-son.webp': 200,
+      '/assets/website-themes/co-trang/nen-son-mai.webp': 200,
+      '/assets/website-themes/co-trang/ngoc-boi.webp': 200,
+      '/assets/website-themes/co-trang/quat.webp': 200,
+      '/assets/website-themes/co-trang/song-long-phai.webp': 200,
+      '/assets/website-themes/co-trang/song-long-trai.webp': 200,
+    });
+  await appearance.screenshot({ path: test.info().outputPath('website-appearance-co-trang.png') });
+  // A reader who asks for less motion gets the same page standing still.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(moving).toEqual([]);
+  expect(await lantern()).toContain('/assets/website-themes/co-trang/den-long.webp');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(moving).toContain('co-trang-fall');
+  // Trying a theme is a preview only: the server keeps DEFAULT, nothing is written.
+  await appearance.getByRole('button', { name: 'Đóng', exact: true }).last().click();
+  await expect(appearance).toHaveCount(0);
+  expect(traffic.misses).toEqual([]);
+  expect(traffic.writes).toEqual([]);
+});

@@ -164,7 +164,7 @@ test('owner previews ancestors and website, then sees the real term form without
   await page.getByRole('button', { name: 'Xem thử giao diện', exact: true }).click();
   const appearance = page.getByRole('dialog', { name: 'Xem thử giao diện website' });
   const themes = appearance.getByRole('group', { name: 'Mẫu giao diện' });
-  await expect(themes.getByRole('radio')).toHaveCount(4);
+  await expect(themes.getByRole('radio')).toHaveCount(5);
   await expect(themes.getByRole('radio', { name: /Truyền thống/ })).toBeChecked();
   await themes.getByText('Xanh thanh nhã', { exact: true }).click();
   await expect(themes.getByRole('radio', { name: /Xanh thanh nhã/ })).toBeChecked();
@@ -213,6 +213,21 @@ test('owner previews ancestors and website, then sees the real term form without
       '/assets/website-themes/rong-may/rong-xanh.webp': 200,
       '/assets/website-themes/rong-may/rong-do.webp': 200,
       '/assets/website-themes/rong-may/rong-tron.webp': 200,
+      '/assets/website-themes/co-trang/canh-dao.webp': 200,
+      '/assets/website-themes/co-trang/den-long.webp': 200,
+      '/assets/website-themes/co-trang/gam.svg': 200,
+      '/assets/website-themes/co-trang/goc-cham.webp': 200,
+      '/assets/website-themes/co-trang/hoa-roi.svg': 200,
+      '/assets/website-themes/co-trang/kim-long.webp': 200,
+      '/assets/website-themes/co-trang/long-phung.webp': 200,
+      '/assets/website-themes/co-trang/luong-long.webp': 200,
+      '/assets/website-themes/co-trang/mai-dinh.webp': 200,
+      '/assets/website-themes/co-trang/may-son.webp': 200,
+      '/assets/website-themes/co-trang/nen-son-mai.webp': 200,
+      '/assets/website-themes/co-trang/ngoc-boi.webp': 200,
+      '/assets/website-themes/co-trang/quat.webp': 200,
+      '/assets/website-themes/co-trang/song-long-phai.webp': 200,
+      '/assets/website-themes/co-trang/song-long-trai.webp': 200,
     });
   await appearance.screenshot({ path: testInfo.outputPath('website-appearance-rong-phuong.png') });
 

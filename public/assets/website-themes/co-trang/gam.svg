@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="240" viewBox="0 0 192 240">
+  <!-- Brocade tile (hoa van gam) of the "Co trang son son" website theme: the tile of Duy's AI
+       Studio live frame (src/overlay/brocadeSvg.ts, buildBrocadeTileSvg) in its gold #f2c46d, faint like the frame's brocade layer. -->
+  <g opacity=".35" fill="none" stroke="#f2c46d" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M96 0 L192 120 L96 240 L0 120 Z" stroke-width="1.35" stroke-opacity="0.72"/>
+    <path d="M96 14 L178 120 L96 226 L14 120 Z" stroke-width="0.9" stroke-opacity="0.48"/>
+    <path d="M0 0 L96 120 L0 240 M192 0 L96 120 L192 240" stroke-width="0.8" stroke-opacity="0.32"/>
+    <g transform="translate(96 120)" stroke-width="1.2" stroke-opacity="0.78">
+      <circle r="11" stroke-opacity="0.65"/>
+      <circle r="4.5" fill="#f2c46d" fill-opacity="0.35"/>
+      <path d="M0 -34 C10 -24 10 -14 0 -11 C-10 -14 -10 -24 0 -34 Z"/>
+      <path d="M0 34 C10 24 10 14 0 11 C-10 14 -10 24 0 34 Z"/>
+      <path d="M-32 0 C-22 -10 -14 -10 -11 0 C-14 10 -22 10 -32 0 Z"/>
+      <path d="M32 0 C22 -10 14 -10 11 0 C14 10 22 10 32 0 Z"/>
+      <path d="M-21 -22 C-12 -20 -8 -14 -8 -8 C-14 -8 -20 -12 -21 -22 Z" stroke-opacity="0.58"/>
+      <path d="M21 -22 C12 -20 8 -14 8 -8 C14 -8 20 -12 21 -22 Z" stroke-opacity="0.58"/>
+      <path d="M-21 22 C-12 20 -8 14 -8 8 C-14 8 -20 12 -21 22 Z" stroke-opacity="0.58"/>
+      <path d="M21 22 C12 20 8 14 8 8 C14 8 20 12 21 22 Z" stroke-opacity="0.58"/>
+    </g>
+    <g stroke-width="1.15" stroke-opacity="0.62">
+      <path d="M0 24 H18 V8 H8 V16 M192 24 H174 V8 H184 V16"/>
+      <path d="M0 216 H18 V232 H8 V224 M192 216 H174 V232 H184 V224"/>
+      <path d="M74 0 V14 H86 V6 M118 0 V14 H106 V6"/>
+      <path d="M74 240 V226 H86 V234 M118 240 V226 H106 V234"/>
+    </g>
+    <g stroke-width="1" stroke-opacity="0.5">
+      <path d="M36 62 C44 54 58 56 58 65 C58 72 48 73 46 68"/>
+      <path d="M156 62 C148 54 134 56 134 65 C134 72 144 73 146 68"/>
+      <path d="M36 178 C44 186 58 184 58 175 C58 168 48 167 46 172"/>
+      <path d="M156 178 C148 186 134 184 134 175 C134 168 144 167 146 172"/>
+    </g>
+  </g>
+</svg>

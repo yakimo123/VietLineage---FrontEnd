@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="660" height="780" viewBox="0 0 660 780">
+  <!-- Falling peach petals and gold leaf flakes of the "Co trang son son" website theme: the
+       notched petal (three tones) and the flake that Duy's AI Studio live frame draws on its canvas
+       (OverlayFrame.tsx, drawNotchedPeachPetal / drawGoldLeafFlake), laid out as a seamless tile. -->
+  <defs>
+    <path id="canh" d="M0 8C6.5 4 8.5-4.5 2.5-8Q0-5.2 0-4.5Q0-5.2-2.5-8C-8.5-4.5-6.5 4 0 8Z" stroke-width=".7"/>
+    <path id="vang" d="M0-5.6L3.4 0L0 5.6L-3.4 0Z" fill="#ffe59c"/>
+  </defs>
+  <g fill="rgb(251 206 214 / 92%)" stroke="rgb(217 107 129 / 55%)">
+    <use xlink:href="#canh" href="#canh" transform="translate(84 102) rotate(25)"/>
+    <use xlink:href="#canh" href="#canh" transform="translate(396 450) rotate(-40) scale(.9)"/>
+    <use xlink:href="#canh" href="#canh" transform="translate(582 696) rotate(70) scale(.8)"/>
+  </g>
+  <g fill="rgb(255 228 234 / 88%)" stroke="rgb(229 134 152 / 50%)">
+    <use xlink:href="#canh" href="#canh" transform="translate(504 156) rotate(-15) scale(.85)"/>
+    <use xlink:href="#canh" href="#canh" transform="translate(120 588) rotate(110)"/>
+  </g>
+  <g fill="rgb(244 174 189 / 86%)" stroke="rgb(196 82 106 / 55%)">
+    <use xlink:href="#canh" href="#canh" transform="translate(264 294) rotate(160) scale(.95)"/>
+    <use xlink:href="#canh" href="#canh" transform="translate(330 708) rotate(-80) scale(.75)"/>
+  </g>
+  <g opacity=".9">
+    <use xlink:href="#vang" href="#vang" transform="translate(336 72) rotate(20) scale(.8)"/>
+    <use xlink:href="#vang" href="#vang" transform="translate(60 360) rotate(-30) scale(.7)"/>
+    <use xlink:href="#vang" href="#vang" transform="translate(588 420) rotate(45) scale(.75)"/>
+    <use xlink:href="#vang" href="#vang" transform="translate(210 504) rotate(10) scale(.6)"/>
+  </g>
+</svg>

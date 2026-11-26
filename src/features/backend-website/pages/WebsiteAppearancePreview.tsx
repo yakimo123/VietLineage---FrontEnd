@@ -12,6 +12,7 @@ const themes = [
   { id: 'garden', name: 'Xanh thanh nhã', note: 'Đầu trang xanh nhạt, chữ xanh đậm' },
   { id: 'rong-phuong', name: 'Rồng phượng', note: 'Rồng chầu cuốn thư trên nền son đỏ' },
   { id: 'rong-may', name: 'Rồng mây rực rỡ', note: 'Rồng xanh, cuốn thư đỏ trên nền kem' },
+  { id: 'co-trang', name: 'Cổ trang sơn son', note: 'Song long, đèn lồng, hoa đào bay' },
 ] as const;
 type Theme = (typeof themes)[number]['id'];
 
