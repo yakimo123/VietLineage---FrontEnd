@@ -18,6 +18,7 @@ import {
   slugSuggestionSchema,
   websiteInputSchema,
   websiteSchema,
+  websiteThemeSchema,
 } from './model';
 const base = (clanId: number) => `/clans/${resourceId(clanId)}/website`;
 const json = (body: unknown, method = 'POST') => ({ method, body: JSON.stringify(body) });
@@ -87,6 +88,32 @@ export const backendWebsiteRepository = {
             title: z.string().trim().min(1).max(255).parse(input.title),
             description: z.string().trim().min(1).max(5000).parse(input.description),
             visibility: z.enum(['PRIVATE', 'PUBLIC', 'PROTECTED']).parse(input.visibility),
+          },
+          'PATCH',
+        ),
+      ),
+    );
+  },
+  /** Themes an owner may choose (BE 72f2062), in the server's order. */
+  async themes(signal?: AbortSignal) {
+    const page = await apiDataRequest(
+      '/website-themes?page=0&size=50',
+      pageSchema(websiteThemeSchema),
+      { signal },
+    );
+    return page.content.filter((theme) => theme.active);
+  },
+  /** A theme alone may change on a published page; the server checks it is still offered. */
+  setTheme(clanId: number, version: number, theme: string) {
+    return websiteResponse(
+      clanId,
+      apiDataRequest(
+        base(clanId),
+        websiteSchema,
+        json(
+          {
+            version: checkedVersion(version),
+            theme: websiteThemeSchema.shape.code.parse(theme),
           },
           'PATCH',
         ),

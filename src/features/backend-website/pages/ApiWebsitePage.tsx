@@ -34,6 +34,8 @@ import {
 import { intentProps } from '@/shared/lib/intent';
 import { ScreenTransition, Shared, sharedName } from '@/shared/lib/shared-transition';
 import { paragraphs, readingMinutes, summaryOf } from './website-text';
+import { ownLayoutThemes, themeLook } from '../model';
+import { SitePreview } from './SitePreview';
 import { SiteStage } from './SiteStage';
 import './api-website.css';
 
@@ -107,6 +109,61 @@ export function ApiWebsitePage() {
       </SiteStage>
     );
   const list = posts.data?.pages.flatMap((page) => page.content) ?? [];
+  // A theme the owner chose (BE 72f2062) draws the page in that look; DEFAULT keeps this layout.
+  const look = ownLayoutThemes.has(site.data.theme) ? null : themeLook(site.data.theme);
+  if (look)
+    return (
+      <SiteStage screen="">
+        <ScreenTransition key={`page:${look}`}>
+          <div className={`api-site-appearance-canvas api-site-themed is-${look}`} id="trang-chu">
+            <SitePreview
+              clanName={clan.name}
+              title={site.data.title}
+              description={site.data.description}
+              posts={list.map((post, index) => ({ ...post, id: index }))}
+              mode="desktop"
+              postHref={(post) => `/website?post=${encodeURIComponent(post.slug ?? '')}`}
+              appearance={{
+                logo: '',
+                cover: '',
+                introImage: '',
+                sections: <UpcomingEvents clanId={clanId} />,
+              }}
+            />
+            {posts.isError && (
+              <WorkspaceProblem
+                error={posts.error}
+                scope="bài viết"
+                compact
+                retry={() => void posts.refetch()}
+              />
+            )}
+            <div className="inline-actions api-site-themed-actions">
+              <Link className="button button-primary" to="/tree">
+                <GitFork size={17} aria-hidden="true" />
+                Xem cây gia phả
+              </Link>
+              {posts.hasNextPage && (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={posts.isFetchingNextPage}
+                  onClick={() => void posts.fetchNextPage()}
+                >
+                  {posts.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm bài viết'}
+                </button>
+              )}
+              {isOwner && (
+                <Link className="button button-secondary" to="/website/edit">
+                  <PenLine size={17} aria-hidden="true" />
+                  Chỉnh sửa trang
+                </Link>
+              )}
+            </div>
+          </div>
+        </ScreenTransition>
+      </SiteStage>
+    );
   return (
     <SiteStage screen="">
       <ScreenTransition key="page">

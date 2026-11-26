@@ -1955,3 +1955,32 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   - `src/features/backend-donations/model.ts`: `donationSchema` thêm `donorName` (nullish; BE 858aeb0 đã trả).
   - `api-donations.css`: khối `.sepay-transaction*`.
   - `tests/e2e/backend-donation-sepay.spec.ts`: ca mới "bank transactions read like a banking app…" (đỏ trên code cũ: 0 hàng `.sepay-transaction`), kiểm tên, dấu, màu xanh/đỏ, không cảnh báo thừa, chữ dễ hiểu, không cuộn ngang, chụp `bank-transactions.png`. Cả spec desktop 19/19 qua (3 bỏ qua). Trên `mobile-chromium` hàm `signIn` dùng thanh bên desktop nên không chạy được (CI chỉ chạy desktop).
+
+## Claude — 26/11/2026 (15:00): kéo BE `72f2062` (mẫu website) về Docker, FE chưa đổi
+
+- Hùng báo BE đã làm mẫu website. BE fast-forward `858aeb0 → 72f2062` (PR #21 `feat/theme-website`); sao lưu DB `CAP\VietLineage-Update-2026-11-26\db-backup\before-theme-pull.dump`; `docker compose --env-file .env.docker up -d --build --no-deps backend`; Flyway lên v28; healthy. `.env`/`.env.docker` giữ nguyên.
+- BE mới:
+  - Bảng `website_themes` (code, name, description, previewImageUrl, active, version, configuration{layout, font, primaryColor, backgroundColor, textColor, accentColor, backgroundImageUrl}). Có sẵn 5 mẫu: DEFAULT, HERITAGE, GARDEN, RONG_PHUONG, RONG_MAY.
+  - `GET /api/v1/website-themes` (cần đăng nhập) trả các mẫu đang bật; `/api/v1/admin/website-themes` cho quản trị nền tảng.
+  - Tạo/sửa website nhận `theme` là mã mẫu đang bật; phản hồi website (quản lý và đọc) có thêm `theme` + `themeConfiguration`.
+  - `layout` chỉ nhận 5 giá trị trên: **chưa có CO_TRANG**, nên mẫu "Cổ trang sơn son" của FE chưa lưu được; BE cần thêm layout + dòng seed.
+  - `LocalProtectedSharingPolicy` vẫn đòi theme DEFAULT cho chia sẻ có bảo vệ (đang tắt).
+- FE CHƯA làm (chờ Duy ra lệnh): đọc danh sách mẫu, nút "Dùng mẫu này" lưu `theme` (gửi `version`), trang `/website` vẽ theo `theme` của BE thay cho giao diện cố định, map mã BE ↔ lớp CSS (`HERITAGE→heritage`, `GARDEN→garden`, `RONG_PHUONG→rong-phuong`, `RONG_MAY→rong-may`, `DEFAULT→` giao diện hiện tại).
+
+## Claude — 26/11/2026 (15:30): chọn và lưu mẫu website thật theo BE `72f2062` (CHƯA commit)
+
+- Duy: "Làm luôn" sau khi kéo BE mẫu website.
+- Đã đổi:
+  - `src/features/backend-website/model.ts`: `themeConfigurationSchema`, `websiteThemeSchema`; `websiteSchema`/`siteContentSchema` thêm `themeConfiguration` (nullish). `themeLook(code)` map mã BE → lớp CSS (`DEFAULT`, `RONG_MAY` → `rong-may`; `HERITAGE` → `heritage`; `GARDEN` → `garden`; `RONG_PHUONG` → `rong-phuong`; mã lạ → null). `ownLayoutThemes` = DEFAULT, RONG_MAY: trang `/website` giữ bố cục đầy đủ cũ.
+  - `repository.ts`: `themes()` (`GET /website-themes?page=0&size=50`, lọc `active`), `setTheme(clanId, version, code)` (`PATCH /clans/{id}/website` `{version, theme}`; BE cho đổi riêng mẫu cả khi trang đang xuất bản). `queries.ts`: `useWebsiteThemes`.
+  - `WebsiteAppearancePreview.tsx`: thẻ mẫu lấy từ BE (bỏ mã FE chưa vẽ được), cộng thẻ "Cổ trang sơn son" chỉ xem thử; nhãn "Đang dùng"; nút "Dùng mẫu này" (tắt khi đang dùng/chỉ xem thử/đang gửi); báo "Đã đổi trang dòng họ sang mẫu “…”."; lỗi thì tải lại website; đọc danh sách mẫu lỗi thì mọi thẻ chỉ xem thử. Ảnh/bản đồ/mục cây vẫn "Đang hoàn thiện" (BE chưa có trường).
+  - `ApiWebsiteEditorPage.tsx`: nút "Xem thử giao diện" chỉ hiện khi đã có trang (cần `version`).
+  - `SitePreview.tsx`: `postHref` → bản "live": hiện mọi bài, bài là link, lời giới thiệu không cắt, chân trang như trang thật.
+  - `ApiWebsitePage.tsx`: mẫu HERITAGE/GARDEN/RONG_PHUONG vẽ bằng `SitePreview` trong `.api-site-appearance-canvas.api-site-themed.is-<mẫu>`, kèm "Sự kiện sắp tới", "Xem thêm bài viết", "Xem cây gia phả", "Chỉnh sửa trang" (chủ). CSS: `.api-site-themed` mang biến `--cs-*` để mục sự kiện giữ màu; Rồng phượng đổi nét cọ sang son đỏ.
+  - Test: `tests/support/website-themes.ts` (5 mẫu như seed V28); `backend-clan-website.spec.ts` ca mới "the owner picks a theme the server offers…" (PATCH đúng `{version, theme}`, trang thành viên vẽ Rồng phượng, bài mở được, có sự kiện, không cuộn ngang); ca Cổ trang: 6 thẻ, nút tắt, không ghi; `api-stitch-screens.spec.ts`: 6 thẻ, "Mặc định" được chọn sẵn.
+- Còn dở: Cổ trang cần BE thêm layout `CO_TRANG` + dòng seed; mẫu dạng preview đơn giản hơn trang DEFAULT (không ảnh nhà thờ, không footer riêng). Chưa thử ghi thật trên Docker (Duy tự thử).
+- 26/11 (16:00) soát lỗi đổi mẫu theo yêu cầu Duy (dữ liệu khó + đổi qua lại):
+  - Sửa: (1) khung "Xem trước trực tiếp" ở `/website/edit` nay vẽ theo mẫu đang dùng (`themeLook(site.theme)`, DEFAULT → `rong-may` như trang thật); (2) trang mẫu (HERITAGE/GARDEN/RONG_PHUONG) chỉ để đoạn đầu lời giới thiệu trên băng tiêu đề, toàn bộ lời giới thiệu ở mục "Lời nói đầu" (`.api-site-preview-intro`, role region) thay vì nhồi 5.000 ký tự vào băng; (3) trang DEFAULT (lỗi có từ trước): từ/đường dẫn rất dài trong lời giới thiệu và tên bài bị cắt ở mép phải → `overflow-wrap: anywhere` + `min-width: 0`; (4) thẻ "chỉ xem thử" (Cổ trang) tự ẩn khi BE đã có mã đó.
+  - Test mới trong `backend-clan-website.spec.ts`: đổi qua lại Rồng phượng → Truyền thống → Mặc định (PATCH đúng version tăng dần, lời giới thiệu dài + link dài, 5 bài, tên `<script>` hiện như chữ, bài không ngày ghi "Đã đăng", không tràn, khung xem trước đổi theo); lỗi: danh sách mẫu 500 (mọi thẻ chỉ xem thử, thử lại được), 409 xung đột và 400 mẫu bị tắt (báo "Chưa đổi được mẫu", không báo đã đổi, lần sau gửi version mới).
+  - Thử thật Docker: tạo trang Họ Đỗ (clan 900002, slug `ho-do-gia-lap`, 3 bài, đã xuất bản) bằng API BE (script scratchpad `seed-ho-do-site.mjs`), đổi qua 5 mẫu bằng giao diện thật rồi trả về DEFAULT (version 6). Sao lưu trước: `db-backup\before-theme-live-test.dump`. Spec cục bộ: `playwright-report/local/review/theme-{stress,live-switch}-2026-11-26.spec.ts`.
+  - Còn: tiêu đề "Sự kiện sắp tới" (nét cọ) và "Lời nói đầu"/"Bài viết mới" (kiểu mẫu) chưa đồng bộ kiểu chữ trong trang mẫu; khổ 390 px chưa kiểm được bằng bộ test (hàm đăng nhập chỉ có thanh bên desktop).

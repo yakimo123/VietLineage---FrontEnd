@@ -100,6 +100,18 @@ const siteContentQuery = (userId: string, clanId: number) => ({
   },
 });
 
+/** Themes the owner may choose; read only while the appearance dialog is open. */
+export function useWebsiteThemes(enabled: boolean) {
+  const { userId } = useApiClan();
+  return useQuery({
+    queryKey: ['api', userId, 'website-themes'],
+    queryFn: ({ signal }) => repository.themes(signal),
+    enabled,
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
 /** What members read: only a published website answers; otherwise null. */
 export function useSiteContent(clanId: number) {
   const { userId } = useApiClan();

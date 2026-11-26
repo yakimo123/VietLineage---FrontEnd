@@ -1,6 +1,26 @@
 import { z } from 'zod';
 import { serverId } from '@/features/backend-clan/model';
 const version = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+/** BE 72f2062: a theme's look (colours are #RRGGBB). The page draws the layout it names. */
+export const themeConfigurationSchema = z.object({
+  layout: z.string(),
+  font: z.string(),
+  primaryColor: z.string(),
+  backgroundColor: z.string(),
+  textColor: z.string(),
+  accentColor: z.string(),
+  backgroundImageUrl: z.string().nullish(),
+});
+export const websiteThemeSchema = z.object({
+  id: serverId,
+  code: z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/),
+  name: z.string(),
+  description: z.string(),
+  previewImageUrl: z.string().nullish(),
+  active: z.boolean(),
+  version,
+  configuration: themeConfigurationSchema,
+});
 export const websiteSchema = z.object({
   id: serverId,
   clanId: serverId,
@@ -11,13 +31,31 @@ export const websiteSchema = z.object({
   visibility: z.enum(['PRIVATE', 'PUBLIC', 'PROTECTED']),
   isPublished: z.boolean(),
   version,
+  themeConfiguration: themeConfigurationSchema.nullish(),
 });
 export const siteContentSchema = z.object({
   slug: z.string(),
   title: z.string(),
   description: z.string(),
   theme: z.string(),
+  themeConfiguration: themeConfigurationSchema.nullish(),
 });
+export type WebsiteTheme = z.infer<typeof websiteThemeSchema>;
+/**
+ * The look this app draws for each theme the server stores. DEFAULT and RONG_MAY are the clan page
+ * as it has always been (green dragons, red scroll on cream); the others use the matching preview.
+ */
+const themeLooks: Record<string, string> = {
+  DEFAULT: 'rong-may',
+  HERITAGE: 'heritage',
+  GARDEN: 'garden',
+  RONG_PHUONG: 'rong-phuong',
+  RONG_MAY: 'rong-may',
+};
+export const themeLook = (code: string | null | undefined) =>
+  code ? (themeLooks[code] ?? null) : null;
+/** The page keeps its own full layout for these; any other known theme is drawn from the preview. */
+export const ownLayoutThemes = new Set(['DEFAULT', 'RONG_MAY']);
 export const postSummarySchema = z.object({
   id: serverId,
   slug: z.string(),

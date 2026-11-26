@@ -11,6 +11,7 @@ import {
   watchConsole,
   type Handler,
 } from '../support/stitch-replay';
+import { websiteThemes } from '../support/website-themes';
 
 /**
  * Server mode keeps the Stitch screens: same sidebar, URLs and layouts, filled from the clan API.
@@ -133,7 +134,10 @@ test('owner previews ancestors and website, then sees the real term form without
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   const rec = recording('owner');
-  const traffic = await serve(page, rec, subscriptionReads(true));
+  const traffic = await serve(page, rec, {
+    ...subscriptionReads(true),
+    'GET /website-themes': answer(200, paged(websiteThemes, 50)),
+  });
   const problems = watchConsole(page);
   await signIn(page, rec);
 
@@ -164,8 +168,9 @@ test('owner previews ancestors and website, then sees the real term form without
   await page.getByRole('button', { name: 'Xem thử giao diện', exact: true }).click();
   const appearance = page.getByRole('dialog', { name: 'Xem thử giao diện website' });
   const themes = appearance.getByRole('group', { name: 'Mẫu giao diện' });
-  await expect(themes.getByRole('radio')).toHaveCount(5);
-  await expect(themes.getByRole('radio', { name: /Truyền thống/ })).toBeChecked();
+  // The server's five themes and the preview-only old-court one; the page uses DEFAULT now.
+  await expect(themes.getByRole('radio')).toHaveCount(6);
+  await expect(themes.getByRole('radio', { name: /Mặc định/ })).toBeChecked();
   await themes.getByText('Xanh thanh nhã', { exact: true }).click();
   await expect(themes.getByRole('radio', { name: /Xanh thanh nhã/ })).toBeChecked();
   await expect(themes.locator('label.is-selected')).toHaveCount(1);

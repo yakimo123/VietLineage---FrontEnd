@@ -11,6 +11,7 @@ import {
   signIn,
   type Handler,
 } from '../support/stitch-replay';
+import { websiteThemes } from '../support/website-themes';
 
 /**
  * The clan page editor (Quản trị → Trang dòng họ), the clan page members read, the personal
@@ -676,13 +677,15 @@ test('the old-court lacquer theme moves like the live frame, stands still for re
     if (pathname.startsWith('/assets/website-themes/co-trang/'))
       artwork.set(pathname, response.status());
   });
-  const traffic = await serve(page, rec);
+  const traffic = await serve(page, rec, {
+    'GET /website-themes': answer(200, paged(websiteThemes, 50)),
+  });
   await signIn(page, rec);
   await go(page, '/website/edit');
   await page.getByRole('button', { name: 'Xem thử giao diện', exact: true }).click();
   const appearance = page.getByRole('dialog', { name: 'Xem thử giao diện website' });
   const themes = appearance.getByRole('group', { name: 'Mẫu giao diện' });
-  await expect(themes.getByRole('radio')).toHaveCount(5);
+  await expect(themes.getByRole('radio')).toHaveCount(6);
   await themes.getByText('Cổ trang sơn son', { exact: true }).click();
   await expect(themes.getByRole('radio', { name: /Cổ trang sơn son/ })).toBeChecked();
   await expect(themes.locator('label.is-selected')).toHaveCount(1);
@@ -748,9 +751,270 @@ test('the old-court lacquer theme moves like the live frame, stands still for re
   expect(await lantern()).toContain('/assets/website-themes/co-trang/den-long.webp');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect.poll(moving).toContain('co-trang-fall');
-  // Trying a theme is a preview only: the server keeps DEFAULT, nothing is written.
+  // The server has no such theme yet: it can be looked at, not chosen, and nothing is written.
+  await expect(appearance.getByRole('button', { name: 'Dùng mẫu này' })).toBeDisabled();
+  await expect(appearance.getByText(/Hệ thống chưa có mẫu này/)).toBeVisible();
   await appearance.getByRole('button', { name: 'Đóng', exact: true }).last().click();
   await expect(appearance).toHaveCount(0);
   expect(traffic.misses).toEqual([]);
   expect(traffic.writes).toEqual([]);
+});
+
+test('the owner picks a theme the server offers and the clan page is then drawn in it', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const server = siteServer();
+  const offered = [
+    ...websiteThemes,
+    // A theme this app cannot draw yet is left out, not shown as another one.
+    { ...websiteThemes[1]!, id: 9, code: 'NEON', name: 'Đèn neon' },
+  ];
+  const traffic = await serve(page, rec, {
+    'GET /clans/3/website': server.read,
+    'GET /website-themes': answer(200, paged(offered, 50)),
+    'PATCH /clans/3/website': async (route, call) => {
+      server.state.patches.push(call.body);
+      const body = call.body as { theme: string };
+      server.state.site = {
+        ...server.state.site,
+        theme: body.theme,
+        version: server.state.site.version + 1,
+      };
+      return route.fulfill({ json: envelope(200, server.state.site) });
+    },
+    'GET /clans/3/website/content': (route) =>
+      route.fulfill({
+        json: envelope(200, { ...readerSite, theme: server.state.site.theme }),
+      }),
+    'GET /clans/3/website/content/posts': answer(200, paged(readerPosts, 10)),
+  });
+  await signIn(page, rec);
+  await go(page, '/website/edit');
+  await page.getByRole('button', { name: 'Xem thử giao diện', exact: true }).click();
+  const appearance = page.getByRole('dialog', { name: 'Xem thử giao diện website' });
+  const themes = appearance.getByRole('group', { name: 'Mẫu giao diện' });
+  // The server's five themes, then the preview-only old-court one; the unknown NEON is left out.
+  await expect(themes.getByRole('radio')).toHaveCount(6);
+  await expect(themes).not.toContainText('Đèn neon');
+  await expect(themes.getByRole('radio', { name: /Mặc định/ })).toBeChecked();
+  await expect(themes.locator('label.is-selected')).toContainText('Đang dùng');
+  const use = appearance.getByRole('button', { name: 'Dùng mẫu này' });
+  await expect(use).toBeDisabled();
+  await expect(appearance.getByText('Trang dòng họ đang dùng mẫu này.')).toBeVisible();
+
+  await themes.getByText('Rồng phượng', { exact: true }).click();
+  await expect(use).toBeEnabled();
+  await use.click();
+  await expect(appearance.getByRole('status')).toHaveText(
+    'Đã đổi trang dòng họ sang mẫu “Rồng phượng”.',
+  );
+  expect(server.state.patches).toEqual([{ version: recordedSite.version, theme: 'RONG_PHUONG' }]);
+  await expect(themes.locator('label.is-selected')).toContainText('Đang dùng');
+  await expect(use).toBeDisabled();
+  await appearance.getByRole('button', { name: 'Đóng', exact: true }).last().click();
+
+  // Members now read the page in that theme: title, full intro, posts that open, next events.
+  await go(page, '/website');
+  const themed = page.locator('.api-site-themed.is-rong-phuong');
+  await expect(themed).toBeVisible();
+  await expect(themed.locator('.api-site-preview-hero h3')).toHaveText(readerSite.title);
+  // The banner keeps the opening paragraph; the whole intro is read just below it.
+  await expect(themed.locator('.api-site-preview-hero p')).toHaveText(
+    'Họ Lê Đình khởi nghiệp từ một làng ven sông.',
+  );
+  await expect(themed.getByRole('region', { name: 'Lời nói đầu' })).toContainText(
+    'Trang này là nơi cả họ cùng giữ gia phả.',
+  );
+  await expect(themed.getByRole('heading', { name: 'Sự kiện sắp tới' })).toBeVisible();
+  await expect(themed.getByText('Bản xem thử giao diện')).toHaveCount(0);
+  const firstPost = themed.getByRole('link', { name: /Thư mời dự lễ giỗ cụ tổ/ });
+  await expect(firstPost).toHaveAttribute('href', '/website?post=thu-moi-gio-to');
+  await expect(themed.getByRole('link', { name: 'Chỉnh sửa trang' })).toBeVisible();
+  await expectNoSideScroll(page);
+  await expectPlainWords(page, 'themed clan page');
+  await page.screenshot({ path: testInfo.outputPath('website-themed-rong-phuong.png') });
+  expect(traffic.misses).toEqual([]);
+  expect(traffic.unauthorized).toEqual([]);
+});
+
+test('switching themes back and forth keeps the page whole: long intro, every post, the right look each time', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const server = siteServer();
+  const intro = [
+    'Đoạn mở đầu ngắn gọn về dòng họ.',
+    `Đoạn hai có một đường dẫn rất dài https://vietlineage.example/${'duong-dan-'.repeat(30)} và chữ <b>lạ</b> & "trích".`,
+    'Đoạn cuối: con cháu giữ gia phả.',
+  ].join('\n\n');
+  const posts = Array.from({ length: 5 }, (_, index) => ({
+    slug: `bai-${index + 1}`,
+    title: index === 0 ? '<script>alert(1)</script> & “ngoặc kép”' : `Bài số ${index + 1}`,
+    excerpt: null,
+    publishedAt: index === 1 ? null : '2026-10-20T03:19:34Z',
+  }));
+  const dialogs: string[] = [];
+  page.on('dialog', (dialog) => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  const traffic = await serve(page, rec, {
+    'GET /clans/3/website': server.read,
+    'GET /website-themes': answer(200, paged(websiteThemes, 50)),
+    'PATCH /clans/3/website': async (route, call) => {
+      server.state.patches.push(call.body);
+      const body = call.body as { theme: string; version: number };
+      server.state.site = {
+        ...server.state.site,
+        theme: body.theme,
+        version: server.state.site.version + 1,
+      };
+      return route.fulfill({ json: envelope(200, server.state.site) });
+    },
+    'GET /clans/3/website/content': (route) =>
+      route.fulfill({
+        json: envelope(200, { ...readerSite, description: intro, theme: server.state.site.theme }),
+      }),
+    'GET /clans/3/website/content/posts': answer(200, paged(posts, 10)),
+  });
+  await signIn(page, rec);
+  const looks: Record<string, string> = {
+    'Mặc định': 'rong-may',
+    'Truyền thống': 'heritage',
+    'Rồng phượng': 'rong-phuong',
+  };
+  const choose = async (name: string) => {
+    await go(page, '/website/edit');
+    await page.getByRole('button', { name: 'Xem thử giao diện', exact: true }).click();
+    const appearance = page.getByRole('dialog', { name: 'Xem thử giao diện website' });
+    await appearance
+      .getByRole('group', { name: 'Mẫu giao diện' })
+      .getByText(name, { exact: true })
+      .click();
+    await appearance.getByRole('button', { name: 'Dùng mẫu này' }).click();
+    await expect(appearance.getByRole('status')).toHaveText(
+      `Đã đổi trang dòng họ sang mẫu “${name}”.`,
+    );
+    await appearance.getByRole('button', { name: 'Đóng', exact: true }).last().click();
+    // The editor's own live preview follows the theme now in use.
+    await expect(page.locator('.public-editor-preview-scroll')).toHaveClass(
+      new RegExp(`is-${looks[name]}`),
+    );
+    await go(page, '/website');
+  };
+
+  for (const name of ['Rồng phượng', 'Truyền thống']) {
+    await choose(name);
+    const themed = page.locator(`.api-site-themed.is-${looks[name]}`);
+    await expect(themed).toBeVisible();
+    // The banner keeps the opening paragraph; the whole intro is read below it, link and all.
+    await expect(themed.locator('.api-site-preview-hero p')).toHaveText(
+      'Đoạn mở đầu ngắn gọn về dòng họ.',
+    );
+    const whole = themed.getByRole('region', { name: 'Lời nói đầu' });
+    await expect(whole.locator('p')).toHaveCount(3);
+    await expect(whole).toContainText('Đoạn cuối: con cháu giữ gia phả.');
+    await expect(whole).toContainText('<b>lạ</b> & "trích"');
+    // Every post is listed and opens; odd titles are shown as words; an undated post says so.
+    await expect(themed.locator('.api-site-preview-body > article')).toHaveCount(5);
+    await expect(
+      themed.getByRole('link', { name: /<script>alert\(1\)<\/script>/ }),
+    ).toHaveAttribute('href', '/website?post=bai-1');
+    await expect(themed.locator('.api-site-preview-body > article').nth(1)).toContainText(
+      'Đã đăng',
+    );
+    await expectNoSideScroll(page);
+    expect(
+      await themed.evaluate(
+        (node) =>
+          [...node.querySelectorAll<HTMLElement>('p, strong, h3')].filter(
+            (el) => el.scrollWidth > el.clientWidth + 2,
+          ).length,
+      ),
+    ).toBe(0);
+  }
+  // Back to the default: the full clan page layout returns, with the same long intro wrapped.
+  await choose('Mặc định');
+  await expect(page.locator('.api-site-themed')).toHaveCount(0);
+  await expect(page.locator('.api-clan-site .api-clan-site-intro-text p')).toHaveCount(3);
+  await expectNoSideScroll(page);
+  expect(server.state.patches).toEqual([
+    { version: recordedSite.version, theme: 'RONG_PHUONG' },
+    { version: recordedSite.version + 1, theme: 'HERITAGE' },
+    { version: recordedSite.version + 2, theme: 'DEFAULT' },
+  ]);
+  expect(dialogs).toEqual([]);
+  expect(traffic.misses).toEqual([]);
+});
+
+test('a theme change that fails says so, reloads the page and never pretends it was saved', async ({
+  page,
+}) => {
+  const server = siteServer();
+  let mode: 'stale' | 'switched-off' | 'ok' = 'stale';
+  let themesDown = true;
+  const traffic = await serve(page, rec, {
+    'GET /clans/3/website': server.read,
+    'GET /website-themes': (route) => {
+      return themesDown
+        ? route.fulfill({ status: 500, json: envelope(500, null, 'INTERNAL_ERROR') })
+        : route.fulfill({ json: envelope(200, paged(websiteThemes, 50)) });
+    },
+    'PATCH /clans/3/website': async (route, call) => {
+      server.state.patches.push(call.body);
+      if (mode === 'stale') {
+        // Someone else saved meanwhile: the server holds a newer copy.
+        server.state.site = { ...server.state.site, version: server.state.site.version + 1 };
+        return route.fulfill({
+          status: 409,
+          json: envelope(409, null, 'WEBSITE_VERSION_CONFLICT'),
+        });
+      }
+      if (mode === 'switched-off')
+        return route.fulfill({ status: 400, json: envelope(400, null, 'WEBSITE_INVALID') });
+      const body = call.body as { theme: string };
+      server.state.site = {
+        ...server.state.site,
+        theme: body.theme,
+        version: server.state.site.version + 1,
+      };
+      return route.fulfill({ json: envelope(200, server.state.site) });
+    },
+  });
+  await signIn(page, rec);
+  await go(page, '/website/edit');
+  await page.getByRole('button', { name: 'Xem thử giao diện', exact: true }).click();
+  const appearance = page.getByRole('dialog', { name: 'Xem thử giao diện website' });
+  const themes = appearance.getByRole('group', { name: 'Mẫu giao diện' });
+  const use = appearance.getByRole('button', { name: 'Dùng mẫu này' });
+  // The list could not be read: every look is a preview only, and that is said plainly.
+  await expect(appearance.getByText(/Chưa đọc được các mẫu của hệ thống/)).toBeVisible();
+  await expect(use).toBeDisabled();
+  await themes.getByText('Rồng phượng', { exact: true }).click();
+  await expect(use).toBeDisabled();
+  await expect(appearance.getByText(/Chưa đọc được danh sách mẫu/)).toBeVisible();
+  themesDown = false;
+  await appearance.getByRole('button', { name: /Thử lại/ }).click();
+  await expect(themes.getByRole('radio')).toHaveCount(6);
+
+  // A stale copy: refused and explained; the page is read again, the next try sends the new version.
+  await themes.getByText('Rồng phượng', { exact: true }).click();
+  await use.click();
+  await expect(appearance.getByText(/Chưa đổi được mẫu/)).toBeVisible();
+  await expect(appearance.getByText(/Đã đổi trang dòng họ/)).toHaveCount(0);
+  await expect(themes.locator('label.is-selected')).not.toContainText('Đang dùng');
+  // A theme switched off meanwhile: refused the same way.
+  mode = 'switched-off';
+  await use.click();
+  await expect(appearance.getByText(/Chưa đổi được mẫu/)).toBeVisible();
+  mode = 'ok';
+  await use.click();
+  await expect(appearance.getByText('Đã đổi trang dòng họ sang mẫu “Rồng phượng”.')).toBeVisible();
+  expect(server.state.patches).toEqual([
+    { version: recordedSite.version, theme: 'RONG_PHUONG' },
+    { version: recordedSite.version + 1, theme: 'RONG_PHUONG' },
+    { version: recordedSite.version + 1, theme: 'RONG_PHUONG' },
+  ]);
+  expect(traffic.misses).toEqual([]);
 });

@@ -32,7 +32,7 @@ import {
 } from '@/features/backend-workspace/WorkspaceStates';
 import { OwnerOnly } from '@/features/backend-admin/AdminFrame';
 import { backendWebsiteRepository as repository } from '../repository';
-import { audienceReaders, audienceShort, type BackendWebsite } from '../model';
+import { audienceReaders, audienceShort, themeLook, type BackendWebsite } from '../model';
 import { rememberCodesEnded } from '../code-reset';
 import { useManagedPosts, useManagedWebsite, useSlugCheck } from '../queries';
 import { SitePreview, type PreviewMode } from './SitePreview';
@@ -70,7 +70,7 @@ function Editor() {
         description="Lời giới thiệu và bài viết để cả dòng họ cùng đọc, cùng nhớ."
         actions={
           <>
-            {site.isSuccess && (
+            {site.data && (
               <button
                 type="button"
                 className="button button-secondary"
@@ -102,12 +102,15 @@ function Editor() {
       ) : (
         <CreateWebsite />
       )}
-      {appearanceOpen && site.isSuccess && (
+      {appearanceOpen && site.data && (
         <WebsiteAppearancePreview
           key={clanId}
+          clanId={clanId}
           clanName={clan.name}
-          title={site.data?.title ?? clan.name}
-          description={site.data?.description ?? clan.description ?? ''}
+          title={site.data.title}
+          description={site.data.description}
+          theme={site.data.theme}
+          version={site.data.version}
           posts={published.data?.pages.flatMap((page) => page.content) ?? []}
           onClose={() => setAppearanceOpen(false)}
         />
@@ -655,7 +658,10 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
                 {sizeGlide.pill}
               </div>
             </div>
-            <div className="public-editor-preview-scroll">
+            {/* Drawn in the theme the page uses now, so what is typed is seen as members will see it. */}
+            <div
+              className={`public-editor-preview-scroll api-site-appearance-canvas is-${themeLook(site.theme) ?? 'rong-may'}`}
+            >
               <SitePreview
                 clanName={clan.name}
                 title={title}
