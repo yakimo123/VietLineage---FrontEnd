@@ -35,9 +35,9 @@ test('family comparison restores the original image, matching framing and gold a
   await page.getByRole('slider', { name: 'So sánh ảnh minh họa' }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('slider')).toHaveValue('51');
-  await expect(page.locator('.home-ai-note')).toContainText('đang được phát triển');
+  await expect(page.locator('.home-ai-note')).toContainText('Thư viện di sản');
   await action.click();
-  await expect(page).toHaveURL(/\/login\?returnTo=%2Fheritage%2Frestore$/);
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Frestoration$/);
 });
 
 test('public clan recovers Stitch gold and lacquer accents without white on light gold', async ({
