@@ -160,7 +160,7 @@ export const stitchScreens: readonly StitchScreen[] = [
     id: 21,
     source: 'ph_c_h_i_nh_ai_vietlineage',
     title: 'Phục hồi ảnh tổ tiên bằng AI',
-    path: '/heritage/restore',
+    path: '/restoration',
     group: 'Di sản & sự kiện',
     note: 'Không giả lập kết quả AI; dịch vụ chưa kết nối',
   },

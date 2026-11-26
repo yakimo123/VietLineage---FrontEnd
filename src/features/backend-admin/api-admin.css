@@ -1,5 +1,28 @@
 /* Server-connected administration: small additions on top of the Stitch administration.css. */
 
+.processing-center-tabs a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 8px 2px;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.processing-center-tabs a.active {
+  color: var(--green);
+  border-bottom-color: var(--green);
+}
+.processing-center-tabs a span {
+  padding: 0 8px;
+  border-radius: 10px;
+  background: #e9e2d4;
+  font-size: 12px;
+}
+
 /* ---------- account editor (Ban liên lạc & phân quyền) ---------- */
 .api-person-editor {
   position: sticky;

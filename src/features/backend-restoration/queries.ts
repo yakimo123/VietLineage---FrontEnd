@@ -1,28 +1,33 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApiClan } from '@/features/backend-workspace/clan-context';
-import { movingStatuses } from './model';
+import { movingStatuses, type RestorationStatus } from './model';
 import { restorationRepository as repository } from './repository';
 
 /** Every read is scoped to the signed-in account and the clan being viewed. */
 const base = (userId: string, clanId: number) => ['api', userId, 'restoration', clanId] as const;
 
-export function useRestorationUsage(clanId: number, enabled: boolean) {
+export function useRestorationUsage(clanId: number, enabled: boolean, periodId?: number) {
   const { userId } = useApiClan();
   return useQuery({
-    queryKey: [...base(userId, clanId), 'usage'],
-    queryFn: ({ signal }) => repository.usage(clanId, signal),
+    queryKey: [...base(userId, clanId), 'usage', periodId ?? null],
+    queryFn: ({ signal }) => repository.usage(clanId, signal, periodId),
     enabled,
     retry: false,
     staleTime: 15_000,
   });
 }
 
-export function useRestorationRequests(clanId: number, page: number, enabled: boolean) {
+export function useRestorationRequests(
+  clanId: number,
+  page: number,
+  enabled: boolean,
+  status: '' | RestorationStatus = '',
+) {
   const { userId } = useApiClan();
   return useQuery({
-    queryKey: [...base(userId, clanId), 'requests', page],
-    queryFn: ({ signal }) => repository.requests(clanId, page, signal),
+    queryKey: [...base(userId, clanId), 'requests', status, page],
+    queryFn: ({ signal }) => repository.requests(clanId, page, signal, status),
     enabled,
     placeholderData: keepPreviousData,
     retry: false,
@@ -32,6 +37,23 @@ export function useRestorationRequests(clanId: number, page: number, enabled: bo
       query.state.data?.content.some((request) => movingStatuses.has(request.status))
         ? 5_000
         : false,
+  });
+}
+
+export function useRestorationRequestDetail(
+  clanId: number,
+  requestId: number | null,
+  enabled: boolean,
+) {
+  const { userId } = useApiClan();
+  return useQuery({
+    queryKey: [...base(userId, clanId), 'request', requestId],
+    queryFn: ({ signal }) => repository.requestDetail(clanId, requestId!, signal),
+    enabled: enabled && requestId !== null,
+    retry: false,
+    staleTime: 3_000,
+    refetchInterval: (query) =>
+      query.state.data && movingStatuses.has(query.state.data.status) ? 4_000 : false,
   });
 }
 
@@ -72,5 +94,6 @@ export function useRefreshRestoration(clanId: number) {
     Promise.all([
       client.invalidateQueries({ queryKey: [...base(userId, clanId), 'usage'] }),
       client.invalidateQueries({ queryKey: [...base(userId, clanId), 'requests'] }),
+      client.invalidateQueries({ queryKey: [...base(userId, clanId), 'request'] }),
     ]);
 }

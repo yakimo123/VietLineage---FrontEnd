@@ -5,6 +5,7 @@ import {
   Search,
   CalendarDays,
   Images,
+  Sparkles,
   Settings,
   UserRound,
   ShieldCheck,
@@ -29,6 +30,7 @@ export const stitchNavigation: ShellNavItem[] = [
   { to: '/events', label: 'Sự kiện dòng họ', icon: CalendarDays, group: 'Hoạt động dòng họ' },
   { to: '/donations', label: 'Đóng góp dòng họ', icon: HeartHandshake, group: 'Hoạt động dòng họ' },
   { to: '/heritage', label: 'Thư viện di sản', icon: Images, group: 'Hoạt động dòng họ' },
+  { to: '/restoration', label: 'Phục hồi ảnh AI', icon: Sparkles, group: 'Hoạt động dòng họ' },
   // Hộp thư
   { to: '/notifications', label: 'Thông báo', icon: Bell, group: 'Hộp thư' },
   { to: '/requests', label: 'Yêu cầu & phản ánh', icon: ClipboardList, group: 'Hộp thư' },

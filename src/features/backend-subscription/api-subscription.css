@@ -86,8 +86,85 @@
   flex-shrink: 0;
   color: var(--gold-text);
 }
+.api-subscription-transfer-dialog {
+  width: min(640px, calc(100vw - 32px));
+}
+.api-subscription-transfer-dialog .subscription-dialog-icon.is-success {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.api-subscription-transfer-dialog .subscription-dialog-icon.is-stopped {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.api-subscription-transfer-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.api-subscription-transfer-dialog .api-subscription-return {
+  margin: 18px 0;
+}
+.api-subscription-transfer-receipt {
+  padding: 16px;
+  margin: 0 0 18px;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.api-subscription-transfer-body {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 18px;
+  align-items: start;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.api-subscription-qr-box {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+}
+.api-subscription-qr-box img {
+  display: block;
+  border-radius: 6px;
+}
+.api-subscription-qr-box small {
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+.api-subscription-bank-details {
+  align-self: center;
+}
+.api-subscription-copy-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.api-subscription-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  font-size: 11px;
+  min-height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
 @media (max-width: 800px) {
   .api-subscription-page .subscription-usage-grid.api-subscription-usage {
+    grid-template-columns: 1fr;
+  }
+  .api-subscription-transfer-body {
     grid-template-columns: 1fr;
   }
 }

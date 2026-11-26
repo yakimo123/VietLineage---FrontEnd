@@ -8,7 +8,6 @@ import {
   GitFork,
   Info,
   Languages,
-  MoonStar,
   RotateCcw,
   Save,
   Shield,
@@ -23,60 +22,16 @@ import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspac
 import type { BackendTree } from '@/features/backend-workspace/model';
 import { backendClanRepository } from '@/features/backend-clan/repository';
 import { genealogyRepository } from '@/features/backend-genealogy/repository';
-import {
-  defaultTerm,
-  overrideProblem,
-  termGroups,
-  type KinshipTerm,
-  type Vocabulary,
-} from './kinship-terms';
+import { overrideProblem, type Vocabulary } from './kinship-terms';
 import '@/features/settings/settings.css';
 import '@/features/backend-members/api-members.css';
 import './api-settings.css';
 
-type Choice<T extends string> = { value: T; title: string; text: string };
 const vocabularies: { value: Vocabulary; label: string }[] = [
   { value: 'NORTHERN', label: 'Miền Bắc' },
   { value: 'CENTRAL', label: 'Miền Trung' },
   { value: 'SOUTHERN', label: 'Miền Nam' },
 ];
-const leapPolicies: Choice<'UNSPECIFIED' | 'REGULAR_MONTH' | 'LEAP_ONLY' | 'BOTH'>[] = [
-  {
-    value: 'UNSPECIFIED',
-    title: 'Chưa thống nhất',
-    text: 'Ngày giỗ ghi vào tháng nhuận sẽ chưa được tự tính lịch.',
-  },
-  {
-    value: 'REGULAR_MONTH',
-    title: 'Làm vào tháng thường',
-    text: 'Mỗi năm làm giỗ vào tháng cùng tên, không nhuận.',
-  },
-  {
-    value: 'LEAP_ONLY',
-    title: 'Chỉ làm vào tháng nhuận',
-    text: 'Chỉ những năm có đúng tháng nhuận đó mới có ngày giỗ.',
-  },
-  {
-    value: 'BOTH',
-    title: 'Cả hai',
-    text: 'Mỗi năm làm vào tháng thường; năm có tháng nhuận làm thêm một lần.',
-  },
-];
-const day30Policies: Choice<'UNSPECIFIED' | 'LAST_DAY' | 'EXACT_ONLY'>[] = [
-  {
-    value: 'UNSPECIFIED',
-    title: 'Chưa thống nhất',
-    text: 'Năm tháng đó chỉ có 29 ngày, ngày giỗ sẽ chưa được tự tính.',
-  },
-  { value: 'LAST_DAY', title: 'Làm vào ngày cuối tháng', text: 'Tháng thiếu thì làm giỗ ngày 29.' },
-  {
-    value: 'EXACT_ONLY',
-    title: 'Chỉ làm đúng ngày 30',
-    text: 'Năm tháng thiếu sẽ không có ngày giỗ.',
-  },
-];
-const label = <T extends string>(list: Choice<T>[], value?: string | null) =>
-  list.find((item) => item.value === value)?.title ?? list[0]!.title;
 
 export function ApiSettingsPage() {
   const { clan, tree, trees, setTreeId, isOwner } = useActiveClan();
@@ -191,14 +146,6 @@ function SettingsSummary({ treeId }: { treeId?: number }) {
           <div>
             <dt>Danh xưng riêng</dt>
             <dd>{Object.keys(tree.kinshipTermOverrides ?? {}).length || 'Không có'}</dd>
-          </div>
-          <div>
-            <dt>Giỗ tháng nhuận</dt>
-            <dd>{label(leapPolicies, tree.anniversaryLeapPolicy)}</dd>
-          </div>
-          <div>
-            <dt>Giỗ ngày 30 tháng thiếu</dt>
-            <dd>{label(day30Policies, tree.anniversaryDay30Policy)}</dd>
           </div>
         </dl>
       ) : (
@@ -561,109 +508,6 @@ function TreeSettingsForm({
                 ))}
                 {juniorGlide.pill}
               </div>
-            </div>
-          </div>
-          <div className="api-settings-terms">
-            <div className="api-settings-terms-head">
-              <h3>Danh xưng với anh chị em của cha mẹ</h3>
-              <p>
-                {`Để trống để dùng từ mặc định (${vocabularies
-                  .find((item) => item.value === draft.kinshipVocabulary)
-                  ?.label.toLowerCase()}); điền nếu gia đình gọi khác, ví dụ “bác hai”, “o”, “dượng”.`}
-              </p>
-            </div>
-            <div className="api-settings-term-grid">
-              {termGroups.map((group) => (
-                <div key={group.side}>
-                  <h4>{group.side}</h4>
-                  {group.terms.map(({ term, who }) => {
-                    const fallback = defaultTerm(draft.kinshipVocabulary, term as KinshipTerm);
-                    const value = draft.overrides[term] ?? '';
-                    const issue = overrideProblem(value);
-                    return (
-                      <label
-                        key={term}
-                        className={`api-settings-term ${value.trim() ? 'is-custom' : ''}`}
-                      >
-                        <span>{who}</span>
-                        <input
-                          className="input"
-                          value={value}
-                          maxLength={40}
-                          placeholder={fallback ?? 'Gia đình tự đặt'}
-                          aria-invalid={Boolean(issue)}
-                          aria-label={`Danh xưng cho ${who.toLowerCase()}`}
-                          onChange={(event) =>
-                            set('overrides', { ...draft.overrides, [term]: event.target.value })
-                          }
-                        />
-                        {issue ? (
-                          <small className="field-error">{issue}</small>
-                        ) : !fallback && !value.trim() ? (
-                          <small className="api-settings-hint">
-                            Miền Trung mỗi nơi gọi khác, hãy điền từ của gia đình.
-                          </small>
-                        ) : null}
-                      </label>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-        <section className="card privacy-section api-settings-section">
-          <SectionHeading
-            icon={<MoonStar size={21} aria-hidden="true" />}
-            title="Ngày giỗ âm lịch"
-            text="Quy ước khi đổi ngày giỗ âm lịch sang ngày dương mỗi năm, dùng cho gợi ý sự kiện và lời nhắc."
-          />
-          <div className="api-settings-choice-block">
-            <h3>Người mất vào tháng nhuận</h3>
-            <div
-              className="api-settings-choices api-settings-choices--pairs"
-              role="radiogroup"
-              aria-label="Giỗ tháng nhuận"
-            >
-              {leapPolicies.map((option) => (
-                <label
-                  key={option.value}
-                  className={`api-settings-choice ${draft.anniversaryLeapPolicy === option.value ? 'is-selected' : ''}`}
-                >
-                  <input
-                    type="radio"
-                    name="anniversaryLeapPolicy"
-                    checked={draft.anniversaryLeapPolicy === option.value}
-                    onChange={() => set('anniversaryLeapPolicy', option.value)}
-                  />
-                  <strong>{option.title}</strong>
-                  <small>{option.text}</small>
-                </label>
-              ))}
-            </div>
-          </div>
-          <div className="api-settings-choice-block">
-            <h3>Người mất ngày 30, nhưng năm đó tháng chỉ có 29 ngày</h3>
-            <div
-              className="api-settings-choices"
-              role="radiogroup"
-              aria-label="Giỗ ngày 30 tháng thiếu"
-            >
-              {day30Policies.map((option) => (
-                <label
-                  key={option.value}
-                  className={`api-settings-choice ${draft.anniversaryDay30Policy === option.value ? 'is-selected' : ''}`}
-                >
-                  <input
-                    type="radio"
-                    name="anniversaryDay30Policy"
-                    checked={draft.anniversaryDay30Policy === option.value}
-                    onChange={() => set('anniversaryDay30Policy', option.value)}
-                  />
-                  <strong>{option.title}</strong>
-                  <small>{option.text}</small>
-                </label>
-              ))}
             </div>
           </div>
         </section>

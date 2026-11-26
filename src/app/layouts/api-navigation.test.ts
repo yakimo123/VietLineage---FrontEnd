@@ -31,6 +31,15 @@ describe('server-connected sidebar', () => {
     expect(inGroup(false, 'Website dòng họ')).toEqual([['Trang dòng họ', '/website']]);
   });
 
+  it('shows AI photo restoration as its own sidebar tab for every member', () => {
+    for (const owner of [true, false]) {
+      expect(inGroup(owner, 'Hoạt động dòng họ')).toContainEqual([
+        'Phục hồi ảnh AI',
+        '/restoration',
+      ]);
+    }
+  });
+
   it('no longer files the website under administration or its old address', () => {
     for (const owner of [true, false]) {
       const items = apiNavigation(owner);

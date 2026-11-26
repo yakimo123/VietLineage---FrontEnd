@@ -91,7 +91,7 @@ const shared = [
   '/events',
   '/events/1',
   '/heritage',
-  '/heritage/restore',
+  '/restoration',
   '/notifications',
   '/requests',
   '/requests?tab=proposals',

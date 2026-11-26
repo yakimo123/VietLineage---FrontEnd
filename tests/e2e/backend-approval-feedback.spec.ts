@@ -156,6 +156,29 @@ async function open(page: Page, count = 3) {
   return { state, traffic, errors };
 }
 
+test('processing center switches between reports and proposals without changing hook order', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/api/v1/clans/*/reports?*', (route) =>
+    route.fulfill({ json: envelope(200, paged([], 12)) }),
+  );
+  await open(page);
+  const tabs = page.getByRole('tablist', { name: 'Loại xử lý' });
+  for (let pass = 0; pass < 2; pass += 1) {
+    await tabs.getByRole('tab', { name: /^Phản ánh/ }).click();
+    await expect(page.getByRole('heading', { name: 'Trung tâm xử lý', exact: true })).toBeVisible();
+    await expect(
+      page.getByText('Chưa có phản ánh trong trang này.', { exact: true }),
+    ).toBeVisible();
+    await tabs.getByRole('tab', { name: /^Đề xuất thay đổi/ }).click();
+    await expect(rows(page)).toHaveCount(3);
+  }
+  expect(errors).toEqual([]);
+});
+
 async function decide(page: Page, decision: 'approve' | 'reject' = 'approve') {
   const first = page.locator('.admin-proposal-list > .admin-proposal').first();
   await first.scrollIntoViewIfNeeded();
@@ -351,6 +374,9 @@ test('changing clans clears private proposals while the new scope read is pendin
 }) => {
   await watchRows(page);
   const state = await stitchContracts(page, true);
+  await page.route('**/api/v1/clans/*/reports?*', (route) =>
+    route.fulfill({ json: envelope(200, paged([], 12)) }),
+  );
   const next = deferred();
   let nextStarted = false;
   await page.route('**/api/v1/family-trees/*/proposals?*', async (route) => {

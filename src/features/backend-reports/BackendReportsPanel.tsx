@@ -24,17 +24,29 @@ import type { CreateReport, ReportDetail } from './model';
 import { backendReportsRepository as repository } from './repository';
 import './reports.css';
 
-export function BackendReportsPanel(props: { clanId: number; identity: string }) {
+export function BackendReportsPanel(props: {
+  clanId: number;
+  identity: string;
+  initialTab?: 'mine' | 'queue' | 'create';
+}) {
   return (
     <div className="bkr">
       <Reports key={`${props.identity}:${props.clanId}`} {...props} />
     </div>
   );
 }
-function Reports({ clanId, identity }: { clanId: number; identity: string }) {
+function Reports({
+  clanId,
+  identity,
+  initialTab = 'mine',
+}: {
+  clanId: number;
+  identity: string;
+  initialTab?: 'mine' | 'queue' | 'create';
+}) {
   const guard = useConfirmNavigation();
   const cache = useQueryClient();
-  const [tab, setTab] = useState<'mine' | 'queue' | 'create'>('mine');
+  const [tab, setTab] = useState<'mine' | 'queue' | 'create'>(initialTab);
   const [page, setPage] = useState(0);
   const [status, setStatus] = useState<ReportDetail['status'] | ''>('');
   const [selected, select] = useState<number>();
@@ -64,8 +76,8 @@ function Reports({ clanId, identity }: { clanId: number; identity: string }) {
       description="Phản ánh nội dung là luồng riêng, không phải đề xuất sửa gia phả và không tự thay đổi hồ sơ."
     >
       <NativeNotice>
-        Kênh tiếp nhận mới và kiểm tra độc lập đang chờ chính sách máy chủ được phê duyệt. Bạn vẫn
-        có thể xem phản ánh đã có; yêu cầu mới chỉ được coi là đã gửi khi máy chủ xác nhận.
+        Phản ánh là luồng riêng với đề xuất sửa gia phả. Quản trị viên đối chiếu nội dung và ghi nhận
+        kết luận; phản ánh không tự sửa hồ sơ.
       </NativeNotice>
       <div className="native-tabs" role="group" aria-label="Kênh phản ánh">
         {(

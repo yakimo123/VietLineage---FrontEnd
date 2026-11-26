@@ -136,8 +136,8 @@ const framedScreens: ReadonlyArray<readonly [string, Screen]> = [
   ['/events/:eventId', ApiEventDetailPage],
   ['/events/:eventId/edit', ApiEventEditPage],
   ['/heritage', ApiHeritagePage],
-  ['/heritage/restore', ApiRestorationPage],
   ['/heritage/albums/:albumId', ApiHeritageAlbumPage],
+  ['/restoration', ApiRestorationPage],
   ['/notifications', ApiNotificationsPage],
   ['/requests', ApiRequestsPage],
   ['/donations', ApiDonationsPage],
@@ -158,6 +158,12 @@ function WebsiteEditorMoved() {
   return <Navigate to={`/website/edit${search}${hash}`} replace />;
 }
 
+/** The restoration page moved to its own sidebar route; old bookmarks still open it. */
+function RestorationMoved() {
+  const { search, hash } = useLocation();
+  return <Navigate to={`/restoration${search}${hash}`} replace />;
+}
+
 /** Server-connected routes: the same Stitch URLs and frame as the local demo. */
 export function apiAppRoutes() {
   registerScreens([...framedScreens, ['/platform', ApiPlatformPage]]);
@@ -167,6 +173,7 @@ export function apiAppRoutes() {
       <Route path="/join" element={<ApiJoinPage />} />
       <Route path="/families/:familySlug/join" element={<Navigate to="/join" replace />} />
       <Route path="/administration/public-page" element={<WebsiteEditorMoved />} />
+      <Route path="/heritage/restore" element={<RestorationMoved />} />
       <Route path="/platform" element={<ApiPlatformPage />} />
       <Route element={<ApiAppLayout />}>
         {framedScreens.map(([path, Screen]) => (

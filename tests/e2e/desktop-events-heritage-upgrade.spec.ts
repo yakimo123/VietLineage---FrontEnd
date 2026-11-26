@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }, info) => {
 test('restoration validation and local settings feedback stay beside their actions', async ({
   page,
 }) => {
-  await page.goto('/heritage/restore');
+  await page.goto('/restoration');
   const rights = page.getByRole('region', { name: 'Quyền sử dụng và xử lý', exact: true });
   const privacy = page.getByRole('region', {
     name: 'Quyền riêng tư bản phục hồi',
@@ -126,7 +126,7 @@ test('events and heritage desktop views preserve their layout at 1440 and 1920',
       ['form', '/events/new'],
       ['participants', '/events/gio-to-2026/participants'],
       ['heritage', '/heritage'],
-      ['restoration', '/heritage/restore'],
+      ['restoration', '/restoration'],
     ]) {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

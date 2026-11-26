@@ -85,7 +85,7 @@ test('desktop event, heritage and restoration reject corrupt images without brok
   await expect(page.getByRole('alert')).toContainText(/không phải ảnh|bị hỏng/);
   await expect(page.locator('.heritage-card')).toHaveCount(3);
 
-  await page.goto('/heritage/restore');
+  await page.goto('/restoration');
   await page.getByLabel('Tải ảnh cần phục hồi', { exact: true }).setInputFiles(brokenImage);
   await expect(page.getByRole('alert')).toContainText(/không phải ảnh|bị hỏng/);
   await expect(page.locator('.restoration-selected')).toHaveCount(0);

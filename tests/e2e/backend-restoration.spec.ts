@@ -99,17 +99,16 @@ function service(seed: { requests?: Request[]; free?: boolean; unavailable?: boo
     'GET /clans/3/media-albums': answer(200, paged([], 12)),
     'GET /clans/3/restoration-usage': (route) =>
       route.fulfill({ status: 200, json: envelope(200, state.usage) }),
-    'GET /clans/3/restoration-requests': (route) =>
-      route.fulfill({
+    'GET /clans/3/restoration-requests': (route, call) => {
+      const status = call.query.get('status');
+      const items = [...state.requests]
+        .filter((item) => !status || item.status === status)
+        .sort((a, b) => b.requestId - a.requestId);
+      return route.fulfill({
         status: 200,
-        json: envelope(
-          200,
-          paged(
-            [...state.requests].sort((a, b) => b.requestId - a.requestId),
-            10,
-          ),
-        ),
-      }),
+        json: envelope(200, paged(items, 10)),
+      });
+    },
     'POST /clans/3/restoration-uploads': (route) => {
       state.tickets += 1;
       const uploadId = 50 + state.tickets;
@@ -150,6 +149,13 @@ function service(seed: { requests?: Request[]; free?: boolean; unavailable?: boo
     },
   };
   function track(id: number) {
+    handlers[`GET /clans/3/restoration-requests/${id}`] = (route) => {
+      const found = state.requests.find((item) => item.requestId === id);
+      return route.fulfill({
+        status: found ? 200 : 404,
+        json: found ? envelope(200, found) : envelope(404, null, 'RESTORATION_NOT_FOUND'),
+      });
+    };
     handlers[`POST /clans/3/restoration-requests/${id}/cancel`] = (route) => {
       const index = state.requests.findIndex((item) => item.requestId === id);
       const cancelled = {
@@ -201,8 +207,11 @@ test('the owner sends an old picture: ticket, signed store without the session, 
   page,
 }, testInfo) => {
   const { state, traffic, errors } = await open(page, 'owner');
-  await page.getByRole('link', { name: 'Thư viện di sản', exact: true }).click();
-  await page.getByRole('link', { name: 'Phục hồi ảnh AI' }).click();
+  await page
+    .locator('aside.desktop-sidebar')
+    .getByRole('link', { name: 'Phục hồi ảnh AI', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/restoration$/);
   await expect(page.getByRole('heading', { name: 'Phục hồi ảnh AI', exact: true })).toBeVisible();
   const slots = page.locator('.api-restoration-usage');
   await expect(slots).toContainText('1/3 lượt còn lại');
@@ -270,10 +279,10 @@ test('a chosen picture not sent yet is not lost silently when the owner leaves t
   page,
 }) => {
   const { traffic, errors } = await open(page, 'owner');
-  await page.getByRole('link', { name: 'Thư viện di sản', exact: true }).click();
-  await page.getByRole('link', { name: 'Phục hồi ảnh AI' }).click();
-  await expect(page.getByRole('heading', { name: 'Phục hồi ảnh AI', exact: true })).toBeVisible();
   const sidebar = page.locator('aside.desktop-sidebar');
+  await sidebar.getByRole('link', { name: 'Phục hồi ảnh AI', exact: true }).click();
+  await expect(page).toHaveURL(/\/restoration$/);
+  await expect(page.getByRole('heading', { name: 'Phục hồi ảnh AI', exact: true })).toBeVisible();
   // Nothing chosen yet: the menu leaves at once.
   await sidebar.getByRole('link', { name: 'Bảng điều khiển' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
@@ -295,7 +304,7 @@ test('a chosen picture not sent yet is not lost silently when the owner leaves t
   await expect(leave).toBeVisible();
   await expect(leave).toContainText('Ảnh đã chọn chưa được gửi phục hồi.');
   await leave.getByRole('button', { name: 'Tiếp tục chỉnh sửa' }).click();
-  await expect(page).toHaveURL(/\/heritage\/restore$/);
+  await expect(page).toHaveURL(/\/restoration$/);
   await expect(chosen).toBeVisible();
   await expect(page.getByRole('radio', { name: /^Phục hồi và tô màu/ })).toBeChecked();
 
@@ -323,7 +332,7 @@ test('a finished request shows both pictures from short-lived links and a waitin
       request(13, 'PENDING', 'RESERVED'),
     ],
   });
-  await go(page, '/heritage/restore');
+  await go(page, '/restoration');
   const failed = page.locator('.api-restoration-request').filter({ hasText: 'Yêu cầu #11' });
   await expect(failed).toContainText('Không thành công');
   await expect(failed).toContainText('Lý do: dịch vụ AI không trả về ảnh.');
@@ -343,6 +352,32 @@ test('a finished request shows both pictures from short-lived links and a waitin
     'download',
     'phuc-hoi-12.jpg',
   );
+  await expect(page.getByRole('link', { name: 'Tải ảnh gốc' })).toHaveAttribute(
+    'download',
+    'anh-goc-12.jpg',
+  );
+  // Slider comparison mode and request detail refresh work with the real fetched blobs.
+  await page.getByRole('button', { name: 'Kéo so sánh' }).click();
+  const slider = page.getByRole('slider', {
+    name: 'Thanh kéo đối chiếu bản gốc và bản phục hồi',
+  });
+  await expect(slider).toBeVisible();
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(slider).toHaveValue('51');
+  await page.getByRole('button', { name: 'Song song' }).click();
+  await page.getByRole('button', { name: 'Cập nhật', exact: true }).click();
+  // Status filter queries BE with ?status=...
+  await page
+    .getByRole('group', { name: 'Lọc theo trạng thái' })
+    .getByRole('button', { name: 'Đã xong' })
+    .click();
+  await expect(page.locator('.api-restoration-request')).toHaveCount(1);
+  await page
+    .getByRole('group', { name: 'Lọc theo trạng thái' })
+    .getByRole('button', { name: 'Tất cả' })
+    .click();
+  await expect(page.locator('.api-restoration-request')).toHaveCount(3);
   // The pictures are fetched as files: the short-lived address never carries the session or shows up.
   const reads = state.storage.filter((call) => call.method === 'GET');
   expect(reads.map((call) => new URL(call.url).pathname).sort()).toEqual([
@@ -375,7 +410,7 @@ test('a server without the service switched on keeps the slot, and a retry is no
   page,
 }) => {
   const { state, traffic, errors } = await open(page, 'owner', { unavailable: true });
-  await go(page, '/heritage/restore');
+  await go(page, '/restoration');
   await page.locator('input[type="file"]').setInputFiles({
     name: 'ảnh cũ.jpg',
     mimeType: 'image/jpeg',
@@ -409,16 +444,79 @@ test('a server without the service switched on keeps the slot, and a retry is no
   expect(errors).toEqual([]);
 });
 
+test('if finalizing an uploaded picture fails, checking upload status recovers it without re-uploading', async ({
+  page,
+}) => {
+  const { state, traffic, errors } = await open(page, 'owner');
+  let finalizeFailed = false;
+  await page.route('**/api/v1/clans/3/restoration-uploads/*/finalize', async (route) => {
+    if (!finalizeFailed) {
+      finalizeFailed = true;
+      return route.fulfill({ status: 503, json: envelope(503, null, 'SERVICE_UNAVAILABLE') });
+    }
+    return route.fulfill({
+      status: 200,
+      json: envelope(200, {
+        uploadId: 51,
+        version: 2,
+        status: 'VERIFIED',
+        expiresAt: later,
+        file: null,
+      }),
+    });
+  });
+  await page.route('**/api/v1/clans/3/restoration-uploads/51', async (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({
+        status: 200,
+        json: envelope(200, {
+          uploadId: 51,
+          version: 2,
+          status: 'VERIFIED',
+          expiresAt: later,
+          file: null,
+        }),
+      });
+    }
+    return route.fallback();
+  });
+  await go(page, '/restoration');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'ảnh cụ.jpg',
+    mimeType: 'image/jpeg',
+    buffer: photo,
+  });
+  await page.getByRole('checkbox', { name: 'Tôi có quyền dùng ảnh này cho dòng họ.' }).check();
+  await page
+    .getByRole('checkbox', { name: /Tôi đồng ý để hệ thống gửi ảnh tới dịch vụ AI/ })
+    .check();
+  await page.getByRole('button', { name: 'Gửi phục hồi (1 lượt)' }).click();
+  await expect(page.getByText('Tệp tải lên #51:')).toBeVisible();
+  await page.getByRole('button', { name: 'Kiểm tra lại tệp' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Hệ thống đã xác nhận tệp ảnh vừa tải lên.' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Gửi phục hồi (1 lượt)' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Đã gửi yêu cầu #31' })).toBeVisible();
+  expect(state.tickets).toBe(1);
+  expect(state.storage.filter((call) => call.method === 'PUT')).toHaveLength(1);
+  expect(
+    restorationWrites(traffic.writes).filter(
+      (call) => call.path === '/clans/3/restoration-requests',
+    ),
+  ).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
 test('a clan without a paid period has no slots and is pointed to the plans', async ({ page }) => {
   const { traffic, errors } = await open(page, 'owner', { free: true });
-  await go(page, '/heritage/restore');
+  await go(page, '/restoration');
   await expect(page.locator('.api-restoration-usage')).toContainText(
     'Dòng họ chưa có kỳ gói trả phí nên chưa có lượt phục hồi ảnh.',
   );
-  await expect(page.getByRole('link', { name: 'Xem gói dịch vụ' })).toHaveAttribute(
-    'href',
-    '/subscription',
-  );
+  await expect(
+    page.locator('.api-restoration-usage').getByRole('link', { name: 'Xem gói dịch vụ' }),
+  ).toHaveAttribute('href', '/subscription');
   await page.locator('input[type="file"]').setInputFiles({
     name: 'ảnh cũ.jpg',
     mimeType: 'image/jpeg',
@@ -430,7 +528,7 @@ test('a clan without a paid period has no slots and is pointed to the plans', as
   expect(errors).toEqual([]);
 });
 
-test('a member is told the service belongs to the owner and nothing else is asked', async ({
+test('a member sees the sidebar tab, is told the service belongs to the owner and nothing else is asked', async ({
   page,
 }) => {
   const errors = watchConsole(page);
@@ -439,7 +537,11 @@ test('a member is told the service belongs to the owner and nothing else is aske
     'GET /clans/3/restoration-usage': answer(403, null, 'RESTORATION_ACCESS_DENIED'),
   });
   await signIn(page, rec);
-  await go(page, '/heritage/restore');
+  await page
+    .locator('aside.desktop-sidebar')
+    .getByRole('link', { name: 'Phục hồi ảnh AI', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/restoration$/);
   await expect(
     page.getByRole('heading', { name: 'Chỉ chủ dòng họ dùng được phục hồi ảnh AI' }),
   ).toBeVisible();
@@ -447,6 +549,9 @@ test('a member is told the service belongs to the owner and nothing else is aske
   // Known not to own the clan, a member never asks for the clan's usage the server would refuse.
   expect(traffic.calls.filter((call) => call.path.includes('/restoration'))).toEqual([]);
   await expectPlainWords(page, 'restoration member');
+  // Legacy /heritage/restore redirects cleanly to /restoration.
+  await go(page, '/heritage/restore');
+  await expect(page).toHaveURL(/\/restoration$/);
   expect(errors).toEqual([]);
 });
 
@@ -459,7 +564,7 @@ test('an owner the server still refuses (e.g. email not verified) is told the sa
     'GET /clans/3/restoration-usage': answer(403, null, 'RESTORATION_ACCESS_DENIED'),
   });
   await signIn(page, rec);
-  await go(page, '/heritage/restore');
+  await go(page, '/restoration');
   await expect(
     page.getByRole('heading', { name: 'Chỉ chủ dòng họ dùng được phục hồi ảnh AI' }),
   ).toBeVisible();

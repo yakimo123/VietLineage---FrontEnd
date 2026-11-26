@@ -2,15 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertTriangle,
   ArrowUpRight,
   Check,
   CircleHelp,
   Clock3,
+  Copy,
   Crown,
   GitFork,
   Info,
   LockKeyhole,
   ReceiptText,
+  RefreshCw,
   ShieldCheck,
   Users,
   X,
@@ -402,6 +405,267 @@ function CheckoutDialog({
   );
 }
 
+function CopyButton({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className="button button-ghost api-subscription-copy"
+      aria-label={`Sao chép ${label}`}
+      onClick={() => {
+        void navigator.clipboard?.writeText(value).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1800);
+        });
+      }}
+    >
+      {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+      <span>{copied ? 'Đã chép' : 'Chép'}</span>
+    </button>
+  );
+}
+
+function TransferDialog({
+  order,
+  plans,
+  current,
+  checking,
+  onRefresh,
+  onClose,
+}: {
+  order: SubscriptionOrder;
+  plans: readonly SubscriptionPlan[];
+  current?: ClanSubscription;
+  checking: boolean;
+  onRefresh: () => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const { requestClose, exitProps } = useDialogExit(onClose);
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => {
+      dialog?.close();
+      opener?.focus();
+    };
+  }, []);
+
+  const state = order.state;
+  const isPending = state === 'PENDING';
+  const isPaid = state === 'PAID';
+  const isReview = state === 'PAYMENT_REVIEW';
+  const qrHref = (() => {
+    if (!order.transfer?.qrUrl) return null;
+    try {
+      const qr = new URL(order.transfer.qrUrl);
+      return qr.protocol === 'https:' && qr.hostname === 'vietqr.app' ? qr.href : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const heading = isPaid
+    ? 'Thanh toán thành công!'
+    : isReview
+      ? 'Giao dịch cần đối soát thủ công'
+      : state === 'EXPIRED'
+        ? 'Đơn đã hết hạn thanh toán'
+        : state === 'CANCELLED'
+          ? 'Đơn thanh toán đã bị hủy'
+          : 'Thanh toán chuyển khoản';
+
+  const subtitle = isPaid
+    ? 'VietLineage đã nhận thanh toán và kích hoạt gói dịch vụ cho dòng họ.'
+    : isReview
+      ? 'Giao dịch lệch số tiền hoặc đến sau hạn thanh toán nên gói chưa tự kích hoạt.'
+      : state === 'EXPIRED'
+        ? 'Đơn này đã quá thời hạn thanh toán; gói hiện tại của dòng họ không thay đổi.'
+        : state === 'CANCELLED'
+          ? 'Đơn đã được hủy; gói hiện tại của dòng họ không thay đổi.'
+          : 'Quét mã QR hoặc chuyển khoản đúng số tiền và nội dung. Hệ thống tự động kiểm tra và báo kết quả ngay tại đây.';
+
+  const statusTone = isPaid ? 'is-success' : isPending || isReview ? 'is-waiting' : 'is-stopped';
+
+  return (
+    <dialog
+      className="subscription-dialog api-subscription-transfer-dialog"
+      {...exitProps}
+      ref={ref}
+      aria-labelledby="api-subscription-transfer-title"
+      onKeyDown={cycleDialogFocus}
+      onCancel={(event) => {
+        event.preventDefault();
+        requestClose();
+      }}
+    >
+      <section aria-label="Thông tin chuyển khoản mua gói">
+        <div className="subscription-dialog-top">
+          <span className={`subscription-dialog-icon ${statusTone}`}>
+            {isPaid ? (
+              <Check size={24} aria-hidden="true" />
+            ) : isReview || state === 'EXPIRED' || state === 'CANCELLED' ? (
+              <AlertTriangle size={24} aria-hidden="true" />
+            ) : (
+              <ReceiptText size={24} aria-hidden="true" />
+            )}
+          </span>
+          <div className="api-subscription-transfer-badges">
+            {order.transfer?.environment === 'SANDBOX' && <Badge tone="gold">SANDBOX</Badge>}
+            <Badge tone={orderStateTones[state]}>{orderStateLabels[state]}</Badge>
+            <button
+              className="button button-ghost"
+              type="button"
+              aria-label="Đóng hộp thoại thanh toán"
+              onClick={requestClose}
+            >
+              <X size={21} />
+            </button>
+          </div>
+        </div>
+
+        <p className="eyebrow">Thanh toán SePay</p>
+        <h2 id="api-subscription-transfer-title">{heading}</h2>
+        <p className="muted">{subtitle}</p>
+
+        <div className={`api-subscription-return ${statusTone}`} role="status" aria-live="polite">
+          {isPaid ? (
+            <Check size={20} aria-hidden="true" />
+          ) : isPending ? (
+            <Clock3 size={20} aria-hidden="true" />
+          ) : (
+            <AlertTriangle size={20} aria-hidden="true" />
+          )}
+          <div>
+            <strong>
+              {isPaid
+                ? `Đã kích hoạt gói ${planName(order.planCode, plans)}`
+                : isPending
+                  ? 'Đang chờ VietLineage xác nhận giao dịch…'
+                  : orderStateLabels[state]}
+            </strong>
+            <small>
+              {isPaid
+                ? 'Hạn mức và thời hạn gói của dòng họ đã được cập nhật.'
+                : isPending
+                  ? 'Trạng thái tự động làm mới mỗi 4 giây sau khi bạn chuyển khoản.'
+                  : 'Bạn có thể đóng cửa sổ này và kiểm tra lại trong lịch sử đơn.'}
+            </small>
+          </div>
+        </div>
+
+        <dl className="subscription-receipt api-subscription-transfer-receipt">
+          <div>
+            <dt>Mã đơn hàng</dt>
+            <dd className="api-subscription-copy-row">
+              <strong>{order.orderCode}</strong>
+              <CopyButton value={order.orderCode} label="mã đơn" />
+            </dd>
+          </div>
+          <div>
+            <dt>Gói dịch vụ</dt>
+            <dd>
+              <strong>{planName(order.planCode, plans)}</strong>
+            </dd>
+          </div>
+          <div>
+            <dt>Số tiền</dt>
+            <dd className="api-subscription-copy-row">
+              <strong>{formatMoney(order.amount, order.currency)}</strong>
+              {isPending && <CopyButton value={String(order.amount)} label="số tiền" />}
+            </dd>
+          </div>
+          {isPending && (
+            <div>
+              <dt>Hạn thanh toán</dt>
+              <dd>{formatMoment(order.paymentExpiresAt)}</dd>
+            </div>
+          )}
+          {isPaid && current && current.planCode === order.planCode && current.startsAt && (
+            <>
+              <div>
+                <dt>Hiệu lực gói</dt>
+                <dd>
+                  {formatMoment(current.startsAt)} → {formatMoment(current.endsAt)}
+                </dd>
+              </div>
+              <div>
+                <dt>Hạn mức áp dụng</dt>
+                <dd>
+                  {formatCount(current.maxTrees)} cây · {formatCount(current.maxMembers)} hồ sơ
+                </dd>
+              </div>
+            </>
+          )}
+        </dl>
+
+        {isPending && order.transfer && (
+          <div className="api-subscription-transfer-body">
+            {qrHref && (
+              <div className="api-subscription-qr-box">
+                <img src={qrHref} alt="Mã QR chuyển khoản mua gói" width="220" height="220" />
+                <small>Quét bằng ứng dụng ngân hàng (VietQR)</small>
+              </div>
+            )}
+            <dl className="subscription-receipt api-subscription-bank-details">
+              <div>
+                <dt>Ngân hàng</dt>
+                <dd>
+                  <strong>{order.transfer.bankCode}</strong>
+                </dd>
+              </div>
+              <div>
+                <dt>Số tài khoản</dt>
+                <dd className="api-subscription-copy-row">
+                  <strong>{order.transfer.accountNumber}</strong>
+                  <CopyButton value={order.transfer.accountNumber} label="số tài khoản" />
+                </dd>
+              </div>
+              <div>
+                <dt>Chủ tài khoản</dt>
+                <dd>
+                  <strong>{order.transfer.holderName}</strong>
+                </dd>
+              </div>
+              <div>
+                <dt>Nội dung chuyển khoản</dt>
+                <dd className="api-subscription-copy-row">
+                  <strong>{order.transfer.transferContent}</strong>
+                  <CopyButton value={order.transfer.transferContent} label="nội dung chuyển khoản" />
+                </dd>
+              </div>
+            </dl>
+          </div>
+        )}
+
+        <div className="subscription-dialog-actions">
+          {isPending ? (
+            <>
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={checking}
+                onClick={onRefresh}
+              >
+                <RefreshCw size={15} aria-hidden="true" />
+                {checking ? 'Đang kiểm tra…' : 'Kiểm tra ngay'}
+              </button>
+              <button type="button" className="button button-primary" onClick={requestClose}>
+                Đóng thông tin chuyển khoản
+              </button>
+            </>
+          ) : (
+            <button type="button" className="button button-primary" onClick={requestClose}>
+              {isPaid ? 'Hoàn tất' : 'Đóng'}
+            </button>
+          )}
+        </div>
+      </section>
+    </dialog>
+  );
+}
+
 export function ApiSubscriptionPage() {
   const { clanId, clan, isOwner, userId, choose } = useActiveClan();
   const owner = isOwner === true;
@@ -432,7 +696,8 @@ export function ApiSubscriptionPage() {
   const current = useClanSubscription(userId, clanId);
   const usage = useSubscriptionUsage(userId, clanId, owner);
   const [orderSettled, setOrderSettled] = useState(false);
-  const watching = (Boolean(returned) && !watchExpired && !orderSettled) || Boolean(transferOrder);
+  const [watchingTransfer, setWatchingTransfer] = useState(false);
+  const watching = (Boolean(returned) && !watchExpired && !orderSettled) || watchingTransfer;
   const personalOrders = useMySubscriptionOrders(userId, watching, Boolean(returned));
   const orders = useClanSubscriptionOrders(userId, clanId, watching);
   const allOrders = [...(orders.data?.content ?? []), ...(personalOrders.data?.content ?? [])];
@@ -451,11 +716,16 @@ export function ApiSubscriptionPage() {
   const pendingOrder = clanOrders.find((order) => order.state === 'PENDING');
   const transferCurrent =
     transferOrder && clanOrders.find((order) => order.id === transferOrder.id);
+  const activeTransferOrder =
+    transferOrder && transferCurrent ? transferCurrent : transferOrder;
+  useEffect(() => {
+    setWatchingTransfer(activeTransferOrder?.state === 'PENDING');
+  }, [activeTransferOrder?.state]);
   useEffect(() => {
     if (!transferOrder || !transferCurrent || transferCurrent.state === 'PENDING') return;
-    setTransferOrder(null);
     void queryClient.invalidateQueries({ queryKey: subscriptionKeys.current(userId, clanId) });
     void queryClient.invalidateQueries({ queryKey: subscriptionKeys.usage(userId, clanId) });
+    void queryClient.invalidateQueries({ queryKey: subscriptionKeys.orders(userId) });
   }, [transferOrder, transferCurrent, queryClient, userId, clanId]);
   const resume = useMutation({
     mutationFn: async (order: SubscriptionOrder) => {
@@ -717,51 +987,6 @@ export function ApiSubscriptionPage() {
             </button>
           </div>
         )}
-        {transferOrder?.transfer && pendingOrder?.id === transferOrder.id && (
-          <section className="subscription-transfer" aria-label="Thông tin chuyển khoản mua gói">
-            <h3>Chuyển khoản để thanh toán gói</h3>
-            {transferOrder.transfer.environment === 'SANDBOX' && (
-              <p>Đơn thử nghiệm SePay. Chỉ dùng giao dịch mô phỏng trong Test Mode.</p>
-            )}
-            <p>
-              Ngân hàng: <strong>{transferOrder.transfer.bankCode}</strong>
-            </p>
-            <p>
-              Số tài khoản: <strong>{transferOrder.transfer.accountNumber}</strong>
-            </p>
-            <p>
-              Chủ tài khoản: <strong>{transferOrder.transfer.holderName}</strong>
-            </p>
-            <p>
-              Số tiền:{' '}
-              <strong>{formatMoney(transferOrder.transfer.amount, transferOrder.currency)}</strong>
-            </p>
-            <p>
-              Nội dung chuyển khoản: <strong>{transferOrder.transfer.transferContent}</strong>
-            </p>
-            {(() => {
-              try {
-                const qr = new URL(transferOrder.transfer.qrUrl);
-                return qr.protocol === 'https:' && qr.hostname === 'vietqr.app' ? (
-                  <img src={qr.href} alt="Mã QR chuyển khoản mua gói" width="220" height="220" />
-                ) : null;
-              } catch {
-                return null;
-              }
-            })()}
-            <p>
-              Giữ nguyên số tiền và nội dung. Gói chỉ kích hoạt sau khi VietLineage nhận webhook
-              SePay.
-            </p>
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={() => setTransferOrder(null)}
-            >
-              Đóng thông tin chuyển khoản
-            </button>
-          </section>
-        )}
         {actionProblem !== null && (
           <WorkspaceProblem error={actionProblem} scope="đơn mua gói" compact />
         )}
@@ -878,6 +1103,17 @@ export function ApiSubscriptionPage() {
           onClose={() => setCheckout(null)}
           onPaymentClosed={() => setPaymentClosed(true)}
           onTransfer={setTransferOrder}
+        />
+      )}
+      {activeTransferOrder && (
+        <TransferDialog
+          key={activeTransferOrder.id}
+          order={activeTransferOrder}
+          plans={plansList}
+          current={current.data}
+          checking={orders.isFetching}
+          onRefresh={() => void orders.refetch()}
+          onClose={() => setTransferOrder(null)}
         />
       )}
     </div>

@@ -321,7 +321,7 @@ export function HeritagePage() {
         title="API thư viện chưa được kết nối"
         description="Nhóm BE cần cung cấp hợp đồng album, tài sản và quyền truy cập trước khi mở dữ liệu thật."
         action={
-          <Link className="button button-secondary" to="/heritage/restore">
+          <Link className="button button-secondary" to="/restoration">
             Mở công cụ phục hồi ảnh
           </Link>
         }
@@ -336,7 +336,7 @@ export function HeritagePage() {
         description="Lưu giữ hình ảnh, gia phả và những tư liệu quý của dòng họ."
         actions={
           <>
-            <Link className="button button-secondary" to="/heritage/restore">
+            <Link className="button button-secondary" to="/restoration">
               Phục hồi ảnh AI
             </Link>
             <input

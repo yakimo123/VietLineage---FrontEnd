@@ -26,6 +26,7 @@ const groupOf: Record<string, string> = {
   '/events': 'Hoạt động dòng họ',
   '/donations': 'Hoạt động dòng họ',
   '/heritage': 'Hoạt động dòng họ',
+  '/restoration': 'Hoạt động dòng họ',
   '/website': 'Website dòng họ',
   '/website/edit': 'Website dòng họ',
   '/notifications': 'Hộp thư',

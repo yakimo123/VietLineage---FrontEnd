@@ -9,6 +9,7 @@ vi.mock('@/shared/api/client', async (original) => ({
 vi.mock('@/shared/api/signed-transfer', () => ({ uploadSignedFile, downloadSignedFile }));
 import { restorationRepository as repository } from './repository';
 import {
+  failureLabel,
   fileProblem,
   label,
   pixelProblem,
@@ -143,5 +144,50 @@ describe('Phục hồi ảnh AI adapter', () => {
     expect(fileProblem(picture('image/png', 0))).toContain('rỗng');
     expect(pixelProblem(5000, 4000)).toBeNull();
     expect(pixelProblem(5000, 4001)).toContain('20 megapixel');
+    expect(failureLabel('PROVIDER_OUTCOME_UNKNOWN')).toContain('chưa rõ');
+    expect(failureLabel('PROVIDER_HTTP_502')).toContain('502');
+  });
+
+  it('reads single request detail, upload status, status filter and period usage', async () => {
+    apiDataRequest.mockResolvedValueOnce(request);
+    await expect(repository.requestDetail(3, 21)).resolves.toMatchObject({ requestId: 21 });
+    expect(apiDataRequest.mock.calls[0]![0]).toBe('/clans/3/restoration-requests/21');
+    apiDataRequest.mockResolvedValueOnce({ ...request, requestId: 99 });
+    await expect(repository.requestDetail(3, 21)).rejects.toThrow('không đúng yêu cầu');
+
+    apiDataRequest.mockResolvedValueOnce({
+      uploadId: 5,
+      version: 2,
+      status: 'VERIFIED',
+      expiresAt: '2099-01-01T00:00:00Z',
+      file: null,
+    });
+    await expect(repository.uploadStatus(3, 5)).resolves.toMatchObject({ status: 'VERIFIED' });
+    expect(apiDataRequest.mock.calls[2]![0]).toBe('/clans/3/restoration-uploads/5');
+
+    apiDataRequest.mockResolvedValueOnce({
+      content: [request],
+      pageNumber: 0,
+      pageSize: 10,
+      totalElements: 1,
+      totalPages: 1,
+      last: true,
+    });
+    await repository.requests(3, 0, undefined, 'DONE');
+    expect(apiDataRequest.mock.calls[3]![0]).toBe(
+      '/clans/3/restoration-requests?page=0&size=10&status=DONE',
+    );
+
+    apiDataRequest.mockResolvedValueOnce({
+      periodId: 4,
+      limit: 3,
+      consumed: 1,
+      reserved: 0,
+      remaining: 2,
+      startsAt: '2026-10-01T00:00:00Z',
+      endsAt: '2026-10-31T00:00:00Z',
+    });
+    await repository.usage(3, undefined, 4);
+    expect(apiDataRequest.mock.calls[4]![0]).toBe('/clans/3/restoration-usage?periodId=4');
   });
 });
