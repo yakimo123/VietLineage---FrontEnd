@@ -7,10 +7,12 @@ import {
   requestPageSchema,
   requestSchema,
   signedFileSchema,
+  statuses,
   uploadSchema,
   usageSchema,
   type RestorationMode,
   type RestorationRequest,
+  type RestorationStatus,
   type RestorationUpload,
 } from './model';
 
@@ -31,24 +33,81 @@ function sameRequest(request: RestorationRequest, clanId: number, requestId: num
 }
 
 export const restorationRepository = {
-  /** Lượt của kỳ gói đang hiệu lực; dòng họ chưa có kỳ trả về 0 lượt. */
-  usage(clanId: number, signal?: AbortSignal) {
-    return apiDataRequest(`/clans/${pathId(clanId)}/restoration-usage`, usageSchema, { signal });
+  /** Lượt của kỳ gói đang hiệu lực (hoặc theo kỳ đã chọn); dòng họ chưa có kỳ trả về 0 lượt. */
+  usage(clanId: number, signal?: AbortSignal, periodId?: number) {
+    const query = periodId !== undefined ? `?periodId=${pathId(periodId)}` : '';
+    return apiDataRequest(`/clans/${pathId(clanId)}/restoration-usage${query}`, usageSchema, {
+      signal,
+    });
   },
-  async requests(clanId: number, page: number, signal?: AbortSignal) {
+  async requests(
+    clanId: number,
+    page: number,
+    signal?: AbortSignal,
+    status: '' | RestorationStatus = '',
+  ) {
+    const params = new URLSearchParams({
+      page: pageIndex(page),
+      size: String(REQUEST_PAGE),
+    });
+    if (status) params.set('status', z.enum(statuses).parse(status));
     const result = await apiDataRequest(
-      `/clans/${pathId(clanId)}/restoration-requests?page=${pageIndex(page)}&size=${REQUEST_PAGE}`,
+      `/clans/${pathId(clanId)}/restoration-requests?${params}`,
       requestPageSchema,
       { signal },
     );
     result.content.forEach((request) => inClan(request, clanId));
     return result;
   },
+  /** Đọc chi tiết mới nhất của một yêu cầu phục hồi để đồng bộ trạng thái và lượt. */
+  async requestDetail(clanId: number, requestId: number, signal?: AbortSignal) {
+    const result = await apiDataRequest(
+      `/clans/${pathId(clanId)}/restoration-requests/${pathId(requestId)}`,
+      requestSchema,
+      { signal },
+    );
+    return sameRequest(result, clanId, requestId);
+  },
+  /** Kiểm tra lại trạng thái vé tải ảnh lên khi cần đối chiếu hoặc thử lại bước xác nhận. */
+  async uploadStatus(clanId: number, uploadId: number, signal?: AbortSignal) {
+    const result = await apiDataRequest(
+      `/clans/${pathId(clanId)}/restoration-uploads/${pathId(uploadId)}`,
+      uploadSchema,
+      { signal },
+    );
+    if (result.uploadId !== uploadId)
+      throw new Error('Phản hồi không đúng vé tải ảnh đang kiểm tra.');
+    return result;
+  },
+  /** Hoàn tất bước niêm phong và kiểm tra ảnh cho một vé đã tải tệp lên kho. */
+  async finalize(
+    clanId: number,
+    upload: Pick<RestorationUpload, 'uploadId' | 'version'>,
+    signal?: AbortSignal,
+  ) {
+    const verified = await apiDataRequest(
+      `/clans/${pathId(clanId)}/restoration-uploads/${pathId(upload.uploadId)}/finalize`,
+      uploadSchema,
+      {
+        method: 'POST',
+        body: JSON.stringify({ expectedVersion: versionValue.parse(upload.version) }),
+        signal,
+      },
+    );
+    if (verified.uploadId !== upload.uploadId || verified.status !== 'VERIFIED')
+      throw new Error('Hệ thống chưa xác nhận ảnh vừa tải lên. Hãy thử lại.');
+    return verified;
+  },
   /**
    * Gửi ảnh vào kho riêng của hệ thống: xin vé tải lên, tải thẳng lên kho (không kèm phiên đăng
    * nhập), rồi để hệ thống niêm phong và kiểm ảnh. Chưa gửi ảnh cho dịch vụ AI và chưa trừ lượt.
    */
-  async prepare(clanId: number, file: File, signal?: AbortSignal): Promise<RestorationUpload> {
+  async prepare(
+    clanId: number,
+    file: File,
+    signal?: AbortSignal,
+    onTicket?: (ticket: RestorationUpload) => void,
+  ): Promise<RestorationUpload> {
     const problem = fileProblem(file);
     if (problem) throw new Error(problem);
     const clan = pathId(clanId);
@@ -59,19 +118,9 @@ export const restorationRepository = {
     });
     if (!ticket.file || ticket.status !== 'PENDING')
       throw new Error('Hệ thống chưa cấp chỗ tải ảnh lên. Chưa có ảnh nào được gửi.');
+    onTicket?.(ticket);
     await uploadSignedFile(ticket.file, file, signal);
-    const verified = await apiDataRequest(
-      `/clans/${clan}/restoration-uploads/${pathId(ticket.uploadId)}/finalize`,
-      uploadSchema,
-      {
-        method: 'POST',
-        body: JSON.stringify({ expectedVersion: versionValue.parse(ticket.version) }),
-        signal,
-      },
-    );
-    if (verified.uploadId !== ticket.uploadId || verified.status !== 'VERIFIED')
-      throw new Error('Hệ thống chưa xác nhận ảnh vừa tải lên. Hãy thử lại.');
-    return verified;
+    return this.finalize(clanId, ticket, signal);
   },
   /** Giữ 1 lượt và xếp ảnh đã kiểm vào hàng chờ; cùng mã gửi lại không tạo yêu cầu thứ hai. */
   async create(

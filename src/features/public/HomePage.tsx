@@ -427,7 +427,7 @@ export function HomePage() {
               Chức năng phục hồi bằng AI đang được phát triển.
             </p>
             <div className="home-ai-action">
-              <Link className="home-button home-button-gold" to="/heritage/restore">
+              <Link className="home-button home-button-gold" to="/restoration">
                 Khám phá phục hồi ảnh
                 <ArrowRight size={17} aria-hidden="true" />
               </Link>

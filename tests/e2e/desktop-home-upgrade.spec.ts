@@ -118,7 +118,7 @@ test('Home uses real local photographs, honest illustrative content and readable
   );
   await expect(page.locator('.home-ai-action .home-button-gold')).toHaveAttribute(
     'href',
-    '/heritage/restore',
+    '/restoration',
   );
   await expect(page.locator('.home-calendar-caption')).toHaveText('Lịch minh họa · Dương lịch');
   await expect(page.locator('.home-upcoming h4')).toHaveText('Dịp sum họp');

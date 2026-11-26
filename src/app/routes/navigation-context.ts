@@ -41,7 +41,7 @@ const titles: Readonly<Record<string, string>> = {
   '/events': 'Sự kiện dòng họ',
   '/events/new': 'Tạo sự kiện',
   '/heritage': 'Thư viện di sản',
-  '/heritage/restore': 'Phục hồi ảnh AI',
+  '/restoration': 'Phục hồi ảnh AI',
   '/notifications': 'Thông báo',
   '/settings/privacy': 'Cài đặt riêng tư',
   '/administration': 'Quản trị dòng họ',

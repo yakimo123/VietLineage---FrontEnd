@@ -70,7 +70,7 @@ function Library() {
         actions={
           owner ? (
             <>
-              <Link className="button button-secondary" to="/heritage/restore">
+              <Link className="button button-secondary" to="/restoration">
                 <Sparkles size={17} aria-hidden="true" />
                 Phục hồi ảnh AI
               </Link>

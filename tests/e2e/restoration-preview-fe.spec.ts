@@ -7,7 +7,7 @@ test('result UI sample is separate from disconnected AI and saves only a private
   test.skip(testInfo.project.name !== 'chromium', 'Desktop-first restoration result preview');
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signInAccount(page, 'member@example.test');
-  await page.goto('/heritage/restore');
+  await page.goto('/restoration');
   await expect(page.getByRole('button', { name: 'Lưu vào thư viện', exact: true })).toBeDisabled();
   const launcher = page.getByRole('button', { name: 'Xem mẫu giao diện kết quả', exact: true });
   await launcher.click();
@@ -30,7 +30,7 @@ test('result UI sample is separate from disconnected AI and saves only a private
   await expect(card).toContainText('Chỉ mình tôi');
   await page.reload();
   await expect(card).toHaveCount(1);
-  await page.goto('/heritage/restore');
+  await page.goto('/restoration');
   await launcher.click();
   await dialog.getByRole('button', { name: 'Chấp nhận mẫu giao diện', exact: true }).click();
   await dialog.getByRole('checkbox').check();
@@ -47,7 +47,7 @@ test('rejecting sample keeps original flow untouched and sends no processing req
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'Desktop-first restoration result decision');
   await signInAccount(page);
-  await page.goto('/heritage/restore');
+  await page.goto('/restoration');
   const processingRequests: string[] = [];
   page.on('request', (request) => {
     if (request.method() !== 'GET') processingRequests.push(request.url());

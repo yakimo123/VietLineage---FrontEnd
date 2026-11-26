@@ -16,6 +16,38 @@
   color: var(--green);
   font-size: 17px;
 }
+.api-restoration-shell {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.api-restoration-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.api-restoration-steps li {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.api-restoration-steps li[data-state='active'] {
+  border-color: var(--green);
+  background: #eef3ee;
+  color: var(--green);
+}
+.api-restoration-steps li[data-state='done'] {
+  border-color: #b7cdb9;
+  background: #f5f9f5;
+  color: var(--green);
+}
 .api-restoration-layout {
   display: grid;
   grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
@@ -95,6 +127,18 @@ fieldset.api-restoration-section legend + * {
   font-size: 14px;
   font-weight: 600;
 }
+.api-restoration-usage-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #ece6d8;
+}
+.api-restoration-usage-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--green);
+}
 
 /* Picture choice */
 .api-restoration-drop {
@@ -138,6 +182,14 @@ fieldset.api-restoration-section legend + * {
   background: var(--paper);
   color: var(--green);
 }
+.api-restoration-thumb {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+}
 .api-restoration-chosen > span {
   display: grid;
   flex: 1;
@@ -152,6 +204,29 @@ fieldset.api-restoration-section legend + * {
 }
 .api-restoration-chosen small {
   color: var(--muted);
+  font-size: 12px;
+}
+.api-restoration-chosen-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.api-restoration-upload-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 13px;
+}
+.api-restoration-upload-status .button {
+  min-height: 32px;
+  padding: 4px 10px;
   font-size: 12px;
 }
 .api-restoration-text-button {
@@ -225,12 +300,175 @@ fieldset.api-restoration-section legend + * {
 }
 .api-restoration-compare-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-wrap: wrap;
+}
+.api-restoration-compare-head > div:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 .api-restoration-compare-head .muted {
   font-size: 13px;
+}
+.api-restoration-refresh-one {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.api-restoration-view-switch {
+  display: inline-flex;
+  gap: 6px;
+}
+.api-restoration-slider-wrap {
+  display: grid;
+  gap: 12px;
+}
+.api-restoration-slider-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  min-height: 280px;
+  max-height: 420px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #f2ede3;
+}
+.api-restoration-slider-stage img {
+  display: block;
+  width: 100%;
+  max-height: 400px;
+  object-fit: contain;
+}
+.api-restoration-slider-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.api-restoration-slider-tag {
+  position: absolute;
+  top: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(18, 36, 26, 0.78);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.api-restoration-slider-tag.is-left {
+  left: 12px;
+}
+.api-restoration-slider-tag.is-right {
+  right: 12px;
+  background: var(--green);
+}
+.api-restoration-slider-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+.api-restoration-slider-line > span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--green);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  transform: translate(-50%, -50%);
+}
+.api-restoration-slider-control {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.api-restoration-slider-control input[type='range'] {
+  width: 100%;
+  accent-color: var(--green);
+}
+.api-restoration-detail-box {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.api-restoration-detail-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.api-restoration-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.api-restoration-list-head .button {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.api-restoration-list-count {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.api-restoration-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.api-restoration-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.api-restoration-filter[aria-pressed='true'] {
+  border-color: var(--green);
+  background: #eef3ee;
+  color: var(--green);
+}
+.api-restoration-list-empty {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.api-restoration-list-empty .muted {
+  margin: 0;
 }
 .api-restoration-panels {
   display: grid;
@@ -375,11 +613,17 @@ fieldset.api-restoration-section legend + * {
 }
 
 @media (max-width: 1100px) {
+  .api-restoration-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .api-restoration-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 640px) {
+  .api-restoration-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .api-restoration-panels {
     grid-template-columns: minmax(0, 1fr);
   }

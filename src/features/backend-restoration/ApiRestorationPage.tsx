@@ -1,7 +1,19 @@
 import { useEffect, useId, useRef, useState, type DragEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, type UseQueryResult } from '@tanstack/react-query';
-import { ArrowLeft, Download, ImagePlus, LockKeyhole, ShieldCheck, Sparkles } from 'lucide-react';
+import {
+  ArrowLeft,
+  Columns2,
+  CreditCard,
+  Download,
+  ImagePlus,
+  LockKeyhole,
+  RefreshCw,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { PageHeading } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
@@ -16,18 +28,22 @@ import {
 import { formatMoment } from '@/features/backend-subscription/model';
 import {
   acceptedTypes,
-  failureLabels,
+  failureLabel,
   fileProblem,
   label,
   modeChoices,
   modeLabels,
+  movingStatuses,
   newRequestKey,
   pixelProblem,
   quotaLabels,
+  statusFilters,
   statusLabels,
   statusNote,
+  uploadStatusLabels,
   type RestorationMode,
   type RestorationRequest,
+  type RestorationStatus,
   type RestorationUpload,
   type RestorationUsage,
 } from './model';
@@ -35,6 +51,7 @@ import { restorationRepository as repository } from './repository';
 import {
   useRefreshRestoration,
   useRestorationImage,
+  useRestorationRequestDetail,
   useRestorationRequests,
   useRestorationUsage,
 } from './queries';
@@ -57,14 +74,22 @@ function Restoration() {
   return (
     <div className="api-restoration-page">
       <PageHeading
-        eyebrow="THƯ VIỆN DI SẢN"
+        eyebrow="DI SẢN DÒNG HỌ"
         title="Phục hồi ảnh AI"
-        description={`Làm rõ ảnh cũ của ${clan.name}. Ảnh gốc luôn được giữ nguyên; bản phục hồi là bản riêng do AI xử lý.`}
+        description={`Làm rõ và phục hồi ảnh cũ của ${clan.name}. Ảnh gốc luôn được giữ nguyên trong kho riêng; bản phục hồi là tệp riêng do AI xử lý.`}
         actions={
-          <Link className="button button-secondary" to="/heritage">
-            <ArrowLeft size={16} aria-hidden="true" />
-            Thư viện di sản
-          </Link>
+          <div className="inline-actions">
+            <Link className="button button-secondary" to="/heritage">
+              <ArrowLeft size={16} aria-hidden="true" />
+              Thư viện di sản
+            </Link>
+            {!denied && (
+              <Link className="button button-secondary" to="/subscription">
+                <CreditCard size={16} aria-hidden="true" />
+                Gói dịch vụ
+              </Link>
+            )}
+          </div>
         }
       />
       {denied ? (
@@ -77,9 +102,14 @@ function Restoration() {
               chủ dòng họ (tài khoản đang hoạt động, đã xác minh email) gửi và xem yêu cầu. Bạn vẫn
               xem và góp ảnh ở Thư viện di sản.
             </p>
-            <Link className="button button-secondary" to="/heritage">
-              Mở Thư viện di sản
-            </Link>
+            <div className="inline-actions">
+              <Link className="button button-secondary" to="/heritage">
+                Mở Thư viện di sản
+              </Link>
+              <Link className="button button-secondary" to="/dashboard">
+                Về bảng điều khiển
+              </Link>
+            </div>
           </div>
         </section>
       ) : usage.isPending ? (
@@ -97,14 +127,16 @@ function Restoration() {
   );
 }
 
-type Stage = 'idle' | 'uploading' | 'sending';
+type Stage = 'idle' | 'uploading' | 'sending' | 'checking-upload';
 type Failure = { error: unknown; stage: 'upload' | 'request' };
 
 function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<RestorationUsage> }) {
   const [page, setPage] = useState(0);
-  const requests = useRestorationRequests(clanId, page, true);
+  const [statusFilter, setStatusFilter] = useState<'' | RestorationStatus>('');
+  const requests = useRestorationRequests(clanId, page, true, statusFilter);
   const refresh = useRefreshRestoration(clanId);
   const [file, setFile] = useState<File | null>(null);
+  const [dimensions, setDimensions] = useState<{ width: number; height: number } | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [fileError, setFileError] = useState('');
   const [checking, setChecking] = useState(false);
@@ -113,6 +145,7 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
   const [sharing, setSharing] = useState(false);
   const [stage, setStage] = useState<Stage>('idle');
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [lastUpload, setLastUpload] = useState<RestorationUpload | null>(null);
   const [consentError, setConsentError] = useState('');
   const [notice, setNotice] = useState('');
   const [selected, setSelected] = useState<RestorationRequest | null>(null);
@@ -125,6 +158,12 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
   const stop = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const ids = { file: useId(), rights: useId(), sharing: useId(), modes: useId() };
+
+  const selectedDetail = useRestorationRequestDetail(
+    clanId,
+    selected?.requestId ?? null,
+    selected !== null,
+  );
 
   useEffect(
     () => () => {
@@ -145,9 +184,10 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
   }, [statuses, refetchUsage]);
 
   const list = requests.data?.content ?? [];
-  const current = selected
-    ? (list.find((request) => request.requestId === selected.requestId) ?? selected)
-    : null;
+  const listMatch = selected
+    ? list.find((request) => request.requestId === selected.requestId)
+    : undefined;
+  const current = selected ? (selectedDetail.data ?? listMatch ?? selected) : null;
   const counts = usage.data;
   const outOfSlots = counts !== undefined && counts.remaining < 1;
   const busy = stage !== 'idle';
@@ -168,6 +208,7 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
     const version = ++selection.current;
     setNotice('');
     setFailure(null);
+    setLastUpload(null);
     const problem = fileProblem(next);
     if (problem) {
       setFileError(problem);
@@ -187,6 +228,7 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
       }
       showPreview(url);
       setFile(next);
+      setDimensions(size);
       setSelected(null);
       setRights(false);
       setSharing(false);
@@ -204,8 +246,12 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
     selection.current += 1;
     showPreview(null);
     setFile(null);
+    setDimensions(null);
     setRights(false);
     setSharing(false);
+    setLastUpload(null);
+    setConsentError('');
+    setFailure(null);
     prepared.current = null;
     attempt.current = null;
   }
@@ -213,6 +259,31 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
     event.preventDefault();
     setDragging(false);
     void accept(event.dataTransfer.files[0]);
+  }
+
+  async function checkPendingUpload() {
+    if (!file || !lastUpload || busy) return;
+    setStage('checking-upload');
+    setFailure(null);
+    setNotice('');
+    try {
+      let checked = await repository.uploadStatus(clanId, lastUpload.uploadId);
+      setLastUpload(checked);
+      if (checked.status === 'PENDING') {
+        checked = await repository.finalize(clanId, checked);
+        setLastUpload(checked);
+      }
+      if (checked.status === 'VERIFIED') {
+        prepared.current = { file, upload: checked };
+        setNotice('Hệ thống đã xác nhận tệp ảnh vừa tải lên. Bạn có thể bấm gửi phục hồi.');
+      } else {
+        setNotice(`Trạng thái tải lên hiện tại: ${label(uploadStatusLabels, checked.status)}.`);
+      }
+    } catch (error) {
+      setFailure({ error, stage: 'upload' });
+    } finally {
+      setStage('idle');
+    }
   }
 
   async function submit() {
@@ -232,8 +303,11 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
       const controller = new AbortController();
       stop.current = controller;
       try {
-        upload = await repository.prepare(clanId, file, controller.signal);
+        upload = await repository.prepare(clanId, file, controller.signal, (ticket) =>
+          setLastUpload(ticket),
+        );
         prepared.current = { file, upload };
+        setLastUpload(upload);
       } catch (error) {
         if (!controller.signal.aborted) {
           setFailure({ error, stage: 'upload' });
@@ -253,6 +327,7 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
       const created = await repository.create(clanId, upload, mode, key);
       clearFile();
       setSelected(created);
+      setStatusFilter('');
       setPage(0);
       setNotice(
         `Đã gửi yêu cầu #${created.requestId}. Hệ thống giữ 1 lượt cho tới khi có kết quả; nếu không thành công, lượt được hoàn.`,
@@ -277,226 +352,349 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
     onSettled: () => void refresh(),
   });
 
+  const stepState = current
+    ? current.status === 'DONE'
+      ? 4
+      : movingStatuses.has(current.status)
+        ? 3
+        : 2
+    : stage !== 'idle'
+      ? 3
+      : file && rights && sharing
+        ? 2
+        : file
+          ? 1
+          : 0;
+
   return (
-    <div className="api-restoration-layout">
-      <div className="api-restoration-controls">
-        <UsageCard usage={usage} />
-        <section className="card api-restoration-section" aria-labelledby={`${ids.file}-title`}>
-          <h2 id={`${ids.file}-title`}>1. Chọn ảnh cần phục hồi</h2>
-          {file ? (
-            <div className="api-restoration-chosen">
-              <ImagePlus size={18} aria-hidden="true" />
-              <span>
-                <strong>{file.name}</strong>
-                <small>
-                  {(file.size / 1024 / 1024).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}{' '}
-                  MB
-                </small>
-              </span>
-              <button
-                type="button"
-                className="text-link api-restoration-text-button"
-                onClick={() => input.current?.click()}
-                disabled={busy}
+    <div className="api-restoration-shell">
+      <ol className="api-restoration-steps" aria-label="Quy trình phục hồi ảnh">
+        <li data-state={stepState >= 1 ? 'done' : 'active'}>1. Chọn ảnh gốc</li>
+        <li data-state={stepState >= 2 ? 'done' : stepState === 1 ? 'active' : 'pending'}>
+          2. Chế độ & xác nhận
+        </li>
+        <li data-state={stepState >= 4 ? 'done' : stepState === 3 ? 'active' : 'pending'}>
+          3. Xử lý bằng AI
+        </li>
+        <li data-state={stepState >= 4 ? 'active' : 'pending'}>4. Đối chiếu & tải về</li>
+      </ol>
+
+      <div className="api-restoration-layout">
+        <div className="api-restoration-controls">
+          <UsageCard usage={usage} />
+          <section className="card api-restoration-section" aria-labelledby={`${ids.file}-title`}>
+            <h2 id={`${ids.file}-title`}>1. Chọn ảnh cần phục hồi</h2>
+            {file ? (
+              <div className="api-restoration-chosen">
+                {preview ? (
+                  <img className="api-restoration-thumb" src={preview} alt="" />
+                ) : (
+                  <ImagePlus size={18} aria-hidden="true" />
+                )}
+                <span>
+                  <strong>{file.name}</strong>
+                  <small>
+                    {(file.size / 1024 / 1024).toLocaleString('vi-VN', {
+                      maximumFractionDigits: 2,
+                    })}{' '}
+                    MB
+                    {dimensions ? ` · ${dimensions.width} × ${dimensions.height} px` : ''}
+                  </small>
+                </span>
+                <div className="api-restoration-chosen-actions">
+                  <button
+                    type="button"
+                    className="text-link api-restoration-text-button"
+                    onClick={() => input.current?.click()}
+                    disabled={busy}
+                  >
+                    Đổi ảnh
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label="Bỏ ảnh đã chọn"
+                    onClick={clearFile}
+                    disabled={busy}
+                  >
+                    <X size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <label
+                className="api-restoration-drop"
+                data-dragging={dragging || undefined}
+                htmlFor={ids.file}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={drop}
               >
-                Chọn ảnh khác
-              </button>
-            </div>
-          ) : (
-            <label
-              className="api-restoration-drop"
-              data-dragging={dragging || undefined}
-              htmlFor={ids.file}
-              onDragOver={(event) => {
-                event.preventDefault();
-                setDragging(true);
+                <ImagePlus size={24} aria-hidden="true" />
+                <strong>{checking ? 'Đang đọc ảnh…' : 'Kéo ảnh vào đây hoặc bấm để chọn'}</strong>
+                <span>Một ảnh JPG hoặc PNG tĩnh, tối đa 10 MB và 20 megapixel.</span>
+              </label>
+            )}
+            <input
+              ref={input}
+              id={ids.file}
+              className="api-restoration-file-input"
+              type="file"
+              accept={acceptedTypes.join(',')}
+              disabled={busy}
+              aria-describedby={fileError ? `${ids.file}-error` : undefined}
+              onChange={(event) => {
+                void accept(event.currentTarget.files?.[0]);
+                event.currentTarget.value = '';
               }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={drop}
-            >
-              <ImagePlus size={24} aria-hidden="true" />
-              <strong>{checking ? 'Đang đọc ảnh…' : 'Kéo ảnh vào đây hoặc bấm để chọn'}</strong>
-              <span>Một ảnh JPG hoặc PNG, tối đa 10 MB và 20 megapixel.</span>
+            />
+            {fileError && (
+              <p className="field-error" role="alert" id={`${ids.file}-error`}>
+                {fileError}
+              </p>
+            )}
+            {lastUpload && lastUpload.status !== 'VERIFIED' && (
+              <div className="api-restoration-upload-status">
+                <span>
+                  Tệp tải lên #{lastUpload.uploadId}:{' '}
+                  <strong>{label(uploadStatusLabels, lastUpload.status)}</strong>
+                </span>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={busy}
+                  onClick={() => void checkPendingUpload()}
+                >
+                  <RefreshCw size={14} aria-hidden="true" />
+                  {stage === 'checking-upload' ? 'Đang kiểm tra…' : 'Kiểm tra lại tệp'}
+                </button>
+              </div>
+            )}
+          </section>
+
+          <fieldset className="card api-restoration-section" disabled={busy}>
+            <legend id={ids.modes}>2. Cách phục hồi</legend>
+            <div className="api-restoration-modes">
+              {modeChoices.map((choice) => (
+                <label key={choice.value} className="api-restoration-mode">
+                  <input
+                    type="radio"
+                    name={ids.modes}
+                    value={choice.value}
+                    checked={mode === choice.value}
+                    onChange={() => setMode(choice.value)}
+                  />
+                  <span>
+                    <strong>{choice.label}</strong>
+                    <small>{choice.note}</small>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <p className="api-restoration-fine-print">Mỗi cách đều dùng 1 lượt khi có kết quả.</p>
+          </fieldset>
+
+          <section className="card api-restoration-section" aria-labelledby={`${ids.rights}-title`}>
+            <h2 id={`${ids.rights}-title`}>3. Xác nhận và gửi</h2>
+            <label className="api-restoration-consent">
+              <input
+                type="checkbox"
+                checked={rights}
+                disabled={busy}
+                onChange={(event) => {
+                  setRights(event.currentTarget.checked);
+                  setConsentError('');
+                }}
+              />
+              <span>Tôi có quyền dùng ảnh này cho dòng họ.</span>
             </label>
-          )}
-          <input
-            ref={input}
-            id={ids.file}
-            className="api-restoration-file-input"
-            type="file"
-            accept={acceptedTypes.join(',')}
-            disabled={busy}
-            aria-describedby={fileError ? `${ids.file}-error` : undefined}
-            onChange={(event) => {
-              void accept(event.currentTarget.files?.[0]);
-              event.currentTarget.value = '';
+            <label className="api-restoration-consent">
+              <input
+                type="checkbox"
+                checked={sharing}
+                disabled={busy}
+                onChange={(event) => {
+                  setSharing(event.currentTarget.checked);
+                  setConsentError('');
+                }}
+              />
+              <span>
+                Tôi đồng ý để hệ thống gửi ảnh tới dịch vụ AI xử lý. Kết quả có thể khác chi tiết so
+                với ảnh gốc.
+              </span>
+            </label>
+            <button
+              type="button"
+              className="button button-primary full-width"
+              onClick={() => void submit()}
+              disabled={!file || checking || busy || outOfSlots}
+              aria-describedby={`${ids.rights}-note`}
+            >
+              <Sparkles size={17} aria-hidden="true" />
+              {stage === 'uploading'
+                ? 'Đang tải ảnh lên và kiểm tra…'
+                : stage === 'sending'
+                  ? 'Đang gửi yêu cầu…'
+                  : 'Gửi phục hồi (1 lượt)'}
+            </button>
+            <p className="api-restoration-fine-print" id={`${ids.rights}-note`}>
+              {outOfSlots
+                ? counts.limit > 0
+                  ? 'Dòng họ đã dùng hết lượt phục hồi của kỳ gói này.'
+                  : 'Gói hiện tại của dòng họ chưa có lượt phục hồi ảnh.'
+                : 'Ảnh được lưu trong kho riêng của dòng họ, không công khai và không tự gắn vào hồ sơ nào.'}
+            </p>
+            {consentError && (
+              <p className="field-error" role="alert">
+                {consentError}
+              </p>
+            )}
+            {failure && <SubmitProblem failure={failure} />}
+            {notice && (
+              <p className="api-restoration-notice" role="status">
+                {notice}
+              </p>
+            )}
+          </section>
+        </div>
+
+        <div className="api-restoration-review">
+          <Comparison
+            clanId={clanId}
+            request={current}
+            preview={preview}
+            fileName={file?.name ?? ''}
+            refreshing={selectedDetail.isFetching}
+            onRefresh={() => void selectedDetail.refetch()}
+            onCancel={() => {
+              if (!current) return;
+              cancel.reset();
+              setCancelling(current);
             }}
           />
-          {fileError && (
-            <p className="field-error" role="alert" id={`${ids.file}-error`}>
-              {fileError}
-            </p>
-          )}
-        </section>
-
-        <fieldset className="card api-restoration-section" disabled={busy}>
-          <legend id={ids.modes}>2. Cách phục hồi</legend>
-          <div className="api-restoration-modes">
-            {modeChoices.map((choice) => (
-              <label key={choice.value} className="api-restoration-mode">
-                <input
-                  type="radio"
-                  name={ids.modes}
-                  value={choice.value}
-                  checked={mode === choice.value}
-                  onChange={() => setMode(choice.value)}
-                />
-                <span>
-                  <strong>{choice.label}</strong>
-                  <small>{choice.note}</small>
-                </span>
-              </label>
-            ))}
-          </div>
-          <p className="api-restoration-fine-print">Mỗi cách đều dùng 1 lượt khi có kết quả.</p>
-        </fieldset>
-
-        <section className="card api-restoration-section" aria-labelledby={`${ids.rights}-title`}>
-          <h2 id={`${ids.rights}-title`}>3. Xác nhận và gửi</h2>
-          <label className="api-restoration-consent">
-            <input
-              type="checkbox"
-              checked={rights}
-              disabled={busy}
-              onChange={(event) => {
-                setRights(event.currentTarget.checked);
-                setConsentError('');
-              }}
-            />
-            <span>Tôi có quyền dùng ảnh này cho dòng họ.</span>
-          </label>
-          <label className="api-restoration-consent">
-            <input
-              type="checkbox"
-              checked={sharing}
-              disabled={busy}
-              onChange={(event) => {
-                setSharing(event.currentTarget.checked);
-                setConsentError('');
-              }}
-            />
-            <span>
-              Tôi đồng ý để hệ thống gửi ảnh tới dịch vụ AI xử lý. Kết quả có thể khác chi tiết so
-              với ảnh gốc.
-            </span>
-          </label>
-          <button
-            type="button"
-            className="button button-primary full-width"
-            onClick={() => void submit()}
-            disabled={!file || checking || busy || outOfSlots}
-            aria-describedby={`${ids.rights}-note`}
+          <section
+            className="card api-restoration-section"
+            aria-labelledby="restoration-list-title"
           >
-            <Sparkles size={17} aria-hidden="true" />
-            {stage === 'uploading'
-              ? 'Đang tải ảnh lên và kiểm tra…'
-              : stage === 'sending'
-                ? 'Đang gửi yêu cầu…'
-                : 'Gửi phục hồi (1 lượt)'}
-          </button>
-          <p className="api-restoration-fine-print" id={`${ids.rights}-note`}>
-            {outOfSlots
-              ? counts.limit > 0
-                ? 'Dòng họ đã dùng hết lượt phục hồi của kỳ gói này.'
-                : 'Gói hiện tại của dòng họ chưa có lượt phục hồi ảnh.'
-              : 'Ảnh được lưu trong kho riêng của dòng họ, không công khai và không tự gắn vào hồ sơ nào.'}
-          </p>
-          {consentError && (
-            <p className="field-error" role="alert">
-              {consentError}
-            </p>
-          )}
-          {failure && <SubmitProblem failure={failure} />}
-          {notice && (
-            <p className="api-restoration-notice" role="status">
-              {notice}
-            </p>
-          )}
-        </section>
-      </div>
-
-      <div className="api-restoration-review">
-        <Comparison
-          clanId={clanId}
-          request={current}
-          preview={preview}
-          fileName={file?.name ?? ''}
-        />
-        <section className="card api-restoration-section" aria-labelledby="restoration-list-title">
-          <h2 id="restoration-list-title">Yêu cầu đã gửi</h2>
-          {requests.isPending ? (
-            <WorkspaceSkeleton rows={2} label="Đang tải yêu cầu…" />
-          ) : requests.error ? (
-            <WorkspaceProblem
-              error={requests.error}
-              compact
-              scope="yêu cầu phục hồi"
-              retry={() => void requests.refetch()}
-            />
-          ) : list.length === 0 ? (
-            <p className="muted">
-              Chưa có yêu cầu nào. Ảnh bạn gửi sẽ hiện ở đây cùng trạng thái xử lý.
-            </p>
-          ) : (
-            <>
-              <ol className="api-restoration-requests">
-                {list.map((request) => (
-                  <RequestRow
-                    key={request.requestId}
-                    request={request}
-                    selected={current?.requestId === request.requestId}
-                    onSelect={() =>
-                      setSelected(current?.requestId === request.requestId ? null : request)
-                    }
-                    onCancel={() => {
-                      cancel.reset();
-                      setCancelling(request);
+            <div className="api-restoration-list-head">
+              <div>
+                <h2 id="restoration-list-title">Yêu cầu đã gửi</h2>
+                {requests.data && (
+                  <p className="api-restoration-list-count">
+                    {requests.data.totalElements} yêu cầu
+                    {statusFilter ? ` · ${label(statusLabels, statusFilter)}` : ''}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={requests.isFetching}
+                onClick={() => void refresh()}
+              >
+                <RefreshCw size={15} aria-hidden="true" />
+                Làm mới
+              </button>
+            </div>
+            <div className="api-restoration-filters" role="group" aria-label="Lọc theo trạng thái">
+              {statusFilters.map((filter) => (
+                <button
+                  key={filter.value || 'ALL'}
+                  type="button"
+                  className="api-restoration-filter"
+                  aria-pressed={statusFilter === filter.value}
+                  onClick={() => {
+                    setStatusFilter(filter.value);
+                    setPage(0);
+                  }}
+                >
+                  {filter.label}
+                </button>
+              ))}
+            </div>
+            {requests.isPending ? (
+              <WorkspaceSkeleton rows={2} label="Đang tải yêu cầu…" />
+            ) : requests.error ? (
+              <WorkspaceProblem
+                error={requests.error}
+                compact
+                scope="yêu cầu phục hồi"
+                retry={() => void requests.refetch()}
+              />
+            ) : list.length === 0 ? (
+              <div className="api-restoration-list-empty">
+                <p className="muted">
+                  {statusFilter
+                    ? `Không có yêu cầu nào ở trạng thái “${label(statusLabels, statusFilter)}”.`
+                    : 'Chưa có yêu cầu nào. Ảnh bạn gửi sẽ hiện ở đây cùng trạng thái xử lý.'}
+                </p>
+                {statusFilter && (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => {
+                      setStatusFilter('');
+                      setPage(0);
                     }}
+                  >
+                    Xem tất cả yêu cầu
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <ol className="api-restoration-requests">
+                  {list.map((request) => (
+                    <RequestRow
+                      key={request.requestId}
+                      request={request}
+                      selected={current?.requestId === request.requestId}
+                      onSelect={() =>
+                        setSelected(current?.requestId === request.requestId ? null : request)
+                      }
+                      onCancel={() => {
+                        cancel.reset();
+                        setCancelling(request);
+                      }}
+                    />
+                  ))}
+                </ol>
+                {(page > 0 || requests.data?.last === false) && (
+                  <NativePager
+                    page={page}
+                    last={requests.data?.last ?? true}
+                    busy={requests.isFetching}
+                    onChange={setPage}
                   />
-                ))}
-              </ol>
-              {(page > 0 || requests.data?.last === false) && (
-                <NativePager
-                  page={page}
-                  last={requests.data?.last ?? true}
-                  busy={requests.isFetching}
-                  onChange={setPage}
-                />
-              )}
-            </>
-          )}
-        </section>
-      </div>
+                )}
+              </>
+            )}
+          </section>
+        </div>
 
-      <ConfirmDialog
-        open={cancelling !== null}
-        title="Hủy yêu cầu phục hồi này?"
-        confirmLabel="Hủy yêu cầu"
-        cancelLabel="Giữ yêu cầu"
-        danger
-        pending={cancel.isPending}
-        error={cancel.error ? asRefusal(cancel.error) : undefined}
-        onConfirm={() => cancelling && cancel.mutate(cancelling)}
-        onClose={() => {
-          setCancelling(null);
-          cancel.reset();
-        }}
-      >
-        <p>
-          Ảnh chưa được gửi tới dịch vụ AI. Hủy thì hệ thống hoàn 1 lượt; ảnh gốc vẫn nằm trong kho
-          riêng của dòng họ.
-        </p>
-      </ConfirmDialog>
+        <ConfirmDialog
+          open={cancelling !== null}
+          title="Hủy yêu cầu phục hồi này?"
+          confirmLabel="Hủy yêu cầu"
+          cancelLabel="Giữ yêu cầu"
+          danger
+          pending={cancel.isPending}
+          error={cancel.error ? asRefusal(cancel.error) : undefined}
+          onConfirm={() => cancelling && cancel.mutate(cancelling)}
+          onClose={() => {
+            setCancelling(null);
+            cancel.reset();
+          }}
+        >
+          <p>
+            Ảnh chưa được gửi tới dịch vụ AI. Hủy thì hệ thống hoàn 1 lượt; ảnh gốc vẫn nằm trong
+            kho riêng của dòng họ.
+          </p>
+        </ConfirmDialog>
+      </div>
     </div>
   );
 }
@@ -527,6 +725,8 @@ function SubmitProblem({ failure }: { failure: Failure }) {
 function UsageCard({ usage }: { usage: UseQueryResult<RestorationUsage> }) {
   const counts = usage.data;
   if (!counts) return null;
+  const used = Math.min(counts.limit, counts.consumed + counts.reserved);
+  const percent = counts.limit > 0 ? Math.round((used / counts.limit) * 100) : 0;
   return (
     <section className="card api-restoration-usage" aria-labelledby="restoration-usage-title">
       <div>
@@ -543,6 +743,18 @@ function UsageCard({ usage }: { usage: UseQueryResult<RestorationUsage> }) {
         <strong>{counts.remaining}</strong>
         <span>/{counts.limit} lượt còn lại</span>
       </p>
+      {counts.limit > 0 && (
+        <div
+          className="api-restoration-usage-bar"
+          role="progressbar"
+          aria-label="Mức sử dụng lượt phục hồi"
+          aria-valuemin={0}
+          aria-valuemax={counts.limit}
+          aria-valuenow={used}
+        >
+          <span style={{ width: `${percent}%` }} />
+        </div>
+      )}
       {counts.periodId != null && (
         <p className="api-restoration-fine-print">
           Đã dùng {counts.consumed} lượt · Đang giữ {counts.reserved} lượt cho yêu cầu chưa xong
@@ -562,81 +774,228 @@ function Comparison({
   request,
   preview,
   fileName,
+  refreshing,
+  onRefresh,
+  onCancel,
 }: {
   clanId: number;
   request: RestorationRequest | null;
   preview: string | null;
   fileName: string;
+  refreshing: boolean;
+  onRefresh: () => void;
+  onCancel: () => void;
 }) {
+  const [viewMode, setViewMode] = useState<'side' | 'slider'>('side');
+  const [split, setSplit] = useState(50);
   const requestId = request?.requestId ?? null;
   const original = useRestorationImage(clanId, requestId, 'original', request !== null);
   const result = useRestorationImage(clanId, requestId, 'result', request?.status === 'DONE');
   const extension = result.data?.type === 'image/jpeg' ? 'jpg' : 'png';
+  const origExt = original.data?.type === 'image/jpeg' ? 'jpg' : 'png';
+  const canSlide = request?.status === 'DONE' && Boolean(original.url) && Boolean(result.url);
+  const effectiveView = canSlide ? viewMode : 'side';
+  const reason = request ? failureLabel(request.errorCode) : undefined;
+
   return (
     <section className="card api-restoration-compare" aria-labelledby="restoration-compare-title">
       <div className="api-restoration-compare-head">
-        <h2 id="restoration-compare-title">Đối chiếu ảnh</h2>
-        {request && <span className="muted">Yêu cầu #{request.requestId}</span>}
-      </div>
-      <div className="api-restoration-panels">
-        <figure className="api-restoration-panel">
-          <figcaption>Bản gốc</figcaption>
-          {request ? (
-            original.url ? (
-              <img src={original.url} alt={`Ảnh gốc của yêu cầu #${request.requestId}`} />
-            ) : original.error ? (
-              <WorkspaceProblem
-                error={original.error}
-                compact
-                scope="ảnh gốc"
-                retry={() => void original.refetch()}
-              />
-            ) : (
-              <p className="api-restoration-empty">Đang tải ảnh gốc…</p>
-            )
-          ) : preview ? (
-            <img src={preview} alt={`Ảnh đã chọn: ${fileName}`} />
-          ) : (
-            <p className="api-restoration-empty">Chưa chọn ảnh.</p>
+        <div>
+          <h2 id="restoration-compare-title">Đối chiếu ảnh</h2>
+          {request && (
+            <span className="muted">
+              Yêu cầu #{request.requestId} · {label(modeLabels, request.mode)}
+            </span>
           )}
-        </figure>
-        <figure className="api-restoration-panel">
-          <figcaption>Bản phục hồi</figcaption>
-          {request?.status === 'DONE' ? (
-            result.url ? (
-              <>
-                <img
-                  src={result.url}
-                  alt={`Bản phục hồi do AI xử lý của yêu cầu #${request.requestId}`}
+        </div>
+        <div className="inline-actions">
+          {canSlide && (
+            <div className="api-restoration-view-switch" role="group" aria-label="Kiểu đối chiếu">
+              <button
+                type="button"
+                className="api-restoration-filter"
+                aria-pressed={effectiveView === 'side'}
+                onClick={() => setViewMode('side')}
+              >
+                <Columns2 size={14} aria-hidden="true" />
+                Song song
+              </button>
+              <button
+                type="button"
+                className="api-restoration-filter"
+                aria-pressed={effectiveView === 'slider'}
+                onClick={() => setViewMode('slider')}
+              >
+                <SlidersHorizontal size={14} aria-hidden="true" />
+                Kéo so sánh
+              </button>
+            </div>
+          )}
+          {request && (
+            <button
+              type="button"
+              className="button button-secondary api-restoration-refresh-one"
+              disabled={refreshing}
+              onClick={onRefresh}
+            >
+              <RefreshCw size={14} aria-hidden="true" />
+              Cập nhật
+            </button>
+          )}
+        </div>
+      </div>
+
+      {effectiveView === 'slider' && canSlide ? (
+        <div className="api-restoration-slider-wrap">
+          <div className="api-restoration-slider-stage">
+            <img
+              src={result.url!}
+              alt={`Bản phục hồi do AI xử lý của yêu cầu #${request!.requestId}`}
+            />
+            <div
+              className="api-restoration-slider-overlay"
+              style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
+              aria-hidden="true"
+            >
+              <img src={original.url!} alt="" />
+            </div>
+            <span className="api-restoration-slider-tag is-left">Bản gốc</span>
+            <span className="api-restoration-slider-tag is-right">Bản phục hồi</span>
+            <span
+              className="api-restoration-slider-line"
+              style={{ left: `${split}%` }}
+              aria-hidden="true"
+            >
+              <span>↔</span>
+            </span>
+          </div>
+          <label className="api-restoration-slider-control">
+            <span>Kéo thanh để đối chiếu bản gốc và bản phục hồi ({split}%)</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={split}
+              aria-label="Thanh kéo đối chiếu bản gốc và bản phục hồi"
+              aria-valuetext={`${split}% bản gốc, ${100 - split}% bản phục hồi`}
+              onChange={(event) => setSplit(Number(event.target.value))}
+            />
+          </label>
+          <div className="inline-actions">
+            <a
+              className="button button-secondary"
+              href={original.url!}
+              download={`anh-goc-${request!.requestId}.${origExt}`}
+            >
+              <Download size={16} aria-hidden="true" />
+              Tải ảnh gốc
+            </a>
+            <a
+              className="button button-primary"
+              href={result.url!}
+              download={`phuc-hoi-${request!.requestId}.${extension}`}
+            >
+              <Download size={16} aria-hidden="true" />
+              Tải bản phục hồi
+            </a>
+          </div>
+        </div>
+      ) : (
+        <div className="api-restoration-panels">
+          <figure className="api-restoration-panel">
+            <figcaption>Bản gốc</figcaption>
+            {request ? (
+              original.url ? (
+                <>
+                  <img src={original.url} alt={`Ảnh gốc của yêu cầu #${request.requestId}`} />
+                  <a
+                    className="button button-secondary"
+                    href={original.url}
+                    download={`anh-goc-${request.requestId}.${origExt}`}
+                  >
+                    <Download size={16} aria-hidden="true" />
+                    Tải ảnh gốc
+                  </a>
+                </>
+              ) : original.error ? (
+                <WorkspaceProblem
+                  error={original.error}
+                  compact
+                  scope="ảnh gốc"
+                  retry={() => void original.refetch()}
                 />
-                <a
-                  className="button button-secondary"
-                  href={result.url}
-                  download={`phuc-hoi-${request.requestId}.${extension}`}
-                >
-                  <Download size={16} aria-hidden="true" />
-                  Tải bản phục hồi
-                </a>
-              </>
-            ) : result.error ? (
-              <WorkspaceProblem
-                error={result.error}
-                compact
-                scope="bản phục hồi"
-                retry={() => void result.refetch()}
-              />
+              ) : (
+                <p className="api-restoration-empty">Đang tải ảnh gốc…</p>
+              )
+            ) : preview ? (
+              <img src={preview} alt={`Ảnh đã chọn: ${fileName}`} />
             ) : (
-              <p className="api-restoration-empty">Đang tải bản phục hồi…</p>
-            )
-          ) : (
-            <p className="api-restoration-empty">
-              {request
-                ? statusNote(request)
-                : 'Chưa có bản phục hồi. Gửi yêu cầu để hệ thống xử lý; kết quả hiện ở đây.'}
-            </p>
+              <p className="api-restoration-empty">Chưa chọn ảnh.</p>
+            )}
+          </figure>
+          <figure className="api-restoration-panel">
+            <figcaption>Bản phục hồi</figcaption>
+            {request?.status === 'DONE' ? (
+              result.url ? (
+                <>
+                  <img
+                    src={result.url}
+                    alt={`Bản phục hồi do AI xử lý của yêu cầu #${request.requestId}`}
+                  />
+                  <a
+                    className="button button-secondary"
+                    href={result.url}
+                    download={`phuc-hoi-${request.requestId}.${extension}`}
+                  >
+                    <Download size={16} aria-hidden="true" />
+                    Tải bản phục hồi
+                  </a>
+                </>
+              ) : result.error ? (
+                <WorkspaceProblem
+                  error={result.error}
+                  compact
+                  scope="bản phục hồi"
+                  retry={() => void result.refetch()}
+                />
+              ) : (
+                <p className="api-restoration-empty">Đang tải bản phục hồi…</p>
+              )
+            ) : (
+              <p className="api-restoration-empty">
+                {request
+                  ? statusNote(request)
+                  : 'Chưa có bản phục hồi. Gửi yêu cầu để hệ thống xử lý; kết quả hiện ở đây.'}
+              </p>
+            )}
+          </figure>
+        </div>
+      )}
+
+      {request && (
+        <div className="api-restoration-detail-box">
+          <div className="api-restoration-detail-row">
+            <span className="api-restoration-status" data-status={request.status}>
+              {label(statusLabels, request.status)}
+            </span>
+            <span>{label(quotaLabels, request.quotaState)}</span>
+            <span>Gửi lúc {formatMoment(request.queuedAt) || 'chưa rõ'}</span>
+            {request.completedAt && <span>Xong lúc {formatMoment(request.completedAt)}</span>}
+          </div>
+          <p className="api-restoration-request-note">
+            {statusNote(request)}
+            {reason ? ` Lý do: ${reason}` : ''}
+          </p>
+          {request.status === 'PENDING' && (
+            <div>
+              <button type="button" className="button button-secondary" onClick={onCancel}>
+                Hủy yêu cầu
+              </button>
+            </div>
           )}
-        </figure>
-      </div>
+        </div>
+      )}
+
       <p className="api-restoration-fine-print">
         <ShieldCheck size={15} aria-hidden="true" />
         Bản phục hồi do AI xử lý, có thể khác chi tiết so với ảnh gốc và không phải bản phục dựng
@@ -657,7 +1016,7 @@ function RequestRow({
   onSelect: () => void;
   onCancel: () => void;
 }) {
-  const reason = request.errorCode ? failureLabels[request.errorCode] : undefined;
+  const reason = failureLabel(request.errorCode);
   return (
     <li className="api-restoration-request" data-selected={selected || undefined}>
       <div className="api-restoration-request-head">

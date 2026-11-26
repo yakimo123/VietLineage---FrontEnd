@@ -34,6 +34,35 @@ export type RestorationUpload = z.infer<typeof uploadSchema>;
 export const modes = ['RESTORE', 'RESTORE_AND_COLORIZE'] as const;
 export type RestorationMode = (typeof modes)[number];
 
+export const statuses = [
+  'PENDING',
+  'PROCESSING',
+  'SAVING',
+  'DONE',
+  'FAILED',
+  'REJECTED',
+  'CANCELLED',
+  'UNKNOWN',
+] as const;
+export type RestorationStatus = (typeof statuses)[number];
+
+export const uploadStatusLabels: Record<string, string> = {
+  PENDING: 'Chờ xác nhận tệp',
+  VERIFYING: 'Đang kiểm tra tệp ảnh',
+  VERIFIED: 'Ảnh hợp lệ, sẵn sàng gửi',
+};
+
+export const statusFilters: { value: '' | RestorationStatus; label: string }[] = [
+  { value: '', label: 'Tất cả' },
+  { value: 'PENDING', label: 'Đang chờ' },
+  { value: 'PROCESSING', label: 'Đang xử lý' },
+  { value: 'DONE', label: 'Đã xong' },
+  { value: 'FAILED', label: 'Không thành công' },
+  { value: 'REJECTED', label: 'Bị từ chối' },
+  { value: 'CANCELLED', label: 'Đã hủy' },
+  { value: 'UNKNOWN', label: 'Chưa rõ' },
+];
+
 export const requestSchema = z.object({
   requestId: id,
   clanId: id,
@@ -98,9 +127,17 @@ export const failureLabels: Record<string, string> = {
   PROVIDER_NO_IMAGE: 'dịch vụ AI không trả về ảnh.',
   PROVIDER_INVALID_IMAGE: 'dịch vụ AI trả về ảnh không dùng được.',
   PROVIDER_UNAVAILABLE: 'dịch vụ AI không nhận xử lý lúc này.',
+  PROVIDER_OUTCOME_UNKNOWN: 'dịch vụ AI phản hồi chưa rõ kết quả nên hệ thống đang đối chiếu.',
   OWNER_ACCESS_CHANGED: 'quyền chủ dòng họ đã thay đổi trước khi xử lý.',
   PREPARATION_EXHAUSTED: 'hệ thống không chuẩn bị được ảnh để gửi đi.',
 };
+export function failureLabel(errorCode?: string | null) {
+  if (!errorCode) return undefined;
+  if (failureLabels[errorCode]) return failureLabels[errorCode];
+  if (/^PROVIDER_HTTP_\d{3}$/.test(errorCode))
+    return `dịch vụ AI trả lỗi phản hồi (${errorCode.slice('PROVIDER_HTTP_'.length)}).`;
+  return undefined;
+}
 /** Statuses the server may still move on its own; the list is read again while one is shown. */
 export const movingStatuses = new Set(['PENDING', 'PROCESSING', 'SAVING']);
 

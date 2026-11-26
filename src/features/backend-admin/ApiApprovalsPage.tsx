@@ -28,6 +28,8 @@ import { PersonPortrait } from '@/features/backend-members/PersonPortrait';
 import { foldVietnamese } from '@/features/backend-members/MemberPicker';
 import { ApiAdminHeader, OwnerOnly } from './AdminFrame';
 import { useAccountNames, useProposalDetail } from './queries';
+import { BackendReportsPanel } from '@/features/backend-reports';
+import { useReportQueue } from '@/features/backend-reports/pages/queries';
 import {
   fieldChanges,
   parsePayload,
@@ -55,15 +57,17 @@ const statusTexts: Record<string, string> = {
 
 export function ApiApprovalsPage() {
   const { userId, clanId, tree } = useActiveClan();
+  const [params] = useSearchParams();
+  const section = params.get('section') === 'reports' ? 'reports' : 'proposals';
   return (
     <OwnerOnly>
       {tree ? (
-        <Approvals key={`${userId}:${clanId}:${tree.id}`} treeId={tree.id} />
+        <Approvals key={`${userId}:${clanId}:${tree.id}`} treeId={tree.id} section={section} />
       ) : (
         <div className="administration-page">
           <ApiAdminHeader
-            title="Phê duyệt thay đổi"
-            description="Đối chiếu đề xuất trước khi cập nhật vào gia phả."
+            title="Trung tâm xử lý"
+            description="Tách rõ đề xuất thay đổi gia phả và phản ánh cần kiểm tra."
           />
           <EmptyState
             title="Dòng họ chưa có cây gia phả"
@@ -75,7 +79,63 @@ export function ApiApprovalsPage() {
   );
 }
 
-function Approvals({ treeId }: { treeId: number }) {
+function ProcessingTabs({
+  section,
+  proposalCount,
+  reportCount,
+}: {
+  section: 'proposals' | 'reports';
+  proposalCount?: number;
+  reportCount?: number;
+}) {
+  return (
+    <div
+      className="admin-status-tabs processing-center-tabs"
+      role="tablist"
+      aria-label="Loại xử lý"
+    >
+      <Link
+        className={section === 'proposals' ? 'active' : ''}
+        role="tab"
+        aria-selected={section === 'proposals'}
+        to="/administration/approvals"
+      >
+        Đề xuất thay đổi {proposalCount !== undefined && <span>{proposalCount}</span>}
+      </Link>
+      <Link
+        className={section === 'reports' ? 'active' : ''}
+        role="tab"
+        aria-selected={section === 'reports'}
+        to="/administration/approvals?section=reports"
+      >
+        Phản ánh {reportCount !== undefined && <span>{reportCount}</span>}
+      </Link>
+    </div>
+  );
+}
+
+function Approvals({ treeId, section }: { treeId: number; section: 'proposals' | 'reports' }) {
+  const { userId, clanId } = useActiveClan();
+  const reportQueue = useReportQueue(clanId, true);
+  const reportCount = reportQueue.data?.pages
+    .flatMap((page) => page.content)
+    .filter((item) => item.status === 'PENDING' || item.status === 'REVIEWING').length;
+  if (section === 'reports') {
+    return (
+      <div className="administration-page">
+        <ApiAdminHeader
+          title="Trung tâm xử lý"
+          description="Phản ánh được kiểm tra riêng, không tự sửa dữ liệu gia phả."
+        />
+        <ProcessingTabs section="reports" reportCount={reportCount} />
+        <BackendReportsPanel clanId={clanId} identity={String(userId)} initialTab="queue" />
+      </div>
+    );
+  }
+  return <ProposalApprovals treeId={treeId} reportCount={reportCount} />;
+}
+
+function ProposalApprovals({ treeId, reportCount }: { treeId: number; reportCount?: number }) {
   const { userId, clanId, refresh } = useActiveClan();
   const [params] = useSearchParams();
   const requested = Number(params.get('proposal')) || null;
@@ -175,7 +235,7 @@ function Approvals({ treeId }: { treeId: number }) {
   return (
     <div className="administration-page">
       <ApiAdminHeader
-        title="Phê duyệt thay đổi"
+        title="Trung tâm xử lý"
         description="Đối chiếu thông tin, quan hệ gia đình và lý do trước khi cập nhật vào gia phả."
         actions={
           <Link className="button button-secondary" to="/administration">
@@ -183,6 +243,11 @@ function Approvals({ treeId }: { treeId: number }) {
             Quay lại quản trị
           </Link>
         }
+      />
+      <ProcessingTabs
+        section="proposals"
+        proposalCount={all.filter((item) => item.status === 'PENDING').length}
+        reportCount={reportCount}
       />
       {feedback && !proposals.isError && (
         <p key={feedback} className="admin-feedback" role="status">

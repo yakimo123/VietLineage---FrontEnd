@@ -333,7 +333,11 @@ export function AppRoutes() {
                       element={<EventParticipantsPage />}
                     />
                     <Route path="/heritage" element={<HeritagePage />} />
-                    <Route path="/heritage/restore" element={<RestorationPage />} />
+                    <Route
+                      path="/heritage/restore"
+                      element={<Navigate to="/restoration" replace />}
+                    />
+                    <Route path="/restoration" element={<RestorationPage />} />
                     <Route path="/settings/privacy" element={<PrivacyPage />} />
                     <Route path="/notifications" element={<NotificationsPage />} />
                     <Route element={<ClanManagementGate />}>

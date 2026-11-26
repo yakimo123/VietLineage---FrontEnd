@@ -1984,3 +1984,29 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   - Test mới trong `backend-clan-website.spec.ts`: đổi qua lại Rồng phượng → Truyền thống → Mặc định (PATCH đúng version tăng dần, lời giới thiệu dài + link dài, 5 bài, tên `<script>` hiện như chữ, bài không ngày ghi "Đã đăng", không tràn, khung xem trước đổi theo); lỗi: danh sách mẫu 500 (mọi thẻ chỉ xem thử, thử lại được), 409 xung đột và 400 mẫu bị tắt (báo "Chưa đổi được mẫu", không báo đã đổi, lần sau gửi version mới).
   - Thử thật Docker: tạo trang Họ Đỗ (clan 900002, slug `ho-do-gia-lap`, 3 bài, đã xuất bản) bằng API BE (script scratchpad `seed-ho-do-site.mjs`), đổi qua 5 mẫu bằng giao diện thật rồi trả về DEFAULT (version 6). Sao lưu trước: `db-backup\before-theme-live-test.dump`. Spec cục bộ: `playwright-report/local/review/theme-{stress,live-switch}-2026-11-26.spec.ts`.
   - Còn: tiêu đề "Sự kiện sắp tới" (nét cọ) và "Lời nói đầu"/"Bài viết mới" (kiểu mẫu) chưa đồng bộ kiểu chữ trong trang mẫu; khổ 390 px chưa kiểm được bằng bộ test (hàm đăng nhập chỉ có thanh bên desktop).
+
+## 27/11/2026 — Tách /restoration lên sidebar và hoàn thiện UI kết nối BE (CHƯA commit)
+
+- Theo yêu cầu Duy: tách trang Phục hồi ảnh AI sang route riêng `/restoration`, hiện mục `Phục hồi ảnh AI` trên sidebar cho mọi thành viên (thành viên thường vào thấy màn khóa chủ dòng họ, không gọi API usage); giữ redirect từ `/heritage/restore` → `/restoration` ở cả API và mock build; cập nhật link trong `ApiHeritagePage`, `HeritagePage`, `HomePage`, `stitch-screens.ts`, `navigation-context.ts`.
+- Nối thêm endpoint/tham số BE trong `src/features/backend-restoration/`:
+  - `repository.ts` + `queries.ts`: bổ sung `requestDetail` (`GET /clans/{clanId}/restoration-requests/{id}` + `useRestorationRequestDetail` tự poll khi đang chạy), `uploadStatus` (`GET /clans/{clanId}/restoration-uploads/{uploadId}`), `finalize`, lọc `status` trên `GET /clans/{clanId}/restoration-requests`, tham số `periodId` tùy chọn trên `restoration-usage`.
+  - `model.ts`: thêm `statuses`, `statusFilters`, `uploadStatusLabels`, `PROVIDER_OUTCOME_UNKNOWN` và `failureLabel()` cho `PROVIDER_HTTP_*`.
+  - `ApiRestorationPage.tsx` + `restoration.css`: thêm thanh tiến trình 4 bước, thanh sử dụng lượt, thumbnail + kích thước pixel + nút bỏ ảnh (`X`) + nút `Kiểm tra lại tệp` khi `finalize` lỗi, chế độ đối chiếu `Song song` / `Kéo so sánh` (slider Before/After dùng blob nội bộ), tải cả ảnh gốc & bản phục hồi, hộp chi tiết + nút `Cập nhật` từng yêu cầu, bộ lọc trạng thái.
+- Kiểm tra (đã format Prettier 23 tệp chạm): `typecheck`, `lint`, `vitest` **1370/1370 PASS** (146 tệp, gồm test `api-navigation.test.ts` và `backend-restoration/repository.test.ts`), `build`, `build:mock`, `check:api-build` PASS; Playwright chromium (trên server tách 5179/5180, không đụng 5173): `backend-restoration` + `api-stitch-screens` **17/17 PASS**, `restoration-preview-fe` + `desktop-*` **19/19 PASS**. Chưa chạy `format:check` toàn repo cũ và chưa thử gọi Cloudflare/BE thật sau sửa.
+
+## 27/11/2026 — Ẩn ba nhóm quy ước khỏi trang Cài đặt dòng họ (CHƯA commit)
+
+- Theo yêu cầu Duy, xóa khỏi UI `ApiSettingsPage`: danh xưng anh/chị/em của cha mẹ (bên nội/bên ngoại), lựa chọn người mất vào tháng nhuận và lựa chọn ngày 30 khi tháng chỉ có 29 ngày. Các field BE vẫn giữ trong model/draft để không làm mất dữ liệu cũ; sidebar summary cũng không còn hiển thị hai chính sách ngày giỗ.
+- Verify: `npm run typecheck` PASS; `npm run build` PASS. Chưa chạy lint/unit/e2e và chưa commit/push.
+
+## 27/11/2026 — Đổi Phê duyệt thay đổi thành Trung tâm xử lý (CHƯA commit)
+
+- `/administration/approvals` nay có hai tab `Đề xuất thay đổi` và `Phản ánh`; tab cũ giữ nguyên mặc định, tab mới dùng `?section=reports` và gọi hàng đợi report BE cho owner. Tiêu đề đổi thành `Trung tâm xử lý`, có badge riêng số đề xuất PENDING và report PENDING/REVIEWING.
+- Tái sử dụng `BackendReportsPanel` với `initialTab="queue"`, cập nhật mô tả không còn nói kênh bị khóa. Verify: `npm run typecheck` PASS; `npm run build` PASS. Chưa chạy lint/unit/e2e và chưa commit/push.
+
+## 27/11/2026 — Sửa hook khi chuyển tab Trung tâm xử lý (CHƯA commit)
+
+- Tái hiện lỗi bằng Playwright trước sửa: chuyển sang Phản ánh gây `Rendered fewer hooks than expected` vì `Approvals` return trước `useSearchParams` và các hook đề xuất. Tách `ProposalApprovals` thành component con; wrapper chỉ gọi các hook chung trước chọn tab.
+- Test hồi quy ở 1280×720 chuyển qua lại hai tab hai lần PASS, không có pageerror. Bộ backend-approval-feedback: lần đầu 8 PASS/1 FAIL/1 SKIP; lỗi còn lại do fixture chuyển clan thiếu endpoint badge report. Bổ sung fixture rồi kiểm riêng ca đó 1/1 PASS (9 ca thực thi đã qua, ca capture skip).
+- Typecheck/lint PASS; unit 1370/1370 PASS; build/build:mock/check:api-build PASS; format hai file sửa PASS. Format toàn repo báo 825 file chưa đạt. Git diff check bị lỗi cấu hình worktree hiện tại; chưa thay cấu hình Git, chưa commit/push. Kiểm thử browser dùng dữ liệu giả lập API, không ghi BE thật.
+
