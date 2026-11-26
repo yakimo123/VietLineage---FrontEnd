@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+import { LockKeyhole, ShieldCheck } from 'lucide-react';
 import { EmptyState, PageHeading } from '@/shared/ui';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
@@ -53,6 +53,8 @@ export function OwnerOnly({ children }: { children: ReactNode }) {
     return (
       <div className="administration-page">
         <EmptyState
+          icon={<LockKeyhole size={32} aria-hidden="true" />}
+          headingLevel="h1"
           title="Khu vực dành cho quản trị viên dòng họ"
           description="Tài khoản của bạn đang là thành viên. Bạn vẫn có thể gửi đề xuất chỉnh sửa hồ sơ hoặc phản ánh để quản trị viên xử lý."
           action={

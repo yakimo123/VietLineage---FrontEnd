@@ -14,6 +14,7 @@ import { campaignCloseProblem, financeProblem, needsReload, refusalTitle } from 
 import { eventFinanceRepository as repository } from './repository';
 import { useReloadCampaigns, useReloadFinance, useSettlementChecks } from './queries';
 import { oneLine } from './CashReceipt';
+import { EventTimeline } from './EventTimeline';
 
 export type FinanceTab = 'plan' | 'cash' | 'expenses';
 type Step = 'CLOSE' | 'SETTLE';
@@ -131,6 +132,7 @@ export function SettlementPanel({
           <Lock size={19} aria-hidden="true" />
           Đã quyết toán
         </h3>
+        <EventTimeline event={event} plan={plan} compact />
         {messages}
         <p>
           Tài chính sự kiện đã được quyết toán{at ? ` lúc ${at}` : ''}. Số liệu báo cáo đã chốt:
@@ -193,6 +195,7 @@ export function SettlementPanel({
         <Stamp size={19} aria-hidden="true" />
         Đóng thu và quyết toán
       </h3>
+      <EventTimeline event={event} plan={plan} campaigns={open} compact />
       <p className="finance-plan-note">
         Làm theo thứ tự: đóng các đợt quyên góp chuyển khoản, đóng thu, xử lý các khoản còn dở, rồi
         quyết toán để chốt sổ.

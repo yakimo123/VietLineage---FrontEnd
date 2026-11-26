@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   ArrowRight,
@@ -21,7 +21,6 @@ import { Badge, EmptyState, MoreActions, SavedMark } from '@/shared/ui';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import {
-  DevelopingNote,
   problemKind,
   WorkspaceProblem,
   WorkspaceSkeleton,
@@ -33,6 +32,8 @@ import { PlanTab } from '@/features/backend-event-finance/PlanTab';
 import { CashTab } from '@/features/backend-event-finance/CashTab';
 import { ExpenseTab } from '@/features/backend-event-finance/ExpenseTab';
 import { ReportTab } from '@/features/backend-event-finance/ReportTab';
+import { EventTimeline } from '@/features/backend-event-finance/EventTimeline';
+import type { Plan } from '@/features/backend-event-finance/model';
 import { backendEventsRepository as repository } from '../repository';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { useGlide } from '@/shared/lib/glide';
@@ -63,7 +64,19 @@ type EventTab = (typeof eventTabs)[number]['key'];
 export function ApiEventDetailPage() {
   const { eventId: raw } = useParams();
   const eventId = /^[1-9]\d{0,15}$/.test(raw ?? '') ? Number(raw) : null;
-  const { clan, clanId, isOwner, tree, refresh } = useActiveClan();
+  const { clan, clanId, isOwner, tree, refresh, userId } = useActiveClan();
+  const queryClient = useQueryClient();
+  const cachedPlan =
+    eventId !== null
+      ? (queryClient.getQueryData<Plan | null>([
+          'api',
+          userId,
+          'event-finance',
+          clanId,
+          eventId,
+          'plan',
+        ]) ?? null)
+      : null;
   const owner = isOwner === true;
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -164,15 +177,9 @@ export function ApiEventDetailPage() {
   // The server names the organizer by account only, and shows another account's name to nobody.
   const mine = session?.user.id != null && event.organizerId === Number(session.user.id);
   const organizer = mine ? 'Bạn' : 'Thành viên đã tạo sự kiện';
-  // What the server cannot tell yet, said plainly instead of guessed.
-  const organizerGap = [
-    !mine && 'Tên người tổ chức',
-    memorial && (mine ? 'Nhà làm giỗ' : 'nhà làm giỗ'),
-    memorial && 'việc giao người phụ trách',
-  ]
-    .filter(Boolean)
-    .join(', ');
-  const organizerNote = organizerGap ? `${organizerGap} đang hoàn thiện.` : '';
+  const responsible =
+    event.responsibleName ||
+    (event.responsibleUserId ? 'Tài khoản được giao phụ trách' : 'Chưa phân công');
   const address = [location?.name, locationLine(location)].filter(Boolean).join(', ');
   const mapUrl =
     location?.latitude != null && location.longitude != null
@@ -373,6 +380,7 @@ export function ApiEventDetailPage() {
         ) : (
           <div className="event-detail-layout">
             <div className="event-detail-main">
+              <EventTimeline event={event} plan={cachedPlan} onOpenPlan={() => setTab('plan')} />
               {memorial && (
                 <section className="card event-detail-section event-honoree-card">
                   <h2>
@@ -557,18 +565,16 @@ export function ApiEventDetailPage() {
               </section>
               <section className="card event-rsvp">
                 <div className="event-rsvp-heading">
-                  <h2>Phản hồi tham dự</h2>
-                  <Badge tone="gold">Đang hoàn thiện</Badge>
+                  <h2>Xác nhận tham dự</h2>
                 </div>
-                <DevelopingNote>
-                  Đăng ký tham dự trực tuyến đang hoàn thiện. Hiện bạn có thể báo trực tiếp với ban
-                  tổ chức.
-                </DevelopingNote>
+                <p className="muted">
+                  Thành viên liên hệ trực tiếp ban tổ chức hoặc người phụ trách để báo số lượng tham
+                  dự.
+                </p>
               </section>
               <section className="card event-organizer-card">
                 <div className="event-rsvp-heading">
-                  <h2>Người tạo sự kiện</h2>
-                  {organizerNote && <Badge tone="gold">Đang hoàn thiện</Badge>}
+                  <h2>Ban tổ chức</h2>
                 </div>
                 <div>
                   <span className="event-organizer-icon">
@@ -576,10 +582,13 @@ export function ApiEventDetailPage() {
                   </span>
                   <div>
                     <strong>{organizer}</strong>
-                    <p>{mine ? `Bạn đã tạo sự kiện này trong ${clan.name}.` : clan.name}</p>
+                    <p>Người tạo sự kiện · {clan.name}</p>
+                    <p className="muted">
+                      {memorial ? 'Phụ trách tổ chức giỗ' : 'Người phụ trách'}:{' '}
+                      <strong>{responsible}</strong>
+                    </p>
                   </div>
                 </div>
-                {organizerNote && <DevelopingNote>{organizerNote}</DevelopingNote>}
                 <Link className="text-link" to="/members">
                   Xem thành viên dòng họ
                   <ArrowRight size={15} aria-hidden="true" />

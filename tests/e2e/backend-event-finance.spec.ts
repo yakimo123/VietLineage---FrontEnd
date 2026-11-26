@@ -1329,8 +1329,10 @@ test('the owner drafts, edits, approves and opens a plan, then tracks each item'
   await expect(page.getByRole('textbox', { name: 'Mục đích *', exact: true })).toHaveValue(
     'Tổ chức giỗ, mời con cháu các chi',
   );
-  // SePay is off for this clan, so a declared transfer counts as real money.
-  await expect(page.getByRole('radio', { name: 'Tiền thật', exact: true })).toBeChecked();
+  // Collection supports both cash and bank transfers; internal environment is resolved automatically.
+  await expect(page.locator('.finance-collection-methods')).toContainText('Tiền mặt');
+  await expect(page.locator('.finance-collection-methods')).toContainText('Chuyển khoản');
+  await expect(page.getByRole('radio', { name: 'Kiểm thử', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Lưu dự toán nháp', exact: true }).click();
   await expect(page.getByText('Nhập tên hạng mục.', { exact: true })).toBeVisible();
   expect(server.sent).toHaveLength(0);
@@ -3139,14 +3141,14 @@ test('a member reads the summary only, and after the owner signs out the next ac
   booksOf(server, 'SEPAY_SANDBOX');
   await openReport(page, owner, server);
   // A sandbox plan: its bank side is test transfers, named so.
-  await expect(page.locator('.finance-report .finance-plan-badges')).toContainText('Thử nghiệm');
+  await expect(page.locator('.finance-report .finance-plan-badges')).toContainText('Kiểm thử');
   await expect(page.locator('.finance-report')).toContainText(
-    'Kế hoạch thử nghiệm: các khoản chuyển khoản là giao dịch thử nghiệm, không phải tiền thật.',
+    'Kế hoạch đang ở chế độ kiểm thử: các khoản chuyển khoản được đối soát trên cổng kiểm thử SePay.',
   );
   const books = page.locator('.finance-books');
   await books.getByText('Danh sách đóng góp', { exact: true }).click();
   await expect(page.getByRole('table', { name: 'Danh sách đóng góp của sự kiện' })).toContainText(
-    'SePay thử nghiệm',
+    'SePay (kiểm thử)',
   );
   await books.getByText('Sổ thu chi kèm minh chứng', { exact: true }).click();
   await expect(page.getByRole('table', { name: 'Sổ thu chi của sự kiện' })).toContainText(

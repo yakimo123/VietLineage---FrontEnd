@@ -76,6 +76,7 @@
   line-height: 1.4;
 }
 .donation-metrics > article > strong small {
+  margin-left: 5px;
   font-size: 12px;
   font-weight: 400;
   letter-spacing: 0;

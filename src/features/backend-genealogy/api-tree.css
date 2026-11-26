@@ -58,13 +58,52 @@
 .api-tree-navigation-code p {
   margin: 0;
 }
+.api-tree-page .genealogy-page-heading {
+  margin-bottom: 12px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.api-tree-page .genealogy-page-heading h1 {
+  font-size: clamp(22px, 2.2vw, 26px);
+  margin: 0 0 2px;
+}
+.api-tree-page .genealogy-toolbar {
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 10px 14px;
+}
 .api-tree-page .genealogy-scroll {
   display: flex;
+  padding: 20px;
 }
-/* What the page is for, under the member and generation count. */
-.api-tree-page .genealogy-page-heading .api-tree-purpose {
-  margin-top: 3px;
-  color: #4e5a51;
+.api-tree-page .genealogy-canvas-hint {
+  padding: 7px 14px;
+  font-size: 11px;
+}
+.api-tree-legend-bar {
+  border-bottom: 1px solid #e5ddce;
+  background: #f9f6ef;
+}
+.api-tree-legend-toggle {
+  display: none;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 0;
+  background: transparent;
+  color: #4f5d54;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.api-tree-page .genealogy-legend {
+  gap: 6px 14px;
+  padding: 7px 14px;
+  border-bottom: 0;
+  font-size: 11px;
 }
 /* Holds the drawing and the “updating” note, so the note stays put while the drawing scrolls. */
 .api-tree-stage {
@@ -154,8 +193,27 @@
   }
 }
 @container tree-workspace (max-width: 700px) {
+  .api-tree-legend-toggle {
+    display: flex;
+  }
+  .api-tree-legend-bar:not(.is-open) .genealogy-legend {
+    display: none;
+  }
+  .api-tree-legend-bar.is-open .genealogy-legend {
+    padding-top: 4px;
+    border-top: 1px dashed #e5ddce;
+  }
+  .api-tree-page .genealogy-scroll {
+    min-height: 54dvh;
+    height: 56dvh;
+    padding: 14px;
+  }
+  .api-tree-page .genealogy-canvas-hint {
+    display: none;
+  }
   .genealogy-body {
     grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
   }
   .genealogy-member-panel {
     border-top: 1px solid #d8cebc;
@@ -166,7 +224,7 @@
    scrolls within the same bounded body; narrow layouts keep their existing stacked flow. */
 @container tree-workspace (min-width: 701px) {
   .api-tree-page .genealogy-body {
-    height: max(360px, calc(100dvh - var(--api-tree-chrome-height, 180px) - 24px));
+    height: max(460px, calc(100dvh - var(--api-tree-chrome-height, 148px)));
     min-height: 0;
   }
   .api-tree-page .genealogy-canvas-area,

@@ -125,11 +125,6 @@ export function LinkedTreePage() {
             <aside className="genealogy-member-panel">
               <h2>{selected?.fullName ?? 'Chọn một hồ sơ trên cây'}</h2>
               <p>Thông tin được chủ dòng họ đích chia sẻ để đọc. Không thể sửa từ liên kết này.</p>
-              <p>
-                <Link className="button button-secondary" to={back}>
-                  Quay lại cây của mình
-                </Link>
-              </p>
             </aside>
           </div>
         </section>

@@ -497,6 +497,7 @@ function MemberForm({
     setInitial(apply);
     setDraft(apply);
   }, [shortcut, shortcutPerson, treeId]);
+  const fullNameRef = useRef<HTMLInputElement>(null);
   const relationHeading = useRef<HTMLHeadingElement>(null);
   const sectionFocused = useRef(false);
   useEffect(() => {
@@ -612,7 +613,12 @@ function MemberForm({
       if (mode === 'propose' && draft.reason.trim().length < 10)
         throw new Error('Hãy ghi lý do và nguồn đối chiếu (ít nhất 10 ký tự).');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Thông tin chưa hợp lệ.');
+      const message = cause instanceof Error ? cause.message : 'Thông tin chưa hợp lệ.';
+      setError(message);
+      if (message === 'Hãy nhập họ và tên.') {
+        fullNameRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        fullNameRef.current?.focus({ preventScroll: true });
+      }
       return;
     }
     submitting.current = true;
@@ -837,10 +843,12 @@ function MemberForm({
                 <label className="field">
                   Họ và tên *
                   <input
+                    ref={fullNameRef}
                     className="input"
                     autoComplete="off"
                     maxLength={255}
                     placeholder="Ví dụ: Lê Đình Bình"
+                    aria-invalid={error === 'Hãy nhập họ và tên.'}
                     value={draft.fullName}
                     onChange={(event) => set('fullName', event.target.value)}
                   />

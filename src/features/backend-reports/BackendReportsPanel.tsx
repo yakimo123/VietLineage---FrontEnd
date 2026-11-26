@@ -76,8 +76,8 @@ function Reports({
       description="Phản ánh nội dung là luồng riêng, không phải đề xuất sửa gia phả và không tự thay đổi hồ sơ."
     >
       <NativeNotice>
-        Phản ánh là luồng riêng với đề xuất sửa gia phả. Quản trị viên đối chiếu nội dung và ghi nhận
-        kết luận; phản ánh không tự sửa hồ sơ.
+        Phản ánh là luồng riêng với đề xuất sửa gia phả. Quản trị viên đối chiếu nội dung và ghi
+        nhận kết luận; phản ánh không tự sửa hồ sơ.
       </NativeNotice>
       <div className="native-tabs" role="group" aria-label="Kênh phản ánh">
         {(

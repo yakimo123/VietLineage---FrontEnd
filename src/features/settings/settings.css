@@ -390,7 +390,9 @@
   color: #012d1d;
   text-align: right;
   margin: 0;
-  max-width: 50%;
+  max-width: 65%;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .privacy-links p {
   font-size: 12px;

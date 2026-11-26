@@ -76,7 +76,7 @@ export function PanelDialog({
           <X size={20} aria-hidden="true" />
         </button>
       </header>
-      {children}
+      <div className="api-panel-dialog-body">{children}</div>
       {footer && <div className="inline-actions dialog-actions">{footer}</div>}
     </dialog>
   );

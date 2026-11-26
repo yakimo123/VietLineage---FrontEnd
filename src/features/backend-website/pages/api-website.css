@@ -479,8 +479,9 @@
 }
 .api-site-preview > header {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   padding: 9px 12px;
   background: #012d1d;
   color: #fff9e9;
@@ -493,6 +494,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.api-site-preview-menu {
+  flex: none;
+  white-space: nowrap;
+}
 .api-site-preview-menu > span + span::before {
   content: '•';
   content: '•' / '';
@@ -501,49 +506,91 @@
 .api-site-preview-hero {
   position: relative;
   isolation: isolate;
-  padding: 28px 18px 24px;
+  padding: 20px 16px 18px;
   border-bottom: 3px solid var(--gold-accent);
   color: #fff9e9;
   text-align: center;
   background:
-    linear-gradient(rgb(1 25 16 / 55%), rgb(1 25 16 / 78%)),
+    linear-gradient(rgb(1 25 16 / 58%), rgb(1 25 16 / 80%)),
     url('/assets/stitch-hero-temple.jpg') center / cover;
 }
 .api-site-preview-hero small {
   color: #ecd8a9;
   font-size: 8px;
+  font-weight: 700;
   letter-spacing: 0.18em;
 }
 .api-site-preview-hero h3 {
-  margin: 8px 0;
+  margin: 6px 0 0;
   color: var(--gold-light);
-  font-size: 18px;
-  line-height: 1.35;
+  font-family: 'Noto Serif', 'Times New Roman', serif;
+  font-size: 16px;
+  line-height: 1.3;
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
-.api-site-preview-hero p {
+.api-site-preview-body {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+}
+.api-site-preview-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: start;
+  gap: 10px;
+}
+.api-site-preview--mobile .api-site-preview-intro {
+  grid-template-columns: 1fr;
+}
+.api-site-preview-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border: 2px solid var(--gold-accent);
+  border-radius: 7px;
+}
+.api-site-preview-intro-copy {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.api-site-preview-intro-copy p {
   display: -webkit-box;
   margin: 0;
   overflow: hidden;
-  color: #f5ead5;
-  font-size: 10px;
-  line-height: 1.6;
+  color: var(--ink);
+  font-size: 9.5px;
+  line-height: 1.55;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
 }
-.api-site-preview-body {
-  display: grid;
-  gap: 8px;
-  padding: 14px;
+.api-site-preview-cta {
+  justify-self: start;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #144032;
+  color: #fff9e9;
+  font-size: 8.5px;
+  font-weight: 700;
 }
 .api-site-preview-body h4 {
   margin: 0 0 2px;
   color: #012d1d;
-  font-size: 12px;
+  font-family: 'Noto Serif', 'Times New Roman', serif;
+  font-size: 11.5px;
+}
+.api-site-preview-posts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.api-site-preview--mobile .api-site-preview-posts {
+  grid-template-columns: 1fr;
 }
 .api-site-preview-body article {
-  padding: 9px 10px;
+  padding: 8px 9px;
   border: 1px solid #ded5c3;
   border-top: 2px solid var(--gold-accent);
   border-radius: 6px;
@@ -551,20 +598,45 @@
 }
 .api-site-preview-body article strong {
   display: block;
+  margin-top: 2px;
   color: #012d1d;
-  font-size: 11px;
+  font-size: 10px;
+  line-height: 1.35;
 }
 .api-site-preview-body article small,
-.api-site-preview-body > p {
+.api-site-preview-empty {
+  margin: 0;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 8.5px;
+}
+.api-site-preview-events {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px dashed #d6cab4;
+  border-radius: 7px;
+  background: rgb(255 253 248 / 72%);
+}
+.api-site-preview-events span {
+  color: var(--muted);
+  font-size: 8.5px;
+  line-height: 1.45;
 }
 .api-site-preview > footer {
-  padding: 8px 12px;
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
   border-top: 1px solid #ded5c3;
-  color: var(--muted);
+  background: #144032;
+  color: #f6e7b8;
   font-size: 8px;
   text-align: center;
+}
+.api-site-preview > footer strong {
+  font-size: 10px;
+}
+.api-site-preview > footer span {
+  opacity: 0.85;
 }
 
 /* ---------- member reader ---------- */
@@ -1038,15 +1110,29 @@
 .api-clan-site-intro-text .inline-actions {
   margin-top: 4px;
 }
-/* A green ribbon with notched ends. */
+/* Harmonized crimson-gold ribbons & primary CTA for festive RONG_MAY base layout. */
+.api-clan-site-intro-text .button-primary {
+  border-color: var(--cs-gold-dark);
+  background: linear-gradient(var(--cs-son), var(--cs-son-dark));
+  color: #fff4d1;
+}
+.api-clan-site-intro-text .button-primary:hover {
+  background: linear-gradient(var(--cs-red), var(--cs-red-dark));
+}
+.api-clan-site-intro-text .button-secondary {
+  border-color: var(--cs-gold-dark);
+  background: rgb(255 253 246 / 92%);
+  color: var(--cs-red-dark);
+}
+/* A festive crimson-gold ribbon with notched ends. */
 .api-clan-site-ribbon {
   justify-self: center;
   margin: 0;
   padding: 6px 42px 9px;
-  background: linear-gradient(var(--cs-green), var(--cs-green-dark));
+  background: linear-gradient(var(--cs-red), var(--cs-red-dark));
   box-shadow:
-    inset 0 2px 0 rgb(240 192 74 / 85%),
-    inset 0 -2px 0 rgb(240 192 74 / 85%);
+    inset 0 2px 0 rgb(240 192 74 / 88%),
+    inset 0 -2px 0 rgb(240 192 74 / 88%);
   color: #fff3c4;
   font-family: var(--cs-script);
   font-size: 28px;
@@ -1070,10 +1156,10 @@
   padding: 12px 52px 16px;
   background: linear-gradient(
     100deg,
-    var(--cs-green-dark),
-    var(--cs-green) 40%,
-    #2f8052 70%,
-    #174d31
+    var(--cs-red-dark),
+    var(--cs-red) 42%,
+    #b51e1e 72%,
+    var(--cs-son-dark)
   );
   color: #fff3c4;
   font-family: var(--cs-script);
@@ -1373,15 +1459,32 @@
   outline: 2px solid var(--cs-gold-light);
   outline-offset: 3px;
 }
-/* Narrow pages drop the dragons and stack the columns; dates sit above their events. */
+/* Narrow pages keep miniature twin dragons flanking the top caption so dragon themes stay true
+   on mobile without crowding the scroll plaque, and stack the body columns cleanly. */
 @container (max-width: 620px) {
   .api-clan-site-banner {
     min-height: 0;
-    padding-inline: 16px;
+    padding: 52px 14px 10px;
   }
   .api-clan-site-banner::before,
   .api-clan-site-banner::after {
-    display: none;
+    top: 10px;
+    width: 64px;
+    opacity: 0.94;
+  }
+  .api-clan-site-banner::before {
+    left: 12px;
+    transform: scaleX(-1);
+  }
+  .api-clan-site-banner::after {
+    right: 12px;
+    transform: none;
+  }
+  .api-clan-site.is-look-rong-phuong .api-clan-site-banner::before {
+    transform: none;
+  }
+  .api-clan-site.is-look-rong-phuong .api-clan-site-banner::after {
+    transform: scaleX(-1);
   }
   .api-clan-site-menu {
     display: grid;
@@ -1392,9 +1495,9 @@
   }
   .api-clan-site-menu a {
     justify-content: center;
-    min-height: 44px;
+    min-height: 42px;
     padding-inline: 12px;
-    font-size: 20px;
+    font-size: 18px;
   }
   .api-clan-site-intro {
     grid-template-columns: minmax(0, 1fr);
@@ -1567,6 +1670,29 @@ html:has(.api-site-stage.is-full) {
   grid-template-columns: minmax(0, 250px) minmax(0, 1fr);
   gap: 18px;
 }
+.api-site-appearance-layout.is-preview-first {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.api-site-appearance-extras {
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fbf8f1;
+}
+.api-site-appearance-extras > summary {
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.api-site-appearance-extras[open] > summary {
+  margin-bottom: 12px;
+}
+.api-site-appearance-extras .api-site-appearance-controls {
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px 16px;
+}
 /* Packed at the top: the preview beside the controls is often much taller than they are. */
 .api-site-appearance-controls,
 .api-site-appearance-image {
@@ -1711,12 +1837,129 @@ html:has(.api-site-stage.is-full) {
   border-radius: 8px;
   object-fit: cover;
 }
-.api-site-appearance-canvas.is-garden .api-site-preview-hero {
-  background: #dce9d8;
-  color: #123629;
+/* DEFAULT preview: crisp modern minimalist white/alabaster & deep emerald. */
+.api-site-appearance-canvas.is-default .api-site-preview {
+  border-color: #e2e8e4;
+  background: #ffffff;
 }
-.api-site-appearance-canvas.is-garden .api-site-preview-hero :is(small, h3, p) {
-  color: inherit;
+.api-site-appearance-canvas.is-default .api-site-preview > header {
+  background: #ffffff;
+  border-bottom: 1px solid #e6ece8;
+  color: #0f3d2e;
+}
+.api-site-appearance-canvas.is-default .api-site-preview-hero {
+  border-bottom: 1px solid #e6ece8;
+  background:
+    radial-gradient(circle at 18% 25%, rgb(16 112 84 / 9%), transparent 52%),
+    radial-gradient(circle at 85% 75%, rgb(202 154 62 / 9%), transparent 52%), #f9fbfa;
+  color: #0b241b;
+}
+.api-site-appearance-canvas.is-default .api-site-preview-hero small {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e6f2ec;
+  color: #0f4c3a;
+  letter-spacing: 0.12em;
+}
+.api-site-appearance-canvas.is-default .api-site-preview-hero h3 {
+  color: #0b241b;
+  font-family: inherit;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  text-transform: none;
+}
+.api-site-appearance-canvas.is-default .api-site-preview-photo {
+  border: 0;
+  border-radius: 10px;
+  box-shadow: 0 6px 16px rgb(11 36 27 / 12%);
+}
+.api-site-appearance-canvas.is-default .api-site-preview-body h4 {
+  color: #0b241b;
+  font-family: inherit;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.api-site-appearance-canvas.is-default .api-site-preview-body article {
+  border-color: #e6ece8;
+  border-top-width: 1px;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 3px 10px rgb(15 23 42 / 5%);
+}
+.api-site-appearance-canvas.is-default .api-site-preview-cta {
+  border-radius: 999px;
+  background: #0f3d2e;
+}
+.api-site-appearance-canvas.is-default .api-site-preview > footer {
+  background: #0c1f19;
+  color: #e8f1ec;
+}
+/* GARDEN preview: modern organic botanical sage mesh & frosted glass feel. */
+.api-site-appearance-canvas.is-garden .api-site-preview {
+  background: linear-gradient(180deg, #f4f9f5, #edf5ef);
+  border-color: #cfe1d4;
+}
+.api-site-appearance-canvas.is-garden .api-site-preview > header {
+  background: rgb(255 255 255 / 84%);
+  border-bottom: 1px solid #d7e6db;
+  color: #164430;
+}
+.api-site-appearance-canvas.is-garden .api-site-preview-hero {
+  background-color: #dce9d8;
+  background-image:
+    radial-gradient(circle at 14% 20%, rgb(255 255 255 / 78%), transparent 48%),
+    radial-gradient(circle at 86% 24%, rgb(138 196 158 / 34%), transparent 50%),
+    radial-gradient(circle at 50% 100%, rgb(219 194 140 / 22%), transparent 52%);
+  border-bottom: 1px solid #c5dccb;
+  color: #103224;
+}
+.api-site-appearance-canvas.is-garden .api-site-preview-hero small {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 74%);
+  color: #1f543b;
+}
+.api-site-appearance-canvas.is-garden .api-site-preview-hero h3 {
+  color: #103224;
+  font-family: inherit;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  text-transform: none;
+}
+.api-site-appearance-canvas.is-garden .api-site-preview-photo {
+  border: 2px solid #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 6px 16px rgb(24 68 45 / 12%);
+}
+.api-site-appearance-canvas.is-garden .api-site-preview-body h4 {
+  color: #133829;
+  font-family: inherit;
+  font-weight: 700;
+}
+.api-site-appearance-canvas.is-garden .api-site-preview-body article {
+  border-color: #d4e4d8;
+  border-top-width: 1px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 90%);
+}
+.api-site-appearance-canvas.is-garden .api-site-preview-cta {
+  border-radius: 999px;
+  background: #1f5c41;
+  color: #f3faf5;
+}
+.api-site-appearance-canvas.is-garden .api-site-preview > footer {
+  background: linear-gradient(135deg, #163b2b, #0f291e);
+  color: #e6f2ea;
+}
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview-cta {
+  background: #8c1d18;
+  color: #fff3c4;
+}
+.api-site-appearance-canvas.is-rong-may .api-site-preview-cta {
+  background: #b01e1c;
+  color: #fff3c4;
 }
 /* "Rồng phượng" theme (preview only while the BE stores DEFAULT alone): vermilion lacquer, gold and
    old paper, built the way classic clan sites are but with VietLineage's own artwork (see the README
@@ -1728,6 +1971,20 @@ html:has(.api-site-stage.is-full) {
   src: url('/assets/website-themes/fonts/dancing-script.ttf') format('truetype');
   font-style: normal;
   font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Noto Serif';
+  src: url('/assets/tree-fonts/noto-serif-400.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Noto Serif';
+  src: url('/assets/tree-fonts/noto-serif-700.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 700;
   font-display: swap;
 }
 .api-site-appearance-canvas.is-rong-phuong {
@@ -2400,8 +2657,8 @@ html:has(.api-site-stage.is-full) {
   text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
 }
 /* Carved gold corners on the top of the banner, the right one mirrored. */
-.api-site-appearance-canvas.is-co-trang .api-site-preview-hero p::before,
-.api-site-appearance-canvas.is-co-trang .api-site-preview-hero p::after {
+.api-site-appearance-canvas.is-co-trang .api-site-preview-corners::before,
+.api-site-appearance-canvas.is-co-trang .api-site-preview-corners::after {
   content: '';
   position: absolute;
   top: -2px;
@@ -2409,10 +2666,10 @@ html:has(.api-site-stage.is-full) {
   aspect-ratio: 200 / 196;
   background: url('/assets/website-themes/co-trang/goc-cham.webp') center / contain no-repeat;
 }
-.api-site-appearance-canvas.is-co-trang .api-site-preview-hero p::before {
+.api-site-appearance-canvas.is-co-trang .api-site-preview-corners::before {
   left: -2px;
 }
-.api-site-appearance-canvas.is-co-trang .api-site-preview-hero p::after {
+.api-site-appearance-canvas.is-co-trang .api-site-preview-corners::after {
   right: -2px;
   scale: -1 1;
 }
@@ -2519,6 +2776,35 @@ html:has(.api-site-stage.is-full) {
 }
 .api-site-appearance-canvas.is-co-trang .api-site-preview-body article small {
   color: #d9c19a;
+}
+.api-site-appearance-canvas.is-co-trang .api-site-preview-photo {
+  border-color: var(--ct-gold);
+  box-shadow:
+    0 0 0 2px rgb(12 3 5 / 75%),
+    0 4px 12px rgb(0 0 0 / 45%);
+}
+.api-site-appearance-canvas.is-co-trang .api-site-preview-intro-copy p,
+.api-site-appearance-canvas.is-co-trang .api-site-preview-empty {
+  color: #f0dec0;
+}
+.api-site-appearance-canvas.is-co-trang .api-site-preview-cta {
+  border: 1px solid var(--ct-gold);
+  background: linear-gradient(#8e1f22, #4a1119);
+  color: var(--ct-gold-bright);
+}
+.api-site-appearance-canvas.is-co-trang .api-site-preview-events {
+  border-color: rgb(242 196 109 / 40%);
+  background: rgb(26 6 10 / 68%);
+}
+.api-site-appearance-canvas.is-co-trang .api-site-preview-events span {
+  color: #d9c19a;
+}
+.api-site-appearance-canvas.is-co-trang .api-site-preview > footer strong {
+  color: var(--ct-gold-bright);
+}
+.api-site-appearance-canvas.is-co-trang .api-site-preview > footer span {
+  color: #e2caa2;
+  font-family: inherit;
 }
 .api-site-appearance-canvas.is-co-trang .api-site-appearance-intro {
   border: 1px solid var(--ct-gold);
@@ -2698,54 +2984,17 @@ html:has(.api-site-stage.is-full) {
   }
 }
 
-/* The clan page drawn in the theme the owner chose (BE 72f2062): the preview, full size and live. */
-.api-site-themed {
-  display: grid;
-  gap: 16px;
-}
-/* The whole intro, readable, under the banner of a themed clan page. */
-.api-site-preview--live .api-site-preview-intro {
-  display: grid;
-  gap: 10px;
-  margin: 0 0 18px;
-}
-.api-site-preview--live .api-site-preview-intro p {
-  margin: 0;
-  font-size: 0.98rem;
-  line-height: 1.75;
-  overflow-wrap: anywhere;
-}
-.api-site-preview--live .api-site-preview-hero p,
-.api-site-preview--live .api-site-preview-hero h3,
-.api-site-preview--live .api-site-preview-body article strong {
-  overflow-wrap: anywhere;
-}
-.api-site-preview--live .api-site-preview-body article > a {
-  display: grid;
-  gap: 4px;
-  color: inherit;
-  text-decoration: none;
-}
-.api-site-preview--live .api-site-preview-body article > a:hover strong,
-.api-site-preview--live .api-site-preview-body article > a:focus-visible strong {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.api-site-preview--live .api-site-preview-body .api-clan-site-block {
-  margin: 0 0 18px;
-  padding: 0;
-  background: none;
-  box-shadow: none;
-}
-.api-site-themed-actions {
-  justify-content: center;
-}
+/* Theme cards: the one in use, and the line that says why a card cannot be chosen. */
 .api-site-theme-current {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   color: var(--success);
   font-weight: 700;
+}
+.api-site-theme-preview-tag {
+  color: var(--gold-text);
+  font-weight: 600;
 }
 .api-site-theme-status:empty {
   display: none;
@@ -2754,24 +3003,1018 @@ html:has(.api-site-stage.is-full) {
   margin: 0;
 }
 
-/* The events section of the clan page keeps its own colours inside a chosen theme. */
-.api-site-themed {
-  --cs-red: #c8161d;
-  --cs-red-light: #ee3a2c;
-  --cs-red-dark: #8e0b12;
-  --cs-son: #a3261a;
-  --cs-son-dark: #6c140c;
-  --cs-gold: #f0c04a;
-  --cs-gold-light: #ffe680;
-  --cs-gold-dark: #b07d14;
-  --cs-green: #1f6a42;
-  --cs-green-dark: #0f3d26;
-  --cs-text: #4b2a17;
-  --cs-line: #e8cb86;
-  --cs-script: 'Dancing Script', 'Segoe Script', cursive;
+/* ---------- Article reader inside the active clan theme ---------- */
+.api-clan-site.is-article-screen .api-clan-site-banner.is-compact {
+  --cs-dragon: clamp(76px, 10cqw, 114px);
+  min-height: 0;
+  padding-block: 16px 12px;
 }
-.api-site-themed.is-rong-phuong .api-clan-site-brush {
-  background: linear-gradient(100deg, var(--cs-son-dark), var(--cs-son) 45%, var(--cs-red-dark));
+.api-clan-site.is-article-screen .api-clan-site-banner.is-compact .api-clan-site-plaque {
+  font-size: clamp(20px, 2.4cqw, 28px);
+}
+.api-clan-site-article-wrap {
+  padding: clamp(20px, 3.5cqw, 36px) clamp(16px, 4cqw, 40px) 8px;
+}
+.api-clan-site .api-site-article {
+  border-color: var(--cs-line);
+  border-top: 4px solid var(--cs-red);
+  background: rgb(255 253 248 / 96%);
+  box-shadow: 0 10px 28px rgb(60 35 10 / 8%);
+}
+.api-clan-site .api-site-article h1,
+.api-clan-site .api-site-article .text-link {
+  color: var(--cs-red-dark);
+}
+.api-clan-site .api-site-article header small {
+  color: var(--cs-red);
+}
+
+/* ---------- The 5 distinct clan page themes ----------
+   1. RONG_MAY (base `.api-clan-site`): Festive brocade cream, emerald dragons & crimson scroll.
+   2. DEFAULT (`.is-look-default`): Classic ivory & deep jade editorial with antique-gold frame.
+   3. HERITAGE (`.is-look-heritage`): Ancestral temple photo banner, deep forest green & gold.
+   4. GARDEN (`.is-look-garden`): Serene pale sage botanical editorial.
+   5. RONG_PHUONG (`.is-look-rong-phuong`): Vermilion lacquer, twin gold dragons & synced crest. */
+
+/* Rồng phượng: lacquer banner, twin gold dragons, synced vermilion CTA & gold dragon crest. */
+.api-clan-site.is-look-rong-phuong {
+  --cs-red: #9a2015;
+  --cs-red-light: #bc3222;
+  --cs-red-dark: #66100a;
+  --cs-son: #8c1d18;
+  --cs-son-dark: #540d08;
+  --cs-green: #8c1d18;
+  --cs-green-dark: #540d08;
+  --cs-gold: #dfba64;
+  --cs-gold-light: #f6e09e;
+  --cs-gold-dark: #9c7224;
+}
+.api-clan-site.is-look-rong-phuong .api-clan-site-banner {
+  padding-bottom: 24px;
+  background:
+    url('/assets/website-themes/rong-phuong/hoi-van.svg') left bottom / auto 14px repeat-x,
+    radial-gradient(ellipse at 50% 45%, #b83222, var(--cs-son) 50%, var(--cs-son-dark));
+}
+.api-clan-site.is-look-rong-phuong .api-clan-site-banner::before,
+.api-clan-site.is-look-rong-phuong .api-clan-site-banner::after {
+  aspect-ratio: 1;
+  background-image: url('/assets/website-themes/rong-phuong/rong.webp');
+  filter: drop-shadow(0 3px 4px rgb(40 5 2 / 45%));
+}
+/* This drawing faces right: the left dragon stays, the right one is mirrored. */
+.api-clan-site.is-look-rong-phuong .api-clan-site-banner::before {
+  transform: translateY(-50%);
+}
+.api-clan-site.is-look-rong-phuong .api-clan-site-banner::after {
+  transform: translateY(-50%) scaleX(-1);
+}
+.api-clan-site.is-look-rong-phuong .api-clan-site-caption {
+  color: var(--cs-gold-light);
+  text-shadow: 0 1px 2px rgb(40 5 2 / 70%);
+}
+.api-clan-site.is-look-rong-phuong .api-clan-site-plaque {
+  border-image: url('/assets/website-themes/rong-phuong/cuon-thu.svg') 20 46 fill stretch;
+  background: #f4e2b6 padding-box;
+  color: #84170f;
+  text-shadow: none;
+}
+.api-clan-site.is-look-rong-phuong .api-clan-site-menu a {
+  border: 2px solid var(--cs-gold);
+  border-radius: 8px;
+  background: linear-gradient(var(--cs-red-light), var(--cs-son) 58%, var(--cs-son-dark));
+}
+.api-clan-site.is-look-rong-phuong .api-clan-site-menu a[aria-current='page'] {
+  background: linear-gradient(#faecc2, var(--cs-gold) 65%, #c79735);
+  color: var(--cs-son-dark);
+}
+.api-clan-site.is-look-rong-phuong .api-clan-site-brush {
+  background: linear-gradient(100deg, var(--cs-son-dark), var(--cs-son) 42%, #b53224 72%, #6e120b);
+}
+/* Sync footer crest to golden dragon on crimson lacquer medallion (replaces mismatched blue dragon). */
+.api-clan-site.is-look-rong-phuong .api-clan-site-foot::before {
+  width: clamp(74px, 9.5cqw, 92px);
+  aspect-ratio: 1;
+  border: 3px solid var(--cs-gold);
+  border-radius: 50%;
+  background:
+    url('/assets/website-themes/rong-phuong/rong.webp') center / 78% no-repeat,
+    radial-gradient(circle, #a8281c, #5c0e09);
+  box-shadow:
+    0 0 0 2px var(--cs-gold-dark),
+    0 6px 14px rgb(40 5 2 / 42%);
+}
+
+/* Shared editorial typography & clean flat navigation for DEFAULT, HERITAGE & GARDEN (no Web-2005
+   3D glossy pills, no mismatched cursive ribbons or jagged brush strokes). */
+.api-clan-site.is-look-default,
+.api-clan-site.is-look-heritage,
+.api-clan-site.is-look-garden {
+  --cs-red: #174538;
+  --cs-red-light: #266450;
+  --cs-red-dark: #0f3228;
+  --cs-son: #174538;
+  --cs-son-dark: #0d2a21;
+  --cs-gold: #c6922e;
+  --cs-gold-light: #f4e1b0;
+  --cs-gold-dark: #9b6f1c;
+  --cs-text: #1c2e26;
+  --cs-line: #ddd2be;
+}
+.api-clan-site.is-look-default .api-clan-site-head,
+.api-clan-site.is-look-heritage .api-clan-site-head,
+.api-clan-site.is-look-garden .api-clan-site-head {
+  gap: 0;
+  padding-top: 0;
+  background: none;
+}
+.api-clan-site.is-look-default .api-clan-site-banner,
+.api-clan-site.is-look-heritage .api-clan-site-banner,
+.api-clan-site.is-look-garden .api-clan-site-banner {
+  min-height: 0;
+  padding: clamp(28px, 4.5cqw, 44px) 24px clamp(24px, 3.8cqw, 36px);
+}
+.api-clan-site.is-look-default .api-clan-site-banner::before,
+.api-clan-site.is-look-default .api-clan-site-banner::after,
+.api-clan-site.is-look-heritage .api-clan-site-banner::before,
+.api-clan-site.is-look-heritage .api-clan-site-banner::after,
+.api-clan-site.is-look-garden .api-clan-site-banner::before,
+.api-clan-site.is-look-garden .api-clan-site-banner::after,
+.api-clan-site.is-look-default .api-clan-site-foot::before,
+.api-clan-site.is-look-heritage .api-clan-site-foot::before,
+.api-clan-site.is-look-garden .api-clan-site-foot::before {
+  display: none;
+}
+.api-clan-site.is-look-default .api-clan-site-plaque,
+.api-clan-site.is-look-heritage .api-clan-site-plaque,
+.api-clan-site.is-look-garden .api-clan-site-plaque {
+  padding: 0;
+  border: 0;
+  border-image: none;
+  background: none;
+  font-family: 'Noto Serif', 'Times New Roman', serif;
+  font-size: clamp(24px, 3cqw, 36px);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  filter: none;
+}
+.api-clan-site.is-look-default .api-clan-site-menu,
+.api-clan-site.is-look-heritage .api-clan-site-menu,
+.api-clan-site.is-look-garden .api-clan-site-menu {
+  gap: 8px 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--cs-line);
+  background: rgb(255 253 248 / 78%);
+}
+.api-clan-site.is-look-default .api-clan-site-menu a,
+.api-clan-site.is-look-heritage .api-clan-site-menu a,
+.api-clan-site.is-look-garden .api-clan-site-menu a {
+  min-height: 38px;
+  padding: 6px 18px;
+  border: 1px solid var(--cs-line);
+  border-radius: 999px;
+  background: #fffdf8;
+  box-shadow: none;
+  color: var(--cs-red-dark);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-shadow: none;
+}
+.api-clan-site.is-look-default .api-clan-site-menu a:hover,
+.api-clan-site.is-look-heritage .api-clan-site-menu a:hover,
+.api-clan-site.is-look-garden .api-clan-site-menu a:hover {
+  border-color: var(--cs-gold);
+  background: #f9f3e3;
+}
+.api-clan-site.is-look-default .api-clan-site-menu a[aria-current='page'],
+.api-clan-site.is-look-heritage .api-clan-site-menu a[aria-current='page'],
+.api-clan-site.is-look-garden .api-clan-site-menu a[aria-current='page'] {
+  border-color: var(--cs-red);
+  background: var(--cs-red);
+  color: #fff9ec;
+}
+.api-clan-site.is-look-default .api-clan-site-ribbon,
+.api-clan-site.is-look-heritage .api-clan-site-ribbon,
+.api-clan-site.is-look-garden .api-clan-site-ribbon,
+.api-clan-site.is-look-default .api-clan-site-brush,
+.api-clan-site.is-look-heritage .api-clan-site-brush,
+.api-clan-site.is-look-garden .api-clan-site-brush {
+  justify-self: start;
+  padding: 0 0 8px;
+  border-bottom: 2px solid var(--cs-gold);
+  background: none;
+  box-shadow: none;
+  color: var(--cs-red-dark);
+  font-family: 'Noto Serif', 'Times New Roman', serif;
+  font-size: clamp(22px, 2.5cqw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-shadow: none;
+  clip-path: none;
+  transform: none;
+}
+.api-clan-site.is-look-default .api-clan-site-brush,
+.api-clan-site.is-look-heritage .api-clan-site-brush,
+.api-clan-site.is-look-garden .api-clan-site-brush {
+  justify-self: center;
+  padding-inline: 14px;
+}
+.api-clan-site.is-look-default .api-clan-site-intro img,
+.api-clan-site.is-look-heritage .api-clan-site-intro img,
+.api-clan-site.is-look-garden .api-clan-site-intro img {
+  border-width: 2px;
+  border-color: var(--cs-line);
+  box-shadow: 0 10px 24px rgb(15 45 34 / 12%);
+}
+.api-clan-site.is-look-default .api-clan-site-intro-text .button-primary,
+.api-clan-site.is-look-heritage .api-clan-site-intro-text .button-primary,
+.api-clan-site.is-look-garden .api-clan-site-intro-text .button-primary {
+  border-color: var(--cs-red);
+  background: var(--cs-red);
+  color: #fff9ec;
+}
+.api-clan-site.is-look-default .api-clan-site-intro-text .button-secondary,
+.api-clan-site.is-look-heritage .api-clan-site-intro-text .button-secondary,
+.api-clan-site.is-look-garden .api-clan-site-intro-text .button-secondary {
+  border-color: var(--cs-line);
+  color: var(--cs-red-dark);
+}
+.api-clan-site.is-look-default .api-clan-site-post h3,
+.api-clan-site.is-look-heritage .api-clan-site-post h3,
+.api-clan-site.is-look-garden .api-clan-site-post h3,
+.api-clan-site.is-look-default .api-clan-event a,
+.api-clan-site.is-look-heritage .api-clan-event a,
+.api-clan-site.is-look-garden .api-clan-event a {
+  color: var(--cs-red-dark);
+}
+.api-clan-site.is-look-default .api-clan-date,
+.api-clan-site.is-look-heritage .api-clan-date,
+.api-clan-site.is-look-garden .api-clan-date {
+  border-color: var(--cs-line);
+  background: #fffdf8;
+  color: var(--cs-red-dark);
+}
+.api-clan-site.is-look-default .api-clan-date em,
+.api-clan-site.is-look-heritage .api-clan-date em,
+.api-clan-site.is-look-garden .api-clan-date em {
+  background: var(--cs-red);
+  color: #fff9ec;
+}
+.api-clan-site.is-look-default .api-clan-event-dot,
+.api-clan-site.is-look-heritage .api-clan-event-dot,
+.api-clan-site.is-look-garden .api-clan-event-dot {
+  border-color: var(--cs-red);
+  box-shadow: 0 0 0 4px #fbf8f0;
+}
+.api-clan-site.is-look-default .api-clan-site-foot,
+.api-clan-site.is-look-heritage .api-clan-site-foot,
+.api-clan-site.is-look-garden .api-clan-site-foot {
+  margin-top: 32px;
+  padding-top: 34px;
+}
+.api-clan-site.is-look-default .api-clan-site-foot strong,
+.api-clan-site.is-look-heritage .api-clan-site-foot strong,
+.api-clan-site.is-look-garden .api-clan-site-foot strong {
+  font-family: 'Noto Serif', 'Times New Roman', serif;
+  font-size: clamp(20px, 2.4cqw, 26px);
+}
+
+/* 1. Mặc định — Hiện đại Tối giản & Sang trọng (Modern Architectural Minimalist):
+   crisp white/alabaster surfaces, bold Be Vietnam Pro sans-serif, top hairline navbar, airy hero
+   with soft emerald aura, elevated borderless cards, modern timeline and dark pine footer (no old
+   fretwork or double-gold boxes). */
+.api-clan-site.is-look-default {
+  --cs-red: #0f4c3a;
+  --cs-red-light: #1e6f56;
+  --cs-red-dark: #0b241b;
+  --cs-son: #0f2920;
+  --cs-son-dark: #091a14;
+  --cs-gold: #1f7a5c;
+  --cs-gold-light: #e7f4ee;
+  --cs-gold-dark: #0f4c3a;
+  --cs-text: #33423c;
+  --cs-line: #e4ebe7;
+  border: 1px solid #e2e8e4;
+  border-radius: 20px;
+  background-color: #ffffff;
+  background-image: linear-gradient(180deg, #ffffff 0%, #f8faf9 100%);
+  box-shadow: 0 20px 50px rgb(11 36 27 / 7%);
+}
+.api-clan-site.is-look-default .api-clan-site-head {
+  display: flex;
+  flex-direction: column;
+}
+.api-clan-site.is-look-default .api-clan-site-menu {
+  order: -1;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px 20px;
+  border-bottom: 1px solid #eaefec;
+  background: rgb(255 255 255 / 92%);
+  backdrop-filter: blur(10px);
+}
+.api-clan-site.is-look-default .api-clan-site-menu a {
+  min-height: 36px;
+  padding: 6px 16px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: #3f524a;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+.api-clan-site.is-look-default .api-clan-site-menu a:hover {
+  border-color: transparent;
+  background: #f0f5f2;
+  color: #0b241b;
+  transform: none;
+}
+.api-clan-site.is-look-default .api-clan-site-menu a[aria-current='page'] {
+  border-color: transparent;
+  background: #0f3d2e;
+  color: #ffffff;
+}
+.api-clan-site.is-look-default .api-clan-site-banner {
+  gap: 14px;
+  padding: clamp(36px, 5.5cqw, 58px) 28px clamp(32px, 5cqw, 50px);
+  border-bottom: 1px solid #eaefec;
+  background:
+    radial-gradient(circle at 16% 24%, rgb(16 112 84 / 7%), transparent 46%),
+    radial-gradient(circle at 86% 78%, rgb(202 154 62 / 8%), transparent 46%), #fafcfb;
+  box-shadow: none;
+}
+.api-clan-site.is-look-default .api-clan-site-caption {
+  padding: 5px 14px;
+  border: 1px solid #d2e4dc;
+  border-radius: 999px;
+  background: #edf6f1;
+  color: #0f4c3a;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+.api-clan-site.is-look-default .api-clan-site-plaque {
+  color: #0b241b;
+  font-family: inherit;
+  font-size: clamp(28px, 3.6cqw, 42px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.18;
+  text-shadow: none;
+}
+.api-clan-site.is-look-default .api-clan-site-intro {
+  padding: clamp(30px, 4.5cqw, 48px) clamp(20px, 5cqw, 52px) 16px;
+}
+.api-clan-site.is-look-default .api-clan-site-intro img {
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 18px 40px rgb(11 36 27 / 12%);
+}
+.api-clan-site.is-look-default .api-clan-site-ribbon,
+.api-clan-site.is-look-default .api-clan-site-brush {
+  position: relative;
+  padding: 0 0 12px;
+  border-bottom: 0;
+  color: #0b241b;
+  font-family: inherit;
+  font-size: clamp(22px, 2.5cqw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+.api-clan-site.is-look-default .api-clan-site-ribbon::after,
+.api-clan-site.is-look-default .api-clan-site-brush::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 44px;
+  height: 3px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #0f4c3a, #3b9c79);
+}
+.api-clan-site.is-look-default .api-clan-site-brush::after {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.api-clan-site.is-look-default .api-clan-site-intro-text .button-primary {
+  border-radius: 10px;
+  border-color: #0f3d2e;
+  background: #0f3d2e;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgb(15 61 46 / 18%);
+}
+.api-clan-site.is-look-default .api-clan-site-intro-text .button-secondary,
+.api-clan-site.is-look-default .api-clan-site-block > .button-secondary {
+  border-radius: 10px;
+  border-color: #d6e0db;
+  background: #ffffff;
+  color: #0b241b;
+}
+.api-clan-site.is-look-default .api-clan-site-block {
+  border-top: 1px solid #edf2ef;
+}
+.api-clan-site.is-look-default .api-clan-site-post {
+  padding: 22px;
+  border: 1px solid #e6ece8;
+  border-top: 1px solid #e6ece8;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgb(15 23 42 / 4%);
+}
+.api-clan-site.is-look-default .api-clan-site-post:hover {
+  border-color: #c2d9ce;
+  box-shadow: 0 14px 32px rgb(15 61 46 / 10%);
+}
+.api-clan-site.is-look-default .api-clan-site-post small {
+  color: #4f6b60;
+  font-size: 12px;
+  font-weight: 600;
+}
+.api-clan-site.is-look-default .api-clan-site-post h3 {
+  color: #0b241b;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.api-clan-site.is-look-default .api-clan-site-post p {
+  color: #54645d;
+}
+.api-clan-site.is-look-default .api-clan-site-post > span {
+  color: #0f4c3a;
+}
+.api-clan-site.is-look-default .api-clan-timeline::before {
+  background: linear-gradient(transparent, #d3e0d9 12%, #d3e0d9 88%, transparent);
+}
+.api-clan-site.is-look-default .api-clan-date {
+  border: 1px solid #e4ebe7;
+  border-radius: 14px;
+  background: #f4f8f6;
+  color: #0b241b;
+}
+.api-clan-site.is-look-default .api-clan-date small {
+  color: #4f6b60;
+}
+.api-clan-site.is-look-default .api-clan-date span {
+  color: #566860;
+}
+.api-clan-site.is-look-default .api-clan-date em {
+  background: #e4f3ec;
+  color: #0f4c3a;
+}
+.api-clan-site.is-look-default .api-clan-event-dot {
+  border: 3px solid #0f4c3a;
+  background: #ffffff;
+  box-shadow: 0 0 0 4px #f9fbfa;
+}
+.api-clan-site.is-look-default .api-clan-event {
+  border: 1px solid #e6ece8;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgb(15 23 42 / 4%);
+}
+.api-clan-site.is-look-default .api-clan-event::before {
+  display: none;
+}
+.api-clan-site.is-look-default .api-clan-event small {
+  color: #0f4c3a;
+}
+.api-clan-site.is-look-default .api-clan-event p {
+  color: #54645d;
+}
+.api-clan-site.is-look-default .api-clan-event p svg {
+  color: #1f7a5c;
+}
+.api-clan-site.is-look-default .api-clan-site-foot {
+  margin-top: 40px;
+  padding: 36px clamp(20px, 5cqw, 52px);
+  border-top: 1px solid #1e3b30;
+  background: #0c1f19;
+  color: #eef5f1;
+}
+.api-clan-site.is-look-default .api-clan-site-foot strong {
+  color: #ffffff;
+  font-family: inherit;
+  font-size: clamp(20px, 2.3cqw, 24px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-shadow: none;
+}
+.api-clan-site.is-look-default .api-clan-site-foot p {
+  color: #b7cfc3;
+}
+.api-clan-site.is-look-default .api-clan-site-foot small {
+  color: #84a395;
+}
+.api-clan-site.is-look-default .api-clan-site-foot nav a {
+  color: #dcebe3;
+  font-size: 14px;
+}
+
+/* 2. Truyền thống: ancestral temple photo banner under rich emerald gradient & luminous gold title. */
+.api-clan-site.is-look-heritage {
+  background-color: #f9f5ec;
+  background-image: linear-gradient(#fbf8f1, #f3ecdc);
+}
+.api-clan-site.is-look-heritage .api-clan-site-banner {
+  border-bottom: 3px solid var(--cs-gold);
+  background:
+    linear-gradient(rgb(7 32 23 / 64%), rgb(7 32 23 / 84%)),
+    url('/assets/stitch-hero-temple.jpg') center / cover;
+}
+.api-clan-site.is-look-heritage .api-clan-site-caption {
+  color: #ecd8a9;
+}
+.api-clan-site.is-look-heritage .api-clan-site-plaque {
+  color: #f6e7b8;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  text-shadow: 0 2px 10px rgb(0 0 0 / 45%);
+}
+
+/* 3. Xanh thanh nhã — Hiện đại Hữu cơ & Kính mờ (Modern Organic Botanical):
+   airy mint-sage gradient canvas, floating mesh hero card, frosted-glass pill navigation,
+   soft rounded cards and inset rounded botanical footer (no old fretwork). */
+.api-clan-site.is-look-garden {
+  --cs-red: #1f5c41;
+  --cs-red-light: #357d5c;
+  --cs-red-dark: #103224;
+  --cs-son: #163b2b;
+  --cs-son-dark: #0f291e;
+  --cs-gold: #5da07a;
+  --cs-gold-light: #e5f3ea;
+  --cs-gold-dark: #1f5c41;
+  --cs-text: #274034;
+  --cs-line: #d4e4d8;
+  border: 1px solid #d1e3d6;
+  border-radius: 22px;
+  background-color: #f3f8f4;
+  background-image: linear-gradient(180deg, #f6fbf7 0%, #ecf5ee 55%, #f5faf6 100%);
+  box-shadow: 0 20px 48px rgb(20 62 42 / 8%);
+}
+.api-clan-site.is-look-garden .api-clan-site-head {
+  gap: 14px;
+  padding: clamp(14px, 2.5cqw, 22px) clamp(14px, 3cqw, 28px) 4px;
+}
+.api-clan-site.is-look-garden .api-clan-site-banner {
+  gap: 12px;
+  padding: clamp(32px, 5cqw, 52px) 24px;
+  border: 1px solid rgb(255 255 255 / 72%);
+  border-radius: 20px;
+  background-color: #dce9d8;
+  background-image:
+    radial-gradient(circle at 12% 18%, rgb(255 255 255 / 88%), transparent 46%),
+    radial-gradient(circle at 88% 24%, rgb(138 196 158 / 34%), transparent 48%),
+    radial-gradient(circle at 52% 100%, rgb(219 194 140 / 22%), transparent 52%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 85%),
+    0 12px 30px rgb(24 68 45 / 8%);
+}
+.api-clan-site.is-look-garden .api-clan-site-caption {
+  padding: 5px 14px;
+  border: 1px solid rgb(255 255 255 / 80%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 74%);
+  backdrop-filter: blur(8px);
+  color: #1f543b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+.api-clan-site.is-look-garden .api-clan-site-plaque {
+  color: #103224;
+  font-family: inherit;
+  font-size: clamp(26px, 3.4cqw, 40px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  text-shadow: none;
+}
+.api-clan-site.is-look-garden .api-clan-site-menu {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid rgb(164 198 174 / 52%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 82%);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 20px rgb(20 60 40 / 6%);
+}
+.api-clan-site.is-look-garden .api-clan-site-menu a {
+  min-height: 36px;
+  padding: 6px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #274a38;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.api-clan-site.is-look-garden .api-clan-site-menu a:hover {
+  background: #e7f2ea;
+  color: #103224;
+  transform: none;
+}
+.api-clan-site.is-look-garden .api-clan-site-menu a[aria-current='page'] {
+  background: #1f5c41;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgb(31 92 65 / 22%);
+}
+.api-clan-site.is-look-garden .api-clan-site-intro {
+  padding: clamp(26px, 4cqw, 42px) clamp(18px, 4.5cqw, 48px) 14px;
+}
+.api-clan-site.is-look-garden .api-clan-site-intro img {
+  border: 4px solid rgb(255 255 255 / 92%);
+  border-radius: 22px;
+  box-shadow: 0 16px 36px rgb(24 68 45 / 12%);
+}
+.api-clan-site.is-look-garden .api-clan-site-ribbon,
+.api-clan-site.is-look-garden .api-clan-site-brush {
+  position: relative;
+  padding: 0 0 10px;
+  border-bottom: 0;
+  color: #103224;
+  font-family: inherit;
+  font-size: clamp(22px, 2.5cqw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.api-clan-site.is-look-garden .api-clan-site-ribbon::after,
+.api-clan-site.is-look-garden .api-clan-site-brush::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 48px;
+  height: 3px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #2d7a57, #8cc49e);
+}
+.api-clan-site.is-look-garden .api-clan-site-brush::after {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.api-clan-site.is-look-garden .api-clan-site-intro-text .button-primary {
+  border-radius: 999px;
+  border-color: #1f5c41;
+  background: #1f5c41;
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgb(31 92 65 / 20%);
+}
+.api-clan-site.is-look-garden .api-clan-site-intro-text .button-secondary,
+.api-clan-site.is-look-garden .api-clan-site-block > .button-secondary {
+  border-radius: 999px;
+  border-color: #c5dccb;
+  background: rgb(255 255 255 / 90%);
+  color: #164430;
+}
+.api-clan-site.is-look-garden .api-clan-site-post {
+  padding: 22px;
+  border: 1px solid rgb(186 212 193 / 62%);
+  border-top: 1px solid rgb(186 212 193 / 62%);
+  border-radius: 20px;
+  background: rgb(255 255 255 / 88%);
+  box-shadow: 0 8px 24px rgb(24 68 45 / 6%);
+}
+.api-clan-site.is-look-garden .api-clan-site-post:hover {
+  border-color: #8cc49e;
+  box-shadow: 0 16px 34px rgb(24 68 45 / 12%);
+}
+.api-clan-site.is-look-garden .api-clan-site-post small {
+  color: #2f6c4f;
+  font-size: 12px;
+  font-weight: 600;
+}
+.api-clan-site.is-look-garden .api-clan-site-post h3 {
+  color: #103224;
+}
+.api-clan-site.is-look-garden .api-clan-site-post p {
+  color: #466154;
+}
+.api-clan-site.is-look-garden .api-clan-site-post > span {
+  color: #1f5c41;
+}
+.api-clan-site.is-look-garden .api-clan-timeline::before {
+  background: linear-gradient(transparent, #b6d3be 12%, #b6d3be 88%, transparent);
+}
+.api-clan-site.is-look-garden .api-clan-date {
+  border: 1px solid #cce0d1;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #e7f3ea, #d9ecdf);
+  color: #103224;
+}
+.api-clan-site.is-look-garden .api-clan-date small {
+  color: #2d6a4e;
+}
+.api-clan-site.is-look-garden .api-clan-date span {
+  color: #466154;
+}
+.api-clan-site.is-look-garden .api-clan-date em {
+  background: #1f5c41;
+  color: #ffffff;
+}
+.api-clan-site.is-look-garden .api-clan-event-dot {
+  border: 3px solid #2d7a57;
+  background: #ffffff;
+  box-shadow: 0 0 0 4px #eff7f1;
+}
+.api-clan-site.is-look-garden .api-clan-event {
+  border: 1px solid rgb(186 212 193 / 62%);
+  border-radius: 18px;
+  background: rgb(255 255 255 / 92%);
+  box-shadow: 0 8px 24px rgb(24 68 45 / 6%);
+}
+.api-clan-site.is-look-garden .api-clan-event::before {
+  display: none;
+}
+.api-clan-site.is-look-garden .api-clan-event small {
+  color: #2d7a57;
+}
+.api-clan-site.is-look-garden .api-clan-event p {
+  color: #466154;
+}
+.api-clan-site.is-look-garden .api-clan-event p svg {
+  color: #2d7a57;
+}
+.api-clan-site.is-look-garden .api-clan-site-foot {
+  margin: 36px clamp(14px, 3cqw, 28px) 22px;
+  padding: 32px clamp(20px, 4cqw, 40px);
+  border-radius: 20px;
+  background: linear-gradient(135deg, #163b2b, #0f291e);
+  color: #eef7f1;
+}
+.api-clan-site.is-look-garden .api-clan-site-foot strong {
+  color: #ffffff;
+  font-family: inherit;
+  font-size: clamp(20px, 2.3cqw, 24px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-shadow: none;
+}
+.api-clan-site.is-look-garden .api-clan-site-foot p {
+  color: #bfe0cb;
+}
+.api-clan-site.is-look-garden .api-clan-site-foot small {
+  color: #8cb39c;
+}
+.api-clan-site.is-look-garden .api-clan-site-foot nav a {
+  color: #ddf0e4;
+  font-size: 14px;
+}
+/* 6. Cổ trang sơn son (full-page live theme when CO_TRANG is active on server): carved imperial
+   lacquer silk, gold brocade, palace roof with swinging lanterns, floating twin dragons, shimmering
+   gold script title, drifting lacquer clouds, antique gold sheen and falling peach petals. */
+.api-clan-site.is-look-co-trang {
+  --cs-red: #c92b30;
+  --cs-red-light: #e03a3f;
+  --cs-red-dark: #f2c46d;
+  --cs-son: #4a1119;
+  --cs-son-dark: #1d060a;
+  --cs-gold: #f2c46d;
+  --cs-gold-light: #fff0c2;
+  --cs-gold-dark: #b8893b;
+  --cs-text: #f7ead1;
+  --cs-line: #8f6528;
+  border-color: #b8893b;
+  background:
+    radial-gradient(ellipse at 50% 25%, rgb(74 17 25 / 35%), rgb(12 3 5 / 72%) 95%),
+    url('/assets/website-themes/co-trang/gam.svg') center top / 96px 120px,
+    url('/assets/website-themes/co-trang/nen-son-mai.webp') center / cover;
+  background-color: #2a0a10;
+  color: #fff4dd;
+}
+.api-clan-site.is-look-co-trang::before {
+  content: '';
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  z-index: 2;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, rgb(255 240 194 / 13%), transparent);
+  opacity: 0;
+  pointer-events: none;
+  animation: co-trang-sheen 11s linear infinite;
+}
+.api-clan-site.is-look-co-trang::after {
+  content: '';
+  position: absolute;
+  top: -780px;
+  right: -660px;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  background: url('/assets/website-themes/co-trang/hoa-roi.svg') 0 0 / 660px 780px;
+  pointer-events: none;
+  animation: co-trang-fall 26s linear infinite;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-head {
+  gap: 14px;
+  padding: 16px 16px 0;
+  background: none;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-banner {
+  --cs-dragon: clamp(84px, 13cqw, 140px);
+  min-height: clamp(190px, 24cqw, 260px);
+  padding: calc(10.5cqw + 16px) calc(var(--cs-dragon) + 3cqw) 24px;
+  border: 1px solid #f2c46d;
+  border-radius: 12px;
+  background:
+    url('/assets/website-themes/co-trang/mai-dinh.webp') center 6px / clamp(170px, 30cqw, 310px)
+      auto no-repeat,
+    radial-gradient(ellipse at 50% 55%, rgb(74 17 25 / 88%), rgb(42 10 16 / 94%) 72%);
+  box-shadow:
+    inset 0 0 0 3px rgb(12 3 5 / 80%),
+    inset 0 0 0 4px #b8893b,
+    0 0 22px rgb(242 196 109 / 24%);
+}
+.api-clan-site.is-look-co-trang .api-clan-site-banner::before,
+.api-clan-site.is-look-co-trang .api-clan-site-banner::after {
+  top: auto;
+  bottom: 12px;
+  width: var(--cs-dragon);
+  aspect-ratio: 252 / 320;
+  transform: none;
+  animation: co-trang-float 6.4s ease-in-out infinite;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-banner::before {
+  left: 2cqw;
+  background-image: url('/assets/website-themes/co-trang/song-long-trai.webp');
+}
+.api-clan-site.is-look-co-trang .api-clan-site-banner::after {
+  right: 2cqw;
+  background-image: url('/assets/website-themes/co-trang/song-long-phai.webp');
+  animation-duration: 7.2s;
+  animation-delay: -2.4s;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-caption {
+  color: #f2c46d;
+  letter-spacing: 0.26em;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-plaque {
+  padding: 4px 10px;
+  border: 0;
+  border-image: none;
+  background: linear-gradient(
+      135deg,
+      #f5d07a 0%,
+      #fff4d2 18%,
+      #f2c46d 34%,
+      #e5b052 50%,
+      #f5d07a 66%,
+      #fff4d2 84%,
+      #f5d07a 100%
+    )
+    0 0 / 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-size: clamp(28px, 4cqw, 44px);
+  text-shadow: none;
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 55%));
+  animation: co-trang-shimmer 4s linear infinite;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-menu a {
+  border: 1px solid #f2c46d;
+  background: linear-gradient(#5d181b, #2a0a10);
+  box-shadow:
+    inset 0 0 0 2px rgb(12 3 5 / 72%),
+    inset 0 0 0 3px rgb(242 196 109 / 45%),
+    0 4px 10px rgb(0 0 0 / 48%);
+  color: #fff0c2;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-menu a[aria-current='page'] {
+  background: linear-gradient(#fff0c2, #f2c46d 60%, #b8893b);
+  color: #2a0a10;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-ribbon,
+.api-clan-site.is-look-co-trang .api-clan-site-brush {
+  background: linear-gradient(100deg, #5e1318, #8c1e22 50%, #4a1119);
+  box-shadow:
+    inset 0 1.5px 0 #f2c46d,
+    inset 0 -1.5px 0 #f2c46d;
+  color: #fff0c2;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-intro-text > p {
+  color: #f4e3c3;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-intro-text .button-primary {
+  border-color: #f2c46d;
+  background: linear-gradient(#a62228, #5e1116);
+  color: #fff0c2;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-intro-text .button-secondary {
+  border-color: #b8893b;
+  background: rgb(26 6 10 / 78%);
+  color: #fff0c2;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-post,
+.api-clan-site.is-look-co-trang .api-clan-event,
+.api-clan-site.is-look-co-trang .api-clan-date,
+.api-clan-site.is-look-co-trang .api-site-article {
+  border-color: #b8893b;
+  background: rgb(26 6 10 / 82%);
+  color: #f7ead1;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-post h3,
+.api-clan-site.is-look-co-trang .api-clan-event a,
+.api-clan-site.is-look-co-trang .api-site-article h1 {
+  color: #fff0c2;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-post p,
+.api-clan-site.is-look-co-trang .api-clan-event p,
+.api-clan-site.is-look-co-trang .api-clan-date span,
+.api-clan-site.is-look-co-trang .api-site-article .api-site-lead,
+.api-clan-site.is-look-co-trang .api-site-article-body p {
+  color: #e6d1ae;
+}
+.api-clan-site.is-look-co-trang .api-clan-event small {
+  color: #f2c46d;
+}
+.api-clan-site.is-look-co-trang .api-clan-event-dot {
+  border-color: #f2c46d;
+  background: #4a1119;
+  box-shadow: 0 0 0 4px #2a0a10;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-foot {
+  margin-top: 36px;
+  padding-top: 32px;
+  border-top: 1px solid #b8893b;
+  background: linear-gradient(#2a0a10, #0c0305);
+}
+.api-clan-site.is-look-co-trang .api-clan-site-foot::before {
+  top: 0;
+  left: 5%;
+  width: clamp(28px, 4cqw, 42px);
+  aspect-ratio: 91 / 240;
+  background-image: url('/assets/website-themes/co-trang/ngoc-boi.webp');
+  transform: none;
+  transform-origin: 50% 0;
+  animation: co-trang-lantern 4.4s ease-in-out -0.6s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .api-clan-site.is-look-co-trang,
+  .api-clan-site.is-look-co-trang *,
+  .api-clan-site.is-look-co-trang::before,
+  .api-clan-site.is-look-co-trang::after,
+  .api-clan-site.is-look-co-trang *::before,
+  .api-clan-site.is-look-co-trang *::after {
+    animation: none !important;
+  }
+}
+
+/* Ensure mobile miniature dragon alignment & clean editorial menu sizing after theme overrides. */
+@container (max-width: 620px) {
+  .api-clan-site.is-look-rong-phuong .api-clan-site-banner {
+    padding: 54px 14px 18px;
+  }
+  .api-clan-site.is-look-rong-phuong .api-clan-site-banner::before {
+    top: 8px;
+    left: 12px;
+    width: 56px;
+    transform: none;
+  }
+  .api-clan-site.is-look-rong-phuong .api-clan-site-banner::after {
+    top: 8px;
+    right: 12px;
+    width: 56px;
+    transform: scaleX(-1);
+  }
+  .api-clan-site.is-look-default .api-clan-site-menu {
+    width: 100%;
+    padding: 10px 14px;
+    gap: 6px;
+  }
+  .api-clan-site.is-look-garden .api-clan-site-menu {
+    width: 100%;
+    padding: 6px;
+    gap: 6px;
+    border-radius: 18px;
+  }
+  .api-clan-site.is-look-garden .api-clan-site-menu a {
+    border-radius: 12px;
+  }
+  .api-clan-site.is-look-default .api-clan-date,
+  .api-clan-site.is-look-garden .api-clan-date {
+    border-bottom: 0;
+    border-radius: 14px 14px 0 0;
+  }
+  .api-clan-site.is-look-default .api-clan-event,
+  .api-clan-site.is-look-garden .api-clan-event {
+    border-radius: 0 0 14px 14px;
+  }
+  .api-clan-site.is-look-garden .api-clan-site-foot {
+    margin: 26px 12px 14px;
+  }
+  .api-clan-site.is-look-default .api-clan-site-menu a,
+  .api-clan-site.is-look-heritage .api-clan-site-menu a,
+  .api-clan-site.is-look-garden .api-clan-site-menu a {
+    font-size: 13px;
+  }
 }
 
 /* A very long word or link in the intro or a post title wraps instead of being cut off. */

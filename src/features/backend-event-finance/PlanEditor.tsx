@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { Banknote, Landmark, Plus, Trash2 } from 'lucide-react';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import { moneyLabel } from '@/features/backend-donations/model';
@@ -19,7 +19,7 @@ import {
   type PlanDraft,
   type PlanInput,
 } from './model';
-import { environmentLabels, financeProblem, needsReload, workStateLabels } from './finance-text';
+import { financeProblem, needsReload, workStateLabels } from './finance-text';
 import { eventFinanceRepository as repository } from './repository';
 import { useAssigneeOptions, useBankMode } from './queries';
 
@@ -41,13 +41,10 @@ const typed = (draft: PlanDraft) =>
     ]),
   ]);
 
-function bankHint(mode: { enabled: boolean; environment: Environment } | undefined) {
-  if (!mode) return 'Chỉ chọn “Thử nghiệm” khi chạy thử; số liệu thử nghiệm không phải tiền thật.';
-  if (!mode.enabled)
-    return 'Dòng họ chưa bật SePay: khoản chuyển khoản tự khai được tính là tiền thật, nên chọn “Tiền thật” nếu sẽ kêu gọi đóng góp.';
-  return mode.environment === 'SANDBOX'
-    ? 'Kết nối SePay của dòng họ đang ở chế độ thử nghiệm: chọn “Thử nghiệm” để mở đợt đóng góp qua ngân hàng cho sự kiện này.'
-    : 'Kết nối SePay của dòng họ nhận tiền thật: chọn “Tiền thật” để mở đợt đóng góp qua ngân hàng cho sự kiện này.';
+function collectionHint(mode: { enabled: boolean; environment: Environment } | undefined) {
+  if (mode?.enabled)
+    return 'Hỗ trợ song song phiếu thu tiền mặt và chuyển khoản đối soát tự động qua ngân hàng; báo cáo tự tách riêng hai nguồn tiền.';
+  return 'Hỗ trợ song song phiếu thu tiền mặt và chuyển khoản tự khai; báo cáo sẽ tự tách riêng hai nguồn tiền.';
 }
 
 /** Create a draft plan, or rewrite every item of one. Amounts are whole đồng; the server totals. */
@@ -83,12 +80,11 @@ export function PlanEditor({
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const bank = useBankMode(clanId);
   const accounts = useAssigneeOptions(clanId);
-  const suggested: Environment | null = bank.data
-    ? bank.data.enabled
-      ? bank.data.environment
-      : 'LIVE'
-    : null;
-  const environment = draft.environment ?? suggested;
+  // Backend derives reconciliation compatibility from the clan's SePay configuration; default to
+  // LIVE when SePay is off or unavailable so clan leaders never see internal environment toggles.
+  const waitingBank = !base && bank.isPending;
+  const environment: Environment =
+    draft.environment ?? (bank.data?.enabled ? bank.data.environment : 'LIVE');
   const checked = checkPlanDraft({ ...draft, environment });
   const problems: DraftProblems = tried && !checked.ok ? checked.problems : { item: {} };
   const total = draftTotal(draft.items);
@@ -160,7 +156,7 @@ export function PlanEditor({
           setRefusal(null);
           setStale(null);
           setRebased(false);
-          if (!checked.ok || locked || busy) return;
+          if (!checked.ok || locked || busy || waitingBank) return;
           save.mutate(checked.input);
         }}
       >
@@ -184,25 +180,20 @@ export function PlanEditor({
               </span>
             )}
           </label>
-          <fieldset className="finance-environment" aria-describedby={`${formId}-environment-hint`}>
-            <legend>Loại tiền *</legend>
-            <div className="finance-environment-options">
-              {(['LIVE', 'SANDBOX'] as const).map((value) => (
-                <label key={value}>
-                  <input
-                    type="radio"
-                    name={`${formId}-environment`}
-                    value={value}
-                    checked={environment === value}
-                    onChange={() => set('environment', value)}
-                  />
-                  {environmentLabels[value]}
-                </label>
-              ))}
+          <div className="finance-collection-methods">
+            <span className="finance-collection-label">Hình thức thu áp dụng</span>
+            <div className="finance-collection-pills">
+              <span className="finance-method-pill">
+                <Banknote size={15} aria-hidden="true" />
+                Tiền mặt
+              </span>
+              <span className="finance-method-pill">
+                <Landmark size={15} aria-hidden="true" />
+                Chuyển khoản
+              </span>
             </div>
-            <small id={`${formId}-environment-hint`}>{bankHint(bank.data)}</small>
-            {problems.environment && <span className="field-error">{problems.environment}</span>}
-          </fieldset>
+            <small>{collectionHint(bank.data)}</small>
+          </div>
           <label className="field finance-editor-wide" htmlFor={`${formId}-purpose`}>
             Mục đích *
             <textarea
@@ -410,7 +401,11 @@ export function PlanEditor({
           </p>
         )}
         <div className="inline-actions finance-editor-actions">
-          <button type="submit" className="button button-primary" disabled={busy || locked}>
+          <button
+            type="submit"
+            className="button button-primary"
+            disabled={busy || locked || waitingBank}
+          >
             {busy ? 'Đang lưu…' : 'Lưu dự toán nháp'}
           </button>
           <button

@@ -42,20 +42,32 @@ export const siteContentSchema = z.object({
 });
 export type WebsiteTheme = z.infer<typeof websiteThemeSchema>;
 /**
- * The look this app draws for each theme the server stores. DEFAULT and RONG_MAY are the clan page
- * as it has always been (green dragons, red scroll on cream); the others use the matching preview.
+ * The look this app draws for each theme the server stores. Every active theme has its own
+ * distinct visual identity: DEFAULT is classic ivory-emerald editorial, while RONG_MAY keeps the
+ * festive brocade + twin emerald dragons layout.
  */
 const themeLooks: Record<string, string> = {
-  DEFAULT: 'rong-may',
+  DEFAULT: 'default',
   HERITAGE: 'heritage',
   GARDEN: 'garden',
   RONG_PHUONG: 'rong-phuong',
   RONG_MAY: 'rong-may',
+  CO_TRANG: 'co-trang',
 };
 export const themeLook = (code: string | null | undefined) =>
   code ? (themeLooks[code] ?? null) : null;
-/** The page keeps its own full layout for these; any other known theme is drawn from the preview. */
-export const ownLayoutThemes = new Set(['DEFAULT', 'RONG_MAY']);
+const themeLabels: Record<string, string> = {
+  DEFAULT: 'Mặc định',
+  HERITAGE: 'Truyền thống',
+  GARDEN: 'Xanh thanh nhã',
+  RONG_PHUONG: 'Rồng phượng',
+  RONG_MAY: 'Rồng mây rực rỡ',
+  CO_TRANG: 'Cổ trang sơn son',
+};
+export const themeLabel = (code: string | null | undefined) =>
+  code ? (themeLabels[code] ?? code) : 'Mặc định';
+/** Base `.api-clan-site` layout is RONG_MAY; every other theme applies its own `is-look-*` class. */
+export const ownLayoutThemes = new Set(['RONG_MAY']);
 export const postSummarySchema = z.object({
   id: serverId,
   slug: z.string(),

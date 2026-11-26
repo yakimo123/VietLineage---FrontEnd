@@ -1,10 +1,10 @@
 .tree-export-dialog {
   width: min(1060px, calc(100vw - 40px));
-  max-height: calc(100dvh - 40px);
+  max-height: calc(100dvh - 32px);
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 20px;
-  padding: 26px;
+  padding: 20px 24px;
   background: var(--surface);
   color: var(--text);
   box-shadow: 0 24px 90px #012d1d30;
@@ -29,8 +29,8 @@
 }
 .tree-export-body {
   display: grid;
-  grid-template-columns: minmax(0, 310px) minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: minmax(0, 344px) minmax(0, 1fr);
+  gap: 22px;
   min-height: 0;
   overflow: auto;
   padding: 3px;
@@ -75,6 +75,7 @@
 .tree-print-options :is(.input, .select) {
   min-height: 36px;
   padding-block: 6px;
+  padding-inline: 10px 26px;
   width: 100%;
 }
 .tree-print-toggles,
@@ -180,8 +181,8 @@
 }
 .tree-export-dialog footer {
   border-top: 1px solid var(--border);
-  padding-top: 18px;
-  margin-top: 22px;
+  padding-top: 14px;
+  margin-top: 14px;
   justify-content: flex-end;
 }
 .tree-export-progress {

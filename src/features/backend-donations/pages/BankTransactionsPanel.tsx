@@ -14,7 +14,7 @@ const statusLabels: Record<BankTransaction['status'], string> = {
   IGNORED: 'Đã bỏ qua',
 };
 const reasonLabels: Record<string, string> = {
-  SANDBOX_REFUND_CONFIRMED: 'Đã đối soát hoàn tiền thử nghiệm',
+  SANDBOX_REFUND_CONFIRMED: 'Đã đối soát hoàn tiền',
   REFUND_AWAITING_BANK_TIME: 'Đang chờ thời gian giao dịch ngân hàng hợp lệ',
   REFUND_ACCOUNT_MISMATCH: 'Tài khoản nguồn hoàn tiền chưa khớp',
   REFUND_TRANSACTION_MISMATCH: 'Giao dịch hoặc số tiền hoàn chưa khớp',

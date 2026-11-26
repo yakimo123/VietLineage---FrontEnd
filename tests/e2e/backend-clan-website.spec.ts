@@ -256,7 +256,7 @@ const readerSite = {
     'Mỗi năm vào ngày giỗ cụ tổ, con cháu lại về nhà thờ họ.',
     'Trang này là nơi cả họ cùng giữ gia phả.',
   ].join('\n\n'),
-  theme: 'DEFAULT',
+  theme: 'RONG_MAY',
 };
 const readerPosts = [
   {
@@ -328,8 +328,9 @@ test('a member reads the clan page laid out like a clan home page, with the next
   await expect(intro.locator('.api-clan-site-intro-text > p')).toHaveText(
     readerSite.description.split('\n\n'),
   );
-  // The server keeps no clan picture: the stand-in photo is marked as an illustration.
-  await expect(intro.getByText('Ảnh minh họa', { exact: true })).toBeVisible();
+  // The introductory clan temple image renders cleanly without an unfinished placeholder caption.
+  await expect(intro.locator('img')).toBeVisible();
+  await expect(intro.getByText('Ảnh minh họa', { exact: true })).toHaveCount(0);
   await expect(intro.getByRole('link', { name: 'Xem cây gia phả' })).toHaveAttribute(
     'href',
     '/tree',
@@ -370,9 +371,9 @@ test('a member reads the clan page laid out like a clan home page, with the next
     '/events/1',
   );
   await expect(rows.first().locator('time')).toHaveAttribute('datetime', '2026-11-03T08:00:00');
-  // Members get no lunar date from the server, so none is made up; the page says so once.
+  // Members get no fabricated lunar date and no unfinished banner text on the front page.
   await expect(events).not.toContainText('Nhằm');
-  await expect(events.getByText('Ngày âm lịch của từng sự kiện: đang hoàn thiện.')).toBeVisible();
+  await expect(events).not.toContainText('đang hoàn thiện');
   await expect(events.getByRole('link', { name: 'Lịch sự kiện sắp tới' })).toHaveAttribute(
     'href',
     '/events',
@@ -398,10 +399,10 @@ test('a member reads the clan page laid out like a clan home page, with the next
   await menu.getByRole('link', { name: 'Sự kiện' }).click();
   await expect(page).toHaveURL(/\/website#su-kien$/);
   await expect(events.getByRole('heading', { name: 'Sự kiện sắp tới' })).toBeInViewport();
-  // A narrow window drops the dragons and still never scrolls sideways.
+  // A narrow window keeps miniature twin dragons above the scroll and never scrolls sideways.
   await page.setViewportSize({ width: 390, height: 844 });
-  expect((await dragon(page, '::before')).display).toBe('none');
-  expect((await dragon(page, '::after')).display).toBe('none');
+  expect((await dragon(page, '::before')).display).toBe('block');
+  expect((await dragon(page, '::after')).display).toBe('block');
   await expect(site.getByRole('heading', { level: 1 })).toBeVisible();
   await expectNoSideScroll(page);
   expect(traffic.misses).toEqual([]);
@@ -667,7 +668,7 @@ test('a new clan page checks its address once typing pauses, offers free ones, a
   expect(traffic.unauthorized).toEqual([]);
 });
 
-test('the old-court lacquer theme moves like the live frame, stands still for reduced motion and saves nothing', async ({
+test('the old-court lacquer theme moves like the live frame, stands still for reduced motion and stays preview-only until BE activates CO_TRANG', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -751,9 +752,8 @@ test('the old-court lacquer theme moves like the live frame, stands still for re
   expect(await lantern()).toContain('/assets/website-themes/co-trang/den-long.webp');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect.poll(moving).toContain('co-trang-fall');
-  // The server has no such theme yet: it can be looked at, not chosen, and nothing is written.
   await expect(appearance.getByRole('button', { name: 'Dùng mẫu này' })).toBeDisabled();
-  await expect(appearance.getByText(/Hệ thống chưa có mẫu này/)).toBeVisible();
+  await expect(appearance.getByText(/chế độ xem trước/)).toBeVisible();
   await appearance.getByRole('button', { name: 'Đóng', exact: true }).last().click();
   await expect(appearance).toHaveCount(0);
   expect(traffic.misses).toEqual([]);
@@ -794,7 +794,7 @@ test('the owner picks a theme the server offers and the clan page is then drawn 
   await page.getByRole('button', { name: 'Xem thử giao diện', exact: true }).click();
   const appearance = page.getByRole('dialog', { name: 'Xem thử giao diện website' });
   const themes = appearance.getByRole('group', { name: 'Mẫu giao diện' });
-  // The server's five themes, then the preview-only old-court one; the unknown NEON is left out.
+  // The server's five active themes plus the interactive Cổ trang preview; unknown NEON is left out.
   await expect(themes.getByRole('radio')).toHaveCount(6);
   await expect(themes).not.toContainText('Đèn neon');
   await expect(themes.getByRole('radio', { name: /Mặc định/ })).toBeChecked();
@@ -814,20 +814,23 @@ test('the owner picks a theme the server offers and the clan page is then drawn 
   await expect(use).toBeDisabled();
   await appearance.getByRole('button', { name: 'Đóng', exact: true }).last().click();
 
-  // Members now read the page in that theme: title, full intro, posts that open, next events.
+  // Members now read the same full page, recoloured: title on the scroll, menu, photo and intro,
+  // news that open, next events, footer — only the theme's dragons, plaque and colours change.
   await go(page, '/website');
-  const themed = page.locator('.api-site-themed.is-rong-phuong');
+  const themed = page.locator('.api-clan-site.is-look-rong-phuong');
   await expect(themed).toBeVisible();
-  await expect(themed.locator('.api-site-preview-hero h3')).toHaveText(readerSite.title);
-  // The banner keeps the opening paragraph; the whole intro is read just below it.
-  await expect(themed.locator('.api-site-preview-hero p')).toHaveText(
-    'Họ Lê Đình khởi nghiệp từ một làng ven sông.',
-  );
-  await expect(themed.getByRole('region', { name: 'Lời nói đầu' })).toContainText(
-    'Trang này là nơi cả họ cùng giữ gia phả.',
-  );
+  await expect(themed.getByRole('heading', { level: 1 })).toHaveText(readerSite.title);
+  expect(
+    await themed
+      .locator('.api-clan-site-plaque')
+      .evaluate((node) => getComputedStyle(node).borderImageSource),
+  ).toContain('/assets/website-themes/rong-phuong/cuon-thu.svg');
+  await expect(themed.getByRole('navigation', { name: 'Mục trang dòng họ' })).toBeVisible();
+  await expect(themed.locator('.api-clan-site-intro img')).toBeVisible();
+  await expect(themed.locator('.api-clan-site-intro-text p')).toHaveCount(3);
+  await expect(themed.getByRole('heading', { name: 'Tin tức dòng họ' })).toBeVisible();
   await expect(themed.getByRole('heading', { name: 'Sự kiện sắp tới' })).toBeVisible();
-  await expect(themed.getByText('Bản xem thử giao diện')).toHaveCount(0);
+  await expect(themed.locator('.api-clan-site-foot')).toBeVisible();
   const firstPost = themed.getByRole('link', { name: /Thư mời dự lễ giỗ cụ tổ/ });
   await expect(firstPost).toHaveAttribute('href', '/website?post=thu-moi-gio-to');
   await expect(themed.getByRole('link', { name: 'Chỉnh sửa trang' })).toBeVisible();
@@ -880,7 +883,7 @@ test('switching themes back and forth keeps the page whole: long intro, every po
   });
   await signIn(page, rec);
   const looks: Record<string, string> = {
-    'Mặc định': 'rong-may',
+    'Mặc định': 'default',
     'Truyền thống': 'heritage',
     'Rồng phượng': 'rong-phuong',
   };
@@ -906,24 +909,20 @@ test('switching themes back and forth keeps the page whole: long intro, every po
 
   for (const name of ['Rồng phượng', 'Truyền thống']) {
     await choose(name);
-    const themed = page.locator(`.api-site-themed.is-${looks[name]}`);
+    const themed = page.locator(`.api-clan-site.is-look-${looks[name]}`);
     await expect(themed).toBeVisible();
-    // The banner keeps the opening paragraph; the whole intro is read below it, link and all.
-    await expect(themed.locator('.api-site-preview-hero p')).toHaveText(
-      'Đoạn mở đầu ngắn gọn về dòng họ.',
-    );
-    const whole = themed.getByRole('region', { name: 'Lời nói đầu' });
+    // The same full page in every theme: the whole intro, link and odd characters included.
+    const whole = themed.locator('.api-clan-site-intro-text');
     await expect(whole.locator('p')).toHaveCount(3);
     await expect(whole).toContainText('Đoạn cuối: con cháu giữ gia phả.');
     await expect(whole).toContainText('<b>lạ</b> & "trích"');
+    await expect(themed.locator('.api-clan-site-intro img')).toBeVisible();
     // Every post is listed and opens; odd titles are shown as words; an undated post says so.
-    await expect(themed.locator('.api-site-preview-body > article')).toHaveCount(5);
+    await expect(themed.locator('.api-clan-site-post')).toHaveCount(5);
     await expect(
       themed.getByRole('link', { name: /<script>alert\(1\)<\/script>/ }),
     ).toHaveAttribute('href', '/website?post=bai-1');
-    await expect(themed.locator('.api-site-preview-body > article').nth(1)).toContainText(
-      'Đã đăng',
-    );
+    await expect(themed.locator('.api-clan-site-post').nth(1)).toContainText('Bài viết');
     await expectNoSideScroll(page);
     expect(
       await themed.evaluate(
@@ -934,9 +933,9 @@ test('switching themes back and forth keeps the page whole: long intro, every po
       ),
     ).toBe(0);
   }
-  // Back to the default: the full clan page layout returns, with the same long intro wrapped.
+  // Back to DEFAULT: renders its own distinct classic ivory-jade look (separate from RONG_MAY).
   await choose('Mặc định');
-  await expect(page.locator('.api-site-themed')).toHaveCount(0);
+  await expect(page.locator('.api-clan-site.is-look-default')).toBeVisible();
   await expect(page.locator('.api-clan-site .api-clan-site-intro-text p')).toHaveCount(3);
   await expectNoSideScroll(page);
   expect(server.state.patches).toEqual([

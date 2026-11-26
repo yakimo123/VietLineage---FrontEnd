@@ -207,7 +207,8 @@ test('real HTTP: a campaign waits for the plan; the owner drafts, approves, open
   await page
     .getByRole('textbox', { name: 'Mục đích *', exact: true })
     .fill('Dự trù chi phí trước khi kêu gọi đóng góp');
-  await expect(page.getByRole('radio', { name: 'Tiền thật', exact: true })).toBeChecked();
+  await expect(page.locator('.finance-collection-methods')).toContainText('Tiền mặt');
+  await expect(page.locator('.finance-collection-methods')).toContainText('Chuyển khoản');
   await page.getByLabel('Tên hạng mục 1', { exact: true }).fill('Mâm cỗ');
   await page.getByLabel('Số lượng hạng mục 1', { exact: true }).fill('2');
   await page.getByLabel('Đơn giá hạng mục 1', { exact: true }).fill('500000');

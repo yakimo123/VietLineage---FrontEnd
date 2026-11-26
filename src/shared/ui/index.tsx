@@ -71,15 +71,20 @@ export function EmptyState({
   title,
   description,
   action,
+  icon,
+  headingLevel = 'h2',
 }: {
   title: string;
   description?: string;
   action?: ReactNode;
+  icon?: ReactNode;
+  headingLevel?: 'h1' | 'h2';
 }) {
+  const Heading = headingLevel;
   return (
     <div className="empty-state">
-      <SearchX size={32} aria-hidden="true" />
-      <h2>{title}</h2>
+      {icon ?? <SearchX size={32} aria-hidden="true" />}
+      <Heading>{title}</Heading>
       {description && <p className="muted">{description}</p>}
       {action}
     </div>

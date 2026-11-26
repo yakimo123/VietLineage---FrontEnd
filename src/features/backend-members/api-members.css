@@ -738,3 +738,47 @@ img.avatar {
   margin-top: 18px;
   min-height: 28px;
 }
+
+/* Tree switcher on Members & Relationships so multi-tree clans always see which tree is counted. */
+.members-page .page-heading-actions {
+  align-items: center;
+  gap: 10px;
+}
+.api-members-tree-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  color: var(--gold-text);
+}
+.api-members-tree-switch .select {
+  min-height: 36px;
+  padding-right: 26px;
+  border: 0;
+  background-color: transparent;
+  color: var(--green);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.api-members-tree-switch.is-inline {
+  min-height: 36px;
+  padding: 0 4px 0 10px;
+}
+.api-members-tree-switch.is-inline .select {
+  min-height: 32px;
+  font-size: 13px;
+}
+.api-relationship-scope-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 18px;
+}
+.api-relationship-scope-bar .relationship-scope {
+  margin: 0;
+}

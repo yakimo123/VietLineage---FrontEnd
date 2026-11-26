@@ -432,6 +432,66 @@
     animation: none;
   }
 }
+@media (max-height: 780px) and (min-width: 861px) {
+  .login-page {
+    padding: 40px 24px 12px;
+  }
+  .login-back {
+    top: 12px;
+  }
+  .login-photo {
+    min-height: 540px;
+  }
+  .login-photo > div {
+    bottom: 28px;
+  }
+  .login-photo h1 {
+    font-size: 40px;
+    margin-bottom: 12px;
+  }
+  .login-photo p {
+    font-size: 15px;
+    line-height: 1.65;
+  }
+  .login-form-panel {
+    padding: 20px 32px;
+  }
+  .login-brand {
+    margin-bottom: 10px;
+  }
+  .login-brand .brand img {
+    width: 38px;
+    height: 38px;
+  }
+  .login-brand .brand strong {
+    font-size: 24px;
+  }
+  .login-subtitle {
+    margin-bottom: 12px;
+  }
+  .login-form-panel form {
+    gap: 10px;
+  }
+  .login-input .input,
+  .password-control .input,
+  .login-providers .button {
+    min-height: 42px;
+  }
+  .auth-feedback {
+    padding: 8px 12px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .login-divider {
+    margin: 12px 0;
+  }
+  .login-register {
+    margin: 12px 0 6px;
+  }
+  .login-copyright {
+    margin-top: 10px;
+  }
+}
 @media (max-width: 900px) {
   .oauth-content {
     gap: 32px;

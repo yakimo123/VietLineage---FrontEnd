@@ -56,7 +56,7 @@ export function apiNavigation(isOwner: boolean, platformAdmin = false): ShellNav
         ? { ...item, to: '/account' }
         : // A clan may hold several trees: the item opens their list, and stays lit on one tree.
           item.to === '/tree'
-          ? { ...item, to: '/trees', activeOn: ['/tree'] }
+          ? { ...item, to: '/trees', activeOn: ['/tree', '/linked-trees'] }
           : developingPaths.has(item.to)
             ? { ...item, note: 'Đang hoàn thiện' }
             : item,

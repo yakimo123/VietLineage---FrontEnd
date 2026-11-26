@@ -532,28 +532,45 @@ function EventsDirectory() {
                 <EmptyState
                   title="Chưa có sự kiện phù hợp"
                   description={
-                    owner
-                      ? 'Thử đổi tháng, điều chỉnh bộ lọc hoặc tạo sự kiện mới cho dòng họ.'
-                      : 'Thử đổi tháng hoặc điều chỉnh bộ lọc để xem thêm những dịp sum họp.'
+                    !search && type === 'all' && status === 'all' && (upcoming.data ?? 0) > 0
+                      ? `Tháng ${month}/${year} chưa có sự kiện, nhưng dòng họ có ${upcoming.data} sự kiện sắp tới ở các tháng sau.`
+                      : owner
+                        ? 'Thử đổi tháng, điều chỉnh bộ lọc hoặc tạo sự kiện mới cho dòng họ.'
+                        : 'Thử đổi tháng hoặc điều chỉnh bộ lọc để xem thêm những dịp sum họp.'
                   }
                   action={
-                    owner ? (
-                      <Link className="button button-primary" to="/events/new">
-                        <Plus size={17} aria-hidden="true" />
-                        Tạo sự kiện
-                      </Link>
-                    ) : (
-                      <button
-                        type="button"
-                        className="button button-secondary"
-                        onClick={() => {
-                          resetFilters();
-                          update({ month: null });
-                        }}
-                      >
-                        Về tháng hiện tại
-                      </button>
-                    )
+                    <div className="inline-actions">
+                      {!search &&
+                        type === 'all' &&
+                        status === 'all' &&
+                        (upcoming.data ?? 0) > 0 && (
+                          <button
+                            type="button"
+                            className="button button-secondary"
+                            onClick={() => changeMonth(1)}
+                          >
+                            Xem tháng sau
+                            <ChevronRight size={17} aria-hidden="true" />
+                          </button>
+                        )}
+                      {owner ? (
+                        <Link className="button button-primary" to="/events/new">
+                          <Plus size={17} aria-hidden="true" />
+                          Tạo sự kiện
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          className="button button-secondary"
+                          onClick={() => {
+                            resetFilters();
+                            update({ month: null });
+                          }}
+                        >
+                          Về tháng hiện tại
+                        </button>
+                      )}
+                    </div>
                   }
                 />
               </div>

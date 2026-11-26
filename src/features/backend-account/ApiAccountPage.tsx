@@ -363,7 +363,7 @@ function TreeLinks({
   onDone: (text: string) => void;
 }) {
   const { session } = useSession();
-  const { refresh } = useApiClan();
+  const { refresh, isOwner } = useApiClan();
   const me = Number(session?.user.id);
   const links = useAccountLinks(treeId);
   const facts = useTreeFacts(treeId);
@@ -403,8 +403,15 @@ function TreeLinks({
   if (!mine.length)
     return (
       <p className="muted api-account-empty">
-        Chưa có hồ sơ nào trong <strong>{treeName}</strong> được liên kết với tài khoản này. Nếu bạn
-        có tên trong cây, hãy nhờ quản trị viên dòng họ gửi liên kết.
+        Chưa có hồ sơ nào trong <strong>{treeName}</strong> được liên kết với tài khoản này.{' '}
+        {isOwner ? (
+          <>
+            Bạn có thể tự liên kết trong mục{' '}
+            <Link to="/administration/permissions">Thành viên &amp; phân quyền</Link>.
+          </>
+        ) : (
+          'Nếu bạn có tên trong cây, hãy nhờ quản trị viên dòng họ gửi liên kết.'
+        )}
       </p>
     );
   return (

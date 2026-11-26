@@ -179,7 +179,7 @@ export function checkPlanDraft(draft: PlanDraft): DraftCheck {
   const purpose = text(draft.purpose, 2000, 'mục đích của kế hoạch', true);
   if (name.problem) problems.name = name.problem;
   if (purpose.problem) problems.purpose = purpose.problem;
-  if (!draft.environment) problems.environment = 'Chọn tiền thật hay thử nghiệm.';
+  if (!draft.environment) problems.environment = 'Chọn chế độ ghi nhận cho kế hoạch.';
   if (!draft.items.length) problems.items = 'Thêm ít nhất một hạng mục.';
   if (draft.items.length > MAX_ITEMS) problems.items = `Tối đa ${MAX_ITEMS} hạng mục.`;
   const items: PlanInput['items'] = [];

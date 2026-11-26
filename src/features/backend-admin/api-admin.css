@@ -910,6 +910,23 @@
 .api-invite-result {
   gap: 14px;
 }
+/* Distinguish inner permission sub-tabs cleanly from top-level admin section navigation. */
+.api-permission-tabs {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 12px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f3efe4;
+}
+.api-permission-tabs > button {
+  min-height: 34px;
+  padding: 5px 14px;
+  border-radius: 7px;
+  font-size: 13px;
+}
 
 @media (max-width: 900px) {
   .api-members-count {

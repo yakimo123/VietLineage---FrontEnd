@@ -105,9 +105,10 @@ export function ReportTab({
           </h2>
           <div className="finance-plan-badges">
             <Badge tone={stateTone[current.state]}>{planStateLabels[current.state]}</Badge>
-            <Badge tone={data.environment === 'SANDBOX' ? 'gold' : 'neutral'}>
-              {environmentLabels[data.environment]}
-            </Badge>
+            <Badge tone="neutral">Tiền mặt &amp; Chuyển khoản</Badge>
+            {data.environment === 'SANDBOX' && (
+              <Badge tone="gold">{environmentLabels.SANDBOX}</Badge>
+            )}
           </div>
         </div>
       </div>
@@ -161,7 +162,7 @@ export function ReportTab({
           : `Số liệu tính lúc ${countedAt ?? 'vừa xong'}.`}{' '}
         Đây là sổ ghi nhận thu chi của sự kiện, không phải số dư tài khoản ngân hàng.
         {data.environment === 'SANDBOX' &&
-          ' Kế hoạch thử nghiệm: các khoản chuyển khoản là giao dịch thử nghiệm, không phải tiền thật.'}
+          ' Kế hoạch đang ở chế độ kiểm thử: các khoản chuyển khoản được đối soát trên cổng kiểm thử SePay.'}
       </p>
       <SourceTable data={data} />
       <BudgetTable data={data} />

@@ -632,7 +632,10 @@ function TransferDialog({
                 <dt>Nội dung chuyển khoản</dt>
                 <dd className="api-subscription-copy-row">
                   <strong>{order.transfer.transferContent}</strong>
-                  <CopyButton value={order.transfer.transferContent} label="nội dung chuyển khoản" />
+                  <CopyButton
+                    value={order.transfer.transferContent}
+                    label="nội dung chuyển khoản"
+                  />
                 </dd>
               </div>
             </dl>
@@ -716,8 +719,7 @@ export function ApiSubscriptionPage() {
   const pendingOrder = clanOrders.find((order) => order.state === 'PENDING');
   const transferCurrent =
     transferOrder && clanOrders.find((order) => order.id === transferOrder.id);
-  const activeTransferOrder =
-    transferOrder && transferCurrent ? transferCurrent : transferOrder;
+  const activeTransferOrder = transferOrder && transferCurrent ? transferCurrent : transferOrder;
   useEffect(() => {
     setWatchingTransfer(activeTransferOrder?.state === 'PENDING');
   }, [activeTransferOrder?.state]);
@@ -779,6 +781,10 @@ export function ApiSubscriptionPage() {
     },
   });
   const plansList = plans.data ?? [];
+  const isInternalTestPlan = (plan: SubscriptionPlan) =>
+    /sandbox/i.test(plan.code) || /thử nghiệm backend/i.test(plan.description ?? '');
+  const commercialPlans = plansList.filter((plan) => !isInternalTestPlan(plan));
+  const visiblePlans = commercialPlans.length > 0 ? commercialPlans : plansList;
   const runningPaid =
     current.data && current.data.planCode !== FREE_PLAN ? current.data.planCode : null;
   const knownPaymentClosed =
@@ -865,7 +871,7 @@ export function ApiSubscriptionPage() {
             </p>
           </div>
         </div>
-        {buyDisabledReason && plansList.length > 0 && (
+        {buyDisabledReason && visiblePlans.length > 0 && (
           <p className="subscription-view-only">
             <LockKeyhole size={16} aria-hidden="true" />
             {buyDisabledReason}
@@ -879,15 +885,15 @@ export function ApiSubscriptionPage() {
             scope="các gói dịch vụ"
             retry={() => void plans.refetch()}
           />
-        ) : plansList.length === 0 ? (
+        ) : visiblePlans.length === 0 ? (
           <div className="subscription-history-empty">
             <Crown size={29} aria-hidden="true" />
             <strong>Chưa có gói nào đang bán</strong>
             <p>Dòng họ tiếp tục dùng hạn mức miễn phí.</p>
           </div>
         ) : (
-          <div className="subscription-plan-grid">
-            {plansList.map((plan) => {
+          <div className={`subscription-plan-grid${visiblePlans.length === 1 ? ' is-single' : ''}`}>
+            {visiblePlans.map((plan) => {
               const renew = runningPaid === plan.code;
               const blockedBySwitch = runningPaid !== null && !renew;
               return (
@@ -919,6 +925,15 @@ export function ApiSubscriptionPage() {
                         Tối đa <strong>{formatCount(plan.maxMembers)} hồ sơ</strong> thành viên
                       </span>
                     </li>
+                    {(plan.maxRetroRestorations ?? 0) > 0 && (
+                      <li>
+                        <Check size={17} aria-hidden="true" />
+                        <span>
+                          <strong>{formatCount(plan.maxRetroRestorations!)} lượt</strong> phục hồi
+                          ảnh AI
+                        </span>
+                      </li>
+                    )}
                     <li>
                       <Check size={17} aria-hidden="true" />
                       <span>Hiệu lực {formatCount(plan.durationDays)} ngày từ khi thanh toán</span>
@@ -1015,7 +1030,12 @@ export function ApiSubscriptionPage() {
                   <tr key={order.id}>
                     <td>
                       <strong>{planName(order.planCode, plansList)}</strong>
-                      <small>Mã đơn {order.orderCode.slice(0, 12)}…</small>
+                      <small>
+                        Mã đơn{' '}
+                        {order.orderCode.length > 24
+                          ? `${order.orderCode.slice(0, 24)}…`
+                          : order.orderCode}
+                      </small>
                     </td>
                     <td>{formatMoney(order.amount, order.currency)}</td>
                     <td>

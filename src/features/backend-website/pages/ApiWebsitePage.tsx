@@ -35,7 +35,6 @@ import { intentProps } from '@/shared/lib/intent';
 import { ScreenTransition, Shared, sharedName } from '@/shared/lib/shared-transition';
 import { paragraphs, readingMinutes, summaryOf } from './website-text';
 import { ownLayoutThemes, themeLook } from '../model';
-import { SitePreview } from './SitePreview';
 import { SiteStage } from './SiteStage';
 import './api-website.css';
 
@@ -98,76 +97,55 @@ export function ApiWebsitePage() {
         </section>
       </div>
     );
-  // The page and an article read like two screens: the one left fades out under the other.
-  // Both sit on the same stage, so the full screen stays while a post is read.
+  const look = ownLayoutThemes.has(site.data.theme) ? null : themeLook(site.data.theme);
+  const siteClass = `api-clan-site${look ? ` is-look-${look}` : ''}`;
+  // The page and an article share the same clan theme shell, so reading a post keeps the banner,
+  // palette, and footer of the chosen theme instead of dropping to an unstyled white card.
   if (slug)
     return (
       <SiteStage screen={slug}>
         <ScreenTransition key={`post:${slug}`}>
-          <PostReader clanId={clanId} slug={slug} />
-        </ScreenTransition>
-      </SiteStage>
-    );
-  const list = posts.data?.pages.flatMap((page) => page.content) ?? [];
-  // A theme the owner chose (BE 72f2062) draws the page in that look; DEFAULT keeps this layout.
-  const look = ownLayoutThemes.has(site.data.theme) ? null : themeLook(site.data.theme);
-  if (look)
-    return (
-      <SiteStage screen="">
-        <ScreenTransition key={`page:${look}`}>
-          <div className={`api-site-appearance-canvas api-site-themed is-${look}`} id="trang-chu">
-            <SitePreview
-              clanName={clan.name}
-              title={site.data.title}
-              description={site.data.description}
-              posts={list.map((post, index) => ({ ...post, id: index }))}
-              mode="desktop"
-              postHref={(post) => `/website?post=${encodeURIComponent(post.slug ?? '')}`}
-              appearance={{
-                logo: '',
-                cover: '',
-                introImage: '',
-                sections: <UpcomingEvents clanId={clanId} />,
-              }}
-            />
-            {posts.isError && (
-              <WorkspaceProblem
-                error={posts.error}
-                scope="bài viết"
-                compact
-                retry={() => void posts.refetch()}
-              />
-            )}
-            <div className="inline-actions api-site-themed-actions">
-              <Link className="button button-primary" to="/tree">
-                <GitFork size={17} aria-hidden="true" />
-                Xem cây gia phả
-              </Link>
-              {posts.hasNextPage && (
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={posts.isFetchingNextPage}
-                  onClick={() => void posts.fetchNextPage()}
-                >
-                  {posts.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm bài viết'}
-                </button>
-              )}
-              {isOwner && (
-                <Link className="button button-secondary" to="/website/edit">
-                  <PenLine size={17} aria-hidden="true" />
-                  Chỉnh sửa trang
+          <div className={`${siteClass} is-article-screen`}>
+            <header className="api-clan-site-head is-article-head">
+              <div className="api-clan-site-banner is-compact">
+                <p className="api-clan-site-caption">
+                  TRANG DÒNG HỌ · {clan.name.toLocaleUpperCase('vi')}
+                </p>
+                <p className="api-clan-site-plaque">{site.data.title}</p>
+              </div>
+              <nav className="api-clan-site-menu" aria-label="Mục trang dòng họ">
+                <Link to="/website">Trang chủ</Link>
+                <Link to="/tree">Phả đồ</Link>
+                <Link to="/events">Sự kiện</Link>
+                <Link to="/website#bai-viet" aria-current="page">
+                  Bài viết
                 </Link>
-              )}
+              </nav>
+            </header>
+            <div className="api-clan-site-article-wrap">
+              <PostReader clanId={clanId} slug={slug} />
             </div>
+            <footer className="api-clan-site-foot">
+              <div>
+                <strong>{site.data.title}</strong>
+                <p>{clan.name}</p>
+                <small>Chỉ thành viên đang hoạt động của dòng họ xem được trang này.</small>
+              </div>
+              <nav aria-label="Liên kết cuối trang dòng họ">
+                <Link to="/website">Trang chủ dòng họ</Link>
+                <Link to="/tree">Phả đồ</Link>
+                <Link to="/events">Lịch sự kiện</Link>
+              </nav>
+            </footer>
           </div>
         </ScreenTransition>
       </SiteStage>
     );
+  const list = posts.data?.pages.flatMap((page) => page.content) ?? [];
   return (
     <SiteStage screen="">
       <ScreenTransition key="page">
-        <div className="api-clan-site" id="trang-chu">
+        <div className={siteClass} id="trang-chu">
           <header className="api-clan-site-head">
             <div className="api-clan-site-banner">
               <p className="api-clan-site-caption">
@@ -185,10 +163,12 @@ export function ApiWebsitePage() {
             </nav>
           </header>
           <section className="api-clan-site-intro" aria-labelledby="site-intro-title">
-            {/* The server keeps no picture for the clan page, so a VietLineage photo stands in. */}
             <figure>
-              <img src="/assets/stitch-hero-temple.jpg" alt="" fetchPriority="high" />
-              <figcaption>Ảnh minh họa</figcaption>
+              <img
+                src="/assets/stitch-hero-temple.jpg"
+                alt={`Không gian nhà thờ ${clan.name}`}
+                fetchPriority="high"
+              />
             </figure>
             <div className="api-clan-site-intro-text">
               <h2 id="site-intro-title" className="api-clan-site-ribbon">
@@ -366,7 +346,6 @@ function UpcomingEvents({ clanId }: { clanId: number }) {
               );
             })}
           </ol>
-          <p className="api-clan-site-note">Ngày âm lịch của từng sự kiện: đang hoàn thiện.</p>
         </>
       ) : (
         <p className="api-clan-site-note">Chưa có sự kiện nào sắp diễn ra.</p>

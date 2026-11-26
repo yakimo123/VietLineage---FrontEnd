@@ -132,7 +132,7 @@ export function RefundDialog({
       path += `/${request.id}`;
       if (action.kind === 'simulate') {
         if (!sandbox || !acknowledged[request.id])
-          throw new Error('Hãy xác nhận đây là giao dịch thử nghiệm trước khi gửi.');
+          throw new Error('Hãy đánh dấu xác nhận trước khi gửi lệnh hoàn tiền.');
         const value = parseMoney(values[request.id] ?? String(request.outstandingAmount));
         if (value > request.outstandingAmount)
           throw new Error('Số tiền vượt phần được duyệt còn chờ hoàn.');
@@ -189,7 +189,7 @@ export function RefundDialog({
       setAcknowledged({});
       setNotice(
         action.kind === 'simulate'
-          ? 'Đã lưu lần mô phỏng. Chờ đối soát giao dịch SePay; chưa xác nhận đã hoàn tiền.'
+          ? 'Đã gửi lệnh hoàn tiền. Chờ đối soát giao dịch SePay; chưa xác nhận đã hoàn tiền.'
           : action.kind === 'request'
             ? 'Đã gửi yêu cầu hoàn tiền, đang chờ quản trị viên duyệt.'
             : 'Đã cập nhật yêu cầu hoàn tiền.',
@@ -230,7 +230,7 @@ export function RefundDialog({
           query.data?.transfers.some((r) =>
             r.attempts.some((a) => a.id === lastSimulationId && a.status === 'CONFIRMED'),
           )
-            ? 'Đã đối soát lần hoàn tiền thử nghiệm. Số liệu đã được cập nhật.'
+            ? 'Đã đối soát hoàn tiền thành công. Số liệu đã được cập nhật.'
             : notice}
         </p>
       )}
@@ -373,25 +373,25 @@ export function RefundDialog({
                     )}
                     {transfers.length > 0 && (
                       <p>
-                        Thử nghiệm: các lần hoàn dưới đây chỉ mô phỏng tiền ra, không chuyển tiền
-                        thật đến tài khoản nhận hoàn.
+                        Chế độ kiểm thử SePay: các lần hoàn dưới đây được đối soát trên cổng kiểm
+                        thử, không phát sinh chuyển khoản ngân hàng.
                       </p>
                     )}
                     {transfers.map((t) => (
                       <p role="status" key={t.id}>
                         {moneyLabel(t.amount)} —{' '}
                         {t.status === 'CONFIRMED'
-                          ? 'Đã đối soát hoàn tiền (thử nghiệm)'
+                          ? 'Đã đối soát hoàn tiền'
                           : t.status === 'UNKNOWN'
                             ? 'Chưa rõ kết quả, đang đối soát. Không tạo lần hoàn mới.'
-                            : 'Đang chờ đối soát hoàn tiền (thử nghiệm)'}
+                            : 'Đang chờ đối soát hoàn tiền'}
                       </p>
                     ))}
                     <fieldset className="api-donation-fields" disabled={mutation.isPending}>
                       {owner && (request.status === 'REQUESTED' || (approved && !pending)) && (
                         <>
                           <label className="field">
-                            {approved ? 'Số tiền mô phỏng hoàn' : 'Số tiền duyệt hoàn'}
+                            {approved ? 'Số tiền hoàn' : 'Số tiền duyệt hoàn'}
                             <input
                               className="input"
                               inputMode="numeric"
@@ -453,7 +453,7 @@ export function RefundDialog({
                                     })
                                   }
                                 />
-                                Tôi xác nhận đây là mô phỏng thử nghiệm, không chuyển tiền thật.
+                                Tôi xác nhận thực hiện lệnh hoàn tiền trên chế độ kiểm thử SePay.
                               </label>
                               <button
                                 type="button"
@@ -461,14 +461,14 @@ export function RefundDialog({
                                 disabled={!acknowledged[request.id]}
                                 onClick={() => send({ kind: 'simulate', request })}
                               >
-                                Mô phỏng hoàn tiền
+                                Xác nhận hoàn tiền qua SePay
                               </button>
                             </>
                           )}
                           {approved && !sandbox && (
                             <p>
-                              Mô phỏng hoàn tiền chỉ dùng được khi dòng họ đã bật chế độ thử nghiệm
-                              của SePay.
+                              Tự động hoàn tiền chỉ khả dụng khi kết nối SePay của dòng họ đang hoạt
+                              động ở chế độ kiểm thử.
                             </p>
                           )}
                         </>

@@ -330,20 +330,8 @@ export function ApiDonationsPage() {
                   title="Chưa có đợt đóng góp nào"
                   description={
                     owner
-                      ? 'Tạo đợt đầu tiên: ghi rõ mục đích, thời gian và tài khoản nhận để thành viên cùng chung tay.'
+                      ? 'Bấm “Tạo đợt đóng góp” ở góc trên để mở đợt đầu tiên, ghi rõ mục đích và tài khoản nhận của dòng họ.'
                       : 'Khi quản trị viên dòng họ mở một đợt đóng góp, đợt đó sẽ hiện ở đây.'
-                  }
-                  action={
-                    owner && (
-                      <button
-                        type="button"
-                        className="button button-primary"
-                        onClick={() => setDialog({ kind: 'campaign', campaign: null })}
-                      >
-                        <Plus size={17} aria-hidden="true" />
-                        Tạo đợt đóng góp
-                      </button>
-                    )
                   }
                 />
               </div>
@@ -611,61 +599,37 @@ export function ApiDonationsPage() {
                 Thêm tài khoản nhận
               </button>
               <p className="api-fund-note">
-                Tài khoản liên kết SePay được đồng bộ từ ngân hàng. Tài khoản khai báo thủ công chưa
-                được ngân hàng xác minh và không tự động nhận đóng góp.
+                Tiền đóng góp chuyển trực tiếp vào tài khoản của dòng họ; tài khoản liên kết SePay
+                được đối chiếu tự động.
               </p>
             </section>
           )}
-          <section className="donation-process card">
-            <h3>
-              <ShieldCheck size={20} aria-hidden="true" />
-              Rõ từng bước ghi nhận
-            </h3>
-            <ol>
-              <li>
-                <span>1</span>
-                <div>
-                  <strong>Thành viên đăng ký</strong>
-                  <p>
-                    Chọn đợt đang tiếp nhận và ghi số tiền dự định. Đăng ký chưa phải tiền đã nhận.
-                  </p>
-                </div>
-              </li>
-              <li>
-                <span>2</span>
-                <div>
-                  <strong>Chuyển khoản cho dòng họ</strong>
-                  <p>
-                    Dùng QR, đúng số tiền và giữ nguyên nội dung chuyển khoản do hệ thống cung cấp.
-                  </p>
-                </div>
-              </li>
-              <li>
-                <span>3</span>
-                <div>
-                  <strong>Tự động đối chiếu</strong>
-                  <p>
-                    Giao dịch đúng mã và số tiền được ghi nhận qua SePay. Khoản chưa khớp cần quản
-                    trị viên kiểm tra.
-                  </p>
-                </div>
-              </li>
-            </ol>
-          </section>
-          <section className="donation-responsibility">
-            <h3>Tiền đi đâu?</h3>
-            <p>
-              Người đóng góp chuyển trực tiếp vào tài khoản của dòng họ. VietLineage chỉ ghi nhận và
-              hỗ trợ đối chiếu, không giữ hay trung chuyển tiền.
-            </p>
-            <p>
-              Đăng ký tự động mở khi tài khoản ngân hàng được liên kết và cấp quyền hợp lệ. Hoàn
-              tiền và chứng từ có quy trình riêng.
-            </p>
-            <small>
-              Số liệu trên trang là sổ ghi nhận của dòng họ, không phải số dư ngân hàng.
-            </small>
-          </section>
+          <details className="card api-donation-guide">
+            <summary>
+              <ShieldCheck size={18} aria-hidden="true" />
+              <span>Hướng dẫn ghi nhận &amp; minh bạch dòng tiền</span>
+            </summary>
+            <div className="api-donation-guide-body">
+              <ol>
+                <li>
+                  <strong>1. Đăng ký đóng góp:</strong> Chọn đợt đang tiếp nhận và nhập số tiền dự
+                  định.
+                </li>
+                <li>
+                  <strong>2. Chuyển khoản trực tiếp:</strong> Quét QR đúng số tiền và giữ nguyên nội
+                  dung chuyển khoản vào tài khoản của dòng họ.
+                </li>
+                <li>
+                  <strong>3. Ghi nhận &amp; đối chiếu:</strong> Hệ thống đối chiếu qua SePay hoặc
+                  ban quản trị xác nhận thủ công.
+                </li>
+              </ol>
+              <p className="api-donation-guide-note">
+                VietLineage chỉ hỗ trợ ghi nhận và đối chiếu sổ sách, không giữ hay trung chuyển
+                tiền. Số liệu trên trang là sổ theo dõi của dòng họ.
+              </p>
+            </div>
+          </details>
         </aside>
       </div>
 

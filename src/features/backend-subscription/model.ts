@@ -21,6 +21,7 @@ export const planSchema = z.object({
   durationDays: z.number().int().positive().max(3650),
   maxTrees: limit,
   maxMembers: limit,
+  maxRetroRestorations: limit.optional(),
   version,
 });
 export type SubscriptionPlan = z.infer<typeof planSchema>;
@@ -59,7 +60,7 @@ export type OrderState = z.infer<typeof orderStateSchema>;
 export const orderSchema = z.object({
   id,
   clanId: id,
-  orderCode: z.string().regex(/^[A-Za-z0-9]{1,100}$/),
+  orderCode: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),
   planCode: z.string().min(1).max(100),
   amount: money,
   currency: z.string().min(1).max(10),
@@ -194,7 +195,7 @@ export type PaymentReturn = { orderCode: string; responseCode: string | null };
 export function readPaymentReturn(search: string): PaymentReturn | null {
   const params = new URLSearchParams(search);
   const orderCode = params.get('vnp_TxnRef');
-  if (!orderCode || !/^[A-Za-z0-9]{1,100}$/.test(orderCode)) return null;
+  if (!orderCode || !/^[A-Za-z0-9_-]{1,100}$/.test(orderCode)) return null;
   const responseCode = params.get('vnp_ResponseCode');
   return {
     orderCode,

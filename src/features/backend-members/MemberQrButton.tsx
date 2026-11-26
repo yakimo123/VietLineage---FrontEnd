@@ -59,7 +59,12 @@ function MemberQr({
   const { image, error } = useQrImage(link);
   const local = link && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(link).hostname);
   return (
-    <PanelDialog title={`Mã QR · ${name}`} subtitle={clan.name} onClose={onClose}>
+    <PanelDialog
+      title={`Mã QR · ${name}`}
+      subtitle={clan.name}
+      className="api-member-qr-dialog"
+      onClose={onClose}
+    >
       {!link ? (
         <p role="alert">Địa chỉ trang chưa được cấu hình đúng.</p>
       ) : (
@@ -67,7 +72,13 @@ function MemberQr({
           {error ? (
             <p role="alert">{error}</p>
           ) : image ? (
-            <img width={240} height={240} src={image} alt={`Mã QR hồ sơ ${name}`} />
+            <img
+              className="api-member-qr-image"
+              width={240}
+              height={240}
+              src={image}
+              alt={`Mã QR hồ sơ ${name}`}
+            />
           ) : (
             <p role="status">Đang tạo mã QR…</p>
           )}

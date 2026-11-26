@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
+  GitFork,
   LayoutGrid,
   List,
   MapPin,
@@ -41,7 +42,7 @@ export function ApiMembersPage() {
 }
 
 function MembersDirectory({ treeId }: { treeId: number }) {
-  const { clan, isOwner, userId } = useActiveClan();
+  const { clan, trees, tree: activeTree, setTreeId, isOwner, userId } = useActiveClan();
   // A profile deleted from its page lands here with a one-line confirmation.
   const notice = (useLocation().state as { notice?: string } | null)?.notice;
   const warm = useMemberIntent();
@@ -158,17 +159,40 @@ function MembersDirectory({ treeId }: { treeId: number }) {
       )}
       <PageHeading
         title="Danh sách thành viên"
-        description={`Tra cứu hồ sơ ${total.data !== undefined ? `của ${total.data} thành viên ` : ''}thuộc dòng họ ${clanName}.`}
+        description={
+          trees.length > 1 && activeTree
+            ? `Đang xem cây “${activeTree.name}”${total.data !== undefined ? ` (${total.data} thành viên)` : ''} thuộc dòng họ ${clanName}.`
+            : `Tra cứu hồ sơ ${total.data !== undefined ? `của ${total.data} thành viên ` : ''}thuộc dòng họ ${clanName}.`
+        }
         actions={
-          owner && (
-            <>
-              <PlanLimit kind="members" />
-              <Link className="button button-primary" to="/members/new">
-                <Plus size={18} />
-                Thêm thành viên
-              </Link>
-            </>
-          )
+          <>
+            {trees.length > 1 && (
+              <label className="api-members-tree-switch">
+                <GitFork size={16} aria-hidden="true" />
+                <span className="sr-only">Chọn cây gia phả</span>
+                <select
+                  className="select"
+                  value={treeId}
+                  onChange={(event) => setTreeId(Number(event.target.value))}
+                >
+                  {trees.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {owner && (
+              <>
+                <PlanLimit kind="members" />
+                <Link className="button button-primary" to="/members/new">
+                  <Plus size={18} />
+                  Thêm thành viên
+                </Link>
+              </>
+            )}
+          </>
         }
       />
       <section className="members-summary card" aria-label="Thống kê thành viên">

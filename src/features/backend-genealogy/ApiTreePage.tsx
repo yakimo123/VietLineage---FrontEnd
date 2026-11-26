@@ -32,7 +32,6 @@ import {
   Redo2,
   RotateCcw,
   SlidersHorizontal,
-  TreePine,
   Users,
   Undo2,
 } from 'lucide-react';
@@ -290,6 +289,7 @@ function TreeWorkspace({
   );
   const [arranging, setArranging] = useState(false);
   const [cardDragging, setCardDragging] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(false);
   const menuSequence = useRef(0);
   const [menuReady, setMenuReady] = useState<number | null>(null);
   const [menu, setMenu] = useState<{
@@ -651,16 +651,11 @@ function TreeWorkspace({
                     scopeMode === 'all' && numbered ? numbered.count : (layout?.generations ?? 0)
                   } đời`}
           </p>
-          <p className="api-tree-purpose">
-            {owner
-              ? 'Xem các đời và quan hệ trong dòng họ, thêm vợ/chồng hay con cho từng người ngay trên cây.'
-              : 'Xem các đời và quan hệ cha mẹ, vợ chồng, con trong dòng họ.'}
-          </p>
         </div>
         <div className="inline-actions">
           {trees.length > 1 && (
             <label className="api-tree-switch">
-              <TreePine size={17} aria-hidden="true" />
+              <GitFork size={16} aria-hidden="true" />
               <span className="sr-only">Chọn cây gia phả</span>
               <select
                 className="select"
@@ -950,59 +945,71 @@ function TreeWorkspace({
           )}
           <div className="genealogy-body">
             <div className="genealogy-canvas-area">
-              <div className="genealogy-legend">
-                <span>
-                  <i />
-                  Huyết thống
-                </span>
-                <span className="api-legend-marriage">
-                  <i />
-                  Hôn phối
-                </span>
-                <span className="api-legend-adoptive">
-                  <i />
-                  Nuôi dưỡng
-                </span>
-                {layout && layout.coParents.length > 0 && (
-                  <span className="api-legend-coparent">
+              <div className={`api-tree-legend-bar${legendOpen ? ' is-open' : ''}`}>
+                <button
+                  type="button"
+                  className="api-tree-legend-toggle"
+                  aria-expanded={legendOpen}
+                  aria-controls="api-tree-legend-items"
+                  onClick={() => setLegendOpen((open) => !open)}
+                >
+                  <Info size={14} aria-hidden="true" />
+                  {legendOpen ? 'Ẩn chú thích sơ đồ' : 'Chú thích & cách đọc sơ đồ'}
+                </button>
+                <div id="api-tree-legend-items" className="genealogy-legend">
+                  <span>
                     <i />
-                    Chưa ghi nhận hôn phối
+                    Huyết thống
                   </span>
-                )}
-                {layout && layout.references.length > 0 && (
-                  <span className="api-legend-reference">
+                  <span className="api-legend-marriage">
                     <i />
-                    Đã có ở nhánh khác
+                    Hôn phối
                   </span>
-                )}
-                {bloodline && !growing && (
-                  <span className="api-legend-bloodline">
+                  <span className="api-legend-adoptive">
                     <i />
-                    Dòng trực hệ
+                    Nuôi dưỡng
                   </span>
-                )}
-                <span className="api-legend-alive">
-                  <b />
-                  Đang sống
-                </span>
-                <span className="api-legend-deceased">
-                  <b />
-                  Đã mất
-                </span>
-                <details className="api-tree-reading">
-                  <summary>
-                    <Info size={15} />
-                    Cách đọc sơ đồ
-                  </summary>
-                  <p>
-                    Bấm một thẻ để mở các thao tác. Rê chuột hoặc dùng phím Tab để làm nổi bật gia
-                    đình của người đó. Nét vàng chỉ dòng trực hệ lên tổ tiên. Trái tim nối cặp vợ
-                    chồng. Đường đứt biểu thị quan hệ nuôi dưỡng hoặc pháp lý. Bấm thẻ viền đứt để
-                    tới hồ sơ đang hiển thị ở nhánh khác.
-                    {numbered?.founder &&
-                      ` “Đời thứ” tính từ ${numbered.founder.fullName}, người đứng đầu cây; người kết hôn vào dòng họ mang đời của vợ hoặc chồng, còn gia đình bên thông gia không đánh số đời.`}
-                  </p>
-                </details>
+                  {layout && layout.coParents.length > 0 && (
+                    <span className="api-legend-coparent">
+                      <i />
+                      Chưa ghi nhận hôn phối
+                    </span>
+                  )}
+                  {layout && layout.references.length > 0 && (
+                    <span className="api-legend-reference">
+                      <i />
+                      Đã có ở nhánh khác
+                    </span>
+                  )}
+                  {bloodline && !growing && (
+                    <span className="api-legend-bloodline">
+                      <i />
+                      Dòng trực hệ
+                    </span>
+                  )}
+                  <span className="api-legend-alive">
+                    <b />
+                    Đang sống
+                  </span>
+                  <span className="api-legend-deceased">
+                    <b />
+                    Đã mất
+                  </span>
+                  <details className="api-tree-reading">
+                    <summary>
+                      <Info size={15} />
+                      Cách đọc sơ đồ
+                    </summary>
+                    <p>
+                      Bấm một thẻ để mở các thao tác. Rê chuột hoặc dùng phím Tab để làm nổi bật gia
+                      đình của người đó. Nét vàng chỉ dòng trực hệ lên tổ tiên. Trái tim nối cặp vợ
+                      chồng. Đường đứt biểu thị quan hệ nuôi dưỡng hoặc pháp lý. Bấm thẻ viền đứt để
+                      tới hồ sơ đang hiển thị ở nhánh khác.
+                      {numbered?.founder &&
+                        ` “Đời thứ” tính từ ${numbered.founder.fullName}, người đứng đầu cây; người kết hôn vào dòng họ mang đời của vợ hoặc chồng, còn gia đình bên thông gia không đánh số đời.`}
+                    </p>
+                  </details>
+                </div>
               </div>
               <div className="api-tree-stage">
                 <div
@@ -1545,7 +1552,7 @@ function NoTree({ owner, clanName }: { owner: boolean; clanName: string }) {
       {owner ? (
         <section className="card api-tree-create">
           <span className="api-tree-create-icon" aria-hidden="true">
-            <TreePine size={28} />
+            <GitFork size={28} />
           </span>
           <div>
             <h2>Lập cây gia phả đầu tiên</h2>

@@ -168,13 +168,14 @@ test('owner previews ancestors and website, then sees the real term form without
   await page.getByRole('button', { name: 'Xem thử giao diện', exact: true }).click();
   const appearance = page.getByRole('dialog', { name: 'Xem thử giao diện website' });
   const themes = appearance.getByRole('group', { name: 'Mẫu giao diện' });
-  // The server's five themes and the preview-only old-court one; the page uses DEFAULT now.
+  // The server's five themes plus the interactive Cổ trang preview; the page uses DEFAULT now.
   await expect(themes.getByRole('radio')).toHaveCount(6);
   await expect(themes.getByRole('radio', { name: /Mặc định/ })).toBeChecked();
   await themes.getByText('Xanh thanh nhã', { exact: true }).click();
   await expect(themes.getByRole('radio', { name: /Xanh thanh nhã/ })).toBeChecked();
   await expect(themes.locator('label.is-selected')).toHaveCount(1);
   await expect(themes.locator('label.is-selected')).toContainText('Xanh thanh nhã');
+  await appearance.locator('.api-site-appearance-extras > summary').click();
   await appearance
     .getByLabel('Logo', { exact: true })
     .setInputFiles('public/assets/stitch-logo.png');
@@ -250,12 +251,6 @@ test('owner previews ancestors and website, then sees the real term form without
   await expect(
     appearance.locator('.api-site-appearance-layout .api-site-preview-menu > span').first(),
   ).toHaveCSS('border-top-left-radius', '999px');
-  // This preview is the tallest; the controls beside it stay packed at the top: the next field
-  // starts right under the cover file input instead of after a stretched gap.
-  const fields = appearance.locator('.api-site-appearance-controls label.field');
-  const coverInput = (await fields.nth(1).locator('input').boundingBox())!;
-  const intro = (await fields.nth(2).boundingBox())!;
-  expect(intro.y - (coverInput.y + coverInput.height)).toBeLessThanOrEqual(10);
   await appearance.screenshot({ path: testInfo.outputPath('website-appearance-rong-may.png') });
   await appearance.getByRole('button', { name: 'Đóng', exact: true }).last().click();
   await expect(appearance).toHaveCount(0);

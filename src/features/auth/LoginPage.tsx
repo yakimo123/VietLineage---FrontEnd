@@ -3,6 +3,7 @@ import { ArrowLeft, Mail } from 'lucide-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { Brand } from '@/shared/ui';
+import { ApiError } from '@/shared/api/client';
 import { useSession } from './session';
 import { PasswordField, ProviderLinks } from './components/AuthPanel';
 import { authApi } from './api/auth-api';
@@ -149,7 +150,9 @@ export function LoginPage() {
             </div>
             {mutation.error && (
               <p className="field-error auth-feedback" role="alert">
-                {mutation.error.message}
+                {mutation.error instanceof ApiError && mutation.error.status === 401
+                  ? 'Thông tin đăng nhập không hợp lệ. Vui lòng kiểm tra lại email và mật khẩu.'
+                  : mutation.error.message}
               </p>
             )}
             <button className="button button-primary full-width" disabled={mutation.isPending}>

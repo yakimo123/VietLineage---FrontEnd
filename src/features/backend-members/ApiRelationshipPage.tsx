@@ -46,7 +46,7 @@ function rankRelations(answer: KinshipAnswer | undefined) {
 }
 
 export function ApiRelationshipPage() {
-  const { tree, clan } = useActiveClan();
+  const { tree, trees, setTreeId, clan } = useActiveClan();
   const [params, setParams] = useSearchParams();
   const generationsView = params.get('view') === 'generations';
   const viewGlide = useGlide<HTMLDivElement>(generationsView);
@@ -79,7 +79,35 @@ export function ApiRelationshipPage() {
           </div>
         }
       />
-      <p className="relationship-scope">Phạm vi: {clan.name}</p>
+      <div className="api-relationship-scope-bar">
+        <p className="relationship-scope">
+          Phạm vi: {clan.name}
+          {trees.length > 1 ? ` · Cây “${tree.name}”` : ''}
+        </p>
+        {trees.length > 1 && (
+          <label className="api-members-tree-switch is-inline">
+            <GitFork size={15} aria-hidden="true" />
+            <span className="sr-only">Đổi cây gia phả</span>
+            <select
+              className="select"
+              value={tree.id}
+              onChange={(event) => {
+                setTreeId(Number(event.target.value));
+                const next = new URLSearchParams(params);
+                next.delete('from');
+                next.delete('to');
+                setParams(next, { replace: true });
+              }}
+            >
+              {trees.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
       {facts.isPending ? (
         <WorkspaceSkeleton rows={3} label="Đang tải cây gia phả…" />
       ) : facts.isError ? (

@@ -123,7 +123,7 @@ test('Home uses real local photographs, honest illustrative content and readable
   await expect(page.locator('.home-calendar-caption')).toHaveText('Lịch minh họa · Dương lịch');
   await expect(page.locator('.home-upcoming h4')).toHaveText('Dịp sum họp');
   await expect(page.locator('.home-ai-note')).toContainText('cùng một ảnh minh họa');
-  await expect(page.locator('.home-ai-note')).toContainText('đang được phát triển');
+  await expect(page.locator('.home-ai-note')).toContainText('Thư viện di sản');
   await settleReveals(page);
   await page.screenshot({ path: testInfo.outputPath('home-comparison-1440.png') });
   await page.locator('.home-support-note summary').click();

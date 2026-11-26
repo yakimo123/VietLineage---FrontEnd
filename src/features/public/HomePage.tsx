@@ -389,7 +389,7 @@ export function HomePage() {
             <div className="home-photo-comparison" data-reveal="">
               <img
                 src="/assets/stitch-family-memory.jpg"
-                alt="Ảnh đại gia đình nhiều thế hệ trong bản thiết kế Stitch"
+                alt="Ảnh gia đình nhiều thế hệ trước cổng từ đường"
                 width="512"
                 height="279"
                 loading="lazy"
@@ -424,7 +424,7 @@ export function HomePage() {
             </div>
             <p className="home-ai-note" id="home-comparison-note">
               Kéo thanh hoặc dùng phím mũi tên để so sánh hiệu ứng màu trên cùng một ảnh minh họa.
-              Chức năng phục hồi bằng AI đang được phát triển.
+              Trải nghiệm phục hồi và làm rõ ảnh gia đình cũ bằng AI ngay trong Thư viện di sản.
             </p>
             <div className="home-ai-action">
               <Link className="home-button home-button-gold" to="/restoration">

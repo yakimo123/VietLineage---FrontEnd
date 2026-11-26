@@ -208,7 +208,12 @@ describe('plan draft check', () => {
       'purpose',
       'Viết liền một dòng, không dùng ký tự đặc biệt.',
     ],
-    ['no kind of money', { environment: null }, 'environment', 'Chọn tiền thật hay thử nghiệm.'],
+    [
+      'no kind of money',
+      { environment: null },
+      'environment',
+      'Chọn chế độ ghi nhận cho kế hoạch.',
+    ],
     ['no items', { items: [] }, 'items', 'Thêm ít nhất một hạng mục.'],
     [
       'more than 100 items',

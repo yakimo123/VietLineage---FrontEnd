@@ -564,3 +564,77 @@
   grid-column: 2;
   justify-self: start;
 }
+
+/* Compact SePay status bar & collapsible transparency guide: keep /donations calm & scannable. */
+.sepay-bank-panel.is-compact-disabled {
+  padding: 12px 18px;
+}
+.sepay-bank-compact-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.sepay-bank-compact-row strong {
+  color: var(--green);
+  font-size: 13px;
+}
+.sepay-bank-compact-row span {
+  color: var(--muted);
+}
+.api-donation-guide {
+  padding: 14px 18px;
+}
+.api-donation-guide > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--green);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.api-donation-guide > summary::-webkit-details-marker {
+  display: none;
+}
+.api-donation-guide > summary::after {
+  content: '▾';
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  transition: transform 160ms ease;
+}
+.api-donation-guide[open] > summary::after {
+  transform: rotate(180deg);
+}
+.api-donation-guide-body {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+.api-donation-guide-body ol {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.api-donation-guide-body strong {
+  color: var(--ink);
+}
+.api-donation-guide-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  font-size: 12px;
+}

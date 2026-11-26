@@ -1,7 +1,11 @@
 .subscription-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   color: var(--ink);
+}
+.subscription-page > * {
+  min-width: 0;
 }
 .subscription-page .page-heading {
   margin-bottom: 0;
@@ -47,8 +51,13 @@
   display: flex;
   gap: 19px;
   align-items: center;
+  min-width: 0;
+}
+.subscription-page .subscription-current-info > div {
+  min-width: 0;
 }
 .subscription-page .subscription-crown {
+  flex-shrink: 0;
   color: var(--gold-text);
   background: var(--gold-soft);
   display: grid;
@@ -361,7 +370,8 @@
   font-size: 11px;
 }
 .subscription-page .subscription-table-wrap {
-  overflow: auto;
+  overflow-x: auto;
+  max-width: 100%;
 }
 .subscription-page table {
   width: 100%;

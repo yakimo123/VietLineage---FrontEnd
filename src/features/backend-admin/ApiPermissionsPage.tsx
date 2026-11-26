@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { Check, Copy, Ellipsis, KeyRound, MailPlus, Search, UserPlus } from 'lucide-react';
-import { Badge, EmptyState, MoreActions, SavedMark } from '@/shared/ui';
+import { Badge, EmptyState, SavedMark } from '@/shared/ui';
 import { useGlide } from '@/shared/lib/glide';
 import { nextTabIndex } from '@/shared/lib/tab-navigation';
 import { ApiError } from '@/shared/api/client';
@@ -73,7 +73,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 }
 
 function Permissions() {
-  const { clan, clanId, tree, refresh } = useActiveClan();
+  const { clanId, tree, refresh } = useActiveClan();
   const { session } = useSession();
   const [params, setParams] = useSearchParams();
   const tabParam = params.get('tab');
@@ -143,16 +143,14 @@ function Permissions() {
         description="Quản lý quyền truy cập, liên kết hồ sơ gia phả và chức vụ trong dòng họ."
         actions={
           <>
-            <MoreActions text="Thêm" icon={<UserPlus size={16} aria-hidden="true" />}>
-              <button
-                type="button"
-                className="button button-ghost"
-                onClick={() => setDialog('add')}
-              >
-                <UserPlus size={16} aria-hidden="true" />
-                Thêm tài khoản có sẵn
-              </button>
-            </MoreActions>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => setDialog('add')}
+            >
+              <UserPlus size={16} aria-hidden="true" />
+              Thêm tài khoản có sẵn
+            </button>
             <button
               className="button button-primary"
               type="button"
@@ -164,17 +162,6 @@ function Permissions() {
           </>
         }
       />
-      <p className="api-permission-summary">
-        <span>{clan.name}</span>
-        <span aria-hidden="true">·</span>
-        <span>
-          {allActive.data ? `${allActive.data.totalElements} thành viên` : 'Đang tải thành viên…'}
-        </span>
-        <span aria-hidden="true">·</span>
-        <span>
-          {invitations.data ? `${pendingInvites.length} lời mời đang chờ` : 'Đang tải lời mời…'}
-        </span>
-      </p>
       {feedback && (
         <p key={feedback} className="admin-feedback" role="status">
           <SavedMark size={18} /> {feedback}
@@ -201,6 +188,9 @@ function Permissions() {
             onKeyDown={(event) => tabKeyDown(event, index)}
           >
             {item.label}
+            {item.key === 'members' && allActive.data && (
+              <span>{allActive.data.totalElements}</span>
+            )}
             {item.key === 'invitations' && pendingInvites.length > 0 && (
               <span>{pendingInvites.length}</span>
             )}

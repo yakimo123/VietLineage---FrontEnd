@@ -5,9 +5,12 @@
 .api-subscription-page .subscription-usage > span .badge {
   margin-left: auto;
 }
-/* Một hoặc hai gói vẫn giữ bề rộng thẻ dễ đọc, không bị kéo dãn hết hàng. */
+/* Phân bổ đều toàn chiều rộng màn hình; khi chỉ có 1 gói thì giới hạn độ rộng dễ đọc. */
 .api-subscription-page .subscription-plan-grid {
-  grid-template-columns: repeat(auto-fill, minmax(260px, 340px));
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+}
+.api-subscription-page .subscription-plan-grid.is-single {
+  grid-template-columns: minmax(260px, 380px);
 }
 .api-subscription-page .subscription-plan > .button:disabled {
   cursor: not-allowed;

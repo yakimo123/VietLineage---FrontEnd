@@ -1042,7 +1042,7 @@ function RequestRow({
             aria-pressed={selected}
             onClick={onSelect}
           >
-            {selected ? 'Đang xem' : 'Xem ảnh'}
+            {selected ? 'Đang xem' : request.status === 'FAILED' ? 'Xem ảnh gốc' : 'Xem ảnh'}
           </button>
           {request.status === 'PENDING' && (
             <button type="button" className="button button-secondary" onClick={onCancel}>

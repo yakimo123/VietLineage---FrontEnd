@@ -587,8 +587,9 @@ test('an anniversary draft uses the server preview and its tree and profile numb
     '/tree?focus=7',
   );
   const organizer = page.locator('.event-organizer-card');
-  await expect(organizer.locator('strong')).toHaveText('Bạn');
-  await expect(organizer).toContainText('Nhà làm giỗ, việc giao người phụ trách đang hoàn thiện');
+  await expect(organizer.locator('strong').first()).toHaveText('Bạn');
+  await expect(organizer).toContainText('Phụ trách tổ chức giỗ: Chưa phân công');
+  await expect(organizer).not.toContainText('đang hoàn thiện');
   await expectPlainWords(page, 'memorial detail');
   expect(traffic.misses).toEqual([]);
 });

@@ -47,7 +47,7 @@ test('the real Sandbox runtime renders bank linking and persists a campaign draf
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.locator('.desktop-sidebar a[href="/donations"]').click();
-  await expect(page.getByText('Môi trường thử nghiệm SePay', { exact: true })).toBeVisible();
+  await expect(page.getByText('Cổng SePay (chế độ kiểm thử)', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Liên kết ngân hàng', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Tạo đợt đóng góp', exact: true }).first().click();
   const name = `Kiểm tra Sandbox ${Date.now()}`;

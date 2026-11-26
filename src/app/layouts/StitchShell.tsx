@@ -161,6 +161,8 @@ export function StitchShell({
     return () => cancelAnimationFrame(frame);
   }, [pageIdentity, title]);
   const navigationKey = navigation.map((item) => `${item.to}${item.inactive ? '!' : ''}`).join('|');
+  const matchesActiveOn = (activeOn?: string[]) =>
+    Boolean(activeOn?.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)));
   useLayoutEffect(() => {
     const nav = sidebarRef.current?.querySelector<HTMLElement>('nav');
     const glide = nav?.querySelector<HTMLElement>(':scope > .nav-glide');
@@ -171,6 +173,12 @@ export function StitchShell({
       return;
     return glideNavigation(nav, glide, from, active);
   }, [pathname, navigationKey, collapsedGroups]);
+  useEffect(() => {
+    const active = sidebarRef.current?.querySelector<HTMLElement>(
+      'nav .nav-item.active:not([hidden] .nav-item)',
+    );
+    active?.scrollIntoView({ block: 'nearest' });
+  }, [pathname, navigationKey]);
   useEffect(() => {
     const menu = menuRef.current;
     if (!menuOpen) {
@@ -226,7 +234,7 @@ export function StitchShell({
               </>
             );
             // A screen reached from this item (not its own address) keeps the item highlighted.
-            return activeOn?.includes(pathname) && !inactive ? (
+            return matchesActiveOn(activeOn) && !inactive ? (
               <Link
                 key={to}
                 aria-current="page"
@@ -255,7 +263,7 @@ export function StitchShell({
           const current = items.some(
             ({ to, inactive, activeOn }) =>
               !inactive &&
-              (pathname === to || pathname.startsWith(`${to}/`) || activeOn?.includes(pathname)),
+              (pathname === to || pathname.startsWith(`${to}/`) || matchesActiveOn(activeOn)),
           );
           const expanded =
             !(label in collapsedGroups) || (current && collapsedGroups[label] !== locationKey);

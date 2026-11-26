@@ -25,14 +25,19 @@ import { AdminDialog } from '@/features/administration/components';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import {
-  DevelopingNote,
   WorkspaceProblem,
   WorkspaceSkeleton,
   problemKind,
 } from '@/features/backend-workspace/WorkspaceStates';
 import { OwnerOnly } from '@/features/backend-admin/AdminFrame';
 import { backendWebsiteRepository as repository } from '../repository';
-import { audienceReaders, audienceShort, themeLook, type BackendWebsite } from '../model';
+import {
+  audienceReaders,
+  audienceShort,
+  themeLabel,
+  themeLook,
+  type BackendWebsite,
+} from '../model';
 import { rememberCodesEnded } from '../code-reset';
 import { useManagedPosts, useManagedWebsite, useSlugCheck } from '../queries';
 import { SitePreview, type PreviewMode } from './SitePreview';
@@ -98,7 +103,11 @@ function Editor() {
           retry={() => void site.refetch()}
         />
       ) : site.data ? (
-        <WebsiteEditor key={site.data.id} site={site.data} />
+        <WebsiteEditor
+          key={site.data.id}
+          site={site.data}
+          onOpenAppearance={() => setAppearanceOpen(true)}
+        />
       ) : (
         <CreateWebsite />
       )}
@@ -345,7 +354,13 @@ function CreateWebsite() {
   );
 }
 
-function WebsiteEditor({ site }: { site: BackendWebsite }) {
+function WebsiteEditor({
+  site,
+  onOpenAppearance,
+}: {
+  site: BackendWebsite;
+  onOpenAppearance: () => void;
+}) {
   const { clan, clanId, userId } = useActiveClan();
   const client = useQueryClient();
   const [title, setTitle] = useState(site.title);
@@ -624,13 +639,77 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
             icon={<Palette size={23} aria-hidden="true" />}
           >
             <p className="muted">
-              Trang đang dùng giao diện truyền thống mặc định của VietLineage: nền giấy dó, xanh rêu
-              và vàng đồng.
+              Trang đang dùng mẫu <strong>{themeLabel(site.theme)}</strong>. Bạn có thể xem trước và
+              đổi sang các mẫu khác bất cứ lúc nào.
             </p>
-            <DevelopingNote>
-              Đang hoàn thiện: gia huy, ảnh bìa và màu sắc riêng cho từng dòng họ.
-            </DevelopingNote>
+            <div className="inline-actions">
+              <button type="button" className="button button-secondary" onClick={onOpenAppearance}>
+                <Palette size={16} aria-hidden="true" />
+                Đổi mẫu giao diện
+              </button>
+            </div>
           </EditorSection>
+          <div className="public-editor-savebar">
+            <span role="status" aria-live="polite">
+              <i className={dirty ? 'pending' : ''} />
+              {busy
+                ? 'Đang lưu…'
+                : dirty
+                  ? save.isError
+                    ? 'Chưa lưu được · nội dung bạn nhập vẫn còn'
+                    : 'Có thay đổi chưa lưu'
+                  : site.isPublished
+                    ? 'Đã lưu · đang hiển thị'
+                    : 'Đã lưu · chưa xuất bản'}
+            </span>
+            <div className="inline-actions">
+              <button
+                type="button"
+                className="button button-ghost"
+                disabled={!dirty || busy}
+                onClick={() =>
+                  confirmDiscard(() => {
+                    setTitle(site.title);
+                    setDescription(site.description);
+                    setTried(false);
+                  })
+                }
+              >
+                <Undo2 size={15} aria-hidden="true" />
+                Hủy thay đổi
+              </button>
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={!dirty || busy}
+                onClick={requestSave}
+              >
+                <Save size={16} aria-hidden="true" />
+                Lưu thay đổi
+              </button>
+              {site.isPublished ? (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={busy}
+                  onClick={() => setDialog('unpublish')}
+                >
+                  Gỡ xuất bản
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="button button-primary"
+                  disabled={busy || dirty}
+                  title={dirty ? 'Lưu thay đổi trước khi xuất bản' : undefined}
+                  onClick={() => setDialog('publish')}
+                >
+                  <Globe2 size={16} aria-hidden="true" />
+                  {audience === 'PRIVATE' ? 'Xuất bản cho thành viên' : 'Xuất bản trang'}
+                </button>
+              )}
+            </div>
+          </div>
         </div>
         <aside className="public-editor-preview-column">
           <div className="public-editor-preview-sticky">
@@ -660,7 +739,7 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
             </div>
             {/* Drawn in the theme the page uses now, so what is typed is seen as members will see it. */}
             <div
-              className={`public-editor-preview-scroll api-site-appearance-canvas is-${themeLook(site.theme) ?? 'rong-may'}`}
+              className={`public-editor-preview-scroll api-site-appearance-canvas is-${themeLook(site.theme) ?? 'default'}`}
             >
               <SitePreview
                 clanName={clan.name}
@@ -675,67 +754,6 @@ function WebsiteEditor({ site }: { site: BackendWebsite }) {
             </p>
           </div>
         </aside>
-      </div>
-      <div className="public-editor-savebar">
-        <span role="status" aria-live="polite">
-          <i className={dirty ? 'pending' : ''} />
-          {busy
-            ? 'Đang lưu…'
-            : dirty
-              ? save.isError
-                ? 'Chưa lưu được · nội dung bạn nhập vẫn còn'
-                : 'Có thay đổi chưa lưu'
-              : site.isPublished
-                ? 'Đã lưu · đang hiển thị'
-                : 'Đã lưu · chưa xuất bản'}
-        </span>
-        <div className="inline-actions">
-          <button
-            type="button"
-            className="button button-ghost"
-            disabled={!dirty || busy}
-            onClick={() =>
-              confirmDiscard(() => {
-                setTitle(site.title);
-                setDescription(site.description);
-                setTried(false);
-              })
-            }
-          >
-            <Undo2 size={15} aria-hidden="true" />
-            Hủy thay đổi
-          </button>
-          <button
-            type="button"
-            className="button button-secondary"
-            disabled={!dirty || busy}
-            onClick={requestSave}
-          >
-            <Save size={16} aria-hidden="true" />
-            Lưu thay đổi
-          </button>
-          {site.isPublished ? (
-            <button
-              type="button"
-              className="button button-secondary"
-              disabled={busy}
-              onClick={() => setDialog('unpublish')}
-            >
-              Gỡ xuất bản
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="button button-primary"
-              disabled={busy || dirty}
-              title={dirty ? 'Lưu thay đổi trước khi xuất bản' : undefined}
-              onClick={() => setDialog('publish')}
-            >
-              <Globe2 size={16} aria-hidden="true" />
-              {audience === 'PRIVATE' ? 'Xuất bản cho thành viên' : 'Xuất bản trang'}
-            </button>
-          )}
-        </div>
       </div>
       {(dialog === 'publish' || dialog === 'republish') && (
         <PublishSiteDialog

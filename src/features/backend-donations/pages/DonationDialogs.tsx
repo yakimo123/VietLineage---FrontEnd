@@ -440,7 +440,7 @@ export function CampaignDialog({
                       className="input"
                       inputMode="numeric"
                       value={draft.targetAmount}
-                      placeholder="50000000"
+                      placeholder="Ví dụ: 50.000.000"
                       onChange={(event) =>
                         set('targetAmount', event.target.value.replace(/\D/g, '').slice(0, 12))
                       }
@@ -832,7 +832,7 @@ export function CampaignStateDialog({
               error={run.error}
               compact
               title="Chưa mở được đợt đóng góp"
-              description="Sự kiện cần dự toán đã duyệt và đang mở thu trước khi mở quyên góp. Hãy xem kế hoạch của sự kiện: dự toán đã được duyệt, đúng loại tiền (thật hay thử nghiệm) và mục tiêu của đợt không vượt tổng dự toán."
+              description="Sự kiện cần dự toán đã duyệt và đang mở thu trước khi mở quyên góp. Hãy xem kế hoạch của sự kiện: dự toán đã được duyệt, cùng chế độ ghi nhận (chính thức hoặc kiểm thử) và mục tiêu của đợt không vượt tổng dự toán."
             />
             {campaign.eventId != null && (
               <Link

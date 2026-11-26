@@ -2,16 +2,20 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import {
+  ArrowLeftRight,
   ArrowRight,
   Bell,
   CalendarDays,
   ClipboardCheck,
   GitFork,
+  Globe2,
+  HandHeart,
   History,
   Newspaper,
   Plus,
   ScrollText,
   ShieldCheck,
+  Sparkles,
   UserRound,
   Users,
 } from 'lucide-react';
@@ -204,6 +208,54 @@ export function ApiDashboardPage() {
       </section>
       <div className="dashboard-columns">
         <div className="dashboard-primary-column">
+          <section className="card dashboard-panel" aria-labelledby="dashboard-shortcuts-title">
+            <div className="dashboard-section-heading">
+              <h2 id="dashboard-shortcuts-title">Lối tắt nhanh</h2>
+              <span className="muted small">Các chức năng chính</span>
+            </div>
+            <div className="dashboard-quick-grid">
+              <Link className="dashboard-quick-item" to="/website">
+                <span className="dashboard-quick-icon">
+                  <Globe2 size={18} aria-hidden="true" />
+                </span>
+                <div>
+                  <strong>Trang dòng họ</strong>
+                  <small>
+                    {owner
+                      ? 'Xem trang & bài viết của dòng họ'
+                      : 'Đọc tin tức và giới thiệu dòng họ'}
+                  </small>
+                </div>
+              </Link>
+              <Link className="dashboard-quick-item" to="/relationships">
+                <span className="dashboard-quick-icon">
+                  <ArrowLeftRight size={18} aria-hidden="true" />
+                </span>
+                <div>
+                  <strong>Tìm kiếm quan hệ</strong>
+                  <small>Tra cứu cách xưng hô &amp; đời thế hệ</small>
+                </div>
+              </Link>
+              <Link className="dashboard-quick-item" to="/donations">
+                <span className="dashboard-quick-icon">
+                  <HandHeart size={18} aria-hidden="true" />
+                </span>
+                <div>
+                  <strong>Đóng góp dòng họ</strong>
+                  <small>Quỹ khuyến học, tu sửa &amp; đối chiếu</small>
+                </div>
+              </Link>
+              <Link className="dashboard-quick-item" to="/restoration">
+                <span className="dashboard-quick-icon">
+                  <Sparkles size={18} aria-hidden="true" />
+                </span>
+                <div>
+                  <strong>Phục hồi ảnh di sản</strong>
+                  <small>Làm nét &amp; lưu giữ ảnh tư liệu cũ</small>
+                </div>
+              </Link>
+            </div>
+          </section>
           <section className="card dashboard-panel">
             <div className="dashboard-section-heading">
               <h2>Việc cần chú ý</h2>
@@ -225,8 +277,8 @@ export function ApiDashboardPage() {
                           : proposals.isPending
                             ? 'Đang tải các đề xuất…'
                             : proposals.data.pending.length
-                              ? `${proposals.data.pending.length}${proposals.data.complete ? '' : '+'} đề xuất đang chờ kiểm tra. Không thể tự duyệt đề xuất của mình.`
-                              : 'Không có đề xuất nào đang chờ. Thành viên có thể gửi đề xuất sửa hồ sơ bất cứ lúc nào.'}
+                              ? `${proposals.data.pending.length}${proposals.data.complete ? '' : '+'} đề xuất đang chờ kiểm tra.`
+                              : 'Mọi đề xuất chỉnh sửa đều đã được xử lý.'}
                     </p>
                     <Link to="/administration/approvals" className="text-link">
                       Xem đề xuất <ArrowRight size={15} aria-hidden="true" />
@@ -239,11 +291,11 @@ export function ApiDashboardPage() {
                   <UserRound size={20} />
                 </span>
                 <div>
-                  <h3>{personal ? 'Hồ sơ cá nhân của bạn' : 'Khám phá thành viên dòng họ'}</h3>
+                  <h3>{personal ? 'Hồ sơ cá nhân của bạn' : 'Danh sách thành viên dòng họ'}</h3>
                   <p>
                     {personal
                       ? `Xem thông tin và vị trí của ${personal.fullName} trong gia phả.`
-                      : 'Tài khoản chưa liên kết hồ sơ gia phả. Bạn vẫn có thể xem các hồ sơ của dòng họ.'}
+                      : 'Tra cứu hồ sơ và kết nối thế hệ trong các cây gia phả.'}
                   </p>
                   <Link
                     to={personal ? `/members/${personal.id}` : '/members'}

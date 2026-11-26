@@ -81,6 +81,10 @@ describe('subscription contract (BE module/subscription)', () => {
     expect(orderSchema.parse({ ...pending, state: 'EXPIRED', paymentUrl: null }).paymentUrl).toBe(
       null,
     );
+    expect(
+      orderSchema.parse({ ...pending, orderCode: 'DEMO-HOTRAN-20261126', state: 'PAID' }).orderCode,
+    ).toBe('DEMO-HOTRAN-20261126');
+    expect(planSchema.parse({ ...plan, maxRetroRestorations: 20 }).maxRetroRestorations).toBe(20);
     // An order state the page does not know is refused instead of being shown as paid.
     expect(orderSchema.safeParse({ ...pending, state: 'REFUNDED' }).success).toBe(false);
   });

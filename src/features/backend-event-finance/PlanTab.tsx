@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { ArrowRight, Check, ClipboardList, Pencil, Plus, Send, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ClipboardList, Pencil, Plus, Send, ShieldCheck } from 'lucide-react';
 import { Badge, SavedMark } from '@/shared/ui';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
@@ -26,6 +26,7 @@ import {
 import { eventFinanceRepository as repository } from './repository';
 import { useEventPlan, useReloadFinance } from './queries';
 import { PlanEditor } from './PlanEditor';
+import { EventTimeline } from './EventTimeline';
 import './finance.css';
 
 type Step = 'APPROVE' | 'OPEN';
@@ -37,12 +38,6 @@ const rank: Record<PlanState, number> = {
   CLOSED: 3,
   SETTLED: 4,
 };
-const milestones = [
-  { label: 'Duyệt dự toán', reached: 1 },
-  { label: 'Mở thu đóng góp', reached: 2 },
-  { label: 'Đóng thu', reached: 3 },
-  { label: 'Quyết toán', reached: 4 },
-];
 const stateTone: Record<PlanState, 'green' | 'gold' | 'neutral'> = {
   DRAFT: 'neutral',
   APPROVED: 'green',
@@ -200,7 +195,6 @@ export function PlanTab({
       </section>
     );
   const level = rank[current.state];
-  const next = milestones.find((step) => level < step.reached);
   const editable = owner && !cancelled;
   const tracks = editable && current.state !== 'SETTLED';
   const approvedAt = formatServerDateTime(current.approvedAt);
@@ -214,9 +208,10 @@ export function PlanTab({
           </h2>
           <div className="finance-plan-badges">
             <Badge tone={stateTone[current.state]}>{planStateLabels[current.state]}</Badge>
-            <Badge tone={current.environment === 'SANDBOX' ? 'gold' : 'neutral'}>
-              {environmentLabels[current.environment]}
-            </Badge>
+            <Badge tone="neutral">Tiền mặt &amp; Chuyển khoản</Badge>
+            {current.environment === 'SANDBOX' && (
+              <Badge tone="gold">{environmentLabels.SANDBOX}</Badge>
+            )}
           </div>
         </div>
         {editable && current.state === 'DRAFT' && (
@@ -259,25 +254,7 @@ export function PlanTab({
         )}
       </div>
       <p className="finance-plan-purpose">{current.purpose}</p>
-      <ol className="finance-steps" aria-label="Tiến trình kế hoạch">
-        {milestones.map((step, index) => {
-          const done = level >= step.reached;
-          const now = step === next;
-          return (
-            <li
-              key={step.label}
-              className={done ? 'is-done' : now ? 'is-current' : undefined}
-              aria-current={now ? 'step' : undefined}
-            >
-              <span className="finance-step-mark" aria-hidden="true">
-                {done ? <Check size={14} /> : index + 1}
-              </span>
-              {step.label}
-              {done && <span className="sr-only"> (đã xong)</span>}
-            </li>
-          );
-        })}
-      </ol>
+      <EventTimeline event={event} plan={current} compact />
       <dl className="finance-facts">
         <div>
           <dt>Tổng dự toán</dt>

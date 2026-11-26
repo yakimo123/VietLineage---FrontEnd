@@ -5,9 +5,11 @@
   align-items: flex-start;
   flex-wrap: wrap;
 }
-/* Buttons stay on one row at the right; when the title needs the room they move under it. */
+/* Buttons stay on one row at the right; when the title needs the room they move under it.
+   Use flex-basis: auto + min-width so flex-direction: column on narrow viewports never turns 26rem into height. */
 .administration-page .page-heading > div:first-child {
-  flex: 1 1 26rem;
+  flex: 1 1 auto;
+  min-width: min(100%, 26rem);
 }
 .administration-page .page-heading > .inline-actions {
   flex: 0 1 auto;

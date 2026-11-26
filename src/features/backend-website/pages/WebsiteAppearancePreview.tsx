@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, GitFork, MapPin } from 'lucide-react';
-import { Badge } from '@/shared/ui';
 import { readImageFile } from '@/shared/lib/image-file';
 import { useApiClan } from '@/features/backend-workspace/clan-context';
 import { PanelDialog } from '@/features/backend-workspace/PanelDialog';
@@ -15,14 +14,15 @@ const imageTypes = ['image/png', 'image/jpeg', 'image/webp'];
 
 /** How each look reads on its card; the server's own name stays the title. */
 const lookNotes: Record<string, string> = {
-  heritage: 'Đầu trang xanh rừng trên ảnh nhà thờ họ',
-  garden: 'Đầu trang xanh nhạt, chữ xanh đậm',
-  'rong-phuong': 'Rồng chầu cuốn thư trên nền son đỏ',
-  'rong-may': 'Rồng xanh, cuốn thư đỏ trên nền kem',
+  default: 'Hiện đại tối giản, nền sáng & xanh ngọc tinh gọn',
+  heritage: 'Banner nhà thờ họ, xanh rừng – vàng kim cổ điển',
+  garden: 'Hiện đại thanh nhã, xanh lá dịu & thanh kính mờ',
+  'rong-phuong': 'Sơn son thếp vàng, song long chầu cuốn thư',
+  'rong-may': 'Giấy gấm kem lễ hội, song long & cuốn thư đỏ',
   'co-trang': 'Song long, đèn lồng, hoa đào bay',
 };
 type Choice = { code: string; name: string; note: string; look: string; previewOnly: boolean };
-/** Drawn in this app but not offered by the server yet: it can be looked at, not chosen. */
+/** Drawn in this app with full lacquer artwork & motion; unlocks for saving once BE activates CO_TRANG. */
 const previewOnly: Choice[] = [
   {
     code: 'CO_TRANG',
@@ -32,8 +32,9 @@ const previewOnly: Choice[] = [
     previewOnly: true,
   },
 ];
-/** Shown when the server's list cannot be read: every look stays a preview. */
+/** Shown only when the server's list cannot be read: every look stays a preview. */
 const offline: Choice[] = [
+  { code: 'DEFAULT', name: 'Mặc định', look: 'default' },
   { code: 'HERITAGE', name: 'Truyền thống', look: 'heritage' },
   { code: 'GARDEN', name: 'Xanh thanh nhã', look: 'garden' },
   { code: 'RONG_PHUONG', name: 'Rồng phượng', look: 'rong-phuong' },
@@ -141,18 +142,18 @@ export function WebsiteAppearancePreview({
     : [
         ...(offered.data ?? [])
           .map((item) => ({ item, look: themeLook(item.code) }))
-          // A theme this app cannot draw yet is left out rather than shown as another one.
+          // Only show themes the server actively supports and this app draws natively.
           .filter((entry): entry is { item: (typeof entry)['item']; look: string } =>
             Boolean(entry.look),
           )
           .map(({ item, look }) => ({
             code: item.code,
             name: item.name,
-            note: item.code === 'DEFAULT' ? 'Trang dòng họ như hiện nay' : lookNotes[look]!,
+            note: lookNotes[look] ?? item.description,
             look,
             previewOnly: false,
           })),
-        // Once the server offers a look itself, its own card replaces the preview-only one.
+        // Keep Cổ trang sơn son visible as an interactive preview until BE adds CO_TRANG.
         ...previewOnly.filter((extra) => !offered.data?.some((item) => item.code === extra.code)),
       ];
   const [picked, setPicked] = useState<string | null>(null);
@@ -175,7 +176,7 @@ export function WebsiteAppearancePreview({
     onError: () => void client.invalidateQueries({ queryKey: ['api', userId, 'website', clanId] }),
   });
   const inUse = selected?.code === current;
-  const look = selected?.look ?? 'rong-may';
+  const look = selected?.look ?? 'default';
   return (
     <PanelDialog
       title="Xem thử giao diện website"
@@ -250,7 +251,9 @@ export function WebsiteAppearancePreview({
                     <Check size={13} aria-hidden="true" /> Đang dùng
                   </small>
                 )}
-                {option.previewOnly && <small>Chỉ xem thử</small>}
+                {option.previewOnly && (
+                  <small className="api-site-theme-preview-tag">Xem trước động</small>
+                )}
               </span>
               <input
                 type="radio"
@@ -274,7 +277,7 @@ export function WebsiteAppearancePreview({
           <p className="muted">
             {offered.isError
               ? 'Chưa đọc được danh sách mẫu, nên mẫu này chỉ để xem thử.'
-              : 'Hệ thống chưa có mẫu này, nên chỉ xem thử được, chưa dùng cho trang được.'}
+              : 'Mẫu động Cổ trang sơn son đang ở chế độ xem trước; sẽ mở lưu ngay khi máy chủ kích hoạt mã CO_TRANG.'}
           </p>
         ) : inUse ? (
           <p className="muted">Trang dòng họ đang dùng mẫu này.</p>
@@ -288,34 +291,7 @@ export function WebsiteAppearancePreview({
           />
         )}
       </div>
-      <div className="api-site-appearance-layout">
-        <div className="api-site-appearance-controls">
-          <div className="api-site-appearance-note">
-            <Badge tone="gold">Đang hoàn thiện</Badge>
-            <p className="muted">Ảnh, bản đồ và mục cây ở đây chỉ để xem thử, chưa lưu.</p>
-          </div>
-          <PreviewImage label="Logo" value={logo} onChange={setLogo} />
-          <PreviewImage label="Ảnh bìa" value={cover} onChange={setCover} />
-          <PreviewImage label="Ảnh lời giới thiệu" value={introImage} onChange={setIntroImage} />
-          <label className="field">
-            Địa chỉ hiển thị trên bản đồ
-            <input
-              className="input"
-              placeholder="Ví dụ: Nhà thờ họ, Nghi Xuân, Hà Tĩnh"
-              maxLength={255}
-              value={location}
-              onChange={(event) => setLocation(event.target.value)}
-            />
-          </label>
-          <label className="api-inline-check">
-            <input
-              type="checkbox"
-              checked={showTree}
-              onChange={(event) => setShowTree(event.target.checked)}
-            />
-            Hiện mục cây gia phả
-          </label>
-        </div>
+      <div className="api-site-appearance-layout is-preview-first">
         <div className={`api-site-appearance-canvas is-${look}`}>
           <SitePreview
             clanName={clanName}
@@ -355,6 +331,32 @@ export function WebsiteAppearancePreview({
             }}
           />
         </div>
+        <details className="api-site-appearance-extras">
+          <summary>Thử ghép logo, ảnh bìa hoặc địa chỉ bản đồ (chỉ xem trước)</summary>
+          <div className="api-site-appearance-controls">
+            <PreviewImage label="Logo" value={logo} onChange={setLogo} />
+            <PreviewImage label="Ảnh bìa" value={cover} onChange={setCover} />
+            <PreviewImage label="Ảnh lời giới thiệu" value={introImage} onChange={setIntroImage} />
+            <label className="field">
+              Địa chỉ hiển thị trên bản đồ
+              <input
+                className="input"
+                placeholder="Ví dụ: Nhà thờ họ, Nghi Xuân, Hà Tĩnh"
+                maxLength={255}
+                value={location}
+                onChange={(event) => setLocation(event.target.value)}
+              />
+            </label>
+            <label className="api-inline-check">
+              <input
+                type="checkbox"
+                checked={showTree}
+                onChange={(event) => setShowTree(event.target.checked)}
+              />
+              Hiện mục cây gia phả
+            </label>
+          </div>
+        </details>
       </div>
     </PanelDialog>
   );

@@ -54,7 +54,7 @@ export function SandboxPaymentForm({
         uncertain ||
         expired
       )
-        throw new Error('Chưa thể tạo giao dịch thử. Hãy kiểm tra lại trạng thái.');
+        throw new Error('Chưa thể gửi giao dịch lúc này. Hãy kiểm tra lại trạng thái.');
       const parsed = sandboxSender.safeParse(sender);
       if (!parsed.success) throw new Error(parsed.error.issues[0]?.message);
       const body = { expectedVersion: version, senderAccountNumber: parsed.data };
@@ -94,43 +94,43 @@ export function SandboxPaymentForm({
     },
     [onDirty, onBusy],
   );
-  if (state.isPending) return <p role="status">Đang kiểm tra chế độ chuyển khoản thử…</p>;
+  if (state.isPending) return <p role="status">Đang kiểm tra cổng thanh toán SePay…</p>;
   if (state.isError)
     return (
       <WorkspaceProblem
         error={state.error}
-        scope="chuyển khoản thử"
+        scope="chuyển khoản qua SePay"
         retry={() => void state.refetch()}
       />
     );
   if (!state.data.enabled || state.data.environment !== 'SANDBOX') return null;
   const attempt = state.data.attempt;
   return (
-    <section className="sandbox-payment-form" aria-label="Chuyển khoản thử nghiệm">
-      <h3>Chuyển khoản thử nghiệm qua SePay</h3>
+    <section className="sandbox-payment-form" aria-label="Chuyển khoản nhanh qua SePay">
+      <h3>Chuyển khoản nhanh qua SePay (chế độ kiểm thử)</h3>
       <p>
-        Không chuyển tiền thật. Tài khoản gửi bên dưới chỉ là ghi chú giả lập, không được ngân hàng
-        xác minh hoặc trừ tiền.
+        Cổng SePay đang bật chế độ kiểm thử: nhập số tài khoản nguồn để gửi lệnh đối soát tự động mà
+        không phát sinh giao dịch ngân hàng.
       </p>
       {attempt || uncertain ? (
         <>
           <p role="status">
             {attempt?.status === 'SUBMITTED'
-              ? 'Đã gửi giao dịch thử tới SePay. Đang chờ ngân hàng báo kết quả hoặc đối soát xác nhận.'
-              : 'Chưa có kết quả chắc chắn. Đang chờ đối soát; không tạo thêm giao dịch thử cho khoản này.'}
+              ? 'Đã gửi giao dịch tới SePay. Đang chờ ngân hàng báo kết quả hoặc đối soát xác nhận.'
+              : 'Chưa có kết quả chắc chắn. Đang chờ đối soát; không gửi thêm giao dịch cho khoản này.'}
           </p>
-          {attempt && <p>Tài khoản gửi giả lập: {attempt.senderAccountNumber}</p>}
+          {attempt && <p>Tài khoản người chuyển: {attempt.senderAccountNumber}</p>}
           <button
             type="button"
             className="button button-secondary"
             disabled={state.isFetching || submit.isPending}
             onClick={() => void state.refetch()}
           >
-            Kiểm tra giao dịch thử
+            Kiểm tra trạng thái giao dịch
           </button>
         </>
       ) : expired ? (
-        <p>Mã đã hết hạn, không thể chuyển khoản thử.</p>
+        <p>Mã đã hết hạn, không thể gửi giao dịch.</p>
       ) : (
         <form
           onSubmit={(event) => {
@@ -139,7 +139,7 @@ export function SandboxPaymentForm({
             if (!submit.isPending) submit.mutate();
           }}
         >
-          <label htmlFor={`sandbox-sender-${id}`}>Tài khoản gửi giả lập</label>
+          <label htmlFor={`sandbox-sender-${id}`}>Số tài khoản người chuyển</label>
           <input
             id={`sandbox-sender-${id}`}
             type="text"
@@ -164,7 +164,7 @@ export function SandboxPaymentForm({
             type="submit"
             disabled={submit.isPending || state.isFetching}
           >
-            {submit.isPending ? 'Đang gửi giao dịch thử…' : 'Chuyển khoản thử'}
+            {submit.isPending ? 'Đang gửi giao dịch…' : 'Gửi giao dịch chuyển khoản'}
           </button>
         </form>
       )}

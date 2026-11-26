@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { formatServerDateTime } from '@/features/backend-clan/model';
-import { paragraphs } from './website-text';
 
 export type PreviewMode = 'desktop' | 'tablet' | 'mobile';
-type PreviewPost = { id: number; title: string; slug?: string; publishedAt?: string | null };
-// Separate items so a website theme can frame each one; the plain look draws the dots in CSS.
-const menuItems = ['Gia phả', 'Sự kiện', 'Bài viết'];
+type PreviewPost = { id: number; title: string; publishedAt?: string | null };
+const menuItems = ['Trang chủ', 'Phả đồ', 'Sự kiện', 'Bài viết'];
 
-/** The member page in miniature, drawn from what is being edited right now. */
+/**
+ * The member page in miniature, aligned 1-to-1 with `/website`: themed header plaque, navigation
+ * bar, two-column introduction with temple picture, latest news, upcoming events strip and footer.
+ */
 export function SitePreview({
   clanName,
   title,
@@ -16,7 +16,6 @@ export function SitePreview({
   posts,
   mode,
   appearance,
-  postHref,
 }: {
   clanName: string;
   title: string;
@@ -24,16 +23,12 @@ export function SitePreview({
   posts: PreviewPost[];
   mode: PreviewMode;
   appearance?: { logo: string; cover: string; introImage: string; sections: ReactNode };
-  /** Set on the clan page itself: every post is listed and opens; the intro is read in full. */
-  postHref?: (post: PreviewPost) => string;
 }) {
-  const live = Boolean(postHref);
-  // On the clan page the banner keeps the opening paragraph; the whole intro is read below it.
-  const intro = live ? paragraphs(description) : [];
+  const introPicture = appearance?.introImage || '/assets/stitch-hero-temple.jpg';
   return (
     <div
-      className={`api-site-preview api-site-preview--${mode}${live ? ' api-site-preview--live' : ''}`}
-      aria-label={live ? undefined : 'Bản xem trước trang dòng họ'}
+      className={`api-site-preview api-site-preview--${mode}`}
+      aria-label="Bản xem trước trang dòng họ"
     >
       <header>
         <strong>
@@ -47,8 +42,10 @@ export function SitePreview({
           {clanName}
         </strong>
         <span className="api-site-preview-menu">
-          {menuItems.map((item) => (
-            <span key={item}>{item}</span>
+          {menuItems.map((item, index) => (
+            <span key={item} className={index === 0 ? 'is-current' : undefined}>
+              {item}
+            </span>
           ))}
         </span>
       </header>
@@ -62,54 +59,51 @@ export function SitePreview({
         )}
         <small>TRANG DÒNG HỌ</small>
         <h3>{title.trim() || 'Tên trang dòng họ'}</h3>
-        <p>{(live ? intro[0] : description.trim()) || 'Lời giới thiệu dòng họ sẽ hiện ở đây.'}</p>
+        <span className="api-site-preview-corners" aria-hidden="true" />
       </div>
       <div className="api-site-preview-body">
-        {appearance?.introImage && (
+        <div className="api-site-preview-intro">
           <img
-            className="api-site-appearance-intro"
-            src={appearance.introImage}
-            alt="Ảnh lời giới thiệu xem trước"
+            className="api-site-preview-photo"
+            src={introPicture}
+            alt={appearance?.introImage ? 'Ảnh lời giới thiệu xem trước' : ''}
           />
-        )}
-        {live && intro.length > 1 && (
-          <section className="api-site-preview-intro" aria-label="Lời nói đầu">
+          <div className="api-site-preview-intro-copy">
             <h4>Lời nói đầu</h4>
-            {intro.map((text, index) => (
-              <p key={index}>{text}</p>
-            ))}
-          </section>
-        )}
+            <p>{description.trim() || 'Lời giới thiệu dòng họ sẽ hiện ở đây.'}</p>
+            <span className="api-site-preview-cta">Xem cây gia phả</span>
+          </div>
+        </div>
         {appearance?.sections}
-        <h4>Bài viết mới</h4>
+        <h4>Tin tức dòng họ</h4>
         {posts.length ? (
-          (live ? posts : posts.slice(0, 3)).map((post) => {
-            const facts = (
-              <>
-                <strong>{post.title}</strong>
+          <div className="api-site-preview-posts">
+            {posts.slice(0, 2).map((post) => (
+              <article key={post.id}>
                 <small>
                   {formatServerDateTime(post.publishedAt)?.split(' · ')[0] ?? 'Đã đăng'}
                 </small>
-              </>
-            );
-            return (
-              <article key={post.id}>
-                {postHref ? <Link to={postHref(post)}>{facts}</Link> : facts}
+                <strong>{post.title}</strong>
               </article>
-            );
-          })
+            ))}
+          </div>
         ) : (
-          <p>
-            {appearance && !live
-              ? 'Các bài đã đăng sẽ hiện ở đây.'
-              : 'Chưa có bài viết nào được đăng.'}
+          <p className="api-site-preview-empty">
+            {appearance ? 'Các bài đã đăng sẽ hiện ở đây.' : 'Chưa có bài viết nào được đăng.'}
           </p>
         )}
+        <div className="api-site-preview-events">
+          <h4>Sự kiện sắp tới</h4>
+          <span>Lịch giỗ chạp và họp mặt đã công bố sẽ tự động hiển thị tại đây.</span>
+        </div>
       </div>
       <footer>
-        {appearance && !live
-          ? 'Bản xem thử giao diện'
-          : 'Chỉ thành viên đang hoạt động của dòng họ xem được trang này.'}
+        <strong>{title.trim() || clanName}</strong>
+        <span>
+          {appearance
+            ? 'Bản xem trước mẫu giao diện'
+            : 'Chỉ thành viên đang hoạt động của dòng họ xem được trang này.'}
+        </span>
       </footer>
     </div>
   );

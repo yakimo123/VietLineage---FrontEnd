@@ -192,31 +192,40 @@ export function BankHubPanel({
     },
   });
   const busy = command.isPending || refresh.isPending;
+  const compactDisabled = status.isSuccess && !status.data.enabled;
   return (
     <>
-      <section className="card sepay-bank-panel" aria-labelledby="sepay-bank-title">
-        <div className="donation-section-heading">
-          <div>
-            <h2 id="sepay-bank-title">Ngân hàng nhận đóng góp</h2>
-            <p>Liên kết qua SePay để tự động ghi nhận chuyển khoản đúng mã và số tiền.</p>
+      <section
+        className={`card sepay-bank-panel${compactDisabled ? ' is-compact-disabled' : ''}`}
+        aria-labelledby="sepay-bank-title"
+      >
+        {compactDisabled ? (
+          <div className="sepay-bank-compact-row">
+            <strong id="sepay-bank-title">Kết nối ngân hàng tự động (SePay)</strong>
+            <span>
+              Kết nối SePay chưa được bật. Bạn vẫn có thể khai báo tài khoản nhận và ghi nhận đối
+              chiếu thủ công.
+            </span>
           </div>
-        </div>
+        ) : (
+          <div className="donation-section-heading">
+            <div>
+              <h2 id="sepay-bank-title">Ngân hàng nhận đóng góp</h2>
+              <p>Liên kết qua SePay để tự động ghi nhận chuyển khoản đúng mã và số tiền.</p>
+            </div>
+          </div>
+        )}
         {status.isPending ? (
           <p role="status">Đang kiểm tra kết nối ngân hàng…</p>
         ) : status.isError ? (
           <BankProblem error={status.error} retry={() => void status.refetch()} />
-        ) : !status.data.enabled ? (
-          <p>
-            Kết nối SePay chưa được bật. Cần cấu hình SePay trên hệ thống trước khi liên kết ngân
-            hàng và nhận chuyển khoản tự động.
-          </p>
-        ) : (
+        ) : !status.data.enabled ? null : (
           <>
             <p>
               <strong>
                 {status.data.environment === 'SANDBOX'
-                  ? 'Môi trường thử nghiệm SePay'
-                  : 'Môi trường giao dịch thật'}
+                  ? 'Cổng SePay (chế độ kiểm thử)'
+                  : 'Cổng SePay chính thức'}
               </strong>{' '}
               ·{' '}
               {status.data.state === 'CONNECTED'

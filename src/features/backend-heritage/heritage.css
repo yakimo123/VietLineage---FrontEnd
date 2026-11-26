@@ -21,12 +21,18 @@
   margin: 0;
 }
 .api-heritage-page .page-heading .muted {
-  max-width: 68ch;
+  max-width: 56ch;
   overflow-wrap: anywhere;
 }
 .api-heritage-page .page-heading .inline-actions {
+  flex-shrink: 0;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+@media (min-width: 721px) {
+  .api-heritage-page .page-heading .inline-actions {
+    flex-wrap: nowrap;
+  }
 }
 .api-heritage-toolbar {
   display: flex;

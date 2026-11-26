@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, GitFork, Plus, TreePine } from 'lucide-react';
+import { ArrowRight, GitFork, Plus } from 'lucide-react';
 import { Badge, EmptyState, PageHeading } from '@/shared/ui';
 import { apiKeys, useActiveClan } from '@/features/backend-workspace/clan-context';
 import { backendWorkspaceRepository } from '@/features/backend-workspace/repository';
@@ -12,6 +12,28 @@ import { PlanLimit } from '@/features/backend-subscription/PlanLimit';
 import { subscriptionKeys } from '@/features/backend-subscription/queries';
 import { genealogyApi } from './queries';
 import './api-tree-list.css';
+
+const regionLabels: Record<string, string> = {
+  NORTHERN: 'Miền Bắc',
+  CENTRAL: 'Miền Trung',
+  SOUTHERN: 'Miền Nam',
+};
+const selfTermLabels: Record<string, string> = {
+  CHAU: 'gọi Cháu',
+  CON: 'gọi Con',
+  TOI: 'gọi Tôi',
+  EM: 'gọi Em',
+};
+
+/** Dịch các mã vùng miền/xưng hô thô kiểu `NORTHERN/CHAU` nếu có trong mô tả từ máy chủ. */
+function formatTreeDescription(value?: string | null) {
+  if (!value?.trim()) return 'Chưa có mô tả.';
+  return value.replace(
+    /\b(NORTHERN|CENTRAL|SOUTHERN)\s*\/\s*(CHAU|CON|TOI|EM)\b/g,
+    (_match, region: string, selfTerm: string) =>
+      `${regionLabels[region] ?? region} · ${selfTermLabels[selfTerm] ?? selfTerm}`,
+  );
+}
 
 /**
  * “Cây gia phả” in the sidebar: every family tree of the clan (bên nội, bên ngoại, từng chi).
@@ -95,7 +117,7 @@ export function ApiTreeListPage() {
                       {active && <Badge tone="gold">Đang xem</Badge>}
                     </div>
                     <h2>{item.name}</h2>
-                    <p className="api-tree-card-text">{item.description || 'Chưa có mô tả.'}</p>
+                    <p className="api-tree-card-text">{formatTreeDescription(item.description)}</p>
                     <p className="api-tree-card-count">
                       {count?.data
                         ? `${count.data.totalElements} hồ sơ`
@@ -175,8 +197,8 @@ function CreateTreeDialog({
     <PanelDialog eyebrow="CÂY GIA PHẢ" title="Tạo cây gia phả" busy={saving} onClose={onClose}>
       <form className="api-tree-list-form" onSubmit={(event) => void submit(event)}>
         <p className="muted">
-          <TreePine size={16} aria-hidden="true" /> Ví dụ một cây cho bên nội, một cây cho bên
-          ngoại, hoặc mỗi chi một cây.
+          <GitFork size={16} aria-hidden="true" /> Ví dụ một cây cho bên nội, một cây cho bên ngoại,
+          hoặc mỗi chi một cây.
         </p>
         <label className="field">
           Tên cây gia phả
