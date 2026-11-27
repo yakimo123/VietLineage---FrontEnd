@@ -233,7 +233,7 @@ export function AdminReportQueue() {
   const hasFilters = Boolean(search || status !== 'all');
 
   return (
-    <div className="api-admin-reports">
+    <div className="api-admin-reports requests-page api-requests-page">
       {notice && (
         <div key={notice} className="api-request-notice" role="status">
           <SavedMark size={20} />

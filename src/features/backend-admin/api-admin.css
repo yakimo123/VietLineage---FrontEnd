@@ -948,6 +948,13 @@
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
+.api-admin-reports {
+  gap: 16px;
+}
+.api-admin-reports .api-admin-reports-note,
+.api-admin-reports .admin-filter-bar {
+  margin-bottom: 0;
+}
 .api-admin-reports-note {
   display: flex;
   align-items: center;
