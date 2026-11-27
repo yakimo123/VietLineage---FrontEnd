@@ -78,7 +78,7 @@ function Restoration() {
         title="Phục hồi ảnh AI"
         description={`Làm rõ và phục hồi ảnh cũ của ${clan.name}. Ảnh gốc luôn được giữ nguyên trong kho riêng; bản phục hồi là tệp riêng do AI xử lý.`}
         actions={
-          <div className="inline-actions">
+          <>
             <Link className="button button-secondary" to="/heritage">
               <ArrowLeft size={16} aria-hidden="true" />
               Thư viện di sản
@@ -89,7 +89,7 @@ function Restoration() {
                 Gói dịch vụ
               </Link>
             )}
-          </div>
+          </>
         }
       />
       {denied ? (
@@ -371,12 +371,12 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
       <ol className="api-restoration-steps" aria-label="Quy trình phục hồi ảnh">
         <li data-state={stepState >= 1 ? 'done' : 'active'}>1. Chọn ảnh gốc</li>
         <li data-state={stepState >= 2 ? 'done' : stepState === 1 ? 'active' : 'pending'}>
-          2. Chế độ & xác nhận
+          2. Cách phục hồi
         </li>
         <li data-state={stepState >= 4 ? 'done' : stepState === 3 ? 'active' : 'pending'}>
-          3. Xử lý bằng AI
+          3. Xác nhận &amp; gửi
         </li>
-        <li data-state={stepState >= 4 ? 'active' : 'pending'}>4. Đối chiếu & tải về</li>
+        <li data-state={stepState >= 4 ? 'active' : 'pending'}>4. Đối chiếu &amp; tải về</li>
       </ol>
 
       <div className="api-restoration-layout">

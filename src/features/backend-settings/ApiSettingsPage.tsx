@@ -46,26 +46,8 @@ export function ApiSettingsPage() {
             <span>{clan.name}</span>
           </div>
           <h1>Cài đặt dòng họ</h1>
-          <p>Thông tin dòng họ, cách xưng hô và cách tính ngày giỗ âm lịch của gia đình.</p>
+          <p>Thông tin chung và quy ước cách xưng hô theo vùng miền của gia đình.</p>
         </div>
-        {trees.length > 1 && (
-          <div className="privacy-header-actions">
-            <label className="api-settings-tree">
-              Áp dụng cho
-              <select
-                className="select"
-                value={tree?.id}
-                onChange={(event) => setTreeId(Number(event.target.value))}
-              >
-                {trees.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        )}
       </header>
       {!owner && (
         <div className="privacy-demo-notice">
@@ -80,12 +62,16 @@ export function ApiSettingsPage() {
         <div className="privacy-main">
           <ClanSection owner={owner} />
           {tree ? (
-            <TreeSettings key={tree.id} treeId={tree.id} owner={owner} />
+            <TreeSettings
+              key={tree.id}
+              treeId={tree.id}
+              trees={trees}
+              onSelectTree={setTreeId}
+              owner={owner}
+            />
           ) : (
             <section className="card privacy-section">
-              <p className="muted">
-                Dòng họ chưa có cây gia phả nên chưa có quy ước xưng hô và ngày giỗ.
-              </p>
+              <p className="muted">Dòng họ chưa có cây gia phả nên chưa có quy ước xưng hô.</p>
             </section>
           )}
         </div>
@@ -93,7 +79,7 @@ export function ApiSettingsPage() {
           <SettingsSummary treeId={tree?.id} />
           <section className="card privacy-links">
             <h2>Liên quan</h2>
-            <p>Xem kết quả xưng hô và lịch giỗ theo các quy ước này.</p>
+            <p>Xem kết quả xưng hô và các mục liên quan của dòng họ.</p>
             <Link className="button button-secondary" to="/relationships">
               <GitFork size={16} aria-hidden="true" />
               Tìm kiếm quan hệ
@@ -133,6 +119,10 @@ function SettingsSummary({ treeId }: { treeId?: number }) {
       {tree ? (
         <dl>
           <div>
+            <dt>Cây đang áp dụng</dt>
+            <dd>{tree.name}</dd>
+          </div>
+          <div>
             <dt>Từ ngữ vùng miền</dt>
             <dd>
               {vocabularies.find((item) => item.value === tree.kinshipVocabulary)?.label ??
@@ -142,10 +132,6 @@ function SettingsSummary({ treeId }: { treeId?: number }) {
           <div>
             <dt>Gọi người nhỏ tuổi</dt>
             <dd>{tree.kinshipJuniorAddress === 'CON' ? 'Con' : 'Cháu'}</dd>
-          </div>
-          <div>
-            <dt>Danh xưng riêng</dt>
-            <dd>{Object.keys(tree.kinshipTermOverrides ?? {}).length || 'Không có'}</dd>
           </div>
         </dl>
       ) : (
@@ -374,7 +360,17 @@ function cleanOverrides(overrides: Record<string, string>) {
   );
 }
 
-function TreeSettings({ treeId, owner }: { treeId: number; owner: boolean }) {
+function TreeSettings({
+  treeId,
+  trees,
+  onSelectTree,
+  owner,
+}: {
+  treeId: number;
+  trees: readonly BackendTree[];
+  onSelectTree: (id: number) => void;
+  owner: boolean;
+}) {
   const settings = useTreeSettings(treeId);
   // Kept outside the form: saving bumps the revision and remounts the form with fresh values.
   const [message, setMessage] = useState('');
@@ -392,6 +388,8 @@ function TreeSettings({ treeId, owner }: { treeId: number; owner: boolean }) {
     <TreeSettingsForm
       key={settings.data.version}
       tree={settings.data}
+      trees={trees}
+      onSelectTree={onSelectTree}
       owner={owner}
       message={message}
       setMessage={setMessage}
@@ -401,11 +399,15 @@ function TreeSettings({ treeId, owner }: { treeId: number; owner: boolean }) {
 
 function TreeSettingsForm({
   tree,
+  trees,
+  onSelectTree,
   owner,
   message,
   setMessage,
 }: {
   tree: BackendTree;
+  trees: readonly BackendTree[];
+  onSelectTree: (id: number) => void;
   owner: boolean;
   message: string;
   setMessage: (text: string) => void;
@@ -433,14 +435,14 @@ function TreeSettingsForm({
       genealogyRepository.settings(tree.id, { expectedVersion: tree.version, ...changes }),
     onSuccess: () => {
       markClean();
-      setMessage('Đã lưu quy ước. Kết quả xưng hô và lịch giỗ sẽ tính theo cài đặt mới.');
+      setMessage('Đã lưu quy ước. Kết quả xưng hô sẽ tính theo cài đặt mới.');
       refresh();
     },
   });
   const { markClean, confirmDiscard } = useUnsavedChanges({
     dirty: owner && dirty,
     pending: save.isPending,
-    description: 'Quy ước xưng hô hoặc ngày giỗ chưa được lưu.',
+    description: 'Quy ước xưng hô chưa được lưu.',
   });
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -454,13 +456,31 @@ function TreeSettingsForm({
         if (owner && dirty && !invalid) save.mutate();
       }}
     >
-      <fieldset disabled={!owner || save.isPending}>
-        <section className="card privacy-section api-settings-section">
+      <section className="card privacy-section api-settings-section">
+        <div className="api-settings-section-head">
           <SectionHeading
             icon={<Languages size={21} aria-hidden="true" />}
             title="Cách xưng hô"
-            text={`Áp dụng cho ${tree.name}. Máy tính xưng hô ở trang Tìm kiếm quan hệ dựa trên các lựa chọn này.`}
+            text={`Áp dụng cho cây “${tree.name}”. Kết quả ở trang Tìm kiếm quan hệ dựa trên lựa chọn này.`}
           />
+          {trees.length > 1 && (
+            <label className="api-settings-tree">
+              Áp dụng cho cây
+              <select
+                className="select"
+                value={tree.id}
+                onChange={(event) => onSelectTree(Number(event.target.value))}
+              >
+                {trees.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+        <fieldset disabled={!owner || save.isPending}>
           <div className="api-settings-pair">
             <div className="privacy-field">
               <span className="api-settings-label">Từ ngữ theo vùng miền</span>
@@ -510,50 +530,51 @@ function TreeSettingsForm({
               </div>
             </div>
           </div>
-        </section>
-      </fieldset>
-      {owner && (
-        <footer className="privacy-action-bar api-settings-bar">
-          <span role="status" aria-live="polite">
-            {save.isPending ? (
-              'Đang lưu…'
-            ) : message ? (
-              <span key={message} className="api-settings-bar-saved">
-                <SavedMark size={16} /> {message}
-              </span>
-            ) : dirty ? (
-              'Có thay đổi chưa lưu'
-            ) : (
-              'Đã lưu'
-            )}
-          </span>
-          {save.isError && <WorkspaceProblem error={save.error} scope="quy ước" compact />}
-          <div className="inline-actions">
-            <button
-              type="button"
-              className="button button-ghost"
-              disabled={!dirty || save.isPending}
-              onClick={() => confirmDiscard(() => setDraft(saved))}
-            >
-              <RotateCcw size={15} aria-hidden="true" />
-              Hoàn tác
-            </button>
-            <button
-              type="submit"
-              className="button button-primary"
-              disabled={!dirty || invalid || save.isPending}
-            >
-              <Save size={16} aria-hidden="true" />
-              {save.isPending ? 'Đang lưu…' : 'Lưu quy ước'}
-            </button>
-          </div>
-        </footer>
-      )}
-      {!owner && (
-        <p className="muted api-settings-readonly">
-          <Badge tone="neutral">Chỉ xem</Badge> Quản trị viên dòng họ thay đổi được các quy ước này.
-        </p>
-      )}
+        </fieldset>
+        {owner && (
+          <footer className="api-settings-bar">
+            <span role="status" aria-live="polite">
+              {save.isPending ? (
+                'Đang lưu…'
+              ) : message ? (
+                <span key={message} className="api-settings-bar-saved">
+                  <SavedMark size={16} /> {message}
+                </span>
+              ) : dirty ? (
+                'Có thay đổi chưa lưu'
+              ) : (
+                'Đã lưu'
+              )}
+            </span>
+            {save.isError && <WorkspaceProblem error={save.error} scope="quy ước" compact />}
+            <div className="inline-actions">
+              <button
+                type="button"
+                className="button button-ghost"
+                disabled={!dirty || save.isPending}
+                onClick={() => confirmDiscard(() => setDraft(saved))}
+              >
+                <RotateCcw size={15} aria-hidden="true" />
+                Hoàn tác
+              </button>
+              <button
+                type="submit"
+                className="button button-primary"
+                disabled={!dirty || invalid || save.isPending}
+              >
+                <Save size={16} aria-hidden="true" />
+                {save.isPending ? 'Đang lưu…' : 'Lưu quy ước'}
+              </button>
+            </div>
+          </footer>
+        )}
+        {!owner && (
+          <p className="muted api-settings-readonly">
+            <Badge tone="neutral">Chỉ xem</Badge> Quản trị viên dòng họ thay đổi được các quy ước
+            này.
+          </p>
+        )}
+      </section>
     </form>
   );
 }

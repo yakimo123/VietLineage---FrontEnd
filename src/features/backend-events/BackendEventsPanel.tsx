@@ -467,7 +467,7 @@ function EventsWorkspace({ clanId, treeId, identity, onChanged }: BackendEventsP
                             {confirmAction === 'delete'
                               ? 'Xóa bản nháp này?'
                               : confirmAction === 'publish'
-                                ? 'Công bố cho thành viên được BE cấp quyền?'
+                                ? 'Công bố sự kiện này cho thành viên dòng họ?'
                                 : 'Hủy sự kiện đã công bố?'}
                           </strong>
                           <p>

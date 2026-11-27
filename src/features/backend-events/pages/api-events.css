@@ -103,6 +103,27 @@
 .api-calendar-clear {
   margin-bottom: 12px;
 }
+.api-upcoming-fallback-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--gold-border);
+  border-radius: 10px;
+  background: #fdf8ec;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.api-upcoming-fallback-banner .button {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
 .event-card.is-cancelled h3 a {
   color: var(--muted);
   text-decoration: line-through;

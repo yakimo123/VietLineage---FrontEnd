@@ -106,7 +106,7 @@ export function MembersPanel(scope: GenealogyScope) {
               setPage(0);
             }}
           />
-          Gồm hồ sơ lưu trữ (quyền BE)
+          Gồm hồ sơ đã lưu trữ
         </label>
         <button type="submit" className="button button-secondary">
           Tìm kiếm
@@ -326,7 +326,7 @@ export function RelationshipsPanel(scope: GenealogyScope) {
         <>
           <div className="bg-table-scroll">
             <table>
-              <caption>Quan hệ do BE cấp quyền xem</caption>
+              <caption>Quan hệ gia đình đã ghi nhận</caption>
               <thead>
                 <tr>
                   <th>Người đầu → người sau</th>
@@ -495,8 +495,8 @@ export function ProposalsPanel(scope: GenealogyScope) {
     <div className="bg-stack">
       <h3>Đề xuất & xét duyệt</h3>
       <Notice>
-        Thành viên xem đề xuất do BE cho phép. Người gửi không tự áp dụng lên cây; chỉ kết quả duyệt
-        thành công từ server mới làm thay đổi dữ liệu và lịch sử.
+        Người gửi đề xuất không tự áp dụng lên cây; chỉ khi quản trị viên duyệt thì dữ liệu và lịch
+        sử mới thay đổi.
       </Notice>
       {result.isPending && <Loading />}
       <ResultError error={result.error} />
@@ -557,8 +557,7 @@ export function HistoryPanel(scope: GenealogyScope) {
     <div className="bg-stack">
       <h3>Lịch sử thay đổi</h3>
       <Notice>
-        Lịch sử trả từ BE, không thể sửa trong FE. Thời gian dưới đây hiển thị nguyên giá trị
-        server, chưa suy đổi múi giờ từ LocalDateTime.
+        Lịch sử thay đổi được hệ thống ghi nhận tự động và không thể chỉnh sửa thủ công.
       </Notice>
       {result.isPending && <Loading />}
       <ResultError error={result.error} />

@@ -12,14 +12,25 @@
   padding: 0;
   border: 0;
 }
+.api-settings-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px 20px;
+  flex-wrap: wrap;
+}
+.api-settings-section-head > .privacy-section-heading {
+  flex: 1 1 280px;
+}
 .api-settings-tree {
   display: grid;
   gap: 4px;
+  flex: none;
   color: var(--muted);
   font-size: 12px;
 }
 .api-settings-tree .select {
-  min-width: 220px;
+  min-width: 190px;
 }
 .api-settings-clan {
   display: flex;
@@ -236,11 +247,20 @@ fieldset:disabled .privacy-visibility-option {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  margin-top: 24px;
+  margin-top: 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
 }
 .api-settings-bar > span {
   color: var(--muted);
   font-size: 13px;
+}
+.api-settings-bar-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--success);
+  font-weight: 600;
 }
 .api-settings-readonly {
   display: flex;

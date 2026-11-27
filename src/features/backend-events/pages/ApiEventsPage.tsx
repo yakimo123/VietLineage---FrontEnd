@@ -24,7 +24,13 @@ import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { foldVietnamese } from '@/features/backend-members/MemberPicker';
 import { useTreeFacts } from '@/features/backend-members/queries';
-import { formatEventLong, type EventType, type ServerEvent, type ServerLocation } from '../model';
+import {
+  eventDateParts,
+  formatEventLong,
+  type EventType,
+  type ServerEvent,
+  type ServerLocation,
+} from '../model';
 import {
   coversDay,
   currentMonth,
@@ -40,6 +46,7 @@ import {
   useEventIntent,
   useLocations,
   useMonthEvents,
+  useUpcomingEvents,
 } from './queries';
 import { PlacesSheet } from './PlacesSheet';
 import '@/features/events/events.css';
@@ -175,6 +182,7 @@ function EventsDirectory() {
   const { now, later } = nowAndLater();
   const yearLater = nowAndLater(1).later;
   const upcoming = useEventCount(clanId, 'upcoming', { status: 'PUBLISHED', from: now, to: later });
+  const upcomingList = useUpcomingEvents(clanId);
   const memorials = useEventCount(clanId, 'memorials', {
     status: 'PUBLISHED',
     type: 'MEMORIAL',
@@ -215,6 +223,19 @@ function EventsDirectory() {
   const displayed = selectedDay
     ? filtered.filter((event) => coversDay(event, selectedDay))
     : filtered;
+  const upcomingFallback =
+    !loadingMonth &&
+    displayed.length === 0 &&
+    !selectedDay &&
+    !search &&
+    type === 'all' &&
+    status === 'all' &&
+    (upcomingList.data?.content.length ?? 0) > 0
+      ? upcomingList.data!.content
+      : null;
+  const nextUpcomingDate = upcomingFallback?.[0]
+    ? eventDateParts(upcomingFallback[0].startTime)
+    : null;
   const displayedRevision = displayed.map((event) => event.id).join(',');
   useEffect(() => {
     const previous = focusedResult.current;
@@ -476,9 +497,17 @@ function EventsDirectory() {
           >
             <div className="event-results-heading">
               <h2 ref={resultsHeading} tabIndex={-1}>
-                {selectedDay ? `Sự kiện ngày ${calendarDayLabel(selectedDay)}` : heading}
+                {selectedDay
+                  ? `Sự kiện ngày ${calendarDayLabel(selectedDay)}`
+                  : upcomingFallback
+                    ? 'Sự kiện sắp tới'
+                    : heading}
               </h2>
-              <Badge>{loadingMonth ? 'Đang tải…' : `${displayed.length} sự kiện`}</Badge>
+              <Badge>
+                {loadingMonth
+                  ? 'Đang tải…'
+                  : `${upcomingFallback ? upcomingFallback.length : displayed.length} sự kiện`}
+              </Badge>
               <button
                 className="event-history-link"
                 type="button"
@@ -527,6 +556,44 @@ function EventsDirectory() {
                   />
                 ))}
               </div>
+            ) : upcomingFallback ? (
+              <>
+                <div className="api-upcoming-fallback-banner">
+                  <span>
+                    Tháng {month}/{year} chưa có sự kiện — đang hiển thị các sự kiện sắp tới của
+                    dòng họ.
+                  </span>
+                  {nextUpcomingDate && (
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      onClick={() =>
+                        update({
+                          month: `${String(nextUpcomingDate.year).padStart(4, '0')}-${pad(nextUpcomingDate.month)}`,
+                        })
+                      }
+                    >
+                      Mở tháng {nextUpcomingDate.month}/{nextUpcomingDate.year}
+                      <ChevronRight size={16} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                <div className="event-cards">
+                  {upcomingFallback.map((event) => (
+                    <EventCard
+                      key={event.id}
+                      event={event}
+                      owner={owner}
+                      warm={warm}
+                      now={now}
+                      location={
+                        event.locationId ? locations.data?.byId.get(event.locationId) : undefined
+                      }
+                      memberName={memberName(event)}
+                    />
+                  ))}
+                </div>
+              </>
             ) : (
               <div className="card">
                 <EmptyState

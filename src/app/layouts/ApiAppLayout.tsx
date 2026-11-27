@@ -50,6 +50,7 @@ function websiteItems(isOwner: boolean): ShellNavItem[] {
 export function apiNavigation(isOwner: boolean, platformAdmin = false): ShellNavItem[] {
   const listed = stitchNavigation
     .filter((item) => item.to !== '/administration' || isOwner)
+    .filter((item) => item.to !== '/restoration' || isOwner)
     .filter((item) => item.to !== '/administration/public-page')
     .map((item) =>
       item.to === '/members/an'
@@ -104,8 +105,13 @@ function ScopedLayout() {
     pathname === '/tree'
       ? [...resolved.parents, { label: 'Danh sách cây gia phả', to: '/trees' }]
       : resolved.parents;
-  // With the server, this screen holds the clan's conventions (the sidebar calls it so too).
-  const title = pathname === '/settings/privacy' ? 'Cài đặt dòng họ' : resolved.title;
+  // With the server, align breadcrumb titles with the page headings.
+  const title =
+    pathname === '/settings/privacy'
+      ? 'Cài đặt dòng họ'
+      : pathname === '/administration/approvals'
+        ? 'Trung tâm xử lý'
+        : resolved.title;
   const pageIdentity = pathname === '/relationships' ? `${pathname}:${title}` : pathname;
   const addOnTree = pathname === '/tree' && state === 'ready' && Boolean(tree);
   const addParams = new URLSearchParams(search);

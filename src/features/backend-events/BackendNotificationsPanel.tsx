@@ -46,7 +46,7 @@ function Notifications({ identity }: { identity: string }) {
         <div>
           <span className="bke-eyebrow">Không bỏ lỡ kết nối</span>
           <h2>Hộp thư nhắc lịch</h2>
-          <p>Thông báo cá nhân từ BE, trên tất cả dòng họ được máy chủ cấp quyền.</p>
+          <p>Thông báo cá nhân từ tất cả dòng họ bạn tham gia.</p>
         </div>
         <Bell size={32} aria-hidden="true" />
       </header>
@@ -72,7 +72,7 @@ function Notifications({ identity }: { identity: string }) {
                 <div className="bke-empty">
                   <Bell size={32} aria-hidden="true" />
                   <h4>Chưa có thông báo</h4>
-                  <p>Khi worker BE tạo lời nhắc hợp lệ, thông báo sẽ xuất hiện ở đây.</p>
+                  <p>Khi có lời nhắc sự kiện mới từ dòng họ, thông báo sẽ xuất hiện ở đây.</p>
                 </div>
               )}
               {inbox.data.content.map((item) => (
@@ -128,7 +128,7 @@ function Notifications({ identity }: { identity: string }) {
         <aside className="bke-card">
           <h3>Tùy chọn nhắc lịch</h3>
           <p className="bke-note">
-            Chỉ IN_APP. Không thể suy từ tùy chọn này rằng email/SMS/push đã hoạt động.
+            Tùy chọn này áp dụng cho thông báo ngay trong ứng dụng VietLineage.
           </p>
           {preferences.isPending ? (
             <EventLoading />
@@ -147,7 +147,7 @@ function Notifications({ identity }: { identity: string }) {
                           ? saved.enabled
                             ? 'Đang bật'
                             : 'Đang tắt'
-                          : 'Chưa có tùy chọn được BE trả về'}
+                          : 'Chưa có tùy chọn nhắc lịch'}
                       </p>
                     </div>
                     <div className="bke-actions">

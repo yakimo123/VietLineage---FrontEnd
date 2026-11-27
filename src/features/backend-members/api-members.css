@@ -740,9 +740,23 @@ img.avatar {
 }
 
 /* Tree switcher on Members & Relationships so multi-tree clans always see which tree is counted. */
+.members-page .page-heading {
+  align-items: center;
+}
+.members-page .page-heading > .inline-actions {
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  flex-wrap: nowrap;
+}
 .members-page .page-heading-actions {
   align-items: center;
   gap: 10px;
+}
+@media (max-width: 960px) {
+  .members-page .page-heading > .inline-actions {
+    flex-wrap: wrap;
+  }
 }
 .api-members-tree-switch {
   display: inline-flex;

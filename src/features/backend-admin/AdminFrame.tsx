@@ -34,7 +34,7 @@ export function ApiAdminHeader({
           Tổng quan
         </NavLink>
         <NavLink to="/administration/permissions">Thành viên & phân quyền</NavLink>
-        <NavLink to="/administration/approvals">Phê duyệt thay đổi</NavLink>
+        <NavLink to="/administration/approvals">Trung tâm xử lý</NavLink>
         <NavLink to="/administration/activity">Lịch sử hoạt động</NavLink>
       </nav>
     </>

@@ -40,6 +40,7 @@ export const siteContentSchema = z.object({
   theme: z.string(),
   themeConfiguration: themeConfigurationSchema.nullish(),
 });
+export type ThemeConfiguration = z.infer<typeof themeConfigurationSchema>;
 export type WebsiteTheme = z.infer<typeof websiteThemeSchema>;
 /**
  * The look this app draws for each theme the server stores. Every active theme has its own
@@ -68,6 +69,34 @@ export const themeLabel = (code: string | null | undefined) =>
   code ? (themeLabels[code] ?? code) : 'Mặc định';
 /** Base `.api-clan-site` layout is RONG_MAY; every other theme applies its own `is-look-*` class. */
 export const ownLayoutThemes = new Set(['RONG_MAY']);
+
+/**
+ * Class, `data-theme`, and inline CSS custom properties for rendering a clan page (both member
+ * `/website` and public/shared guest `/families/:slug`). Resolves from `theme` first, falling
+ * back to `configuration.layout` if the server sends a custom code.
+ */
+export function themePresentation(
+  theme: string | null | undefined,
+  configuration?: ThemeConfiguration | null,
+) {
+  const code = theme?.trim() || configuration?.layout?.trim() || 'DEFAULT';
+  const look = ownLayoutThemes.has(code)
+    ? null
+    : (themeLook(code) ?? themeLook(configuration?.layout));
+  const className = `api-clan-site${look ? ` is-look-${look}` : ''}`;
+  const style: Record<string, string> = {};
+  if (configuration?.primaryColor) style['--theme-primary'] = configuration.primaryColor;
+  if (configuration?.backgroundColor) style['--theme-bg'] = configuration.backgroundColor;
+  if (configuration?.textColor) style['--theme-text'] = configuration.textColor;
+  if (configuration?.accentColor) style['--theme-accent'] = configuration.accentColor;
+  if (configuration?.font) style['--theme-font'] = configuration.font;
+  return {
+    code,
+    look,
+    className,
+    style: Object.keys(style).length ? style : undefined,
+  };
+}
 export const postSummarySchema = z.object({
   id: serverId,
   slug: z.string(),

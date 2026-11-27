@@ -156,7 +156,7 @@
   border: 1px solid var(--border);
   border-radius: 8px;
 }
-.dashboard-attention > div:last-child {
+.dashboard-attention > div:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
 .dashboard-attention-icon {

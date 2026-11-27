@@ -920,12 +920,51 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   background: #f3efe4;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.api-permission-tabs::-webkit-scrollbar {
+  display: none;
 }
 .api-permission-tabs > button {
+  flex: none;
   min-height: 34px;
   padding: 5px 14px;
   border-radius: 7px;
   font-size: 13px;
+  white-space: nowrap;
+}
+.administration-page > [role='tabpanel'] {
+  min-width: 0;
+  max-width: 100%;
+}
+.api-permission-surface {
+  width: 100%;
+  max-width: 100%;
+}
+.api-permission-surface .table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.api-admin-reports-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fffdf8;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.api-admin-reports-note p {
+  margin: 0;
 }
 
 @media (max-width: 900px) {
@@ -941,6 +980,27 @@
   }
 }
 @media (max-width: 760px) {
+  .administration-page {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+  .administration-page .admin-status-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: none;
+  }
+  .administration-page .admin-status-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .administration-page .admin-status-tabs > :is(a, button) {
+    flex: none;
+    white-space: nowrap;
+  }
+  .api-members-table {
+    min-width: 640px;
+  }
   .api-members-toolbar .select {
     flex: 1 1 160px;
     min-width: 0;

@@ -116,8 +116,8 @@ function Reports({
         <>
           <p>
             {tab === 'mine'
-              ? 'Danh sách cá nhân trên toàn tài khoản; API không có bộ lọc dòng họ.'
-              : 'Chỉ chủ sở hữu được BE xác minh được mở hàng đợi của dòng họ này.'}
+              ? 'Danh sách phản ánh cá nhân trên toàn tài khoản của bạn.'
+              : 'Chỉ chủ sở hữu dòng họ mới có quyền mở hàng đợi phản ánh này.'}
           </p>
           <label>
             Lọc trạng thái
@@ -292,7 +292,7 @@ function CreateReportForm({ clanId, saved }: { clanId: number; saved: () => Prom
           )}
           {(type === 'FAMILY_MEMBER' || type === 'FAMILY_RELATIONSHIP') && (
             <label>
-              Mã cây từ BE
+              Mã cây gia phả
               <input
                 required
                 type="number"
@@ -305,7 +305,7 @@ function CreateReportForm({ clanId, saved }: { clanId: number; saved: () => Prom
           )}
           {type === 'FAMILY_MEMBER' && (
             <label>
-              Mã hồ sơ từ BE
+              Mã hồ sơ
               <input
                 required
                 type="number"
@@ -318,7 +318,7 @@ function CreateReportForm({ clanId, saved }: { clanId: number; saved: () => Prom
           )}
           {type === 'FAMILY_RELATIONSHIP' && (
             <label>
-              Mã quan hệ từ BE
+              Mã quan hệ
               <input
                 required
                 type="number"
@@ -404,7 +404,7 @@ function ReportViewer({
     >
       {!data.submittedContent ? (
         <NativeNotice>
-          BE không cấp nội dung chi tiết hoặc nội dung đã được thu hồi. Không phục hồi từ cache/mẫu.
+          Hệ thống không hiển thị nội dung chi tiết hoặc nội dung đã được thu hồi.
         </NativeNotice>
       ) : (
         <div className="native-card">
@@ -456,7 +456,7 @@ function ReportViewer({
       )}
       {managed && data.reviewAvailability === 'AVAILABLE' && (
         <details>
-          <summary>Lịch sử xử lý từ BE</summary>
+          <summary>Lịch sử xử lý</summary>
           {history.isPending ? (
             <NativeLoading />
           ) : history.isError ? (
@@ -556,7 +556,7 @@ function ConclusionForm({
             onChange={(event) => setDecision(event.target.value as typeof decision)}
           >
             <option value="REJECTED">Không chấp nhận phản ánh</option>
-            <option value="RESOLVED">Đã xử lý, cần BE xác minh hành động</option>
+            <option value="RESOLVED">Đã xử lý (kèm xác nhận hành động)</option>
           </select>
         </label>
         {decision === 'REJECTED' ? (
@@ -578,11 +578,10 @@ function ConclusionForm({
         ) : (
           <>
             <NativeNotice>
-              Production BE chưa duyệt loại hành động kiểm chứng. Chỉ nhập tham chiếu hành động do
-              BE cung cấp; không dùng ID tự đoán, không tự tạo “đã xử lý”.
+              Chỉ nhập mã tham chiếu hành động hợp lệ đã được hệ thống ghi nhận.
             </NativeNotice>
             <label>
-              Mã loại hành động do BE cấp
+              Mã loại hành động
               <input
                 required
                 pattern="[A-Z_]+"
@@ -592,7 +591,7 @@ function ConclusionForm({
               />
             </label>
             <label>
-              ID hành động do BE cấp
+              Mã hành động
               <input
                 required
                 type="number"
@@ -618,7 +617,7 @@ function ConclusionForm({
         {problem && <NativeNotice>{problem}</NativeNotice>}
         {!!command.error && <NativeError error={command.error} />}
         <button className="button button-primary" type="submit">
-          {command.pending ? 'Đang lưu…' : 'Gửi kết luận để BE kiểm tra'}
+          {command.pending ? 'Đang lưu…' : 'Gửi kết luận'}
         </button>
       </fieldset>
     </form>

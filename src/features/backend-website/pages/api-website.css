@@ -2329,12 +2329,12 @@ html:has(.api-site-stage.is-full) {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
-  padding: 9px 12px 10px;
+  gap: 6px;
+  padding: 8px 8px 10px;
 }
 /* Raised pill buttons in a gold frame. */
 .api-site-appearance-canvas.is-rong-may .api-site-preview-menu > span {
-  padding: 2px 16px 3px;
+  padding: 2px 12px 3px;
   border: 2px solid var(--rm-gold);
   border-radius: 999px;
   background: linear-gradient(var(--rm-red-light), var(--rm-red) 55%, var(--rm-red-dark));
@@ -2344,10 +2344,21 @@ html:has(.api-site-stage.is-full) {
     0 3px 5px rgb(120 30 10 / 35%);
   color: #fff3c4;
   font-family: var(--rm-script);
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1.2;
+  white-space: nowrap;
   text-shadow: 0 1px 1px rgb(90 0 0 / 60%);
+}
+@container (max-width: 390px) {
+  .api-site-appearance-canvas.is-rong-may .api-site-preview-menu {
+    gap: 4px;
+    padding: 7px 6px 8px;
+  }
+  .api-site-appearance-canvas.is-rong-may .api-site-preview-menu > span {
+    padding: 2px 8px 3px;
+    font-size: 11.5px;
+  }
 }
 .api-site-appearance-canvas.is-rong-may .api-site-preview-menu > span + span::before {
   content: none;
@@ -3819,18 +3830,23 @@ html:has(.api-site-stage.is-full) {
 }
 .api-clan-site.is-look-co-trang .api-clan-site-banner {
   --cs-dragon: clamp(84px, 13cqw, 140px);
-  min-height: clamp(190px, 24cqw, 260px);
-  padding: calc(10.5cqw + 16px) calc(var(--cs-dragon) + 3cqw) 24px;
+  --cs-lantern: clamp(24px, 3.8cqw, 40px);
+  min-height: clamp(210px, 26cqw, 285px);
+  padding: calc(11.5cqw + 16px) calc(var(--cs-dragon) + 3.5cqw) 28px;
   border: 1px solid #f2c46d;
   border-radius: 12px;
   background:
-    url('/assets/website-themes/co-trang/mai-dinh.webp') center 6px / clamp(170px, 30cqw, 310px)
+    url('/assets/website-themes/co-trang/mai-dinh.webp') center 6px / clamp(180px, 32cqw, 336px)
       auto no-repeat,
-    radial-gradient(ellipse at 50% 55%, rgb(74 17 25 / 88%), rgb(42 10 16 / 94%) 72%);
+    radial-gradient(ellipse at 50% 58%, rgb(74 17 25 / 92%), rgb(42 10 16 / 96%) 72%);
   box-shadow:
     inset 0 0 0 3px rgb(12 3 5 / 80%),
     inset 0 0 0 4px #b8893b,
     0 0 22px rgb(242 196 109 / 24%);
+}
+.api-clan-site.is-look-co-trang.is-article-screen .api-clan-site-banner.is-compact {
+  min-height: 0;
+  padding: clamp(92px, 12cqw, 136px) calc(var(--cs-dragon) + 2.5cqw) 20px;
 }
 .api-clan-site.is-look-co-trang .api-clan-site-banner::before,
 .api-clan-site.is-look-co-trang .api-clan-site-banner::after {
@@ -3855,6 +3871,32 @@ html:has(.api-site-stage.is-full) {
   color: #f2c46d;
   letter-spacing: 0.26em;
 }
+/* Hanging palace lanterns anchored to the banner (caption stays position: static with no filter). */
+.api-clan-site.is-look-co-trang .api-clan-site-caption::before,
+.api-clan-site.is-look-co-trang .api-clan-site-caption::after {
+  content: '';
+  position: absolute;
+  top: calc(7.6cqw + 6px);
+  width: var(--cs-lantern);
+  aspect-ratio: 174 / 320;
+  background: url('/assets/website-themes/co-trang/den-long.webp') center / contain no-repeat;
+  filter: drop-shadow(0 0 8px rgb(255 170 70 / 55%));
+  transform-origin: 50% 0;
+  pointer-events: none;
+  animation: co-trang-lantern 5.2s ease-in-out infinite;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-caption::before {
+  left: calc(34.5% - var(--cs-lantern) / 2);
+}
+.api-clan-site.is-look-co-trang .api-clan-site-caption::after {
+  right: calc(34.5% - var(--cs-lantern) / 2);
+  animation-duration: 6.1s;
+  animation-delay: -1.8s;
+}
+.api-clan-site.is-look-co-trang.is-article-screen .api-clan-site-caption::before,
+.api-clan-site.is-look-co-trang.is-article-screen .api-clan-site-caption::after {
+  display: none;
+}
 .api-clan-site.is-look-co-trang .api-clan-site-plaque {
   padding: 4px 10px;
   border: 0;
@@ -3877,6 +3919,31 @@ html:has(.api-site-stage.is-full) {
   text-shadow: none;
   filter: drop-shadow(0 2px 6px rgb(0 0 0 / 55%));
   animation: co-trang-shimmer 4s linear infinite;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-menu {
+  position: relative;
+  padding: 10px calc(15cqw + 16px) 6px;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-menu::before,
+.api-clan-site.is-look-co-trang .api-clan-site-menu::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  width: clamp(92px, 13.5cqw, 148px);
+  aspect-ratio: 360 / 146;
+  background: url('/assets/website-themes/co-trang/may-son.webp') center / contain no-repeat;
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 50%));
+  pointer-events: none;
+  animation: co-trang-cloud-right 14s ease-in-out infinite;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-menu::before {
+  left: 1.5cqw;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-menu::after {
+  right: 1.5cqw;
+  scale: -1 1;
+  animation-duration: 16s;
+  animation-delay: -4s;
 }
 .api-clan-site.is-look-co-trang .api-clan-site-menu a {
   border: 1px solid #f2c46d;
@@ -3907,7 +3974,8 @@ html:has(.api-site-stage.is-full) {
   background: linear-gradient(#a62228, #5e1116);
   color: #fff0c2;
 }
-.api-clan-site.is-look-co-trang .api-clan-site-intro-text .button-secondary {
+.api-clan-site.is-look-co-trang .api-clan-site-intro-text .button-secondary,
+.api-clan-site.is-look-co-trang .api-clan-site-block > .button-secondary {
   border-color: #b8893b;
   background: rgb(26 6 10 / 78%);
   color: #fff0c2;
@@ -3915,22 +3983,32 @@ html:has(.api-site-stage.is-full) {
 .api-clan-site.is-look-co-trang .api-clan-site-post,
 .api-clan-site.is-look-co-trang .api-clan-event,
 .api-clan-site.is-look-co-trang .api-clan-date,
+.api-clan-site.is-look-co-trang .api-clan-site-empty,
 .api-clan-site.is-look-co-trang .api-site-article {
   border-color: #b8893b;
-  background: rgb(26 6 10 / 82%);
+  background: rgb(24 5 9 / 90%);
   color: #f7ead1;
 }
 .api-clan-site.is-look-co-trang .api-clan-site-post h3,
 .api-clan-site.is-look-co-trang .api-clan-event a,
+.api-clan-site.is-look-co-trang .api-clan-site-empty h2,
 .api-clan-site.is-look-co-trang .api-site-article h1 {
-  color: #fff0c2;
+  color: #fff4d4;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-post small,
+.api-clan-site.is-look-co-trang .api-clan-site-post > span,
+.api-clan-site.is-look-co-trang .api-site-article .text-link,
+.api-clan-site.is-look-co-trang .api-site-article header small {
+  color: #f2c46d;
 }
 .api-clan-site.is-look-co-trang .api-clan-site-post p,
 .api-clan-site.is-look-co-trang .api-clan-event p,
 .api-clan-site.is-look-co-trang .api-clan-date span,
+.api-clan-site.is-look-co-trang .api-clan-site-empty p,
+.api-clan-site.is-look-co-trang .api-site-article footer,
 .api-clan-site.is-look-co-trang .api-site-article .api-site-lead,
 .api-clan-site.is-look-co-trang .api-site-article-body p {
-  color: #e6d1ae;
+  color: #f0dfbe;
 }
 .api-clan-site.is-look-co-trang .api-clan-event small {
   color: #f2c46d;
@@ -3942,19 +4020,37 @@ html:has(.api-site-stage.is-full) {
 }
 .api-clan-site.is-look-co-trang .api-clan-site-foot {
   margin-top: 36px;
-  padding-top: 32px;
+  padding: 36px clamp(150px, 19cqw, 220px) 32px clamp(68px, 8.5cqw, 108px);
   border-top: 1px solid #b8893b;
   background: linear-gradient(#2a0a10, #0c0305);
 }
+.api-clan-site.is-look-co-trang .api-clan-site-foot > * {
+  position: relative;
+  z-index: 1;
+}
 .api-clan-site.is-look-co-trang .api-clan-site-foot::before {
   top: 0;
-  left: 5%;
-  width: clamp(28px, 4cqw, 42px);
+  left: 2.2cqw;
+  width: clamp(28px, 3.6cqw, 40px);
   aspect-ratio: 91 / 240;
   background-image: url('/assets/website-themes/co-trang/ngoc-boi.webp');
   transform: none;
   transform-origin: 50% 0;
   animation: co-trang-lantern 4.4s ease-in-out -0.6s infinite;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-foot::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: clamp(120px, 16.5cqw, 195px);
+  aspect-ratio: 440 / 274;
+  background:
+    url('/assets/website-themes/co-trang/canh-dao.webp') left top / 100% auto no-repeat,
+    url('/assets/website-themes/co-trang/quat.webp') right bottom / 68% auto no-repeat;
+  transform-origin: 100% 100%;
+  pointer-events: none;
+  animation: co-trang-branch 6.8s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .api-clan-site.is-look-co-trang,
@@ -4014,6 +4110,25 @@ html:has(.api-site-stage.is-full) {
   .api-clan-site.is-look-heritage .api-clan-site-menu a,
   .api-clan-site.is-look-garden .api-clan-site-menu a {
     font-size: 13px;
+  }
+  .api-clan-site.is-look-co-trang .api-clan-site-banner {
+    padding: 96px 16px 20px;
+  }
+  .api-clan-site.is-look-co-trang .api-clan-site-banner::before,
+  .api-clan-site.is-look-co-trang .api-clan-site-banner::after,
+  .api-clan-site.is-look-co-trang .api-clan-site-caption::before,
+  .api-clan-site.is-look-co-trang .api-clan-site-caption::after,
+  .api-clan-site.is-look-co-trang .api-clan-site-menu::before,
+  .api-clan-site.is-look-co-trang .api-clan-site-menu::after,
+  .api-clan-site.is-look-co-trang .api-clan-site-foot::before,
+  .api-clan-site.is-look-co-trang .api-clan-site-foot::after {
+    display: none;
+  }
+  .api-clan-site.is-look-co-trang .api-clan-site-foot {
+    padding: 28px 18px;
+  }
+  .api-clan-site.is-look-co-trang .api-clan-site-menu {
+    padding-inline: 12px;
   }
 }
 

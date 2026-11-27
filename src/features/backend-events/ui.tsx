@@ -88,4 +88,4 @@ export function EventPagination({
   );
 }
 export const ownerNote =
-  'Quản lý bởi chủ sở hữu dòng họ được BE xác minh. Tên role không tự cấp quyền; máy chủ kiểm tra từng thao tác.';
+  'Chỉ chủ sở hữu dòng họ mới có quyền quản lý mục này; hệ thống kiểm tra quyền trên từng thao tác.';

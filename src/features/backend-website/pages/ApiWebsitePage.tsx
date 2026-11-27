@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -34,7 +34,7 @@ import {
 import { intentProps } from '@/shared/lib/intent';
 import { ScreenTransition, Shared, sharedName } from '@/shared/lib/shared-transition';
 import { paragraphs, readingMinutes, summaryOf } from './website-text';
-import { ownLayoutThemes, themeLook } from '../model';
+import { themePresentation } from '../model';
 import { SiteStage } from './SiteStage';
 import './api-website.css';
 
@@ -97,15 +97,19 @@ export function ApiWebsitePage() {
         </section>
       </div>
     );
-  const look = ownLayoutThemes.has(site.data.theme) ? null : themeLook(site.data.theme);
-  const siteClass = `api-clan-site${look ? ` is-look-${look}` : ''}`;
+  const presentation = themePresentation(site.data.theme, site.data.themeConfiguration);
+  const themeStyle = presentation.style as CSSProperties | undefined;
   // The page and an article share the same clan theme shell, so reading a post keeps the banner,
   // palette, and footer of the chosen theme instead of dropping to an unstyled white card.
   if (slug)
     return (
       <SiteStage screen={slug}>
         <ScreenTransition key={`post:${slug}`}>
-          <div className={`${siteClass} is-article-screen`}>
+          <div
+            className={`${presentation.className} is-article-screen`}
+            data-theme={presentation.code}
+            style={themeStyle}
+          >
             <header className="api-clan-site-head is-article-head">
               <div className="api-clan-site-banner is-compact">
                 <p className="api-clan-site-caption">
@@ -145,7 +149,12 @@ export function ApiWebsitePage() {
   return (
     <SiteStage screen="">
       <ScreenTransition key="page">
-        <div className={siteClass} id="trang-chu">
+        <div
+          className={presentation.className}
+          data-theme={presentation.code}
+          style={themeStyle}
+          id="trang-chu"
+        >
           <header className="api-clan-site-head">
             <div className="api-clan-site-banner">
               <p className="api-clan-site-caption">

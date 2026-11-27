@@ -112,7 +112,7 @@ export function ApiActivityPage() {
 }
 
 function Activity({ treeId }: { treeId: number }) {
-  const { userId, clanId, clan } = useActiveClan();
+  const { userId, clanId, clan, tree, trees, setTreeId } = useActiveClan();
   const names = useAccountNames(clanId, treeId);
   const facts = useTreeFacts(treeId);
   // Proposal titles name what a review was about (same list the approvals page reads).
@@ -237,9 +237,26 @@ function Activity({ treeId }: { treeId: number }) {
     <div className="administration-page">
       <ApiAdminHeader
         title="Lịch sử hoạt động"
-        description={`Nhật ký thay đổi của cây gia phả ${clan.name}, được ghi lại tự động cho từng thao tác.`}
+        description={`Nhật ký thay đổi của ${tree ? `cây “${tree.name}” (${clan.name})` : clan.name}, được ghi lại tự động cho từng thao tác.`}
         actions={
           <>
+            {trees.length > 1 && (
+              <label className="api-members-tree-switch">
+                <GitFork size={16} aria-hidden="true" />
+                <span className="sr-only">Chọn cây gia phả</span>
+                <select
+                  className="select"
+                  value={treeId}
+                  onChange={(event) => setTreeId(Number(event.target.value))}
+                >
+                  {trees.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <Link className="button button-secondary" to="/administration">
               <ArrowLeft size={16} aria-hidden="true" />
               Quay lại quản trị

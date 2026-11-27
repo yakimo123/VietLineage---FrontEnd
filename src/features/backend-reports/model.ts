@@ -36,7 +36,7 @@ export const statusLabels = {
   REJECTED: 'Không chấp nhận',
 };
 export const outcomeLabels = {
-  ACTION_VERIFIED: 'Hành động đã được BE kiểm chứng',
+  ACTION_VERIFIED: 'Hành động đã được xác minh',
   NOT_SUBSTANTIATED: 'Chưa có căn cứ',
   NO_VIOLATION: 'Không vi phạm',
   INSUFFICIENT_INFORMATION: 'Chưa đủ thông tin',
@@ -157,7 +157,7 @@ export const concludeSchema = z.discriminatedUnion('decision', [
     .strict(),
 ]);
 export const availabilityLabels = {
-  AVAILABLE: 'Có thể xem xét theo BE',
+  AVAILABLE: 'Có thể xem xét',
   INDEPENDENT_REVIEW_REQUIRED: 'Cần người kiểm tra độc lập',
   TARGET_UNAVAILABLE: 'Đối tượng hoặc nội dung không còn khả dụng',
   REVIEW_UNAVAILABLE: 'Kênh xem xét chưa khả dụng',

@@ -1017,3 +1017,128 @@ test('a theme change that fails says so, reloads the page and never pretends it 
   ]);
   expect(traffic.misses).toEqual([]);
 });
+
+test('public guest website (/families/:slug) renders saved themes (CO_TRANG, GARDEN, RONG_PHUONG, DEFAULT) on landing and article views', async ({
+  page,
+}, testInfo) => {
+  const artwork = new Map<string, number>();
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url());
+    if (pathname.startsWith('/assets/website-themes/co-trang/'))
+      artwork.set(pathname, response.status());
+  });
+  let activeTheme = {
+    theme: 'CO_TRANG',
+    themeConfiguration: {
+      layout: 'CO_TRANG',
+      font: 'BE_VIETNAM_PRO',
+      primaryColor: '#8C231F',
+      backgroundColor: '#FFF5DD',
+      textColor: '#172D24',
+      accentColor: '#C5973D',
+    },
+  };
+  await page.route('**/api/v1/**', (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/v1/public/clan-websites/le12')
+      return route.fulfill({
+        json: envelope(200, {
+          slug: 'le12',
+          title: 'Dòng họ Lê — Uống nước nhớ nguồn',
+          description:
+            'Không gian lưu giữ gia phả, lịch giỗ và gắn kết con cháu dòng họ Lê qua nhiều thế hệ.',
+          ...activeTheme,
+        }),
+      });
+    if (url.pathname === '/api/v1/public/clan-websites/le12/posts')
+      return route.fulfill({
+        json: envelope(
+          200,
+          paged(
+            [
+              {
+                slug: 'le-gio-to-2026',
+                title: 'Thư mời dự lễ giỗ cụ tổ năm 2026',
+                excerpt: 'Kính mời bà con con cháu về nhà thờ họ dâng hương tưởng niệm.',
+                publishedAt: '2026-11-20T08:00:00Z',
+              },
+            ],
+            10,
+          ),
+        ),
+      });
+    if (url.pathname === '/api/v1/public/clan-websites/le12/posts/le-gio-to-2026')
+      return route.fulfill({
+        json: envelope(200, {
+          slug: 'le-gio-to-2026',
+          title: 'Thư mời dự lễ giỗ cụ tổ năm 2026',
+          excerpt: 'Kính mời bà con con cháu về nhà thờ họ dâng hương tưởng niệm.',
+          content: 'Kính gửi toàn thể con cháu nội ngoại dòng họ Lê.',
+          publishedAt: '2026-11-20T08:00:00Z',
+        }),
+      });
+    return route.fulfill({ status: 404, json: envelope(404, null, 'UNEXPECTED_TEST_REQUEST') });
+  });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/families/le12');
+  const themed = page.locator('.api-clan-site.is-look-co-trang');
+  await expect(themed).toBeVisible();
+  await expect(themed).toHaveAttribute('data-theme', 'CO_TRANG');
+  await expect(themed).toHaveCSS('background-color', 'rgb(42, 10, 16)');
+  expect(
+    await themed.evaluate((el) => getComputedStyle(el).getPropertyValue('--theme-primary').trim()),
+  ).toBe('#8C231F');
+  await expect(themed.getByRole('heading', { level: 1 })).toHaveText(
+    'Dòng họ Lê — Uống nước nhớ nguồn',
+  );
+  await expect
+    .poll(() => Object.keys(Object.fromEntries(artwork)).length)
+    .toBeGreaterThanOrEqual(8);
+  await expectNoSideScroll(page);
+  await expectPlainWords(page, 'guest public CO_TRANG');
+  await page.screenshot({
+    path: testInfo.outputPath('guest-public-co-trang-1280.png'),
+    fullPage: true,
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(themed).toBeVisible();
+  await expectNoSideScroll(page);
+  await page.screenshot({
+    path: testInfo.outputPath('guest-public-co-trang-390.png'),
+    fullPage: true,
+  });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await themed.getByRole('link', { name: /Thư mời dự lễ giỗ cụ tổ năm 2026/ }).click();
+  await expect(page.locator('.api-clan-site.is-look-co-trang.is-article-screen')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Thư mời dự lễ giỗ cụ tổ năm 2026' }),
+  ).toBeVisible();
+  await expectNoSideScroll(page);
+  await page.waitForTimeout(400);
+  await page.screenshot({
+    path: testInfo.outputPath('guest-public-co-trang-post-1280.png'),
+    fullPage: true,
+  });
+
+  for (const [code, lookClass] of [
+    ['GARDEN', 'is-look-garden'],
+    ['RONG_PHUONG', 'is-look-rong-phuong'],
+    ['DEFAULT', 'is-look-default'],
+  ] as const) {
+    activeTheme = {
+      theme: code,
+      themeConfiguration: {
+        ...activeTheme.themeConfiguration,
+        layout: code,
+      },
+    };
+    await page.goto('/families/le12');
+    const el = page.locator(`.api-clan-site.${lookClass}`);
+    await expect(el).toBeVisible();
+    await expect(el).toHaveAttribute('data-theme', code);
+    await expectNoSideScroll(page);
+  }
+});

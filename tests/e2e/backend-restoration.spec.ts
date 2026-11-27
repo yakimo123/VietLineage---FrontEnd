@@ -528,7 +528,7 @@ test('a clan without a paid period has no slots and is pointed to the plans', as
   expect(errors).toEqual([]);
 });
 
-test('a member sees the sidebar tab, is told the service belongs to the owner and nothing else is asked', async ({
+test('a member does not see the owner-only sidebar tab, and opening /restoration directly shows the notice without calling the server', async ({
   page,
 }) => {
   const errors = watchConsole(page);
@@ -537,10 +537,12 @@ test('a member sees the sidebar tab, is told the service belongs to the owner an
     'GET /clans/3/restoration-usage': answer(403, null, 'RESTORATION_ACCESS_DENIED'),
   });
   await signIn(page, rec);
-  await page
-    .locator('aside.desktop-sidebar')
-    .getByRole('link', { name: 'Phục hồi ảnh AI', exact: true })
-    .click();
+  await expect(
+    page
+      .locator('aside.desktop-sidebar')
+      .getByRole('link', { name: 'Phục hồi ảnh AI', exact: true }),
+  ).toHaveCount(0);
+  await go(page, '/restoration');
   await expect(page).toHaveURL(/\/restoration$/);
   await expect(
     page.getByRole('heading', { name: 'Chỉ chủ dòng họ dùng được phục hồi ảnh AI' }),

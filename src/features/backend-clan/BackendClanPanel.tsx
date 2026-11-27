@@ -236,8 +236,8 @@ function ClanEdit({ clan, onChanged }: { clan: BackendClan; onChanged: () => voi
       </form>
       <ActionFeedback action={action} success="Đã lưu thông tin trên máy chủ." />
       <p className="bc-help">
-        BE chưa có version cho cập nhật dòng họ. Xóa dòng họ hiện bị BE chặn để tránh mất dữ liệu
-        phụ thuộc; giao diện không gửi lệnh xóa không thể hoàn tất.
+        Thông tin dòng họ được lưu trực tiếp lên hệ thống. Thao tác xóa dòng họ hiện được khóa để
+        tránh mất dữ liệu gia phả.
       </p>
     </section>
   );
@@ -274,8 +274,8 @@ function Members({ clanId, identity }: { clanId: number; identity: string }) {
     <section className="bc-card">
       <h3>Thành viên tài khoản & vai trò</h3>
       <p className="bc-help">
-        Tra cứu đúng email trước khi thêm. Không tự liên kết tài khoản với một người trong cây;
-        quyền cây vẫn được BE kiểm tra riêng.
+        Tra cứu đúng email trước khi thêm. Thao tác này không tự liên kết tài khoản với hồ sơ trong
+        cây; quyền trên từng cây gia phả được kiểm tra riêng.
       </p>
       {members.isPending && <BackendPending />}
       {members.isError && <BackendError error={members.error} />}
@@ -540,8 +540,8 @@ function Invitations({ clanId, identity }: { clanId: number; identity: string })
     <section className="bc-card">
       <h3>Lời mời tham gia dòng họ</h3>
       <p className="bc-help">
-        BE chỉ tạo bản ghi lời mời; API này không xác nhận email đã được gửi. Mã chỉ dành cho đúng
-        tài khoản nhận.
+        Hệ thống tạo mã mời cho đúng email được nhập. Hãy sao chép mã mời và gửi trực tiếp cho người
+        nhận.
       </p>
       <form
         className="bc-form"
@@ -642,7 +642,7 @@ export function BackendInvitationPanel({
       </p>
       <form className="bc-form" onSubmit={lookup}>
         <label>
-          Mã lời mời từ BE
+          Mã lời mời
           <input
             value={code}
             required

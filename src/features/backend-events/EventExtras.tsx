@@ -69,8 +69,7 @@ function ReminderPanel({
   return (
     <div className="bke-extra-body">
       <p className="bke-note">
-        Chỉ IN_APP được BE hỗ trợ. Bật quy tắc không chứng minh worker đã chạy hoặc email/SMS đã
-        gửi.
+        Lời nhắc được gửi trực tiếp trong ứng dụng VietLineage theo lịch đã bật.
       </p>
       {query.isPending ? (
         <EventLoading />
@@ -272,7 +271,7 @@ function MediaPanel({
     onSuccess: async (_, id) => {
       setReattachId(id);
       setRemoveId(undefined);
-      setMessage('Đã gỡ liên kết. Tệp/asset vẫn được BE giữ; không phải xóa vĩnh viễn.');
+      setMessage('Đã gỡ liên kết ảnh khỏi sự kiện.');
       await changed();
     },
   });
@@ -313,8 +312,7 @@ function MediaPanel({
   return (
     <div className="bke-extra-body">
       <p className="bke-note">
-        Ảnh riêng tư dùng ticket → tải trực tiếp storage → BE xác nhận. Chưa có storage cấu hình sẽ
-        báo 503, không thay bằng ảnh public hoặc dữ liệu mẫu.
+        Ảnh sự kiện được lưu trong kho riêng tư của dòng họ và tự động xác thực khi tải lên.
       </p>
       {event.status !== 'CANCELLED' && (
         <form
@@ -370,7 +368,7 @@ function MediaPanel({
         <EventError error={query.error} retry={() => void query.refetch()} />
       ) : (
         <>
-          {query.data.content.length === 0 && <p>Chưa có tư liệu được BE xác nhận.</p>}
+          {query.data.content.length === 0 && <p>Chưa có tư liệu nào được đính kèm.</p>}
           {query.data.content.map((item) => (
             <div className="bke-rule-row" key={item.id}>
               <div>

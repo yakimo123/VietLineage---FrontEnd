@@ -1,6 +1,6 @@
 /* Gói dịch vụ nối máy chủ: dùng lại giao diện Stitch của subscription.css, chỉ thêm phần riêng. */
 .api-subscription-page .subscription-usage-grid.api-subscription-usage {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
 .api-subscription-page .subscription-usage > span .badge {
   margin-left: auto;

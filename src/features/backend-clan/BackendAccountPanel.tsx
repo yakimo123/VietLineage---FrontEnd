@@ -104,8 +104,8 @@ function AccountForms({ account, refresh }: { account: BackendAccount; refresh: 
         <section className="bc-card">
           <h3>Đổi mật khẩu</h3>
           <p className="bc-help">
-            Sau khi đổi thành công, BE thu hồi refresh token. Bạn sẽ đăng xuất và đăng nhập lại bằng
-            mật khẩu mới.
+            Sau khi đổi mật khẩu thành công, phiên đăng nhập trên các thiết bị sẽ được đăng xuất để
+            bảo vệ tài khoản.
           </p>
           <form
             className="bc-form"
@@ -180,8 +180,8 @@ function AccountForms({ account, refresh }: { account: BackendAccount; refresh: 
           <h3>Xác minh số điện thoại</h3>
           <p className="bc-help">
             Số hiện tại: {account.phone || 'chưa có'} ·{' '}
-            {account.phoneVerified ? 'Đã xác minh' : 'Chưa xác minh'}. Cần Twilio Verify được BE cấu
-            hình; không tự sinh OTP hoặc giả gửi SMS.
+            {account.phoneVerified ? 'Đã xác minh' : 'Chưa xác minh'}. Mã xác minh được gửi trực
+            tiếp qua tin nhắn SMS khi dịch vụ SMS được bật.
           </p>
           <form
             className="bc-form"

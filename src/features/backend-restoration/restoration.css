@@ -6,6 +6,11 @@
 }
 .api-restoration-page .page-heading {
   margin: 0;
+  align-items: flex-start;
+}
+.api-restoration-page .page-heading > .inline-actions {
+  flex: none;
+  flex-wrap: nowrap;
 }
 .api-restoration-page .page-heading .muted {
   max-width: 70ch;
@@ -441,20 +446,21 @@ fieldset.api-restoration-section legend + * {
 .api-restoration-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
 }
 .api-restoration-filter {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 11px;
+  gap: 4px;
+  padding: 4px 9px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface);
   color: var(--muted);
   font: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 .api-restoration-filter[aria-pressed='true'] {
@@ -621,8 +627,17 @@ fieldset.api-restoration-section legend + * {
   }
 }
 @media (max-width: 640px) {
+  .api-restoration-page .page-heading > .inline-actions {
+    flex-wrap: wrap;
+    width: 100%;
+  }
   .api-restoration-steps {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .api-restoration-steps li {
+    padding: 8px 10px;
+    font-size: 12px;
   }
   .api-restoration-panels {
     grid-template-columns: minmax(0, 1fr);

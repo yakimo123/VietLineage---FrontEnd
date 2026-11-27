@@ -11,6 +11,7 @@ import {
   Globe2,
   HandHeart,
   History,
+  Images,
   Newspaper,
   Plus,
   ScrollText,
@@ -148,6 +149,22 @@ export function ApiDashboardPage() {
     [graph.data, lineageSide, personal],
   );
   const given = givenName(session?.user.fullName ?? '');
+  const activityDetail = (entry: { entityType: string; entityId?: number | null }) => {
+    if (!entry.entityId || !graph.data) return tree?.name ?? '';
+    if (entry.entityType === 'MEMBER' || entry.entityType === 'FAMILY_MEMBER') {
+      const node = graph.data.nodes.find((item) => item.id === entry.entityId);
+      if (node) return `${node.fullName} · ${tree?.name ?? ''}`;
+    }
+    if (entry.entityType === 'RELATIONSHIP' || entry.entityType === 'FAMILY_RELATIONSHIP') {
+      const edge = graph.data.edges.find((item) => item.id === entry.entityId);
+      if (edge) {
+        const from = graph.data.nodes.find((item) => item.id === edge.fromMemberId)?.fullName;
+        const to = graph.data.nodes.find((item) => item.id === edge.toMemberId)?.fullName;
+        if (from && to) return `${from} ↔ ${to} · ${tree?.name ?? ''}`;
+      }
+    }
+    return tree?.name ?? '';
+  };
 
   return (
     <div className="dashboard-page">
@@ -202,7 +219,7 @@ export function ApiDashboardPage() {
           icon={CalendarDays}
           value={upcoming.data?.totalElements}
           unit="sự kiện"
-          note="Đã công bố trong khoảng 13 tháng tới"
+          note="Sự kiện đã công bố trong năm tới"
           state={upcoming.isError ? 'error' : upcoming.isPending ? 'pending' : 'success'}
         />
       </section>
@@ -245,15 +262,27 @@ export function ApiDashboardPage() {
                   <small>Quỹ khuyến học, tu sửa &amp; đối chiếu</small>
                 </div>
               </Link>
-              <Link className="dashboard-quick-item" to="/restoration">
-                <span className="dashboard-quick-icon">
-                  <Sparkles size={18} aria-hidden="true" />
-                </span>
-                <div>
-                  <strong>Phục hồi ảnh di sản</strong>
-                  <small>Làm nét &amp; lưu giữ ảnh tư liệu cũ</small>
-                </div>
-              </Link>
+              {owner ? (
+                <Link className="dashboard-quick-item" to="/restoration">
+                  <span className="dashboard-quick-icon">
+                    <Sparkles size={18} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <strong>Phục hồi ảnh AI</strong>
+                    <small>Làm nét &amp; lưu giữ ảnh tư liệu cũ</small>
+                  </div>
+                </Link>
+              ) : (
+                <Link className="dashboard-quick-item" to="/heritage">
+                  <span className="dashboard-quick-icon">
+                    <Images size={18} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <strong>Thư viện di sản</strong>
+                    <small>Xem &amp; góp ảnh tư liệu của dòng họ</small>
+                  </div>
+                </Link>
+              )}
             </div>
           </section>
           <section className="card dashboard-panel">
@@ -344,6 +373,20 @@ export function ApiDashboardPage() {
                   </Link>
                 </div>
               </div>
+              {owner && (
+                <div>
+                  <span className="dashboard-attention-icon">
+                    <Users size={20} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h3>Thành viên &amp; phân quyền</h3>
+                    <p>Mời người thân, phân vai trò và liên kết tài khoản với hồ sơ gia phả.</p>
+                    <Link to="/administration/permissions" className="text-link">
+                      Quản lý thành viên <ArrowRight size={15} aria-hidden="true" />
+                    </Link>
+                  </div>
+                </div>
+              )}
             </div>
           </section>
           {owner ? (
@@ -376,7 +419,7 @@ export function ApiDashboardPage() {
                         <p>
                           <strong>{historyLabel(entry.actionType, entry.entityType)}</strong>
                         </p>
-                        <p className="muted small">{tree.name}</p>
+                        <p className="muted small">{activityDetail(entry)}</p>
                         <time dateTime={entry.createdAt}>
                           {formatServerDateTime(entry.createdAt)}
                         </time>

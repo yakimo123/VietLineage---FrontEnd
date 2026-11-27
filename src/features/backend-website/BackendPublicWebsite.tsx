@@ -64,8 +64,8 @@ function PublicContent({ websiteSlug }: { websiteSlug: string }) {
         <p className="bw-eyebrow">CÂU CHUYỆN DÒNG HỌ</p>
         <h1>Website /{websiteSlug}</h1>
         <div className="bc-notice">
-          Chỉ hiển thị nội dung BE cấp quyền cho khách. Chia sẻ công khai hiện có thể chưa được BE
-          mở; lỗi không được thay bằng dữ liệu mẫu.
+          Chỉ hiển thị nội dung được phép chia sẻ công khai. Tính năng chia sẻ công khai hiện có thể
+          chưa được mở cho dòng họ này.
         </div>
         {site.isPending && <BackendPending />}
         {site.isError && <BackendError error={site.error} />}

@@ -15,6 +15,7 @@ import {
   ReceiptText,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
   Users,
   X,
 } from 'lucide-react';
@@ -26,6 +27,8 @@ import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { clearReconciledCommand, financialCommand } from '@/features/backend-donations/idempotency';
+import { useRestorationUsage } from '@/features/backend-restoration/queries';
+import type { RestorationUsage } from '@/features/backend-restoration/model';
 import {
   FREE_PLAN,
   checkoutUrl,
@@ -121,7 +124,13 @@ function CurrentPlanCard({
   );
 }
 
-function UsageCards({ usage }: { usage: SubscriptionUsage }) {
+function UsageCards({
+  usage,
+  restoration,
+}: {
+  usage: SubscriptionUsage;
+  restoration?: RestorationUsage;
+}) {
   const items = [
     {
       icon: GitFork,
@@ -139,6 +148,18 @@ function UsageCards({ usage }: { usage: SubscriptionUsage }) {
       unit: 'hồ sơ',
       exceeded: usage.membersExceeded,
     },
+    ...(restoration && restoration.limit > 0
+      ? [
+          {
+            icon: Sparkles,
+            label: 'Phục hồi ảnh AI',
+            used: Math.min(restoration.limit, restoration.consumed + restoration.reserved),
+            max: restoration.limit,
+            unit: 'lượt',
+            exceeded: restoration.remaining < 1,
+          },
+        ]
+      : []),
   ];
   return (
     <div className="subscription-usage-grid api-subscription-usage">
@@ -698,6 +719,14 @@ export function ApiSubscriptionPage() {
   const plans = useSubscriptionPlans(userId);
   const current = useClanSubscription(userId, clanId);
   const usage = useSubscriptionUsage(userId, clanId, owner);
+  const activePaidPlan =
+    current.data && current.data.planCode !== FREE_PLAN
+      ? (plans.data ?? []).find((plan) => plan.code === current.data!.planCode)
+      : undefined;
+  const restorationUsage = useRestorationUsage(
+    clanId,
+    owner && (activePaidPlan?.maxRetroRestorations ?? 0) > 0,
+  );
   const [orderSettled, setOrderSettled] = useState(false);
   const [watchingTransfer, setWatchingTransfer] = useState(false);
   const watching = (Boolean(returned) && !watchExpired && !orderSettled) || watchingTransfer;
@@ -859,7 +888,7 @@ export function ApiSubscriptionPage() {
           retry={() => void usage.refetch()}
         />
       ) : usage.data ? (
-        <UsageCards usage={usage.data} />
+        <UsageCards usage={usage.data} restoration={restorationUsage.data} />
       ) : null}
       <section className="subscription-plans" aria-label="Các gói đang bán">
         <div className="subscription-section-heading">

@@ -28,7 +28,7 @@ import { PersonPortrait } from '@/features/backend-members/PersonPortrait';
 import { foldVietnamese } from '@/features/backend-members/MemberPicker';
 import { ApiAdminHeader, OwnerOnly } from './AdminFrame';
 import { useAccountNames, useProposalDetail } from './queries';
-import { BackendReportsPanel } from '@/features/backend-reports';
+import { AdminReportQueue } from '@/features/backend-reports/pages/AdminReportQueue';
 import { useReportQueue } from '@/features/backend-reports/pages/queries';
 import {
   fieldChanges,
@@ -115,7 +115,7 @@ function ProcessingTabs({
 }
 
 function Approvals({ treeId, section }: { treeId: number; section: 'proposals' | 'reports' }) {
-  const { userId, clanId } = useActiveClan();
+  const { clanId } = useActiveClan();
   const reportQueue = useReportQueue(clanId, true);
   const reportCount = reportQueue.data?.pages
     .flatMap((page) => page.content)
@@ -125,10 +125,16 @@ function Approvals({ treeId, section }: { treeId: number; section: 'proposals' |
       <div className="administration-page">
         <ApiAdminHeader
           title="Trung tâm xử lý"
-          description="Phản ánh được kiểm tra riêng, không tự sửa dữ liệu gia phả."
+          description="Kiểm tra và kết luận các phản ánh của thành viên về thông tin trong dòng họ."
+          actions={
+            <Link className="button button-secondary" to="/administration">
+              <ArrowLeft size={16} aria-hidden="true" />
+              Quay lại quản trị
+            </Link>
+          }
         />
         <ProcessingTabs section="reports" reportCount={reportCount} />
-        <BackendReportsPanel clanId={clanId} identity={String(userId)} initialTab="queue" />
+        <AdminReportQueue />
       </div>
     );
   }

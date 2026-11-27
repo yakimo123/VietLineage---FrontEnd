@@ -18,7 +18,13 @@ export function PlanLimit({ kind }: { kind: 'trees' | 'members' }) {
     <Link
       to="/subscription"
       className={`plan-limit${full ? ' is-full' : ''}`}
-      title={full ? 'Đã dùng hết hạn mức của gói: xem gói dịch vụ' : 'Xem gói dịch vụ'}
+      title={
+        full
+          ? 'Đã dùng hết hạn mức của gói: xem gói dịch vụ'
+          : kind === 'members'
+            ? 'Tổng hồ sơ tính vào hạn mức gói (bao gồm cả hồ sơ đã lưu trữ) — bấm để xem gói dịch vụ'
+            : 'Tổng số cây gia phả tính vào hạn mức gói — bấm để xem gói dịch vụ'
+      }
     >
       <span className="sr-only">Hạn mức gói: </span>
       {text}

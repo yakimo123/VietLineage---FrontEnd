@@ -58,9 +58,7 @@ export const statusFilters: { value: '' | RestorationStatus; label: string }[] =
   { value: 'PROCESSING', label: 'Đang xử lý' },
   { value: 'DONE', label: 'Đã xong' },
   { value: 'FAILED', label: 'Không thành công' },
-  { value: 'REJECTED', label: 'Bị từ chối' },
   { value: 'CANCELLED', label: 'Đã hủy' },
-  { value: 'UNKNOWN', label: 'Chưa rõ' },
 ];
 
 export const requestSchema = z.object({

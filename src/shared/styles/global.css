@@ -466,6 +466,7 @@ button[aria-busy='true'] {
   text-wrap: pretty;
 }
 .table-wrap {
+  position: relative;
   overflow: auto;
   max-width: 100%;
 }
@@ -1496,6 +1497,8 @@ input[type='checkbox']:not(.notification-preference input):checked:disabled {
   }
   .main-content {
     padding: 20px 16px 40px;
+    min-width: 0;
+    max-width: 100%;
     min-height: calc(100vh - 72px);
     min-height: calc(100dvh - 72px);
   }
@@ -1512,9 +1515,11 @@ input[type='checkbox']:not(.notification-preference input):checked:disabled {
   }
   .page-heading .inline-actions {
     width: 100%;
+    flex-wrap: wrap;
   }
   .page-heading .inline-actions > .button {
-    flex: 1;
+    flex: 1 1 160px;
+    white-space: nowrap;
   }
   .form-grid {
     grid-template-columns: 1fr;

@@ -232,8 +232,8 @@ function WebsiteEdit({ site, refresh }: { site: BackendWebsite; refresh: () => v
           </select>
         </label>
         <p className="bc-help">
-          Đổi phạm vi có thể ẩn bài đã xuất bản và thu hồi quyền chia sẻ theo BE. Công khai / bảo vệ
-          có thể trả 503 khi chưa được nhóm phê duyệt.
+          Đổi phạm vi có thể ẩn bài đã xuất bản và thu hồi quyền chia sẻ. Chế độ công khai hoặc bảo
+          vệ chỉ mở khi được dòng họ kích hoạt.
         </p>
         <button
           type="submit"
@@ -588,7 +588,7 @@ function PostEditor({
                   onClick={() => {
                     if (
                       window.confirm(
-                        `Xóa bài nháp / đã ẩn “${post.title}”? Hành động này do BE ghi nhận và không có khôi phục trên FE.`,
+                        `Xóa bài nháp / đã ẩn “${post.title}”? Thao tác này không thể hoàn tác.`,
                       )
                     )
                       action.mutate(async () => {
@@ -636,8 +636,7 @@ function AccessCodes({ clanId, identity }: { clanId: number; identity: string })
     <section className="bc-card">
       <h3>Mã truy cập website</h3>
       <p className="bc-help">
-        Chỉ cấp mã khi BE đã phê duyệt chia sẻ và website đang xuất bản ở chế độ bảo vệ. Policy hiện
-        có thể trả 503; FE không tự chuyển nội dung sang công khai.
+        Chỉ cấp mã khi trang dòng họ đã xuất bản ở chế độ bảo vệ bằng mã truy cập.
       </p>
       <form
         className="bc-form"

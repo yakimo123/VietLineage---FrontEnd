@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  CalendarDays,
   Hammer,
   Home,
   KeyRound,
@@ -18,7 +19,7 @@ import { ApiError, isUnavailableFeature } from '@/shared/api/client';
 import { formatServerDateTime } from '@/features/backend-clan/model';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { backendWebsiteRepository as repository } from '../repository';
-import { GRANT_MINUTES, accessSecretSchema, codeFrom } from '../model';
+import { GRANT_MINUTES, accessSecretSchema, codeFrom, themePresentation } from '../model';
 import { paragraphs, readingMinutes, summaryOf } from './website-text';
 import './api-website.css';
 
@@ -239,6 +240,10 @@ export function ApiGuestWebsitePage() {
   };
   const base = `/families/${encodeURIComponent(familySlug)}`;
   const list = posts.data?.pages.flatMap((page) => page.content) ?? [];
+  const presentation = site.isSuccess
+    ? themePresentation(site.data.theme, site.data.themeConfiguration)
+    : null;
+  const themeStyle = presentation?.style as CSSProperties | undefined;
   return (
     <ApiGuestLayout loginTo={memberLogin}>
       {grant && site.isSuccess && (
@@ -261,77 +266,133 @@ export function ApiGuestWebsitePage() {
           onGranted={granted}
         />
       ) : postSlug ? (
-        <article className="card api-site-article">
-          <Link className="text-link" to={base}>
-            <ArrowLeft size={16} aria-hidden="true" />
-            {site.data.title}
-          </Link>
-          {post.isPending ? (
-            <WorkspaceSkeleton rows={4} label="Đang mở bài viết…" />
-          ) : post.isError && !postUnavailable(post.error) ? (
-            <WorkspaceProblem
-              error={post.error}
-              title="Chưa tải được bài viết"
-              scope="bài viết"
-              retry={() => void post.refetch()}
-            />
-          ) : post.isError ? (
-            <EmptyState
-              title="Bài viết không còn hiển thị"
-              description="Bài có thể đã được ẩn hoặc gỡ. Hãy xem các bài khác của dòng họ."
-              action={
-                <Link className="button button-secondary" to={base}>
-                  Về trang dòng họ
-                </Link>
-              }
-            />
-          ) : (
-            <>
-              <header>
-                <small>
-                  {dateOnly(post.data.publishedAt) ?? 'Bài viết'} ·{' '}
-                  {readingMinutes(post.data.content)} phút đọc
-                </small>
-                <h1>{post.data.title}</h1>
-                {post.data.excerpt?.trim() && <p className="api-site-lead">{post.data.excerpt}</p>}
-              </header>
-              <div className="api-site-article-body">
-                {paragraphs(post.data.content).map((text, index) => (
-                  <p key={index}>{text}</p>
-                ))}
-              </div>
-            </>
-          )}
-        </article>
-      ) : (
-        <div className="api-site">
-          <section className="api-site-hero">
-            <img src="/assets/stitch-hero-temple.jpg" alt="" fetchPriority="high" />
-            <div className="api-site-couplet" aria-hidden="true">
-              Tổ tông công đức thiên niên thịnh
+        <div
+          className={`${presentation!.className} is-guest-site is-article-screen`}
+          data-theme={presentation!.code}
+          style={themeStyle}
+        >
+          <header className="api-clan-site-head is-article-head">
+            <div className="api-clan-site-banner is-compact">
+              <p className="api-clan-site-caption">TRANG DÒNG HỌ</p>
+              <p className="api-clan-site-plaque">{site.data.title}</p>
             </div>
-            <div className="api-site-hero-inner">
-              <small>TRANG DÒNG HỌ</small>
-              <h1>{site.data.title}</h1>
-              <p>{site.data.description}</p>
+            <nav className="api-clan-site-menu" aria-label="Mục trang dòng họ">
+              <Link to={base}>Trang chủ</Link>
+              <Link to={`${base}#bai-viet`} aria-current="page">
+                Bài viết
+              </Link>
+              <Link to={memberLogin}>Đăng nhập</Link>
+            </nav>
+          </header>
+          <div className="api-clan-site-article-wrap">
+            <article className="card api-site-article">
+              <Link className="text-link" to={base}>
+                <ArrowLeft size={16} aria-hidden="true" />
+                {site.data.title}
+              </Link>
+              {post.isPending ? (
+                <WorkspaceSkeleton rows={4} label="Đang mở bài viết…" />
+              ) : post.isError && !postUnavailable(post.error) ? (
+                <WorkspaceProblem
+                  error={post.error}
+                  title="Chưa tải được bài viết"
+                  scope="bài viết"
+                  retry={() => void post.refetch()}
+                />
+              ) : post.isError ? (
+                <EmptyState
+                  title="Bài viết không còn hiển thị"
+                  description="Bài có thể đã được ẩn hoặc gỡ. Hãy xem các bài khác của dòng họ."
+                  action={
+                    <Link className="button button-secondary" to={base}>
+                      Về trang dòng họ
+                    </Link>
+                  }
+                />
+              ) : (
+                <>
+                  <header>
+                    <small>
+                      {dateOnly(post.data.publishedAt) ?? 'Bài viết'} ·{' '}
+                      {readingMinutes(post.data.content)} phút đọc
+                    </small>
+                    <h1>{post.data.title}</h1>
+                    {post.data.excerpt?.trim() && (
+                      <p className="api-site-lead">{post.data.excerpt}</p>
+                    )}
+                  </header>
+                  <div className="api-site-article-body">
+                    {paragraphs(post.data.content).map((text, index) => (
+                      <p key={index}>{text}</p>
+                    ))}
+                  </div>
+                </>
+              )}
+            </article>
+          </div>
+          <footer className="api-clan-site-foot">
+            <div>
+              <strong>{site.data.title}</strong>
+              <small>Trang chia sẻ chính thức của dòng họ trên VietLineage.</small>
+            </div>
+            <nav aria-label="Liên kết cuối trang dòng họ">
+              <Link to={base}>Trang chủ dòng họ</Link>
+              <Link to={`${base}#bai-viet`}>Bài viết</Link>
+              <Link to={memberLogin}>Đăng nhập thành viên</Link>
+            </nav>
+          </footer>
+        </div>
+      ) : (
+        <div
+          className={`${presentation!.className} is-guest-site`}
+          data-theme={presentation!.code}
+          style={themeStyle}
+          id="trang-chu"
+        >
+          <header className="api-clan-site-head">
+            <div className="api-clan-site-banner">
+              <p className="api-clan-site-caption">TRANG DÒNG HỌ</p>
+              <h1 className="api-clan-site-plaque">{site.data.title}</h1>
+            </div>
+            <nav className="api-clan-site-menu" aria-label="Mục trang dòng họ">
+              <a href="#trang-chu" aria-current="page">
+                Trang chủ
+              </a>
+              <a href="#bai-viet">Bài viết</a>
+              <Link to={memberLogin}>Đăng nhập thành viên</Link>
+            </nav>
+          </header>
+          <section className="api-clan-site-intro" aria-labelledby="guest-intro-title">
+            <figure>
+              <img
+                src="/assets/stitch-hero-temple.jpg"
+                alt={`Không gian nhà thờ ${site.data.title}`}
+                fetchPriority="high"
+              />
+            </figure>
+            <div className="api-clan-site-intro-text">
+              <h2 id="guest-intro-title" className="api-clan-site-ribbon">
+                Lời nói đầu
+              </h2>
+              {paragraphs(site.data.description).map((text, index) => (
+                <p key={index}>{text}</p>
+              ))}
               <div className="inline-actions">
                 <a className="button button-primary" href="#bai-viet">
                   <BookOpen size={17} aria-hidden="true" />
                   Đọc bài viết
                 </a>
+                <Link className="button button-secondary" to={memberLogin}>
+                  <LogIn size={17} aria-hidden="true" />
+                  Đăng nhập thành viên
+                </Link>
               </div>
-            </div>
-            <div className="api-site-couplet" aria-hidden="true">
-              Tử tôn hiếu kính vạn đại vinh
             </div>
           </section>
-          <section id="bai-viet" className="api-site-section" aria-labelledby="guest-posts">
-            <div className="api-site-section-heading">
-              <div>
-                <p className="eyebrow">NHỊP SỐNG DÒNG HỌ</p>
-                <h2 id="guest-posts">Bài viết của dòng họ</h2>
-              </div>
-            </div>
+          <section id="bai-viet" className="api-clan-site-block" aria-labelledby="guest-posts">
+            <h2 id="guest-posts" className="api-clan-site-brush">
+              Bài viết của dòng họ
+            </h2>
             {posts.isPending ? (
               <WorkspaceSkeleton rows={3} variant="cards" label="Đang tải bài viết…" />
             ) : posts.isError && !list.length ? (
@@ -342,15 +403,18 @@ export function ApiGuestWebsitePage() {
                 compact
               />
             ) : list.length ? (
-              <div className="api-site-posts">
+              <div className="api-clan-site-posts">
                 {list.map((item, index) => (
                   <Link
                     key={item.slug}
-                    className="api-site-post-card"
+                    className="api-clan-site-post"
                     style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
                     to={`${base}?post=${encodeURIComponent(item.slug)}`}
                   >
-                    <small>{dateOnly(item.publishedAt) ?? 'Bài viết'}</small>
+                    <small>
+                      <CalendarDays size={14} aria-hidden="true" />
+                      {dateOnly(item.publishedAt) ?? 'Bài viết'}
+                    </small>
                     <h3>{item.title}</h3>
                     {summaryOf(item.excerpt) && <p>{summaryOf(item.excerpt)}</p>}
                     <span>
@@ -361,12 +425,12 @@ export function ApiGuestWebsitePage() {
                 ))}
               </div>
             ) : (
-              <section className="card">
+              <div className="card api-clan-site-empty">
                 <EmptyState
                   title="Chưa có bài viết nào"
                   description="Dòng họ chưa chia sẻ bài viết nào. Hãy quay lại sau nhé."
                 />
-              </section>
+              </div>
             )}
             {list.length > 0 && posts.isFetchNextPageError && (
               <WorkspaceProblem
@@ -378,17 +442,27 @@ export function ApiGuestWebsitePage() {
               />
             )}
             {list.length > 0 && posts.hasNextPage && !posts.isFetchNextPageError && (
-              <div className="inline-actions">
-                <button
-                  className="button button-secondary"
-                  disabled={posts.isFetchingNextPage}
-                  onClick={() => void posts.fetchNextPage()}
-                >
-                  {posts.isFetchingNextPage ? 'Đang tải bài viết…' : 'Xem thêm bài viết'}
-                </button>
-              </div>
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={posts.isFetchingNextPage}
+                onClick={() => void posts.fetchNextPage()}
+              >
+                {posts.isFetchingNextPage ? 'Đang tải bài viết…' : 'Xem thêm bài viết'}
+              </button>
             )}
           </section>
+          <footer className="api-clan-site-foot">
+            <div>
+              <strong>{site.data.title}</strong>
+              <small>Trang chia sẻ của dòng họ trên VietLineage.</small>
+            </div>
+            <nav aria-label="Liên kết cuối trang dòng họ">
+              <a href="#trang-chu">Lên đầu trang</a>
+              <a href="#bai-viet">Bài viết của dòng họ</a>
+              <Link to={memberLogin}>Đăng nhập thành viên</Link>
+            </nav>
+          </footer>
         </div>
       )}
     </ApiGuestLayout>

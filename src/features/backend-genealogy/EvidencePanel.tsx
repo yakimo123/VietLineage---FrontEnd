@@ -177,7 +177,7 @@ function EvidenceFile({
       if (action === 'download') {
         const ticket = await repository.evidenceDownload(scope.treeId, evidence.id);
         await downloadEvidenceFile(ticket);
-        return 'Đã tải tệp từ kho lưu trữ được BE cấp quyền.';
+        return 'Đã tải tệp từ kho lưu trữ dòng họ.';
       }
       if (action === 'verify') {
         const result = await repository.evidenceVerify(scope.treeId, evidence.id, evidence.version);
