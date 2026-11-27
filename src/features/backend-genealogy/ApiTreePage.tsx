@@ -42,7 +42,7 @@ import { intentProps } from '@/shared/lib/intent';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { useMemberIntent } from '@/features/backend-members/member-query';
 import { useActiveClan, apiKeys } from '@/features/backend-workspace/clan-context';
-import { MemberQrButton } from '@/features/backend-members/MemberQrButton';
+import { ProfileShareButton } from '@/features/backend-profile-share/ProfileShareButton';
 import { backendWorkspaceRepository } from '@/features/backend-workspace/repository';
 import { formatGenealogyDate, type BackendGraph } from '@/features/backend-workspace/model';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
@@ -1298,13 +1298,26 @@ function TreeWorkspace({
                     <Users size={17} />
                     Tìm quan hệ
                   </Link>
-                  {permittedDetail && !permittedDetail.archived && (
-                    <MemberQrButton
-                      memberId={selected.id}
-                      name={selected.fullName}
-                      treeId={treeId}
-                    />
-                  )}
+                  {(owner || link.data?.memberId === selected.id) &&
+                    permittedDetail &&
+                    !permittedDetail.archived && (
+                      <ProfileShareButton
+                        subject={{ kind: 'MEMBER', treeId, memberId: selected.id, version: permittedDetail.version }}
+                        name={selected.fullName}
+                        needsConsent={
+                          link.data?.memberId !== selected.id &&
+                          selected.lifeStatus !== 'DECEASED'
+                        }
+                        preview={{
+                          fullName: selected.fullName,
+                          gender: permittedDetail.gender ?? undefined,
+                          birthDate: permittedDetail.birthDate ?? undefined,
+                          deathDate: permittedDetail.deathDate ?? undefined,
+                          hometown: permittedDetail.hometown ?? undefined,
+                          biography: permittedDetail.biography ?? undefined,
+                        }}
+                      />
+                    )}
                   {owner && permittedDetail && !permittedDetail.archived && (
                     <div
                       className="api-tree-panel-add"

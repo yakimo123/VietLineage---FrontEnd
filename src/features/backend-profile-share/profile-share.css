@@ -1,0 +1,126 @@
+.profile-share-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 28px;
+}
+.profile-share-columns > div {
+  min-width: 0;
+}
+.profile-share-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 12px 0;
+}
+.profile-share-fields label,
+.profile-share-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.profile-share-columns fieldset {
+  border: 0;
+  padding: 0;
+  margin: 20px 0;
+}
+.profile-share-columns legend {
+  font-weight: 700;
+}
+.profile-share-expiry {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+}
+.profile-share-consent {
+  margin: 16px 0;
+  line-height: 1.6;
+}
+.profile-share-consent input {
+  margin-top: 5px;
+  flex: 0 0 auto;
+}
+.profile-share-result {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-top: 20px;
+}
+.profile-share-result input {
+  width: 100%;
+  min-width: 0;
+}
+.shared-profile-card {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: clamp(24px, 4vw, 48px);
+  border: 1px solid #dedfd2;
+  border-radius: 20px;
+  background: #fffdf7;
+  overflow-wrap: anywhere;
+}
+.shared-profile-card h1 {
+  margin: 12px 0 24px;
+  font-size: clamp(24px, 3vw, 36px);
+  color: #163d2c;
+  line-height: 1.25;
+}
+.shared-profile-portrait {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  margin-bottom: 24px;
+  border-radius: 50%;
+  background: #e9eee4;
+  color: #31543f;
+  overflow: hidden;
+}
+.shared-profile-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.shared-profile-card dl {
+  display: grid;
+  gap: 16px;
+}
+.shared-profile-card dl > div {
+  display: grid;
+  gap: 4px;
+}
+.shared-profile-card dt {
+  color: #687368;
+  font-size: 13px;
+}
+.shared-profile-card dd {
+  margin: 0;
+}
+.shared-profile-biography {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #dedfd2;
+}
+.shared-profile-biography h2 {
+  font-size: 18px;
+}
+.shared-profile-biography p {
+  white-space: pre-wrap;
+  line-height: 1.8;
+}
+.shared-profile-note {
+  max-width: 680px;
+  margin: 24px auto;
+  line-height: 1.7;
+  color: #61715f;
+}
+.profile-share-preview .shared-profile-card {
+  padding: 24px;
+}
+.profile-share-preview .shared-profile-card h1 {
+  font-size: 26px;
+}
+@media (max-width: 700px) {
+  .profile-share-columns {
+    grid-template-columns: 1fr;
+  }
+}

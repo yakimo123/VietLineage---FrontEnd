@@ -10,7 +10,9 @@ import {
   Languages,
   RotateCcw,
   Save,
+  Search,
   Shield,
+  ShieldAlert,
 } from 'lucide-react';
 import { Badge, SavedMark } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
@@ -61,6 +63,7 @@ export function ApiSettingsPage() {
       <div className="privacy-layout">
         <div className="privacy-main">
           <ClanSection owner={owner} />
+          {owner && <TransferOwnershipSection />}
           {tree ? (
             <TreeSettings
               key={tree.id}
@@ -332,6 +335,176 @@ function ClanSection({ owner }: { owner: boolean }) {
           </div>
         )}
       </form>
+    </section>
+  );
+}
+
+function TransferOwnershipSection() {
+  const { clan, clanId, refresh } = useActiveClan();
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [candidateEmail, setCandidateEmail] = useState('');
+  const [candidate, setCandidate] = useState<Awaited<ReturnType<typeof backendClanRepository.candidate>> | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const [searchError, setSearchError] = useState('');
+  const [transferError, setTransferError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+
+  const searchMutation = useMutation({
+    mutationFn: (searchEmail: string) => backendClanRepository.candidate(clanId, searchEmail),
+    onSuccess: (found, searchEmail) => {
+      setCandidate(found);
+      setCandidateEmail(searchEmail);
+      setSearchError('');
+      setConfirmed(false);
+      setTransferError('');
+    },
+    onError: (err) => {
+      setCandidate(null);
+      setSearchError(err instanceof Error ? err.message : 'Không tìm thấy tài khoản.');
+    },
+  });
+
+  const transferMutation = useMutation({
+    mutationFn: (userId: number) => backendClanRepository.transferOwnership(clanId, userId),
+    onSuccess: () => {
+      setSuccessMsg('Đã bàn giao quyền chủ dòng họ thành công.');
+      refresh();
+    },
+    onError: (err) => {
+      setTransferError(err instanceof Error ? err.message : 'Bàn giao quyền chủ thất bại.');
+    },
+  });
+
+  return (
+    <section className="card privacy-section api-settings-section" style={{ borderColor: 'var(--red, #c0392b)' }}>
+      <div className="privacy-section-heading">
+        <span className="privacy-section-icon" style={{ color: '#c0392b' }}>
+          <ShieldAlert size={21} aria-hidden="true" />
+        </span>
+        <div>
+          <h2 style={{ color: '#c0392b' }}>Bàn giao quyền chủ dòng họ</h2>
+          <p>Chuyển giao quyền chủ sở hữu cho thành viên khác trong dòng họ.</p>
+        </div>
+      </div>
+
+      {!open ? (
+        <div>
+          <p className="muted" style={{ marginBottom: 12 }}>
+            Chỉ thực hiện thao tác này khi bạn muốn chuyển giao toàn bộ quyền điều hành và quản lý dòng họ cho một người khác.
+          </p>
+          <button
+            type="button"
+            className="button button-secondary"
+            style={{ borderColor: '#c0392b', color: '#c0392b' }}
+            onClick={() => setOpen(true)}
+          >
+            Bắt đầu bàn giao dòng họ
+          </button>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="privacy-demo-notice" style={{ background: '#fdf2f2', borderColor: '#f5c6cb' }}>
+            <p style={{ color: '#721c24' }}>
+              <strong>Lưu ý quan trọng:</strong> Sau khi bàn giao thành công, bạn sẽ nhận vai trò <strong>Quản trị viên</strong> và không còn là chủ dòng họ <strong>{clan.name}</strong>. Hành động này không thể tự ý hoàn tác.
+            </p>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const target = email.trim();
+              if (target) {
+                searchMutation.mutate(target);
+              }
+            }}
+          >
+            <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              <label className="field" style={{ flex: '1 1 250px', marginBottom: 0 }}>
+                Email tài khoản nhận bàn giao
+                <input
+                  type="email"
+                  className="input"
+                  required
+                  placeholder="nhap.email@example.com"
+                  value={email}
+                  disabled={searchMutation.isPending || transferMutation.isPending}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setCandidate(null);
+                    setConfirmed(false);
+                    setSearchError('');
+                  }}
+                />
+              </label>
+              <button
+                type="submit"
+                className="button button-secondary"
+                disabled={!email.trim() || searchMutation.isPending || transferMutation.isPending}
+              >
+                <Search size={16} /> {searchMutation.isPending ? 'Đang tìm…' : 'Tra cứu'}
+              </button>
+            </div>
+            {searchError && <span className="field-error" style={{ display: 'block', marginTop: 6 }}>{searchError}</span>}
+          </form>
+
+          {candidate && candidateEmail === email.trim() && (
+            <div className="card" style={{ padding: 14, background: '#fafafa', border: '1px solid #e2e8f0' }}>
+              <p><strong>{candidate.fullName}</strong> ({candidate.email})</p>
+              {!candidate.alreadyMember || candidate.membershipStatus !== 'ACTIVE' ? (
+                <p style={{ color: '#c0392b', marginTop: 4 }}>
+                  Tài khoản này chưa phải là thành viên đang hoạt động (ACTIVE) của dòng họ. Không thể bàn giao.
+                </p>
+              ) : (
+                <div style={{ marginTop: 8 }}>
+                  <p style={{ color: '#27ae60', marginBottom: 8 }}>
+                    ✓ Thành viên đang hoạt động trong dòng họ.
+                  </p>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer', marginBottom: 12 }}>
+                    <input
+                      type="checkbox"
+                      checked={confirmed}
+                      disabled={transferMutation.isPending}
+                      onChange={(e) => setConfirmed(e.target.checked)}
+                    />
+                    <span>Tôi xác nhận muốn chuyển giao quyền chủ dòng họ <strong>{clan.name}</strong> cho tài khoản này.</span>
+                  </label>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      style={{ background: '#c0392b', borderColor: '#c0392b' }}
+                      disabled={!confirmed || transferMutation.isPending}
+                      onClick={() => transferMutation.mutate(candidate.userId)}
+                    >
+                      {transferMutation.isPending ? 'Đang bàn giao…' : 'Xác nhận chuyển quyền'}
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-ghost"
+                      disabled={transferMutation.isPending}
+                      onClick={() => {
+                        setCandidate(null);
+                        setEmail('');
+                        setOpen(false);
+                      }}
+                    >
+                      Hủy bỏ
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {transferError && (
+            <p style={{ color: '#c0392b', marginTop: 4 }}>{transferError}</p>
+          )}
+          {successMsg && (
+            <p style={{ color: '#27ae60', marginTop: 4 }}>{successMsg}</p>
+          )}
+        </div>
+      )}
     </section>
   );
 }

@@ -235,6 +235,7 @@ function ClanEdit({ clan, onChanged }: { clan: BackendClan; onChanged: () => voi
         </button>
       </form>
       <ActionFeedback action={action} success="Đã lưu thông tin trên máy chủ." />
+      <TransferOwnership clan={clan} onDone={onChanged} />
       <p className="bc-help">
         Thông tin dòng họ được lưu trực tiếp lên hệ thống. Thao tác xóa dòng họ hiện được khóa để
         tránh mất dữ liệu gia phả.
@@ -526,6 +527,115 @@ function MembershipRow({
     </tr>
   );
 }
+function TransferOwnership({ clan, onDone }: { clan: BackendClan; onDone: () => void }) {
+  const [email, setEmail] = useState('');
+  const [candidateEmail, setCandidateEmail] = useState('');
+  const [candidate, setCandidate] = useState<Awaited<
+    ReturnType<typeof repository.candidate>
+  > | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const search = useBackendAction();
+  const action = useBackendAction();
+
+  const isEligible =
+    candidate !== null &&
+    candidateEmail === email.trim() &&
+    candidate.alreadyMember &&
+    candidate.membershipStatus === 'ACTIVE';
+
+  return (
+    <details className="bc-advanced">
+      <summary className="bc-danger-summary">Bàn giao quyền chủ dòng họ</summary>
+      <div className="bc-card bc-danger-zone">
+        <p className="bc-help">
+          Sau khi bàn giao, tài khoản hiện tại sẽ được gán vai trò{' '}
+          <strong>Quản trị viên</strong> và mất quyền chủ sở hữu. Hành động{' '}
+          <strong>không thể hoàn tác</strong> từ giao diện này.
+        </p>
+        <form
+          className="bc-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const submitted = email.trim();
+            setCandidate(null);
+            setConfirmed(false);
+            search.mutate(async () => {
+              const found = await repository.candidate(clan.id, submitted);
+              setCandidate(found);
+              setCandidateEmail(submitted);
+            });
+          }}
+        >
+          <label>
+            Email tài khoản nhận bàn giao
+            <input
+              type="email"
+              value={email}
+              maxLength={255}
+              required
+              disabled={search.isPending || action.isPending}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setCandidate(null);
+                setConfirmed(false);
+              }}
+            />
+          </label>
+          <button
+            type="submit"
+            className="button button-secondary"
+            disabled={search.isPending || action.isPending}
+          >
+            Tra cứu tài khoản
+          </button>
+          <ActionFeedback action={search} />
+        </form>
+        {candidate && candidateEmail === email.trim() && (
+          <article className="bc-notice">
+            <strong>{candidate.fullName}</strong>
+            <p>
+              {candidate.email} · #{candidate.userId}
+            </p>
+            {!isEligible ? (
+              <p className="bc-warn">
+                Tài khoản này không phải thành viên ACTIVE của dòng họ. Chỉ thành viên đang hoạt
+                động mới có thể nhận bàn giao.
+              </p>
+            ) : (
+              <>
+                <p>Thành viên đang hoạt động · Có thể nhận bàn giao.</p>
+                <label className="bc-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={confirmed}
+                    disabled={action.isPending}
+                    onChange={(e) => setConfirmed(e.target.checked)}
+                  />
+                  Tôi hiểu rằng sau bàn giao, tôi sẽ không còn là chủ dòng họ{' '}
+                  <strong>{clan.name}</strong>.
+                </label>
+                <button
+                  type="button"
+                  className="button button-danger"
+                  disabled={!confirmed || action.isPending}
+                  onClick={() =>
+                    action.mutate(async () => {
+                      await repository.transferOwnership(clan.id, candidate.userId);
+                      onDone();
+                    })
+                  }
+                >
+                  Xác nhận bàn giao dòng họ
+                </button>
+              </>
+            )}
+          </article>
+        )}
+        <ActionFeedback action={action} success="Đã bàn giao dòng họ thành công." />
+      </div>
+    </details>
+  );
+}
 function Invitations({ clanId, identity }: { clanId: number; identity: string }) {
   const [page, setPage] = useState(0),
     action = useBackendAction();
@@ -595,8 +705,7 @@ function Invitations({ clanId, identity }: { clanId: number; identity: string })
     </section>
   );
 }
-function InvitationCard({ invitation }: { invitation: BackendInvitation }) {
-  return (
+function InvitationCard({ invitation }: { invitation: BackendInvitation }) {  return (
     <article>
       <h4>{invitation.inviteeEmail}</h4>
       <p>

@@ -40,6 +40,7 @@ describe('native clan, invitation and account contracts', () => {
                 ? 'DECLINED'
                 : 'PENDING',
           };
+        if (path === '/clans/8/transfer-ownership') return { id: 8, name: 'Nguyễn', ...body };
         if (path === '/clans' || path === '/clans/8') return { id: 8, name: 'Nguyễn', ...body };
         return {};
       },
@@ -258,5 +259,18 @@ describe('native clan, invitation and account contracts', () => {
     await expect(repo.respondInvitation('EXPECTED', 'accept')).rejects.toThrow(
       'Chưa xác nhận được quyết định',
     );
+  });
+  it('sends transfer-ownership to correct path with newOwnerUserId', async () => {
+    await repo.transferOwnership(8, 22);
+    expect(request()[0]).toBe('/clans/8/transfer-ownership');
+    const body = JSON.parse((request()[2] as { body?: string })?.body ?? '{}') as Record<
+      string,
+      unknown
+    >;
+    expect(body).toEqual({ newOwnerUserId: 22 });
+  });
+  it('rejects transferOwnership when server returns mismatched clanId', async () => {
+    apiDataRequest.mockResolvedValue({ id: 99, name: 'Other' });
+    await expect(repo.transferOwnership(8, 22)).rejects.toThrow('không khớp dòng họ đang bàn giao');
   });
 });

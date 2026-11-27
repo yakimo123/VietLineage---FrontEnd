@@ -360,8 +360,8 @@ function CreateReportForm({ clanId, saved }: { clanId: number; saved: () => Prom
           Phản ánh có liên quan đến chủ sở hữu dòng họ
         </label>
         <p>
-          Cùng nội dung gửi lại dùng cùng requestId trong phiên biểu mẫu; thay nội dung sẽ tạo
-          requestId mới. Phản ánh không tự thực hiện sửa/xóa dữ liệu.
+          Gửi lại cùng nội dung sẽ không tạo phản ánh trùng lặp. Phản ánh không tự động thực
+          hiện thay đổi dữ liệu — quản trị viên sẽ xem xét và xử lý.
         </p>
         {problem && <NativeNotice>{problem}</NativeNotice>}
         {!!command.error && <NativeError error={command.error} />}
@@ -450,8 +450,8 @@ function ReportViewer({
       {command.success && <NativeNotice success>{command.success}</NativeNotice>}
       {managed && data.reviewAvailability !== 'AVAILABLE' && (
         <NativeNotice>
-          Lịch sử và thao tác kiểm tra chỉ mở khi máy chủ xác nhận người xem có thể kiểm tra độc
-          lập. Nội dung riêng tư không được khôi phục từ dữ liệu cũ.
+          Phản ánh này chưa sẵn sàng để xem xét hoặc đang được xử lý bởi người khác. Vui lòng
+          thử lại sau.
         </NativeNotice>
       )}
       {managed && data.reviewAvailability === 'AVAILABLE' && (

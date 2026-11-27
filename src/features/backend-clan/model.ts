@@ -71,6 +71,10 @@ export const passwordInput = z
     newPassword: z.string().min(8).max(100).regex(/[a-z]/).regex(/[A-Z]/).regex(/[0-9]/),
   })
   .refine((v) => v.currentPassword !== v.newPassword, 'Mật khẩu mới phải khác mật khẩu hiện tại.');
+export const transferOwnershipInput = z.object({
+  newOwnerUserId: serverId,
+});
+export type TransferOwnershipInput = z.infer<typeof transferOwnershipInput>;
 export type BackendClan = z.infer<typeof clanSchema>;
 export type BackendMembership = z.infer<typeof membershipSchema>;
 export type BackendInvitation = z.infer<typeof invitationSchema>;

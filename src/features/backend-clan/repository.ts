@@ -101,6 +101,16 @@ export const backendClanRepository = {
         description: z.string().max(2000).parse(input.description),
       }),
     ).then((row) => scoped([row], clanId)[0]),
+  transferOwnership: (clanId: number, newOwnerUserId: number) =>
+    apiDataRequest(
+      `/clans/${resourceId(clanId)}/transfer-ownership`,
+      clanSchema,
+      json({ newOwnerUserId: serverId.parse(newOwnerUserId) }),
+    ).then((row) => {
+      if (row.id !== clanId)
+        throw new Error('Dòng họ nhận về không khớp dòng họ đang bàn giao. Hãy tải lại.');
+      return row;
+    }),
   async invitations(clanId: number, page: number, signal?: AbortSignal) {
     const data = await apiDataRequest(
       `/invitations?clanId=${resourceId(clanId)}&page=${pageIndex(page)}&size=20`,

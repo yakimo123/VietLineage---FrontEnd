@@ -237,3 +237,41 @@
     animation: none;
   }
 }
+/* Transfer ownership danger zone */
+.bc-danger-zone {
+  border-left: 3px solid #c0392b;
+  padding-left: 1rem;
+  margin-top: 0.75rem;
+}
+.bc-danger-summary {
+  color: #c0392b;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bc-warn {
+  color: #c0392b;
+  font-size: 0.875rem;
+}
+.bc-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  margin: 0.5rem 0;
+}
+.button-danger {
+  background: #c0392b;
+  color: #fff;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.button-danger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.button-danger:not(:disabled):hover {
+  background: #a93226;
+}
