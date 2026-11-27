@@ -18,6 +18,13 @@ import { useSession } from '@/features/auth/session';
 import { isMockMode } from '@/shared/config/env';
 import { useScrollReveal } from '@/shared/lib/use-scroll-reveal';
 import { homeRevealChoreography, startHomeOpening } from './home-motion';
+import {
+  HomeFaq,
+  HomeFeatureExplorer,
+  HomeOwnershipMatrix,
+  HomeThemesShowcase,
+  HomeWhyDigitize,
+} from './HomeShowcase';
 import './home.css';
 
 /** Each word in its own box, so the heading can rise line by line (it wraps like plain text). */
@@ -120,6 +127,9 @@ export function HomePage() {
           <a onClick={closeMenu} href="#features">
             Tính năng
           </a>
+          <a onClick={closeMenu} href="#clan-themes">
+            Mẫu website
+          </a>
           <a onClick={closeMenu} href="#how-it-works">
             Cách hoạt động
           </a>
@@ -177,6 +187,20 @@ export function HomePage() {
               <ShieldCheck size={17} aria-hidden="true" />
               Gắn kết thế hệ · Tôn trọng sự riêng tư
             </p>
+            <ul className="home-hero-highlights" aria-label="Điểm nổi bật của VietLineage">
+              <li>
+                <strong>6 mẫu di sản</strong>
+                <span>Website riêng dòng họ</span>
+              </li>
+              <li>
+                <strong>Phả đồ trực quan</strong>
+                <span>Đa nhánh · Đa thế hệ</span>
+              </li>
+              <li>
+                <strong>Phê duyệt 2 chiều</strong>
+                <span>Cộng tác &amp; kiểm chứng</span>
+              </li>
+            </ul>
           </div>
           <div className="home-hero-art" data-reveal="" data-reveal-delay="100">
             <figure>
@@ -228,6 +252,7 @@ export function HomePage() {
             Hôm nay — Lưu truyền
           </span>
         </section>
+        <HomeWhyDigitize />
         <section
           className="home-features home-container"
           id="features"
@@ -372,7 +397,9 @@ export function HomePage() {
               </div>
             </div>
           </article>
+          <HomeFeatureExplorer />
         </section>
+        <HomeThemesShowcase startPath={startPath} />
         <section
           className="home-ai-section"
           id="photo-restoration"
@@ -501,7 +528,9 @@ export function HomePage() {
               <Link to="/legal/privacy">Tìm hiểu về quyền riêng tư</Link>
             </div>
           </div>
+          <HomeOwnershipMatrix />
         </section>
+        <HomeFaq />
         <section className="home-final-cta home-container" data-reveal="">
           <p className="home-section-kicker">VIẾT TIẾP CÂU CHUYỆN GIA ĐÌNH</p>
           <h2>Bắt đầu từ một cái tên bạn còn nhớ</h2>
@@ -536,6 +565,7 @@ export function HomePage() {
               <CalendarDays size={15} />
               Sự kiện dòng họ
             </Link>
+            <a href="#clan-themes">6 mẫu website dòng họ</a>
           </nav>
           <nav className="home-footer-column" aria-label="Bắt đầu với VietLineage">
             <h3>Bắt đầu</h3>
