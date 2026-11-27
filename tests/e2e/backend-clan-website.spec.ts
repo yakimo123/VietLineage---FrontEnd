@@ -1097,10 +1097,38 @@ test('public guest website (/families/:slug) renders saved themes (CO_TRANG, GAR
     .toBeGreaterThanOrEqual(8);
   await expectNoSideScroll(page);
   await expectPlainWords(page, 'guest public CO_TRANG');
+  // Full-bleed immersive layout fills the viewport width with whisper-slim utility strips.
+  const box = await themed.boundingBox();
+  expect(box?.width).toBe(1280);
+  const headerBox = await page.locator('.api-guest-header').boundingBox();
+  expect(headerBox?.height ?? 999).toBeLessThanOrEqual(48);
+  const footerBox = await page.locator('.api-guest-footer').boundingBox();
+  expect(footerBox?.height ?? 999).toBeLessThanOrEqual(40);
   await page.screenshot({
     path: testInfo.outputPath('guest-public-co-trang-1280.png'),
     fullPage: true,
   });
+
+  // Switching tabs between "Bài viết" and "Trang chủ" must never jump or clip the top banner.
+  const menu = themed.getByRole('navigation', { name: 'Mục trang dòng họ' });
+  await menu.getByRole('link', { name: 'Bài viết', exact: true }).click();
+  await expect(menu.getByRole('link', { name: 'Bài viết', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(themed.getByRole('heading', { level: 1 })).toBeInViewport();
+  expect(await themed.evaluate((el) => el.scrollTop)).toBe(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(themed.getByRole('heading', { name: 'Lời nói đầu' })).toHaveCount(0);
+  await expect(themed.getByRole('heading', { name: 'Bài viết của dòng họ' })).toBeVisible();
+  await menu.getByRole('link', { name: 'Trang chủ', exact: true }).click();
+  await expect(menu.getByRole('link', { name: 'Trang chủ', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(themed.getByRole('heading', { name: 'Lời nói đầu' })).toBeVisible();
+  expect(await themed.evaluate((el) => el.scrollTop)).toBe(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(themed).toBeVisible();

@@ -934,7 +934,7 @@
   --cs-script: 'Dancing Script', 'Segoe Script', cursive;
   position: relative;
   container-type: inline-size;
-  overflow: hidden;
+  overflow: clip;
   border: 1px solid #e2c27a;
   border-radius: 16px;
   /* Cream paper: soft light and warm age spots over a cream base, with faint fibres. */
@@ -1492,6 +1492,9 @@
     gap: 10px;
     width: min(100%, 340px);
     justify-self: center;
+  }
+  .api-clan-site-menu > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
   .api-clan-site-menu a {
     justify-content: center;
@@ -4162,4 +4165,55 @@ html:has(.api-site-stage.is-full) {
 .api-clan-site-post h3,
 .api-clan-site-post p {
   overflow-wrap: anywhere;
+}
+
+/* Full-bleed public guest website (/families/:slug): spans the full viewport width with generous
+   centered content tracks, eliminating cramped card margins while keeping every theme cohesive. */
+.api-guest.is-immersive .api-guest-grant {
+  justify-content: center;
+  margin: 0;
+  padding: 8px 16px;
+  border-inline: 0;
+  border-top: 0;
+  border-radius: 0;
+}
+.api-clan-site.is-guest-site {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.api-clan-site.is-guest-site .api-clan-site-banner,
+.api-clan-site.is-guest-site .api-clan-site-intro,
+.api-clan-site.is-guest-site .api-clan-site-block,
+.api-clan-site.is-guest-site .api-clan-site-article-wrap {
+  box-sizing: border-box;
+  width: min(1320px, 100%);
+  margin-inline: auto;
+}
+.api-clan-site.is-guest-site.is-look-default .api-clan-site-banner,
+.api-clan-site.is-guest-site.is-look-heritage .api-clan-site-banner {
+  width: 100%;
+}
+.api-clan-site.is-guest-site.is-look-co-trang .api-clan-site-head {
+  padding: 18px clamp(16px, 3vw, 40px) 0;
+}
+.api-clan-site.is-guest-site.is-look-co-trang .api-clan-site-menu {
+  box-sizing: border-box;
+  width: min(1320px, 100%);
+  margin-inline: auto;
+}
+.api-clan-site.is-guest-site .api-clan-site-block {
+  padding-bottom: 44px;
+}
+.api-clan-site.is-guest-site .api-clan-site-foot {
+  margin-top: auto;
+}
+.api-clan-site.is-guest-site.is-look-garden .api-clan-site-foot {
+  box-sizing: border-box;
+  width: min(1320px, calc(100% - 32px));
+  margin: auto auto 20px;
 }

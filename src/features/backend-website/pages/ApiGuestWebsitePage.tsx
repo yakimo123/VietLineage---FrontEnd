@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -188,8 +188,9 @@ function GuestState({
  */
 export function ApiGuestWebsitePage() {
   const { familySlug = '' } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const postSlug = params.get('post');
+  const activeTab: 'home' | 'posts' = params.get('tab') === 'posts' ? 'posts' : 'home';
   const [grant, setGrant] = useState(() => liveGrant(familySlug));
   const [ended, setEnded] = useState(false);
   const token = grant?.token;
@@ -216,8 +217,12 @@ export function ApiGuestWebsitePage() {
     enabled: site.isSuccess && Boolean(postSlug),
     retry: false,
   });
+  const previousPost = useRef<string | null>(postSlug);
   useEffect(() => {
-    window.scrollTo({ top: 0 });
+    if (previousPost.current !== postSlug) {
+      previousPost.current = postSlug;
+      window.scrollTo({ top: 0 });
+    }
   }, [postSlug]);
   // The reading window closes at the server's end time, or as soon as the page or the list
   // stops answering for it (the code was revoked, or the page changed).
@@ -238,6 +243,13 @@ export function ApiGuestWebsitePage() {
     setEnded(false);
     setGrant(next);
   };
+  const selectTab = (next: 'home' | 'posts') => {
+    const updated = new URLSearchParams(params);
+    updated.delete('post');
+    if (next === 'posts') updated.set('tab', 'posts');
+    else updated.delete('tab');
+    setParams(updated, { replace: true, preventScrollReset: true });
+  };
   const base = `/families/${encodeURIComponent(familySlug)}`;
   const list = posts.data?.pages.flatMap((page) => page.content) ?? [];
   const presentation = site.isSuccess
@@ -245,7 +257,11 @@ export function ApiGuestWebsitePage() {
     : null;
   const themeStyle = presentation?.style as CSSProperties | undefined;
   return (
-    <ApiGuestLayout loginTo={memberLogin}>
+    <ApiGuestLayout
+      loginTo={memberLogin}
+      immersive={site.isSuccess}
+      dark={presentation?.look === 'co-trang'}
+    >
       {grant && site.isSuccess && (
         <p className="api-guest-grant" role="status">
           <KeyRound size={16} aria-hidden="true" />
@@ -278,10 +294,10 @@ export function ApiGuestWebsitePage() {
             </div>
             <nav className="api-clan-site-menu" aria-label="Mục trang dòng họ">
               <Link to={base}>Trang chủ</Link>
-              <Link to={`${base}#bai-viet`} aria-current="page">
+              <Link to={`${base}?tab=posts`} aria-current="page">
                 Bài viết
               </Link>
-              <Link to={memberLogin}>Đăng nhập</Link>
+              <Link to={memberLogin}>Đăng nhập thành viên</Link>
             </nav>
           </header>
           <div className="api-clan-site-article-wrap">
@@ -337,7 +353,7 @@ export function ApiGuestWebsitePage() {
             </div>
             <nav aria-label="Liên kết cuối trang dòng họ">
               <Link to={base}>Trang chủ dòng họ</Link>
-              <Link to={`${base}#bai-viet`}>Bài viết</Link>
+              <Link to={`${base}?tab=posts`}>Bài viết</Link>
               <Link to={memberLogin}>Đăng nhập thành viên</Link>
             </nav>
           </footer>
@@ -355,40 +371,65 @@ export function ApiGuestWebsitePage() {
               <h1 className="api-clan-site-plaque">{site.data.title}</h1>
             </div>
             <nav className="api-clan-site-menu" aria-label="Mục trang dòng họ">
-              <a href="#trang-chu" aria-current="page">
+              <a
+                href={base}
+                aria-current={activeTab === 'home' ? 'page' : undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+                  selectTab('home');
+                }}
+              >
                 Trang chủ
               </a>
-              <a href="#bai-viet">Bài viết</a>
+              <a
+                href={`${base}?tab=posts`}
+                aria-current={activeTab === 'posts' ? 'page' : undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+                  selectTab('posts');
+                }}
+              >
+                Bài viết
+              </a>
               <Link to={memberLogin}>Đăng nhập thành viên</Link>
             </nav>
           </header>
-          <section className="api-clan-site-intro" aria-labelledby="guest-intro-title">
-            <figure>
-              <img
-                src="/assets/stitch-hero-temple.jpg"
-                alt={`Không gian nhà thờ ${site.data.title}`}
-                fetchPriority="high"
-              />
-            </figure>
-            <div className="api-clan-site-intro-text">
-              <h2 id="guest-intro-title" className="api-clan-site-ribbon">
-                Lời nói đầu
-              </h2>
-              {paragraphs(site.data.description).map((text, index) => (
-                <p key={index}>{text}</p>
-              ))}
-              <div className="inline-actions">
-                <a className="button button-primary" href="#bai-viet">
-                  <BookOpen size={17} aria-hidden="true" />
-                  Đọc bài viết
-                </a>
-                <Link className="button button-secondary" to={memberLogin}>
-                  <LogIn size={17} aria-hidden="true" />
-                  Đăng nhập thành viên
-                </Link>
+          {activeTab === 'home' && (
+            <section className="api-clan-site-intro" aria-labelledby="guest-intro-title">
+              <figure>
+                <img
+                  src="/assets/stitch-hero-temple.jpg"
+                  alt={`Không gian nhà thờ ${site.data.title}`}
+                  fetchPriority="high"
+                />
+              </figure>
+              <div className="api-clan-site-intro-text">
+                <h2 id="guest-intro-title" className="api-clan-site-ribbon">
+                  Lời nói đầu
+                </h2>
+                {paragraphs(site.data.description).map((text, index) => (
+                  <p key={index}>{text}</p>
+                ))}
+                <div className="inline-actions">
+                  <a
+                    className="button button-primary"
+                    href={`${base}?tab=posts`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      selectTab('posts');
+                    }}
+                  >
+                    <BookOpen size={17} aria-hidden="true" />
+                    Đọc bài viết
+                  </a>
+                  <Link className="button button-secondary" to={memberLogin}>
+                    <LogIn size={17} aria-hidden="true" />
+                    Đăng nhập thành viên
+                  </Link>
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
+          )}
           <section id="bai-viet" className="api-clan-site-block" aria-labelledby="guest-posts">
             <h2 id="guest-posts" className="api-clan-site-brush">
               Bài viết của dòng họ
@@ -458,8 +499,25 @@ export function ApiGuestWebsitePage() {
               <small>Trang chia sẻ của dòng họ trên VietLineage.</small>
             </div>
             <nav aria-label="Liên kết cuối trang dòng họ">
-              <a href="#trang-chu">Lên đầu trang</a>
-              <a href="#bai-viet">Bài viết của dòng họ</a>
+              <a
+                href="#trang-chu"
+                onClick={(event) => {
+                  event.preventDefault();
+                  selectTab('home');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
+                Lên đầu trang
+              </a>
+              <a
+                href={`${base}?tab=posts`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  selectTab('posts');
+                }}
+              >
+                Bài viết của dòng họ
+              </a>
               <Link to={memberLogin}>Đăng nhập thành viên</Link>
             </nav>
           </footer>
