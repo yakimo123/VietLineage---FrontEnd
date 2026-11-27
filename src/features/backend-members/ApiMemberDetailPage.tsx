@@ -229,7 +229,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
   const evidence = useMemberEvidence(treeId, member.id);
   const mine = myLink.data?.memberId === member.id;
   const deceased = member.lifeStatus === 'DECEASED';
-  const tab = resolveProfileTab(searchParams.get('tab'), deceased);
+  const tab = resolveProfileTab(searchParams.get('tab'), false);
   const tabGlide = useGlide<HTMLDivElement>(tab);
   const setTab = (value: MemberProfileTab) => {
     const next = new URLSearchParams(searchParams);

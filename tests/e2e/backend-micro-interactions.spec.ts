@@ -126,10 +126,10 @@ test('an underlined tab row slides its underline (and soft background) to the ne
 }) => {
   const { errors } = await open(page, '/members/9');
   const group = page.locator('.member-detail-tabs');
-  const story = group.getByRole('tab', { name: 'Tiểu sử' });
+  const overview = group.getByRole('tab', { name: 'Hồ sơ' });
   const timeline = group.getByRole('tab', { name: 'Dòng thời gian' });
-  await expect(story).toHaveAttribute('aria-selected', 'true');
-  await expect(story).toHaveCSS('border-bottom-color', GOLD);
+  await expect(overview).toHaveAttribute('aria-selected', 'true');
+  await expect(overview).toHaveCSS('border-bottom-color', GOLD);
   const film = await filmGroup(group);
   await timeline.click();
   const frames = await film();
