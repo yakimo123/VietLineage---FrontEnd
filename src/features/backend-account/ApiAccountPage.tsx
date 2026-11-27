@@ -40,6 +40,7 @@ import { PersonPortrait } from '@/features/backend-members/PersonPortrait';
 import { lifeYears } from '@/features/backend-genealogy/lineage';
 import '@/features/settings/settings.css';
 import './api-account.css';
+import { ProfileShareButton } from '@/features/backend-profile-share/ProfileShareButton';
 
 /** Hồ sơ cá nhân: the signed-in account, its genealogy profile links and security. */
 export function ApiAccountPage() {
@@ -75,6 +76,11 @@ function Account({ account }: { account: BackendAccount }) {
           <p>Tên hiển thị, ảnh đại diện, liên kết với gia phả và bảo mật đăng nhập.</p>
         </div>
         <div className="privacy-header-actions">
+          <ProfileShareButton
+            subject={{ kind: 'USER' }}
+            name={account.fullName}
+            preview={{ fullName: account.fullName, avatarUrl: account.avatarUrl ?? undefined }}
+          />
           <span className="privacy-save-badge" role="status">
             <i aria-hidden="true" />
             {account.emailVerified ? 'Email đã xác minh' : 'Email chưa xác minh'}

@@ -30,7 +30,7 @@ import { ApiError } from '@/shared/api/client';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import { MemberMediaSection } from '@/features/backend-heritage/MemberMediaSection';
-import { MemberQrButton } from './MemberQrButton';
+import { ProfileShareButton } from '@/features/backend-profile-share/ProfileShareButton';
 import {
   problemKind,
   WorkspaceProblem,
@@ -378,6 +378,24 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
         <div>
           <p>HỒ SƠ GIA PHẢ{generation ? ` · ĐỜI THỨ ${generation}` : ''}</p>
           <h2>{mine ? 'Hồ sơ của bạn' : 'Chi tiết thành viên'}</h2>
+        </div>
+        <div className="inline-actions">
+          {(owner || mine) && (
+            <ProfileShareButton
+              subject={{ kind: 'MEMBER', treeId, memberId: member.id, version: member.version }}
+              name={member.fullName}
+              needsConsent={!mine && member.lifeStatus !== 'DECEASED'}
+              preview={{
+                fullName: member.fullName,
+                avatarUrl: member.avatarUrl ?? undefined,
+                gender: member.gender ?? undefined,
+                birthDate: member.birthDate ?? undefined,
+                deathDate: member.deathDate ?? undefined,
+                hometown: member.hometown ?? undefined,
+                biography: member.biography ?? undefined,
+              }}
+            />
+          )}
         </div>
       </div>
       {mine && (

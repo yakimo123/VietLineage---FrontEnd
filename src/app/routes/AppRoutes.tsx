@@ -267,6 +267,12 @@ function RouteEffects() {
   return null;
 }
 
+const PublicProfilePage = lazy(() =>
+  import('@/features/backend-profile-share/PublicProfilePage').then((m) => ({
+    default: m.PublicProfilePage,
+  })),
+);
+
 export function AppRoutes() {
   return (
     <>
@@ -296,6 +302,7 @@ export function AppRoutes() {
             path="/public/members/:publicId"
             element={isMockBuild ? <PublicMemberPage /> : <ApiGuestMemberPage />}
           />
+          <Route path="/shared/profiles/:token" element={<PublicProfilePage />} />
           <Route path="/legal/privacy" element={<LegalPage kind="privacy" />} />
           <Route path="/legal/terms" element={<LegalPage kind="terms" />} />
           {import.meta.env.DEV && import.meta.env.VITE_ENABLE_SCREEN_CATALOG === 'true' && (
