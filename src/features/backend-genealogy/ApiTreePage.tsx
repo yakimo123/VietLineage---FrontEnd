@@ -1303,11 +1303,15 @@ function TreeWorkspace({
                     permittedDetail &&
                     !permittedDetail.archived && (
                       <ProfileShareButton
-                        subject={{ kind: 'MEMBER', treeId, memberId: selected.id, version: permittedDetail.version }}
+                        subject={{
+                          kind: 'MEMBER',
+                          treeId,
+                          memberId: selected.id,
+                          version: permittedDetail.version,
+                        }}
                         name={selected.fullName}
                         needsConsent={
-                          link.data?.memberId !== selected.id &&
-                          selected.lifeStatus !== 'DECEASED'
+                          link.data?.memberId !== selected.id && selected.lifeStatus !== 'DECEASED'
                         }
                         preview={{
                           fullName: selected.fullName,

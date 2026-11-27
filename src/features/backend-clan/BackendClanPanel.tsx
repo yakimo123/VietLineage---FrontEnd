@@ -548,9 +548,8 @@ function TransferOwnership({ clan, onDone }: { clan: BackendClan; onDone: () => 
       <summary className="bc-danger-summary">Bàn giao quyền chủ dòng họ</summary>
       <div className="bc-card bc-danger-zone">
         <p className="bc-help">
-          Sau khi bàn giao, tài khoản hiện tại sẽ được gán vai trò{' '}
-          <strong>Quản trị viên</strong> và mất quyền chủ sở hữu. Hành động{' '}
-          <strong>không thể hoàn tác</strong> từ giao diện này.
+          Sau khi bàn giao, tài khoản hiện tại sẽ được gán vai trò <strong>Quản trị viên</strong> và
+          mất quyền chủ sở hữu. Hành động <strong>không thể hoàn tác</strong> từ giao diện này.
         </p>
         <form
           className="bc-form"
@@ -705,7 +704,8 @@ function Invitations({ clanId, identity }: { clanId: number; identity: string })
     </section>
   );
 }
-function InvitationCard({ invitation }: { invitation: BackendInvitation }) {  return (
+function InvitationCard({ invitation }: { invitation: BackendInvitation }) {
+  return (
     <article>
       <h4>{invitation.inviteeEmail}</h4>
       <p>
