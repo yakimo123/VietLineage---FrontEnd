@@ -31,6 +31,7 @@ import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import { MemberMediaSection } from '@/features/backend-heritage/MemberMediaSection';
 import { ProfileShareButton } from '@/features/backend-profile-share/ProfileShareButton';
+import { MemberQrButton } from './MemberQrButton';
 import {
   problemKind,
   WorkspaceProblem,
@@ -475,6 +476,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                 <BookOpen size={16} />
                 Quan hệ & tư liệu
               </Link>
+              <MemberQrButton memberId={member.id} name={member.fullName} treeId={treeId} />
               <MoreActions>
                 <Link to={`/requests?member=${member.id}`}>
                   <ShieldCheck size={16} aria-hidden="true" />
