@@ -108,7 +108,7 @@ describe('subscription contract (BE module/subscription)', () => {
       'not a url',
     ])
       expect(() => checkoutUrl(bad), bad).toThrow('chưa chuyển trang');
-    expect(() => checkoutUrl(null)).toThrow('chưa trả đường dẫn thanh toán');
+    expect(() => checkoutUrl(null)).toThrow('Chưa có đường dẫn thanh toán');
   });
 
   it('reads which order VNPay returned for, never whether it was paid, and strips vnp_ params', () => {

@@ -161,12 +161,6 @@ export function LoginPage() {
               {mutation.isPending ? 'Đang đăng nhập…' : 'Đăng nhập'}
             </button>
           </form>
-          {!isMockMode && (
-            <p className="login-demo-note">
-              Để giữ an toàn cho tài khoản, bạn sẽ cần đăng nhập lại sau khi tải lại trang hoặc mở
-              tab mới.
-            </p>
-          )}
           <ProviderLinks intent="login" />
           <p className="login-register">
             Chưa có tài khoản?{' '}

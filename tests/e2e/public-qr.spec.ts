@@ -32,18 +32,11 @@ test('mã QR dùng URL công khai và quản lý trạng thái cục bộ', asyn
 });
 
 test('OAuth chỉ chuyển tiếp tới nhà cung cấp, không giả màn chọn tài khoản', async ({ page }) => {
-  for (const route of [
-    '/login/google',
-    '/login/facebook',
-    '/register/google',
-    '/register/facebook',
-  ]) {
+  for (const route of ['/login/google', '/register/google']) {
     await page.goto(route);
     await expect(page.locator('h1')).toBeVisible();
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
     await expect(page.locator('input[type="email"]')).toHaveCount(0);
-    await expect(
-      page.getByRole('button', { name: /Tiếp tục với (Google|Facebook)/ }),
-    ).toBeDisabled();
+    await expect(page.getByRole('button', { name: /Tiếp tục với Google/ })).toBeDisabled();
   }
 });

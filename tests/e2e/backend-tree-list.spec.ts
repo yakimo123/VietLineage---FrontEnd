@@ -103,7 +103,7 @@ test('the sidebar opens the list of the clan’s trees and a tree opens from its
   await page.screenshot({ path: testInfo.outputPath('tree-list.png') });
   await expectPlainWords(page, 'tree list');
   await page.getByRole('button', { name: 'Mở cây Gia phả họ Lê Đình — chi trưởng' }).click();
-  await expect(page).toHaveURL(/\/tree$/);
+  await expect(page).toHaveURL('/tree?clanId=3&treeId=3');
   await expect(page.locator('.api-tree-person')).toHaveCount(15);
   // On one tree the sidebar item stays lit and the breadcrumb leads back to the list.
   const active = sidebar(page).locator('.nav-item.active');
@@ -138,10 +138,20 @@ test('the owner starts another tree and lands on it, empty and ready for profile
       route.fulfill({
         json: envelope(200, {
           ...trees.data,
-          content: created ? [first, second] : [first],
+          content: [first],
           totalElements: created ? 2 : 1,
+          totalPages: created ? 2 : 1,
+          last: !created,
         }),
       }),
+    'GET /family-trees?clanId=3&page=1&size=50': answer(200, {
+      ...trees.data,
+      content: [second],
+      pageNumber: 1,
+      totalElements: 2,
+      totalPages: 2,
+      last: true,
+    }),
     'POST /family-trees': (route) => {
       created = true;
       return route.fulfill({ status: 201, json: envelope(201, second) });
@@ -166,8 +176,17 @@ test('the owner starts another tree and lands on it, empty and ready for profile
   await dialog.getByLabel('Tên cây gia phả').fill('Gia phả chi thứ');
   await dialog.getByLabel('Mô tả ngắn (không bắt buộc)').fill('Nhánh con cháu cụ Lê Đình Phúc.');
   await dialog.getByRole('button', { name: 'Tạo cây gia phả' }).click();
-  await expect(page).toHaveURL(/\/tree$/);
+  await expect(page).toHaveURL('/tree?clanId=3&treeId=4');
   await expect(page.getByRole('heading', { name: 'Chưa có thành viên' })).toBeVisible();
+  await page.getByLabel('Chọn cây gia phả').selectOption('3');
+  await expect(page).toHaveURL('/tree?clanId=3&treeId=3');
+  await expect(page.locator('.api-tree-person')).toHaveCount(15);
+  await page.goBack();
+  await expect(page.getByLabel('Chọn cây gia phả')).toHaveValue('4');
+  await expect(page.getByRole('heading', { name: 'Chưa có thành viên' })).toBeVisible();
+  await go(page, '/tree?clanId=3&treeId=999999');
+  await expect(page.getByRole('heading', { name: 'Không mở được cây gia phả này' })).toBeVisible();
+  await expect(page.locator('.api-tree-person')).toHaveCount(0);
   const write = traffic.writes.find((call) => call.path === '/family-trees')!;
   expect(write.body).toEqual({
     clanId: 3,

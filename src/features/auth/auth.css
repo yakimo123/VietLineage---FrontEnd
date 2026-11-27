@@ -202,18 +202,6 @@
   background: transparent;
   min-height: 48px;
 }
-.facebook-mark {
-  display: grid;
-  place-items: center;
-  width: 21px;
-  height: 21px;
-  border-radius: 50%;
-  background: #1877f2;
-  color: white;
-  font: bold 23px Arial;
-  padding-top: 4px;
-  line-height: 1;
-}
 .login-register {
   text-align: center;
   margin: 24px 0 14px;
@@ -409,24 +397,15 @@
   place-items: center;
   padding: 8px;
 }
-.oauth-provider-mark svg,
-.oauth-provider-mark .facebook-mark {
+.oauth-provider-mark svg {
   width: 60px;
   height: 60px;
-}
-.oauth-provider-mark .facebook-mark {
-  font-size: 65px;
-  padding-top: 12px;
 }
 .oauth-handoff .notice {
   text-align: left;
 }
 .oauth-handoff .text-link {
   justify-self: center;
-}
-.facebook-button {
-  background: #1877f2;
-  color: #fff;
 }
 .oauth-unavailable {
   background: #f4ead7;

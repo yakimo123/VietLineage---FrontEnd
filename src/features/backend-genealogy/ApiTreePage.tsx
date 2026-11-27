@@ -69,6 +69,7 @@ import { treeGenerations } from './generations';
 import { lifeYears } from './lineage';
 import { useMyProfileLink, useSiblingOrders, useTreeGraph, type GraphScope } from './queries';
 import { labels } from './model';
+import { treePath } from './tree-path';
 import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { TreeMemberMenu } from './tree-editor/TreeMemberMenu';
 import { TreeQuickAddDialog } from './tree-editor/TreeQuickAddDialog';
@@ -203,16 +204,45 @@ const isPartial = (graph: BackendGraph) =>
 /** Stitch “Cây gia phả” with the server family graph (several marriages, exact parents). */
 export function ApiTreePage() {
   const { clan, trees, tree, setTreeId, isOwner, userId } = useActiveClan();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
   const owner = isOwner === true;
-  if (!tree) return <NoTree owner={owner} clanName={clan.name} />;
+  const selected = params.has('treeId')
+    ? trees.find(
+        (item) =>
+          (!params.has('clanId') || params.get('clanId') === String(clan.id)) &&
+          String(item.id) === params.get('treeId'),
+      )
+    : tree;
+  useEffect(() => {
+    if (params.has('treeId') && selected && tree?.id !== selected.id) setTreeId(selected.id);
+  }, [params, selected, setTreeId, tree?.id]);
+  if (!selected) {
+    if (!params.has('treeId')) return <NoTree owner={owner} clanName={clan.name} />;
+    return (
+      <EmptyState
+        title="Không mở được cây gia phả này"
+        description="Cây không còn trong danh sách bạn được xem. Hãy chọn một cây khác."
+        action={
+          <Link to="/trees" className="button button-primary">
+            Danh sách cây gia phả
+          </Link>
+        }
+      />
+    );
+  }
   return (
     <TreeWorkspace
-      key={`${userId}:${clan.id}:${tree.id}`}
-      treeId={tree.id}
-      treeName={tree.name}
+      key={`${userId}:${clan.id}:${selected.id}`}
+      treeId={selected.id}
+      treeName={selected.name}
       clanName={clan.name}
       trees={trees}
-      onTree={setTreeId}
+      onTree={(id) => {
+        if (!trees.some((item) => item.id === id)) return;
+        setTreeId(id);
+        void navigate(treePath(clan.id, id));
+      }}
       owner={owner}
     />
   );
@@ -650,7 +680,7 @@ function TreeWorkspace({
         <div>
           <h1>Cây gia phả</h1>
           <p>
-            Dòng họ {clanShortName(clanName)} ·{' '}
+            Dòng họ {clanShortName(clanName)} · {treeName} ·{' '}
             {graph.isPending
               ? 'Đang tải dữ liệu gia phả…'
               : graph.isError

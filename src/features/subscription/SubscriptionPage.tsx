@@ -310,7 +310,7 @@ function CurrentPlan({
           <p>
             {expired
               ? 'Đề xuất xử lý khi hết hạn: tiếp tục xem và tải dữ liệu cũ, tạm dừng bổ sung dữ liệu vượt hạn mức và AI. Không tự xóa gia phả. Đây chưa phải chính sách được nhóm chốt hoặc hạn chế đã áp dụng ở các module khác.'
-              : 'Đơn chờ xác nhận chưa thay thế gói hiện tại. Chỉ kích hoạt khi kiểm tra thành công; khi nối BE, kết quả phải do máy chủ xác nhận.'}
+              : 'Gói hiện tại vẫn có hiệu lực trong khi hệ thống xác nhận thanh toán cho đơn mới.'}
           </p>
         </div>
       )}

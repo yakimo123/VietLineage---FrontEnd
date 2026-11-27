@@ -312,7 +312,7 @@ function CheckoutDialog({
       }
       // The order exists now; an unexpected link stops here and the order stays in history.
       if (order.paymentProvider === 'SEPAY' && !order.transfer)
-        throw new Error('Máy chủ chưa trả thông tin chuyển khoản cho đơn này.');
+        throw new Error('Chưa có thông tin chuyển khoản cho đơn này. Vui lòng thử lại sau.');
       if (order.paymentProvider !== 'SEPAY') checkoutUrl(order.paymentUrl);
       return order;
     },
@@ -368,7 +368,7 @@ function CheckoutDialog({
       <h2 id="api-subscription-checkout-title">Mua gói cho {clanName}</h2>
       <p className="muted">
         Sau khi tạo đơn, VietLineage sẽ hiển thị hướng dẫn chuyển khoản hoặc mở cổng thanh toán. Gói
-        có hiệu lực khi máy chủ xác nhận đã nhận tiền.
+        có hiệu lực sau khi hệ thống xác nhận thanh toán.
       </p>
       <div className="subscription-checkout-summary">
         <div>
@@ -548,7 +548,7 @@ function TransferDialog({
           </div>
         </div>
 
-        <p className="eyebrow">Thanh toán SePay</p>
+        <p className="eyebrow">Thanh toán</p>
         <h2 id="api-subscription-transfer-title">{heading}</h2>
         <p className="muted">{subtitle}</p>
 
@@ -766,7 +766,7 @@ export function ApiSubscriptionPage() {
       if (fresh.state !== 'PENDING')
         throw new Error('Đơn không còn chờ thanh toán. Lịch sử đơn đã được tải lại.');
       if (fresh.paymentProvider === 'SEPAY' && !fresh.transfer)
-        throw new Error('Máy chủ chưa trả thông tin chuyển khoản cho đơn này.');
+        throw new Error('Chưa có thông tin chuyển khoản cho đơn này. Vui lòng thử lại sau.');
       if (fresh.paymentProvider !== 'SEPAY') checkoutUrl(fresh.paymentUrl);
       return fresh;
     },

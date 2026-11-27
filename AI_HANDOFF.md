@@ -2086,3 +2086,12 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   - Mock desktop browser (`desktop-home-upgrade`, `desktop-public-display`, `desktop-navigation`, `desktop-tree-geometry`): đã sửa 1 assertion cũ `'đang được phát triển'` → `'Thư viện di sản'` ở `desktop-home-upgrade.spec.ts:126` và re-verify **PASS**.
   - Kiểm tra trực quan trên Docker BE thật (`127.0.0.1:18080`, đã khôi phục mẫu gốc `RONG_MAY`): mọi màn hình Desktop `1280×720` & Mobile `390×844` có `overflowX = 0`.
   - Push thẳng lên `main` sau khi rebase sạch trên PR #7 (`0b70a6b`) theo xác nhận trực tiếp của Duy (`"đẩy lên main đi được ko, mất nhiều nhánh tùm lum"`), dùng đúng git author `dbao3175 <duytnbce180461@fpt.edu.vn>`, không gắn `Co-Authored-By`.
+
+## Codex — 27/11/2026 — Phiên đăng nhập, chọn cây và lời thanh toán
+
+- Nhánh FE `feat/auth-and-tree-selection` từ `origin/main` `577ce76`, đối chiếu BE `b38716e`.
+- FE khôi phục phiên cùng origin qua cookie HttpOnly của BE và xác minh bằng `GET /users/me`. Web Storage chỉ giữ mã tài khoản để đối chiếu, token ở bộ nhớ. Google Identity Services gửi `{ idToken }` tới `POST /auth/google`. Google thật cần `VITE_GOOGLE_OAUTH_CLIENT_ID` và `GOOGLE_CLIENT_ID` trùng nhau cùng origin được Google cho phép. Đã bỏ Facebook khỏi đăng nhập và đăng ký.
+- Danh sách cây mở đúng `/tree?clanId=...&treeId=...`, đọc các trang cây trong dòng họ đang chọn và từ chối cây ngoài danh sách BE trả. Bộ lọc toàn cây, gia đình, tổ tiên và hậu duệ dùng cách hiển thị hiện có.
+- Gói dịch vụ dùng lời hiển thị thanh toán phổ thông. Kiểm thử hợp đồng SePay vẫn kiểm tra QR, thông tin chuyển khoản và mở lại đơn chờ.
+- Đã kiểm được typecheck, lint, hai build, tách dữ liệu mẫu khỏi build API, và 1.385 unit test. Kiểm tra LF toàn repo đạt khi bỏ khác biệt CRLF của checkout Windows. Đăng nhập email, F5 và đăng xuất đã chạy qua BE thật trên H2 riêng. Đã kiểm tra hợp đồng Google bằng SDK và API giả lập.
+- Nghiệm thu lại trên H2 riêng ở 1280×720 với hai cây. 61 unit test và 36 ca Playwright qua, gồm cả hai ca phiếu tiền mặt và xuất PNG từng vướng. Chưa xác nhận toàn bộ CI trên GitHub.

@@ -590,8 +590,8 @@ export function HomePage() {
             <summary>Thông tin phiên bản &amp; hỗ trợ</summary>
             <p>
               Tài khoản và dữ liệu hư cấu được lưu trên trình duyệt để kiểm thử frontend; chưa đồng
-              bộ máy chủ. Không dùng mật khẩu cá nhân hoặc giấy tờ thật. Đăng nhập Google/Facebook,
-              gửi email và xử lý AI cần được kết nối dịch vụ.
+              bộ máy chủ. Không dùng mật khẩu cá nhân hoặc giấy tờ thật. Đăng nhập Google, gửi email
+              và xử lý AI cần được kết nối dịch vụ.
             </p>
           </details>
         ) : (
