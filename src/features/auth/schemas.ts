@@ -27,7 +27,12 @@ export const loginSchema = z.object({
 });
 export const registerSchema = z
   .object({
-    fullName: z.string().trim().min(2, 'Nhập họ và tên.').max(100),
+    fullName: z
+      .string()
+      .trim()
+      .min(2, 'Nhập họ và tên.')
+      .max(100, 'Họ và tên tối đa 100 ký tự.')
+      .refine((value) => !/[<>]/.test(value), 'Họ và tên không được chứa ký tự < hoặc >.'),
     email: z.string().trim().toLowerCase().pipe(z.email('Địa chỉ email không hợp lệ.')),
     password: passwordSchema,
     confirmPassword: z.string(),

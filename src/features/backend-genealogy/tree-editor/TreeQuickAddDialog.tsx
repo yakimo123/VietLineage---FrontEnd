@@ -5,7 +5,12 @@ import { checkImage, uploadImage } from '@/shared/api/image-upload';
 import { API_SESSION_ENDED, tokenSessionEpoch } from '@/shared/api/token-session';
 import { PanelDialog } from '@/features/backend-workspace/PanelDialog';
 import type { BackendGraph, BackendNode } from '@/features/backend-workspace/model';
-import { draftToDate, emptyDateDraft, type DateDraft } from '@/features/backend-members/date-draft';
+import {
+  draftToDate,
+  emptyDateDraft,
+  validateLifeDateOrder,
+  type DateDraft,
+} from '@/features/backend-members/date-draft';
 import { GenealogyDateField } from '@/features/backend-members/GenealogyDateField';
 import { DuplicateNameWarning } from '@/features/backend-members/DuplicateNameWarning';
 import { SpouseTermsFields } from '@/features/backend-members/RelationTermsFields';
@@ -258,6 +263,7 @@ export function TreeQuickAddDialog({
       avatarUrl: draft.avatarUrl,
       generationLevel: null,
     };
+    validateLifeDateOrder(profile.birthDate, profile.deathDate);
     const plans: RelationPlan[] = [];
     let unnamed: MemberCreate | null = null;
     if (child) {
@@ -339,7 +345,9 @@ export function TreeQuickAddDialog({
     try {
       build(1, draft.fullName.trim());
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Thông tin chưa hợp lệ.');
+      const msg = cause instanceof Error ? cause.message : 'Thông tin chưa hợp lệ.';
+      setError(msg);
+      if (msg === 'Hãy nhập họ và tên.') nameField.current?.focus();
       return;
     }
     submitting.current = true;
@@ -659,10 +667,24 @@ export function TreeQuickAddDialog({
                   autoComplete="off"
                   maxLength={255}
                   ref={nameField}
-                  placeholder="Ví dụ: Lê Đình Bình"
+                  aria-invalid={error === 'Hãy nhập họ và tên.'}
+                  placeholder={(() => {
+                    const surname = (child?.person.fullName ?? spouse?.person.fullName ?? '')
+                      .trim()
+                      .split(/\s+/)[0];
+                    return surname ? `Ví dụ: ${surname} Văn Bình` : 'Nhập họ và tên đầy đủ';
+                  })()}
                   value={draft.fullName}
-                  onChange={(event) => patch({ fullName: event.target.value })}
+                  onChange={(event) => {
+                    patch({ fullName: event.target.value });
+                    if (error === 'Hãy nhập họ và tên.') setError('');
+                  }}
                 />
+                {error === 'Hãy nhập họ và tên.' && (
+                  <span className="field-error" role="alert">
+                    {error}
+                  </span>
+                )}
               </label>
               <label className="field">
                 Giới tính *
@@ -713,6 +735,13 @@ export function TreeQuickAddDialog({
             {photo.message && (
               <span className="field-error" role="alert">
                 {photo.message}
+              </span>
+            )}
+            {(error.includes('Ngày sinh') ||
+              error.includes('Ngày mất') ||
+              error.includes('Ngày giỗ')) && (
+              <span className="field-error" role="alert">
+                {error}
               </span>
             )}
           </section>
@@ -790,11 +819,15 @@ export function TreeQuickAddDialog({
             </div>
           </div>
 
-          {error && (
-            <p className="field-error" role="alert">
-              {error}
-            </p>
-          )}
+          {error &&
+            error !== 'Hãy nhập họ và tên.' &&
+            !error.includes('Ngày sinh') &&
+            !error.includes('Ngày mất') &&
+            !error.includes('Ngày giỗ') && (
+              <p className="field-error" role="alert">
+                {error}
+              </p>
+            )}
           <p className="sr-only" aria-live="polite">
             {busy ? `Đang lưu hồ sơ ${draft.fullName.trim()}` : ''}
           </p>

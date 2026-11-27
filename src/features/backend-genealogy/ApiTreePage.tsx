@@ -382,9 +382,10 @@ function TreeWorkspace({
     [nodes],
   );
   // A new person glides into the middle; a new drawing re-centres at once (see Rearrange).
+  const hasLayout = Boolean(layout);
   useEffect(() => {
     centerSelected(canvas.current, focusId);
-  }, [focusId]);
+  }, [focusId, hasLayout]);
   // Back from adding or editing someone via the card menu: show that person's card in full,
   // even when it sits in the last row, below the fold of a laptop or projector screen.
   const savedFrom = searchParams.get('saved');

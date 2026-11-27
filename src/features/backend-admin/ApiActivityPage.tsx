@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeft,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -257,10 +256,6 @@ function Activity({ treeId }: { treeId: number }) {
                 </select>
               </label>
             )}
-            <Link className="button button-secondary" to="/administration">
-              <ArrowLeft size={16} aria-hidden="true" />
-              Quay lại quản trị
-            </Link>
             <button
               className="button button-primary"
               type="button"

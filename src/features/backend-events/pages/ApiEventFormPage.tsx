@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Flame,
   Info,
+  LockKeyhole,
   MapPin,
   NotebookPen,
   Plus,
@@ -124,6 +125,7 @@ function CancelledEvent() {
 function OwnerOnly() {
   return (
     <EmptyState
+      icon={<LockKeyhole size={30} aria-hidden="true" />}
       title="Chỉ quản trị viên dòng họ được tạo và sửa sự kiện"
       description="Bạn vẫn xem được lịch sự kiện và nhận lời nhắc trong mục Thông báo."
       action={
@@ -315,7 +317,11 @@ function EventForm({ event }: { event?: ServerEvent }) {
           {merged}
         </p>
       )}
-      <form onSubmit={(submitEvent) => void submit(false, submitEvent)} noValidate aria-busy={busy}>
+      <form
+        onSubmit={(submitEvent) => void submit(!base || status === 'DRAFT', submitEvent)}
+        noValidate
+        aria-busy={busy}
+      >
         <fieldset disabled={busy} className="api-form-fieldset">
           <div className="event-form-layout">
             <div className="event-form-sections">
@@ -331,11 +337,20 @@ function EventForm({ event }: { event?: ServerEvent }) {
                       className="input"
                       value={draft.name}
                       maxLength={255}
+                      aria-invalid={error === 'Hãy nhập tên sự kiện.'}
                       placeholder={
-                        memorial ? 'Ví dụ: Giỗ cụ Lê Đình Thuận' : 'Ví dụ: Họp mặt đầu xuân 2027'
+                        memorial ? 'Ví dụ: Giỗ cụ tổ dòng họ' : 'Ví dụ: Họp mặt đầu xuân 2027'
                       }
-                      onChange={(input) => set('name', input.target.value)}
+                      onChange={(input) => {
+                        set('name', input.target.value);
+                        if (error === 'Hãy nhập tên sự kiện.') setError('');
+                      }}
                     />
+                    {error === 'Hãy nhập tên sự kiện.' && (
+                      <span className="field-error" role="alert">
+                        {error}
+                      </span>
+                    )}
                   </label>
                   <label className="field">
                     Loại sự kiện *
@@ -441,8 +456,12 @@ function EventForm({ event }: { event?: ServerEvent }) {
                       className="input"
                       type="date"
                       min={draft.startDate || undefined}
+                      aria-invalid={error === 'Giờ kết thúc cần sau giờ bắt đầu.'}
                       value={draft.endDate}
-                      onChange={(input) => set('endDate', input.target.value)}
+                      onChange={(input) => {
+                        set('endDate', input.target.value);
+                        if (error === 'Giờ kết thúc cần sau giờ bắt đầu.') setError('');
+                      }}
                     />
                   </label>
                   <label className="field">
@@ -450,11 +469,20 @@ function EventForm({ event }: { event?: ServerEvent }) {
                     <input
                       className="input"
                       type="time"
+                      aria-invalid={error === 'Giờ kết thúc cần sau giờ bắt đầu.'}
                       value={draft.endTime}
-                      onChange={(input) => set('endTime', input.target.value)}
+                      onChange={(input) => {
+                        set('endTime', input.target.value);
+                        if (error === 'Giờ kết thúc cần sau giờ bắt đầu.') setError('');
+                      }}
                     />
                   </label>
                 </div>
+                {error === 'Giờ kết thúc cần sau giờ bắt đầu.' && (
+                  <p className="field-error" role="alert">
+                    {error}
+                  </p>
+                )}
                 <p className="muted api-form-hint">
                   Giờ Việt Nam. Bản nháp có thể chưa có ngày; cần ngày bắt đầu khi công bố. Để trống
                   giờ kết thúc nếu sự kiện diễn ra trong ngày.
@@ -588,11 +616,13 @@ function EventForm({ event }: { event?: ServerEvent }) {
               </section>
             </aside>
           </div>
-          {error && (
-            <p className="field-error" role="alert">
-              {error}
-            </p>
-          )}
+          {error &&
+            error !== 'Hãy nhập tên sự kiện.' &&
+            error !== 'Giờ kết thúc cần sau giờ bắt đầu.' && (
+              <p className="field-error" role="alert">
+                {error}
+              </p>
+            )}
           {newer && blocked && (
             <ChangedElsewhere
               event={newer}

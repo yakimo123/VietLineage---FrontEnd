@@ -214,6 +214,7 @@
 @container tree-workspace (max-width: 700px) {
   .api-tree-legend-toggle {
     display: flex;
+    padding: 5px 10px;
   }
   .api-tree-legend-bar:not(.is-open) .genealogy-legend {
     display: none;
@@ -222,10 +223,20 @@
     padding-top: 4px;
     border-top: 1px dashed #e5ddce;
   }
+  .api-tree-page .genealogy-toolbar {
+    padding: 8px 10px;
+    gap: 6px 8px;
+  }
+  .api-tree-page .genealogy-search {
+    min-height: 36px;
+  }
+  .api-tree-page .genealogy-canvas-actions {
+    gap: 6px;
+  }
   .api-tree-page .genealogy-scroll {
-    min-height: 54dvh;
-    height: 56dvh;
-    padding: 14px;
+    min-height: 440px;
+    height: 64dvh;
+    padding: 12px;
   }
   .api-tree-page .genealogy-canvas-hint {
     display: none;
@@ -237,6 +248,23 @@
   .genealogy-member-panel {
     border-top: 1px solid #d8cebc;
     border-left: 0;
+  }
+}
+@media (max-width: 640px) {
+  .api-tree-page .genealogy-page-heading {
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .api-tree-page .genealogy-page-heading h1 {
+    font-size: 20px;
+  }
+  .api-tree-page .genealogy-page-heading .inline-actions {
+    gap: 6px;
+  }
+  .api-tree-page .genealogy-page-heading .button-primary {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 13px;
   }
 }
 /* A tall profile must not push a centred/fitted drawing below a laptop's fold. Each column

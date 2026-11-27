@@ -41,7 +41,13 @@ import { familyOf } from '@/features/backend-genealogy/family-layout';
 import { memberShortcut } from '@/features/backend-genealogy/tree-editor/tree-member-actions';
 import { memberDraft } from '@/features/backend-genealogy/MemberEditor';
 import { useTreeFacts } from './queries';
-import { dateToDraft, draftToDate, emptyDateDraft, type DateDraft } from './date-draft';
+import {
+  dateToDraft,
+  draftToDate,
+  emptyDateDraft,
+  validateLifeDateOrder,
+  type DateDraft,
+} from './date-draft';
 import { GenealogyDateField } from './GenealogyDateField';
 import { MemberPicker } from './MemberPicker';
 import { PersonPortrait } from './PersonPortrait';
@@ -195,6 +201,14 @@ function profilePayload(draft: Draft, treeId: number, member?: NativeMember): Pr
   const names = draft.names.map((name) => ({ ...name, value: name.value.trim() }));
   if (names.some((name) => !name.value))
     throw new Error('Hãy nhập hoặc bỏ dòng tên gọi khác đang trống.');
+  const birthDate = draftToDate(draft.birth, 'Ngày sinh');
+  // Death facts stay as recorded unless the person is marked deceased here or was before.
+  const deathDate = deceased
+    ? draftToDate(draft.death, 'Ngày mất')
+    : member && member.lifeStatus !== 'DECEASED'
+      ? draftToDate(dateToDraft(member.deathDate))
+      : null;
+  validateLifeDateOrder(birthDate, deathDate);
   return {
     familyTreeId: treeId,
     fullName,
@@ -203,13 +217,8 @@ function profilePayload(draft: Draft, treeId: number, member?: NativeMember): Pr
     visibility: draft.restricted ? 'RESTRICTED' : 'MEMBERS_ONLY',
     unknownName: draft.unknownName,
     names,
-    birthDate: draftToDate(draft.birth, 'Ngày sinh'),
-    // Death facts stay as recorded unless the person is marked deceased here or was before.
-    deathDate: deceased
-      ? draftToDate(draft.death, 'Ngày mất')
-      : member && member.lifeStatus !== 'DECEASED'
-        ? draftToDate(dateToDraft(member.deathDate))
-        : null,
+    birthDate,
+    deathDate,
     deathAnniversary: deceased
       ? draftToDate(draft.anniversary, 'Ngày giỗ')
       : member && member.lifeStatus !== 'DECEASED'
@@ -279,6 +288,7 @@ export function ApiMemberCreatePage() {
   if (!isOwner)
     return (
       <EmptyState
+        icon={<LockKeyhole size={30} aria-hidden="true" />}
         title="Chỉ quản trị viên dòng họ được thêm hồ sơ"
         description="Bạn có thể gửi đề xuất chỉnh sửa trên hồ sơ có sẵn hoặc gửi phản ánh để quản trị viên bổ sung người còn thiếu."
         action={
@@ -847,7 +857,7 @@ function MemberForm({
                     className="input"
                     autoComplete="off"
                     maxLength={255}
-                    placeholder="Ví dụ: Lê Đình Bình"
+                    placeholder="Nhập họ và tên đầy đủ"
                     aria-invalid={error === 'Hãy nhập họ và tên.'}
                     aria-describedby={
                       error === 'Hãy nhập họ và tên.' ? 'api-member-fullname-error' : undefined
@@ -912,12 +922,20 @@ function MemberForm({
                     placeholder={
                       derivedGeneration ? `Theo cây: Đời ${derivedGeneration}` : 'Ví dụ: 5'
                     }
+                    aria-invalid={error.includes('Đời thứ')}
                     value={draft.generationLevel}
-                    onChange={(event) =>
-                      set('generationLevel', event.target.value.replace(/\D/g, ''))
-                    }
+                    onChange={(event) => {
+                      set('generationLevel', event.target.value.replace(/\D/g, ''));
+                      if (error.includes('Đời thứ')) setError('');
+                    }}
                   />
-                  <small className="muted">Để trống nếu muốn tính theo quan hệ trên cây.</small>
+                  {error.includes('Đời thứ') ? (
+                    <span className="field-error" role="alert">
+                      {error}
+                    </span>
+                  ) : (
+                    <small className="muted">Để trống nếu muốn tính theo quan hệ trên cây.</small>
+                  )}
                 </label>
                 <label className="field member-field-wide">
                   Quê quán
@@ -962,6 +980,13 @@ function MemberForm({
             {!deceased && (
               <p className="muted member-form-helper">
                 Chọn tình trạng “Đã mất” để ghi ngày mất và ngày giỗ.
+              </p>
+            )}
+            {(error.includes('Ngày sinh') ||
+              error.includes('Ngày mất') ||
+              error.includes('Ngày giỗ')) && (
+              <p className="field-error" role="alert">
+                {error}
               </p>
             )}
           </section>
@@ -1264,11 +1289,16 @@ function MemberForm({
               </label>
             </section>
           )}
-          {error && error !== 'Hãy nhập họ và tên.' && (
-            <p className="field-error" role="alert">
-              {error}
-            </p>
-          )}
+          {error &&
+            error !== 'Hãy nhập họ và tên.' &&
+            !error.includes('Đời thứ') &&
+            !error.includes('Ngày sinh') &&
+            !error.includes('Ngày mất') &&
+            !error.includes('Ngày giỗ') && (
+              <p className="field-error" role="alert">
+                {error}
+              </p>
+            )}
           {merged && (
             <p className="notice" role="status">
               {merged}

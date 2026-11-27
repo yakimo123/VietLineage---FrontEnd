@@ -5,7 +5,7 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  padding: 56px 24px 24px;
+  padding: 40px 24px 20px;
   position: relative;
 }
 .login-back {
@@ -65,34 +65,34 @@
   color: #f3f0e5;
 }
 .login-form-panel {
-  padding: 40px;
+  padding: 28px 36px;
 }
 .login-brand {
   display: flex;
   justify-content: center;
-  margin-bottom: 28px;
+  margin-bottom: 18px;
 }
 .login-brand .brand img {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
 }
 .login-brand .brand strong {
-  font-size: 28px;
+  font-size: 26px;
 }
 .login-brand .brand small {
   font-size: 12px;
 }
 .login-form-panel h2 {
   text-align: center;
-  font-size: 24px;
+  font-size: 23px;
   color: var(--green);
-  margin: 0 0 8px;
+  margin: 0 0 6px;
 }
 .login-subtitle {
   text-align: center;
   color: var(--muted);
   font-size: 13px;
-  margin-bottom: 28px;
+  margin-bottom: 18px;
 }
 .login-form-panel form {
   display: grid;

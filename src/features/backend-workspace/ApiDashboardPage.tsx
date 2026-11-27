@@ -195,7 +195,9 @@ export function ApiDashboardPage() {
           unit="thành viên"
           note={
             trees.length > 1
-              ? `Hồ sơ trong ${trees.length} cây gia phả của dòng họ`
+              ? owner
+                ? `Hồ sơ trong ${trees.length} cây gia phả của dòng họ`
+                : `Hồ sơ bạn được xem trong ${trees.length} cây gia phả`
               : 'Hồ sơ trong gia phả dòng họ'
           }
           state={trees.length ? totalState : 'success'}

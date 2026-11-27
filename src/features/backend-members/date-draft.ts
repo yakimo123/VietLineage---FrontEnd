@@ -109,6 +109,34 @@ export function draftToDate(draft: DateDraft, label = 'Ngày'): GenealogyDate | 
   return value;
 }
 
+/**
+ * Checks chronological sanity between birth and death dates: neither year may exceed the current
+ * year, and a death date cannot precede a birth date when both years are recorded.
+ */
+export function validateLifeDateOrder(
+  birth: GenealogyDate | null | undefined,
+  death: GenealogyDate | null | undefined,
+  nowYear = new Date().getFullYear(),
+) {
+  if (birth?.year != null && birth.year > nowYear)
+    throw new Error(`Ngày sinh: năm sinh không thể lớn hơn năm hiện tại (${nowYear}).`);
+  if (death?.year != null && death.year > nowYear)
+    throw new Error(`Ngày mất: năm mất không thể lớn hơn năm hiện tại (${nowYear}).`);
+  if (birth?.year == null || death?.year == null) return;
+  if (death.year < birth.year) throw new Error('Ngày mất không thể trước ngày sinh.');
+  if (death.year > birth.year) return;
+  if (birth.calendar === death.calendar && birth.month != null && death.month != null) {
+    if (death.month < birth.month) throw new Error('Ngày mất không thể trước ngày sinh.');
+    if (
+      death.month === birth.month &&
+      birth.day != null &&
+      death.day != null &&
+      death.day < birth.day
+    )
+      throw new Error('Ngày mất không thể trước ngày sinh.');
+  }
+}
+
 const pad = (value: number) => String(value).padStart(2, '0');
 
 /** “15/03/1950”, “Tháng 03/1950”, “Khoảng năm 1950”, “Rằm tháng 7 âm lịch”… for reading. */
