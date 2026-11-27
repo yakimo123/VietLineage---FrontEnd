@@ -49,6 +49,7 @@ export function ApiFamilyCanvas({
   onDragState,
   connectorHalo = false,
   interactionScope = '',
+  kinshipPair = null,
 }: {
   layout: FamilyLayout;
   focusId: number | null;
@@ -72,6 +73,7 @@ export function ApiFamilyCanvas({
   onDragState?: (active: boolean) => void;
   connectorHalo?: boolean;
   interactionScope?: string;
+  kinshipPair?: { fromId: number | null; toId: number | null } | null;
 }) {
   const cardWidth = layout.cardWidth ?? CARD_WIDTH;
   const cardHeight = layout.cardHeight ?? CARD_HEIGHT;
@@ -386,6 +388,9 @@ export function ApiFamilyCanvas({
       ))}
       {layout.people.map(({ node, x, y, depth }) => {
         const focused = node.id === focusId;
+        const deceased = node.lifeStatus === 'DECEASED';
+        const isKinshipA = kinshipPair?.fromId === node.id;
+        const isKinshipB = kinshipPair?.toId === node.id;
         const dot = statusDotClass(node.lifeStatus);
         const lineOrder = ink?.order.get(node.id);
         return (
@@ -396,6 +401,8 @@ export function ApiFamilyCanvas({
               data-motion-key={`p:${node.id}`}
               data-person-id={node.id}
               className={`tree-person api-tree-person${focused ? ' tree-person--focus' : ''}${
+                deceased ? ' is-deceased' : ''
+              }${isKinshipA ? ' is-kinship-a' : ''}${isKinshipB ? ' is-kinship-b' : ''}${
                 related.has(node.id) ? ' is-related' : ''
               }${lineOrder !== undefined ? ' is-bloodline' : ''}${
                 node.gender === 'FEMALE' ? ' is-female' : ''
@@ -411,20 +418,25 @@ export function ApiFamilyCanvas({
                 }),
               }}
               aria-pressed={focused}
-              aria-haspopup={onMenu && !arranging ? 'menu' : undefined}
-              aria-expanded={onMenu && !arranging ? menuId === node.id : undefined}
+              aria-haspopup={onMenu && !arranging && !kinshipPair ? 'menu' : undefined}
+              aria-expanded={onMenu && !arranging && !kinshipPair ? menuId === node.id : undefined}
               onClick={(event) => {
                 onSelect(node.id);
-                if (!arranging) onMenu?.(node.id, event.currentTarget);
+                if (!arranging && !kinshipPair) onMenu?.(node.id, event.currentTarget);
               }}
               onContextMenu={(event) => {
-                if (onMenu && !arranging) {
+                if (onMenu && !arranging && !kinshipPair) {
                   event.preventDefault();
                   onSelect(node.id);
                   onMenu(node.id, event.currentTarget);
                 }
               }}
             >
+              {(isKinshipA || isKinshipB) && (
+                <span className="api-tree-kinship-tag" aria-hidden="true">
+                  {isKinshipA ? '1' : '2'}
+                </span>
+              )}
               <Avatar name={node.fullName} />
               <span className="tree-person-copy">
                 <strong>{node.fullName}</strong>
@@ -450,7 +462,9 @@ export function ApiFamilyCanvas({
               data-motion-key={`r:${reference.key}`}
               className={`tree-person api-tree-reference${
                 reference.node.id === focusId ? ' is-target' : ''
-              }${ink?.references.has(reference.key) ? ' is-bloodline' : ''}${
+              }${reference.node.lifeStatus === 'DECEASED' ? ' is-deceased' : ''}${
+                ink?.references.has(reference.key) ? ' is-bloodline' : ''
+              }${
                 kin && (kin.ids.has(reference.node.id) || reference.node.id === exploring)
                   ? ' is-kin'
                   : ''

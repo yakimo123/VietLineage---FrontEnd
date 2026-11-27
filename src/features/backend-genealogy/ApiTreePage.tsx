@@ -14,6 +14,7 @@ import {
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowLeftRight,
   ArrowRight,
   Check,
   Crosshair,
@@ -21,6 +22,7 @@ import {
   GitFork,
   Heart,
   Info,
+  ListTree,
   LoaderCircle,
   Maximize,
   Move,
@@ -37,6 +39,7 @@ import {
   X,
 } from 'lucide-react';
 import { Avatar, Badge, EmptyState, MoreActions, PageSkeleton } from '@/shared/ui';
+import { useGlide } from '@/shared/lib/glide';
 import { preferredScrollBehavior as scrollBehavior } from '@/shared/lib/motion';
 import { intentProps } from '@/shared/lib/intent';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
@@ -88,6 +91,9 @@ import { PlanLimit } from '@/features/backend-subscription/PlanLimit';
 import { subscriptionKeys } from '@/features/backend-subscription/queries';
 
 import { TreeNavigationPanel } from './TreeNavigationPanel';
+import { filterTreeGraph } from './tree-filter';
+import { TreeDirectoryView } from './TreeDirectoryView';
+import { TreeKinshipBar } from './TreeKinshipBar';
 import './tree-editor/tree-editor.css';
 import './tree-editor/tree-appearance.css';
 import '@/features/genealogy/genealogy.css';
@@ -301,17 +307,37 @@ function TreeWorkspace({
   const wholeGraph = useTreeGraph(treeId, null);
   const siblingOrders = useSiblingOrders(treeId);
   const partialGraph = Boolean(graph.data && isPartial(graph.data));
-  const autoLayout = useMemo(
-    () => (graph.data ? layoutFamily(graph.data, siblingOrders.data ?? []) : null),
-    [graph.data, siblingOrders.data],
+  const generations = useMemo(
+    () =>
+      wholeGraph.data && !isPartial(wholeGraph.data) ? treeGenerations(wholeGraph.data) : null,
+    [wholeGraph.data],
   );
-  const scopeKey = `${userId}:${treeId}:${scopeMode}:${scope?.focusMemberId ?? ''}:${depth}:${graph.data?.version ?? ''}`;
+  const numbered = generations && generations.of.size > 0 ? generations : null;
+  const [viewMode, setViewMode] = useState<'diagram' | 'directory'>('diagram');
+  const viewGlide = useGlide<HTMLDivElement>(viewMode);
+  const [hideSpouses, setHideSpouses] = useState(false);
+  const [maxGeneration, setMaxGeneration] = useState<number | null>(null);
+  const [kinshipOpen, setKinshipOpen] = useState(false);
+  const [kinshipFrom, setKinshipFrom] = useState<number | null>(null);
+  const [kinshipTo, setKinshipTo] = useState<number | null>(null);
+  const filtered = useMemo(
+    () =>
+      graph.data ? filterTreeGraph(graph.data, numbered, { hideSpouses, maxGeneration }) : null,
+    [graph.data, numbered, hideSpouses, maxGeneration],
+  );
+  const activeGraph = filtered?.graph ?? graph.data;
+  const autoLayout = useMemo(
+    () => (activeGraph ? layoutFamily(activeGraph, siblingOrders.data ?? []) : null),
+    [activeGraph, siblingOrders.data],
+  );
+  const filterKey = `${hideSpouses ? 'ns' : 's'}:${maxGeneration ?? 'all'}`;
+  const scopeKey = `${userId}:${treeId}:${scopeMode}:${scope?.focusMemberId ?? ''}:${depth}:${filterKey}:${graph.data?.version ?? ''}`;
   const appearanceState = useTreeAppearance(`${userId}:${treeId}`);
   const appearance = appearanceState.appearance;
   // Kept across data refreshes: positions are re-applied to the new drawing.
   const arrangement = useTreeArrangement(
     autoLayout,
-    `${userId}:${treeId}:${scopeMode}:${scope?.focusMemberId ?? ''}:${depth}`,
+    `${userId}:${treeId}:${scopeMode}:${scope?.focusMemberId ?? ''}:${depth}:${filterKey}`,
   );
   const layout = useMemo(
     () =>
@@ -340,13 +366,15 @@ function TreeWorkspace({
   } | null>(null);
   const latestScope = useRef(scopeKey);
   latestScope.current = scopeKey;
-  const generations = useMemo(
-    () =>
-      wholeGraph.data && !isPartial(wholeGraph.data) ? treeGenerations(wholeGraph.data) : null,
-    [wholeGraph.data],
-  );
-  const numbered = generations && generations.of.size > 0 ? generations : null;
   const nodes = graph.data?.nodes;
+  useEffect(() => {
+    if (!kinshipOpen) return;
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setKinshipOpen(false);
+    };
+    window.addEventListener('keydown', onEscape);
+    return () => window.removeEventListener('keydown', onEscape);
+  }, [kinshipOpen]);
   useEffect(() => {
     const host = canvas.current;
     if (!host) return;
@@ -389,6 +417,21 @@ function TreeWorkspace({
       { replace: true },
     );
   };
+  const handleNodeSelect = (id: number) => {
+    if (kinshipOpen) {
+      if (kinshipFrom === null || (kinshipFrom !== null && kinshipTo !== null)) {
+        setKinshipFrom(id);
+        setKinshipTo(null);
+      } else if (id === kinshipFrom) {
+        setKinshipFrom(null);
+      } else {
+        setKinshipTo(id);
+      }
+      return;
+    }
+    select(id);
+  };
+  const kinshipPair = kinshipOpen ? { fromId: kinshipFrom, toId: kinshipTo } : null;
   // Someone reached by name (the search box, a name in the panel, a reference card) or by a link
   // from another screen glows once where they stand, after the view has flown there; from far
   // out the view first zooms in on them.
@@ -691,6 +734,52 @@ function TreeWorkspace({
           </p>
         </div>
         <div className="inline-actions">
+          {graph.data && graph.data.nodes.length > 0 && (
+            <>
+              <div
+                ref={viewGlide.ref}
+                className="api-tree-view-switch"
+                role="group"
+                aria-label="Chế độ xem phả đồ"
+              >
+                <button
+                  type="button"
+                  aria-pressed={viewMode === 'diagram'}
+                  onClick={() => setViewMode('diagram')}
+                >
+                  <GitFork size={14} aria-hidden="true" />
+                  Sơ đồ
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={viewMode === 'directory'}
+                  onClick={() => {
+                    setMenu(null);
+                    setArranging(false);
+                    setViewMode('directory');
+                  }}
+                >
+                  <ListTree size={14} aria-hidden="true" />
+                  Thư mục
+                </button>
+                {viewGlide.pill}
+              </div>
+              <button
+                type="button"
+                className={`button button-secondary api-tree-kinship-trigger${
+                  kinshipOpen ? ' is-active' : ''
+                }`}
+                aria-pressed={kinshipOpen}
+                onClick={() => {
+                  setMenu(null);
+                  setKinshipOpen((open) => !open);
+                }}
+              >
+                <ArrowLeftRight size={15} aria-hidden="true" />
+                Tra xưng hô
+              </button>
+            </>
+          )}
           {trees.length > 1 && (
             <label className="api-tree-switch">
               <GitFork size={16} aria-hidden="true" />
@@ -981,6 +1070,27 @@ function TreeWorkspace({
                 : 'Đã cập nhật hồ sơ.'}
             </p>
           )}
+          {kinshipOpen && (
+            <TreeKinshipBar
+              userId={userId}
+              treeId={treeId}
+              nodes={sortedNodes}
+              generations={numbered}
+              fromId={kinshipFrom}
+              toId={kinshipTo}
+              onPickFrom={setKinshipFrom}
+              onPickTo={setKinshipTo}
+              onSwap={() => {
+                setKinshipFrom(kinshipTo);
+                setKinshipTo(kinshipFrom);
+              }}
+              onReset={() => {
+                setKinshipFrom(null);
+                setKinshipTo(null);
+              }}
+              onClose={() => setKinshipOpen(false)}
+            />
+          )}
           <div className={`genealogy-body${panelOpen && selected ? '' : ' is-panel-closed'}`}>
             <div className="genealogy-canvas-area">
               <div className={`api-tree-legend-bar${legendOpen ? ' is-open' : ''}`}>
@@ -1033,6 +1143,52 @@ function TreeWorkspace({
                     <b />
                     Đã mất
                   </span>
+                  <div className="api-tree-quick-filters" role="group" aria-label="Lọc nhanh sơ đồ">
+                    <button
+                      type="button"
+                      className={`api-tree-filter-chip${hideSpouses ? ' is-active' : ''}`}
+                      aria-pressed={hideSpouses}
+                      onClick={() => setHideSpouses((value) => !value)}
+                    >
+                      {hideSpouses && filtered?.hiddenSpouses
+                        ? `Ẩn hôn phối (${filtered.hiddenSpouses})`
+                        : 'Ẩn hôn phối'}
+                    </button>
+                    {numbered && numbered.count >= 2 && (
+                      <label className="api-tree-gen-cap">
+                        <span className="sr-only">Giới hạn số đời</span>
+                        <select
+                          aria-label="Giới hạn số đời"
+                          value={maxGeneration ?? ''}
+                          onChange={(event) =>
+                            setMaxGeneration(event.target.value ? Number(event.target.value) : null)
+                          }
+                        >
+                          <option value="">Tất cả đời</option>
+                          {Array.from(
+                            { length: Math.min(numbered.count, 10) - 1 },
+                            (_, idx) => idx + 2,
+                          ).map((gen) => (
+                            <option key={gen} value={gen}>
+                              Đến Đời {gen}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {(hideSpouses || maxGeneration !== null) && (
+                      <button
+                        type="button"
+                        className="api-tree-filter-clear"
+                        onClick={() => {
+                          setHideSpouses(false);
+                          setMaxGeneration(null);
+                        }}
+                      >
+                        Xóa lọc
+                      </button>
+                    )}
+                  </div>
                   <details className="api-tree-reading">
                     <summary>
                       <Info size={15} />
@@ -1050,109 +1206,125 @@ function TreeWorkspace({
                 </div>
               </div>
               <div className="api-tree-stage">
-                <div
-                  ref={canvas}
-                  style={
-                    {
-                      ...treeAppearanceStyle(appearance),
-                      '--tree-font-family': treeFontFamily(appearance),
-                    } as CSSProperties
-                  }
-                  className={`genealogy-scroll${isPanning ? ' genealogy-scroll--panning' : ''}${
-                    updating ? ' genealogy-scroll--updating' : ''
-                  }`}
-                  role="region"
-                  tabIndex={0}
-                  aria-label="Sơ đồ gia phả"
-                  aria-describedby="api-tree-canvas-hint"
-                  aria-busy={updating}
-                  onPointerDown={(event) => {
-                    if (
-                      event.button !== 0 ||
-                      event.pointerType === 'touch' ||
-                      (event.target as Element).closest('button, a')
-                    )
-                      return;
-                    drag.current = {
-                      x: event.clientX,
-                      y: event.clientY,
-                      left: event.currentTarget.scrollLeft,
-                      top: event.currentTarget.scrollTop,
-                    };
-                    event.currentTarget.setPointerCapture(event.pointerId);
-                    setIsPanning(true);
-                  }}
-                  onPointerMove={(event) => {
-                    if (!drag.current) return;
-                    event.currentTarget.scrollLeft =
-                      drag.current.left + drag.current.x - event.clientX;
-                    event.currentTarget.scrollTop =
-                      drag.current.top + drag.current.y - event.clientY;
-                  }}
-                  onPointerUp={(event) => {
-                    drag.current = null;
-                    if (event.currentTarget.hasPointerCapture(event.pointerId))
-                      event.currentTarget.releasePointerCapture(event.pointerId);
-                    setIsPanning(false);
-                  }}
-                  onLostPointerCapture={() => {
-                    drag.current = null;
-                    setIsPanning(false);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.target !== event.currentTarget) return;
-                    const directions: Record<string, [number, number]> = {
-                      ArrowLeft: [-80, 0],
-                      ArrowRight: [80, 0],
-                      ArrowUp: [0, -80],
-                      ArrowDown: [0, 80],
-                    };
-                    const direction = directions[event.key];
-                    if (!direction) return;
-                    event.preventDefault();
-                    event.currentTarget.scrollBy({
-                      left: direction[0],
-                      top: direction[1],
-                      behavior: scrollBehavior(),
-                    });
-                  }}
-                >
-                  {layout && (
-                    <Rearrange
-                      layout={layout}
-                      zoom={zoom}
-                      animate={!growing && !arranging && !cardDragging}
-                      viewport={canvas}
-                      onPlaced={() => {
-                        if (!arranging) centerSelected(canvas.current, focusId, 'instant');
-                      }}
-                    >
-                      <ApiFamilyCanvas
+                {viewMode === 'directory' ? (
+                  <TreeDirectoryView
+                    graph={graph.data}
+                    generations={numbered}
+                    filters={{ hideSpouses, maxGeneration }}
+                    focusId={focusId}
+                    kinshipPair={kinshipPair}
+                    onSelect={handleNodeSelect}
+                    onShowOnDiagram={(id) => {
+                      setViewMode('diagram');
+                      requestAnimationFrame(() => find(id));
+                    }}
+                  />
+                ) : (
+                  <div
+                    ref={canvas}
+                    style={
+                      {
+                        ...treeAppearanceStyle(appearance),
+                        '--tree-font-family': treeFontFamily(appearance),
+                      } as CSSProperties
+                    }
+                    className={`genealogy-scroll${isPanning ? ' genealogy-scroll--panning' : ''}${
+                      updating ? ' genealogy-scroll--updating' : ''
+                    }`}
+                    role="region"
+                    tabIndex={0}
+                    aria-label="Sơ đồ gia phả"
+                    aria-describedby="api-tree-canvas-hint"
+                    aria-busy={updating}
+                    onPointerDown={(event) => {
+                      if (
+                        event.button !== 0 ||
+                        event.pointerType === 'touch' ||
+                        (event.target as Element).closest('button, a')
+                      )
+                        return;
+                      drag.current = {
+                        x: event.clientX,
+                        y: event.clientY,
+                        left: event.currentTarget.scrollLeft,
+                        top: event.currentTarget.scrollTop,
+                      };
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                      setIsPanning(true);
+                    }}
+                    onPointerMove={(event) => {
+                      if (!drag.current) return;
+                      event.currentTarget.scrollLeft =
+                        drag.current.left + drag.current.x - event.clientX;
+                      event.currentTarget.scrollTop =
+                        drag.current.top + drag.current.y - event.clientY;
+                    }}
+                    onPointerUp={(event) => {
+                      drag.current = null;
+                      if (event.currentTarget.hasPointerCapture(event.pointerId))
+                        event.currentTarget.releasePointerCapture(event.pointerId);
+                      setIsPanning(false);
+                    }}
+                    onLostPointerCapture={() => {
+                      drag.current = null;
+                      setIsPanning(false);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget) return;
+                      const directions: Record<string, [number, number]> = {
+                        ArrowLeft: [-80, 0],
+                        ArrowRight: [80, 0],
+                        ArrowUp: [0, -80],
+                        ArrowDown: [0, 80],
+                      };
+                      const direction = directions[event.key];
+                      if (!direction) return;
+                      event.preventDefault();
+                      event.currentTarget.scrollBy({
+                        left: direction[0],
+                        top: direction[1],
+                        behavior: scrollBehavior(),
+                      });
+                    }}
+                  >
+                    {layout && (
+                      <Rearrange
                         layout={layout}
-                        focusId={focusId}
-                        onSelect={select}
-                        onFind={find}
-                        reveal={reveal}
-                        onRevealed={() => setReveal(null)}
                         zoom={zoom}
-                        generations={numbered?.of ?? null}
-                        bloodline={growing ? null : bloodline}
-                        growing={growing}
-                        onMenu={openMenu}
-                        menuId={menu?.id ?? null}
-                        arranging={arranging && !updating}
-                        onDragState={setCardDragging}
-                        connectorHalo={!!appearance.imageUrl}
-                        interactionScope={scopeKey}
-                        onMove={(key, point) => {
-                          if (updating || graph.isError) return;
-                          const scale = appearance.fontSize / 14;
-                          arrangement.move(key, { x: point.x / scale, y: point.y / scale });
+                        animate={!growing && !arranging && !cardDragging}
+                        viewport={canvas}
+                        onPlaced={() => {
+                          if (!arranging) centerSelected(canvas.current, focusId, 'instant');
                         }}
-                      />
-                    </Rearrange>
-                  )}
-                </div>
+                      >
+                        <ApiFamilyCanvas
+                          layout={layout}
+                          focusId={focusId}
+                          onSelect={handleNodeSelect}
+                          onFind={find}
+                          reveal={reveal}
+                          onRevealed={() => setReveal(null)}
+                          zoom={zoom}
+                          generations={numbered?.of ?? null}
+                          bloodline={growing ? null : bloodline}
+                          growing={growing}
+                          onMenu={openMenu}
+                          menuId={menu?.id ?? null}
+                          arranging={arranging && !updating}
+                          onDragState={setCardDragging}
+                          connectorHalo={!!appearance.imageUrl}
+                          interactionScope={scopeKey}
+                          kinshipPair={kinshipPair}
+                          onMove={(key, point) => {
+                            if (updating || graph.isError) return;
+                            const scale = appearance.fontSize / 14;
+                            arrangement.move(key, { x: point.x / scale, y: point.y / scale });
+                          }}
+                        />
+                      </Rearrange>
+                    )}
+                  </div>
+                )}
                 {updating && (
                   <p className="api-tree-updating" role="status">
                     <LoaderCircle className="spin" size={15} aria-hidden="true" />
@@ -1169,7 +1341,11 @@ function TreeWorkspace({
               <aside className="genealogy-member-panel">
                 {/* Keyed by person, so the panel settles in afresh for each choice. */}
                 <Fragment key={selected.id}>
-                  <div className="genealogy-selected-avatar">
+                  <div
+                    className={`genealogy-selected-avatar${
+                      selected.lifeStatus === 'DECEASED' ? ' is-deceased' : ''
+                    }`}
+                  >
                     <button
                       type="button"
                       className="icon-button api-tree-panel-close"

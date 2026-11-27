@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { apiDataRequest } from '@/shared/api/client';
 import { pageSchema, graphSchema } from '@/features/backend-workspace/model';
@@ -156,6 +156,28 @@ export function useMemberTotal(treeId: number | undefined, filters: MemberSearch
     retry: false,
     staleTime: 30_000,
   });
+}
+/**
+ * Profiles across every tree of the clan the account may read: the dashboard's total, read from the
+ * same cache entries (one server count per tree). Undefined until every tree has answered,
+ * or when one could not be read.
+ */
+export function useClanMemberTotal(trees: readonly { id: number }[]) {
+  const { userId } = useApiClan();
+  const totals = useQueries({
+    queries: trees.map((item) => ({
+      queryKey: ['api', userId, 'member-total', item.id, {}],
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        const page = await genealogyApi.search(item.id, {}, 0, 1, signal);
+        return page.totalElements ?? page.scopedTotalElements;
+      },
+      retry: false,
+      staleTime: 30_000,
+    })),
+  });
+  return totals.every((query) => query.isSuccess)
+    ? totals.reduce((sum, query) => sum + (query.data ?? 0), 0)
+    : undefined;
 }
 /** The genealogy profile linked to the signed-in account in this tree (confirmed links only). */
 export function useMyProfileLink(treeId: number | undefined) {

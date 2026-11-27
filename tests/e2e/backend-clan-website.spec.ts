@@ -272,9 +272,15 @@ const readerPosts = [
     publishedAt: '2026-10-18T03:19:34Z',
   },
 ];
+/** The next published events recorded on 22/10/2026 (three, all of them). */
+const recordedUpcoming = Object.entries(recording('member').reads).find(([key]) =>
+  key.startsWith('/clans/3/events?page=0&size=3&status=PUBLISHED'),
+)![1].body;
 const publishedPage = (posts: unknown[]): Record<string, Handler> => ({
   'GET /clans/3/website/content': answer(200, readerSite),
   'GET /clans/3/website/content/posts': answer(200, paged(posts, 10)),
+  // Every upcoming read gets the recorded three: the home page asks for 3, the Sự kiện tab for 20.
+  'GET /clans/3/events': (route) => route.fulfill({ json: recordedUpcoming }),
 });
 /** Whether a dragon beside the plaque is drawn, with which picture and which way it faces. */
 const dragon = (page: Page, side: '::before' | '::after') =>
@@ -313,7 +319,7 @@ test('a member reads the clan page laid out like a clan home page, with the next
   await expect(menu.getByRole('link')).toHaveText(['Trang chủ', 'Phả đồ', 'Sự kiện', 'Bài viết']);
   expect(
     await menu.getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href'))),
-  ).toEqual(['#trang-chu', '/tree', '#su-kien', '#bai-viet']);
+  ).toEqual(['/website', '/website?tab=tree', '/website?tab=events', '/website?tab=posts']);
   await expect(menu.getByRole('link', { name: 'Trang chủ' })).toHaveAttribute(
     'aria-current',
     'page',
@@ -333,7 +339,7 @@ test('a member reads the clan page laid out like a clan home page, with the next
   await expect(intro.getByText('Ảnh minh họa', { exact: true })).toHaveCount(0);
   await expect(intro.getByRole('link', { name: 'Xem cây gia phả' })).toHaveAttribute(
     'href',
-    '/tree',
+    '/website?tab=tree',
   );
   await expect(page.getByRole('link', { name: 'Chỉnh sửa trang' })).toHaveCount(0);
   // A member finds the page in the website group, lit, without the owner's editor.
@@ -395,10 +401,17 @@ test('a member reads the clan page laid out like a clan home page, with the next
     });
   await expectPlainWords(page, 'member clan page');
   await expectNoSideScroll(page);
-  // The menu moves within the page.
+  // The menu switches tabs directly inside the clan website shell (including embedded Phả đồ & Sự kiện).
+  await menu.getByRole('link', { name: 'Phả đồ' }).click();
+  await expect(page).toHaveURL(/\/website\?tab=tree$/);
+  await expect(site.locator('.api-tree-person')).not.toHaveCount(0);
+  await expect(site.getByLabel('Thống kê phả đồ')).toContainText('15 thành viên');
+  await expectNoSideScroll(page);
   await menu.getByRole('link', { name: 'Sự kiện' }).click();
-  await expect(page).toHaveURL(/\/website#su-kien$/);
-  await expect(events.getByRole('heading', { name: 'Sự kiện sắp tới' })).toBeInViewport();
+  await expect(page).toHaveURL(/\/website\?tab=events$/);
+  await expect(site.getByRole('heading', { name: 'Lịch sự kiện dòng họ' })).toBeVisible();
+  await menu.getByRole('link', { name: 'Trang chủ' }).click();
+  await expect(page).toHaveURL(/\/website$/);
   // A narrow window keeps miniature twin dragons above the scroll and never scrolls sideways.
   await page.setViewportSize({ width: 390, height: 844 });
   expect((await dragon(page, '::before')).display).toBe('block');
@@ -413,6 +426,109 @@ test('a member reads the clan page laid out like a clan home page, with the next
     page.getByRole('heading', { name: 'Khu vực dành cho quản trị viên dòng họ' }),
   ).toBeVisible();
   expect(traffic.calls.filter((call) => call.path.endsWith('/suggest-slug'))).toEqual([]);
+});
+
+test('the clan website tree keeps its settings around a profile and starts the kinship lookup from it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const member = recording('member');
+  const traffic = await serve(page, member, publishedPage(readerPosts));
+  await signIn(page, member);
+  await go(page, '/website?tab=tree');
+  const site = page.locator('.api-clan-site');
+  await expect(site.locator('.api-tree-person')).not.toHaveCount(0);
+  // Married-in spouses hidden, then a bloodline member (Lê Đình Hòa, #9) opened from the diagram.
+  const hideSpouses = site.getByRole('checkbox', { name: /Ẩn hôn phối/ });
+  await hideSpouses.check();
+  const hoa = site.locator('.api-tree-person[data-person-id="9"]');
+  await hoa.click();
+  await expect(page).toHaveURL(/\/website\?tab=tree&member=9$/);
+  const profile = site.locator('.api-clan-member-view');
+  await expect(profile.getByRole('heading', { name: 'Lê Đình Hòa' })).toBeVisible();
+  // Back on the tree, the reader's filter is still on.
+  await profile.getByRole('button', { name: 'Quay lại phả đồ' }).click();
+  await expect(page).toHaveURL(/\/website\?tab=tree$/);
+  await expect(hideSpouses).toBeChecked();
+  // "Tra xưng hô từ người này" returns to the tree with that member already chosen as Người 1.
+  await hoa.click();
+  await profile.getByRole('button', { name: 'Tra xưng hô từ người này' }).click();
+  await expect(page).toHaveURL(/\/website\?tab=tree$/);
+  const lookup = site.getByRole('region', { name: 'Tra cứu nhanh quan hệ xưng hô' });
+  await expect(lookup).toBeVisible();
+  await expect(lookup.getByLabel('Chọn người thứ nhất')).toHaveValue('9');
+  await expect(hideSpouses).toBeChecked();
+  expect(traffic.misses).toEqual([]);
+  expect(traffic.writes).toEqual([]);
+});
+
+test('the clan website counts every tree like the dashboard and lists every upcoming event', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const member = recording('member');
+  const trees = member.reads['/family-trees?clanId=3&page=0&size=50']!.body as {
+    data: { content: { id: number; name: string }[] };
+  };
+  const search = member.reads['/family-trees/3/members/search?page=0&size=1']!.body as {
+    data: Record<string, unknown>;
+  };
+  const recordedEvents = Object.entries(member.reads).find(([key]) =>
+    key.startsWith('/clans/3/events?page=0&size=3&status=PUBLISHED'),
+  )![1].body as { data: { content: Record<string, unknown>[] } };
+  // A second tree of the clan with its own 27 profiles.
+  const secondTree = { ...trees.data.content[0]!, id: 4, name: 'Gia phả họ Lê Đình — chi thứ' };
+  // Five published events ahead, more than the three the home page shows.
+  const ahead = Array.from({ length: 5 }, (_, index) => ({
+    ...recordedEvents.data.content[0]!,
+    id: 40 + index,
+    name: `Sự kiện sắp tới số ${index + 1}`,
+    startTime: `2026-12-${String(10 + index).padStart(2, '0')}T08:00:00`,
+    endTime: `2026-12-${String(10 + index).padStart(2, '0')}T10:00:00`,
+  }));
+  const traffic = await serve(page, member, {
+    ...publishedPage(readerPosts),
+    'GET /family-trees?clanId=3&page=0&size=50': answer(200, {
+      ...trees.data,
+      content: [...trees.data.content, secondTree],
+      totalElements: 2,
+    }),
+    'GET /family-trees/4/members/search': answer(200, {
+      ...search.data,
+      totalElements: 27,
+      scopedTotalElements: 27,
+    }),
+    'GET /clans/3/events': (route, call) => {
+      const size = Number(call.query.get('size') ?? 12);
+      return route.fulfill({
+        json: envelope(200, {
+          ...paged(ahead.slice(0, size), size),
+          totalElements: ahead.length,
+          totalPages: Math.ceil(ahead.length / size),
+          last: size >= ahead.length,
+        }),
+      });
+    },
+  });
+  await signIn(page, member);
+  await go(page, '/website');
+  // Members across both trees (15 + 27), the same total the dashboard gives.
+  const numbers = page.getByRole('region', { name: 'Tổng quan dòng họ' });
+  await expect(numbers.getByRole('link', { name: /Thành viên/ })).toContainText('42');
+  await expect(numbers.getByRole('link', { name: /Sự kiện sắp tới/ })).toContainText('5');
+  // The home page keeps the next three; the Sự kiện tab lists all five it counted.
+  await expect(
+    page.getByRole('region', { name: 'Sự kiện sắp tới' }).getByRole('listitem'),
+  ).toHaveCount(3);
+  await page
+    .getByRole('navigation', { name: 'Mục trang dòng họ' })
+    .getByRole('link', { name: 'Sự kiện' })
+    .click();
+  const calendar = page.getByRole('region', { name: 'Lịch sự kiện dòng họ' });
+  await expect(calendar.getByRole('listitem')).toHaveCount(5);
+  await expect(calendar).toContainText('Sự kiện sắp tới số 5');
+  expect(traffic.misses).toEqual([]);
+  expect(traffic.writes).toEqual([]);
 });
 
 test('the clan page goes full screen on its own, keeps it while a post is read, and leaves it every way', async ({
@@ -456,14 +572,15 @@ test('the clan page goes full screen on its own, keeps it while a post is read, 
   await expect(page.getByText('Đang xem toàn màn hình. Nhấn Esc để thoát.')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Đường dẫn trang' })).toBeHidden();
   await expectPlainWords(page, 'clan page full screen');
-  // The page scrolls under the switch, which stays at the top.
-  await page
-    .getByRole('navigation', { name: 'Mục trang dòng họ' })
-    .getByRole('link', { name: 'Sự kiện' })
-    .click();
-  await expect(page.getByRole('heading', { name: 'Sự kiện sắp tới' })).toBeInViewport();
+  // Switching clan menu tabs stays inside the full-screen stage with the exit bar visible.
+  const clanNav = page.getByRole('navigation', { name: 'Mục trang dòng họ' });
+  await clanNav.getByRole('link', { name: 'Sự kiện' }).click();
+  await expect(page.getByRole('heading', { name: 'Lịch sự kiện dòng họ' })).toBeInViewport();
   await expect(leave).toBeInViewport();
+  await coversWindow();
   // A post opens from its top inside the full screen, and the way back stays in it.
+  await clanNav.getByRole('link', { name: 'Bài viết' }).click();
+  await coversWindow();
   await page.getByRole('link', { name: new RegExp(post.title) }).click();
   await expect(page.getByRole('heading', { level: 1, name: post.title })).toBeInViewport();
   expect(await stage.evaluate((node) => node.scrollTop)).toBe(0);

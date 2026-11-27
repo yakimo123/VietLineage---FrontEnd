@@ -17,6 +17,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useGlide } from '@/shared/lib/glide';
 
 const whyItems = [
   {
@@ -169,7 +170,7 @@ function ShowcaseVisual({ active }: { active: ShowcaseId }) {
           <span className="home-stage-pill is-gold">Xuất ảnh / PDF</span>
         </div>
         <div className="home-stage-mini-tree">
-          <div className="home-stage-gen">
+          <div className="home-stage-gen is-parents">
             <div className="home-stage-node is-root">
               <small>Đời 1</small>
               <strong>Cụ Trần Văn Đức</strong>
@@ -338,6 +339,7 @@ export function HomeWhyDigitize() {
               key={item.title}
               data-reveal=""
               data-reveal-delay={String(index * 60)}
+              data-spotlight=""
             >
               <span className="home-why-icon" aria-hidden="true">
                 <Icon size={22} />
@@ -354,6 +356,8 @@ export function HomeWhyDigitize() {
 
 export function HomeFeatureExplorer() {
   const [activeId, setActiveId] = useState<ShowcaseId>('tree');
+  const [switched, setSwitched] = useState(false);
+  const tabGlide = useGlide<HTMLDivElement>(activeId);
   const current = showcaseTabs.find((tab) => tab.id === activeId) ?? showcaseTabs[0]!;
   return (
     <div className="home-explorer" data-reveal="">
@@ -363,7 +367,12 @@ export function HomeFeatureExplorer() {
         <p>Chọn từng tính năng bên dưới để xem cách VietLineage đồng hành cùng dòng họ của bạn.</p>
       </div>
       <div className="home-explorer-body">
-        <div className="home-explorer-tabs" role="tablist" aria-label="Danh mục tính năng chi tiết">
+        <div
+          ref={tabGlide.ref}
+          className="home-explorer-tabs"
+          role="tablist"
+          aria-label="Danh mục tính năng chi tiết"
+        >
           {showcaseTabs.map((tab) => {
             const Icon = tab.icon;
             const selected = tab.id === activeId;
@@ -376,16 +385,23 @@ export function HomeFeatureExplorer() {
                 aria-selected={selected}
                 aria-controls={`home-showcase-panel-${tab.id}`}
                 className={selected ? 'home-explorer-tab is-active' : 'home-explorer-tab'}
-                onClick={() => setActiveId(tab.id)}
+                onClick={() => {
+                  if (tab.id !== activeId) {
+                    setSwitched(true);
+                    setActiveId(tab.id);
+                  }
+                }}
               >
                 <Icon size={17} aria-hidden="true" />
                 <span>{tab.label}</span>
               </button>
             );
           })}
+          {tabGlide.pill}
         </div>
         <div
-          className="home-explorer-panel"
+          key={current.id}
+          className={switched ? 'home-explorer-panel is-animated' : 'home-explorer-panel'}
           role="tabpanel"
           id={`home-showcase-panel-${current.id}`}
           aria-labelledby={`home-showcase-tab-${current.id}`}
@@ -497,6 +513,7 @@ const clanThemes: ThemeCard[] = [
 
 export function HomeThemesShowcase({ startPath }: { startPath: string }) {
   const [selectedCode, setSelectedCode] = useState<string>('CO_TRANG');
+  const [switched, setSwitched] = useState(false);
   const active = clanThemes.find((item) => item.code === selectedCode) ?? clanThemes[0]!;
   return (
     <section
@@ -514,7 +531,10 @@ export function HomeThemesShowcase({ startPath }: { startPath: string }) {
         </p>
       </div>
       <div className="home-themes-stage" data-reveal="">
-        <div className={`home-theme-preview is-${active.look}`}>
+        <div
+          key={active.code}
+          className={`home-theme-preview is-${active.look}${switched ? ' is-switching' : ''}`}
+        >
           <div className="home-theme-preview-bar" aria-hidden="true">
             <span className="home-theme-dots">
               <i />
@@ -575,8 +595,14 @@ export function HomeThemesShowcase({ startPath }: { startPath: string }) {
                 type="button"
                 role="radio"
                 aria-checked={isSelected}
+                data-spotlight=""
                 className={isSelected ? 'home-theme-card is-selected' : 'home-theme-card'}
-                onClick={() => setSelectedCode(theme.code)}
+                onClick={() => {
+                  if (theme.code !== active.code) {
+                    setSwitched(true);
+                    setSelectedCode(theme.code);
+                  }
+                }}
               >
                 <span className="home-theme-swatches" aria-hidden="true">
                   {theme.swatches.map((color) => (
@@ -599,7 +625,7 @@ export function HomeThemesShowcase({ startPath }: { startPath: string }) {
 export function HomeOwnershipMatrix() {
   return (
     <div className="home-ownership" data-reveal="">
-      <div className="home-ownership-col">
+      <div className="home-ownership-col" data-spotlight="">
         <p className="home-ownership-kicker">
           <Users size={15} aria-hidden="true" />
           DÒNG HỌ TOÀN QUYỀN LÀM CHỦ
@@ -620,7 +646,7 @@ export function HomeOwnershipMatrix() {
           </li>
         </ul>
       </div>
-      <div className="home-ownership-col is-platform">
+      <div className="home-ownership-col is-platform" data-spotlight="">
         <p className="home-ownership-kicker">
           <Layers size={15} aria-hidden="true" />
           VIETLINEAGE CAM KẾT VẬN HÀNH

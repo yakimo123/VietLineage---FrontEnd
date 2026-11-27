@@ -98,6 +98,9 @@ function playCopy(copy: HTMLElement): Animation[] {
       260,
     ),
     ...play(copy.querySelector('.home-hero-assurance'), fade, 200, 280),
+    ...[...copy.querySelectorAll<HTMLElement>('.home-hero-highlights > li')].flatMap(
+      (item, index) => play(item, rise('10px'), 280 + index * 70, 420),
+    ),
   ];
 }
 
@@ -234,6 +237,35 @@ export function drawTimeline(timeline: Element, start: number): Animation[] {
 /** Extra motion for blocks further down as they scroll into view (see `useScrollReveal`). */
 export function homeRevealChoreography(element: HTMLElement): Animation[] {
   if (element.matches('.home-timeline')) return drawTimeline(element, 120);
+  if (element.matches('.home-why-card')) {
+    const icon = element.querySelector('.home-why-icon');
+    return play(
+      icon,
+      [
+        { opacity: 0, scale: '0.78' },
+        { opacity: 1, scale: '1' },
+      ],
+      110,
+      360,
+    );
+  }
+  if (element.matches('.home-ownership')) {
+    return [...element.querySelectorAll<HTMLElement>('li')].flatMap((row, index) =>
+      play(row, rise('8px'), 90 + index * 55, 340),
+    );
+  }
+  if (element.matches('.home-process > article')) {
+    const badge = element.querySelector(':scope > span');
+    return play(
+      badge,
+      [
+        { opacity: 0, scale: '0.72' },
+        { opacity: 1, scale: '1' },
+      ],
+      80,
+      380,
+    );
+  }
   const family = element.querySelector('.home-tree-art .home-family-illustration');
   return family ? drawFamily(family, 200) : [];
 }
