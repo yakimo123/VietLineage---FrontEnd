@@ -154,6 +154,9 @@
   gap: 8px;
   font-size: 12px;
 }
+.login-options-end {
+  justify-content: flex-end;
+}
 .login-options label {
   display: flex;
   align-items: center;
@@ -191,6 +194,9 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
+}
+.login-providers-single {
+  grid-template-columns: 1fr;
 }
 .login-providers .button {
   background: transparent;
@@ -250,14 +256,33 @@
   color: #fff;
   margin-bottom: 20px;
 }
+.auth-page {
+  padding: 40px 24px 20px;
+}
 .auth-page .login-photo {
-  min-height: 740px;
+  min-height: 580px;
 }
 .auth-page .login-form-panel {
-  padding: 36px;
+  padding: 26px 34px;
+}
+.auth-page .login-brand {
+  margin-bottom: 14px;
+}
+.auth-page .login-subtitle {
+  margin-bottom: 16px;
 }
 .auth-page .login-form-panel form {
-  gap: 16px;
+  gap: 11px;
+}
+.auth-page .login-input .input,
+.auth-page .password-control .input {
+  min-height: 42px;
+}
+.auth-page .login-divider {
+  margin: 14px 0;
+}
+.auth-page .login-register {
+  margin: 14px 0 4px;
 }
 .auth-help {
   font-size: 11px;

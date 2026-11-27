@@ -146,6 +146,7 @@ function UsageCards({
       used: usage.memberCount,
       max: usage.subscription.maxMembers,
       unit: 'hồ sơ',
+      note: 'Tính cả hồ sơ đang lưu trữ trên mọi cây',
       exceeded: usage.membersExceeded,
     },
     ...(restoration && restoration.limit > 0
@@ -163,7 +164,7 @@ function UsageCards({
   ];
   return (
     <div className="subscription-usage-grid api-subscription-usage">
-      {items.map(({ icon: Icon, label, used, max, unit, exceeded }) => (
+      {items.map(({ icon: Icon, label, used, max, unit, note, exceeded }) => (
         <div className="card subscription-usage" key={label}>
           <span>
             <Icon size={18} aria-hidden="true" />
@@ -186,6 +187,7 @@ function UsageCards({
           >
             <i style={{ width: `${usagePercent(used, max)}%` }} />
           </div>
+          {note && <small className="muted">{note}</small>}
         </div>
       ))}
     </div>

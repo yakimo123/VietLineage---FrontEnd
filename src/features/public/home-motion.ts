@@ -90,9 +90,14 @@ function playCopy(copy: HTMLElement): Animation[] {
         )
       : []),
     ...play(copy.querySelector('.home-hero-description'), rise('10px'), 300, 560),
-    // Links never move: the actions and the note below them only fade in place.
-    ...play(copy.querySelector('.home-hero-actions'), fade, 420, 400),
-    ...play(copy.querySelector('.home-hero-assurance'), fade, 520, 360),
+    // Links never move: keep hero CTAs legible immediately and settle smoothly.
+    ...play(
+      copy.querySelector('.home-hero-actions'),
+      [{ opacity: 0.78 }, { opacity: 1 }],
+      100,
+      260,
+    ),
+    ...play(copy.querySelector('.home-hero-assurance'), fade, 200, 280),
   ];
 }
 

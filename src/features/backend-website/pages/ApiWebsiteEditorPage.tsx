@@ -649,7 +649,7 @@ function WebsiteEditor({
               </button>
             </div>
           </EditorSection>
-          <div className="public-editor-savebar">
+          <div className={`public-editor-savebar${dirty ? ' is-dirty' : ''}`}>
             <span role="status" aria-live="polite">
               <i className={dirty ? 'pending' : ''} />
               {busy

@@ -581,7 +581,7 @@ function MemberForm({
       setPhoto({
         state: 'failed',
         message: isUnavailableFeature(cause)
-          ? 'Dịch vụ lưu ảnh đang được hoàn thiện. Hồ sơ vẫn lưu được, ảnh có thể thêm sau.'
+          ? 'Hiện chưa thể tải ảnh lên. Hồ sơ vẫn lưu được bình thường và bạn có thể thêm ảnh sau.'
           : cause instanceof Error
             ? cause.message
             : 'Chưa tải được ảnh.',
@@ -849,9 +849,20 @@ function MemberForm({
                     maxLength={255}
                     placeholder="Ví dụ: Lê Đình Bình"
                     aria-invalid={error === 'Hãy nhập họ và tên.'}
+                    aria-describedby={
+                      error === 'Hãy nhập họ và tên.' ? 'api-member-fullname-error' : undefined
+                    }
                     value={draft.fullName}
-                    onChange={(event) => set('fullName', event.target.value)}
+                    onChange={(event) => {
+                      set('fullName', event.target.value);
+                      if (error === 'Hãy nhập họ và tên.') setError('');
+                    }}
                   />
+                  {error === 'Hãy nhập họ và tên.' && (
+                    <span id="api-member-fullname-error" className="field-error" role="alert">
+                      {error}
+                    </span>
+                  )}
                 </label>
                 <label className="field">
                   Giới tính
@@ -908,7 +919,7 @@ function MemberForm({
                   />
                   <small className="muted">Để trống nếu muốn tính theo quan hệ trên cây.</small>
                 </label>
-                <label className="field">
+                <label className="field member-field-wide">
                   Quê quán
                   <input
                     className="input"
@@ -1153,21 +1164,23 @@ function MemberForm({
                     biết mẹ hoặc cha thì thêm con từ cây và chọn “Chưa rõ tên”.
                   </p>
                 )}
-                <MemberPicker
-                  label={current?.partners.length ? 'Thêm vợ/chồng' : 'Vợ/chồng'}
-                  value={draft.spouseId}
-                  onChange={(id) => set('spouseId', id)}
-                  people={people}
-                  generations={generations}
-                  exclude={[
-                    ...exclude,
-                    ...(current?.partners.map((p) => p.node.id) ?? []),
-                    ...(draft.fatherId ? [draft.fatherId] : []),
-                    ...(draft.motherId ? [draft.motherId] : []),
-                  ]}
-                  prefer={(node) => node.gender !== draft.gender}
-                  helper="Người đã có trong cây gia phả."
-                />
+                <div className="member-field-wide">
+                  <MemberPicker
+                    label={current?.partners.length ? 'Thêm vợ/chồng' : 'Vợ/chồng'}
+                    value={draft.spouseId}
+                    onChange={(id) => set('spouseId', id)}
+                    people={people}
+                    generations={generations}
+                    exclude={[
+                      ...exclude,
+                      ...(current?.partners.map((p) => p.node.id) ?? []),
+                      ...(draft.fatherId ? [draft.fatherId] : []),
+                      ...(draft.motherId ? [draft.motherId] : []),
+                    ]}
+                    prefer={(node) => node.gender !== draft.gender}
+                    helper="Người đã có trong cây gia phả."
+                  />
+                </div>
                 {draft.spouseId && (
                   <SpouseTermsFields
                     value={draft}
@@ -1251,7 +1264,7 @@ function MemberForm({
               </label>
             </section>
           )}
-          {error && (
+          {error && error !== 'Hãy nhập họ và tên.' && (
             <p className="field-error" role="alert">
               {error}
             </p>

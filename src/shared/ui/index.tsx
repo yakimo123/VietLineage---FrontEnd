@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { SearchX, LoaderCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -51,7 +51,19 @@ export function Badge({
   return <span className={`badge badge-${tone}`}>{children}</span>;
 }
 
-export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
+export function Avatar({
+  name,
+  src,
+  size = 'md',
+}: {
+  name: string;
+  src?: string | null;
+  size?: 'sm' | 'md' | 'lg';
+}) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => {
+    setBroken(false);
+  }, [src]);
   // Letters only, so “Nguyễn Văn A — chi trưởng”, “(ghi chú)” or an email never yield “—”, “(” or “@”.
   const initials = name
     .replace(/\([^)]*\)/g, ' ')
@@ -60,9 +72,14 @@ export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md'
     .slice(-2)
     .map((part) => part[0]!.toLocaleUpperCase('vi'))
     .join('');
+  const imageUrl = !broken && src && /^https?:\/\/|^\//i.test(src.trim()) ? src.trim() : null;
   return (
     <span className={`avatar avatar-${size}`} aria-hidden="true">
-      {initials}
+      {imageUrl ? (
+        <img src={imageUrl} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+      ) : (
+        initials
+      )}
     </span>
   );
 }

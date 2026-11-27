@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Mail, UserRound } from 'lucide-react';
 import { AuthPanel, PasswordField, ProviderLinks } from './components/AuthPanel';
-import { authenticationDestination, authenticationPath, registerSchema } from './schemas';
+import {
+  authenticationDestination,
+  authenticationPath,
+  firstFieldErrors,
+  registerSchema,
+} from './schemas';
 import { authApi } from './api/auth-api';
 import { isMockMode } from '@/shared/config/env';
 import { useSession } from './session';
@@ -101,11 +106,7 @@ export function RegisterPage() {
               if (pending) return;
               const parsed = registerSchema.safeParse(values);
               if (!parsed.success) {
-                setErrors(
-                  Object.fromEntries(
-                    parsed.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
-                  ),
-                );
+                setErrors(firstFieldErrors(parsed.error.issues));
                 focusFirstInvalidControl(event.currentTarget);
                 return;
               }

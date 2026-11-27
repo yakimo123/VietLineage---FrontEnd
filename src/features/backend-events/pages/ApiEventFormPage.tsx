@@ -549,10 +549,19 @@ function EventForm({ event }: { event?: ServerEvent }) {
               <section className="card">
                 <h2>Xem trước thẻ sự kiện</h2>
                 <div className="event-preview-card">
-                  <div className="event-preview-date">
-                    <span>THG {previewDate ? previewDate.month : '—'}</span>
-                    <strong>{previewDate ? previewDate.day : '—'}</strong>
-                    <span>{previewDate ? previewDate.year : '—'}</span>
+                  <div className={`event-preview-date${previewDate ? '' : ' is-empty'}`}>
+                    {previewDate ? (
+                      <>
+                        <span>THG {previewDate.month}</span>
+                        <strong>{previewDate.day}</strong>
+                        <span>{previewDate.year}</span>
+                      </>
+                    ) : (
+                      <>
+                        <CalendarDays size={22} aria-hidden="true" />
+                        <span>Chưa chọn ngày</span>
+                      </>
+                    )}
                   </div>
                   <div>
                     <Badge tone="gold">{eventTypeLabels[draft.type]}</Badge>

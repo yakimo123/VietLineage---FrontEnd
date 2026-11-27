@@ -289,7 +289,6 @@ export function HomePage() {
                     alt="Nghi lễ truyền thống tại từ đường"
                     width="3840"
                     height="2160"
-                    loading="lazy"
                   />
                   <figcaption>Khoảnh khắc nghi lễ</figcaption>
                 </figure>
@@ -386,25 +385,18 @@ export function HomePage() {
               <h2 id="home-restoration-title">Phục hồi ảnh cũ bằng AI</h2>
               <p>Gìn giữ những gương mặt và khoảnh khắc thân thương qua từng thế hệ.</p>
             </div>
-            <div className="home-photo-comparison" data-reveal="">
+            <div className="home-photo-comparison">
               <img
                 src="/assets/stitch-family-memory.jpg"
                 alt="Ảnh gia đình nhiều thế hệ trước cổng từ đường"
                 width="512"
                 height="279"
-                loading="lazy"
               />
               <div
                 className="home-photo-before"
                 style={{ clipPath: `inset(0 ${100 - comparison}% 0 0)` }}
               >
-                <img
-                  src="/assets/stitch-family-memory.jpg"
-                  alt=""
-                  width="512"
-                  height="279"
-                  loading="lazy"
-                />
+                <img src="/assets/stitch-family-memory.jpg" alt="" width="512" height="279" />
               </div>
               <span className="home-photo-label home-photo-label-before">Hiệu ứng ảnh cũ</span>
               <span className="home-photo-label home-photo-label-after">Ảnh tư liệu</span>
@@ -576,9 +568,8 @@ export function HomePage() {
           <details className="home-support-note home-container">
             <summary>Thông tin hỗ trợ</summary>
             <p>
-              Quyền xem gia phả và tư liệu được quản lý theo từng dòng họ. Đăng nhập bằng
-              Google/Facebook và phục chế ảnh bằng AI đang được hoàn thiện; trong ứng dụng, các mục
-              chưa sẵn sàng được ghi rõ “Đang hoàn thiện”.
+              Quyền xem gia phả và tư liệu được quản lý chặt chẽ theo từng dòng họ. Liên hệ quản trị
+              viên dòng họ khi cần hỗ trợ truy cập hoặc cập nhật thông tin.
             </p>
           </details>
         )}

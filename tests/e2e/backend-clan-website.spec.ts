@@ -216,7 +216,7 @@ test('account changes send only name and photo; an SMS that cannot go out is nev
   ).toBeVisible();
   await page.getByRole('textbox', { name: /Số điện thoại/ }).fill('0912345678');
   await page.getByRole('button', { name: 'Gửi mã xác minh' }).click();
-  await expect(page.getByText('Xác minh qua tin nhắn đang hoàn thiện')).toBeVisible();
+  await expect(page.getByText('Dịch vụ gửi mã SMS hiện chưa kích hoạt')).toBeVisible();
   await expect(page.getByText(/chưa có mã nào được gửi/)).toBeVisible();
   expect(otps).toEqual([{ phone: '0912345678' }]);
   await expect(page.getByText(/Đã gửi mã tới/)).toHaveCount(0);

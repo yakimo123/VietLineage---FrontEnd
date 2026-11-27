@@ -561,14 +561,13 @@ test('guest links say plainly what is not open yet', async ({ page }) => {
   await expectPlainWords(page, 'guest member');
 });
 
-test('sign-in screens name unfinished options instead of explaining internals', async ({
-  page,
-}) => {
+test('sign-in screens hide unavailable options and keep home notes plain', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.route('**/api/v1/**', (route) => route.abort('blockedbyclient'));
   await page.goto('/login');
-  await expect(page.getByRole('checkbox', { name: /Ghi nhớ đăng nhập/ })).toBeDisabled();
-  await expect(page.locator('.login-options')).toContainText('Đang hoàn thiện');
+  await expect(page.getByRole('checkbox', { name: /Ghi nhớ đăng nhập/ })).toHaveCount(0);
+  await expect(page.locator('.login-options')).not.toContainText('Đang hoàn thiện');
+  await expect(page.getByRole('link', { name: /Facebook/i })).toHaveCount(0);
   await expectPlainWords(page, 'login');
   for (const provider of ['google', 'facebook']) {
     await page.goto(`/login/${provider}`);
@@ -578,6 +577,6 @@ test('sign-in screens name unfinished options instead of explaining internals', 
   }
   await page.goto('/');
   await page.locator('.home-support-note summary').click();
-  await expect(page.locator('.home-support-note p')).toContainText('Đang hoàn thiện');
+  await expect(page.locator('.home-support-note p')).not.toContainText('Đang hoàn thiện');
   await expectPlainWords(page, 'home');
 });

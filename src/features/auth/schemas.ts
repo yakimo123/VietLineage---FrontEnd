@@ -2,11 +2,24 @@ import { z } from 'zod';
 
 export const passwordSchema = z
   .string()
+  .min(1, 'Hãy nhập mật khẩu.')
   .min(8, 'Mật khẩu cần ít nhất 8 ký tự.')
   .max(100, 'Mật khẩu tối đa 100 ký tự.')
   .regex(/[A-Z]/, 'Cần ít nhất một chữ in hoa.')
   .regex(/[a-z]/, 'Cần ít nhất một chữ thường.')
   .regex(/[0-9]/, 'Cần ít nhất một chữ số.');
+
+/** Keep the first validation message per field so earlier rules (e.g. required/min-length) are not overwritten. */
+export function firstFieldErrors(
+  issues: readonly { path: readonly PropertyKey[]; message: string }[],
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const issue of issues) {
+    const key = String(issue.path[0] ?? '');
+    if (key && !(key in result)) result[key] = issue.message;
+  }
+  return result;
+}
 export const loginSchema = z.object({
   identifier: z.string().trim().pipe(z.email('Nhập địa chỉ email hợp lệ.')),
   password: z.string().min(1, 'Nhập mật khẩu.').max(128, 'Mật khẩu quá dài.'),
@@ -34,6 +47,7 @@ export const authUserSchema = z.object({
   id: z.string(),
   fullName: z.string(),
   email: z.string(),
+  avatarUrl: z.string().nullable().optional(),
   role: z.enum(['member', 'contributor', 'manager', 'clan-admin', 'platform-admin']),
   memberId: z.string().optional(),
   clanId: z.string().optional(),

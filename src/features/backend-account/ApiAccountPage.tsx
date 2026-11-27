@@ -202,7 +202,7 @@ function ProfileSection({
       setProblem(
         error instanceof ApiError &&
           (error.status === 503 || error.errorCode === 'SERVICE_UNAVAILABLE')
-          ? 'Lưu ảnh đang hoàn thiện, chưa tải ảnh lên được. Bạn vẫn có thể đổi tên.'
+          ? 'Dịch vụ lưu ảnh hiện tạm gián đoạn. Bạn vẫn có thể lưu tên và thử tải ảnh lại sau.'
           : error instanceof Error
             ? error.message
             : 'Chưa tải được ảnh. Vui lòng thử lại.',
@@ -593,14 +593,25 @@ function PasswordSection() {
           </label>
         </div>
         <ul className="api-password-rules" aria-label="Yêu cầu mật khẩu">
-          {passwordRules.map((rule) => (
-            <li key={rule.text} className={rule.test(next) ? 'is-met' : ''}>
-              <Check size={13} aria-hidden="true" />
-              {rule.text}
-            </li>
-          ))}
+          {passwordRules.map((rule) => {
+            const met = next.length > 0 && rule.test(next);
+            return (
+              <li key={rule.text} className={met ? 'is-met' : ''}>
+                {met ? (
+                  <Check size={13} aria-hidden="true" />
+                ) : (
+                  <span className="api-password-dot" aria-hidden="true" />
+                )}
+                {rule.text}
+              </li>
+            );
+          })}
           <li className={next && !same ? 'is-met' : ''}>
-            <Check size={13} aria-hidden="true" />
+            {next && !same ? (
+              <Check size={13} aria-hidden="true" />
+            ) : (
+              <span className="api-password-dot" aria-hidden="true" />
+            )}
             Khác mật khẩu hiện tại
           </li>
         </ul>
@@ -700,7 +711,7 @@ function PhoneSection({
               send.error instanceof ApiError && send.error.status === 409
                 ? 'Số này đã được tài khoản khác xác minh'
                 : isUnavailableFeature(send.error)
-                  ? 'Xác minh qua tin nhắn đang hoàn thiện'
+                  ? 'Dịch vụ gửi mã SMS hiện chưa kích hoạt'
                   : problemKind(send.error) === 'other'
                     ? 'Chưa gửi được mã xác minh'
                     : undefined

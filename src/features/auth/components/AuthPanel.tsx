@@ -3,6 +3,7 @@ import { ArrowLeft, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Brand } from '@/shared/ui';
+import { isMockMode } from '@/shared/config/env';
 import '../auth.css';
 import { authenticationPath } from '../schemas';
 
@@ -132,7 +133,7 @@ export function ProviderLinks({ intent }: { intent: 'login' | 'register' }) {
       <div className="login-divider">
         <span>Hoặc {intent === 'login' ? 'đăng nhập' : 'đăng ký'} bằng</span>
       </div>
-      <div className="login-providers">
+      <div className={`login-providers${!isMockMode ? ' login-providers-single' : ''}`}>
         <Link
           className="button button-secondary"
           to={authenticationPath(`/${intent}/google`, returnTo)}
@@ -140,15 +141,17 @@ export function ProviderLinks({ intent }: { intent: 'login' | 'register' }) {
           <GoogleMark />
           Google
         </Link>
-        <Link
-          className="button button-secondary"
-          to={authenticationPath(`/${intent}/facebook`, returnTo)}
-        >
-          <span className="facebook-mark" aria-hidden="true">
-            f
-          </span>
-          Facebook
-        </Link>
+        {isMockMode && (
+          <Link
+            className="button button-secondary"
+            to={authenticationPath(`/${intent}/facebook`, returnTo)}
+          >
+            <span className="facebook-mark" aria-hidden="true">
+              f
+            </span>
+            Facebook
+          </Link>
+        )}
       </div>
     </>
   );

@@ -105,9 +105,15 @@ export function TreeMemberMenu({
         return;
       }
       const rect = root.getBoundingClientRect();
+      const panel = document.querySelector<HTMLElement>('.genealogy-member-panel');
+      const panelRect = panel?.getBoundingClientRect();
+      const safeWidth =
+        panelRect && panelRect.width > 0 && panelRect.left > 480
+          ? Math.min(window.innerWidth, panelRect.left - 8)
+          : window.innerWidth;
       setPosition(
         treeMenuPosition(anchor.getBoundingClientRect(), rect, {
-          width: window.innerWidth,
+          width: safeWidth,
           height: window.innerHeight,
         }),
       );
@@ -189,8 +195,18 @@ export function TreeMemberMenu({
   return createPortal(
     <div ref={shell} className="tree-member-menu" style={position}>
       <div className="tree-member-menu-heading">
-        <span>Thao tác thành viên</span>
-        <strong id={labelId}>{member.fullName}</strong>
+        <div>
+          <span>Thao tác thành viên</span>
+          <strong id={labelId}>{member.fullName}</strong>
+        </div>
+        <button
+          type="button"
+          className="icon-button tree-member-menu-close"
+          aria-label="Đóng thao tác thành viên"
+          onClick={() => close(true)}
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
       </div>
       <div
         ref={menu}

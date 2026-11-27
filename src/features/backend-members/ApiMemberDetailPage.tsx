@@ -379,7 +379,6 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
           <p>HỒ SƠ GIA PHẢ{generation ? ` · ĐỜI THỨ ${generation}` : ''}</p>
           <h2>{mine ? 'Hồ sơ của bạn' : 'Chi tiết thành viên'}</h2>
         </div>
-        <MemberQrButton memberId={member.id} name={member.fullName} treeId={treeId} />
       </div>
       {mine && (
         <section className="member-self-banner">
@@ -437,27 +436,28 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
             </div>
           </div>
           <div className="member-detail-header-actions">
-            <Link className="button button-primary" to={`/tree?focus=${member.id}`}>
-              <GitFork size={17} />
-              Xem trên gia phả
-            </Link>
             <div className="inline-actions">
+              <Link className="button button-primary" to={`/tree?focus=${member.id}`}>
+                <GitFork size={17} />
+                Xem trên gia phả
+              </Link>
               {!member.archived && (
                 <Link className="button button-secondary" to={`/members/${member.id}/edit`}>
                   <Pencil size={16} />
                   {owner ? 'Chỉnh sửa' : 'Đề xuất chỉnh sửa'}
                 </Link>
               )}
+            </div>
+            <div className="inline-actions">
               <Link className="button button-secondary" to={`/relationships?from=${member.id}`}>
                 <Heart size={16} />
                 Tìm quan hệ
               </Link>
-            </div>
-            <div className="inline-actions">
               <Link className="button button-secondary" to={`/family-records?member=${member.id}`}>
                 <BookOpen size={16} />
                 Quan hệ & tư liệu
               </Link>
+              <MemberQrButton memberId={member.id} name={member.fullName} treeId={treeId} />
               <MoreActions>
                 <Link to={`/requests?member=${member.id}`}>
                   <ShieldCheck size={16} aria-hidden="true" />

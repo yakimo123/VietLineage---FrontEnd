@@ -7,17 +7,7 @@ import {
   useQueryClient,
   type InfiniteData,
 } from '@tanstack/react-query';
-import {
-  Bell,
-  CalendarDays,
-  CheckCheck,
-  Flame,
-  Hammer,
-  Mail,
-  Search,
-  Settings,
-  Users,
-} from 'lucide-react';
+import { Bell, CalendarDays, CheckCheck, Flame, Mail, Search, Settings, Users } from 'lucide-react';
 import { Badge, EmptyState, PageHeading, SavedMark } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
 import { tokenSessionEpoch } from '@/shared/api/token-session';
@@ -264,8 +254,7 @@ function Preferences() {
         </>
       )}
       <p className="notification-local-note">
-        <Hammer size={14} aria-hidden="true" /> Thông báo qua email và tin nhắn đang được hoàn
-        thiện; hiện nhận trong ứng dụng.
+        Thông báo sự kiện hiện được gửi trực tiếp trong ứng dụng theo lịch ban tổ chức đặt.
       </p>
       <Link className="button button-secondary full-width" to="/settings/privacy">
         <Settings size={16} />

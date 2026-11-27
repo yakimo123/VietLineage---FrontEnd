@@ -2,6 +2,17 @@
 .api-tree-list-page {
   min-width: 0;
 }
+.api-tree-list-page .page-heading > .inline-actions {
+  flex-wrap: nowrap;
+  align-items: center;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .api-tree-list-page .page-heading > .inline-actions {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+}
 .api-tree-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -65,7 +76,7 @@
 }
 .api-tree-card > .button {
   align-self: flex-start;
-  margin-top: 6px;
+  margin-top: auto;
 }
 .api-tree-list-note {
   margin: 16px 0 0;

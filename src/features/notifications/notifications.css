@@ -67,7 +67,7 @@
 .notification-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 20px;
 }
 .notification-tabs button {
@@ -75,10 +75,11 @@
   border-radius: 99px;
   color: var(--muted);
   background: var(--surface);
-  padding: 8px 13px;
-  min-height: 38px;
+  padding: 6px 11px;
+  min-height: 34px;
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
 }
 .notification-tabs button[aria-pressed='true'] {
   background: var(--green);

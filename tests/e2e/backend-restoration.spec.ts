@@ -340,7 +340,7 @@ test('a finished request shows both pictures from short-lived links and a waitin
   await expect(failed.getByRole('button', { name: 'Hủy yêu cầu' })).toHaveCount(0);
 
   const done = page.locator('.api-restoration-request').filter({ hasText: 'Yêu cầu #12' });
-  await done.getByRole('button', { name: 'Xem ảnh' }).click();
+  await expect(done.getByRole('button', { name: 'Đang xem' })).toBeVisible();
   const original = page.getByRole('img', { name: 'Ảnh gốc của yêu cầu #12' });
   const restored = page.getByRole('img', { name: 'Bản phục hồi do AI xử lý của yêu cầu #12' });
   await expect(original).toBeVisible();

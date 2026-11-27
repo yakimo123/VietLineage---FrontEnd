@@ -564,8 +564,8 @@ export function ReviewDialog({
               />
             </label>
             <p className="api-report-hint">
-              Ghi nhận “đã điều chỉnh theo phản ánh” cần hệ thống tự đối chiếu thay đổi; phần này
-              đang hoàn thiện.
+              Kết luận sẽ được gửi lại cho người phản ánh. Nếu cần chỉnh sửa dữ liệu gia phả, hãy
+              cập nhật trực tiếp tại hồ sơ tương ứng.
             </p>
           </fieldset>
         )}

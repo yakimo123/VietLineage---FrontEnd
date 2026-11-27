@@ -1,4 +1,12 @@
 /* Server-connected administration: small additions on top of the Stitch administration.css. */
+.api-admin-data-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 760px) {
+  .api-admin-data-grid {
+    grid-template-columns: 1fr;
+  }
+}
 
 .processing-center-tabs a {
   display: flex;

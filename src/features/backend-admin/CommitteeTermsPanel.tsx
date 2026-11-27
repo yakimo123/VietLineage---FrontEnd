@@ -126,10 +126,12 @@ export function CommitteeTermsPanel() {
             quản lý riêng.
           </p>
         </div>
-        <button type="button" className="button button-primary" onClick={openCreate}>
-          <Plus size={17} aria-hidden="true" />
-          Tạo nhiệm kỳ
-        </button>
+        {sorted.length > 0 && (
+          <button type="button" className="button button-primary" onClick={openCreate}>
+            <Plus size={17} aria-hidden="true" />
+            Tạo nhiệm kỳ
+          </button>
+        )}
       </div>
       {feedback && (
         <p key={feedback} role="status" className="admin-feedback">
@@ -170,7 +172,7 @@ export function CommitteeTermsPanel() {
           action={
             <button type="button" className="button button-primary" onClick={openCreate}>
               <Plus size={17} aria-hidden="true" />
-              Tạo nhiệm kỳ đầu tiên
+              Tạo nhiệm kỳ
             </button>
           }
         />

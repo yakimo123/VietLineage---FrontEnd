@@ -149,6 +149,7 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
   const [consentError, setConsentError] = useState('');
   const [notice, setNotice] = useState('');
   const [selected, setSelected] = useState<RestorationRequest | null>(null);
+  const autoPicked = useRef(false);
   const [cancelling, setCancelling] = useState<RestorationRequest | null>(null);
   const [dragging, setDragging] = useState(false);
   const selection = useRef(0);
@@ -184,6 +185,13 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
   }, [statuses, refetchUsage]);
 
   const list = requests.data?.content ?? [];
+  useEffect(() => {
+    if (autoPicked.current || selected || file || page !== 0 || statusFilter) return;
+    const latestDone = list.find((item) => item.status === 'DONE');
+    if (!latestDone) return;
+    autoPicked.current = true;
+    setSelected(latestDone);
+  }, [list, selected, file, page, statusFilter]);
   const listMatch = selected
     ? list.find((request) => request.requestId === selected.requestId)
     : undefined;

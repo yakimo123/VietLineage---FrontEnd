@@ -563,15 +563,6 @@ export function ApiEventDetailPage() {
                   </p>
                 )}
               </section>
-              <section className="card event-rsvp">
-                <div className="event-rsvp-heading">
-                  <h2>Xác nhận tham dự</h2>
-                </div>
-                <p className="muted">
-                  Thành viên liên hệ trực tiếp ban tổ chức hoặc người phụ trách để báo số lượng tham
-                  dự.
-                </p>
-              </section>
               <section className="card event-organizer-card">
                 <div className="event-rsvp-heading">
                   <h2>Ban tổ chức</h2>
@@ -589,6 +580,9 @@ export function ApiEventDetailPage() {
                     </p>
                   </div>
                 </div>
+                <p className="muted small">
+                  Thành viên liên hệ trực tiếp ban tổ chức hoặc người phụ trách để báo tham dự.
+                </p>
                 <Link className="text-link" to="/members">
                   Xem thành viên dòng họ
                   <ArrowRight size={15} aria-hidden="true" />

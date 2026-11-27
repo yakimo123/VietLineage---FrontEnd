@@ -152,7 +152,7 @@ function Permissions() {
               Thêm tài khoản có sẵn
             </button>
             <button
-              className="button button-primary"
+              className={`button ${tab === 'committee' ? 'button-secondary' : 'button-primary'}`}
               type="button"
               onClick={() => setDialog('invite')}
             >

@@ -631,8 +631,11 @@
   margin: 0;
 }
 /* The look-alike warning under the name field takes the whole row of the form grid. */
-.form-grid > .member-form-duplicate {
+.form-grid > .member-form-duplicate,
+.form-grid > .member-field-wide {
   grid-column: 1 / -1;
+}
+.form-grid > .member-form-duplicate {
   margin: 0;
 }
 .member-create-page {
@@ -951,15 +954,21 @@
 }
 .member-detail-header-actions {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   flex: none;
+  justify-items: end;
+}
+.member-detail-header-actions .inline-actions {
+  justify-content: flex-end;
+  gap: 8px;
 }
 .member-detail-header-actions > .button {
   justify-content: center;
 }
 .member-detail-header-actions .button {
   font-size: 12px;
-  min-height: var(--control-height);
+  min-height: 38px;
+  padding: 6px 12px;
 }
 .member-self-banner {
   padding: 18px 20px;

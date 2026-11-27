@@ -30,11 +30,12 @@ export function useAlbumChoices(clanId: number, enabled: boolean) {
   });
 }
 
-export function useAlbum(clanId: number, albumId: number, page: number) {
+export function useAlbum(clanId: number, albumId: number, page: number, enabled = true) {
   const { userId } = useApiClan();
   return useQuery({
     queryKey: [...base(userId, clanId), 'album', albumId, page],
     queryFn: ({ signal }) => repository.album(clanId, albumId, page, signal),
+    enabled,
     placeholderData: keepPreviousData,
     retry: false,
     staleTime: 20_000,

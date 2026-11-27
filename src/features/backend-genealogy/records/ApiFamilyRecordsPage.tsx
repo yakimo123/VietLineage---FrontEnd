@@ -673,6 +673,15 @@ function FamilyTab({
           {unions.map((union, index) => {
             const partner = facts.byId.get(union.partnerId);
             const state = union.edge.partnershipState ?? 'UNKNOWN';
+            const anyDeceased =
+              person.lifeStatus === 'DECEASED' || partner?.lifeStatus === 'DECEASED';
+            const activeLiving = state === 'ACTIVE' && !anyDeceased;
+            const badgeText =
+              state === 'ACTIVE' && anyDeceased
+                ? union.edge.type === 'PARTNER'
+                  ? 'Chung sống (đã khuất)'
+                  : 'Vợ chồng (đã khuất)'
+                : (partnershipTexts[state] ?? 'Chưa rõ');
             const start = describeBounds(union.edge.validFrom);
             const end = describeBounds(union.edge.validUntil);
             return (
@@ -686,12 +695,15 @@ function FamilyTab({
                     </h3>
                     <p>
                       {start || 'Chưa rõ thời điểm'} <span>→</span>{' '}
-                      {state === 'ACTIVE' ? 'Đang tiếp diễn' : end || partnershipTexts[state]}
+                      {activeLiving
+                        ? 'Đang tiếp diễn'
+                        : end ||
+                          (state === 'ACTIVE' && anyDeceased
+                            ? 'Gắn bó trọn đời'
+                            : partnershipTexts[state])}
                     </p>
                   </div>
-                  <Badge tone={state === 'ACTIVE' ? 'green' : 'neutral'}>
-                    {partnershipTexts[state] ?? 'Chưa rõ'}
-                  </Badge>
+                  <Badge tone={activeLiving ? 'green' : 'neutral'}>{badgeText}</Badge>
                 </div>
                 <div className="fr-union-people">
                   {[person, partner].map((member, place) => (

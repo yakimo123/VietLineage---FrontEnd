@@ -41,6 +41,7 @@ export function backendIdentity(value: z.infer<typeof backendUserSchema>): AuthU
     id: String(value.id),
     fullName: value.fullName,
     email: value.email,
+    ...(value.avatarUrl ? { avatarUrl: value.avatarUrl } : {}),
     role: 'member',
     source: 'backend',
   };

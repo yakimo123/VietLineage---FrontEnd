@@ -1,4 +1,10 @@
 /* Real-data additions on top of the Stitch donations layout (donations.css). */
+@media (min-width: 1081px) {
+  .api-donations-page .donation-sidebar {
+    position: sticky;
+    top: 20px;
+  }
+}
 .donation-campaign-art > .api-campaign-phase {
   position: absolute;
   top: 10px;

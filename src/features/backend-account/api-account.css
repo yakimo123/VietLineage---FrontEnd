@@ -136,7 +136,15 @@
     color var(--motion-feedback, 160ms) ease;
 }
 .api-password-rules li svg {
-  opacity: 0.35;
+  opacity: 1;
+}
+.api-password-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
+  flex: none;
 }
 .api-password-rules li.is-met {
   border-color: #c3d7bc;

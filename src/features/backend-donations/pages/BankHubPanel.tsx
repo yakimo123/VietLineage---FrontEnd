@@ -224,7 +224,7 @@ export function BankHubPanel({
             <p>
               <strong>
                 {status.data.environment === 'SANDBOX'
-                  ? 'Cổng SePay (chế độ kiểm thử)'
+                  ? 'Cổng SePay (môi trường thử nghiệm)'
                   : 'Cổng SePay chính thức'}
               </strong>{' '}
               ·{' '}
@@ -237,7 +237,7 @@ export function BankHubPanel({
                     : 'Chưa liên kết'}
             </p>
             {status.data.authorizationRequired && (
-              <p role="status">Owner hiện tại cần cấp quyền cho tài khoản nhận đóng góp.</p>
+              <p role="status">Chủ dòng họ hiện tại cần cấp quyền cho tài khoản nhận đóng góp.</p>
             )}
             {pendingUntil && (
               <div className="sepay-confirmation" role="status">
@@ -277,8 +277,8 @@ export function BankHubPanel({
                       <small>
                         {states[account.state]} ·{' '}
                         {account.authorizedByCurrentOwner
-                          ? 'Đã được Owner hiện tại cấp quyền'
-                          : 'Cần Owner cấp quyền'}
+                          ? 'Đã được chủ dòng họ cấp quyền'
+                          : 'Cần chủ dòng họ cấp quyền'}
                       </small>
                     </div>
                     <div className="sepay-account-actions">

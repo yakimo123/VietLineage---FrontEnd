@@ -6,9 +6,7 @@ export const memberProfileTabs = [
 ] as const;
 export type MemberProfileTab = (typeof memberProfileTabs)[number]['key'];
 
-export function resolveProfileTab(requested: string | null, deceased: boolean): MemberProfileTab {
-  return (
-    memberProfileTabs.find((item) => item.key === requested)?.key ??
-    (deceased ? 'story' : 'overview')
-  );
+export function resolveProfileTab(requested: string | null, _deceased = false): MemberProfileTab {
+  void _deceased;
+  return memberProfileTabs.find((item) => item.key === requested)?.key ?? 'overview';
 }

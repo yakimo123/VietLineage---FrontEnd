@@ -7,7 +7,7 @@ import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { AlbumDialog } from './HeritageDialogs';
 import { wallDate, webAddress, type MediaAlbum } from './model';
-import { useAlbums, useRefreshHeritage } from './queries';
+import { useAlbum, useAlbums, useRefreshHeritage } from './queries';
 import './heritage.css';
 
 export function pageParam(value: string | null) {
@@ -160,7 +160,7 @@ function Library() {
           >
             {list.map((album) => (
               <li key={album.id}>
-                <AlbumCard album={album} />
+                <AlbumCard clanId={clanId} album={album} />
               </li>
             ))}
           </ul>
@@ -189,9 +189,16 @@ function Library() {
   );
 }
 
-function AlbumCard({ album }: { album: MediaAlbum }) {
+function AlbumCard({ clanId, album }: { clanId: number; album: MediaAlbum }) {
   const [broken, setBroken] = useState(false);
-  const cover = broken ? null : webAddress(album.coverViewUrl ?? album.coverUrl);
+  const explicit = webAddress(album.coverViewUrl ?? album.coverUrl);
+  const fallbackQuery = useAlbum(clanId, album.id, 0, !explicit && album.assetCount > 0);
+  const firstImage = fallbackQuery.data?.assets.content.find(
+    (asset) => asset.mediaType === 'IMAGE',
+  );
+  const cover = broken
+    ? null
+    : (explicit ?? webAddress(firstImage?.viewUrl ?? firstImage?.fileUrl));
   return (
     <Link className="api-heritage-album" to={`/heritage/albums/${album.id}`}>
       <span className="api-heritage-album-cover">

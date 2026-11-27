@@ -604,7 +604,7 @@ export function ApiDonationsPage() {
               </p>
             </section>
           )}
-          <details className="card api-donation-guide">
+          <details className="card api-donation-guide" open={!selected}>
             <summary>
               <ShieldCheck size={18} aria-hidden="true" />
               <span>Hướng dẫn ghi nhận &amp; minh bạch dòng tiền</span>

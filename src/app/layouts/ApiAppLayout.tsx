@@ -69,7 +69,12 @@ export function apiNavigation(isOwner: boolean, platformAdmin = false): ShellNav
     ...listed.slice(afterTree),
   ].map((item) => ({
     ...item,
-    group: item.to === '/dashboard' ? undefined : (groupOf[item.to] ?? 'Gia phả'),
+    group:
+      item.to === '/dashboard'
+        ? undefined
+        : !isOwner && (item.to === '/subscription' || item.to === '/settings/privacy')
+          ? 'Thông tin dòng họ'
+          : (groupOf[item.to] ?? 'Gia phả'),
   }));
   // Only for accounts the server confirms on `/admin/me`; never from a role name.
   return platformAdmin
@@ -158,8 +163,8 @@ function ScopedLayout() {
               Những gì bạn xem và làm được tùy theo tư cách thành viên của bạn trong từng dòng họ.
             </p>
             <p>
-              Dữ liệu được lưu trên hệ thống VietLineage. Những mục ghi “Đang hoàn thiện” chưa hoạt
-              động nên chưa ghi nhận thay đổi nào.
+              Dữ liệu được lưu trữ an toàn trên hệ thống VietLineage và phân quyền theo vai trò
+              trong dòng họ.
             </p>
           </>
         }

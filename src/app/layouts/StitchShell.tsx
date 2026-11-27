@@ -297,7 +297,7 @@ export function StitchShell({
       <div className="sidebar-bottom">
         {session && (
           <div className="sidebar-account" role="group" aria-label="Tài khoản đang đăng nhập">
-            <Avatar name={session.user.fullName} size="sm" />
+            <Avatar name={session.user.fullName} src={session.user.avatarUrl} size="sm" />
             <div className="sidebar-account-copy">
               <strong className="sidebar-account-name" title={session.user.fullName}>
                 {session.user.fullName}

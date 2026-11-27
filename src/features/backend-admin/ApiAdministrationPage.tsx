@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQueries } from '@tanstack/react-query';
 import {
   ArrowRight,
   ClipboardCheck,
@@ -10,17 +11,17 @@ import {
   LayoutTemplate,
   Settings,
   ShieldCheck,
-  Upload,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { Badge, SavedMark } from '@/shared/ui';
 import { downloadAdministrationText } from '@/features/administration/components';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
-import { DevelopingNote, WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
+import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import { vietnamWallClock } from '@/features/backend-events/model';
 import { proposalActionLabels } from '@/features/backend-genealogy/model';
 import {
+  genealogyApi,
   useMemberTotal,
   usePendingProposals,
   useTreeHistory,
@@ -43,8 +44,23 @@ export function ApiAdministrationPage() {
 }
 
 function Overview() {
-  const { clan, clanId, tree } = useActiveClan();
+  const { clan, clanId, tree, trees, userId } = useActiveClan();
   const profiles = useMemberTotal(tree?.id);
+  const clanTotals = useQueries({
+    queries: trees.map((item) => ({
+      queryKey: ['api', userId, 'member-total', item.id, {}],
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        const page = await genealogyApi.search(item.id, {}, 0, 1, signal);
+        return page.totalElements ?? page.scopedTotalElements;
+      },
+      retry: false,
+      staleTime: 30_000,
+    })),
+  });
+  const clanMemberTotal = clanTotals.every((query) => query.isSuccess)
+    ? clanTotals.reduce((sum, query) => sum + (query.data ?? 0), 0)
+    : undefined;
+  const clanMemberPending = Boolean(trees.length) && clanTotals.some((query) => query.isPending);
   const proposals = usePendingProposals(tree?.id);
   const history = useTreeHistory(tree?.id, 1);
   const memberships = useClanMemberships(clanId, 'ACTIVE');
@@ -62,7 +78,7 @@ function Overview() {
     if (facts.facts.graph.limitReached) {
       setFeedback({
         error: true,
-        text: 'Cây gia phả quá lớn để xuất trọn trong một lần. Tính năng xuất theo từng nhánh đang hoàn thiện.',
+        text: 'Cây gia phả vượt giới hạn xuất trọn trong một lần. Hãy chọn phạm vi nhỏ hơn trước khi xuất.',
       });
       return;
     }
@@ -112,11 +128,18 @@ function Overview() {
             Hồ sơ trong gia phả
             <Users size={20} />
           </span>
-          <strong>{stat(profiles.data, profiles.isPending && Boolean(tree))}</strong>
+          <strong>
+            {stat(
+              trees.length > 1 ? clanMemberTotal : profiles.data,
+              trees.length > 1 ? clanMemberPending : profiles.isPending && Boolean(tree),
+            )}
+          </strong>
           <small>
-            {facts.facts?.generations.count
-              ? `Thuộc ${facts.facts.generations.count} đời`
-              : 'Trong cây gia phả'}
+            {trees.length > 1 && tree
+              ? `Trên ${trees.length} cây · ${tree.name}: ${profiles.data ?? '—'} hồ sơ`
+              : facts.facts?.generations.count
+                ? `Thuộc ${facts.facts.generations.count} đời`
+                : 'Trong cây gia phả'}
           </small>
         </article>
         <article className="card admin-stat">
@@ -158,7 +181,7 @@ function Overview() {
             { path: '/members', label: 'Danh sách thành viên', icon: Users },
             {
               path: '/administration/approvals',
-              label: 'Phê duyệt thay đổi',
+              label: 'Trung tâm xử lý',
               icon: ClipboardCheck,
             },
             {
@@ -308,7 +331,7 @@ function Overview() {
             <Link to="/settings/privacy">
               <span>
                 <strong>Cài đặt dòng họ</strong>
-                <small>Cách xưng hô, ngày giỗ tháng nhuận</small>
+                <small>Thông tin dòng họ, mã tham gia và cây gia phả</small>
               </span>
               <ArrowRight size={17} />
             </Link>
@@ -329,7 +352,7 @@ function Overview() {
             <p>Trao đổi dữ liệu gia phả và theo dõi các thay đổi đã ghi nhận.</p>
           </div>
         </div>
-        <div className="admin-data-grid">
+        <div className="admin-data-grid api-admin-data-grid">
           <article>
             <Download size={25} />
             <h3>Xuất GEDCOM</h3>
@@ -344,12 +367,6 @@ function Overview() {
             >
               Tải tệp .ged
             </button>
-          </article>
-          <article>
-            <Upload size={25} />
-            <h3>Nhập GEDCOM</h3>
-            <p>Đưa gia phả từ phần mềm khác vào VietLineage.</p>
-            <DevelopingNote>Đang hoàn thiện</DevelopingNote>
           </article>
           <article>
             <History size={25} />

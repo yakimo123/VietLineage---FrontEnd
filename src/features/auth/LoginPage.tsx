@@ -7,7 +7,12 @@ import { ApiError } from '@/shared/api/client';
 import { useSession } from './session';
 import { PasswordField, ProviderLinks } from './components/AuthPanel';
 import { authApi } from './api/auth-api';
-import { authenticationDestination, authenticationPath, loginSchema } from './schemas';
+import {
+  authenticationDestination,
+  authenticationPath,
+  firstFieldErrors,
+  loginSchema,
+} from './schemas';
 import { focusFirstInvalidControl } from './form-focus';
 import { useAuthAttempt, type AuthAttempt } from './use-auth-attempt';
 import type { LoginInput } from './schemas';
@@ -82,11 +87,7 @@ export function LoginPage() {
               if (mutation.isPending) return;
               const parsed = loginSchema.safeParse(values);
               if (!parsed.success) {
-                setErrors(
-                  Object.fromEntries(
-                    parsed.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
-                  ),
-                );
+                setErrors(firstFieldErrors(parsed.error.issues));
                 focusFirstInvalidControl(event.currentTarget);
                 return;
               }
@@ -130,17 +131,18 @@ export function LoginPage() {
               autoComplete="current-password"
               disabled={mutation.isPending}
             />
-            <div className="login-options">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={values.remember}
-                  disabled={mutation.isPending || !isMockMode}
-                  onChange={(event) => setValues({ ...values, remember: event.target.checked })}
-                />
-                Ghi nhớ đăng nhập
-                {!isMockMode && <span className="login-soon">Đang hoàn thiện</span>}
-              </label>
+            <div className={`login-options${!isMockMode ? ' login-options-end' : ''}`}>
+              {isMockMode && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={values.remember}
+                    disabled={mutation.isPending}
+                    onChange={(event) => setValues({ ...values, remember: event.target.checked })}
+                  />
+                  Ghi nhớ đăng nhập
+                </label>
+              )}
               <Link
                 className="login-link"
                 to={authenticationPath('/forgot-password', params.get('returnTo'))}
