@@ -205,14 +205,24 @@ function EventForm({ event }: { event?: ServerEvent }) {
     const name = draft.name.trim();
     if (!name) throw new Error('Hãy nhập tên sự kiện.');
     if (draft.startTime && !draft.startDate) throw new Error('Hãy chọn ngày bắt đầu.');
-    if (publishing && !draft.startDate) throw new Error('Cần chọn ngày bắt đầu trước khi công bố.');
     // A giỗ is for someone who has died; the living organizer is the account creating it.
     if (memorial && member?.lifeStatus === 'ALIVE')
       throw new Error(
         `${member.fullName} đang được ghi là còn sống. Người được giỗ cần là người đã mất; hãy chọn người khác hoặc cập nhật hồ sơ.`,
       );
-    if (memorial && publishing && tree && !draft.memberId)
-      throw new Error('Hãy chọn người được giỗ trước khi công bố.');
+    if (memorial && publishing && !draft.memberId)
+      throw new Error(
+        tree
+          ? 'Hãy chọn người được giỗ (người đã mất) trước khi công bố.'
+          : 'Cần có cây gia phả và chọn người được giỗ trước khi công bố ngày giỗ.',
+      );
+    if (publishing && !draft.startDate) throw new Error('Cần chọn ngày bắt đầu trước khi công bố.');
+    const today = vietnamWallClock(new Date()).slice(0, 10);
+    if (publishing && draft.startDate && draft.startDate < today)
+      throw new Error(
+        'Không thể công bố sự kiện có ngày đã qua. Hãy chọn ngày từ hôm nay trở đi, hoặc dùng “Lưu nháp” để ghi nhận lịch sử.',
+      );
+    if (publishing && !draft.startTime) throw new Error('Cần chọn giờ bắt đầu trước khi công bố.');
     const start = draft.startDate ? `${draft.startDate}T${draft.startTime || '00:00'}:00` : null;
     if ((draft.endDate || draft.endTime) && !start)
       throw new Error('Hãy chọn ngày bắt đầu trước giờ kết thúc.');
@@ -236,6 +246,14 @@ function EventForm({ event }: { event?: ServerEvent }) {
       locationId: draft.locationId,
     };
   };
+
+  const isMemberError = (message: string) =>
+    message.includes('Người được giỗ') || message.includes('người được giỗ');
+  const isTimeError = (message: string) =>
+    message.includes('ngày bắt đầu') ||
+    message.includes('giờ bắt đầu') ||
+    message.includes('ngày đã qua') ||
+    message === 'Giờ kết thúc cần sau giờ bắt đầu.';
 
   const submit = async (publish: boolean, submitEvent?: FormEvent) => {
     submitEvent?.preventDefault();
@@ -377,10 +395,14 @@ function EventForm({ event }: { event?: ServerEvent }) {
                             : 'Người liên quan (không bắt buộc)'
                         }
                         value={draft.memberId}
-                        onChange={(id) => set('memberId', id)}
+                        onChange={(id) => {
+                          set('memberId', id);
+                          if (isMemberError(error)) setError('');
+                        }}
                         people={people.facts?.graph.nodes ?? []}
                         generations={people.facts?.generations.of}
                         prefer={memorial ? (node) => node.lifeStatus === 'DECEASED' : undefined}
+                        error={isMemberError(error) ? error : undefined}
                         helper={
                           !tree
                             ? 'Dòng họ chưa có cây gia phả nên chưa chọn được người; có thể để trống mục này.'
@@ -437,8 +459,12 @@ function EventForm({ event }: { event?: ServerEvent }) {
                     <input
                       className="input"
                       type="date"
+                      aria-invalid={error.includes('ngày bắt đầu') || error.includes('ngày đã qua')}
                       value={draft.startDate}
-                      onChange={(input) => set('startDate', input.target.value)}
+                      onChange={(input) => {
+                        set('startDate', input.target.value);
+                        if (isTimeError(error)) setError('');
+                      }}
                     />
                   </label>
                   <label className="field">
@@ -446,8 +472,12 @@ function EventForm({ event }: { event?: ServerEvent }) {
                     <input
                       className="input"
                       type="time"
+                      aria-invalid={error.includes('giờ bắt đầu')}
                       value={draft.startTime}
-                      onChange={(input) => set('startTime', input.target.value)}
+                      onChange={(input) => {
+                        set('startTime', input.target.value);
+                        if (isTimeError(error)) setError('');
+                      }}
                     />
                   </label>
                   <label className="field">
@@ -460,7 +490,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
                       value={draft.endDate}
                       onChange={(input) => {
                         set('endDate', input.target.value);
-                        if (error === 'Giờ kết thúc cần sau giờ bắt đầu.') setError('');
+                        if (isTimeError(error)) setError('');
                       }}
                     />
                   </label>
@@ -473,19 +503,20 @@ function EventForm({ event }: { event?: ServerEvent }) {
                       value={draft.endTime}
                       onChange={(input) => {
                         set('endTime', input.target.value);
-                        if (error === 'Giờ kết thúc cần sau giờ bắt đầu.') setError('');
+                        if (isTimeError(error)) setError('');
                       }}
                     />
                   </label>
                 </div>
-                {error === 'Giờ kết thúc cần sau giờ bắt đầu.' && (
+                {isTimeError(error) && (
                   <p className="field-error" role="alert">
                     {error}
                   </p>
                 )}
                 <p className="muted api-form-hint">
-                  Giờ Việt Nam. Bản nháp có thể chưa có ngày; cần ngày bắt đầu khi công bố. Để trống
-                  giờ kết thúc nếu sự kiện diễn ra trong ngày.
+                  Giờ Việt Nam. Bản nháp có thể ghi nhận lịch sử hoặc chưa có ngày; khi công bố cần
+                  ngày từ hôm nay trở đi và giờ bắt đầu. Để trống giờ kết thúc nếu sự kiện diễn ra
+                  trong ngày.
                 </p>
                 <div className="form-grid">
                   <div className="field event-form-wide">
@@ -618,7 +649,8 @@ function EventForm({ event }: { event?: ServerEvent }) {
           </div>
           {error &&
             error !== 'Hãy nhập tên sự kiện.' &&
-            error !== 'Giờ kết thúc cần sau giờ bắt đầu.' && (
+            !isMemberError(error) &&
+            !isTimeError(error) && (
               <p className="field-error" role="alert">
                 {error}
               </p>

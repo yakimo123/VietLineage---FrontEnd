@@ -370,11 +370,9 @@ test('a confirmation opened from a styled section still reads like every other d
   };
 
   await go(page, '/account');
-  await page.getByRole('button', { name: 'Vô hiệu hóa tài khoản' }).click();
-  await expectOwnLook(
-    page.getByRole('dialog', { name: 'Vô hiệu hóa tài khoản?' }),
-    'Nhập đúng email để tiếp tục',
-  );
+  // N7: sole clan owner must transfer ownership before deactivating their account.
+  await expect(page.getByRole('button', { name: 'Vô hiệu hóa tài khoản' })).toBeDisabled();
+  await expect(page.getByRole('link', { name: 'Chuyển quyền chủ dòng họ' })).toBeVisible();
 
   await go(page, '/administration/permissions');
   await page.getByRole('button', { name: /^Lê Thị Ngọc/ }).click();

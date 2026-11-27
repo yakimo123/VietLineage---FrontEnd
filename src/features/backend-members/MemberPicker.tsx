@@ -34,6 +34,7 @@ export function MemberPicker({
   placeholder = 'Gõ tên để tìm trong cây…',
   helper,
   warning,
+  error,
   disabled,
   required,
   variant = 'field',
@@ -53,6 +54,8 @@ export function MemberPicker({
   helper?: string;
   /** A doubt about the chosen person worth a second look (the choice stays allowed). */
   warning?: string;
+  /** Blocking validation error shown in red right beneath the field. */
+  error?: string;
   disabled?: boolean;
   required?: boolean;
   /** `card`: the tall Stitch selector used on “Tìm kiếm quan hệ”. */
@@ -254,6 +257,8 @@ export function MemberPicker({
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={open && matches[active] ? optionId(active) : undefined}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
           autoComplete="off"
           disabled={disabled}
           placeholder={selected ? selected.fullName : placeholder}
@@ -306,8 +311,13 @@ export function MemberPicker({
           ))}
         </div>
       )}
-      {helper && !selected && <small className="api-picker-helper">{helper}</small>}
-      {warning && selected && (
+      {helper && !selected && !error && <small className="api-picker-helper">{helper}</small>}
+      {error && (
+        <span id={`${id}-error`} className="field-error" role="alert">
+          {error}
+        </span>
+      )}
+      {!error && warning && selected && (
         <small className="api-picker-warning" role="note">
           {warning}
         </small>

@@ -108,7 +108,7 @@ for (const includePartner of [true, false]) {
     // A deliberate unknown-parent choice may still save the known father, never a guessed mother.
     await mother.selectOption('none');
     await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
-    await expect(page).toHaveURL(/\/tree\?focus=77&saved=created$/);
+    await expect(page).toHaveURL(/\/tree\?clanId=3&treeId=3&focus=77&saved=created$/);
     expect(traffic.writes.filter((call) => call.path === LINKS).map((call) => call.body)).toEqual([
       expect.objectContaining({ fromMemberId: 9, toMemberId: 77, parentRole: 'FATHER' }),
     ]);

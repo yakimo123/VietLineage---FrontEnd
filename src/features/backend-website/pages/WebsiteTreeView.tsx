@@ -95,12 +95,13 @@ export function WebsiteTreeView({
     const list = activeGraph?.nodes ?? [];
     const male = list.filter((n) => n.gender === 'MALE').length;
     const female = list.filter((n) => n.gender === 'FEMALE').length;
+    const unknown = Math.max(0, list.length - male - female);
     const gens = numbered
       ? maxGeneration !== null
         ? Math.min(numbered.count, maxGeneration)
         : numbered.count
       : (layout?.generations ?? 0);
-    return { total: list.length, male, female, gens };
+    return { total: list.length, male, female, unknown, gens };
   }, [activeGraph, numbered, maxGeneration, layout]);
 
   const fitCanvas = () => {
@@ -291,7 +292,8 @@ export function WebsiteTreeView({
         <aside className="api-clan-tree-stats-box" aria-label="Thống kê phả đồ">
           <strong>Thống kê phả đồ</strong>
           <span>
-            Tổng: <b>{stats.total} thành viên</b> ({stats.male} nam, {stats.female} nữ)
+            Tổng: <b>{stats.total} thành viên</b> ({stats.male} nam, {stats.female} nữ
+            {stats.unknown > 0 ? `, ${stats.unknown} chưa rõ` : ''})
           </span>
           <span>
             Thế hệ: <b>{stats.gens} đời</b>

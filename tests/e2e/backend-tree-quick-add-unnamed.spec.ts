@@ -90,7 +90,7 @@ test('an unnamed parent does not publish names from a hidden child or the known 
   expect(await box.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
   await box.screenshot({ path: testInfo.outputPath('unnamed-parent-box.png') });
   await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
-  await expect(page).toHaveURL(/\/tree\?focus=77&saved=created$/);
+  await expect(page).toHaveURL(/\/tree\?clanId=3&treeId=3&focus=77&saved=created$/);
   const profiles = traffic.writes.filter((call) => call.path === MEMBERS);
   expect(profiles).toHaveLength(2);
   expect(profiles[0]!.body).toMatchObject({ visibility: 'RESTRICTED' });
@@ -107,7 +107,7 @@ test('a known parent with a valid 255-character name can add a child with an unn
   const parentName = PARENT.padEnd(255, 'a');
   const { box, traffic, errors } = await openUnnamedChild(page, { parentName });
   await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
-  await expect(page).toHaveURL(/\/tree\?focus=77&saved=created$/);
+  await expect(page).toHaveURL(/\/tree\?clanId=3&treeId=3&focus=77&saved=created$/);
   const profiles = traffic.writes.filter((call) => call.path === MEMBERS);
   expect(profiles).toHaveLength(2);
   const temporary = profiles[1]!.body as { fullName: string };

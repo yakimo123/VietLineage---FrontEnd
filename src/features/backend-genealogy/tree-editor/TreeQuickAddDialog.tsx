@@ -11,6 +11,10 @@ import {
   validateLifeDateOrder,
   type DateDraft,
 } from '@/features/backend-members/date-draft';
+import {
+  isAllowedParentGender,
+  validateParentLinksBeforeSave,
+} from '@/features/backend-members/member-guards';
 import { GenealogyDateField } from '@/features/backend-members/GenealogyDateField';
 import { DuplicateNameWarning } from '@/features/backend-members/DuplicateNameWarning';
 import { SpouseTermsFields } from '@/features/backend-members/RelationTermsFields';
@@ -263,7 +267,7 @@ export function TreeQuickAddDialog({
       avatarUrl: draft.avatarUrl,
       generationLevel: null,
     };
-    validateLifeDateOrder(profile.birthDate, profile.deathDate);
+    validateLifeDateOrder(profile.birthDate, profile.deathDate, undefined, profile.lifeStatus);
     const plans: RelationPlan[] = [];
     let unnamed: MemberCreate | null = null;
     if (child) {
@@ -273,6 +277,16 @@ export function TreeQuickAddDialog({
         throw new Error(
           `Hãy chọn ${otherRole === 'MOTHER' ? 'mẹ' : 'cha'} của người con, hoặc chọn “${biological ? 'Chưa rõ tên' : 'Chưa rõ'}”.`,
         );
+      const otherNode =
+        otherParentId != null ? graph?.nodes.find((node) => node.id === otherParentId) : undefined;
+      validateParentLinksBeforeSave({
+        childBirth: profile.birthDate,
+        parents: [
+          { node: child.person, role: draft.role },
+          ...(otherNode && otherRole ? [{ node: otherNode, role: otherRole }] : []),
+        ],
+        graph,
+      });
       const person = child.person.id;
       let otherId = otherParentId;
       if (draft.otherParent === 'unnamed' && otherRole && unnamedName) {
@@ -511,8 +525,12 @@ export function TreeQuickAddDialog({
                       <option value="" disabled>
                         Chọn cha hoặc mẹ
                       </option>
-                      <option value="FATHER">Cha</option>
-                      <option value="MOTHER">Mẹ</option>
+                      {isAllowedParentGender(child.person.gender, 'FATHER') && (
+                        <option value="FATHER">Cha</option>
+                      )}
+                      {isAllowedParentGender(child.person.gender, 'MOTHER') && (
+                        <option value="MOTHER">Mẹ</option>
+                      )}
                     </select>
                   </label>
                 )}
@@ -537,12 +555,19 @@ export function TreeQuickAddDialog({
                         Chọn {otherWord.toLowerCase()}
                       </option>
                     )}
-                    {partners.map(({ node, ended }) => (
-                      <option key={node.id} value={node.id}>
-                        {node.fullName}
-                        {ended ? ' (đã chia tay)' : ''}
-                      </option>
-                    ))}
+                    {partners
+                      .filter(
+                        ({ node }) =>
+                          !otherRole ||
+                          isAllowedParentGender(node.gender, otherRole) ||
+                          node.id === otherParentId,
+                      )
+                      .map(({ node, ended }) => (
+                        <option key={node.id} value={node.id}>
+                          {node.fullName}
+                          {ended ? ' (đã chia tay)' : ''}
+                        </option>
+                      ))}
                     {biological ? (
                       <option value="unnamed">Chưa rõ tên</option>
                     ) : (

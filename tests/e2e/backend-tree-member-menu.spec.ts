@@ -101,7 +101,7 @@ test('the child box opens over the tree with the father set and his wife offered
   await menu(page).getByRole('menuitem', { name: 'Thêm con', exact: true }).click();
   const box = page.getByRole('dialog', { name: 'Thêm con' });
   await expect(box).toBeVisible();
-  await expect(page).toHaveURL(/\/tree\?focus=9$/);
+  await expect(page).toHaveURL(/\/tree\?clanId=3&treeId=3&focus=9$/);
   await expect(box.locator('.tree-quick-add-parents strong')).toHaveText('Lê Đình Hòa');
   const mother = box.getByRole('combobox', { name: 'Mẹ', exact: true });
   await expect(mother).toHaveValue('12');
@@ -226,7 +226,7 @@ test('a child added in the box is linked to both parents and shown on the tree',
   await box.getByLabel('Họ và tên *').fill('Lê Đình An');
   await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
   await expect(box).toHaveCount(0);
-  await expect(page).toHaveURL(/\/tree\?focus=77&saved=created$/);
+  await expect(page).toHaveURL(/\/tree\?clanId=3&treeId=3&focus=77&saved=created$/);
   await expect(page.locator('#api-tree-member-77')).toBeInViewport({ ratio: 1 });
   // The late private profile adds family actions to the side panel without moving the child
   // out of sight or stretching the drawing to the panel's full content height.

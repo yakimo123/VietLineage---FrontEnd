@@ -354,7 +354,14 @@ test('a change the family rules refuse is explained and the dialog keeps what wa
     .getByRole('button', { name: 'Sửa liên kết mẹ của Lê Đình Hòa là Phạm Thị Hiền' })
     .click();
   const dialog = page.getByRole('dialog', { name: 'Sửa quan hệ cha mẹ – con' });
+  // CN2: assigning a female member as FATHER is blocked client-side with a red alert.
   await dialog.getByLabel('Vai trò').selectOption('FATHER');
+  await expect(dialog.getByRole('alert')).toContainText('không thể chọn làm Cha');
+  await expect(dialog.getByRole('button', { name: 'Lưu quan hệ' })).toBeDisabled();
+  // Switching to a male member clears the gender block so the server's PARENT_CONFLICT rule runs.
+  const parentBox = dialog.getByRole('combobox', { name: 'Cha hoặc mẹ' });
+  await parentBox.fill('Lê Đình Nghĩa');
+  await dialog.getByRole('option', { name: /Lê Đình Nghĩa/ }).click();
   await dialog.getByRole('button', { name: 'Lưu quan hệ' }).click();
   const refusal = dialog.locator('.workspace-problem');
   await expect(refusal).toContainText('Chưa lưu được thay đổi');

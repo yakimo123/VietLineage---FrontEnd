@@ -28,6 +28,7 @@ import type { BackendNode } from '@/features/backend-workspace/model';
 import {
   changedFields,
   isNameType,
+  memberCreateSchema,
   nameTypeLabel,
   nameTypeLabels,
   nameTypes,
@@ -68,6 +69,13 @@ import {
 import { ParentTermsFields, SpouseTermsFields } from './RelationTermsFields';
 import { TreeMissing } from './TreeMissing';
 import { DuplicateNameWarning } from './DuplicateNameWarning';
+import {
+  ineligibleSpouseIds,
+  isAllowedParentGender,
+  MAX_MANUAL_GENERATION,
+  parentGenderError,
+  validateParentLinksBeforeSave,
+} from './member-guards';
 import '@/features/members/members.css';
 import './api-members.css';
 import '@/features/backend-events/pages/api-events.css';
@@ -92,6 +100,7 @@ type Draft = {
   avatarUrl: string | null;
   fatherId: number | null;
   motherId: number | null;
+  unnamedOtherParent: boolean;
   spouseId: number | null;
   relationSource: string;
   reason: string;
@@ -149,6 +158,7 @@ function initialDraft(member: NativeMember | undefined, prefill: Partial<Draft>)
     avatarUrl: member?.avatarUrl ?? null,
     fatherId: null,
     motherId: null,
+    unnamedOtherParent: false,
     spouseId: null,
     ...initialParentTerms(),
     ...initialSpouseTerms(),
@@ -160,11 +170,12 @@ function initialDraft(member: NativeMember | undefined, prefill: Partial<Draft>)
 
 /** What the owner typed about relations and the proposal: not part of the stored profile. */
 function relationPart(draft: Draft) {
-  const { fatherId, motherId, spouseId, relationSource, reason } = draft;
+  const { fatherId, motherId, unnamedOtherParent, spouseId, relationSource, reason } = draft;
   const { parentKind, parentFrom, spouseType, spouseState, spouseFrom, spouseUntil } = draft;
   return {
     fatherId,
     motherId,
+    unnamedOtherParent,
     spouseId,
     parentKind,
     parentFrom,
@@ -189,14 +200,29 @@ function canonical(member: NativeMember | undefined, treeId: number) {
 }
 
 /** The profile fields as the server expects them, or a plain-language reason they are not ready. */
-function profilePayload(draft: Draft, treeId: number, member?: NativeMember): ProfilePayload {
+function profilePayload(
+  draft: Draft,
+  treeId: number,
+  member?: NativeMember,
+  parentDerivedGeneration?: number,
+): ProfilePayload {
   const fullName = draft.fullName.trim();
   if (!fullName) throw new Error('Hãy nhập họ và tên.');
-  const generation = draft.generationLevel.trim();
-  if (generation && !/^\d{1,4}$/.test(generation)) throw new Error('Đời thứ chỉ gồm chữ số.');
-  const generationLevel = generation ? Number(generation) : null;
-  if (generationLevel !== null && (generationLevel < 1 || generationLevel > 1000))
-    throw new Error('Đời thứ cần nằm trong khoảng 1–1000.');
+  let generationLevel: number | null;
+  if (parentDerivedGeneration != null) {
+    // Generation follows the parents on the tree; never accept arbitrary manual overrides.
+    generationLevel =
+      member && !draft.fatherId && !draft.motherId ? (member.generationLevel ?? null) : null;
+  } else {
+    const generation = draft.generationLevel.trim();
+    if (generation && !/^\d{1,4}$/.test(generation)) throw new Error('Đời thứ chỉ gồm chữ số.');
+    generationLevel = generation ? Number(generation) : null;
+    if (
+      generationLevel !== null &&
+      (generationLevel < 1 || generationLevel > MAX_MANUAL_GENERATION)
+    )
+      throw new Error(`Đời thứ cần nằm trong khoảng 1–${MAX_MANUAL_GENERATION}.`);
+  }
   const deceased = draft.lifeStatus === 'DECEASED';
   const names = draft.names.map((name) => ({ ...name, value: name.value.trim() }));
   if (names.some((name) => !name.value))
@@ -208,7 +234,7 @@ function profilePayload(draft: Draft, treeId: number, member?: NativeMember): Pr
     : member && member.lifeStatus !== 'DECEASED'
       ? draftToDate(dateToDraft(member.deathDate))
       : null;
-  validateLifeDateOrder(birthDate, deathDate);
+  validateLifeDateOrder(birthDate, deathDate, undefined, draft.lifeStatus);
   return {
     familyTreeId: treeId,
     fullName,
@@ -233,6 +259,42 @@ function profilePayload(draft: Draft, treeId: number, member?: NativeMember): Pr
 
 /** The member's biological parents already on the tree, and who is partnered with whom there. */
 type FamilyFacts = { existing: KnownParent[]; partnered: (a: number, b: number) => boolean };
+type UnnamedOtherParent = {
+  id: number;
+  role: 'FATHER' | 'MOTHER';
+  fullName: string;
+  partnerId: number;
+};
+
+const unknownUnion: SpouseTerms = {
+  spouseType: 'SPOUSE',
+  spouseState: 'UNKNOWN',
+  spouseFrom: emptyDateDraft(),
+  spouseUntil: emptyDateDraft(),
+};
+
+function unnamedParentCreate(
+  treeId: number,
+  role: 'FATHER' | 'MOTHER',
+  restricted: boolean,
+): MemberCreate {
+  return {
+    familyTreeId: treeId,
+    fullName: role === 'MOTHER' ? 'Mẹ chưa rõ tên' : 'Cha chưa rõ tên',
+    gender: role === 'MOTHER' ? 'FEMALE' : 'MALE',
+    lifeStatus: 'UNKNOWN',
+    visibility: restricted ? 'RESTRICTED' : 'MEMBERS_ONLY',
+    unknownName: true,
+    names: [],
+    birthDate: null,
+    deathDate: null,
+    deathAnniversary: null,
+    biography: 'Chưa rõ tên thật. Đây là hồ sơ tạm; có thể sửa tên khi biết thông tin.',
+    hometown: null,
+    avatarUrl: null,
+    generationLevel: null,
+  };
+}
 
 function relationPlans(
   draft: Draft,
@@ -240,22 +302,44 @@ function relationPlans(
   name: string,
   people: Map<number, BackendNode>,
   family: FamilyFacts,
+  unnamedOther?: UnnamedOtherParent,
 ) {
   const plans: RelationPlan[] = [];
   const sourceNote = draft.relationSource.trim();
   const anyRelation = draft.fatherId || draft.motherId || draft.spouseId;
   if (anyRelation && !sourceNote) throw new Error('Hãy ghi nguồn thông tin cho quan hệ gia đình.');
+  const nameOf = (id: number) =>
+    unnamedOther && id === unnamedOther.id
+      ? unnamedOther.fullName
+      : (people.get(id)?.fullName ?? '');
+  if (unnamedOther) {
+    plans.push(
+      spousePlan({
+        fromId: unnamedOther.partnerId,
+        toId: unnamedOther.id,
+        terms: unknownUnion,
+        sourceNote,
+        title: `Ghi nhận hôn phối của ${nameOf(unnamedOther.partnerId)} với ${unnamedOther.fullName}`,
+      }),
+    );
+  }
+  const chosen = [
+    ...(draft.fatherId ? [{ id: draft.fatherId, role: 'FATHER' as const }] : []),
+    ...(draft.motherId ? [{ id: draft.motherId, role: 'MOTHER' as const }] : []),
+    ...(unnamedOther ? [{ id: unnamedOther.id, role: unnamedOther.role }] : []),
+  ];
   plans.push(
     ...childParentPlans({
       childId: memberId,
       childName: name,
-      chosen: [
-        ...(draft.fatherId ? [{ id: draft.fatherId, role: 'FATHER' as const }] : []),
-        ...(draft.motherId ? [{ id: draft.motherId, role: 'MOTHER' as const }] : []),
-      ],
+      chosen,
       existing: family.existing,
-      partnered: family.partnered,
-      nameOf: (id) => people.get(id)?.fullName ?? '',
+      partnered: (a, b) =>
+        family.partnered(a, b) ||
+        (unnamedOther != null &&
+          [a, b].includes(unnamedOther.partnerId) &&
+          [a, b].includes(unnamedOther.id)),
+      nameOf,
       terms: draft,
       sourceNote,
     }),
@@ -271,6 +355,12 @@ function relationPlans(
       }),
     );
   return plans;
+}
+
+function isRelationError(message: string) {
+  return /Quan hệ gia đình|Con ruột|vợ chồng|nguồn thông tin|hôn phối|không thể chọn làm (Cha|Mẹ)|không còn trong phạm vi cây/i.test(
+    message,
+  );
 }
 
 function friendlySaveError(error: unknown) {
@@ -508,6 +598,7 @@ function MemberForm({
     setDraft(apply);
   }, [shortcut, shortcutPerson, treeId]);
   const fullNameRef = useRef<HTMLInputElement>(null);
+  const datesHeading = useRef<HTMLHeadingElement>(null);
   const relationHeading = useRef<HTMLHeadingElement>(null);
   const sectionFocused = useRef(false);
   useEffect(() => {
@@ -521,6 +612,12 @@ function MemberForm({
   const [merged, setMerged] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [recovery, setRecovery] = useState<{
+    member: NativeMember;
+    pendingPlans: RelationPlan[];
+    lastError: string;
+    busy: boolean;
+  } | null>(null);
   const [photo, setPhoto] = useState<{ state: 'idle' | 'uploading' | 'failed'; message?: string }>({
     state: 'idle',
   });
@@ -557,7 +654,7 @@ function MemberForm({
     );
   };
   const guard = useUnsavedChanges({
-    dirty: dirty || photo.state === 'uploading',
+    dirty: !recovery && (dirty || photo.state === 'uploading'),
     pending: busy,
     description:
       mode === 'create'
@@ -565,15 +662,58 @@ function MemberForm({
         : 'Thay đổi hồ sơ chưa được gửi. Rời trang sẽ bỏ các thay đổi.',
   });
   const deceased = draft.lifeStatus === 'DECEASED';
-  const derivedGeneration = (() => {
-    const parents = [draft.fatherId, draft.motherId]
-      .map((id) => (id ? generations?.get(id) : undefined))
+  const parentDerivedGeneration = (() => {
+    const parentIds = [
+      ...(draft.fatherId ? [draft.fatherId] : []),
+      ...(draft.motherId ? [draft.motherId] : []),
+      ...(current?.parents.map((p) => p.node.id) ?? []),
+    ];
+    const parentGens = parentIds
+      .map((id) => generations?.get(id))
       .filter((value): value is number => value !== undefined);
-    if (parents.length) return Math.min(...parents) + 1;
-    if (draft.spouseId) return generations?.get(draft.spouseId);
-    return member ? generations?.get(member.id) : undefined;
+    return parentGens.length ? Math.min(...parentGens) + 1 : undefined;
   })();
+  const derivedGeneration =
+    parentDerivedGeneration ??
+    (draft.spouseId ? generations?.get(draft.spouseId) : undefined) ??
+    (member ? generations?.get(member.id) : undefined);
   const exclude = member ? [member.id] : [];
+  const fatherPeople = useMemo(
+    () =>
+      people.filter(
+        (node) => isAllowedParentGender(node.gender, 'FATHER') || node.id === draft.fatherId,
+      ),
+    [people, draft.fatherId],
+  );
+  const motherPeople = useMemo(
+    () =>
+      people.filter(
+        (node) => isAllowedParentGender(node.gender, 'MOTHER') || node.id === draft.motherId,
+      ),
+    [people, draft.motherId],
+  );
+  const fatherGenderErr = parentGenderError(byId.get(draft.fatherId ?? 0), 'FATHER');
+  const motherGenderErr = parentGenderError(byId.get(draft.motherId ?? 0), 'MOTHER');
+  const genderBlocked = Boolean(fatherGenderErr || motherGenderErr);
+  const spouseExclude = useMemo(
+    () =>
+      ineligibleSpouseIds(tree.facts?.graph, member?.id ?? null, draft.fatherId, draft.motherId),
+    [tree.facts?.graph, member?.id, draft.fatherId, draft.motherId],
+  );
+  const singleKnownParentRole: 'FATHER' | 'MOTHER' | null =
+    draft.fatherId && !draft.motherId && !hasMother
+      ? 'FATHER'
+      : draft.motherId && !draft.fatherId && !hasFather
+        ? 'MOTHER'
+        : null;
+  const canUseUnnamedOtherParent =
+    mode !== 'propose' && draft.parentKind === 'BIOLOGICAL' && singleKnownParentRole !== null;
+  const unnamedOtherRole: 'FATHER' | 'MOTHER' | null = canUseUnnamedOtherParent
+    ? singleKnownParentRole === 'FATHER'
+      ? 'MOTHER'
+      : 'FATHER'
+    : null;
+  const useUnnamedOtherParent = canUseUnnamedOtherParent && draft.unnamedOtherParent;
   const name = draft.fullName.trim() || member?.fullName || 'thành viên mới';
 
   const selectPhoto = async (file: File) => {
@@ -601,25 +741,52 @@ function MemberForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (submitting.current || photo.state === 'uploading' || blocked) return;
+    if (submitting.current || photo.state === 'uploading' || blocked || recovery) return;
     setError('');
     setMerged('');
     let payload: ProfilePayload;
+    let unnamedProfile: MemberCreate | null = null;
     try {
       if (shortcutPending) throw new Error('Đang kiểm tra hồ sơ được chọn. Vui lòng chờ một chút.');
+      if (fatherGenderErr) throw new Error(fatherGenderErr);
+      if (motherGenderErr) throw new Error(motherGenderErr);
       for (const id of [draft.fatherId, draft.motherId, draft.spouseId])
         if (id && !byId.has(id))
           throw new Error(
             'Một người được chọn không còn trong phạm vi cây đang xem. Hãy chọn lại quan hệ.',
           );
-      payload = profilePayload(draft, treeId, base);
+      payload = profilePayload(draft, treeId, base, parentDerivedGeneration);
       // A stored alias type the form no longer offers only matters when the names are saved.
       if (
         mode === 'create' ||
         JSON.stringify(canonical(base, treeId).names) !== JSON.stringify(payload.names)
       )
         savableNames(payload.names);
-      relationPlans(draft, member?.id ?? 1, name, byId, family);
+      const chosenParents: Array<{ node: BackendNode; role: 'FATHER' | 'MOTHER' }> = [];
+      if (draft.fatherId && byId.has(draft.fatherId))
+        chosenParents.push({ node: byId.get(draft.fatherId)!, role: 'FATHER' });
+      if (draft.motherId && byId.has(draft.motherId))
+        chosenParents.push({ node: byId.get(draft.motherId)!, role: 'MOTHER' });
+      validateParentLinksBeforeSave({
+        childId: member?.id ?? null,
+        childBirth: payload.birthDate,
+        parents: chosenParents,
+        graph: tree.facts?.graph,
+      });
+      let previewUnnamed: UnnamedOtherParent | undefined;
+      if (useUnnamedOtherParent && unnamedOtherRole) {
+        const partnerId = unnamedOtherRole === 'MOTHER' ? draft.fatherId! : draft.motherId!;
+        unnamedProfile = unnamedParentCreate(treeId, unnamedOtherRole, draft.restricted);
+        if (!memberCreateSchema.safeParse(unnamedProfile).success)
+          throw new Error('Thông tin hồ sơ cha/mẹ chưa rõ tên chưa hợp lệ. Vui lòng kiểm tra lại.');
+        previewUnnamed = {
+          id: -1,
+          role: unnamedOtherRole,
+          fullName: unnamedProfile.fullName,
+          partnerId,
+        };
+      }
+      relationPlans(draft, member?.id ?? 1, name, byId, family, previewUnnamed);
       if (mode === 'propose' && draft.reason.trim().length < 10)
         throw new Error('Hãy ghi lý do và nguồn đối chiếu (ít nhất 10 ký tự).');
     } catch (cause) {
@@ -628,32 +795,79 @@ function MemberForm({
       if (message === 'Hãy nhập họ và tên.') {
         fullNameRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         fullNameRef.current?.focus({ preventScroll: true });
+      } else if (
+        message.includes('Ngày sinh') ||
+        message.includes('Ngày mất') ||
+        message.includes('Ngày giỗ')
+      ) {
+        datesHeading.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else if (isRelationError(message)) {
+        relationHeading.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
       return;
     }
     submitting.current = true;
     setBusy(true);
     try {
+      const resolveUnnamed = async (): Promise<UnnamedOtherParent | undefined> => {
+        if (!unnamedProfile || !unnamedOtherRole) return undefined;
+        const partnerId = unnamedOtherRole === 'MOTHER' ? draft.fatherId! : draft.motherId!;
+        const temp = await genealogyRepository.createMember(unnamedProfile);
+        return {
+          id: temp.id,
+          role: unnamedOtherRole,
+          fullName: temp.fullName,
+          partnerId,
+        };
+      };
       if (mode === 'create') {
         const created = await genealogyRepository.createMember({
           ...payload,
           names: savableNames(payload.names),
         });
-        const plans = relationPlans(draft, created.id, created.fullName, byId, family);
-        let failed = 0;
+        let unnamed: UnnamedOtherParent | undefined;
+        try {
+          unnamed = await resolveUnnamed();
+        } catch (cause) {
+          guard.markClean();
+          refresh();
+          setRecovery({
+            member: created,
+            pendingPlans: [],
+            lastError:
+              cause instanceof Error
+                ? cause.message
+                : 'Chưa tạo được hồ sơ cha/mẹ chưa rõ tên để nối quan hệ.',
+            busy: false,
+          });
+          return;
+        }
+        const plans = relationPlans(draft, created.id, created.fullName, byId, family, unnamed);
+        const failedPlans: RelationPlan[] = [];
+        let firstReason = '';
         for (const plan of plans) {
           try {
             await genealogyRepository.saveRelationship(treeId, plan.input);
-          } catch {
-            failed += 1;
+          } catch (cause) {
+            failedPlans.push(plan);
+            if (!firstReason)
+              firstReason =
+                cause instanceof Error ? cause.message : 'Chưa nối được quan hệ gia đình.';
           }
         }
         guard.markClean();
         refresh();
+        if (failedPlans.length) {
+          setRecovery({
+            member: created,
+            pendingPlans: failedPlans,
+            lastError: firstReason,
+            busy: false,
+          });
+          return;
+        }
         void navigate(
-          fromTree && !failed
-            ? `/tree?focus=${created.id}&saved=created`
-            : `/members/${created.id}?created=1${failed ? `&relationIssues=${failed}` : ''}`,
+          fromTree ? `/tree?focus=${created.id}&saved=created` : `/members/${created.id}?created=1`,
         );
         return;
       }
@@ -663,8 +877,24 @@ function MemberForm({
         payload as unknown as Record<string, unknown>,
       );
       delete fields.familyTreeId;
-      const plans = relationPlans(draft, member!.id, member!.fullName, byId, family);
-      if (!Object.keys(fields).length && !plans.length) {
+      const previewUnnamed =
+        unnamedProfile && unnamedOtherRole
+          ? {
+              id: -1,
+              role: unnamedOtherRole,
+              fullName: unnamedProfile.fullName,
+              partnerId: unnamedOtherRole === 'MOTHER' ? draft.fatherId! : draft.motherId!,
+            }
+          : undefined;
+      const previewPlans = relationPlans(
+        draft,
+        member!.id,
+        member!.fullName,
+        byId,
+        family,
+        previewUnnamed,
+      );
+      if (!Object.keys(fields).length && !previewPlans.length) {
         setError('Chưa có thay đổi nào để gửi.');
         return;
       }
@@ -675,6 +905,16 @@ function MemberForm({
             expectedVersion: base!.version,
           });
         let failed = 0;
+        let unnamed: UnnamedOtherParent | undefined;
+        try {
+          unnamed = await resolveUnnamed();
+        } catch {
+          failed += 1;
+        }
+        const plans =
+          unnamedProfile && !unnamed
+            ? []
+            : relationPlans(draft, member!.id, member!.fullName, byId, family, unnamed);
         for (const plan of plans) {
           try {
             await genealogyRepository.saveRelationship(treeId, plan.input);
@@ -704,7 +944,7 @@ function MemberForm({
         });
         sent += 1;
       }
-      for (const plan of plans) {
+      for (const plan of previewPlans) {
         const { status: _status, ...input } = plan.input;
         void _status;
         try {
@@ -734,6 +974,66 @@ function MemberForm({
     } finally {
       submitting.current = false;
       setBusy(false);
+    }
+  };
+
+  const retryRecovery = async () => {
+    if (!recovery || recovery.busy) return;
+    setRecovery((cur) => (cur ? { ...cur, busy: true } : null));
+    const stillFailed: RelationPlan[] = [];
+    let firstReason = '';
+    for (const plan of recovery.pendingPlans) {
+      try {
+        await genealogyRepository.saveRelationship(treeId, plan.input);
+      } catch (cause) {
+        stillFailed.push(plan);
+        if (!firstReason)
+          firstReason = cause instanceof Error ? cause.message : 'Chưa nối được quan hệ gia đình.';
+      }
+    }
+    refresh();
+    if (!stillFailed.length) {
+      const targetId = recovery.member.id;
+      guard.markClean();
+      setRecovery(null);
+      void navigate(
+        fromTree ? `/tree?focus=${targetId}&saved=created` : `/members/${targetId}?created=1`,
+      );
+      return;
+    }
+    setRecovery((cur) =>
+      cur ? { ...cur, pendingPlans: stillFailed, lastError: firstReason, busy: false } : null,
+    );
+  };
+
+  const archiveRecoveryMember = async () => {
+    if (!recovery || recovery.busy) return;
+    setRecovery((cur) => (cur ? { ...cur, busy: true } : null));
+    try {
+      await genealogyRepository.lifecycle(
+        treeId,
+        recovery.member.id,
+        recovery.member.version,
+        'archive',
+      );
+      guard.markClean();
+      refresh();
+      setRecovery(null);
+      void navigate('/members', {
+        replace: true,
+        state: { notice: `Đã lưu trữ hồ sơ vừa tạo ${recovery.member.fullName}.` },
+      });
+    } catch (cause) {
+      setRecovery((cur) =>
+        cur
+          ? {
+              ...cur,
+              busy: false,
+              lastError:
+                cause instanceof Error ? cause.message : 'Chưa lưu trữ được hồ sơ vừa tạo.',
+            }
+          : null,
+      );
     }
   };
 
@@ -915,26 +1215,45 @@ function MemberForm({
                 </label>
                 <label className="field">
                   Đời thứ
-                  <input
-                    className="input"
-                    inputMode="numeric"
-                    maxLength={4}
-                    placeholder={
-                      derivedGeneration ? `Theo cây: Đời ${derivedGeneration}` : 'Ví dụ: 5'
-                    }
-                    aria-invalid={error.includes('Đời thứ')}
-                    value={draft.generationLevel}
-                    onChange={(event) => {
-                      set('generationLevel', event.target.value.replace(/\D/g, ''));
-                      if (error.includes('Đời thứ')) setError('');
-                    }}
-                  />
-                  {error.includes('Đời thứ') ? (
-                    <span className="field-error" role="alert">
-                      {error}
-                    </span>
+                  {parentDerivedGeneration != null ? (
+                    <>
+                      <input
+                        className="input"
+                        readOnly
+                        aria-readonly="true"
+                        value={`Đời ${parentDerivedGeneration} (tính từ cha/mẹ)`}
+                      />
+                      <small className="muted">
+                        Tự động tính theo đời của cha/mẹ trên cây để tránh lệch thế hệ.
+                      </small>
+                    </>
                   ) : (
-                    <small className="muted">Để trống nếu muốn tính theo quan hệ trên cây.</small>
+                    <>
+                      <input
+                        className="input"
+                        inputMode="numeric"
+                        maxLength={2}
+                        placeholder={
+                          derivedGeneration ? `Theo cây: Đời ${derivedGeneration}` : 'Ví dụ: 5'
+                        }
+                        aria-invalid={error.includes('Đời thứ')}
+                        value={draft.generationLevel}
+                        onChange={(event) => {
+                          set('generationLevel', event.target.value.replace(/\D/g, ''));
+                          if (error.includes('Đời thứ')) setError('');
+                        }}
+                      />
+                      {error.includes('Đời thứ') ? (
+                        <span className="field-error" role="alert">
+                          {error}
+                        </span>
+                      ) : (
+                        <small className="muted">
+                          Nhập tay từ 1–{MAX_MANUAL_GENERATION} khi chưa có cha/mẹ trên cây, hoặc để
+                          trống để tự tính.
+                        </small>
+                      )}
+                    </>
                   )}
                 </label>
                 <label className="field member-field-wide">
@@ -951,7 +1270,7 @@ function MemberForm({
             </div>
           </section>
           <section>
-            <h2>
+            <h2 ref={datesHeading} style={{ scrollMarginTop: 24 }}>
               <CalendarDays size={21} />
               Ngày tháng
             </h2>
@@ -1148,60 +1467,90 @@ function MemberForm({
                   <MemberPicker
                     label="Cha"
                     value={draft.fatherId}
-                    onChange={(id) => set('fatherId', id)}
-                    people={people}
+                    onChange={(id) => {
+                      patch({ fatherId: id, ...(id ? {} : { unnamedOtherParent: false }) });
+                      if (isRelationError(error)) setError('');
+                    }}
+                    people={fatherPeople}
                     generations={generations}
                     exclude={[...exclude, ...(draft.motherId ? [draft.motherId] : [])]}
                     prefer={(node) => node.gender === 'MALE'}
                     helper="Để trống khi chưa có thông tin."
-                    warning={
-                      byId.get(draft.fatherId ?? 0)?.gender === 'FEMALE'
-                        ? 'Người này đang ghi giới tính nữ. Kiểm tra lại: có phải là mẹ?'
-                        : undefined
+                    error={fatherGenderErr || undefined}
+                    suggestions={
+                      draft.motherId === shortcutPerson?.id
+                        ? partnerChoices.filter((choice) =>
+                            isAllowedParentGender(byId.get(choice.id)?.gender, 'FATHER'),
+                          )
+                        : []
                     }
-                    suggestions={draft.motherId === shortcutPerson?.id ? partnerChoices : []}
                   />
                 )}
                 {!hasMother && (
                   <MemberPicker
                     label="Mẹ"
                     value={draft.motherId}
-                    onChange={(id) => set('motherId', id)}
-                    people={people}
+                    onChange={(id) => {
+                      patch({ motherId: id, ...(id ? {} : { unnamedOtherParent: false }) });
+                      if (isRelationError(error)) setError('');
+                    }}
+                    people={motherPeople}
                     generations={generations}
                     exclude={[...exclude, ...(draft.fatherId ? [draft.fatherId] : [])]}
                     prefer={(node) => node.gender === 'FEMALE'}
                     helper="Để trống khi chưa có thông tin."
-                    warning={
-                      byId.get(draft.motherId ?? 0)?.gender === 'MALE'
-                        ? 'Người này đang ghi giới tính nam. Kiểm tra lại: có phải là cha?'
-                        : undefined
+                    error={motherGenderErr || undefined}
+                    suggestions={
+                      draft.fatherId === shortcutPerson?.id
+                        ? partnerChoices.filter((choice) =>
+                            isAllowedParentGender(byId.get(choice.id)?.gender, 'MOTHER'),
+                          )
+                        : []
                     }
-                    suggestions={draft.fatherId === shortcutPerson?.id ? partnerChoices : []}
                   />
+                )}
+                {canUseUnnamedOtherParent && unnamedOtherRole && (
+                  <label className="api-inline-check member-field-wide">
+                    <input
+                      type="checkbox"
+                      checked={draft.unnamedOtherParent}
+                      onChange={(event) => {
+                        set('unnamedOtherParent', event.target.checked);
+                        if (isRelationError(error)) setError('');
+                      }}
+                    />
+                    {unnamedOtherRole === 'MOTHER'
+                      ? 'Mẹ chưa rõ tên (tự tạo hồ sơ tạm “Mẹ chưa rõ tên” để nối quan hệ)'
+                      : 'Cha chưa rõ tên (tự tạo hồ sơ tạm “Cha chưa rõ tên” để nối quan hệ)'}
+                  </label>
                 )}
                 {(draft.fatherId || draft.motherId) && (
                   <ParentTermsFields value={draft} onChange={patch} />
                 )}
-                {(draft.fatherId || draft.motherId) && draft.parentKind === 'BIOLOGICAL' && (
-                  <p className="muted member-form-helper">
-                    Con ruột cần đủ cả cha và mẹ, và hai người phải đã là vợ chồng trên cây. Chưa
-                    biết mẹ hoặc cha thì thêm con từ cây và chọn “Chưa rõ tên”.
+                {(draft.fatherId || draft.motherId) &&
+                  draft.parentKind === 'BIOLOGICAL' &&
+                  !useUnnamedOtherParent && (
+                    <p className="muted member-form-helper member-field-wide">
+                      Con ruột cần đủ cả cha và mẹ đã là vợ chồng trên cây. Nếu chỉ biết một bên,
+                      đánh dấu ô “Chưa rõ tên” ở ngay trên để hệ thống tạo hồ sơ tạm.
+                    </p>
+                  )}
+                {error && isRelationError(error) && (
+                  <p className="field-error member-field-wide" role="alert">
+                    {error}
                   </p>
                 )}
                 <div className="member-field-wide">
                   <MemberPicker
                     label={current?.partners.length ? 'Thêm vợ/chồng' : 'Vợ/chồng'}
                     value={draft.spouseId}
-                    onChange={(id) => set('spouseId', id)}
+                    onChange={(id) => {
+                      set('spouseId', id);
+                      if (isRelationError(error)) setError('');
+                    }}
                     people={people}
                     generations={generations}
-                    exclude={[
-                      ...exclude,
-                      ...(current?.partners.map((p) => p.node.id) ?? []),
-                      ...(draft.fatherId ? [draft.fatherId] : []),
-                      ...(draft.motherId ? [draft.motherId] : []),
-                    ]}
+                    exclude={spouseExclude}
                     prefer={(node) => node.gender !== draft.gender}
                     helper="Người đã có trong cây gia phả."
                   />
@@ -1294,11 +1643,43 @@ function MemberForm({
             !error.includes('Đời thứ') &&
             !error.includes('Ngày sinh') &&
             !error.includes('Ngày mất') &&
-            !error.includes('Ngày giỗ') && (
+            !error.includes('Ngày giỗ') &&
+            !isRelationError(error) && (
               <p className="field-error" role="alert">
                 {error}
               </p>
             )}
+          {recovery && (
+            <div className="api-changed-elsewhere" role="alert">
+              <strong>
+                Hồ sơ {recovery.member.fullName} đã được tạo nhưng chưa nối được quan hệ gia đình
+              </strong>
+              <p>{recovery.lastError}</p>
+              <div className="inline-actions">
+                {recovery.pendingPlans.length > 0 && (
+                  <button
+                    type="button"
+                    className="button button-primary"
+                    disabled={recovery.busy}
+                    onClick={() => void retryRecovery()}
+                  >
+                    {recovery.busy ? 'Đang thử lại…' : 'Thử nối lại quan hệ'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={recovery.busy}
+                  onClick={() => void archiveRecoveryMember()}
+                >
+                  Lưu trữ hồ sơ vừa tạo
+                </button>
+                <Link className="button button-ghost" to={`/members/${recovery.member.id}`}>
+                  Mở hồ sơ vừa tạo
+                </Link>
+              </div>
+            </div>
+          )}
           {merged && (
             <p className="notice" role="status">
               {merged}
@@ -1343,7 +1724,9 @@ function MemberForm({
             <button
               className="button button-primary"
               type="submit"
-              disabled={busy || photo.state === 'uploading' || blocked}
+              disabled={
+                busy || photo.state === 'uploading' || blocked || genderBlocked || Boolean(recovery)
+              }
             >
               {mode === 'propose' ? <Send size={17} /> : <Save size={17} />}
               {busy

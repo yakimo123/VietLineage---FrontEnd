@@ -109,19 +109,37 @@ export function draftToDate(draft: DateDraft, label = 'Ngày'): GenealogyDate | 
   return value;
 }
 
+/** Minimum plausible year for genealogy dates (blocks typos like year 1). */
+export const MIN_GENEALOGY_YEAR = 1000;
+/** Maximum plausible age for a member recorded as currently ALIVE. */
+export const MAX_ALIVE_AGE_YEARS = 120;
+
 /**
- * Checks chronological sanity between birth and death dates: neither year may exceed the current
- * year, and a death date cannot precede a birth date when both years are recorded.
+ * Checks chronological sanity between birth and death dates: years must be plausible (>= 1000 and
+ * <= current year), a living member cannot be older than 120 years, and death cannot precede birth.
  */
 export function validateLifeDateOrder(
   birth: GenealogyDate | null | undefined,
   death: GenealogyDate | null | undefined,
   nowYear = new Date().getFullYear(),
+  lifeStatus?: 'ALIVE' | 'DECEASED' | 'MISSING' | 'UNKNOWN',
 ) {
-  if (birth?.year != null && birth.year > nowYear)
-    throw new Error(`Ngày sinh: năm sinh không thể lớn hơn năm hiện tại (${nowYear}).`);
-  if (death?.year != null && death.year > nowYear)
-    throw new Error(`Ngày mất: năm mất không thể lớn hơn năm hiện tại (${nowYear}).`);
+  if (birth?.year != null) {
+    if (birth.year < MIN_GENEALOGY_YEAR)
+      throw new Error(`Ngày sinh: năm sinh cần từ năm ${MIN_GENEALOGY_YEAR} trở lên.`);
+    if (birth.year > nowYear)
+      throw new Error(`Ngày sinh: năm sinh không thể lớn hơn năm hiện tại (${nowYear}).`);
+    if (lifeStatus === 'ALIVE' && birth.year < nowYear - MAX_ALIVE_AGE_YEARS)
+      throw new Error(
+        `Ngày sinh: người đang sống không thể có năm sinh trước ${nowYear - MAX_ALIVE_AGE_YEARS} (quá ${MAX_ALIVE_AGE_YEARS} tuổi). Nếu đã qua đời, hãy chọn tình trạng “Đã mất”.`,
+      );
+  }
+  if (death?.year != null) {
+    if (death.year < MIN_GENEALOGY_YEAR)
+      throw new Error(`Ngày mất: năm mất cần từ năm ${MIN_GENEALOGY_YEAR} trở lên.`);
+    if (death.year > nowYear)
+      throw new Error(`Ngày mất: năm mất không thể lớn hơn năm hiện tại (${nowYear}).`);
+  }
   if (birth?.year == null || death?.year == null) return;
   if (death.year < birth.year) throw new Error('Ngày mất không thể trước ngày sinh.');
   if (death.year > birth.year) return;

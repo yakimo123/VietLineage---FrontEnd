@@ -124,14 +124,14 @@ test('the tree add shortcuts open one dialog and the first profile appears witho
   expect(traffic.writes).toEqual([]);
 
   await actions.last().click();
-  await expect(page).toHaveURL(/\/tree\?addMember=1$/);
+  await expect(page).toHaveURL(/\/tree\?clanId=3&treeId=3&addMember=1$/);
   await expect(box.getByLabel('Họ và tên *')).toBeEmpty();
   await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
   await expect(box.getByRole('alert')).toHaveText('Hãy nhập họ và tên.');
   await box.getByLabel('Họ và tên *').fill(name);
   await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
   await expect(box).toHaveCount(0);
-  await expect(page).toHaveURL(/\/tree\?focus=77&saved=created$/);
+  await expect(page).toHaveURL(/\/tree\?clanId=3&treeId=3&focus=77&saved=created$/);
   await expect(page.locator('.api-tree-person').filter({ hasText: name })).toBeVisible();
   expect(traffic.writes).toHaveLength(1);
   expect(traffic.writes[0]!.body).toMatchObject({
@@ -172,7 +172,7 @@ test('a spouse is added in the box with the marriage state and dates, checked be
   await expectPlainWords(page, 'spouse box');
   await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
   await expect(box).toHaveCount(0);
-  await expect(page).toHaveURL(/\/tree\?focus=77&saved=created$/);
+  await expect(page).toHaveURL(/\/tree\?clanId=3&treeId=3&focus=77&saved=created$/);
   await expect(
     page.getByRole('status').filter({ hasText: 'Đã thêm thành viên vào cây gia phả.' }),
   ).toBeVisible();
@@ -263,7 +263,7 @@ test('with several wives the mother is chosen on purpose, and “Chưa rõ” re
     'Con nuôi của Lê Đình Hòa · đời 3',
   );
   await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
-  await expect(page).toHaveURL(/\/tree\?focus=77&saved=created$/);
+  await expect(page).toHaveURL(/\/tree\?clanId=3&treeId=3&focus=77&saved=created$/);
   expect(relationships).toEqual([
     expect.objectContaining({
       fromMemberId: 9,
@@ -309,7 +309,7 @@ test('a mother not known by name is saved as a temporary wife first, then the ch
     'Sẽ thêm hồ sơ tạm “Mẹ chưa rõ tên” làm mẹ của người con.',
   );
   await box.getByRole('button', { name: 'Thêm vào gia phả' }).click();
-  await expect(page).toHaveURL(/\/tree\?focus=77&saved=created$/);
+  await expect(page).toHaveURL(/\/tree\?clanId=3&treeId=3&focus=77&saved=created$/);
   expect(traffic.writes.map((call) => `${call.method} ${call.path}`)).toEqual([
     'POST /family-members',
     'POST /family-members',
@@ -360,7 +360,7 @@ test('closing the box with something typed asks first, and nothing is saved', as
   await box.getByRole('button', { name: 'Hủy' }).click();
   await box.getByRole('button', { name: 'Bỏ và đóng' }).click();
   await expect(box).toHaveCount(0);
-  await expect(page).toHaveURL(/\/tree\?focus=9$/);
+  await expect(page).toHaveURL(/\/tree\?clanId=3&treeId=3&focus=9$/);
   expect(traffic.writes).toEqual([]);
   expect(errors).toEqual([]);
 });

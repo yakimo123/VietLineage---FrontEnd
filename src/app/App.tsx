@@ -5,6 +5,7 @@ import { QueryProvider } from './providers/QueryProvider';
 import { UnsavedChangesProvider } from './providers/UnsavedChangesProvider';
 import { AppRoutes } from './routes/AppRoutes';
 import { ErrorBoundary } from './ErrorBoundary';
+import { RouteError } from './RouteError';
 
 function GuardedRoutes() {
   const { session, isLoading } = useSession();
@@ -19,7 +20,9 @@ function GuardedRoutes() {
   );
 }
 
-const router = createBrowserRouter([{ path: '*', element: <GuardedRoutes /> }]);
+const router = createBrowserRouter([
+  { path: '*', element: <GuardedRoutes />, errorElement: <RouteError /> },
+]);
 
 export function App() {
   return (

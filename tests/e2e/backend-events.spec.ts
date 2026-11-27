@@ -612,6 +612,30 @@ test('a giỗ is only for someone who has died: a living person is refused befor
   expect(traffic.writes).toEqual([]);
 });
 
+test('publishing refuses missing honoree, past dates, and missing start time (N4)', async ({
+  page,
+}) => {
+  const traffic = await serve(page, rec, {});
+  await signIn(page, rec);
+  await go(page, '/events/new');
+  await page.getByLabel('Tên sự kiện *', { exact: true }).fill('Giỗ thử nghiệm');
+  await page.getByLabel('Ngày bắt đầu', { exact: true }).fill('2001-01-01');
+  await page.getByRole('button', { name: 'Tạo và công bố', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Hãy chọn người được giỗ');
+
+  const person = page.getByRole('combobox', { name: 'Người được giỗ (người đã mất)' });
+  await person.click();
+  await person.fill('Lê Đình Thuận');
+  await page.getByRole('option', { name: /Lê Đình Thuận/ }).click();
+  await page.getByRole('button', { name: 'Tạo và công bố', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Không thể công bố sự kiện có ngày đã qua');
+
+  await page.getByLabel('Ngày bắt đầu', { exact: true }).fill('2027-05-01');
+  await page.getByRole('button', { name: 'Tạo và công bố', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Cần chọn giờ bắt đầu trước khi công bố.');
+  expect(traffic.writes).toEqual([]);
+});
+
 test('cancel and delete wait under “⋯” and still ask first; focus comes back to the button', async ({
   page,
 }) => {
