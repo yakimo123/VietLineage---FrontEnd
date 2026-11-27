@@ -58,12 +58,25 @@ test('rapid zoom replaces the previous motion rather than accumulating transform
     });
   const before = await middle();
   for (let index = 0; index < 3; index++)
-    await page.getByRole('button', { name: 'Thu nhỏ cây', exact: true }).click();
-  await expect(page.locator('.genealogy-zoom')).toContainText('70%');
+    await page.getByRole('button', { name: 'Phóng to cây', exact: true }).click();
+  await expect(page.locator('.genealogy-zoom')).toContainText('130%');
   expect(await zoomAnimations(page)).toBeLessThanOrEqual(1);
   await client.send('Animation.setPlaybackRate', { playbackRate: 1 });
   await expect.poll(() => zoomAnimations(page)).toBe(0);
   expect(Math.abs((await middle()) - before)).toBeLessThan(3);
+});
+
+test('member detail panel stays hidden on initial tree open, opens on selection, and closes cleanly', async ({
+  page,
+}) => {
+  await openTree(page);
+  await expect(page.locator('.genealogy-member-panel')).toHaveCount(0);
+  await page.locator('.api-tree-person').first().click();
+  await expect(page.locator('.genealogy-member-panel')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.genealogy-member-panel')).toBeVisible();
+  await page.getByRole('button', { name: 'Đóng bảng thông tin thành viên', exact: true }).click();
+  await expect(page.locator('.genealogy-member-panel')).toHaveCount(0);
 });
 
 test.describe('on a projector-height screen', () => {

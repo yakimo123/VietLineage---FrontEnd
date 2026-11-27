@@ -34,6 +34,7 @@ import {
   SlidersHorizontal,
   Users,
   Undo2,
+  X,
 } from 'lucide-react';
 import { Avatar, Badge, EmptyState, MoreActions, PageSkeleton } from '@/shared/ui';
 import { preferredScrollBehavior as scrollBehavior } from '@/shared/lib/motion';
@@ -342,7 +343,12 @@ function TreeWorkspace({
       ? focusFromUrl
       : fallbackFocus;
   const selected = nodes?.find((node) => node.id === focusId);
-  const select = (id: number) =>
+  const [panelOpen, setPanelOpen] = useState(focusFromUrl !== null);
+  useEffect(() => {
+    if (focusFromUrl !== null) setPanelOpen(true);
+  }, [focusFromUrl]);
+  const select = (id: number) => {
+    setPanelOpen(true);
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current);
@@ -352,6 +358,7 @@ function TreeWorkspace({
       },
       { replace: true },
     );
+  };
   // Someone reached by name (the search box, a name in the panel, a reference card) or by a link
   // from another screen glows once where they stand, after the view has flown there; from far
   // out the view first zooms in on them.
@@ -943,7 +950,7 @@ function TreeWorkspace({
                 : 'Đã cập nhật hồ sơ.'}
             </p>
           )}
-          <div className="genealogy-body">
+          <div className={`genealogy-body${panelOpen && selected ? '' : ' is-panel-closed'}`}>
             <div className="genealogy-canvas-area">
               <div className={`api-tree-legend-bar${legendOpen ? ' is-open' : ''}`}>
                 <button
@@ -1123,15 +1130,24 @@ function TreeWorkspace({
                 )}
               </div>
               <p className="genealogy-canvas-hint" id="api-tree-canvas-hint">
-                Trỏ vào một người để thấy cha mẹ, vợ chồng và con · Bấm thẻ hoặc dấu ba chấm để thao
-                tác · Kéo nền hoặc dùng phím mũi tên để di chuyển cây
+                Trỏ vào một người để thấy cha mẹ, vợ chồng và con · Bấm vào thẻ để xem thông tin
+                &amp; thao tác · Kéo nền hoặc dùng phím mũi tên để di chuyển cây
               </p>
             </div>
-            <aside className="genealogy-member-panel">
-              {selected ? (
-                // Keyed by person, so the panel settles in afresh for each choice.
+            {panelOpen && selected && (
+              <aside className="genealogy-member-panel">
+                {/* Keyed by person, so the panel settles in afresh for each choice. */}
                 <Fragment key={selected.id}>
                   <div className="genealogy-selected-avatar">
+                    <button
+                      type="button"
+                      className="icon-button api-tree-panel-close"
+                      aria-label="Đóng bảng thông tin thành viên"
+                      title="Đóng bảng thông tin"
+                      onClick={() => setPanelOpen(false)}
+                    >
+                      <X size={16} aria-hidden="true" />
+                    </button>
                     {/* The chosen person's portrait and name travel to their profile. */}
                     <Shared name={sharedName.portrait(selected.id)}>
                       <Avatar name={selected.fullName} size="lg" />
@@ -1363,13 +1379,8 @@ function TreeWorkspace({
                     </Link>
                   )}
                 </Fragment>
-              ) : (
-                <div className="genealogy-panel-empty">
-                  <Users size={32} />
-                  <p>Chọn một thành viên trên cây để xem hồ sơ và các mối quan hệ.</p>
-                </div>
-              )}
-            </aside>
+              </aside>
+            )}
           </div>
           {(partialGraph || (layout && layout.otherRelations > 0)) && (
             <p className="genealogy-note">
