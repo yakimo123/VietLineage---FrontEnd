@@ -92,7 +92,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     const startingVersion = version.current;
     void authApi
-      .restore()
+      .me()
       .then((user) => {
         if (!cancelled && startingVersion === version.current) updateSession(user);
       })

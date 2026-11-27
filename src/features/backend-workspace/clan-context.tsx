@@ -82,19 +82,14 @@ function positiveId(id: number) {
 /** Trees of a clan, or `readable: false` when the server refuses this account. */
 export async function probeClanAccess(clanId: number, signal?: AbortSignal): Promise<ClanAccess> {
   try {
-    const path = `/family-trees?clanId=${positiveId(clanId)}`;
-    const schema = pageSchema(treeSchema);
-    const first = await apiDataRequest(`${path}&page=0&size=50`, schema, { signal });
-    const trees = new Map<number, BackendTree>();
-    let page = first;
-    for (let number = 0; ; number += 1) {
-      if (page.pageNumber !== number || page.content.some((tree) => tree.clanId !== clanId))
-        throw new Error('Chưa nhận được đúng danh sách cây của dòng họ đang chọn.');
-      for (const tree of page.content) trees.set(tree.id, tree);
-      if (page.last || number + 1 >= first.totalPages) break;
-      page = await apiDataRequest(`${path}&page=${number + 1}&size=50`, schema, { signal });
-    }
-    return { readable: true, trees: [...trees.values()], treeTotal: page.totalElements };
+    const page = await apiDataRequest(
+      `/family-trees?clanId=${positiveId(clanId)}&page=0&size=50`,
+      pageSchema(treeSchema),
+      { signal },
+    );
+    if (page.content.some((tree) => tree.clanId !== clanId))
+      throw new Error('Danh sách cây không thuộc dòng họ đang chọn.');
+    return { readable: true, trees: page.content, treeTotal: page.totalElements };
   } catch (error) {
     if (error instanceof ApiError && (error.status === 403 || error.status === 404))
       return { readable: false, trees: [], treeTotal: 0 };
@@ -144,10 +139,9 @@ export function ApiClanProvider({ children }: { children: ReactNode }) {
 function ScopedProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const memberLink = /^\/members\/[1-9]\d*$/.test(location.pathname);
-  const treeLink = location.pathname === '/tree';
-  const requestedId =
-    memberLink || treeLink ? Number(new URLSearchParams(location.search).get('clanId')) : 0;
+  const requestedId = /^\/members\/[1-9]\d*$/.test(location.pathname)
+    ? Number(new URLSearchParams(location.search).get('clanId'))
+    : 0;
   const requestedClan = Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : null;
   const client = useQueryClient();
   const [clanId, setClanId] = useState<number | null>(
@@ -194,29 +188,21 @@ function ScopedProvider({ userId, children }: { userId: string; children: ReactN
     },
     [clanId, userId],
   );
+  // With no stored choice, open the only clan this account can read.
   useEffect(() => {
-    if (requestedClan === null) return;
-    if (requestedClan !== clanId) {
-      choose(requestedClan);
+    if (!/^\/members\/[1-9]\d*$/.test(location.pathname)) return;
+    const params = new URLSearchParams(location.search);
+    const requested = Number(params.get('clanId'));
+    if (!Number.isSafeInteger(requested) || requested <= 0) return;
+    if (requested !== clanId) {
+      choose(requested);
       return;
     }
-    if (!memberLink) return;
-    const params = new URLSearchParams(location.search);
     params.delete('clanId');
-    writeId(clanKey(userId), requestedClan);
+    writeId(clanKey(userId), requested);
     navigate({ pathname: location.pathname, search: params.toString() }, { replace: true });
-  }, [
-    location.pathname,
-    location.search,
-    clanId,
-    choose,
-    navigate,
-    userId,
-    memberLink,
-    requestedClan,
-  ]);
+  }, [location.pathname, location.search, clanId, choose, navigate, userId]);
 
-  // With no stored choice, open the only clan this account can read.
   useEffect(() => {
     if (requestedClan === null && clanId === null && directory.ready && directory.mine.length === 1)
       choose(directory.mine[0]!.id);
@@ -229,19 +215,17 @@ function ScopedProvider({ userId, children }: { userId: string; children: ReactN
   const tree = trees.find((item) => item.id === chosenTree) ?? trees[0];
   const missing = clan.error instanceof ApiError && clan.error.status === 404;
   const state: ClanState =
-    treeLink && requestedClan !== null && requestedClan !== clanId
-      ? 'loading'
-      : clanId === null
-        ? 'none'
-        : missing
-          ? 'missing'
-          : clan.isError || access.isError
-            ? 'error'
-            : access.data && !access.data.readable
-              ? 'denied'
-              : clan.isSuccess && access.isSuccess
-                ? 'ready'
-                : 'loading';
+    clanId === null
+      ? 'none'
+      : missing
+        ? 'missing'
+        : clan.isError || access.isError
+          ? 'error'
+          : access.data && !access.data.readable
+            ? 'denied'
+            : clan.isSuccess && access.isSuccess
+              ? 'ready'
+              : 'loading';
   const value = useMemo<ApiClanContextValue>(
     () => ({
       userId,
@@ -258,12 +242,8 @@ function ScopedProvider({ userId, children }: { userId: string; children: ReactN
         setChosenTree(treeId);
       },
       isOwner: owner.data,
-      choose: (id) => {
-        if (treeLink && requestedClan !== null && id !== clanId) void navigate('/tree');
-        choose(id);
-      },
+      choose,
       forget: () => {
-        if (treeLink && requestedClan !== null) void navigate('/tree', { replace: true });
         writeId(clanKey(userId), null);
         setClanId(null);
         setChosenTree(null);
@@ -284,9 +264,6 @@ function ScopedProvider({ userId, children }: { userId: string; children: ReactN
       clan.error,
       clanId,
       client,
-      navigate,
-      requestedClan,
-      treeLink,
       owner.data,
       state,
       tree,

@@ -683,8 +683,11 @@ function BackendAvailability() {
         hoặc cấu hình dịch vụ; dữ liệu mẫu của bản frontend cũ không được dùng thay.
       </p>
       <div className="native-card">
-        <h3>Đăng nhập Google</h3>
-        <p>Đăng nhập Google cần cấu hình cùng mã ứng dụng Google ở frontend và backend.</p>
+        <h3>Đăng nhập mạng xã hội</h3>
+        <p>
+          Backend đã có Google ID-token, nhưng chưa có cấu hình GIS của nhóm. Facebook chưa có
+          endpoint xác thực. Không hiển thị đăng nhập thành công giả.
+        </p>
       </div>
       <div className="native-card">
         <h3>AI, gói dịch vụ & quản trị nền tảng</h3>

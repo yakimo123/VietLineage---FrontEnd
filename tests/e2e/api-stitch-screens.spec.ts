@@ -569,12 +569,12 @@ test('sign-in screens hide unavailable options and keep home notes plain', async
   await expect(page.locator('.login-options')).not.toContainText('Đang hoàn thiện');
   await expect(page.getByRole('link', { name: /Facebook/i })).toHaveCount(0);
   await expectPlainWords(page, 'login');
-  await page.goto('/login/google');
-  await expect(page.getByRole('status')).toContainText('đang được hoàn thiện');
-  await expect(page.getByRole('button', { name: /Tiếp tục với/ })).toBeDisabled();
-  await expectPlainWords(page, 'login/google');
-  await page.goto('/login/facebook');
-  await expect(page.getByRole('heading', { name: 'Nhà cung cấp không được hỗ trợ' })).toBeVisible();
+  for (const provider of ['google', 'facebook']) {
+    await page.goto(`/login/${provider}`);
+    await expect(page.getByRole('status')).toContainText('đang được hoàn thiện');
+    await expect(page.getByRole('button', { name: /Tiếp tục với/ })).toBeDisabled();
+    await expectPlainWords(page, `login/${provider}`);
+  }
   await page.goto('/');
   await page.locator('.home-support-note summary').click();
   await expect(page.locator('.home-support-note p')).not.toContainText('Đang hoàn thiện');

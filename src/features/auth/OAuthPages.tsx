@@ -1,11 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ExternalLink, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { Brand } from '@/shared/ui';
-import { appConfig, isMockMode } from '@/shared/config/env';
+import { isMockMode } from '@/shared/config/env';
 import { GoogleMark } from './components/AuthPanel';
-import { GoogleSignInButton } from './components/GoogleSignInButton';
 import { authApi } from './api/auth-api';
 import { getOAuthConfigurationIssue } from './api/oauth-config';
 import { authenticationDestination, authenticationPath } from './schemas';
@@ -16,31 +15,23 @@ import './auth.css';
 export function OAuthPage({ intent }: { intent: 'login' | 'register' }) {
   const { provider } = useParams();
   const [params] = useSearchParams();
-  const navigate = useNavigate();
-  const { signIn } = useSession();
+  const name = provider === 'facebook' ? 'Facebook' : 'Google';
   const back = authenticationPath(
     intent === 'login' ? '/login' : '/register',
     params.get('returnTo'),
   );
   const action = intent === 'login' ? 'Đăng nhập' : 'Đăng ký';
   const beginAttempt = useAuthAttempt();
-  const attempt = useRef<AuthAttempt | null>(null);
   const mutation = useMutation({
-    mutationFn: async (input: {
-      credential: string;
-      attempt: AuthAttempt;
-      returnTo: string | null;
-    }) => {
+    mutationFn: async (input: { attempt: AuthAttempt; returnTo: string | null }) => {
       if (!input.attempt.isCurrent()) throw new Error('Yêu cầu xác thực trước đã kết thúc.');
-      return authApi.googleLogin(input.credential);
-    },
-    onSuccess: (user, input) => {
-      if (!input.attempt.isCurrent()) return;
-      signIn(user);
-      void navigate(authenticationDestination(user, input.returnTo), { replace: true });
+      if (provider !== 'google' && provider !== 'facebook')
+        throw new Error('Nhà cung cấp không được hỗ trợ.');
+      const url = await authApi.startOAuth(provider, intent, input.returnTo);
+      if (input.attempt.isCurrent()) window.location.assign(url);
     },
   });
-  if (provider !== 'google')
+  if (provider !== 'google' && provider !== 'facebook')
     return (
       <main className="oauth-page">
         <Brand />
@@ -65,9 +56,9 @@ export function OAuthPage({ intent }: { intent: 'login' | 'register' }) {
             Xác thực an toàn
           </span>
           <h1>{action} vào VietLineage</h1>
-          <p>Tiếp tục bằng tài khoản Google để kết nối với gia phả và dòng họ của bạn.</p>
+          <p>Tiếp tục bằng tài khoản {name} để kết nối với gia phả và dòng họ của bạn.</p>
           <ul className="card oauth-checklist">
-            <li>✓ Không chia sẻ mật khẩu Google với VietLineage</li>
+            <li>✓ Không chia sẻ mật khẩu {name} với VietLineage</li>
             <li>✓ Chỉ sử dụng thông tin được bạn cho phép</li>
             <li>✓ Quyền truy cập dữ liệu gia phả được quản lý riêng</li>
           </ul>
@@ -79,14 +70,15 @@ export function OAuthPage({ intent }: { intent: 'login' | 'register' }) {
         </section>
         <section className="card oauth-handoff">
           <div className="oauth-provider-mark">
-            <GoogleMark />
+            {provider === 'google' ? <GoogleMark /> : <span className="facebook-mark">f</span>}
           </div>
-          <h2>Tiếp tục với Google</h2>
+          <h2>Tiếp tục với {name}</h2>
           <p className="muted">để {action.toLocaleLowerCase('vi-VN')} vào VietLineage</p>
           <div className="notice">
             <LockKeyhole size={21} />
             <p>
-              Google mở cửa sổ chọn tài khoản. Mật khẩu Google của bạn chỉ được nhập trên Google.
+              Bạn sẽ được chuyển đến trang xác thực chính thức của {name}. VietLineage không yêu cầu
+              mật khẩu {name} trên trang này.
             </p>
           </div>
           {params.get('error') && (
@@ -104,29 +96,17 @@ export function OAuthPage({ intent }: { intent: 'login' | 'register' }) {
               {mutation.error.message}
             </p>
           )}
-          {configurationIssue ? (
-            <button className="button button-primary full-width" disabled>
-              Tiếp tục với Google <ExternalLink size={17} />
-            </button>
-          ) : (
-            <GoogleSignInButton
-              clientId={appConfig.googleOAuthClientId}
-              pending={mutation.isPending}
-              onStart={() => {
-                if (!mutation.isPending) attempt.current = beginAttempt();
-              }}
-              onCredential={(credential) => {
-                const currentAttempt = attempt.current;
-                attempt.current = null;
-                if (!currentAttempt?.isCurrent()) return;
-                mutation.mutate({
-                  credential,
-                  attempt: currentAttempt,
-                  returnTo: params.get('returnTo'),
-                });
-              }}
-            />
-          )}
+          <button
+            className={`button full-width ${provider === 'facebook' ? 'facebook-button' : 'button-primary'}`}
+            disabled={mutation.isPending || !!configurationIssue}
+            onClick={() => {
+              if (mutation.isPending) return;
+              mutation.mutate({ attempt: beginAttempt(), returnTo: params.get('returnTo') });
+            }}
+          >
+            {mutation.isPending ? 'Đang chuyển hướng…' : `Tiếp tục với ${name}`}
+            <ExternalLink size={17} />
+          </button>
           <Link className="text-link" to={back}>
             Hủy
           </Link>
@@ -148,14 +128,23 @@ export function OAuthPage({ intent }: { intent: 'login' | 'register' }) {
 export function OAuthCallbackPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { session, isLoading } = useSession();
+  const { signIn } = useSession();
+  const query = useQuery({
+    queryKey: ['auth', 'callback'],
+    queryFn: authApi.me,
+    enabled: !isMockMode && !params.has('error'),
+    retry: false,
+  });
+  const [completed, setCompleted] = useState(false);
   useEffect(() => {
-    if (!isMockMode && session && !params.has('error')) {
-      void navigate(authenticationDestination(session.user, params.get('returnTo')), {
+    if (query.data && !completed) {
+      signIn(query.data);
+      setCompleted(true);
+      navigate(authenticationDestination(query.data, params.get('returnTo')), {
         replace: true,
       });
     }
-  }, [session, navigate, params]);
+  }, [query.data, completed, signIn, navigate, params]);
   return (
     <main className="oauth-callback">
       <Brand />
@@ -167,9 +156,9 @@ export function OAuthCallbackPage() {
           <p role="alert">
             Bạn đã hủy hoặc nhà cung cấp không cho phép xác thực. Không có thay đổi tài khoản.
           </p>
-        ) : isLoading ? (
+        ) : query.isPending ? (
           <p role="status">Đang kiểm tra đăng nhập…</p>
-        ) : !session ? (
+        ) : query.error ? (
           <p role="alert">Không thể xác minh phiên đăng nhập. Vui lòng đăng nhập lại.</p>
         ) : (
           <p role="status">Đang hoàn tất…</p>

@@ -1,13 +1,6 @@
 import { z } from 'zod';
 import { apiDataRequest, apiVoidRequest, ApiError } from '@/shared/api/client';
 import {
-  accessTokenSubject,
-  sessionAccountHint,
-  setSessionAccountHint,
-  usesSameOriginAuth,
-  withSessionCookie,
-} from '@/shared/api/session-cookie';
-import {
   beginTokenSession,
   endTokenSession,
   readTokenSession,
@@ -39,7 +32,6 @@ export const backendUserSchema = z.object({
 });
 const loginResponseSchema = tokenPairSchema.extend({ user: backendUserSchema });
 const pending = new WeakMap<AuthUser, TokenPair>();
-let restoring: Promise<AuthUser | null> | undefined;
 
 /** /users/me has no role/membership/capabilities. Never invent an administrator grant. */
 export function backendIdentity(value: z.infer<typeof backendUserSchema>): AuthUser {
@@ -60,91 +52,30 @@ export function activateBackendIdentity(user: AuthUser) {
   const tokens = pending.get(user);
   if (!tokens) throw new ApiError('Yêu cầu đăng nhập không còn hợp lệ. Hãy đăng nhập lại.', 401);
   pending.delete(user);
-  const cookieAccount =
-    usesSameOriginAuth() && accessTokenSubject(tokens.accessToken) === user.id
-      ? user.id
-      : undefined;
-  setSessionAccountHint(cookieAccount ?? null);
-  beginTokenSession(
-    tokens,
-    cookieAccount && sessionAccountHint() === cookieAccount ? cookieAccount : undefined,
-  );
-}
-
-async function serverLogin(path: '/auth/login' | '/auth/google', body: object) {
-  const startingEpoch = tokenSessionEpoch();
-  const sessionCookie = usesSameOriginAuth();
-  const request = () =>
-    apiDataRequest(path, loginResponseSchema, {
-      auth: 'none',
-      method: 'POST',
-      sessionCookie,
-      body: JSON.stringify(body),
-    });
-  const result = await (sessionCookie ? withSessionCookie(request) : request());
-  if (startingEpoch !== tokenSessionEpoch())
-    throw new ApiError('Phiên tài khoản đã thay đổi. Hãy đăng nhập lại.', 401);
-  const user = backendIdentity(result.user);
-  pending.set(user, tokenPairSchema.parse(result));
-  return user;
-}
-
-async function readIdentity() {
-  if (!readTokenSession()) throw new ApiError('Vui lòng đăng nhập để tiếp tục.', 401);
-  return backendIdentity(await apiDataRequest('/users/me', backendUserSchema));
-}
-
-async function restoreCookieIdentity(account: string, startingEpoch: number) {
-  let restoredEpoch: number | undefined;
-  try {
-    await withSessionCookie(async () => {
-      if (tokenSessionEpoch() !== startingEpoch || sessionAccountHint() !== account) return;
-      const tokens = await apiDataRequest('/auth/refresh', tokenPairSchema, {
-        auth: 'none',
-        method: 'POST',
-        sessionCookie: true,
-      });
-      if (tokenSessionEpoch() !== startingEpoch || sessionAccountHint() !== account) return;
-      if (accessTokenSubject(tokens.accessToken) !== account)
-        throw new ApiError('Phiên tài khoản đã thay đổi. Hãy đăng nhập lại.', 401);
-      beginTokenSession(tokens, account);
-      restoredEpoch = tokenSessionEpoch();
-    });
-    if (restoredEpoch === undefined) return null;
-    const user = await readIdentity();
-    if (user.id !== account || sessionAccountHint() !== account)
-      throw new ApiError('Phiên tài khoản đã thay đổi. Hãy đăng nhập lại.', 401);
-    return user;
-  } catch (error) {
-    if (tokenSessionEpoch() === (restoredEpoch ?? startingEpoch)) {
-      if (
-        sessionAccountHint() === account &&
-        error instanceof ApiError &&
-        [400, 401, 403].includes(error.status)
-      )
-        setSessionAccountHint(null);
-      if (restoredEpoch !== undefined) endTokenSession(restoredEpoch);
-    }
-    throw error;
-  }
+  beginTokenSession(tokens);
 }
 export const backendAuth = {
   async login(input: LoginInput) {
-    return serverLogin('/auth/login', { email: input.identifier, password: input.password }).catch(
-      (error: unknown) => {
-        // Login is refused with 403 until the email is verified (or the account is disabled).
-        if (error instanceof ApiError && error.status === 403)
-          throw new ApiError(
-            'Tài khoản chưa xác minh email hoặc đang tạm khóa. Hãy xác minh email bằng mã OTP rồi đăng nhập lại.',
-            403,
-            error.errorCode,
-          );
-        throw error;
-      },
-    );
-  },
-  googleLogin(idToken: string) {
-    return serverLogin('/auth/google', { idToken: z.string().min(1).max(16384).parse(idToken) });
+    const startingEpoch = tokenSessionEpoch();
+    const result = await apiDataRequest('/auth/login', loginResponseSchema, {
+      auth: 'none',
+      method: 'POST',
+      body: JSON.stringify({ email: input.identifier, password: input.password }),
+    }).catch((error: unknown) => {
+      // Login is refused with 403 until the email is verified (or the account is disabled).
+      if (error instanceof ApiError && error.status === 403)
+        throw new ApiError(
+          'Tài khoản chưa xác minh email hoặc đang tạm khóa. Hãy xác minh email bằng mã OTP rồi đăng nhập lại.',
+          403,
+          error.errorCode,
+        );
+      throw error;
+    });
+    if (startingEpoch !== tokenSessionEpoch())
+      throw new ApiError('Phiên tài khoản đã thay đổi. Hãy đăng nhập lại.', 401);
+    const user = backendIdentity(result.user);
+    pending.set(user, tokenPairSchema.parse(result));
+    return user;
   },
   async register(input: RegisterInput) {
     await apiDataRequest('/auth/register', backendUserSchema, {
@@ -163,34 +94,15 @@ export const backendAuth = {
     });
     return { verificationRequired: true, user: undefined };
   },
-  me: readIdentity,
-  async restore() {
-    if (restoring) return restoring;
-    if (readTokenSession()) return readIdentity();
-    const account = usesSameOriginAuth() ? sessionAccountHint() : null;
-    if (!account) return null;
-    restoring = restoreCookieIdentity(account, tokenSessionEpoch()).finally(() => {
-      restoring = undefined;
-    });
-    return restoring;
+  async me() {
+    if (!readTokenSession()) throw new ApiError('Vui lòng đăng nhập để tiếp tục.', 401);
+    return backendIdentity(await apiDataRequest('/users/me', backendUserSchema));
   },
   async logout() {
     const session = readTokenSession();
     // Local credentials must be removed even when server revocation is unavailable.
     endTokenSession(session?.epoch);
-    if (session?.cookieAccount) {
-      const account = session.cookieAccount;
-      const signedOutEpoch = tokenSessionEpoch();
-      await withSessionCookie(async () => {
-        if (tokenSessionEpoch() !== signedOutEpoch || sessionAccountHint() !== account) return;
-        setSessionAccountHint(null);
-        await apiVoidRequest('/auth/logout', {
-          auth: 'none',
-          method: 'POST',
-          sessionCookie: true,
-        });
-      });
-    } else if (session)
+    if (session)
       await apiVoidRequest('/auth/logout', {
         auth: 'none',
         method: 'POST',

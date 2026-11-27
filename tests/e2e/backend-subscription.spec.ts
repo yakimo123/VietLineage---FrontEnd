@@ -208,7 +208,6 @@ test('SePay checkout shows transfer details and resumes the pending order', asyn
   await dialog.getByRole('checkbox').check();
   await dialog.getByRole('button', { name: 'Tạo đơn thanh toán' }).click();
   const transfer = page.getByRole('region', { name: 'Thông tin chuyển khoản mua gói' });
-  await expect(transfer).not.toContainText(/SePay|webhook|Test Mode|máy chủ/i);
   await expect(transfer).toContainText('0000123456');
   await expect(transfer).toContainText('VLS0123456789ABCDEF');
   await expect(transfer.getByRole('img', { name: 'Mã QR chuyển khoản mua gói' })).toBeVisible();

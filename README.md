@@ -31,8 +31,7 @@ Lưu ý khi chạy:
 
 - Stack Docker không cấu hình gửi email nên các bước cần mã gửi qua email (đăng ký tài khoản mới, xác minh email, quên mật khẩu) không hoàn tất được trên stack này; hãy dùng tài khoản seed.
 - Ảnh, tư liệu và minh chứng được tải thẳng từ trình duyệt tới kho tệp bằng đường dẫn ký sẵn, không kèm phiên đăng nhập. Khi chạy cục bộ, trang đã cho phép MinIO `http://localhost:19000`; khi triển khai, đặt `VITE_STORAGE_ALLOWED_ORIGINS` là origin HTTPS của kho tệp.
-- Khi `/api/v1` cùng origin, tải lại trang khôi phục phiên qua cookie HttpOnly của backend. Token không được lưu vào Web Storage.
-- Để bật đăng nhập Google, đặt `VITE_GOOGLE_OAUTH_CLIENT_ID` ở frontend trùng `GOOGLE_CLIENT_ID` ở backend. Trong Google Cloud, thêm origin frontend vào Authorized JavaScript origins.
+- Phiên đăng nhập chỉ giữ trong bộ nhớ của tab: tải lại trang cần đăng nhập lại, cho tới khi backend có cookie httpOnly an toàn.
 - `npm run build` tạo bản phát hành dùng backend trong `dist/`; `npm run preview` xem thử bản này qua cùng proxy. Khi triển khai thật cần reverse proxy `/api/v1` tới backend và chuyển các đường dẫn ứng dụng về `index.html`; Vite không phải máy chủ production.
 - Trên Windows, nếu `npm` báo `Cannot find module ... npm-cli.js`, dùng `npm.cmd` như các lệnh trên.
 
@@ -82,7 +81,7 @@ Tài khoản `platform@example.test`, mật khẩu thử `VietLineage2026!`, đ�
 2. Tài khoản mới đi đến `/join`. Mã mời `NGUYENDINH-2026` cho phép tham gia dòng họ hư cấu với vai trò **thành viên**, không tự mượn hồ sơ gia phả hay được cấp quyền quản trị. Yêu cầu tìm dòng họ hoặc khởi tạo dòng họ mới được lưu chờ xử lý, không giả tạo một workspace hoàn chỉnh.
 3. Theo quyền tài khoản, thử thêm thành viên, sửa hồ sơ và gửi đề xuất; tài khoản quản trị khác mở `/administration/approvals` để duyệt đề xuất trong dữ liệu cục bộ. Form chỉnh sửa có chọn/tìm vợ hoặc chồng; thay đổi hôn phối luôn qua đề xuất, chưa sửa ngay gia phả khi gửi. Có thể tạo/sửa sự kiện ở `/events/new` và `/events/:eventId/edit`, xem người tham dự, RSVP, thư viện và thông báo.
 4. Xem trang dòng họ công khai `/families/nguyen-dinh`, mẫu tham gia theo dòng họ và hồ sơ công khai từ QR. Trang công khai dùng dữ liệu chọn riêng, không chiếu toàn bộ hồ sơ riêng tư.
-5. Đăng nhập Google, xác minh/khôi phục mật khẩu qua email và phục hồi ảnh AI cần các dịch vụ thật. Bản mẫu chỉ hiển thị trạng thái của từng luồng.
+5. Google/Facebook, xác minh/khôi phục mật khẩu qua email và phục hồi ảnh AI chưa có dịch vụ thật. Luồng FE và điểm tích hợp được chuẩn bị; giao diện không giả báo email đã gửi, OAuth đã thành công hoặc ảnh đã phục hồi.
 
 | Email thử                  | Mật khẩu thử       | Vai trò / hồ sơ liên kết            |
 | -------------------------- | ------------------ | ----------------------------------- |
@@ -133,7 +132,7 @@ Mỗi tính năng sở hữu trang, kiểu dữ liệu, kiểm tra đầu vào v
 | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------- |
 | `/`                                                                                                       | Giới thiệu công khai                           | Mọi người                       |
 | `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`                             | Tài khoản và khôi phục                         | Mọi người; dịch vụ thật cần BE  |
-| `/login/google`, `/register/google`                                                                       | Đăng nhập và đăng ký bằng Google               | Mọi người, cần cấu hình Google  |
+| `/login/:provider`, `/register/:provider`, `/auth/callback`                                               | Luồng chuyển tiếp Google/Facebook              | Mọi người; OAuth thật cần BE    |
 | `/families/:familySlug`, `/public/members/:publicId`                                                      | Dữ liệu công khai mẫu                          | Mọi người                       |
 | `/join`, `/families/:familySlug/join`                                                                     | Tham gia dòng họ                               | Tài khoản đang đăng nhập        |
 | `/legal/privacy`, `/legal/terms`                                                                          | Thông tin pháp lý của bản frontend             | Mọi người                       |

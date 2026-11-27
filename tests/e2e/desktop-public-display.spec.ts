@@ -132,7 +132,7 @@ test('credential and provider screens keep local branding, complete imagery and 
 }, testInfo) => {
   for (const width of [1280, 1920]) {
     await page.setViewportSize({ width, height: 1000 });
-    for (const route of ['/login', '/register', '/login/google', '/register/google']) {
+    for (const route of ['/login', '/register', '/login/google', '/register/facebook']) {
       await page.goto(route);
       await expect(page.locator('main')).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
@@ -162,13 +162,13 @@ test('credential and provider screens keep local branding, complete imagery and 
           ),
         ).toBe(true);
       }
-      if (route.includes('google')) {
+      if (route.includes('google') || route.includes('facebook')) {
         await expect(page.locator('.oauth-handoff').getByRole('button')).toBeDisabled();
         await expect(page.locator('.oauth-unavailable')).toBeVisible();
       }
     }
     await page.screenshot({
-      path: testInfo.outputPath(`google-register-${width}.png`),
+      path: testInfo.outputPath(`facebook-register-${width}.png`),
       fullPage: true,
     });
   }

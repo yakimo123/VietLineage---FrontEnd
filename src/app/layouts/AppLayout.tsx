@@ -72,7 +72,7 @@ export function AppLayout() {
           <p>
             Phiên bản hiện tại sử dụng tài khoản và dữ liệu hư cấu, lưu trên trình duyệt này để kiểm
             thử frontend. Chưa đồng bộ máy chủ; không nhập mật khẩu cá nhân hoặc giấy tờ thật.
-            Google, email và xử lý AI cần được kết nối dịch vụ trước khi sử dụng.
+            Google/Facebook, email và xử lý AI cần được kết nối dịch vụ trước khi sử dụng.
           </p>
         </>
       }

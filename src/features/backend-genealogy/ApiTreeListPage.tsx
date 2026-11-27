@@ -11,7 +11,6 @@ import type { BackendTree } from '@/features/backend-workspace/model';
 import { PlanLimit } from '@/features/backend-subscription/PlanLimit';
 import { subscriptionKeys } from '@/features/backend-subscription/queries';
 import { genealogyApi } from './queries';
-import { treePath } from './tree-path';
 import './api-tree-list.css';
 
 const regionLabels: Record<string, string> = {
@@ -57,7 +56,7 @@ export function ApiTreeListPage() {
   });
   const open = (item: BackendTree) => {
     setTreeId(item.id);
-    void navigate(treePath(clan.id, item.id));
+    void navigate('/tree');
   };
   return (
     <div className="api-tree-list-page">
@@ -153,7 +152,7 @@ export function ApiTreeListPage() {
           onCreated={(id) => {
             setCreating(false);
             setTreeId(id);
-            void navigate(treePath(clan.id, id));
+            void navigate('/tree');
           }}
         />
       )}
