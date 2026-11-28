@@ -344,7 +344,9 @@ function TransferOwnershipSection() {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [candidateEmail, setCandidateEmail] = useState('');
-  const [candidate, setCandidate] = useState<Awaited<ReturnType<typeof backendClanRepository.candidate>> | null>(null);
+  const [candidate, setCandidate] = useState<Awaited<
+    ReturnType<typeof backendClanRepository.candidate>
+  > | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [transferError, setTransferError] = useState('');
@@ -377,7 +379,10 @@ function TransferOwnershipSection() {
   });
 
   return (
-    <section className="card privacy-section api-settings-section" style={{ borderColor: 'var(--red, #c0392b)' }}>
+    <section
+      className="card privacy-section api-settings-section"
+      style={{ borderColor: 'var(--red, #c0392b)' }}
+    >
       <div className="privacy-section-heading">
         <span className="privacy-section-icon" style={{ color: '#c0392b' }}>
           <ShieldAlert size={21} aria-hidden="true" />
@@ -391,7 +396,8 @@ function TransferOwnershipSection() {
       {!open ? (
         <div>
           <p className="muted" style={{ marginBottom: 12 }}>
-            Chỉ thực hiện thao tác này khi bạn muốn chuyển giao toàn bộ quyền điều hành và quản lý dòng họ cho một người khác.
+            Chỉ thực hiện thao tác này khi bạn muốn chuyển giao toàn bộ quyền điều hành và quản lý
+            dòng họ cho một người khác.
           </p>
           <button
             type="button"
@@ -404,9 +410,14 @@ function TransferOwnershipSection() {
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div className="privacy-demo-notice" style={{ background: '#fdf2f2', borderColor: '#f5c6cb' }}>
+          <div
+            className="privacy-demo-notice"
+            style={{ background: '#fdf2f2', borderColor: '#f5c6cb' }}
+          >
             <p style={{ color: '#721c24' }}>
-              <strong>Lưu ý quan trọng:</strong> Sau khi bàn giao thành công, bạn sẽ nhận vai trò <strong>Quản trị viên</strong> và không còn là chủ dòng họ <strong>{clan.name}</strong>. Hành động này không thể tự ý hoàn tác.
+              <strong>Lưu ý quan trọng:</strong> Sau khi bàn giao thành công, bạn sẽ nhận vai trò{' '}
+              <strong>Quản trị viên</strong> và không còn là chủ dòng họ{' '}
+              <strong>{clan.name}</strong>. Hành động này không thể tự ý hoàn tác.
             </p>
           </div>
 
@@ -445,29 +456,50 @@ function TransferOwnershipSection() {
                 <Search size={16} /> {searchMutation.isPending ? 'Đang tìm…' : 'Tra cứu'}
               </button>
             </div>
-            {searchError && <span className="field-error" style={{ display: 'block', marginTop: 6 }}>{searchError}</span>}
+            {searchError && (
+              <span className="field-error" style={{ display: 'block', marginTop: 6 }}>
+                {searchError}
+              </span>
+            )}
           </form>
 
           {candidate && candidateEmail === email.trim() && (
-            <div className="card" style={{ padding: 14, background: '#fafafa', border: '1px solid #e2e8f0' }}>
-              <p><strong>{candidate.fullName}</strong> ({candidate.email})</p>
+            <div
+              className="card"
+              style={{ padding: 14, background: '#fafafa', border: '1px solid #e2e8f0' }}
+            >
+              <p>
+                <strong>{candidate.fullName}</strong> ({candidate.email})
+              </p>
               {!candidate.alreadyMember || candidate.membershipStatus !== 'ACTIVE' ? (
                 <p style={{ color: '#c0392b', marginTop: 4 }}>
-                  Tài khoản này chưa phải là thành viên đang hoạt động (ACTIVE) của dòng họ. Không thể bàn giao.
+                  Tài khoản này chưa phải là thành viên đang hoạt động (ACTIVE) của dòng họ. Không
+                  thể bàn giao.
                 </p>
               ) : (
                 <div style={{ marginTop: 8 }}>
                   <p style={{ color: '#27ae60', marginBottom: 8 }}>
                     ✓ Thành viên đang hoạt động trong dòng họ.
                   </p>
-                  <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer', marginBottom: 12 }}>
+                  <label
+                    style={{
+                      display: 'flex',
+                      gap: 8,
+                      alignItems: 'center',
+                      cursor: 'pointer',
+                      marginBottom: 12,
+                    }}
+                  >
                     <input
                       type="checkbox"
                       checked={confirmed}
                       disabled={transferMutation.isPending}
                       onChange={(e) => setConfirmed(e.target.checked)}
                     />
-                    <span>Tôi xác nhận muốn chuyển giao quyền chủ dòng họ <strong>{clan.name}</strong> cho tài khoản này.</span>
+                    <span>
+                      Tôi xác nhận muốn chuyển giao quyền chủ dòng họ <strong>{clan.name}</strong>{' '}
+                      cho tài khoản này.
+                    </span>
                   </label>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button
@@ -497,12 +529,8 @@ function TransferOwnershipSection() {
             </div>
           )}
 
-          {transferError && (
-            <p style={{ color: '#c0392b', marginTop: 4 }}>{transferError}</p>
-          )}
-          {successMsg && (
-            <p style={{ color: '#27ae60', marginTop: 4 }}>{successMsg}</p>
-          )}
+          {transferError && <p style={{ color: '#c0392b', marginTop: 4 }}>{transferError}</p>}
+          {successMsg && <p style={{ color: '#27ae60', marginTop: 4 }}>{successMsg}</p>}
         </div>
       )}
     </section>

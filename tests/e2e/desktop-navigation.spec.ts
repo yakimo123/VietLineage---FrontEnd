@@ -37,7 +37,9 @@ test('desktop authentication switches and OAuth cancellation retain the intended
   const login = `/login?returnTo=${encodeURIComponent(destination)}`;
   const register = `/register?returnTo=${encodeURIComponent(destination)}`;
   await expect(page).toHaveURL(new RegExp('/login\\?returnTo='));
-  for (const provider of ['Google', 'Facebook']) {
+  await expect(page.getByRole('link', { name: 'Facebook', exact: true })).toHaveCount(0);
+  {
+    const provider = 'Google';
     await page.getByRole('link', { name: provider, exact: true }).click();
     await expect(page).toHaveURL((url) => url.searchParams.get('returnTo') === destination);
     await expect(page).toHaveTitle(`Đăng nhập bằng ${provider} · VietLineage`);

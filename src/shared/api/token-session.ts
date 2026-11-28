@@ -7,16 +7,17 @@ export const tokenPairSchema = z.object({
   expiresIn: z.number().int().positive(),
 });
 export type TokenPair = z.infer<typeof tokenPairSchema>;
-type TokenSession = TokenPair & { epoch: number; expiresAt: number };
+type TokenSession = TokenPair & { epoch: number; expiresAt: number; cookieAccount?: string };
 let epoch = 0;
 let current: TokenSession | null = null;
 export const API_SESSION_ENDED = 'vietlineage:api-session-ended';
 
-/** BE currently issues browser-readable tokens. Keep them in memory, never Web Storage/URLs. */
-export function beginTokenSession(tokens: TokenPair) {
+/** Access tokens and any fallback refresh tokens stay in memory. */
+export function beginTokenSession(tokens: TokenPair, cookieAccount?: string) {
   epoch += 1;
   current = {
     ...tokenPairSchema.parse(tokens),
+    cookieAccount,
     epoch,
     expiresAt: Date.now() + tokens.expiresIn * 1000,
   };
@@ -31,6 +32,7 @@ export function rotateTokenSession(expectedEpoch: number, tokens: TokenPair) {
   if (!current || epoch !== expectedEpoch) return false;
   current = {
     ...tokenPairSchema.parse(tokens),
+    cookieAccount: current.cookieAccount,
     epoch,
     expiresAt: Date.now() + tokens.expiresIn * 1000,
   };

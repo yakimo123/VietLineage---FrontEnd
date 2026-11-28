@@ -5,7 +5,7 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  padding: 56px 24px 24px;
+  padding: 40px 24px 20px;
   position: relative;
 }
 .login-back {
@@ -65,34 +65,34 @@
   color: #f3f0e5;
 }
 .login-form-panel {
-  padding: 40px;
+  padding: 28px 36px;
 }
 .login-brand {
   display: flex;
   justify-content: center;
-  margin-bottom: 28px;
+  margin-bottom: 18px;
 }
 .login-brand .brand img {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
 }
 .login-brand .brand strong {
-  font-size: 28px;
+  font-size: 26px;
 }
 .login-brand .brand small {
   font-size: 12px;
 }
 .login-form-panel h2 {
   text-align: center;
-  font-size: 24px;
+  font-size: 23px;
   color: var(--green);
-  margin: 0 0 8px;
+  margin: 0 0 6px;
 }
 .login-subtitle {
   text-align: center;
   color: var(--muted);
   font-size: 13px;
-  margin-bottom: 28px;
+  margin-bottom: 18px;
 }
 .login-form-panel form {
   display: grid;
@@ -201,18 +201,6 @@
 .login-providers .button {
   background: transparent;
   min-height: 48px;
-}
-.facebook-mark {
-  display: grid;
-  place-items: center;
-  width: 21px;
-  height: 21px;
-  border-radius: 50%;
-  background: #1877f2;
-  color: white;
-  font: bold 23px Arial;
-  padding-top: 4px;
-  line-height: 1;
 }
 .login-register {
   text-align: center;
@@ -409,24 +397,15 @@
   place-items: center;
   padding: 8px;
 }
-.oauth-provider-mark svg,
-.oauth-provider-mark .facebook-mark {
+.oauth-provider-mark svg {
   width: 60px;
   height: 60px;
-}
-.oauth-provider-mark .facebook-mark {
-  font-size: 65px;
-  padding-top: 12px;
 }
 .oauth-handoff .notice {
   text-align: left;
 }
 .oauth-handoff .text-link {
   justify-self: center;
-}
-.facebook-button {
-  background: #1877f2;
-  color: #fff;
 }
 .oauth-unavailable {
   background: #f4ead7;

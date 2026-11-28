@@ -163,6 +163,31 @@ describe('Sửa quan hệ: the link after the form', () => {
       father.validFrom,
     ]);
   });
+
+  it('refuses assigning a male person as MOTHER or female person as FATHER when people are known (CN2)', () => {
+    const people = [
+      {
+        id: 7,
+        fullName: 'Lê Đình Thuận',
+        gender: 'MALE' as const,
+        lifeStatus: 'DECEASED' as const,
+        archived: false,
+      },
+      {
+        id: 12,
+        fullName: 'Nguyễn Thị Mai',
+        gender: 'FEMALE' as const,
+        lifeStatus: 'ALIVE' as const,
+        archived: false,
+      },
+    ];
+    expect(() => nextInput(father, 9, { ...draft(father, 7), role: 'MOTHER' }, people)).toThrow(
+      'không thể chọn làm Mẹ',
+    );
+    expect(() => nextInput(father, 9, { ...draft(father, 12), role: 'FATHER' }, people)).toThrow(
+      'không thể chọn làm Cha',
+    );
+  });
 });
 
 describe('Sửa quan hệ: adapter', () => {

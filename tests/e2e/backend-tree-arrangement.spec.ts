@@ -229,7 +229,7 @@ test('appearance grows cards and changes only the tree font while preserving the
       .evaluate((node) => getComputedStyle(node).backgroundColor),
   ).toBe(shellBackground);
   await openTreeTool(page, 'Giao diện cây');
-  await dialog.getByRole('button', { name: 'Mặc định Stitch', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Khôi phục mặc định', exact: true }).click();
   await dialog.getByRole('button', { name: 'Áp dụng', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(await position(page)).toEqual(before);

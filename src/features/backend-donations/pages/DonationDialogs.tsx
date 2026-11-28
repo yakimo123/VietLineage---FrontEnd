@@ -341,7 +341,17 @@ export function CampaignDialog({
   const [draft, setDraft] = useState(initial);
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const closesAtRef = useRef<HTMLInputElement>(null);
+  const supportRef = useRef<HTMLInputElement>(null);
   const locked = Boolean(campaign && campaign.status !== 'DRAFT');
+  const dateOrderError = !locked
+    ? draft.closesAt && !draft.opensAt
+      ? 'Cần chọn thời điểm bắt đầu trước khi đặt thời điểm kết thúc.'
+      : draft.opensAt && draft.closesAt && draft.closesAt <= draft.opensAt
+        ? 'Thời điểm kết thúc phải sau thời điểm bắt đầu.'
+        : ''
+    : '';
   const events = useCampaignEvents(clanId, !locked);
   const dirty = (Object.keys(draft) as (keyof CampaignDraft)[]).some(
     (key) => draft[key].trim() !== initial[key].trim(),
@@ -402,9 +412,24 @@ export function CampaignDialog({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          if (!locked && !draft.name.trim()) return setProblem('Hãy đặt tên cho đợt đóng góp.');
-          if (locked && !draft.supportContact.trim())
-            return setProblem('Hãy nhập người liên hệ hỗ trợ.');
+          if (!locked && !draft.name.trim()) {
+            setProblem('Hãy đặt tên cho đợt đóng góp.');
+            nameRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            nameRef.current?.focus({ preventScroll: true });
+            return;
+          }
+          if (dateOrderError) {
+            setProblem(dateOrderError);
+            closesAtRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            closesAtRef.current?.focus({ preventScroll: true });
+            return;
+          }
+          if (locked && !draft.supportContact.trim()) {
+            setProblem('Hãy nhập người liên hệ hỗ trợ.');
+            supportRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            supportRef.current?.focus({ preventScroll: true });
+            return;
+          }
           save.mutate();
         }}
       >
@@ -412,14 +437,21 @@ export function CampaignDialog({
           {!locked && (
             <>
               <label className="field">
-                Tên đợt đóng góp
+                Tên đợt đóng góp *
                 <input
+                  ref={nameRef}
                   className="input"
                   value={draft.name}
                   maxLength={255}
+                  aria-invalid={problem === 'Hãy đặt tên cho đợt đóng góp.'}
                   placeholder="Ví dụ: Quỹ khuyến học năm 2026"
                   onChange={(event) => set('name', event.target.value)}
                 />
+                {problem === 'Hãy đặt tên cho đợt đóng góp.' && (
+                  <span className="field-error" role="alert">
+                    {problem}
+                  </span>
+                )}
               </label>
               <label className="field">
                 Mục đích
@@ -486,12 +518,19 @@ export function CampaignDialog({
                 <label className="field">
                   Kết thúc (không bắt buộc)
                   <input
+                    ref={closesAtRef}
                     className="input"
                     type="datetime-local"
                     value={draft.closesAt}
                     min={draft.opensAt || undefined}
+                    aria-invalid={Boolean(dateOrderError)}
                     onChange={(event) => set('closesAt', event.target.value)}
                   />
+                  {dateOrderError && (
+                    <span className="field-error" role="alert">
+                      {dateOrderError}
+                    </span>
+                  )}
                 </label>
               </div>
               <label className="field">
@@ -541,15 +580,17 @@ export function CampaignDialog({
           <label className="field">
             Người liên hệ hỗ trợ
             <input
+              ref={supportRef}
               className="input"
               value={draft.supportContact}
               maxLength={500}
+              aria-invalid={problem === 'Hãy nhập người liên hệ hỗ trợ.'}
               placeholder="Ví dụ: Anh Lê Đình Minh · 0912 345 678"
               onChange={(event) => set('supportContact', event.target.value)}
             />
           </label>
         </fieldset>
-        {problem && (
+        {problem && problem !== 'Hãy đặt tên cho đợt đóng góp.' && problem !== dateOrderError && (
           <p className="donation-form-error" role="alert">
             {problem}
           </p>
@@ -566,7 +607,11 @@ export function CampaignDialog({
           >
             Hủy
           </button>
-          <button type="submit" className="button button-primary" disabled={busy || !dirty}>
+          <button
+            type="submit"
+            className="button button-primary"
+            disabled={busy || Boolean(dateOrderError) || (Boolean(campaign) && !dirty)}
+          >
             {busy ? 'Đang lưu…' : campaign ? 'Lưu thay đổi' : 'Tạo bản nháp'}
           </button>
         </div>

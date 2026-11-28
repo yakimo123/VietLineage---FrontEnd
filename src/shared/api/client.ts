@@ -6,6 +6,12 @@ import {
   tokenPairSchema,
   tokenSessionEpoch,
 } from './token-session';
+import {
+  accessTokenSubject,
+  sessionAccountHint,
+  setSessionAccountHint,
+  withSessionCookie,
+} from './session-cookie';
 
 export class ApiError extends Error {
   constructor(
@@ -65,7 +71,7 @@ const codeMessages: Record<string, string> = {
   DONATION_BANK_POLICY_UNAPPROVED:
     'Ngân hàng nhận đóng góp chưa được phê duyệt. Chưa có tài khoản nhận nào được tạo hoặc xác minh.',
   SERVICE_UNAVAILABLE:
-    'Dịch vụ hỗ trợ cho tính năng này (ví dụ gửi SMS hoặc lưu tệp) chưa sẵn sàng. Vui lòng thử lại sau.',
+    'Dịch vụ tạm thời chưa sẵn sàng hoặc đang gián đoạn nên chưa có dữ liệu nào được lưu. Vui lòng thử lại sau ít phút.',
   GOONG_UNAVAILABLE:
     'Dịch vụ tìm địa chỉ trên bản đồ chưa sẵn sàng. Bạn vẫn có thể nhập địa chỉ thủ công.',
   GOONG_NOT_CONFIGURED:
@@ -127,7 +133,11 @@ const codeMessages: Record<string, string> = {
   DUPLICATE_RELATIONSHIP: 'Hai người này đã có đúng quan hệ đó trong cây nên không ghi thêm.',
   PARENT_CONFLICT:
     'Người con đã có cha hoặc mẹ ruột với vai trò này. Hãy sửa hoặc gỡ liên kết cũ trước.',
+  PARENT_GENDER_CONFLICT:
+    'Giới tính của hồ sơ không phù hợp với vai trò cha hoặc mẹ. Hãy kiểm tra lại giới tính trước khi nối quan hệ.',
   PARENT_DATE_CONFLICT: 'Cha hoặc mẹ ruột phải sinh trước người con. Hãy kiểm tra lại ngày sinh.',
+  SOLE_CLAN_OWNER:
+    'Bạn đang là chủ quản trị duy nhất của dòng họ. Hãy chuyển quyền chủ dòng họ trước khi vô hiệu hóa tài khoản.',
   MEMBER_ARCHIVED: 'Hồ sơ liên quan đang được lưu trữ. Hãy khôi phục hồ sơ trước khi thay đổi.',
   RESTORATION_UNAVAILABLE:
     'Hệ thống chưa sẵn sàng phục hồi ảnh: chưa cấu hình dịch vụ AI hoặc kho ảnh riêng, hoặc đang tạm dừng nhận yêu cầu mới.',
@@ -205,6 +215,7 @@ function errorMessage(status: number, errorCode?: string, fields: readonly strin
 export type ApiRequestOptions = RequestInit & {
   auth?: 'none' | 'required';
   refreshOnUnauthorized?: boolean;
+  sessionCookie?: boolean;
 };
 const staleMessage = 'Phiên tài khoản đã thay đổi. Kết quả yêu cầu trước không được áp dụng.';
 const envelope = <T>(schema: z.ZodType<T>) => z.object({ status: z.number().int(), data: schema });
@@ -252,7 +263,7 @@ function statusMessage(status: number) {
                 : 'Có lỗi xảy ra nên thao tác chưa hoàn tất. Vui lòng thử lại sau ít phút.';
 }
 async function transport(path: string, options: ApiRequestOptions, accessToken?: string) {
-  const { auth: _auth, refreshOnUnauthorized: _refresh, ...init } = options;
+  const { auth: _auth, refreshOnUnauthorized: _refresh, sessionCookie, ...init } = options;
   void _auth;
   void _refresh;
   const headers = new Headers(init.headers);
@@ -266,7 +277,7 @@ async function transport(path: string, options: ApiRequestOptions, accessToken?:
     return await fetch(url, {
       ...init,
       headers,
-      credentials: 'omit',
+      credentials: sessionCookie ? 'same-origin' : 'omit',
       redirect: 'error',
       signal: init.signal
         ? AbortSignal.any([init.signal, AbortSignal.timeout(15_000)])
@@ -318,20 +329,41 @@ async function refresh(expectedEpoch: number, failedToken: string) {
     epoch: expectedEpoch,
     promise: (async () => {
       try {
-        const result = await decode(
-          await transport('/auth/refresh', {
-            method: 'POST',
+        const exchange = async () => {
+          if (tokenSessionEpoch() !== expectedEpoch) throw new ApiError(staleMessage, 401);
+          if (session.cookieAccount && sessionAccountHint() !== session.cookieAccount)
+            throw new ApiError(staleMessage, 401);
+          const tokens = await apiDataRequest('/auth/refresh', tokenPairSchema, {
             auth: 'none',
-            body: JSON.stringify({ refreshToken: session.refreshToken }),
-          }),
-          envelope(tokenPairSchema),
-        );
-        if (result.status < 200 || result.status >= 300)
-          throw new ApiError(statusMessage(result.status), result.status);
-        if (!rotateTokenSession(expectedEpoch, result.data)) throw new ApiError(staleMessage, 401);
+            method: 'POST',
+            sessionCookie: Boolean(session.cookieAccount),
+            body: session.cookieAccount
+              ? undefined
+              : JSON.stringify({ refreshToken: session.refreshToken }),
+          });
+          if (
+            session.cookieAccount &&
+            (sessionAccountHint() !== session.cookieAccount ||
+              accessTokenSubject(tokens.accessToken) !== session.cookieAccount)
+          )
+            throw new ApiError(staleMessage, 401);
+          if (!rotateTokenSession(expectedEpoch, tokens)) throw new ApiError(staleMessage, 401);
+        };
+        if (session.cookieAccount) await withSessionCookie(exchange);
+        else await exchange();
       } catch (error) {
-        if (error instanceof ApiError && [401, 403].includes(error.status))
+        if (
+          error instanceof ApiError &&
+          ([401, 403].includes(error.status) || (session.cookieAccount && error.status === 400))
+        ) {
+          if (
+            session.cookieAccount &&
+            tokenSessionEpoch() === expectedEpoch &&
+            sessionAccountHint() === session.cookieAccount
+          )
+            setSessionAccountHint(null);
           endTokenSession(expectedEpoch);
+        }
         throw error;
       }
     })(),

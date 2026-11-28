@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { mockAuthAdapter } from '@/mocks/auth';
 import { loginSchema, registerSchema, resetSchema } from '../schemas';
-import type { LoginInput, OAuthProvider, RegisterInput } from '../schemas';
+import type { LoginInput, RegisterInput } from '../schemas';
 import { getOAuthConfigurationIssue } from './oauth-config';
 import { backendAuth } from './backend-auth';
 
@@ -37,17 +37,10 @@ export const authApi = {
   verifyEmail: backendAuth.verifyEmail,
   resendVerificationOtp: backendAuth.resendVerificationOtp,
   verifyResetOtp: backendAuth.verifyResetOtp,
-  async startOAuth(
-    provider: OAuthProvider,
-    _intent: 'login' | 'register',
-    _returnTo: string | null = null,
-  ) {
-    void _intent;
-    void _returnTo;
-    const issue = getOAuthConfigurationIssue(provider);
-    // BE accepts Google ID tokens, not the formerly proposed redirect endpoint.
-    throw new Error(
-      issue ?? 'Chưa tích hợp SDK xác thực của nhà cung cấp. Không có phiên nào được tạo.',
-    );
+  restore: backendAuth.restore,
+  async googleLogin(idToken: string) {
+    const issue = getOAuthConfigurationIssue('google');
+    if (issue) throw new Error(issue);
+    return backendAuth.googleLogin(idToken);
   },
 };

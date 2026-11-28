@@ -15,6 +15,7 @@ export function ConfirmDialog({
   cancelLabel = 'Để sau',
   danger = false,
   pending = false,
+  confirmDisabled = false,
   error,
   onConfirm,
   onClose,
@@ -26,6 +27,7 @@ export function ConfirmDialog({
   cancelLabel?: string;
   danger?: boolean;
   pending?: boolean;
+  confirmDisabled?: boolean;
   error?: unknown;
   onConfirm: () => void;
   onClose: () => void;
@@ -87,7 +89,7 @@ export function ConfirmDialog({
         <button
           type="button"
           className={`button ${danger ? 'button-danger' : 'button-primary'}`}
-          disabled={pending}
+          disabled={pending || confirmDisabled}
           onClick={onConfirm}
         >
           {pending ? 'Đang xử lý…' : confirmLabel}

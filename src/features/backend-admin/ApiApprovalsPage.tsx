@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
-  ArrowLeft,
   Check,
   CheckCircle2,
   GitCompareArrows,
@@ -126,12 +125,6 @@ function Approvals({ treeId, section }: { treeId: number; section: 'proposals' |
         <ApiAdminHeader
           title="Trung tâm xử lý"
           description="Kiểm tra và kết luận các phản ánh của thành viên về thông tin trong dòng họ."
-          actions={
-            <Link className="button button-secondary" to="/administration">
-              <ArrowLeft size={16} aria-hidden="true" />
-              Quay lại quản trị
-            </Link>
-          }
         />
         <ProcessingTabs section="reports" reportCount={reportCount} />
         <AdminReportQueue />
@@ -243,12 +236,6 @@ function ProposalApprovals({ treeId, reportCount }: { treeId: number; reportCoun
       <ApiAdminHeader
         title="Trung tâm xử lý"
         description="Đối chiếu thông tin, quan hệ gia đình và lý do trước khi cập nhật vào gia phả."
-        actions={
-          <Link className="button button-secondary" to="/administration">
-            <ArrowLeft size={16} aria-hidden="true" />
-            Quay lại quản trị
-          </Link>
-        }
       />
       <ProcessingTabs
         section="proposals"

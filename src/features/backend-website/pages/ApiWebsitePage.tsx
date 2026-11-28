@@ -1,18 +1,27 @@
-import { useLayoutEffect, type CSSProperties } from 'react';
+import { useLayoutEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   CalendarDays,
   GitFork,
+  Layers,
   LayoutTemplate,
   MapPin,
   PenLine,
+  Users,
 } from 'lucide-react';
 import { EmptyState, PageHeading } from '@/shared/ui';
+import {
+  HeritageAtmosphereCanvas,
+  type HeritageAtmosphereVariant,
+} from '@/shared/ui/HeritageAtmosphereCanvas';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { formatServerDateTime } from '@/features/backend-clan/model';
+import { useClanMemberTotal, useTreeGraph } from '@/features/backend-genealogy/queries';
+import { treeGenerations } from '@/features/backend-genealogy/generations';
 import { eventDateParts, eventWeekday, vietnamWallClock } from '@/features/backend-events/model';
 import {
   daysLeftLabel,
@@ -36,25 +45,67 @@ import { ScreenTransition, Shared, sharedName } from '@/shared/lib/shared-transi
 import { paragraphs, readingMinutes, summaryOf } from './website-text';
 import { themePresentation } from '../model';
 import { SiteStage } from './SiteStage';
+import { WebsiteTreeView } from './WebsiteTreeView';
 import './api-website.css';
 
 const dateOnly = (value?: string | null) => formatServerDateTime(value)?.split(' · ')[0];
 const pad = (value: number) => String(value).padStart(2, '0');
 /** Under the heading while the page cannot be shown yet (not published, or not loaded). */
-const sitePurpose = 'Đọc lời giới thiệu và bài viết chung của dòng họ.';
+const sitePurpose = 'Đọc lời giới thiệu, xem phả đồ và tin tức chung của dòng họ.';
+const CLAN_ATMOSPHERE: Partial<Record<string, HeritageAtmosphereVariant>> = {
+  RONG_MAY: 'clan-parchment',
+  RONG_PHUONG: 'clan-crimson',
+  HERITAGE: 'clan-heritage',
+  GARDEN: 'clan-garden',
+};
+
+type SiteTab = 'home' | 'tree' | 'events' | 'posts';
+
+function parseSiteTab(value: string | null): SiteTab {
+  if (value === 'tree' || value === 'events' || value === 'posts') return value;
+  return 'home';
+}
+
+function parseMemberId(value: string | null): number | null {
+  if (!value || !/^[1-9]\d{0,15}$/.test(value)) return null;
+  return Number(value);
+}
 
 /**
- * The clan page as members read it, laid out like a clan home page: the title on a scroll plaque
- * between two dragons, a menu, the introduction, news, the next events, and a footer. `?post=`
- * opens one post.
+ * The clan website portal as members experience it: a cohesive multi-tab clan site (Trang chủ,
+ * Phả đồ, Sự kiện, Bài viết) styled in the clan's chosen heritage theme. Switching tabs,
+ * exploring the interactive family tree, opening a member profile with QR, or reading an article
+ * all stay seamlessly inside the clan website shell.
  */
 export function ApiWebsitePage() {
-  const { clan, clanId, isOwner } = useActiveClan();
-  const [params] = useSearchParams();
+  const { clan, clanId, tree, isOwner } = useActiveClan();
+  const [params, setParams] = useSearchParams();
   const slug = params.get('post');
+  const activeTab: SiteTab = slug ? 'posts' : parseSiteTab(params.get('tab'));
+  const memberId = activeTab === 'tree' ? parseMemberId(params.get('member')) : null;
+  const [tabSwitched, setTabSwitched] = useState(false);
+
   const site = useSiteContent(clanId);
   const posts = useSitePosts(clanId, Boolean(site.data));
   const warm = useSitePostIntent(clanId);
+
+  const goTab = (nextTab: SiteTab) => {
+    setTabSwitched(true);
+    const next = new URLSearchParams();
+    if (nextTab !== 'home') next.set('tab', nextTab);
+    setParams(next, { preventScrollReset: true });
+  };
+
+  const openMember = (id: number) => {
+    setTabSwitched(true);
+    setParams({ tab: 'tree', member: String(id) });
+  };
+
+  const clearMember = () => {
+    setTabSwitched(true);
+    setParams({ tab: 'tree' }, { preventScrollReset: true });
+  };
+
   if (site.isPending)
     return <WorkspaceSkeleton rows={4} variant="cards" label="Đang mở trang dòng họ…" />;
   if (site.isError)
@@ -97,13 +148,61 @@ export function ApiWebsitePage() {
         </section>
       </div>
     );
+
   const presentation = themePresentation(site.data.theme, site.data.themeConfiguration);
   const themeStyle = presentation.style as CSSProperties | undefined;
-  // The page and an article share the same clan theme shell, so reading a post keeps the banner,
-  // palette, and footer of the chosen theme instead of dropping to an unstyled white card.
+  const list = posts.data?.pages.flatMap((page) => page.content) ?? [];
+  const totalPosts = posts.data?.pages[0]?.totalElements ?? list.length;
+
+  const menuNav = (
+    <nav className="api-clan-site-menu" aria-label="Mục trang dòng họ">
+      <Link
+        to="/website"
+        aria-current={activeTab === 'home' ? 'page' : undefined}
+        onClick={(event) => {
+          event.preventDefault();
+          goTab('home');
+        }}
+      >
+        Trang chủ
+      </Link>
+      <Link
+        to="/website?tab=tree"
+        aria-current={activeTab === 'tree' ? 'page' : undefined}
+        onClick={(event) => {
+          event.preventDefault();
+          goTab('tree');
+        }}
+      >
+        Phả đồ
+      </Link>
+      <Link
+        to="/website?tab=events"
+        aria-current={activeTab === 'events' ? 'page' : undefined}
+        onClick={(event) => {
+          event.preventDefault();
+          goTab('events');
+        }}
+      >
+        Sự kiện
+      </Link>
+      <Link
+        to="/website?tab=posts"
+        aria-current={activeTab === 'posts' ? 'page' : undefined}
+        onClick={(event) => {
+          event.preventDefault();
+          goTab('posts');
+        }}
+      >
+        Bài viết
+      </Link>
+    </nav>
+  );
+
+  // Reading a single article keeps the chosen clan theme, banner, menu and footer.
   if (slug)
     return (
-      <SiteStage screen={slug}>
+      <SiteStage screen={`post:${slug}`}>
         <ScreenTransition key={`post:${slug}`}>
           <div
             className={`${presentation.className} is-article-screen`}
@@ -117,14 +216,7 @@ export function ApiWebsitePage() {
                 </p>
                 <p className="api-clan-site-plaque">{site.data.title}</p>
               </div>
-              <nav className="api-clan-site-menu" aria-label="Mục trang dòng họ">
-                <Link to="/website">Trang chủ</Link>
-                <Link to="/tree">Phả đồ</Link>
-                <Link to="/events">Sự kiện</Link>
-                <Link to="/website#bai-viet" aria-current="page">
-                  Bài viết
-                </Link>
-              </nav>
+              {menuNav}
             </header>
             <div className="api-clan-site-article-wrap">
               <PostReader clanId={clanId} slug={slug} />
@@ -137,17 +229,19 @@ export function ApiWebsitePage() {
               </div>
               <nav aria-label="Liên kết cuối trang dòng họ">
                 <Link to="/website">Trang chủ dòng họ</Link>
-                <Link to="/tree">Phả đồ</Link>
-                <Link to="/events">Lịch sự kiện</Link>
+                <Link to="/website?tab=tree">Phả đồ</Link>
+                <Link to="/website?tab=events">Lịch sự kiện</Link>
               </nav>
             </footer>
           </div>
         </ScreenTransition>
       </SiteStage>
     );
-  const list = posts.data?.pages.flatMap((page) => page.content) ?? [];
+
+  const stageKey = memberId ? `member:${memberId}` : '';
+
   return (
-    <SiteStage screen="">
+    <SiteStage screen={stageKey}>
       <ScreenTransition key="page">
         <div
           className={presentation.className}
@@ -156,114 +250,105 @@ export function ApiWebsitePage() {
           id="trang-chu"
         >
           <header className="api-clan-site-head">
+            {CLAN_ATMOSPHERE[presentation.code] && (
+              <HeritageAtmosphereCanvas
+                variant={CLAN_ATMOSPHERE[presentation.code]}
+                className="api-clan-atmosphere"
+              />
+            )}
             <div className="api-clan-site-banner">
               <p className="api-clan-site-caption">
                 TRANG DÒNG HỌ · {clan.name.toLocaleUpperCase('vi')}
               </p>
               <h1 className="api-clan-site-plaque">{site.data.title}</h1>
             </div>
-            <nav className="api-clan-site-menu" aria-label="Mục trang dòng họ">
-              <a href="#trang-chu" aria-current="page">
-                Trang chủ
-              </a>
-              <Link to="/tree">Phả đồ</Link>
-              <a href="#su-kien">Sự kiện</a>
-              <a href="#bai-viet">Bài viết</a>
-            </nav>
+            {menuNav}
           </header>
-          <section className="api-clan-site-intro" aria-labelledby="site-intro-title">
-            <figure>
-              <img
-                src="/assets/stitch-hero-temple.jpg"
-                alt={`Không gian nhà thờ ${clan.name}`}
-                fetchPriority="high"
+
+          {/* Keyed by tab only: opening or closing a profile keeps the tree's filters, view and
+              kinship lookup, because the tree view stays mounted around the profile. */}
+          <div
+            key={activeTab}
+            className={tabSwitched ? 'api-guest-tab-stage is-animated' : 'api-guest-tab-stage'}
+          >
+            {activeTab === 'tree' ? (
+              <WebsiteTreeView
+                memberId={memberId}
+                onSelectMember={openMember}
+                onClearMember={clearMember}
               />
-            </figure>
-            <div className="api-clan-site-intro-text">
-              <h2 id="site-intro-title" className="api-clan-site-ribbon">
-                Lời nói đầu
-              </h2>
-              {paragraphs(site.data.description).map((text, index) => (
-                <p key={index}>{text}</p>
-              ))}
-              <div className="inline-actions">
-                <Link className="button button-primary" to="/tree">
-                  <GitFork size={17} aria-hidden="true" />
-                  Xem cây gia phả
-                </Link>
-                {isOwner && (
-                  <Link className="button button-secondary" to="/website/edit">
-                    <PenLine size={17} aria-hidden="true" />
-                    Chỉnh sửa trang
-                  </Link>
-                )}
-              </div>
-            </div>
-          </section>
-          <section id="bai-viet" className="api-clan-site-block" aria-labelledby="site-posts-title">
-            <h2 id="site-posts-title" className="api-clan-site-brush">
-              Tin tức dòng họ
-            </h2>
-            {posts.isPending ? (
-              <WorkspaceSkeleton rows={3} variant="cards" label="Đang tải bài viết…" />
-            ) : posts.isError ? (
-              <WorkspaceProblem
-                error={posts.error}
-                scope="bài viết"
-                compact
-                retry={() => void posts.refetch()}
-              />
-            ) : list.length ? (
-              <div className="api-clan-site-posts">
-                {list.map((post, index) => (
-                  <Link
-                    key={post.slug}
-                    className="api-clan-site-post"
-                    style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
-                    to={`/website?post=${encodeURIComponent(post.slug)}`}
-                    {...intentProps(() => warm(post.slug))}
-                  >
-                    <small>
-                      <CalendarDays size={14} aria-hidden="true" />
-                      {dateOnly(post.publishedAt) ?? 'Bài viết'}
-                    </small>
-                    <h3>
-                      <Shared name={sharedName.post(post.slug)}>
-                        <span className="vt-text">{post.title}</span>
-                      </Shared>
-                    </h3>
-                    {summaryOf(post.excerpt) && <p>{summaryOf(post.excerpt)}</p>}
-                    <span>
-                      Đọc bài
-                      <ArrowRight size={15} aria-hidden="true" />
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <div className="card api-clan-site-empty">
-                <EmptyState
-                  title="Chưa có bài viết nào"
-                  description={
-                    isOwner
-                      ? 'Đăng bài đầu tiên ở mục Trang dòng họ trong khu quản trị.'
-                      : 'Ban quản trị chưa đăng bài viết nào. Hãy quay lại sau nhé.'
-                  }
-                />
-              </div>
-            )}
-            {posts.hasNextPage && (
-              <button
-                type="button"
-                className="button button-secondary"
-                disabled={posts.isFetchingNextPage}
-                onClick={() => void posts.fetchNextPage()}
+            ) : activeTab === 'events' ? (
+              <UpcomingEvents clanId={clanId} expanded />
+            ) : activeTab === 'posts' ? (
+              <section
+                id="bai-viet"
+                className="api-clan-site-block"
+                aria-labelledby="site-posts-title"
               >
-                {posts.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm bài viết'}
-              </button>
+                <h2 id="site-posts-title" className="api-clan-site-brush">
+                  Tin tức dòng họ
+                </h2>
+                <PostsGrid posts={posts} list={list} isOwner={Boolean(isOwner)} warm={warm} />
+              </section>
+            ) : (
+              <>
+                <section className="api-clan-site-intro" aria-labelledby="site-intro-title">
+                  <figure>
+                    <img
+                      src="/assets/stitch-hero-temple.jpg"
+                      alt={`Không gian nhà thờ ${clan.name}`}
+                      fetchPriority="high"
+                    />
+                  </figure>
+                  <div className="api-clan-site-intro-text">
+                    <h2 id="site-intro-title" className="api-clan-site-ribbon">
+                      Lời nói đầu
+                    </h2>
+                    {paragraphs(site.data.description).map((text, index) => (
+                      <p key={index}>{text}</p>
+                    ))}
+                    <div className="inline-actions">
+                      <Link
+                        className="button button-primary"
+                        to="/website?tab=tree"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          goTab('tree');
+                        }}
+                      >
+                        <GitFork size={17} aria-hidden="true" />
+                        Xem cây gia phả
+                      </Link>
+                      {isOwner && (
+                        <Link className="button button-secondary" to="/website/edit">
+                          <PenLine size={17} aria-hidden="true" />
+                          Chỉnh sửa trang
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                </section>
+                <ClanStats
+                  clanId={clanId}
+                  treeId={tree?.id}
+                  postCount={totalPosts}
+                  onOpenTab={goTab}
+                />
+                <section
+                  id="bai-viet"
+                  className="api-clan-site-block"
+                  aria-labelledby="site-posts-title"
+                >
+                  <h2 id="site-posts-title" className="api-clan-site-brush">
+                    Tin tức dòng họ
+                  </h2>
+                  <PostsGrid posts={posts} list={list} isOwner={Boolean(isOwner)} warm={warm} />
+                </section>
+                <UpcomingEvents clanId={clanId} />
+              </>
             )}
-          </section>
-          <UpcomingEvents clanId={clanId} />
+          </div>
+
           <footer className="api-clan-site-foot">
             <div>
               <strong>{site.data.title}</strong>
@@ -271,9 +356,33 @@ export function ApiWebsitePage() {
               <small>Chỉ thành viên đang hoạt động của dòng họ xem được trang này.</small>
             </div>
             <nav aria-label="Liên kết cuối trang dòng họ">
-              <Link to="/tree">Phả đồ</Link>
-              <Link to="/events">Lịch sự kiện</Link>
-              <a href="#bai-viet">Tin tức dòng họ</a>
+              <Link
+                to="/website?tab=tree"
+                onClick={(event) => {
+                  event.preventDefault();
+                  goTab('tree');
+                }}
+              >
+                Phả đồ
+              </Link>
+              <Link
+                to="/website?tab=events"
+                onClick={(event) => {
+                  event.preventDefault();
+                  goTab('events');
+                }}
+              >
+                Lịch sự kiện
+              </Link>
+              <Link
+                to="/website?tab=posts"
+                onClick={(event) => {
+                  event.preventDefault();
+                  goTab('posts');
+                }}
+              >
+                Tin tức dòng họ
+              </Link>
               <a href="#trang-chu">Lên đầu trang</a>
             </nav>
           </footer>
@@ -283,14 +392,182 @@ export function ApiWebsitePage() {
   );
 }
 
+function PostsGrid({
+  posts,
+  list,
+  isOwner,
+  warm,
+}: {
+  posts: ReturnType<typeof useSitePosts>;
+  list: { slug: string; title: string; excerpt?: string | null; publishedAt?: string | null }[];
+  isOwner: boolean;
+  warm: (slug: string) => void;
+}) {
+  return (
+    <>
+      {posts.isPending ? (
+        <WorkspaceSkeleton rows={3} variant="cards" label="Đang tải bài viết…" />
+      ) : posts.isError ? (
+        <WorkspaceProblem
+          error={posts.error}
+          scope="bài viết"
+          compact
+          retry={() => void posts.refetch()}
+        />
+      ) : list.length ? (
+        <div className="api-clan-site-posts">
+          {list.map((post, index) => (
+            <Link
+              key={post.slug}
+              className="api-clan-site-post"
+              style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
+              to={`/website?post=${encodeURIComponent(post.slug)}`}
+              {...intentProps(() => warm(post.slug))}
+            >
+              <small>
+                <CalendarDays size={14} aria-hidden="true" />
+                {dateOnly(post.publishedAt) ?? 'Bài viết'}
+              </small>
+              <h3>
+                <Shared name={sharedName.post(post.slug)}>
+                  <span className="vt-text">{post.title}</span>
+                </Shared>
+              </h3>
+              {summaryOf(post.excerpt) && <p>{summaryOf(post.excerpt)}</p>}
+              <span>
+                Đọc bài
+                <ArrowRight size={15} aria-hidden="true" />
+              </span>
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <div className="card api-clan-site-empty">
+          <EmptyState
+            title="Chưa có bài viết nào"
+            description={
+              isOwner
+                ? 'Đăng bài đầu tiên ở mục Trang dòng họ trong khu quản trị.'
+                : 'Ban quản trị chưa đăng bài viết nào. Hãy quay lại sau nhé.'
+            }
+          />
+        </div>
+      )}
+      {posts.hasNextPage && (
+        <button
+          type="button"
+          className="button button-secondary"
+          disabled={posts.isFetchingNextPage}
+          onClick={() => void posts.fetchNextPage()}
+        >
+          {posts.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm bài viết'}
+        </button>
+      )}
+    </>
+  );
+}
+
+/** Clan-wide numbers sourced from the active tree, posts, and upcoming events. */
+function ClanStats({
+  clanId,
+  treeId,
+  postCount,
+  onOpenTab,
+}: {
+  clanId: number;
+  treeId: number | undefined;
+  postCount: number;
+  onOpenTab: (tab: SiteTab) => void;
+}) {
+  const { trees } = useActiveClan();
+  const treeGraph = useTreeGraph(treeId);
+  // Every tree of the clan, as the dashboard counts it, not only the tree open right now.
+  const memberTotal = useClanMemberTotal(trees);
+  const upcoming = useUpcomingEvents(clanId);
+  const generations = useMemo(
+    () => (treeGraph.data ? treeGenerations(treeGraph.data) : null),
+    [treeGraph.data],
+  );
+  return (
+    <section className="api-clan-stats" aria-label="Tổng quan dòng họ">
+      <Link
+        className="api-clan-stat-card"
+        to="/website?tab=tree"
+        onClick={(event) => {
+          event.preventDefault();
+          onOpenTab('tree');
+        }}
+      >
+        <span className="api-clan-stat-icon" aria-hidden="true">
+          <Layers size={18} />
+        </span>
+        <div>
+          <strong>{generations?.count ?? '—'}</strong>
+          <span>Thế hệ gia phả</span>
+        </div>
+      </Link>
+      <Link
+        className="api-clan-stat-card"
+        to="/website?tab=tree"
+        onClick={(event) => {
+          event.preventDefault();
+          onOpenTab('tree');
+        }}
+      >
+        <span className="api-clan-stat-icon" aria-hidden="true">
+          <Users size={18} />
+        </span>
+        <div>
+          <strong>{memberTotal ?? '—'}</strong>
+          <span>Thành viên ghi nhận</span>
+        </div>
+      </Link>
+      <Link
+        className="api-clan-stat-card"
+        to="/website?tab=posts"
+        onClick={(event) => {
+          event.preventDefault();
+          onOpenTab('posts');
+        }}
+      >
+        <span className="api-clan-stat-icon" aria-hidden="true">
+          <BookOpen size={18} />
+        </span>
+        <div>
+          <strong>{postCount}</strong>
+          <span>Bài viết dòng họ</span>
+        </div>
+      </Link>
+      <Link
+        className="api-clan-stat-card"
+        to="/website?tab=events"
+        onClick={(event) => {
+          event.preventDefault();
+          onOpenTab('events');
+        }}
+      >
+        <span className="api-clan-stat-icon" aria-hidden="true">
+          <CalendarDays size={18} />
+        </span>
+        <div>
+          <strong>{upcoming.data?.totalElements ?? upcoming.data?.content.length ?? 0}</strong>
+          <span>Sự kiện sắp tới</span>
+        </div>
+      </Link>
+    </section>
+  );
+}
+
 /**
  * The next published events as a timeline: the solar date and the days left on the left, what
  * and where on the right. BE cc80755 gives members no lunar date for an event (only the owner's
  * memorial preview converts dates), so none is shown or worked out here.
  */
-function UpcomingEvents({ clanId }: { clanId: number }) {
-  const events = useUpcomingEvents(clanId);
+function UpcomingEvents({ clanId, expanded = false }: { clanId: number; expanded?: boolean }) {
+  // The home page shows the next three; the Sự kiện tab lists what the count on the home page counts.
+  const events = useUpcomingEvents(clanId, true, expanded ? 20 : 3);
   const list = events.data?.content ?? [];
+  const total = events.data?.totalElements ?? list.length;
   const places = useLocations(
     clanId,
     list.some((event) => event.locationId),
@@ -300,7 +577,7 @@ function UpcomingEvents({ clanId }: { clanId: number }) {
   return (
     <section id="su-kien" className="api-clan-site-block" aria-labelledby="site-events-title">
       <h2 id="site-events-title" className="api-clan-site-brush">
-        Sự kiện sắp tới
+        {expanded ? 'Lịch sự kiện dòng họ' : 'Sự kiện sắp tới'}
       </h2>
       {events.isPending ? (
         <WorkspaceSkeleton rows={2} label="Đang tải sự kiện…" />
@@ -355,6 +632,11 @@ function UpcomingEvents({ clanId }: { clanId: number }) {
               );
             })}
           </ol>
+          {expanded && total > list.length && (
+            <p className="api-clan-site-note">
+              Đang hiện {list.length} sự kiện gần nhất trong {total} sự kiện sắp tới.
+            </p>
+          )}
         </>
       ) : (
         <p className="api-clan-site-note">Chưa có sự kiện nào sắp diễn ra.</p>
@@ -416,7 +698,7 @@ function PostReader({ clanId, slug }: { clanId: number; slug: string }) {
           </div>
           <footer>
             <span>Bài viết đăng trên trang dòng họ.</span>
-            <Link className="text-link" to="/website">
+            <Link className="text-link" to="/website?tab=posts">
               Xem các bài khác
               <ArrowRight size={15} aria-hidden="true" />
             </Link>

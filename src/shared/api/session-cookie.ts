@@ -1,0 +1,49 @@
+import { appConfig } from '@/shared/config/env';
+
+const hintKey = 'vietlineage.api.session-account';
+
+export function usesSameOriginAuth() {
+  if (typeof window === 'undefined' || !appConfig.apiBaseUrl) return false;
+  try {
+    return new URL(appConfig.apiBaseUrl, window.location.origin).origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+/** The stored hint only prevents restoring a different account. The server verifies each session. */
+export function sessionAccountHint() {
+  try {
+    return localStorage.getItem(hintKey);
+  } catch {
+    return null;
+  }
+}
+
+export function setSessionAccountHint(userId: string | null) {
+  try {
+    if (userId) localStorage.setItem(hintKey, userId);
+    else localStorage.removeItem(hintKey);
+  } catch {
+    // Authentication can continue in memory when storage is blocked.
+  }
+}
+
+/** Used only to compare identities before exchanging one server-issued access token for another. */
+export function accessTokenSubject(token: string) {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const payload = JSON.parse(atob(parts[1]!.replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof payload.sub === 'string' ? payload.sub : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The BE rotates cookies on use, so tabs must not exchange the same refresh token concurrently. */
+export function withSessionCookie<T>(operation: () => Promise<T>): Promise<T> {
+  return typeof navigator !== 'undefined' && navigator.locks
+    ? navigator.locks.request('vietlineage.auth.cookie', operation)
+    : operation();
+}

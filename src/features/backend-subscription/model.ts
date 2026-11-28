@@ -169,7 +169,7 @@ const paymentOrigins = () =>
  * thức hoặc kèm thông tin đăng nhập thì dừng lại thay vì chuyển người dùng tới nơi lạ.
  */
 export function checkoutUrl(value: string | null | undefined) {
-  if (!value) throw new Error('Máy chủ chưa trả đường dẫn thanh toán cho đơn này.');
+  if (!value) throw new Error('Chưa có đường dẫn thanh toán cho đơn này. Vui lòng thử lại sau.');
   let url: URL;
   try {
     url = new URL(value);

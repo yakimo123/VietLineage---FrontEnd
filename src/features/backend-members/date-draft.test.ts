@@ -5,6 +5,7 @@ import {
   describeDate,
   draftToDate,
   emptyDateDraft,
+  validateLifeDateOrder,
 } from './date-draft';
 
 const draft = (patch: Partial<ReturnType<typeof emptyDateDraft>>) => ({
@@ -103,5 +104,18 @@ describe('genealogy date drafts', () => {
       }),
     ).toBe('15/07 âm lịch');
     expect(describeDate(null, '1999-04-30')).toBe('30/04/1999');
+  });
+
+  it('blocks implausible birth years (< 1000) and living people older than 120 years (N3)', () => {
+    const year1 = draftToDate(draft({ year: '1' }));
+    expect(() => validateLifeDateOrder(year1, null, 2026, 'ALIVE')).toThrow(
+      'năm sinh cần từ năm 1000 trở lên',
+    );
+    const year1800 = draftToDate(draft({ year: '1800' }));
+    expect(() => validateLifeDateOrder(year1800, null, 2026, 'ALIVE')).toThrow('quá 120 tuổi');
+    // Historical deceased ancestor born in 1800 is still accepted.
+    expect(() =>
+      validateLifeDateOrder(year1800, draftToDate(draft({ year: '1870' })), 2026, 'DECEASED'),
+    ).not.toThrow();
   });
 });

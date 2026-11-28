@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BadgeCheck,
   Camera,
@@ -24,7 +24,12 @@ import { checkImage, uploadImage } from '@/shared/api/image-upload';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useSession } from '@/features/auth/session';
 import { passwordSchema } from '@/features/auth/schemas';
-import { useApiClan, useClanDirectory } from '@/features/backend-workspace/clan-context';
+import {
+  apiKeys,
+  probeClanOwner,
+  useApiClan,
+  useClanDirectory,
+} from '@/features/backend-workspace/clan-context';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import {
   WorkspaceProblem,
@@ -130,7 +135,7 @@ function Account({ account }: { account: BackendAccount }) {
             </dl>
           </section>
           <ClansCard mine={directory.mine} ready={directory.ready} />
-          <DeactivateCard account={account} />
+          <DeactivateCard account={account} mine={directory.mine} clansReady={directory.ready} />
         </aside>
       </div>
     </div>
@@ -807,11 +812,46 @@ function ClansCard({ mine, ready }: { mine: { id: number; name: string }[]; read
   );
 }
 
-function DeactivateCard({ account }: { account: BackendAccount }) {
+function DeactivateCard({
+  account,
+  mine,
+  clansReady,
+}: {
+  account: BackendAccount;
+  mine: { id: number; name: string }[];
+  clansReady: boolean;
+}) {
   const { signOut } = useSession();
+  const { userId, isOwner, clan } = useApiClan();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
+  const otherClans = mine.filter((item) => item.id !== clan?.id);
+  const ownerProbes = useQueries({
+    queries: otherClans.map((item) => ({
+      queryKey: apiKeys.owner(userId, item.id),
+      queryFn: ({ signal }: { signal: AbortSignal }) => probeClanOwner(item.id, signal),
+      // Skip probing other clans when we already know this account owns the active clan.
+      enabled: clansReady && isOwner !== true,
+      retry: false,
+      staleTime: 60_000,
+    })),
+  });
+  const ownedClans = (() => {
+    const list =
+      isOwner === true
+        ? clan
+          ? [{ id: clan.id, name: clan.name }]
+          : []
+        : otherClans.filter((_, index) => ownerProbes[index]?.data === true);
+    return list;
+  })();
+  const checkingOwners =
+    isOwner === undefined ||
+    (isOwner !== true &&
+      (!clansReady ||
+        ownerProbes.some((probe) => probe.isPending && probe.fetchStatus !== 'idle')));
+  const blockedByOwnership = ownedClans.length > 0;
   const deactivate = useMutation({
     mutationFn: () => backendAccountRepository.deactivate(account.id),
     onSuccess: async () => {
@@ -826,20 +866,47 @@ function DeactivateCard({ account }: { account: BackendAccount }) {
         <ShieldAlert size={18} aria-hidden="true" />
         Ngừng sử dụng tài khoản
       </h2>
-      <p>
-        Tài khoản sẽ bị vô hiệu hóa và không đăng nhập được nữa. Hồ sơ gia phả do dòng họ ghi vẫn
-        được giữ. Nếu bạn là quản trị viên dòng họ, dòng họ sẽ không còn người quản trị.
-      </p>
-      <button type="button" className="button button-ghost" onClick={() => setOpen(true)}>
-        <Trash2 size={15} aria-hidden="true" />
-        Vô hiệu hóa tài khoản
-      </button>
+      {blockedByOwnership ? (
+        <>
+          <p role="status">
+            Bạn đang là chủ quản trị của{' '}
+            <strong>{ownedClans.map((item) => item.name).join(', ')}</strong>. Hãy chuyển quyền chủ
+            dòng họ trước khi vô hiệu hóa tài khoản để dòng họ không mất người quản trị.
+          </p>
+          <div className="inline-actions">
+            <Link className="button button-secondary" to="/administration/permissions">
+              Chuyển quyền chủ dòng họ
+            </Link>
+            <button type="button" className="button button-ghost" disabled>
+              <Trash2 size={15} aria-hidden="true" />
+              Vô hiệu hóa tài khoản
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p>
+            Tài khoản sẽ bị vô hiệu hóa và không đăng nhập được nữa. Hồ sơ gia phả do dòng họ ghi
+            vẫn được giữ.
+          </p>
+          <button
+            type="button"
+            className="button button-ghost"
+            disabled={checkingOwners}
+            onClick={() => setOpen(true)}
+          >
+            <Trash2 size={15} aria-hidden="true" />
+            {checkingOwners ? 'Đang kiểm tra quyền dòng họ…' : 'Vô hiệu hóa tài khoản'}
+          </button>
+        </>
+      )}
       <ConfirmDialog
-        open={open}
+        open={open && !blockedByOwnership}
         title="Vô hiệu hóa tài khoản?"
         confirmLabel={matches ? 'Vô hiệu hóa' : 'Nhập đúng email để tiếp tục'}
         danger
         pending={deactivate.isPending}
+        confirmDisabled={!matches}
         error={deactivate.isError ? deactivate.error : undefined}
         onConfirm={() => matches && deactivate.mutate()}
         onClose={() => {
@@ -850,8 +917,7 @@ function DeactivateCard({ account }: { account: BackendAccount }) {
       >
         <p>
           Bạn sẽ được đăng xuất và không đăng nhập lại được bằng tài khoản này; thao tác không tự
-          hoàn tác được. Hồ sơ gia phả vẫn được giữ, nhưng dòng họ bạn đang quản trị sẽ không còn
-          người quản trị.
+          hoàn tác được. Hồ sơ gia phả vẫn được giữ.
         </p>
         <p>
           Nhập email <strong>{account.email}</strong> để xác nhận.

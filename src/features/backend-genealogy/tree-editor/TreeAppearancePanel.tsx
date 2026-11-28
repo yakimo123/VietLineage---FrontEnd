@@ -13,6 +13,15 @@ import {
 } from './tree-appearance';
 import './tree-appearance.css';
 
+const COLOR_PRESETS = [
+  { hex: '#f5f0e6', label: 'Kem cổ điển' },
+  { hex: '#faf6ec', label: 'Giấy dó sáng' },
+  { hex: '#ffffff', label: 'Trắng tinh' },
+  { hex: '#eef4ef', label: 'Xanh ngọc nhạt' },
+  { hex: '#ede4d3', label: 'Trầm ấm' },
+  { hex: '#1f2a24', label: 'Rêu tối' },
+] as const;
+
 export function TreeAppearancePanel({
   value,
   onApply,
@@ -93,15 +102,35 @@ export function TreeAppearancePanel({
         </p>
       </div>
       <div className="tree-appearance-fields">
-        <label>
-          Màu nền
-          <input
-            aria-label="Màu nền cây"
-            type="color"
-            value={draft.backgroundColor}
-            onChange={(e) => update('backgroundColor', e.target.value)}
-          />
-        </label>
+        <div className="tree-appearance-color-field">
+          <span>Màu nền</span>
+          <div className="tree-color-swatches" role="group" aria-label="Màu nền gợi ý">
+            {COLOR_PRESETS.map((preset) => {
+              const active = draft.backgroundColor.toLowerCase() === preset.hex;
+              return (
+                <button
+                  key={preset.hex}
+                  type="button"
+                  className={`tree-color-swatch${active ? ' is-active' : ''}`}
+                  style={{ backgroundColor: preset.hex }}
+                  title={preset.label}
+                  aria-label={`Chọn màu nền ${preset.label}`}
+                  aria-pressed={active}
+                  onClick={() => update('backgroundColor', preset.hex)}
+                />
+              );
+            })}
+            <label className="tree-color-custom" title="Chọn màu tùy chỉnh">
+              <input
+                aria-label="Màu nền cây"
+                type="color"
+                value={draft.backgroundColor}
+                onChange={(e) => update('backgroundColor', e.target.value)}
+              />
+              <span>{draft.backgroundColor.toUpperCase()}</span>
+            </label>
+          </div>
+        </div>
         <label>
           Họa tiết
           <select
@@ -209,7 +238,7 @@ export function TreeAppearancePanel({
           onClick={() => setDraft({ ...DEFAULT_TREE_APPEARANCE })}
         >
           <RotateCcw size={16} />
-          Mặc định Stitch
+          Khôi phục mặc định
         </button>
         <div>
           <button className="button button-secondary" onClick={exit.requestClose}>

@@ -14,10 +14,18 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Brand } from '@/shared/ui';
+import { HeritageAtmosphereCanvas } from '@/shared/ui/HeritageAtmosphereCanvas';
 import { useSession } from '@/features/auth/session';
 import { isMockMode } from '@/shared/config/env';
 import { useScrollReveal } from '@/shared/lib/use-scroll-reveal';
 import { homeRevealChoreography, startHomeOpening } from './home-motion';
+import {
+  HomeFaq,
+  HomeFeatureExplorer,
+  HomeOwnershipMatrix,
+  HomeThemesShowcase,
+  HomeWhyDigitize,
+} from './HomeShowcase';
 import './home.css';
 
 /** Each word in its own box, so the heading can rise line by line (it wraps like plain text). */
@@ -120,6 +128,9 @@ export function HomePage() {
           <a onClick={closeMenu} href="#features">
             Tính năng
           </a>
+          <a onClick={closeMenu} href="#clan-themes">
+            Mẫu website
+          </a>
           <a onClick={closeMenu} href="#how-it-works">
             Cách hoạt động
           </a>
@@ -151,83 +162,101 @@ export function HomePage() {
         </button>
       </header>
       <main id="home-content" tabIndex={-1}>
-        <section className="home-hero home-container">
-          <div className="home-hero-copy" data-reveal="">
-            <p className="home-heritage-badge">DI SẢN GIA ĐÌNH · ĐƯỢC LƯU GIỮ QUA THẾ HỆ</p>
-            <h1>
-              <Words text="Mỗi gia đình là một" />{' '}
-              <span className="home-hero-mark">
-                <Words text="câu chuyện đáng được lưu truyền" />
-              </span>
-            </h1>
-            <p className="home-hero-description">
-              Xây dựng gia phả, lưu giữ ảnh xưa và truyền đạt giá trị cốt lõi của dòng họ cho thế hệ
-              mai sau trong một nền tảng an toàn, dễ sử dụng.
-            </p>
-            <div className="home-hero-actions">
-              <Link to={startPath} className="home-button">
-                Tạo gia phả đầu tiên
-                <ArrowRight size={17} aria-hidden="true" />
-              </Link>
-              <a href="#features" className="home-button home-button-outline">
-                Khám phá tính năng
-              </a>
+        <div className="home-hero-band">
+          <HeritageAtmosphereCanvas variant="home" className="home-hero-atmosphere" />
+          <section className="home-hero home-container">
+            <div className="home-hero-copy" data-reveal="">
+              <p className="home-heritage-badge">DI SẢN GIA ĐÌNH · ĐƯỢC LƯU GIỮ QUA THẾ HỆ</p>
+              <h1>
+                <Words text="Mỗi gia đình là một" />{' '}
+                <span className="home-hero-mark">
+                  <Words text="câu chuyện đáng được lưu truyền" />
+                </span>
+              </h1>
+              <p className="home-hero-description">
+                Xây dựng gia phả, lưu giữ ảnh xưa và truyền đạt giá trị cốt lõi của dòng họ cho thế
+                hệ mai sau trong một nền tảng an toàn, dễ sử dụng.
+              </p>
+              <div className="home-hero-actions">
+                <Link to={startPath} className="home-button">
+                  Tạo gia phả đầu tiên
+                  <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+                <a href="#features" className="home-button home-button-outline">
+                  Khám phá tính năng
+                </a>
+              </div>
+              <p className="home-hero-assurance">
+                <ShieldCheck size={17} aria-hidden="true" />
+                Gắn kết thế hệ · Tôn trọng sự riêng tư
+              </p>
+              <ul className="home-hero-highlights" aria-label="Điểm nổi bật của VietLineage">
+                <li>
+                  <strong>6 mẫu di sản</strong>
+                  <span>Website riêng dòng họ</span>
+                </li>
+                <li>
+                  <strong>Phả đồ trực quan</strong>
+                  <span>Đa nhánh · Đa thế hệ</span>
+                </li>
+                <li>
+                  <strong>Phê duyệt 2 chiều</strong>
+                  <span>Cộng tác &amp; kiểm chứng</span>
+                </li>
+              </ul>
             </div>
-            <p className="home-hero-assurance">
-              <ShieldCheck size={17} aria-hidden="true" />
-              Gắn kết thế hệ · Tôn trọng sự riêng tư
-            </p>
-          </div>
-          <div className="home-hero-art" data-reveal="" data-reveal-delay="100">
-            <figure>
-              <img
-                src="/assets/stitch-hero-temple.jpg"
-                alt="Không gian kiến trúc truyền thống Việt Nam với mái ngói và sân gạch"
-                width="512"
-                height="279"
-                fetchPriority="high"
-              />
-              <figcaption>Ký ức số 01 – Không gian kiến trúc truyền thống Việt Nam</figcaption>
-            </figure>
-            <div className="home-floating-tree">
-              <FamilyIllustration compact />
-            </div>
-            <div className="home-memory-float" aria-hidden="true">
-              <span>
-                <Users size={25} />
-              </span>
-              <div>
-                <strong>Ký ức được nối tiếp</strong>
-                <small>Thế hệ sau hiểu về cội nguồn</small>
+            <div className="home-hero-art" data-reveal="" data-reveal-delay="100">
+              <figure>
+                <img
+                  src="/assets/stitch-hero-temple.jpg"
+                  alt="Không gian kiến trúc truyền thống Việt Nam với mái ngói và sân gạch"
+                  width="512"
+                  height="279"
+                  fetchPriority="high"
+                />
+                <figcaption>Ký ức số 01 – Không gian kiến trúc truyền thống Việt Nam</figcaption>
+              </figure>
+              <div className="home-floating-tree">
+                <FamilyIllustration compact />
+              </div>
+              <div className="home-memory-float" aria-hidden="true">
+                <span>
+                  <Users size={25} />
+                </span>
+                <div>
+                  <strong>Ký ức được nối tiếp</strong>
+                  <small>Thế hệ sau hiểu về cội nguồn</small>
+                </div>
               </div>
             </div>
-          </div>
-        </section>
-        <section
-          className="home-timeline home-container"
-          aria-label="Hành trình qua các thế hệ"
-          data-reveal=""
-        >
-          <span>
-            <i />
-            Đời thứ 1 — Khởi nguồn
-          </span>
-          <b />
-          <span>
-            <i />
-            Đời thứ 2 — Gìn giữ
-          </span>
-          <b />
-          <span>
-            <i />
-            Đời thứ 3 — Tiếp nối
-          </span>
-          <b />
-          <span>
-            <i />
-            Hôm nay — Lưu truyền
-          </span>
-        </section>
+          </section>
+          <section
+            className="home-timeline home-container"
+            aria-label="Hành trình qua các thế hệ"
+            data-reveal=""
+          >
+            <span>
+              <i />
+              Đời thứ 1 — Khởi nguồn
+            </span>
+            <b />
+            <span>
+              <i />
+              Đời thứ 2 — Gìn giữ
+            </span>
+            <b />
+            <span>
+              <i />
+              Đời thứ 3 — Tiếp nối
+            </span>
+            <b />
+            <span>
+              <i />
+              Hôm nay — Lưu truyền
+            </span>
+          </section>
+        </div>
+        <HomeWhyDigitize />
         <section
           className="home-features home-container"
           id="features"
@@ -372,7 +401,9 @@ export function HomePage() {
               </div>
             </div>
           </article>
+          <HomeFeatureExplorer />
         </section>
+        <HomeThemesShowcase startPath={startPath} />
         <section
           className="home-ai-section"
           id="photo-restoration"
@@ -501,7 +532,9 @@ export function HomePage() {
               <Link to="/legal/privacy">Tìm hiểu về quyền riêng tư</Link>
             </div>
           </div>
+          <HomeOwnershipMatrix />
         </section>
+        <HomeFaq />
         <section className="home-final-cta home-container" data-reveal="">
           <p className="home-section-kicker">VIẾT TIẾP CÂU CHUYỆN GIA ĐÌNH</p>
           <h2>Bắt đầu từ một cái tên bạn còn nhớ</h2>
@@ -536,6 +569,7 @@ export function HomePage() {
               <CalendarDays size={15} />
               Sự kiện dòng họ
             </Link>
+            <a href="#clan-themes">6 mẫu website dòng họ</a>
           </nav>
           <nav className="home-footer-column" aria-label="Bắt đầu với VietLineage">
             <h3>Bắt đầu</h3>
@@ -560,8 +594,8 @@ export function HomePage() {
             <summary>Thông tin phiên bản &amp; hỗ trợ</summary>
             <p>
               Tài khoản và dữ liệu hư cấu được lưu trên trình duyệt để kiểm thử frontend; chưa đồng
-              bộ máy chủ. Không dùng mật khẩu cá nhân hoặc giấy tờ thật. Đăng nhập Google/Facebook,
-              gửi email và xử lý AI cần được kết nối dịch vụ.
+              bộ máy chủ. Không dùng mật khẩu cá nhân hoặc giấy tờ thật. Đăng nhập Google, gửi email
+              và xử lý AI cần được kết nối dịch vụ.
             </p>
           </details>
         ) : (

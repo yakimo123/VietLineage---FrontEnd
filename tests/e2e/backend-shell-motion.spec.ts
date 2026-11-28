@@ -158,9 +158,10 @@ test('a dialog settles in, and settles out before the page removes it', async ({
 
 test('a confirmation that stays on the page fades out when it closes', async ({ page }) => {
   await open(page);
-  await go(page, '/account');
-  await page.getByRole('button', { name: 'Vô hiệu hóa tài khoản' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Vô hiệu hóa tài khoản?' });
+  await go(page, '/administration/permissions');
+  await page.getByRole('button', { name: /^Lê Thị Ngọc/ }).click();
+  await page.getByRole('button', { name: 'Gỡ liên kết', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Gỡ liên kết hồ sơ?' });
   await expect(dialog).toBeVisible();
   await page.waitForTimeout(400);
   await slowMotion(page, 0.1);

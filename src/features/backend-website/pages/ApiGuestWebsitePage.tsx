@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -14,6 +14,10 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { EmptyState } from '@/shared/ui';
+import {
+  HeritageAtmosphereCanvas,
+  type HeritageAtmosphereVariant,
+} from '@/shared/ui/HeritageAtmosphereCanvas';
 import { ApiGuestLayout } from '@/features/backend-common/ApiGuestLayout';
 import { ApiError, isUnavailableFeature } from '@/shared/api/client';
 import { formatServerDateTime } from '@/features/backend-clan/model';
@@ -25,6 +29,12 @@ import './api-website.css';
 
 const dateOnly = (value?: string | null) => formatServerDateTime(value)?.split(' · ')[0];
 const timeOnly = (value?: string | null) => formatServerDateTime(value)?.split(' · ')[1];
+const CLAN_ATMOSPHERE: Partial<Record<string, HeritageAtmosphereVariant>> = {
+  RONG_MAY: 'clan-parchment',
+  RONG_PHUONG: 'clan-crimson',
+  HERITAGE: 'clan-heritage',
+  GARDEN: 'clan-garden',
+};
 const memberLogin = `/login?returnTo=${encodeURIComponent('/website')}`;
 const notFound = (error: unknown) => error instanceof ApiError && error.status === 404;
 const postUnavailable = (error: unknown) =>
@@ -188,10 +198,12 @@ function GuestState({
  */
 export function ApiGuestWebsitePage() {
   const { familySlug = '' } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const postSlug = params.get('post');
+  const activeTab: 'home' | 'posts' = params.get('tab') === 'posts' ? 'posts' : 'home';
   const [grant, setGrant] = useState(() => liveGrant(familySlug));
   const [ended, setEnded] = useState(false);
+  const [tabSwitched, setTabSwitched] = useState(false);
   const token = grant?.token;
   // Queries are told apart by the grant's number, never by the secret itself.
   const reading = grant?.serial ?? 0;
@@ -216,8 +228,12 @@ export function ApiGuestWebsitePage() {
     enabled: site.isSuccess && Boolean(postSlug),
     retry: false,
   });
+  const previousPost = useRef<string | null>(postSlug);
   useEffect(() => {
-    window.scrollTo({ top: 0 });
+    if (previousPost.current !== postSlug) {
+      previousPost.current = postSlug;
+      window.scrollTo({ top: 0 });
+    }
   }, [postSlug]);
   // The reading window closes at the server's end time, or as soon as the page or the list
   // stops answering for it (the code was revoked, or the page changed).
@@ -238,6 +254,14 @@ export function ApiGuestWebsitePage() {
     setEnded(false);
     setGrant(next);
   };
+  const selectTab = (next: 'home' | 'posts') => {
+    if (next !== activeTab) setTabSwitched(true);
+    const updated = new URLSearchParams(params);
+    updated.delete('post');
+    if (next === 'posts') updated.set('tab', 'posts');
+    else updated.delete('tab');
+    setParams(updated, { replace: true, preventScrollReset: true });
+  };
   const base = `/families/${encodeURIComponent(familySlug)}`;
   const list = posts.data?.pages.flatMap((page) => page.content) ?? [];
   const presentation = site.isSuccess
@@ -245,7 +269,11 @@ export function ApiGuestWebsitePage() {
     : null;
   const themeStyle = presentation?.style as CSSProperties | undefined;
   return (
-    <ApiGuestLayout loginTo={memberLogin}>
+    <ApiGuestLayout
+      loginTo={memberLogin}
+      immersive={site.isSuccess}
+      dark={presentation?.look === 'co-trang'}
+    >
       {grant && site.isSuccess && (
         <p className="api-guest-grant" role="status">
           <KeyRound size={16} aria-hidden="true" />
@@ -278,10 +306,10 @@ export function ApiGuestWebsitePage() {
             </div>
             <nav className="api-clan-site-menu" aria-label="Mục trang dòng họ">
               <Link to={base}>Trang chủ</Link>
-              <Link to={`${base}#bai-viet`} aria-current="page">
+              <Link to={`${base}?tab=posts`} aria-current="page">
                 Bài viết
               </Link>
-              <Link to={memberLogin}>Đăng nhập</Link>
+              <Link to={memberLogin}>Đăng nhập thành viên</Link>
             </nav>
           </header>
           <div className="api-clan-site-article-wrap">
@@ -337,7 +365,7 @@ export function ApiGuestWebsitePage() {
             </div>
             <nav aria-label="Liên kết cuối trang dòng họ">
               <Link to={base}>Trang chủ dòng họ</Link>
-              <Link to={`${base}#bai-viet`}>Bài viết</Link>
+              <Link to={`${base}?tab=posts`}>Bài viết</Link>
               <Link to={memberLogin}>Đăng nhập thành viên</Link>
             </nav>
           </footer>
@@ -350,116 +378,169 @@ export function ApiGuestWebsitePage() {
           id="trang-chu"
         >
           <header className="api-clan-site-head">
+            {CLAN_ATMOSPHERE[presentation!.code] && (
+              <HeritageAtmosphereCanvas
+                variant={CLAN_ATMOSPHERE[presentation!.code]}
+                className="api-clan-atmosphere"
+              />
+            )}
             <div className="api-clan-site-banner">
               <p className="api-clan-site-caption">TRANG DÒNG HỌ</p>
               <h1 className="api-clan-site-plaque">{site.data.title}</h1>
             </div>
             <nav className="api-clan-site-menu" aria-label="Mục trang dòng họ">
-              <a href="#trang-chu" aria-current="page">
+              <a
+                href={base}
+                aria-current={activeTab === 'home' ? 'page' : undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+                  selectTab('home');
+                }}
+              >
                 Trang chủ
               </a>
-              <a href="#bai-viet">Bài viết</a>
+              <a
+                href={`${base}?tab=posts`}
+                aria-current={activeTab === 'posts' ? 'page' : undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+                  selectTab('posts');
+                }}
+              >
+                Bài viết
+              </a>
               <Link to={memberLogin}>Đăng nhập thành viên</Link>
             </nav>
           </header>
-          <section className="api-clan-site-intro" aria-labelledby="guest-intro-title">
-            <figure>
-              <img
-                src="/assets/stitch-hero-temple.jpg"
-                alt={`Không gian nhà thờ ${site.data.title}`}
-                fetchPriority="high"
-              />
-            </figure>
-            <div className="api-clan-site-intro-text">
-              <h2 id="guest-intro-title" className="api-clan-site-ribbon">
-                Lời nói đầu
+          <div
+            key={activeTab}
+            className={tabSwitched ? 'api-guest-tab-stage is-animated' : 'api-guest-tab-stage'}
+          >
+            {activeTab === 'home' && (
+              <section className="api-clan-site-intro" aria-labelledby="guest-intro-title">
+                <figure>
+                  <img
+                    src="/assets/stitch-hero-temple.jpg"
+                    alt={`Không gian nhà thờ ${site.data.title}`}
+                    fetchPriority="high"
+                  />
+                </figure>
+                <div className="api-clan-site-intro-text">
+                  <h2 id="guest-intro-title" className="api-clan-site-ribbon">
+                    Lời nói đầu
+                  </h2>
+                  {paragraphs(site.data.description).map((text, index) => (
+                    <p key={index}>{text}</p>
+                  ))}
+                  <div className="inline-actions">
+                    <a
+                      className="button button-primary"
+                      href={`${base}?tab=posts`}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        selectTab('posts');
+                      }}
+                    >
+                      <BookOpen size={17} aria-hidden="true" />
+                      Đọc bài viết
+                    </a>
+                    <Link className="button button-secondary" to={memberLogin}>
+                      <LogIn size={17} aria-hidden="true" />
+                      Đăng nhập thành viên
+                    </Link>
+                  </div>
+                </div>
+              </section>
+            )}
+            <section id="bai-viet" className="api-clan-site-block" aria-labelledby="guest-posts">
+              <h2 id="guest-posts" className="api-clan-site-brush">
+                Bài viết của dòng họ
               </h2>
-              {paragraphs(site.data.description).map((text, index) => (
-                <p key={index}>{text}</p>
-              ))}
-              <div className="inline-actions">
-                <a className="button button-primary" href="#bai-viet">
-                  <BookOpen size={17} aria-hidden="true" />
-                  Đọc bài viết
-                </a>
-                <Link className="button button-secondary" to={memberLogin}>
-                  <LogIn size={17} aria-hidden="true" />
-                  Đăng nhập thành viên
-                </Link>
-              </div>
-            </div>
-          </section>
-          <section id="bai-viet" className="api-clan-site-block" aria-labelledby="guest-posts">
-            <h2 id="guest-posts" className="api-clan-site-brush">
-              Bài viết của dòng họ
-            </h2>
-            {posts.isPending ? (
-              <WorkspaceSkeleton rows={3} variant="cards" label="Đang tải bài viết…" />
-            ) : posts.isError && !list.length ? (
-              <WorkspaceProblem
-                error={posts.error}
-                scope="bài viết"
-                retry={() => void posts.refetch()}
-                compact
-              />
-            ) : list.length ? (
-              <div className="api-clan-site-posts">
-                {list.map((item, index) => (
-                  <Link
-                    key={item.slug}
-                    className="api-clan-site-post"
-                    style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
-                    to={`${base}?post=${encodeURIComponent(item.slug)}`}
-                  >
-                    <small>
-                      <CalendarDays size={14} aria-hidden="true" />
-                      {dateOnly(item.publishedAt) ?? 'Bài viết'}
-                    </small>
-                    <h3>{item.title}</h3>
-                    {summaryOf(item.excerpt) && <p>{summaryOf(item.excerpt)}</p>}
-                    <span>
-                      Đọc bài
-                      <ArrowRight size={15} aria-hidden="true" />
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <div className="card api-clan-site-empty">
-                <EmptyState
-                  title="Chưa có bài viết nào"
-                  description="Dòng họ chưa chia sẻ bài viết nào. Hãy quay lại sau nhé."
+              {posts.isPending ? (
+                <WorkspaceSkeleton rows={3} variant="cards" label="Đang tải bài viết…" />
+              ) : posts.isError && !list.length ? (
+                <WorkspaceProblem
+                  error={posts.error}
+                  scope="bài viết"
+                  retry={() => void posts.refetch()}
+                  compact
                 />
-              </div>
-            )}
-            {list.length > 0 && posts.isFetchNextPageError && (
-              <WorkspaceProblem
-                error={posts.error}
-                title="Chưa tải được các bài tiếp theo"
-                scope="bài viết"
-                retry={() => void posts.fetchNextPage()}
-                compact
-              />
-            )}
-            {list.length > 0 && posts.hasNextPage && !posts.isFetchNextPageError && (
-              <button
-                type="button"
-                className="button button-secondary"
-                disabled={posts.isFetchingNextPage}
-                onClick={() => void posts.fetchNextPage()}
-              >
-                {posts.isFetchingNextPage ? 'Đang tải bài viết…' : 'Xem thêm bài viết'}
-              </button>
-            )}
-          </section>
+              ) : list.length ? (
+                <div className="api-clan-site-posts">
+                  {list.map((item, index) => (
+                    <Link
+                      key={item.slug}
+                      className="api-clan-site-post"
+                      style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
+                      to={`${base}?post=${encodeURIComponent(item.slug)}`}
+                    >
+                      <small>
+                        <CalendarDays size={14} aria-hidden="true" />
+                        {dateOnly(item.publishedAt) ?? 'Bài viết'}
+                      </small>
+                      <h3>{item.title}</h3>
+                      {summaryOf(item.excerpt) && <p>{summaryOf(item.excerpt)}</p>}
+                      <span>
+                        Đọc bài
+                        <ArrowRight size={15} aria-hidden="true" />
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <div className="card api-clan-site-empty">
+                  <EmptyState
+                    title="Chưa có bài viết nào"
+                    description="Dòng họ chưa chia sẻ bài viết nào. Hãy quay lại sau nhé."
+                  />
+                </div>
+              )}
+              {list.length > 0 && posts.isFetchNextPageError && (
+                <WorkspaceProblem
+                  error={posts.error}
+                  title="Chưa tải được các bài tiếp theo"
+                  scope="bài viết"
+                  retry={() => void posts.fetchNextPage()}
+                  compact
+                />
+              )}
+              {list.length > 0 && posts.hasNextPage && !posts.isFetchNextPageError && (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={posts.isFetchingNextPage}
+                  onClick={() => void posts.fetchNextPage()}
+                >
+                  {posts.isFetchingNextPage ? 'Đang tải bài viết…' : 'Xem thêm bài viết'}
+                </button>
+              )}
+            </section>
+          </div>
           <footer className="api-clan-site-foot">
             <div>
               <strong>{site.data.title}</strong>
               <small>Trang chia sẻ của dòng họ trên VietLineage.</small>
             </div>
             <nav aria-label="Liên kết cuối trang dòng họ">
-              <a href="#trang-chu">Lên đầu trang</a>
-              <a href="#bai-viet">Bài viết của dòng họ</a>
+              <a
+                href="#trang-chu"
+                onClick={(event) => {
+                  event.preventDefault();
+                  selectTab('home');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
+                Lên đầu trang
+              </a>
+              <a
+                href={`${base}?tab=posts`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  selectTab('posts');
+                }}
+              >
+                Bài viết của dòng họ
+              </a>
               <Link to={memberLogin}>Đăng nhập thành viên</Link>
             </nav>
           </footer>

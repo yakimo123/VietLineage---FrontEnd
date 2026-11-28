@@ -31,6 +31,7 @@ import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import { MemberMediaSection } from '@/features/backend-heritage/MemberMediaSection';
 import { ProfileShareButton } from '@/features/backend-profile-share/ProfileShareButton';
+import { MemberQrButton } from './MemberQrButton';
 import {
   problemKind,
   WorkspaceProblem,
@@ -730,7 +731,15 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                 </Link>
               </section>
               {sources}
-              {owner && <OwnerTools member={member} treeId={treeId} onDone={refresh} />}
+              {owner && (
+                <OwnerTools
+                  member={member}
+                  treeId={treeId}
+                  relatives={relatives}
+                  relativesPending={facts.isPending}
+                  onDone={refresh}
+                />
+              )}
             </aside>
           </div>
         )}
@@ -743,10 +752,14 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
 function OwnerTools({
   member,
   treeId,
+  relatives,
+  relativesPending,
   onDone,
 }: {
   member: NativeMember;
   treeId: number;
+  relatives: Relative[];
+  relativesPending: boolean;
   onDone: () => void;
 }) {
   const section = useRef<HTMLElement>(null);
@@ -765,6 +778,7 @@ function OwnerTools({
   const client = useQueryClient();
   const { userId } = useActiveClan();
   const [deleting, setDeleting] = useState(false);
+  const [confirmName, setConfirmName] = useState('');
   const removal = useMutation({
     mutationFn: () => genealogyRepository.deleteMember(member.id),
     onSuccess: () => {
@@ -783,6 +797,23 @@ function OwnerTools({
           'Hồ sơ đã có dữ liệu liên quan (quan hệ, tên khác, nguồn, sự kiện, ảnh hoặc đề xuất) nên không xóa hẳn được. Hãy dùng “Lưu trữ hồ sơ” để ẩn hồ sơ.',
         )
       : removal.error;
+  const parentCount = relatives.filter(
+    (item) => item.label.startsWith('Cha') || item.label.startsWith('Mẹ'),
+  ).length;
+  const partnerCount = relatives.filter(
+    (item) => item.edge.type === 'SPOUSE' || item.edge.type === 'PARTNER',
+  ).length;
+  const childCount = relatives.filter((item) => item.label.startsWith('Con')).length;
+  const hasRelatives = relatives.length > 0;
+  const relativeSummary = [
+    parentCount ? `${parentCount} cha/mẹ` : '',
+    partnerCount ? `${partnerCount} vợ/chồng` : '',
+    childCount ? `${childCount} con` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const deleteBlocked = relativesPending || hasRelatives;
+  const nameMatches = confirmName.trim() === member.fullName.trim();
   useEffect(() => {
     if (location.hash !== '#member-management') return;
     const frame = requestAnimationFrame(() => {
@@ -815,8 +846,15 @@ function OwnerTools({
           <button
             type="button"
             className="button button-secondary api-member-delete"
+            disabled={deleteBlocked}
+            title={
+              hasRelatives
+                ? `Không thể xóa hẳn khi hồ sơ còn ${relativeSummary || `${relatives.length} quan hệ`}.`
+                : undefined
+            }
             onClick={() => {
               removal.reset();
+              setConfirmName('');
               setDeleting(true);
             }}
           >
@@ -825,8 +863,9 @@ function OwnerTools({
           </button>
         </div>
         <p className="muted small">
-          Chỉ xóa hẳn được hồ sơ tạo nhầm: chưa có quan hệ (kể cả quan hệ đã gỡ), tên khác, nguồn,
-          sự kiện, ảnh hay gợi ý trùng hồ sơ.
+          {hasRelatives
+            ? `Còn ${relativeSummary || `${relatives.length} quan hệ gia đình`} trên cây nên không xóa hẳn được — hãy dùng “Lưu trữ hồ sơ”.`
+            : 'Chỉ xóa hẳn được hồ sơ tạo nhầm: chưa có quan hệ (kể cả quan hệ đã gỡ), tên khác, nguồn, sự kiện, ảnh hay gợi ý trùng hồ sơ.'}
         </p>
       </section>
       <ConfirmDialog
@@ -836,15 +875,31 @@ function OwnerTools({
         cancelLabel="Để sau"
         danger
         pending={removal.isPending}
+        confirmDisabled={!nameMatches}
         error={removalError ?? undefined}
-        onConfirm={() => removal.mutate()}
-        onClose={() => setDeleting(false)}
+        onConfirm={() => {
+          if (nameMatches) removal.mutate();
+        }}
+        onClose={() => {
+          setDeleting(false);
+          setConfirmName('');
+        }}
       >
         <p>
           {member.fullName} sẽ bị xóa khỏi cây gia phả và không khôi phục được. Không hồ sơ nào khác
           bị xóa theo; lịch sử hoạt động vẫn ghi lại lần xóa này.
         </p>
         <p>Nếu chỉ muốn ẩn hồ sơ, hãy dùng “Lưu trữ hồ sơ”.</p>
+        <label className="field">
+          Nhập chính xác họ tên <strong>{member.fullName}</strong> để xác nhận
+          <input
+            className="input"
+            autoComplete="off"
+            value={confirmName}
+            placeholder={member.fullName}
+            onChange={(event) => setConfirmName(event.target.value)}
+          />
+        </label>
       </ConfirmDialog>
       {/* Beside the section, so the section’s title and text styles never reach the dialog. */}
       <dialog

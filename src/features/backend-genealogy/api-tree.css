@@ -214,6 +214,7 @@
 @container tree-workspace (max-width: 700px) {
   .api-tree-legend-toggle {
     display: flex;
+    padding: 5px 10px;
   }
   .api-tree-legend-bar:not(.is-open) .genealogy-legend {
     display: none;
@@ -222,10 +223,20 @@
     padding-top: 4px;
     border-top: 1px dashed #e5ddce;
   }
+  .api-tree-page .genealogy-toolbar {
+    padding: 8px 10px;
+    gap: 6px 8px;
+  }
+  .api-tree-page .genealogy-search {
+    min-height: 36px;
+  }
+  .api-tree-page .genealogy-canvas-actions {
+    gap: 6px;
+  }
   .api-tree-page .genealogy-scroll {
-    min-height: 54dvh;
-    height: 56dvh;
-    padding: 14px;
+    min-height: 440px;
+    height: 64dvh;
+    padding: 12px;
   }
   .api-tree-page .genealogy-canvas-hint {
     display: none;
@@ -237,6 +248,23 @@
   .genealogy-member-panel {
     border-top: 1px solid #d8cebc;
     border-left: 0;
+  }
+}
+@media (max-width: 640px) {
+  .api-tree-page .genealogy-page-heading {
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .api-tree-page .genealogy-page-heading h1 {
+    font-size: 20px;
+  }
+  .api-tree-page .genealogy-page-heading .inline-actions {
+    gap: 6px;
+  }
+  .api-tree-page .genealogy-page-heading .button-primary {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 13px;
   }
 }
 /* A tall profile must not push a centred/fitted drawing below a laptop's fold. Each column
@@ -796,4 +824,531 @@
   font-size: 12px;
   white-space: normal;
   box-shadow: 0 8px 20px #012d1d15;
+}
+
+/* ---------- Phase 2A: Deceased Grayscale, View Switch, Quick Filters, Kinship & Directory ---------- */
+.api-tree-person.is-deceased .avatar,
+.api-tree-reference.is-deceased .avatar,
+.genealogy-selected-avatar.is-deceased .avatar,
+.api-tree-dir-row.is-deceased .avatar {
+  filter: grayscale(1) contrast(1.04);
+  opacity: 0.86;
+}
+.api-tree-person.is-deceased:not(.tree-person--focus) {
+  background: linear-gradient(180deg, #faf8f4, #f4efe6);
+}
+.api-tree-person.is-kinship-a {
+  border-color: var(--gold-accent);
+  box-shadow:
+    0 0 0 3px rgb(198 146 46 / 34%),
+    0 10px 22px rgb(1 45 29 / 14%);
+}
+.api-tree-person.is-kinship-b {
+  border-color: var(--green);
+  box-shadow:
+    0 0 0 3px rgb(1 45 29 / 28%),
+    0 10px 22px rgb(1 45 29 / 14%);
+}
+.api-tree-kinship-tag {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid #fffdf8;
+  border-radius: 999px;
+  background: var(--gold-accent);
+  color: #012d1d;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgb(1 45 29 / 22%);
+}
+.api-tree-person.is-kinship-b .api-tree-kinship-tag {
+  background: var(--green);
+  color: #fffdf8;
+}
+
+/* Gliding Sơ đồ | Thư mục pill switch */
+.api-tree-view-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid #d8cebc;
+  border-radius: 999px;
+  background: #efe8da;
+}
+.api-tree-view-switch > button {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: #2f4338;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.api-tree-view-switch > button[aria-pressed='true'] {
+  border-color: #012d1d;
+  background: #012d1d;
+  color: #fffaf0;
+}
+.api-tree-kinship-trigger {
+  min-height: 38px;
+  padding: 7px 13px;
+  font-size: 12.5px;
+}
+.api-tree-kinship-trigger.is-active {
+  border-color: var(--gold-accent);
+  background: var(--gold-soft);
+  color: #012d1d;
+}
+
+/* Inline compact filters inside legend bar (0 extra vertical rows on desktop) */
+.api-tree-quick-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.genealogy-legend .api-tree-reading {
+  margin-left: 4px;
+}
+.api-tree-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid #d2c6b0;
+  border-radius: 999px;
+  background: #fffdf8;
+  color: #36473d;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+.api-tree-filter-chip:hover {
+  border-color: #012d1d66;
+  color: #012d1d;
+}
+.api-tree-filter-chip.is-active {
+  border-color: #012d1d;
+  background: #012d1d;
+  color: #fffdf8;
+}
+.api-tree-gen-cap > select {
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid #d2c6b0;
+  border-radius: 999px;
+  background: #fffdf8;
+  color: #2f4338;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.api-tree-filter-clear {
+  border: 0;
+  background: transparent;
+  color: #9a6a2f;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Quick 2-person kinship picker bar on /tree */
+.api-tree-kinship-bar {
+  display: grid;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--gold-border);
+  background: linear-gradient(180deg, #fffdf7, #f8f2e4);
+}
+.api-tree-kinship-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.api-tree-kinship-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  color: #012d1d;
+  font-size: 13px;
+}
+.api-tree-kinship-title > span {
+  color: #6b5b43;
+  font-size: 12px;
+}
+.api-tree-kinship-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.api-tree-kinship-close {
+  width: 28px;
+  height: 28px;
+}
+.api-tree-kinship-pickers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.api-tree-kinship-slot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border: 1px solid #d8cebc;
+  border-radius: 10px;
+  background: #fffdf9;
+}
+.api-tree-kinship-slot.is-a {
+  border-color: var(--gold-accent);
+}
+.api-tree-kinship-slot.is-b {
+  border-color: #012d1d66;
+}
+.api-tree-kinship-slot > span {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.api-tree-kinship-slot.is-a > span {
+  background: var(--gold-soft);
+  color: #7d531d;
+}
+.api-tree-kinship-slot.is-b > span {
+  background: #e6f0ea;
+  color: #012d1d;
+}
+.api-tree-kinship-slot > select {
+  min-height: 30px;
+  padding: 3px 8px;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+}
+.api-tree-kinship-arrow {
+  color: #9a6a2f;
+}
+.api-tree-kinship-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: #5b665f;
+  font-size: 12.5px;
+}
+.api-tree-kinship-answer {
+  display: grid;
+  gap: 8px;
+}
+.api-tree-kinship-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.api-tree-kinship-cards > div {
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px;
+  border: 1px solid #dfd5c2;
+  border-radius: 10px;
+  background: #fff;
+}
+.api-tree-kinship-cards small {
+  color: #5f6c64;
+  font-size: 11.5px;
+}
+.api-tree-kinship-cards strong {
+  color: #012d1d;
+  font-size: 15px;
+  text-transform: capitalize;
+}
+.api-tree-kinship-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.api-tree-kinship-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  color: #7d531d;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* Directory outline view (Chế độ Thư mục) */
+.api-tree-directory {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px 16px 20px;
+  background: #fdfbf6;
+}
+.api-tree-dir-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.api-tree-dir-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1 1 220px;
+  max-width: 360px;
+  padding: 6px 11px;
+  border: 1px solid #d8cebc;
+  border-radius: 9px;
+  background: #fff;
+  color: #5b665f;
+}
+.api-tree-dir-search > input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: #012d1d;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.api-tree-dir-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.api-tree-dir-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid #d4cab7;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: #012d1d;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.api-tree-dir-btn:hover {
+  border-color: #012d1d66;
+  background: #eef4ef;
+}
+.api-tree-dir-list,
+.api-tree-dir-branch {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+.api-tree-dir-branch {
+  position: relative;
+  margin-top: 5px;
+}
+.api-tree-dir-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border: 1px solid #e5ddce;
+  border-radius: 10px;
+  background: #fff;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+.api-tree-dir-row:hover {
+  border-color: #c6922e80;
+  background: #fffdf6;
+}
+.api-tree-dir-row.is-selected {
+  border-color: #012d1d;
+  background: #eef5f0;
+}
+.api-tree-dir-row.is-kinship-picked {
+  border-color: var(--gold-accent);
+  box-shadow: 0 0 0 2px rgb(198 146 46 / 26%);
+}
+.api-tree-dir-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1px solid #dfd5c2;
+  border-radius: 6px;
+  background: #faf6ed;
+  color: #012d1d;
+  cursor: pointer;
+}
+.api-tree-dir-leaf-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-inline: 8px;
+  border-radius: 999px;
+  background: #c8bca6;
+}
+.api-tree-dir-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.api-tree-dir-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.api-tree-dir-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.api-tree-dir-name > strong {
+  color: #012d1d;
+  font-size: 13.5px;
+}
+.api-tree-dir-gen {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  color: #7d531d;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+}
+.api-tree-dir-pick {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #012d1d;
+  color: #fffdf8;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+}
+.api-tree-dir-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #5b665f;
+  font-size: 11.5px;
+}
+.api-tree-dir-spouses {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.api-tree-dir-spouse {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border: 1px solid #e2d1b2;
+  border-radius: 999px;
+  background: #fff9ec;
+  color: #6b471a;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.api-tree-dir-spouse:hover {
+  border-color: var(--gold-accent);
+}
+.api-tree-dir-spouse.is-selected {
+  border-color: #012d1d;
+  background: #e6f0ea;
+  color: #012d1d;
+}
+.api-tree-dir-spouse.is-deceased {
+  background: #f3f1ec;
+  color: #5d6460;
+}
+.api-tree-dir-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border: 1px solid #d4cab7;
+  border-radius: 7px;
+  background: #fbf8f1;
+  color: #012d1d;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.api-tree-dir-jump:hover {
+  border-color: #012d1d;
+  background: #eef4ef;
+}
+.api-tree-dir-empty {
+  margin: 24px 0;
+  color: #5b665f;
+  font-size: 13.5px;
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .api-tree-kinship-pickers,
+  .api-tree-kinship-cards {
+    grid-template-columns: 1fr;
+  }
+  .api-tree-kinship-arrow {
+    display: none;
+  }
+  .api-tree-quick-filters {
+    margin-left: 0;
+  }
 }

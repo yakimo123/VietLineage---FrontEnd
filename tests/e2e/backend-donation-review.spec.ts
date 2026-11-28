@@ -344,3 +344,24 @@ test('while the clan bank is not approved, a confirmation says so plainly and ch
   await expectPlainWords(page, 'bank not approved');
   expect(errors.filter((line) => !/409/.test(line))).toEqual([]);
 });
+
+test('campaign creation stays clickable for missing fields and rejects reversed dates live (N13)', async ({
+  page,
+}) => {
+  const { traffic, errors } = await openLedger(page, {});
+  await page.getByRole('button', { name: 'Tạo đợt đóng góp' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Tạo đợt đóng góp' });
+  const createBtn = dialog.getByRole('button', { name: 'Tạo bản nháp' });
+  await expect(createBtn).toBeEnabled();
+  await createBtn.click();
+  await expect(dialog.getByRole('alert')).toHaveText('Hãy đặt tên cho đợt đóng góp.');
+  await dialog.getByLabel('Tên đợt đóng góp *').fill('Quỹ thử ngày');
+  await dialog.getByLabel('Bắt đầu nhận').fill('2026-12-31T08:00');
+  await dialog.getByLabel('Kết thúc (không bắt buộc)').fill('2026-12-01T08:00');
+  await expect(
+    dialog.getByRole('alert').filter({ hasText: 'Thời điểm kết thúc phải sau thời điểm bắt đầu.' }),
+  ).toBeVisible();
+  await expect(createBtn).toBeDisabled();
+  expect(traffic.writes).toEqual([]);
+  expect(errors).toEqual([]);
+});

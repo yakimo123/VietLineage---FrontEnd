@@ -71,6 +71,70 @@
 .api-guest-footer a {
   color: inherit;
 }
+
+/* Immersive mode for published clan public websites (/families/:slug): edge-to-edge full-width
+   site canvas with whisper-slim VietLineage utility top & bottom strips. */
+.api-guest.is-immersive .api-guest-header {
+  min-height: 36px;
+  padding: 5px clamp(14px, 2.5vw, 24px);
+}
+.api-guest.is-immersive .api-guest-header .brand {
+  gap: 8px;
+}
+.api-guest.is-immersive .api-guest-header .brand img {
+  width: 22px;
+  height: 22px;
+}
+.api-guest.is-immersive .api-guest-header .brand strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.api-guest.is-immersive .api-guest-header .brand small {
+  display: none;
+}
+.api-guest.is-immersive .api-guest-header .button {
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  gap: 5px;
+}
+.api-guest.is-immersive .api-guest-main {
+  display: grid;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+}
+.api-guest.is-immersive .api-guest-main:has(> .api-guest-grant) {
+  grid-template-rows: auto 1fr;
+}
+.api-guest.is-immersive .api-guest-footer {
+  padding: 6px clamp(14px, 2.5vw, 24px);
+  font-size: 11px;
+  gap: 6px 16px;
+}
+.api-guest.is-immersive.is-dark {
+  background: #180509;
+}
+.api-guest.is-immersive.is-dark .api-guest-header,
+.api-guest.is-immersive.is-dark .api-guest-footer {
+  border-color: rgb(184 137 59 / 26%);
+  background: #160408;
+  color: #cbb07a;
+}
+.api-guest.is-immersive.is-dark .api-guest-header .brand strong {
+  color: #e9d19c;
+}
+.api-guest.is-immersive.is-dark .api-guest-header .button {
+  border-color: rgb(184 137 59 / 50%);
+  background: rgb(42 10 16 / 75%);
+  color: #f4dfae;
+}
+.api-guest.is-immersive.is-dark .api-guest-header .button:hover {
+  border-color: #f2c46d;
+  background: rgb(74 17 25 / 88%);
+}
 @media (prefers-reduced-motion: reduce) {
   .api-guest-state {
     animation: none;

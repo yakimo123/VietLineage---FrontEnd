@@ -18,6 +18,7 @@ import {
   solarBound,
   type DateDraft,
 } from '@/features/backend-members/date-draft';
+import { isAllowedParentGender, parentGenderError } from '@/features/backend-members/member-guards';
 import {
   parentKindTexts,
   partnershipTexts,
@@ -96,13 +97,24 @@ function requirePersonEndpoint(link: NativeRelationship, personId: number) {
  * The link after the form's changes. The person on the page stays one end; the other end may be
  * replaced. A partnership keeps its stored order while the partner is the same person.
  */
-export function nextInput(link: NativeRelationship, personId: number, draft: Draft) {
+export function nextInput(
+  link: NativeRelationship,
+  personId: number,
+  draft: Draft,
+  people?: BackendNode[],
+) {
   requirePersonEndpoint(link, personId);
   const base = inputOf(link);
   const partnership = link.relationshipType === 'SPOUSE' || link.relationshipType === 'PARTNER';
   const personIsChild = link.toMemberId === personId;
   const otherId = draft.otherId;
   if (!otherId || otherId === personId) throw new Error('Hãy chọn người còn lại trong quan hệ.');
+  if (!partnership && people) {
+    const parentId = personIsChild ? otherId : personId;
+    const parentNode = people.find((node) => node.id === parentId);
+    const genderProblem = parentGenderError(parentNode, draft.role);
+    if (genderProblem) throw new Error(genderProblem);
+  }
   const sourceNote = draft.sourceNote.trim();
   if (!sourceNote) throw new Error('Hãy ghi nguồn hoặc căn cứ cho quan hệ này.');
   const next: RelationshipInput = {
@@ -293,12 +305,24 @@ function EditForm({
   };
   const partnership = link.relationshipType === 'SPOUSE' || link.relationshipType === 'PARTNER';
   const personIsChild = link.toMemberId === person.id;
+  const parentNode = !partnership
+    ? personIsChild
+      ? people.find((node) => node.id === draft.otherId)
+      : person
+    : undefined;
+  const parentGenderProblem = !partnership ? parentGenderError(parentNode, draft.role) : '';
+  const pickerPeople =
+    !partnership && personIsChild && draft.role !== 'UNSPECIFIED'
+      ? people.filter(
+          (node) => isAllowedParentGender(node.gender, draft.role) || node.id === draft.otherId,
+        )
+      : people;
   const pair = `${person.fullName} và ${name(draft.otherId)}`;
   const persistedPair = `${person.fullName} và ${name(link.fromMemberId === person.id ? link.toMemberId : link.fromMemberId)}`;
   const kindWord = partnership ? 'hôn phối' : 'cha mẹ – con';
   const save = useMutation({
     mutationFn: async () => {
-      const next = nextInput(link, person.id, draft);
+      const next = nextInput(link, person.id, draft, people);
       const changes = changedFields(inputOf(link), next) as Partial<RelationshipInput>;
       if (!Object.keys(changes).length) throw new Error('Chưa có thay đổi nào để lưu.');
       if (owner) {
@@ -386,7 +410,7 @@ function EditForm({
         event.preventDefault();
         setProblem('');
         try {
-          nextInput(link, person.id, draft);
+          nextInput(link, person.id, draft, people);
         } catch (failure) {
           setProblem(failure instanceof Error ? failure.message : 'Thông tin chưa hợp lệ.');
           return;
@@ -416,7 +440,11 @@ function EditForm({
           >
             Hủy
           </button>
-          <button type="submit" className="button button-primary" disabled={busy}>
+          <button
+            type="submit"
+            className="button button-primary"
+            disabled={busy || Boolean(parentGenderProblem)}
+          >
             {save.isPending ? 'Đang gửi…' : owner ? 'Lưu quan hệ' : 'Gửi đề xuất'}
           </button>
         </>
@@ -426,7 +454,7 @@ function EditForm({
         label={partnership ? 'Vợ/chồng hoặc bạn đời' : personIsChild ? 'Cha hoặc mẹ' : 'Người con'}
         value={draft.otherId}
         onChange={(id) => set('otherId', id)}
-        people={people}
+        people={pickerPeople}
         exclude={[person.id]}
         prefer={
           !partnership && personIsChild
@@ -434,6 +462,7 @@ function EditForm({
                 draft.role === 'MOTHER' ? node.gender === 'FEMALE' : node.gender === 'MALE'
             : undefined
         }
+        error={personIsChild ? parentGenderProblem || undefined : undefined}
         helper="Đổi người khi quan hệ đã ghi nhầm người."
         disabled={busy}
         required
@@ -476,7 +505,11 @@ function EditForm({
               onChange={(event) => set('role', event.target.value as ParentRole)}
             >
               {(Object.keys(roleTexts) as ParentRole[]).map((role) => (
-                <option key={role} value={role}>
+                <option
+                  key={role}
+                  value={role}
+                  disabled={!personIsChild && !isAllowedParentGender(person.gender, role)}
+                >
                   {roleTexts[role]}
                 </option>
               ))}
@@ -496,6 +529,11 @@ function EditForm({
               ))}
             </select>
           </label>
+          {!personIsChild && parentGenderProblem && (
+            <p className="field-error" role="alert">
+              {parentGenderProblem}
+            </p>
+          )}
         </div>
       )}
       {(partnership || draft.kind !== 'BIOLOGICAL') && (

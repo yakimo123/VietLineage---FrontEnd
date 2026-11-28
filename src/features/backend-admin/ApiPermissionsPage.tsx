@@ -313,7 +313,7 @@ function Permissions() {
                                     (person.memberId
                                       ? 'Đã liên kết hồ sơ gia phả'
                                       : person.unknown
-                                        ? 'Liên kết hồ sơ để hiện tên'
+                                        ? `Tài khoản #${row.userId} · Liên kết hồ sơ để hiện tên`
                                         : 'Chưa liên kết hồ sơ')}
                                 </small>
                               </span>

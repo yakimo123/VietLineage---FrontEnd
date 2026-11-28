@@ -370,11 +370,9 @@ test('a confirmation opened from a styled section still reads like every other d
   };
 
   await go(page, '/account');
-  await page.getByRole('button', { name: 'Vô hiệu hóa tài khoản' }).click();
-  await expectOwnLook(
-    page.getByRole('dialog', { name: 'Vô hiệu hóa tài khoản?' }),
-    'Nhập đúng email để tiếp tục',
-  );
+  // N7: sole clan owner must transfer ownership before deactivating their account.
+  await expect(page.getByRole('button', { name: 'Vô hiệu hóa tài khoản' })).toBeDisabled();
+  await expect(page.getByRole('link', { name: 'Chuyển quyền chủ dòng họ' })).toBeVisible();
 
   await go(page, '/administration/permissions');
   await page.getByRole('button', { name: /^Lê Thị Ngọc/ }).click();
@@ -569,12 +567,12 @@ test('sign-in screens hide unavailable options and keep home notes plain', async
   await expect(page.locator('.login-options')).not.toContainText('Đang hoàn thiện');
   await expect(page.getByRole('link', { name: /Facebook/i })).toHaveCount(0);
   await expectPlainWords(page, 'login');
-  for (const provider of ['google', 'facebook']) {
-    await page.goto(`/login/${provider}`);
-    await expect(page.getByRole('status')).toContainText('đang được hoàn thiện');
-    await expect(page.getByRole('button', { name: /Tiếp tục với/ })).toBeDisabled();
-    await expectPlainWords(page, `login/${provider}`);
-  }
+  await page.goto('/login/google');
+  await expect(page.getByRole('status')).toContainText('đang được hoàn thiện');
+  await expect(page.getByRole('button', { name: /Tiếp tục với/ })).toBeDisabled();
+  await expectPlainWords(page, 'login/google');
+  await page.goto('/login/facebook');
+  await expect(page.getByRole('heading', { name: 'Nhà cung cấp không được hỗ trợ' })).toBeVisible();
   await page.goto('/');
   await page.locator('.home-support-note summary').click();
   await expect(page.locator('.home-support-note p')).not.toContainText('Đang hoàn thiện');

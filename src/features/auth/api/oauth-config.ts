@@ -6,9 +6,7 @@ export function getOAuthConfigurationIssue(provider: OAuthProvider) {
   if (isMockMode || !appConfig.apiBaseUrl) {
     return `Đăng nhập ${providerName} cần API xác thực của nhóm backend. Hiện bạn có thể đăng ký hoặc đăng nhập bằng email thử trên thiết bị này.`;
   }
-  // Server accounts: Facebook has no sign-in on the server and the Google ID-token flow is not
-  // verified yet, so both stay closed whatever client ID is configured. The technical reason
-  // stays with the team; the person only needs to know it is not open yet.
+  if (provider === 'google' && appConfig.googleOAuthClientId) return null;
   return `Đăng nhập bằng ${providerName} đang được hoàn thiện. Hiện bạn hãy dùng email và mật khẩu.`;
 }
 

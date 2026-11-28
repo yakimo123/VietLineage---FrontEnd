@@ -1,4 +1,19 @@
 /* Server-connected administration: small additions on top of the Stitch administration.css. */
+.administration-page .admin-stat-grid {
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.administration-page .admin-stat {
+  padding: 14px 16px;
+}
+.administration-page .admin-stat > strong {
+  margin: 6px 0 2px;
+  font-size: 26px;
+}
+.administration-page .admin-filter-bar {
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
 .api-admin-data-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -1014,7 +1029,50 @@
     white-space: nowrap;
   }
   .api-members-table {
-    min-width: 640px;
+    min-width: 0;
+    width: 100%;
+  }
+  .api-permission-tabs {
+    width: 100%;
+    padding: 3px;
+    gap: 2px;
+  }
+  .api-permission-tabs > button {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .api-members-table thead {
+    display: none;
+  }
+  .api-members-table tbody {
+    display: grid;
+    gap: 10px;
+  }
+  .api-members-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fffdf8;
+  }
+  .api-members-table td {
+    padding: 0;
+    border: 0;
+  }
+  .api-members-table td:first-child {
+    grid-column: 1 / -1;
+  }
+  .api-members-table td.api-member-positions {
+    grid-column: 1 / -1;
+    font-size: 12px;
+  }
+  .api-members-table td.api-member-row-action {
+    justify-self: end;
   }
   .api-members-toolbar .select {
     flex: 1 1 160px;
