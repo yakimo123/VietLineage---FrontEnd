@@ -85,7 +85,7 @@ export function ApiSettingsPage() {
             <p>Xem kết quả xưng hô và các mục liên quan của dòng họ.</p>
             <Link className="button button-secondary" to="/relationships">
               <GitFork size={16} aria-hidden="true" />
-              Tìm kiếm quan hệ
+              Tra xưng hô
             </Link>
             <Link className="button button-secondary" to="/events?type=MEMORIAL">
               <CalendarDays size={16} aria-hidden="true" />
@@ -662,7 +662,7 @@ function TreeSettingsForm({
           <SectionHeading
             icon={<Languages size={21} aria-hidden="true" />}
             title="Cách xưng hô"
-            text={`Áp dụng cho cây “${tree.name}”. Kết quả ở trang Tìm kiếm quan hệ dựa trên lựa chọn này.`}
+            text={`Áp dụng cho cây “${tree.name}”. Kết quả ở trang Tra xưng hô dựa trên lựa chọn này.`}
           />
           {trees.length > 1 && (
             <label className="api-settings-tree">

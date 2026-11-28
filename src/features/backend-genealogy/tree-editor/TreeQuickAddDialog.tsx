@@ -49,6 +49,7 @@ import type { QuickAdd } from './tree-member-actions';
 import { childSummary } from './quick-add-summary';
 import '@/features/backend-members/api-members.css';
 import './tree-quick-add.css';
+import { withoutDirectionMarks } from '@/shared/lib/plain-text';
 
 type Gender = NonNullable<MemberCreate['gender']>;
 type Draft = {
@@ -246,7 +247,7 @@ export function TreeQuickAddDialog({
    * child's other parent, as the server asks of a biological child.
    */
   const build = (memberId: number, name: string, unnamedId = UNSAVED) => {
-    const fullName = draft.fullName.trim();
+    const fullName = withoutDirectionMarks(draft.fullName).trim();
     if (!fullName) throw new Error('Hãy nhập họ và tên.');
     const sourceNote = draft.relationSource.trim();
     if (relation && !sourceNote) throw new Error('Hãy ghi nguồn thông tin cho quan hệ gia đình.');

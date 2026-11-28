@@ -331,9 +331,10 @@ export function BankHubPanel({
               </button>
             )}
             <div className="sepay-account-actions">
+              {/* “Tạo đợt đóng góp” is the page's one bold button. */}
               <button
                 type="button"
-                className="button button-primary"
+                className="button button-secondary"
                 disabled={busy || status.data.state === 'PENDING'}
                 onClick={() => {
                   setHosted(null);

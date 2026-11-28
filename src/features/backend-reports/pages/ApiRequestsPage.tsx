@@ -565,7 +565,7 @@ export function ApiRequestsPage() {
       <PageHeading
         eyebrow="Cùng đối chiếu · Cùng gìn giữ"
         title="Yêu cầu & phản ánh"
-        description="Theo dõi những đóng góp của bạn và kết quả xử lý, rõ người gửi và rõ người duyệt."
+        description="Theo dõi những ý kiến bạn đã gửi và kết quả xử lý, rõ người gửi và rõ người duyệt."
         actions={
           <button
             className="button button-primary"
@@ -597,7 +597,7 @@ export function ApiRequestsPage() {
       <div className="requests-intro">
         <ShieldCheck size={23} aria-hidden="true" />
         <div>
-          <strong>Hai cách đóng góp, hai luồng xử lý rõ ràng</strong>
+          <strong>Hai cách góp ý, hai luồng xử lý rõ ràng</strong>
           <p>
             <b>Phản ánh:</b> báo thông tin cần kiểm tra, không tự sửa hồ sơ.{' '}
             <b>Đề xuất chỉnh sửa:</b> có nội dung trước – sau, gia phả chỉ cập nhật khi quản trị
@@ -608,8 +608,7 @@ export function ApiRequestsPage() {
       <div className="requests-metrics">
         <div className="card" aria-busy={!metricsReady}>
           <span>
-            <Clock3 size={19} aria-hidden="true" />
-            Đóng góp đang chờ
+            <Clock3 size={19} aria-hidden="true" />Ý kiến đang chờ
           </span>
           <strong>{metricsReady ? waitingMine : '—'}</strong>
           <small>Phản ánh và đề xuất của bạn</small>
@@ -645,7 +644,7 @@ export function ApiRequestsPage() {
         </div>
       </div>
       <section className="card requests-workspace">
-        <div ref={tabGlide.ref} className="requests-tabs" role="group" aria-label="Loại đóng góp">
+        <div ref={tabGlide.ref} className="requests-tabs" role="group" aria-label="Loại ý kiến">
           <button
             type="button"
             aria-pressed={activeTab === 'mine'}

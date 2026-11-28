@@ -141,7 +141,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
         <p id="unsaved-changes-description">
           {pending
             ? 'Yêu cầu đang được xử lý. Hãy ở lại trang cho đến khi lưu xong hoặc có thông báo lỗi để tránh gửi trùng và mất bản nhập.'
-            : `${description ? `${description} ` : ''}Thay đổi chưa được lưu. Bạn có thể tiếp tục chỉnh sửa hoặc bỏ phần thay đổi này.`}
+            : `${description || 'Thay đổi chưa được lưu.'} Bạn có thể tiếp tục chỉnh sửa hoặc bỏ phần thay đổi này.`}
         </p>
         <div className="unsaved-changes-actions">
           <button className="button button-primary" autoFocus onClick={stay}>

@@ -159,7 +159,8 @@ export function ApiEventDetailPage() {
               ? 'Sự kiện có thể đã bị xóa hoặc chưa được công bố.'
               : undefined
           }
-          retry={() => void detail.refetch()}
+          // An event that is gone does not come back by trying again; the link above leads back (V9).
+          retry={problemKind(detail.error) === 'missing' ? undefined : () => void detail.refetch()}
         />
       </div>
     );

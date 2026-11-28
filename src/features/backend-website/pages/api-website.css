@@ -5063,3 +5063,8 @@ html:has(.api-site-stage.is-full) {
     transition: none;
   }
 }
+
+/* A field reached while typing stays above the sticky "Có thay đổi chưa lưu" bar at 720p (V7). */
+.api-website-editor :is(input, textarea, select) {
+  scroll-margin-bottom: 120px;
+}

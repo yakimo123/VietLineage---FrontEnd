@@ -54,7 +54,9 @@ test('36 thiết kế Stitch đều mở được, không vỡ ảnh hoặc trà
 test('biểu mẫu đăng ký kiểm tra lỗi và không lưu mật khẩu', async ({ page }) => {
   await page.goto('/register');
   await page.getByRole('button', { name: 'Tạo tài khoản', exact: true }).click();
-  await expect(page.getByText('Nhập họ và tên.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Hãy nhập họ và tên.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Hãy nhập địa chỉ email.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Hãy nhập lại mật khẩu.', { exact: true })).toBeVisible();
   await page.getByLabel('Họ và tên', { exact: true }).fill('Người thử FE');
   await page.getByLabel('Địa chỉ email', { exact: true }).fill('frontend@example.test');
   await page.getByLabel('Mật khẩu', { exact: true }).fill('OnlyTestPass123');

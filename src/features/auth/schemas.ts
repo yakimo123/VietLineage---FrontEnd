@@ -27,15 +27,22 @@ export const loginSchema = z.object({
 });
 export const registerSchema = z
   .object({
+    // An empty field always says "Hãy nhập …"; a filled but wrong one says what is wrong.
     fullName: z
       .string()
       .trim()
-      .min(2, 'Nhập họ và tên.')
+      .min(1, 'Hãy nhập họ và tên.')
+      .min(2, 'Họ và tên cần ít nhất 2 ký tự.')
       .max(100, 'Họ và tên tối đa 100 ký tự.')
       .refine((value) => !/[<>]/.test(value), 'Họ và tên không được chứa ký tự < hoặc >.'),
-    email: z.string().trim().toLowerCase().pipe(z.email('Địa chỉ email không hợp lệ.')),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .min(1, 'Hãy nhập địa chỉ email.')
+      .pipe(z.email('Địa chỉ email không hợp lệ.')),
     password: passwordSchema,
-    confirmPassword: z.string(),
+    confirmPassword: z.string().min(1, 'Hãy nhập lại mật khẩu.'),
     terms: z.boolean().refine(Boolean, 'Bạn cần đọc và đồng ý điều khoản.'),
   })
   .refine((values) => values.password === values.confirmPassword, {

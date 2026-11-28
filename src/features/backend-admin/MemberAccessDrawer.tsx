@@ -147,7 +147,7 @@ export function MemberAccessDrawer({
           </div>
         </div>
         <label className="field">
-          Quyền hệ thống
+          Vai trò trong dòng họ
           <select
             className="select"
             value={roleId}

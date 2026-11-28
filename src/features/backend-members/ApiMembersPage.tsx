@@ -26,6 +26,7 @@ import { useMemberSearch, useTreeFacts, MEMBERS_PAGE_SIZE } from './queries';
 import { PersonPortrait } from './PersonPortrait';
 import { useMemberIntent } from './member-query';
 import { intentProps } from '@/shared/lib/intent';
+import { MAX_SEARCH_WORDS, searchWords } from '@/shared/lib/plain-text';
 import { PlanLimit } from '@/features/backend-subscription/PlanLimit';
 import { TreeMissing } from './TreeMissing';
 import { genderLabels, lifeTone, lifeStatusText } from './labels';
@@ -48,7 +49,8 @@ function MembersDirectory({ treeId }: { treeId: number }) {
   const warm = useMemberIntent();
   const owner = isOwner === true;
   const [params, setParams] = useSearchParams();
-  const q = params.get('q') ?? '';
+  // At most 8 words reach the server (it refuses more), without direction marks.
+  const q = searchWords(params.get('q') ?? '').text;
   const gender = (params.get('gender') ?? 'all') as Gender | 'all';
   const status = (params.get('status') ?? 'all') as Life | 'all';
   const generation = params.get('gen') ?? 'all';
@@ -57,6 +59,7 @@ function MembersDirectory({ treeId }: { treeId: number }) {
   const view = params.get('view') === 'grid' ? 'grid' : 'list';
   const viewGlide = useGlide<HTMLDivElement>(view);
   const [text, setText] = useState(q);
+  const typed = searchWords(text);
 
   const update = (patch: Record<string, string | null>, keepPage = false) =>
     setParams(
@@ -70,10 +73,13 @@ function MembersDirectory({ treeId }: { treeId: number }) {
       },
       { replace: true },
     );
-  useEffect(() => setText(q), [q]);
+  // Follow the address (back, reset) without cutting what is being typed down to 8 words.
   useEffect(() => {
-    if (text.trim() === q) return;
-    const timer = window.setTimeout(() => update({ q: text.trim() || null }), 350);
+    if (searchWords(text).text !== q) setText(q);
+  }, [q]);
+  useEffect(() => {
+    if (typed.text === q) return;
+    const timer = window.setTimeout(() => update({ q: typed.text || null }), 350);
     return () => window.clearTimeout(timer);
   }, [text]);
 
@@ -339,11 +345,13 @@ function MembersDirectory({ treeId }: { treeId: number }) {
               ? 'Hãy kiểm tra thông báo bên dưới rồi thử lại.'
               : search.isPlaceholderData
                 ? 'Đang giữ kết quả trước trong khi tải danh sách mới.'
-                : generationFilter && founder
-                  ? `Đời thứ ${generation} tính từ ${founder.fullName}, gồm con cháu trực hệ`
-                  : activeFilters
-                    ? `${activeFilters} điều kiện đang áp dụng`
-                    : 'Tra cứu theo thông tin đã ghi nhận trong hồ sơ'}
+                : typed.cut
+                  ? `Chỉ tìm theo ${MAX_SEARCH_WORDS} từ đầu: “${typed.text}”.`
+                  : generationFilter && founder
+                    ? `Đời thứ ${generation} tính từ ${founder.fullName}, gồm con cháu trực hệ`
+                    : activeFilters
+                      ? `${activeFilters} điều kiện đang áp dụng`
+                      : 'Tra cứu theo thông tin đã ghi nhận trong hồ sơ'}
           </span>
         </div>
         <div ref={viewGlide.ref} className="members-view-toggle" aria-label="Kiểu hiển thị">

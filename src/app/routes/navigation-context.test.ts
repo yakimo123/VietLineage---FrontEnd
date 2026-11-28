@@ -30,10 +30,10 @@ describe('application page navigation', () => {
       resolveAppNavigation('/relationships', '?view=generations&from=hung', null, false),
     ).toEqual({
       title: 'Tra cứu Đời & Thế hệ',
-      parents: [{ label: 'Tìm kiếm quan hệ', to: '/relationships' }],
+      parents: [{ label: 'Tra xưng hô', to: '/relationships' }],
     });
     expect(resolveAppNavigation('/relationships', '?from=an&to=nam', null, false).title).toBe(
-      'Tìm kiếm quan hệ',
+      'Tra xưng hô',
     );
   });
 

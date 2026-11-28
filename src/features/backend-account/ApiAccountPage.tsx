@@ -826,31 +826,28 @@ function DeactivateCard({
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
-  const otherClans = mine.filter((item) => item.id !== clan?.id);
+  // Owning the selected clan already settles it; otherwise every clan of the account is checked,
+  // the selected one included (it shares the sidebar's cached answer).
+  const ownsSelected = isOwner === true && clan ? [{ id: clan.id, name: clan.name }] : [];
   const ownerProbes = useQueries({
-    queries: otherClans.map((item) => ({
+    queries: mine.map((item) => ({
       queryKey: apiKeys.owner(userId, item.id),
       queryFn: ({ signal }: { signal: AbortSignal }) => probeClanOwner(item.id, signal),
-      // Skip probing other clans when we already know this account owns the active clan.
-      enabled: clansReady && isOwner !== true,
+      enabled: clansReady && !ownsSelected.length,
       retry: false,
       staleTime: 60_000,
     })),
   });
-  const ownedClans = (() => {
-    const list =
-      isOwner === true
-        ? clan
-          ? [{ id: clan.id, name: clan.name }]
-          : []
-        : otherClans.filter((_, index) => ownerProbes[index]?.data === true);
-    return list;
-  })();
+  const ownedClans = ownsSelected.length
+    ? ownsSelected
+    : mine.filter((_, index) => ownerProbes[index]?.data === true);
+  // An answer that failed is not a "no": the account may still own that clan.
+  const uncheckedClans = ownsSelected.length
+    ? []
+    : mine.filter((_, index) => ownerProbes[index]?.isError);
   const checkingOwners =
-    isOwner === undefined ||
-    (isOwner !== true &&
-      (!clansReady ||
-        ownerProbes.some((probe) => probe.isPending && probe.fetchStatus !== 'idle')));
+    !ownsSelected.length &&
+    (!clansReady || ownerProbes.some((probe) => probe.isPending && probe.fetchStatus !== 'idle'));
   const blockedByOwnership = ownedClans.length > 0;
   const deactivate = useMutation({
     mutationFn: () => backendAccountRepository.deactivate(account.id),
@@ -877,6 +874,29 @@ function DeactivateCard({
             <Link className="button button-secondary" to="/administration/permissions">
               Chuyển quyền chủ dòng họ
             </Link>
+            <button type="button" className="button button-ghost" disabled>
+              <Trash2 size={15} aria-hidden="true" />
+              Vô hiệu hóa tài khoản
+            </button>
+          </div>
+        </>
+      ) : uncheckedClans.length ? (
+        <>
+          <p role="status">
+            Chưa kiểm được quyền của bạn ở{' '}
+            <strong>{uncheckedClans.map((item) => item.name).join(', ')}</strong> nên chưa thể vô
+            hiệu hóa tài khoản. Hãy kiểm tra kết nối rồi thử lại.
+          </p>
+          <div className="inline-actions">
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => {
+                for (const probe of ownerProbes) if (probe.isError) void probe.refetch();
+              }}
+            >
+              Kiểm tra lại
+            </button>
             <button type="button" className="button button-ghost" disabled>
               <Trash2 size={15} aria-hidden="true" />
               Vô hiệu hóa tài khoản

@@ -167,11 +167,14 @@ function TextFields({
   disabled?: boolean;
   tried: boolean;
 }) {
+  const [titleTouched, setTitleTouched] = useState(false);
   const titleProblem = !title.trim()
     ? 'Hãy đặt tên cho trang.'
-    : title.trim().length > 255
-      ? 'Tên trang tối đa 255 ký tự.'
+    : title.trim().length > TITLE_MAX
+      ? `Tên trang tối đa ${TITLE_MAX} ký tự để vừa cuộn thư đầu trang.`
       : '';
+  // A name problem shows once the field is left or a save is tried, not while still typing.
+  const showTitleProblem = (tried || titleTouched) && Boolean(titleProblem);
   const descriptionProblem = !description.trim()
     ? 'Hãy viết vài dòng giới thiệu dòng họ.'
     : description.trim().length > 5000
@@ -182,19 +185,20 @@ function TextFields({
       <label className="field">
         <span className="api-field-head">
           Tên trang
-          <span className={`api-char-count ${title.trim().length > 255 ? 'is-over' : ''}`}>
-            {title.trim().length}/255
+          <span className={`api-char-count ${title.trim().length > TITLE_MAX ? 'is-over' : ''}`}>
+            {title.trim().length}/{TITLE_MAX}
           </span>
         </span>
         <input
           className="input"
           value={title}
-          maxLength={300}
+          maxLength={TITLE_MAX + 40}
           disabled={disabled}
-          aria-invalid={tried && Boolean(titleProblem)}
+          aria-invalid={showTitleProblem}
           onChange={(event) => setTitle(event.target.value)}
+          onBlur={() => setTitleTouched(true)}
         />
-        {tried && titleProblem && <span className="field-error">{titleProblem}</span>}
+        {showTitleProblem && <span className="field-error">{titleProblem}</span>}
       </label>
       <label className="field">
         <span className="api-field-head">
@@ -217,10 +221,13 @@ function TextFields({
   );
 }
 
+/** A longer name breaks the scroll banner of the themes into a tall block (V7). */
+const TITLE_MAX = 80;
+
 const textsValid = (title: string, description: string) =>
   Boolean(
     title.trim() &&
-    title.trim().length <= 255 &&
+    title.trim().length <= TITLE_MAX &&
     description.trim() &&
     description.trim().length <= 5000,
   );

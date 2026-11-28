@@ -258,7 +258,7 @@ export const stitchScreens: readonly StitchScreen[] = [
   {
     id: 35,
     source: 't_m_ki_m_quan_h_vietlineage_2',
-    title: 'Tìm kiếm quan hệ',
+    title: 'Tra xưng hô',
     path: '/relationships',
     group: 'Gia phả',
   },

@@ -9,6 +9,7 @@ import {
   serve,
   signIn,
   watchConsole,
+  type Handler,
 } from '../support/stitch-replay';
 
 test.skip(
@@ -18,7 +19,11 @@ test.skip(
 test.use({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
 
 /** A new profile saved through the form, and every relationship the form then records. */
-async function openForm(page: Page, address: string) {
+async function openForm(
+  page: Page,
+  address: string,
+  { gender = 'FEMALE' }: { gender?: 'MALE' | 'FEMALE' | null } = {},
+) {
   const rec = recording('owner');
   const profile = (rec.reads['/family-members/9']!.body as { data: object }).data;
   const created = {
@@ -76,6 +81,9 @@ async function openForm(page: Page, address: string) {
   await go(page, address);
   await expect(page.getByRole('heading', { name: 'Thêm thành viên' })).toBeVisible();
   await page.getByLabel('Họ và tên', { exact: false }).first().fill('Nguyễn Thị Lan');
+  // A new profile starts with no gender chosen (V4); a spouse shortcut fills in the other one.
+  const field = page.getByLabel(/^Giới tính/);
+  if (gender && (await field.inputValue()) === '') await field.selectOption(gender);
   return { traffic, errors, relationships };
 }
 
@@ -261,4 +269,180 @@ test('offers inline retry or archive recovery instead of silently leaving an orp
   expect(
     traffic.writes.filter((call) => call.path === '/family-trees/3/relationships'),
   ).toHaveLength(2);
+});
+
+test('archiving a new profile whose links failed also archives its temporary parent, and a retry reuses it (N5/N9)', async ({
+  page,
+}) => {
+  const rec = recording('owner');
+  const profile = (rec.reads['/family-members/9']!.body as { data: object }).data;
+  let nextId = 77;
+  const traffic = await serve(page, rec, {
+    'GET /me/subscription-orders': answer(200, paged([])),
+    'POST /family-members': (route, call) => {
+      const body = (call.body as Record<string, unknown>) ?? {};
+      return route.fulfill({
+        status: 201,
+        json: envelope(201, {
+          ...profile,
+          id: nextId++,
+          version: 0,
+          familyTreeId: 3,
+          fullName: body.fullName,
+          gender: body.gender,
+          lifeStatus: body.lifeStatus ?? 'ALIVE',
+          birthDate: null,
+          deathDate: null,
+          unknownName: Boolean(body.unknownName),
+        }),
+      });
+    },
+    // The marriage with the temporary mother and the child's link are both refused, every time.
+    'POST /family-trees/3/relationships': answer(409, null, 'PARENT_DATE_CONFLICT'),
+    'POST /family-trees/3/members/77/archive': answer(200, { ...profile, id: 77, version: 1 }),
+    'POST /family-trees/3/members/78/archive': answer(200, { ...profile, id: 78, version: 1 }),
+  });
+  await signIn(page, rec);
+  await go(page, '/members/new?parent=9&role=FATHER&tree=3');
+  await page.getByLabel('Họ và tên', { exact: false }).first().fill('Lê Đình Thử Con');
+  await page.getByLabel(/^Giới tính/).selectOption('MALE');
+  await page.getByRole('checkbox', { name: /Mẹ chưa rõ tên/ }).check();
+  await page.getByRole('button', { name: 'Lưu thành viên' }).click();
+  const recovery = page
+    .getByRole('alert')
+    .filter({ hasText: 'đã được tạo nhưng chưa nối được quan hệ gia đình' });
+  await expect(recovery).toBeVisible();
+  // Trying again reuses the temporary mother instead of making a second one.
+  await recovery.getByRole('button', { name: 'Thử nối lại quan hệ' }).click();
+  await expect(recovery.getByRole('button', { name: 'Thử nối lại quan hệ' })).toBeEnabled();
+  expect(traffic.writes.filter((call) => call.path === '/family-members')).toHaveLength(2);
+  // Giving up leaves neither the child nor the temporary mother behind on the tree.
+  await recovery.getByRole('button', { name: 'Lưu trữ hồ sơ vừa tạo' }).click();
+  await expect(page).toHaveURL(/\/members$/);
+  expect(
+    traffic.writes.filter((call) => call.path.endsWith('/archive')).map((call) => call.path),
+  ).toEqual(['/family-trees/3/members/77/archive', '/family-trees/3/members/78/archive']);
+});
+
+/** Lê Đình Thuận (7), with a stored generation and no parents yet, given a father and an unnamed mother. */
+async function editWithNewParents(page: Page, link: Handler, archive?: Handler) {
+  const rec = recording('owner');
+  const stored = (rec.reads['/family-members/7']!.body as { data: Record<string, unknown> }).data;
+  const temporary = {
+    ...stored,
+    id: 77,
+    version: 0,
+    fullName: 'Mẹ chưa rõ tên',
+    gender: 'FEMALE',
+    lifeStatus: 'UNKNOWN',
+    unknownName: true,
+    birthDate: null,
+    deathDate: null,
+  };
+  const traffic = await serve(page, rec, {
+    'GET /me/subscription-orders': answer(200, paged([])),
+    // No birth year, so the in-law chosen below may be recorded as his father.
+    'GET /family-members/7': answer(200, { ...stored, generationLevel: 1, birthDate: null }),
+    'POST /family-members': answer(201, temporary),
+    'POST /family-trees/3/relationships': link,
+    'POST /family-trees/3/members/77/archive': archive ?? answer(200, { ...temporary, version: 1 }),
+  });
+  await signIn(page, rec);
+  await go(page, '/members/7/edit');
+  await page.getByRole('combobox', { name: 'Cha', exact: true }).fill('Trần Văn Bình');
+  await page.getByRole('option', { name: /Trần Văn Bình/ }).click();
+  await page.getByRole('checkbox', { name: /Mẹ chưa rõ tên/ }).check();
+  return traffic;
+}
+
+const linked: Handler = (route, call) =>
+  route.fulfill({
+    status: 201,
+    json: envelope(201, {
+      ...(call.body as object),
+      id: 501,
+      familyTreeId: 3,
+      version: 0,
+      warnings: [],
+    }),
+  });
+
+test('adding parents while editing keeps the stored generation instead of clearing it (N2)', async ({
+  page,
+}) => {
+  const traffic = await editWithNewParents(page, linked);
+  // The generation now follows the new father on the tree and cannot be typed over.
+  await expect(page.getByLabel(/^Đời thứ/)).toHaveAttribute('readonly', '');
+  await page.getByRole('button', { name: 'Lưu thay đổi' }).click();
+  await expect(page).toHaveURL(/\/members\/7\?updated=1$/);
+  // Only the temporary mother and the links were sent: the stored "Đời thứ" was left alone.
+  expect(traffic.writes.map((call) => `${call.method} ${call.path}`)).toEqual([
+    'POST /family-members',
+    'POST /family-trees/3/relationships',
+    'POST /family-trees/3/relationships',
+  ]);
+});
+
+test('a temporary parent made while editing is archived again when its links fail (N5/N9)', async ({
+  page,
+}) => {
+  let links = 0;
+  const traffic = await editWithNewParents(page, (route, call) => {
+    links += 1;
+    // The marriage goes through; linking the child to both parents is refused.
+    if (links === 2)
+      return route.fulfill({ status: 409, json: envelope(409, null, 'PARENT_DATE_CONFLICT') });
+    return linked(route, call);
+  });
+  await page.getByRole('button', { name: 'Lưu thay đổi' }).click();
+  await expect(page).toHaveURL(/\/members\/7\?updated=1&relationIssues=1$/);
+  expect(traffic.writes.filter((call) => call.path === '/family-members')).toHaveLength(1);
+  expect(traffic.writes.map((call) => `${call.method} ${call.path}`)).toContain(
+    'POST /family-trees/3/members/77/archive',
+  );
+});
+
+test('a temporary parent that cannot be archived either is linked from the profile page', async ({
+  page,
+}) => {
+  let links = 0;
+  await editWithNewParents(
+    page,
+    (route, call) => {
+      links += 1;
+      if (links === 2)
+        return route.fulfill({ status: 409, json: envelope(409, null, 'PARENT_DATE_CONFLICT') });
+      return linked(route, call);
+    },
+    answer(409, null, 'VERSION_CONFLICT'),
+  );
+  await page.getByRole('button', { name: 'Lưu thay đổi' }).click();
+  await expect(page).toHaveURL(/\/members\/7\?updated=1&relationIssues=1&tempLeft=77$/);
+  const notice = page.getByRole('status').filter({ hasText: 'chưa lưu trữ được' });
+  await expect(notice).toContainText('1 quan hệ gia đình chưa nối được');
+  await expect(notice.getByRole('link', { name: 'mở hồ sơ tạm' })).toHaveAttribute(
+    'href',
+    '/members/77',
+  );
+});
+
+test('a new profile asks for the gender instead of saving it as “Nam” (V4)', async ({ page }) => {
+  const { traffic } = await openForm(page, '/members/new?tree=3', { gender: null });
+  await expect(page.getByLabel(/^Giới tính/)).toHaveValue('');
+  await page.getByRole('button', { name: 'Lưu thành viên' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Hãy chọn giới tính.' })).toBeVisible();
+  expect(traffic.writes).toEqual([]);
+  await page.getByLabel(/^Giới tính/).selectOption('FEMALE');
+  await expect(page.getByRole('alert').filter({ hasText: 'Hãy chọn giới tính.' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Lưu thành viên' }).click();
+  await expect(page).toHaveURL(/\/members\/77\?created=1$/);
+});
+
+test('a name typed with a reading-direction mark is saved without it (V3)', async ({ page }) => {
+  const { traffic } = await openForm(page, '/members/new?tree=3');
+  await page.getByLabel('Họ và tên', { exact: false }).first().fill('‮Nguyễn Thị Lan');
+  await page.getByRole('button', { name: 'Lưu thành viên' }).click();
+  await expect(page).toHaveURL(/\/members\/77\?created=1$/);
+  const created = traffic.writes.find((call) => call.path === '/family-members');
+  expect((created?.body as { fullName?: string } | null)?.fullName).toBe('Nguyễn Thị Lan');
 });

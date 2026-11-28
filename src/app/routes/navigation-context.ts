@@ -65,8 +65,8 @@ export function resolveAppNavigation(
   if (pathname === '/relationships') {
     const generations = new URLSearchParams(search).get('view') === 'generations';
     return {
-      title: generations ? 'Tra cứu Đời & Thế hệ' : 'Tìm kiếm quan hệ',
-      parents: generations ? [{ label: 'Tìm kiếm quan hệ', to: '/relationships' }] : [],
+      title: generations ? 'Tra cứu Đời & Thế hệ' : 'Tra xưng hô',
+      parents: generations ? [{ label: 'Tra xưng hô', to: '/relationships' }] : [],
     };
   }
 

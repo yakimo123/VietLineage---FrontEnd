@@ -222,9 +222,9 @@ function Permissions() {
                 className="select"
                 value={roleFilter}
                 onChange={(event) => setRoleFilter(event.target.value)}
-                aria-label="Lọc quyền hệ thống"
+                aria-label="Lọc vai trò trong dòng họ"
               >
-                <option value="all">Quyền hệ thống: Tất cả</option>
+                <option value="all">Vai trò: Tất cả</option>
                 {roles.data?.map((role) => (
                   <option key={role.id} value={role.id}>
                     {roleText(role.code, role.name)}
@@ -273,7 +273,7 @@ function Permissions() {
                   <thead>
                     <tr>
                       <th>Thành viên</th>
-                      <th>Quyền hệ thống</th>
+                      <th>Vai trò trong dòng họ</th>
                       <th>Chức vụ ban liên lạc</th>
                       <th>Trạng thái</th>
                       <th>
@@ -706,7 +706,7 @@ function AddExistingDialog({
         )}
         {candidate && !candidate.alreadyMember && (
           <label className="field">
-            Quyền hệ thống
+            Vai trò trong dòng họ
             <select
               className="select"
               value={roleId}

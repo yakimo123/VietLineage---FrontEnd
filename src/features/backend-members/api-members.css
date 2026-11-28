@@ -584,7 +584,7 @@ img.avatar {
 .member-detail-aside .member-facts dl > div > dd {
   min-width: 0;
 }
-/* Tall selector on “Tìm kiếm quan hệ”: the name itself is the search box. */
+/* Tall selector on “Tra xưng hô”: the name itself is the search box. */
 .api-picker.is-card .relationship-select-box {
   cursor: text;
 }

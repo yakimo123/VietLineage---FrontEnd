@@ -385,6 +385,48 @@ test('a confirmation opened from a styled section still reads like every other d
   await expectOwnLook(page.getByRole('dialog', { name: 'Lưu trữ hồ sơ?' }), 'Lưu trữ');
 });
 
+test('a profile or an event that is gone offers the way back instead of “Thử lại” (V9)', async ({
+  page,
+}) => {
+  const rec = recording('owner');
+  await serve(page, rec, subscriptionReads(true));
+  await signIn(page, rec);
+  await go(page, '/members/999999');
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Không tìm thấy hồ sơ này' }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /Thử lại/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Tất cả thành viên' })).toBeVisible();
+  await go(page, '/events/999999');
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Không tìm thấy sự kiện này' }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /Thử lại/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Lịch sự kiện' })).toBeVisible();
+});
+
+test('deactivating an account stays locked until every clan of it has been checked (N7)', async ({
+  page,
+}) => {
+  const rec = recording('member');
+  let answered = false;
+  await serve(page, rec, {
+    ...subscriptionReads(false),
+    // The ownership check fails once (server error), then answers that the member owns nothing.
+    'GET /clans/3/members?page=0&size=1': (route) =>
+      answered
+        ? route.fulfill({ status: 403, json: envelope(403, null, 'ACCESS_DENIED') })
+        : route.fulfill({ status: 500, json: envelope(500, null, 'INTERNAL_SERVER_ERROR') }),
+  });
+  await signIn(page, rec);
+  await go(page, '/account');
+  await expect(page.getByRole('status').filter({ hasText: 'Chưa kiểm được quyền' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Vô hiệu hóa tài khoản' })).toBeDisabled();
+  answered = true;
+  await page.getByRole('button', { name: 'Kiểm tra lại' }).click();
+  await expect(page.getByRole('button', { name: 'Vô hiệu hóa tài khoản' })).toBeEnabled();
+});
+
 test('a donation pledge is refused honestly while the receiving bank is unapproved', async ({
   page,
 }) => {

@@ -179,7 +179,7 @@ test('the owner invites, publishes the clan page and a post; the invitee joins, 
     .filter({ hasText: memberEmail })
     .getByRole('button', { name: `Mở thông tin ${memberEmail}`, exact: true })
     .click();
-  const role = page.getByRole('combobox', { name: 'Quyền hệ thống', exact: true });
+  const role = page.getByRole('combobox', { name: 'Vai trò trong dòng họ', exact: true });
   await role.selectOption({ label: 'Quản lý dòng họ' });
   await page.getByRole('button', { name: 'Lưu quyền', exact: true }).click();
   await expect(page.getByText(/Đã cập nhật quyền hệ thống/)).toBeVisible();

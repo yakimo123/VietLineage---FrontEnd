@@ -119,6 +119,11 @@ test('a save refused as stale keeps the draft, says why and publishes nothing', 
     .click();
   const leave = page.getByRole('dialog', { name: 'Rời trang khi chưa lưu?' });
   await expect(leave).toBeVisible();
+  // The page's own sentence is not followed by a second "chưa được lưu".
+  const said = (await leave.locator('#unsaved-changes-description').innerText()).match(
+    /chưa (được )?lưu/g,
+  );
+  expect(said ?? []).toHaveLength(1);
   await leave.getByRole('button', { name: 'Tiếp tục chỉnh sửa' }).click();
   await expect(page).toHaveURL(/\/website\/edit$/);
   await expect(title).toHaveValue('Bản mới chưa lưu vì xung đột');
@@ -132,6 +137,36 @@ test('a save refused as stale keeps the draft, says why and publishes nothing', 
     visibility: 'PRIVATE',
   });
   await expect(page.locator('.api-save-problem')).toHaveCount(0);
+  expect(traffic.misses).toEqual([]);
+});
+
+test('a page name too long for the scroll banner is refused before it is saved', async ({
+  page,
+}) => {
+  const server = siteServer();
+  const traffic = await serve(page, rec, { 'GET /clans/3/website': server.read });
+  await signIn(page, rec);
+  await go(page, '/website/edit');
+  const title = page.getByLabel(/^Tên trang/);
+  await expect(title).toHaveValue(recordedSite.title);
+  const field = page.locator('label.field', { has: title });
+  // Typing alone says nothing; leaving the field does.
+  await title.fill('Gia phả '.repeat(11));
+  await expect(field.locator('.field-error')).toHaveCount(0);
+  await title.blur();
+  await expect(field.locator('.field-error')).toHaveText(
+    'Tên trang tối đa 80 ký tự để vừa cuộn thư đầu trang.',
+  );
+  await expect(title).toHaveAttribute('aria-invalid', 'true');
+  await expect(field.locator('.api-char-count')).toHaveText('87/80');
+  await expect(field.locator('.api-char-count')).toHaveClass(/is-over/);
+  await page.getByRole('button', { name: 'Lưu thay đổi' }).click();
+  await title.fill('');
+  await expect(field.locator('.field-error')).toHaveText('Hãy đặt tên cho trang.');
+  await title.fill('Gia phả họ Nguyễn làng Đông');
+  await expect(field.locator('.field-error')).toHaveCount(0);
+  await expect(field.locator('.api-char-count')).not.toHaveClass(/is-over/);
+  expect(traffic.writes).toEqual([]);
   expect(traffic.misses).toEqual([]);
 });
 

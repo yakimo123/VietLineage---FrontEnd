@@ -40,7 +40,7 @@ const screenHeadings: Readonly<Record<number, string>> = {
   32: 'Dòng họ Nguyễn Đình',
   33: 'Tham gia Dòng họ Nguyễn Đình',
   34: 'Tra cứu Đời & Thế hệ',
-  35: 'Tìm kiếm quan hệ',
+  35: 'Tra xưng hô',
   36: 'Tùy chỉnh trang dòng họ công khai',
 };
 

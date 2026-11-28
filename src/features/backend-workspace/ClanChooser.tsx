@@ -226,7 +226,7 @@ export function ClanScopeGate({ name }: { name: string }) {
             state === 'denied'
               ? `Bạn chưa là thành viên của ${clan?.name ?? 'dòng họ này'}`
               : state === 'missing'
-                ? 'Dòng họ không còn tồn tại'
+                ? 'Không mở được dòng họ này'
                 : undefined
           }
           description={

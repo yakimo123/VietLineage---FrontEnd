@@ -179,7 +179,11 @@ function GuestState({
       </p>
       {missing && <GuestCode slug={slug} onGranted={onGranted} />}
       <div className="inline-actions">
-        <Link className="button button-primary" to={memberLogin}>
+        {/* With the code form, “Mở trang” is the one bold button (V10). */}
+        <Link
+          className={`button ${missing ? 'button-secondary' : 'button-primary'}`}
+          to={memberLogin}
+        >
           <LogIn size={17} aria-hidden="true" />
           Đăng nhập để xem
         </Link>

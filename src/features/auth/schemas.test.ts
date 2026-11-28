@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   authenticationDestination,
   authenticationPath,
+  firstFieldErrors,
   loginSchema,
   passwordSchema,
   registerSchema,
@@ -44,6 +45,35 @@ describe('authentication frontend validation', () => {
         terms: false,
       }).success,
     ).toBe(false);
+  });
+  it('says what to enter the same way for every empty registration field (V1)', () => {
+    const result = registerSchema.safeParse({
+      fullName: '',
+      email: '',
+      password: '',
+      confirmPassword: '',
+      terms: false,
+    });
+    expect(result.success).toBe(false);
+    expect(firstFieldErrors(result.error?.issues ?? [])).toEqual({
+      fullName: 'Hãy nhập họ và tên.',
+      email: 'Hãy nhập địa chỉ email.',
+      password: 'Hãy nhập mật khẩu.',
+      confirmPassword: 'Hãy nhập lại mật khẩu.',
+      terms: 'Bạn cần đọc và đồng ý điều khoản.',
+    });
+    // A one-letter name and a typed but wrong email say what is wrong instead of asking again.
+    const partial = registerSchema.safeParse({
+      fullName: 'A',
+      email: 'abc',
+      password: 'ValidPass123',
+      confirmPassword: 'ValidPass123',
+      terms: true,
+    });
+    expect(firstFieldErrors(partial.error?.issues ?? [])).toEqual({
+      fullName: 'Họ và tên cần ít nhất 2 ký tự.',
+      email: 'Địa chỉ email không hợp lệ.',
+    });
   });
   it('allows valid registration', () => {
     expect(

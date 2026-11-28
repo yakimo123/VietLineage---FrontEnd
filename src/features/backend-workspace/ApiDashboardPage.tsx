@@ -251,7 +251,7 @@ export function ApiDashboardPage() {
                   <ArrowLeftRight size={18} aria-hidden="true" />
                 </span>
                 <div>
-                  <strong>Tìm kiếm quan hệ</strong>
+                  <strong>Tra xưng hô</strong>
                   <small>Tra cứu cách xưng hô &amp; đời thế hệ</small>
                 </div>
               </Link>

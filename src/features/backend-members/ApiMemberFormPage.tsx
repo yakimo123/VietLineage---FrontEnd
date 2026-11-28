@@ -21,6 +21,7 @@ import { ApiError, isUnavailableFeature } from '@/shared/api/client';
 import { checkImage, uploadImage } from '@/shared/api/image-upload';
 import { joinWords, rebaseFields } from '@/shared/lib/rebase';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
+import { withoutDirectionMarks } from '@/shared/lib/plain-text';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { memberProfileQuery } from './member-query';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
@@ -86,7 +87,8 @@ type Alias = AliasDraft;
 type ProfilePayload = Omit<MemberCreate, 'names'> & { names: Alias[] };
 type Draft = {
   fullName: string;
-  gender: Gender;
+  /** Empty until chosen: a new profile never starts as “Nam” by default (V4). */
+  gender: Gender | '';
   lifeStatus: MemberCreate['lifeStatus'];
   hometown: string;
   generationLevel: string;
@@ -130,7 +132,7 @@ const profileKeys = Object.keys(profileFieldLabels) as (keyof typeof profileFiel
 function initialDraft(member: NativeMember | undefined, prefill: Partial<Draft>): Draft {
   return {
     fullName: member?.fullName ?? '',
-    gender: member?.gender ?? 'MALE',
+    gender: member?.gender ?? '',
     lifeStatus: member?.lifeStatus ?? 'ALIVE',
     hometown: member?.hometown ?? '',
     generationLevel: member?.generationLevel ? String(member.generationLevel) : '',
@@ -206,13 +208,15 @@ function profilePayload(
   member?: NativeMember,
   parentDerivedGeneration?: number,
 ): ProfilePayload {
-  const fullName = draft.fullName.trim();
+  const fullName = withoutDirectionMarks(draft.fullName).trim();
   if (!fullName) throw new Error('Hãy nhập họ và tên.');
+  const gender = draft.gender;
+  if (!gender) throw new Error(GENDER_MISSING);
   let generationLevel: number | null;
   if (parentDerivedGeneration != null) {
-    // Generation follows the parents on the tree; never accept arbitrary manual overrides.
-    generationLevel =
-      member && !draft.fatherId && !draft.motherId ? (member.generationLevel ?? null) : null;
+    // Generation follows the parents on the tree and cannot be typed over: a new profile leaves it
+    // to the tree, and an edit never changes or clears the value already stored.
+    generationLevel = member ? (member.generationLevel ?? null) : null;
   } else {
     const generation = draft.generationLevel.trim();
     if (generation && !/^\d{1,4}$/.test(generation)) throw new Error('Đời thứ chỉ gồm chữ số.');
@@ -224,7 +228,10 @@ function profilePayload(
       throw new Error(`Đời thứ cần nằm trong khoảng 1–${MAX_MANUAL_GENERATION}.`);
   }
   const deceased = draft.lifeStatus === 'DECEASED';
-  const names = draft.names.map((name) => ({ ...name, value: name.value.trim() }));
+  const names = draft.names.map((name) => ({
+    ...name,
+    value: withoutDirectionMarks(name.value).trim(),
+  }));
   if (names.some((name) => !name.value))
     throw new Error('Hãy nhập hoặc bỏ dòng tên gọi khác đang trống.');
   const birthDate = draftToDate(draft.birth, 'Ngày sinh');
@@ -238,7 +245,7 @@ function profilePayload(
   return {
     familyTreeId: treeId,
     fullName,
-    gender: draft.gender,
+    gender,
     lifeStatus: draft.lifeStatus,
     visibility: draft.restricted ? 'RESTRICTED' : 'MEMBERS_ONLY',
     unknownName: draft.unknownName,
@@ -261,6 +268,8 @@ function profilePayload(
 type FamilyFacts = { existing: KnownParent[]; partnered: (a: number, b: number) => boolean };
 type UnnamedOtherParent = {
   id: number;
+  /** Needed to archive the temporary profile again when its links fail. */
+  version: number;
   role: 'FATHER' | 'MOTHER';
   fullName: string;
   partnerId: number;
@@ -356,6 +365,8 @@ function relationPlans(
     );
   return plans;
 }
+
+const GENDER_MISSING = 'Hãy chọn giới tính.';
 
 function isRelationError(message: string) {
   return /Quan hệ gia đình|Con ruột|vợ chồng|nguồn thông tin|hôn phối|không thể chọn làm (Cha|Mẹ)|không còn trong phạm vi cây/i.test(
@@ -590,7 +601,18 @@ function MemberForm({
       shortcut.kind === 'spouse'
         ? previous.spouseId
           ? previous
-          : { ...previous, spouseId: shortcut.memberId }
+          : {
+              ...previous,
+              spouseId: shortcut.memberId,
+              // Usually the other gender; shown in the form and easy to change.
+              gender:
+                previous.gender ||
+                (shortcutPerson.gender === 'MALE'
+                  ? 'FEMALE'
+                  : shortcutPerson.gender === 'FEMALE'
+                    ? 'MALE'
+                    : ''),
+            }
         : role && !previous.fatherId && !previous.motherId
           ? { ...previous, [role === 'MOTHER' ? 'motherId' : 'fatherId']: shortcut.memberId }
           : previous;
@@ -598,6 +620,7 @@ function MemberForm({
     setDraft(apply);
   }, [shortcut, shortcutPerson, treeId]);
   const fullNameRef = useRef<HTMLInputElement>(null);
+  const genderRef = useRef<HTMLSelectElement>(null);
   const datesHeading = useRef<HTMLHeadingElement>(null);
   const relationHeading = useRef<HTMLHeadingElement>(null);
   const sectionFocused = useRef(false);
@@ -614,6 +637,8 @@ function MemberForm({
   const [busy, setBusy] = useState(false);
   const [recovery, setRecovery] = useState<{
     member: NativeMember;
+    /** The temporary “chưa rõ tên” parent made for this profile, archived with it. */
+    temp?: UnnamedOtherParent;
     pendingPlans: RelationPlan[];
     lastError: string;
     busy: boolean;
@@ -781,6 +806,7 @@ function MemberForm({
           throw new Error('Thông tin hồ sơ cha/mẹ chưa rõ tên chưa hợp lệ. Vui lòng kiểm tra lại.');
         previewUnnamed = {
           id: -1,
+          version: 0,
           role: unnamedOtherRole,
           fullName: unnamedProfile.fullName,
           partnerId,
@@ -795,6 +821,9 @@ function MemberForm({
       if (message === 'Hãy nhập họ và tên.') {
         fullNameRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         fullNameRef.current?.focus({ preventScroll: true });
+      } else if (message === GENDER_MISSING) {
+        genderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        genderRef.current?.focus({ preventScroll: true });
       } else if (
         message.includes('Ngày sinh') ||
         message.includes('Ngày mất') ||
@@ -815,6 +844,7 @@ function MemberForm({
         const temp = await genealogyRepository.createMember(unnamedProfile);
         return {
           id: temp.id,
+          version: temp.version,
           role: unnamedOtherRole,
           fullName: temp.fullName,
           partnerId,
@@ -860,6 +890,7 @@ function MemberForm({
         if (failedPlans.length) {
           setRecovery({
             member: created,
+            temp: unnamed,
             pendingPlans: failedPlans,
             lastError: firstReason,
             busy: false,
@@ -881,6 +912,7 @@ function MemberForm({
         unnamedProfile && unnamedOtherRole
           ? {
               id: -1,
+              version: 0,
               role: unnamedOtherRole,
               fullName: unnamedProfile.fullName,
               partnerId: unnamedOtherRole === 'MOTHER' ? draft.fatherId! : draft.motherId!,
@@ -922,12 +954,23 @@ function MemberForm({
             failed += 1;
           }
         }
+        // A temporary parent made only for this change is not left behind when its links failed:
+        // archive it, so the next attempt starts from a fresh one instead of piling up copies.
+        let tempLeft = 0;
+        if (unnamed && failed) {
+          try {
+            await genealogyRepository.lifecycle(treeId, unnamed.id, unnamed.version, 'archive');
+          } catch {
+            // It could not be archived either: the profile page links to it so the owner can.
+            tempLeft = unnamed.id;
+          }
+        }
         guard.markClean();
         refresh();
         void navigate(
           fromTree && !failed
             ? `/tree?focus=${member!.id}&saved=updated`
-            : `/members/${member!.id}?updated=1${failed ? `&relationIssues=${failed}` : ''}`,
+            : `/members/${member!.id}?updated=1${failed ? `&relationIssues=${failed}` : ''}${tempLeft ? `&tempLeft=${tempLeft}` : ''}`,
         );
         return;
       }
@@ -1016,12 +1059,27 @@ function MemberForm({
         recovery.member.version,
         'archive',
       );
+      // The temporary “chưa rõ tên” parent existed only for this profile: archive it as well.
+      let temp = '';
+      if (recovery.temp) {
+        try {
+          await genealogyRepository.lifecycle(
+            treeId,
+            recovery.temp.id,
+            recovery.temp.version,
+            'archive',
+          );
+          temp = ` và hồ sơ tạm ${recovery.temp.fullName}`;
+        } catch {
+          temp = `. Hồ sơ tạm ${recovery.temp.fullName} chưa lưu trữ được, hãy lưu trữ trong danh sách thành viên`;
+        }
+      }
       guard.markClean();
       refresh();
       setRecovery(null);
       void navigate('/members', {
         replace: true,
-        state: { notice: `Đã lưu trữ hồ sơ vừa tạo ${recovery.member.fullName}.` },
+        state: { notice: `Đã lưu trữ hồ sơ vừa tạo ${recovery.member.fullName}${temp}.` },
       });
     } catch (cause) {
       setRecovery((cur) =>
@@ -1175,17 +1233,30 @@ function MemberForm({
                   )}
                 </label>
                 <label className="field">
-                  Giới tính
+                  Giới tính *
                   <select
+                    ref={genderRef}
                     className="select"
                     value={draft.gender}
-                    onChange={(event) => set('gender', event.target.value as Gender)}
+                    aria-invalid={error === GENDER_MISSING}
+                    onChange={(event) => {
+                      set('gender', event.target.value as Gender);
+                      if (error === GENDER_MISSING) setError('');
+                    }}
                   >
+                    <option value="" disabled>
+                      Chưa chọn
+                    </option>
                     <option value="MALE">Nam</option>
                     <option value="FEMALE">Nữ</option>
                     <option value="OTHER">Khác</option>
                     <option value="UNKNOWN">Chưa rõ</option>
                   </select>
+                  {error === GENDER_MISSING && (
+                    <span className="field-error" role="alert">
+                      {error}
+                    </span>
+                  )}
                 </label>
                 {/* Under the name and gender, so the name field never moves while typing. */}
                 {mode === 'create' && !draft.unknownName && (
@@ -1640,6 +1711,7 @@ function MemberForm({
           )}
           {error &&
             error !== 'Hãy nhập họ và tên.' &&
+            error !== GENDER_MISSING &&
             !error.includes('Đời thứ') &&
             !error.includes('Ngày sinh') &&
             !error.includes('Ngày mất') &&

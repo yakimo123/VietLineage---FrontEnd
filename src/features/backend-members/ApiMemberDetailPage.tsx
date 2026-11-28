@@ -201,7 +201,10 @@ export function ApiMemberDetailPage() {
               ? 'Hồ sơ có thể đã bị xóa, đang được lưu trữ hoặc chỉ quản trị viên dòng họ được xem.'
               : undefined
           }
-          retry={() => void profile.refetch()}
+          // A profile that is gone does not come back by trying again; the link above leads back (V9).
+          retry={
+            problemKind(profile.error) === 'missing' ? undefined : () => void profile.refetch()
+          }
         />
       </div>
     );
@@ -260,6 +263,9 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
   const updated = searchParams.get('updated') === '1';
   const proposed = searchParams.get('proposed');
   const relationIssues = Number(searchParams.get('relationIssues') ?? 0);
+  // A temporary “chưa rõ tên” parent the edit form made but could not archive after its links failed.
+  const tempLeftParam = Number(searchParams.get('tempLeft'));
+  const tempLeft = Number.isInteger(tempLeftParam) && tempLeftParam > 0 ? tempLeftParam : null;
   const names = member.names;
 
   const relativeCards = (compact = false) =>
@@ -372,6 +378,13 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                   ? `Đã lưu hồ sơ. ${relationIssues} quan hệ gia đình chưa nối được — hãy thử lại.`
                   : 'Đã cập nhật hồ sơ.'
                 : `Đã gửi ${proposed === '1' ? 'đề xuất' : `${proposed} đề xuất`} để quản trị viên dòng họ xét duyệt. Hồ sơ chỉ thay đổi sau khi được duyệt.${relationIssues ? ` ${relationIssues} quan hệ gia đình chưa gửi được — hãy thử gửi lại.` : ''}`}
+            {tempLeft && (
+              <>
+                {' '}
+                Hồ sơ tạm “chưa rõ tên” vừa tạo chưa lưu trữ được:{' '}
+                <Link to={`/members/${tempLeft}`}>mở hồ sơ tạm</Link> để lưu trữ.
+              </>
+            )}
           </p>
         </div>
       )}

@@ -18,17 +18,19 @@ test('Stitch permissions assign current BE role IDs without promoting labels int
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tạo vai trò', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: /Nguyễn Minh Quân Đã liên kết/ }).click();
-  await expect(page.getByRole('combobox', { name: 'Quyền hệ thống', exact: true })).toHaveValue(
-    '12',
-  );
-  await page.getByRole('combobox', { name: 'Quyền hệ thống', exact: true }).selectOption('13');
+  await expect(
+    page.getByRole('combobox', { name: 'Vai trò trong dòng họ', exact: true }),
+  ).toHaveValue('12');
+  await page
+    .getByRole('combobox', { name: 'Vai trò trong dòng họ', exact: true })
+    .selectOption('13');
   await page.getByRole('button', { name: 'Lưu quyền', exact: true }).click();
   await expect(page.getByRole('status')).toContainText(
     'Đã cập nhật quyền hệ thống cho Nguyễn Minh Quân',
   );
-  await expect(page.getByRole('combobox', { name: 'Quyền hệ thống', exact: true })).toHaveValue(
-    '13',
-  );
+  await expect(
+    page.getByRole('combobox', { name: 'Vai trò trong dòng họ', exact: true }),
+  ).toHaveValue('13');
   expect(writesOf(state)).toEqual([
     { method: 'PUT', path: '/clans/1/members/99/role', query: '', body: { roleId: 13 } },
   ]);
