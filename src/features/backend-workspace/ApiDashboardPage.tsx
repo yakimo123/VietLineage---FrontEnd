@@ -2,22 +2,18 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeftRight,
+  AlertCircle,
   ArrowRight,
   Bell,
   CalendarDays,
+  CheckCircle2,
   ClipboardCheck,
   GitFork,
-  Globe2,
-  HandHeart,
   History,
-  Images,
   Newspaper,
   Plus,
   ScrollText,
   ShieldCheck,
-  Sparkles,
-  UserRound,
   Users,
 } from 'lucide-react';
 import { Avatar, PageHeading } from '@/shared/ui';
@@ -27,6 +23,7 @@ import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { useSession } from '@/features/auth/session';
 import { backendEventsRepository } from '@/features/backend-events/repository';
 import { eventDateParts, formatEventLong, typeLabels } from '@/features/backend-events/model';
+import { daysLeftLabel } from '@/features/backend-events/pages/event-facts';
 import { useReminderEvent } from '@/features/backend-events/reminders';
 import { useEventIntent, useUpcomingEvents } from '@/features/backend-events/pages/queries';
 import { useMemberIntent } from '@/features/backend-members/member-query';
@@ -40,7 +37,7 @@ import {
   useTreeGraph,
   useTreeHistory,
 } from '@/features/backend-genealogy/queries';
-import { generationTotal } from '@/features/backend-genealogy/generations';
+import { generationTotal, treeGenerations } from '@/features/backend-genealogy/generations';
 import { lifeYears, traceLineage, type LineageSide } from '@/features/backend-genealogy/lineage';
 import { historyLabel } from '@/features/backend-genealogy/model';
 import { useActiveClan } from './clan-context';
@@ -141,6 +138,120 @@ export function ApiDashboardPage() {
   const personal = link.data
     ? graph.data?.nodes.find((node) => node.id === link.data!.memberId)
     : undefined;
+  const attentionItems = useMemo(() => {
+    const items: {
+      key: string;
+      icon: typeof Users;
+      title: string;
+      description: string;
+      to: string;
+      actionLabel: string;
+      role?: 'status';
+    }[] = [];
+    if (owner && tree) {
+      if (proposals.isError) {
+        items.push({
+          key: 'proposals-error',
+          icon: ClipboardCheck,
+          title: 'Đề xuất chờ phê duyệt',
+          description: 'Chưa tải được số đề xuất. Mở danh sách để thử lại.',
+          to: '/administration/approvals',
+          actionLabel: 'Xem đề xuất',
+          role: 'status',
+        });
+      } else if (proposals.data && proposals.data.pending.length > 0) {
+        items.push({
+          key: 'proposals',
+          icon: ClipboardCheck,
+          title: `${proposals.data.pending.length}${proposals.data.complete ? '' : '+'} đề xuất chờ phê duyệt`,
+          description: 'Thành viên đã gửi đề xuất chỉnh sửa hồ sơ hoặc quan hệ gia đình.',
+          to: '/administration/approvals',
+          actionLabel: 'Xem đề xuất',
+        });
+      }
+    }
+    if (owner && graph.data) {
+      const activeNodes = graph.data.nodes.filter((node) => !node.archived);
+      const gen = treeGenerations(graph.data);
+      const unplaced =
+        activeNodes.length > 1 ? activeNodes.filter((node) => !gen.of.has(node.id)).length : 0;
+      const unknownLife = activeNodes.filter((node) => node.lifeStatus === 'UNKNOWN').length;
+      const missingBirth = activeNodes.filter((node) => node.birthYear == null).length;
+      if (unplaced > 0) {
+        items.push({
+          key: 'unplaced-generation',
+          icon: GitFork,
+          title: `${unplaced} hồ sơ chưa có đời trên cây`,
+          description: 'Bổ sung quan hệ cha mẹ hoặc hôn phối để hiển thị đúng vị trí thế hệ.',
+          to: '/tree',
+          actionLabel: 'Mở phả đồ',
+        });
+      }
+      if (unknownLife > 0) {
+        items.push({
+          key: 'unknown-life',
+          icon: AlertCircle,
+          title: `${unknownLife} hồ sơ chưa rõ tình trạng`,
+          description: 'Cập nhật đang sống hoặc đã mất để thống kê dòng họ đầy đủ hơn.',
+          to: '/members?status=UNKNOWN',
+          actionLabel: 'Rà soát ngay',
+        });
+      } else if (missingBirth > 0 && items.length < 2) {
+        items.push({
+          key: 'missing-birth',
+          icon: AlertCircle,
+          title: `${missingBirth} hồ sơ chưa có năm sinh`,
+          description: 'Bổ sung năm sinh giúp sắp xếp thứ bậc và dòng thời gian rõ ràng hơn.',
+          to: '/members',
+          actionLabel: 'Xem thành viên',
+        });
+      }
+    }
+    const nextEvent = upcoming.data?.content.find((event) => {
+      const label = daysLeftLabel(event);
+      if (!label) return false;
+      const match = /^Còn (\d+) ngày$/.exec(label);
+      return !match || Number(match[1]) <= 30;
+    });
+    if (nextEvent) {
+      const label = daysLeftLabel(nextEvent);
+      items.push({
+        key: `event-${nextEvent.id}`,
+        icon: CalendarDays,
+        title: label ? `${nextEvent.name} · ${label.toLocaleLowerCase('vi')}` : nextEvent.name,
+        description:
+          nextEvent.type === 'MEMORIAL'
+            ? 'Kiểm tra kế hoạch tổ chức, địa điểm và lời nhắc cho ngày giỗ sắp tới.'
+            : 'Kiểm tra lịch trình, địa điểm và công tác chuẩn bị cho sự kiện.',
+        to: `/events/${nextEvent.id}`,
+        actionLabel: 'Mở sự kiện',
+      });
+    }
+    if (unread.length > 0) {
+      items.push({
+        key: 'unread-inbox',
+        icon: Bell,
+        title: `${unread.length}${inbox.data?.last ? '' : '+'} thông báo chưa đọc`,
+        description: 'Lời nhắc sự kiện và cập nhật mới từ các dòng họ bạn tham gia.',
+        to: '/notifications',
+        actionLabel: 'Mở thông báo',
+      });
+    }
+    return items;
+  }, [
+    owner,
+    tree,
+    proposals.isError,
+    proposals.data,
+    graph.data,
+    upcoming.data,
+    unread.length,
+    inbox.data?.last,
+  ]);
+  const attentionLoading =
+    (owner && Boolean(tree) && proposals.isPending) ||
+    (Boolean(tree) && graph.isPending) ||
+    upcoming.isPending;
   const lineage = useMemo(
     () =>
       personal && graph.data
@@ -167,11 +278,10 @@ export function ApiDashboardPage() {
   };
 
   return (
-    <div className="dashboard-page">
+    <div className="dashboard-page api-dashboard-page">
       <PageHeading
-        eyebrow="TỔNG QUAN HÔM NAY"
         title={`Chào bạn, ${given || 'thành viên'}`}
-        description={`Cùng kết nối các thế hệ và gìn giữ những giá trị của dòng họ ${clanShortName(clan.name)}.`}
+        description={`Tổng quan dòng họ ${clanShortName(clan.name)}.`}
         actions={
           <>
             {owner && (
@@ -227,169 +337,44 @@ export function ApiDashboardPage() {
       </section>
       <div className="dashboard-columns">
         <div className="dashboard-primary-column">
-          <section className="card dashboard-panel" aria-labelledby="dashboard-shortcuts-title">
-            <div className="dashboard-section-heading">
-              <h2 id="dashboard-shortcuts-title">Lối tắt nhanh</h2>
-              <span className="muted small">Các chức năng chính</span>
-            </div>
-            <div className="dashboard-quick-grid">
-              <Link className="dashboard-quick-item" to="/website">
-                <span className="dashboard-quick-icon">
-                  <Globe2 size={18} aria-hidden="true" />
-                </span>
-                <div>
-                  <strong>Trang dòng họ</strong>
-                  <small>
-                    {owner
-                      ? 'Xem trang & bài viết của dòng họ'
-                      : 'Đọc tin tức và giới thiệu dòng họ'}
-                  </small>
-                </div>
-              </Link>
-              <Link className="dashboard-quick-item" to="/relationships">
-                <span className="dashboard-quick-icon">
-                  <ArrowLeftRight size={18} aria-hidden="true" />
-                </span>
-                <div>
-                  <strong>Tra xưng hô</strong>
-                  <small>Tra cứu cách xưng hô &amp; đời thế hệ</small>
-                </div>
-              </Link>
-              <Link className="dashboard-quick-item" to="/donations">
-                <span className="dashboard-quick-icon">
-                  <HandHeart size={18} aria-hidden="true" />
-                </span>
-                <div>
-                  <strong>Đóng góp dòng họ</strong>
-                  <small>Quỹ khuyến học, tu sửa &amp; đối chiếu</small>
-                </div>
-              </Link>
-              {owner ? (
-                <Link className="dashboard-quick-item" to="/restoration">
-                  <span className="dashboard-quick-icon">
-                    <Sparkles size={18} aria-hidden="true" />
-                  </span>
-                  <div>
-                    <strong>Phục hồi ảnh AI</strong>
-                    <small>Làm nét &amp; lưu giữ ảnh tư liệu cũ</small>
-                  </div>
-                </Link>
-              ) : (
-                <Link className="dashboard-quick-item" to="/heritage">
-                  <span className="dashboard-quick-icon">
-                    <Images size={18} aria-hidden="true" />
-                  </span>
-                  <div>
-                    <strong>Thư viện di sản</strong>
-                    <small>Xem &amp; góp ảnh tư liệu của dòng họ</small>
-                  </div>
-                </Link>
-              )}
-            </div>
-          </section>
           <section className="card dashboard-panel">
             <div className="dashboard-section-heading">
               <h2>Việc cần chú ý</h2>
-              <ShieldCheck size={20} />
+              <ShieldCheck size={20} aria-hidden="true" />
             </div>
-            <div className="dashboard-attention">
-              {owner && (
+            {attentionItems.length > 0 ? (
+              <div className="dashboard-attention">
+                {attentionItems.map((item) => {
+                  const ItemIcon = item.icon;
+                  return (
+                    <div key={item.key}>
+                      <span className="dashboard-attention-icon">
+                        <ItemIcon size={20} aria-hidden="true" />
+                      </span>
+                      <div>
+                        <h3>{item.title}</h3>
+                        <p role={item.role}>{item.description}</p>
+                        <Link to={item.to} className="text-link">
+                          {item.actionLabel} <ArrowRight size={15} aria-hidden="true" />
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : attentionLoading ? (
+              <p className="muted" role="status">
+                Đang kiểm tra các việc cần chú ý…
+              </p>
+            ) : (
+              <div className="dashboard-attention-clear" role="status">
+                <CheckCircle2 size={20} aria-hidden="true" />
                 <div>
-                  <span className="dashboard-attention-icon">
-                    <ClipboardCheck size={20} aria-hidden="true" />
-                  </span>
-                  <div>
-                    <h3>Đề xuất chờ phê duyệt</h3>
-                    <p role={proposals.isError ? 'status' : undefined}>
-                      {!tree
-                        ? 'Dòng họ chưa có cây gia phả nên chưa có đề xuất.'
-                        : proposals.isError
-                          ? 'Chưa tải được số đề xuất. Mở danh sách để thử lại.'
-                          : proposals.isPending
-                            ? 'Đang tải các đề xuất…'
-                            : proposals.data.pending.length
-                              ? `${proposals.data.pending.length}${proposals.data.complete ? '' : '+'} đề xuất đang chờ kiểm tra.`
-                              : 'Mọi đề xuất chỉnh sửa đều đã được xử lý.'}
-                    </p>
-                    <Link to="/administration/approvals" className="text-link">
-                      Xem đề xuất <ArrowRight size={15} aria-hidden="true" />
-                    </Link>
-                  </div>
-                </div>
-              )}
-              <div>
-                <span className="dashboard-attention-icon">
-                  <UserRound size={20} />
-                </span>
-                <div>
-                  <h3>{personal ? 'Hồ sơ cá nhân của bạn' : 'Danh sách thành viên dòng họ'}</h3>
-                  <p>
-                    {personal
-                      ? `Xem thông tin và vị trí của ${personal.fullName} trong gia phả.`
-                      : 'Tra cứu hồ sơ và kết nối thế hệ trong các cây gia phả.'}
-                  </p>
-                  <Link
-                    to={personal ? `/members/${personal.id}` : '/members'}
-                    className="text-link"
-                  >
-                    {personal ? 'Xem hồ sơ' : 'Xem thành viên'}
-                    <ArrowRight size={15} />
-                  </Link>
+                  <strong>Không có việc cần xử lý</strong>
+                  <p>Hồ sơ gia phả, đề xuất và lịch sự kiện của dòng họ đều đang ổn định.</p>
                 </div>
               </div>
-              {!owner && (
-                <div>
-                  <span className="dashboard-attention-icon">
-                    <GitFork size={20} />
-                  </span>
-                  <div>
-                    <h3>Kết nối các thế hệ</h3>
-                    <p>Khám phá những mối liên hệ trong cây gia phả dòng họ.</p>
-                    <Link to="/tree" className="text-link">
-                      Mở gia phả
-                      <ArrowRight size={15} />
-                    </Link>
-                  </div>
-                </div>
-              )}
-              <div>
-                <span className="dashboard-attention-icon">
-                  {unread.length ? <Bell size={20} /> : <CalendarDays size={20} />}
-                </span>
-                <div>
-                  <h3>
-                    {unread.length
-                      ? `${unread.length}${inbox.data?.last ? '' : '+'} thông báo chưa đọc`
-                      : upcoming.data?.totalElements
-                        ? `${upcoming.data.totalElements} sự kiện sắp diễn ra`
-                        : 'Lịch sinh hoạt dòng họ'}
-                  </h3>
-                  <p>
-                    {unread.length
-                      ? 'Lời nhắc sự kiện từ các dòng họ bạn tham gia.'
-                      : 'Xem chương trình các dịp giỗ chạp, họp họ và sum họp.'}
-                  </p>
-                  <Link to={unread.length ? '/notifications' : '/events'} className="text-link">
-                    {unread.length ? 'Mở thông báo' : 'Xem lịch'}
-                    <ArrowRight size={15} />
-                  </Link>
-                </div>
-              </div>
-              {owner && (
-                <div>
-                  <span className="dashboard-attention-icon">
-                    <Users size={20} aria-hidden="true" />
-                  </span>
-                  <div>
-                    <h3>Thành viên &amp; phân quyền</h3>
-                    <p>Mời người thân, phân vai trò và liên kết tài khoản với hồ sơ gia phả.</p>
-                    <Link to="/administration/permissions" className="text-link">
-                      Quản lý thành viên <ArrowRight size={15} aria-hidden="true" />
-                    </Link>
-                  </div>
-                </div>
-              )}
-            </div>
+            )}
           </section>
           {owner ? (
             <section className="card dashboard-panel">
@@ -597,7 +582,9 @@ export function ApiDashboardPage() {
               <p className="muted">
                 {link.isPending || graph.isPending
                   ? 'Đang tìm hồ sơ gia phả liên kết với tài khoản…'
-                  : 'Chưa có hồ sơ gia phả liên kết với tài khoản này. Quản trị viên dòng họ có thể gửi đề nghị liên kết để bạn xác nhận.'}
+                  : owner
+                    ? 'Tài khoản của bạn chưa gắn với hồ sơ cá nhân trong cây gia phả này.'
+                    : 'Chưa có hồ sơ gia phả liên kết với tài khoản này. Quản trị viên dòng họ có thể gửi đề nghị liên kết để bạn xác nhận.'}
               </p>
             )}
             {personal && lineage.people.length === 1 && (
@@ -615,12 +602,16 @@ export function ApiDashboardPage() {
               to={
                 personal
                   ? `/tree?focus=${personal.id}`
-                  : personal === undefined
-                    ? '/account'
-                    : '/tree'
+                  : owner
+                    ? '/administration/permissions'
+                    : '/account'
               }
             >
-              {personal ? 'Xem trên cây gia phả' : 'Liên kết hồ sơ gia phả'}
+              {personal
+                ? 'Xem trên cây gia phả'
+                : owner
+                  ? 'Tự liên kết hồ sơ của tôi'
+                  : 'Liên kết hồ sơ gia phả'}
               <ArrowRight size={15} />
             </Link>
           </section>

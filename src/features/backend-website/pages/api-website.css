@@ -4439,14 +4439,14 @@ html:has(.api-site-stage.is-full) {
 
 /* ---------- Embedded Phả Đồ & Member Detail inside Clan Website Portal ---------- */
 .api-clan-tree-section {
-  gap: 16px;
-  padding-bottom: 32px;
+  gap: 8px;
+  padding: 6px clamp(14px, 2.4cqw, 24px) 20px;
 }
 .api-clan-tree-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 .api-clan-tree-selector-row {
@@ -4462,76 +4462,89 @@ html:has(.api-site-stage.is-full) {
 }
 .api-clan-tree-heading h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
 }
 .api-clan-tree-picker {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   color: var(--cs-text, #2f2318);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 .api-clan-tree-picker .select {
-  min-width: 220px;
+  min-width: 200px;
+  min-height: 34px;
+  padding-top: 4px;
+  padding-bottom: 4px;
   background: rgb(255 253 246 / 95%);
 }
 .api-clan-tree-stats-box {
-  display: grid;
-  gap: 2px;
-  padding: 10px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 6px 14px;
   border: 1px solid rgb(184 134 11 / 42%);
-  border-radius: 10px;
+  border-radius: 999px;
   background: rgb(255 252 242 / 90%);
   color: #4f3a24;
   font-size: 12px;
-  line-height: 1.5;
-  box-shadow: 0 4px 12px rgb(80 44 10 / 7%);
+  line-height: 1.4;
+  box-shadow: 0 2px 8px rgb(80 44 10 / 6%);
 }
 .api-clan-tree-stats-box strong {
   color: var(--cs-red-dark, #7a1418);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .api-clan-tree-controls {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
-  padding: 10px 12px;
+  padding: 6px 8px;
   border: 1px solid rgb(184 134 11 / 34%);
   border-radius: 12px;
   background: rgb(255 252 244 / 92%);
   box-shadow: 0 6px 16px rgb(80 44 10 / 6%);
 }
+.api-clan-tree-controls .api-tree-view-toggle {
+  padding: 2px;
+}
+.api-clan-tree-controls .api-tree-view-toggle > button {
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 11.5px;
+}
 .api-clan-tree-search {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  flex: 1 1 190px;
-  max-width: 260px;
-  padding: 0 8px;
+  gap: 5px;
+  flex: 1 1 130px;
+  max-width: 170px;
+  padding: 0 6px;
   border: 1px solid #d4cab7;
   border-radius: 8px;
   background: #fff;
   color: #5b665f;
 }
 .api-clan-tree-search .select {
-  min-height: 34px;
-  padding: 4px 6px;
+  min-height: 30px;
+  padding: 2px 4px;
   border: 0;
   background: transparent;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .api-clan-tree-pill-select > select {
-  min-height: 34px;
-  padding: 4px 10px;
+  min-height: 30px;
+  padding: 2px 8px;
   border: 1px solid #d4cab7;
   border-radius: 8px;
   background: #fffdf8;
   color: #2f4338;
   font: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -4540,16 +4553,17 @@ html:has(.api-site-stage.is-full) {
 .api-clan-tree-manage {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 4px 11px;
+  gap: 4px;
+  min-height: 30px;
+  padding: 2px 8px;
   border: 1px solid #d4cab7;
   border-radius: 8px;
   background: #fffdf8;
   color: #2f4338;
   font: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
+  white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
 }
@@ -4622,15 +4636,64 @@ html:has(.api-site-stage.is-full) {
 }
 .api-clan-tree-scroll {
   display: flex;
-  min-height: 460px;
-  max-height: 68vh;
-  padding: 24px;
+  height: clamp(420px, calc(100vh - 235px), 680px);
+  padding: 20px;
   background-color: rgb(255 253 247 / 68%);
   background-image: radial-gradient(rgb(1 45 29 / 11%) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 .api-clan-tree-stage .api-tree-directory {
-  max-height: 68vh;
+  max-height: clamp(420px, calc(100vh - 235px), 680px);
+}
+
+/* N10b: Compact ceremonial header strip on non-home Website tabs (Phả đồ / Sự kiện / Bài viết)
+   so the family tree begins near the top of a 1280×720 screen while keeping Trang chủ grand. */
+.api-clan-site.is-subtab-screen .api-clan-site-head {
+  gap: 4px;
+  padding: 6px 16px 0;
+}
+.api-clan-site.is-subtab-screen .api-clan-site-banner.is-compact {
+  min-height: 0 !important;
+  padding: 6px 68px !important;
+  background-position: center;
+}
+.api-clan-site.is-subtab-screen .api-clan-site-banner.is-compact::before,
+.api-clan-site.is-subtab-screen .api-clan-site-banner.is-compact::after {
+  width: 44px !important;
+  top: 50% !important;
+  bottom: auto !important;
+}
+.api-clan-site.is-subtab-screen .api-clan-site-banner.is-compact::before {
+  left: 14px !important;
+  transform: translateY(-50%) !important;
+}
+.api-clan-site.is-subtab-screen .api-clan-site-banner.is-compact::after {
+  right: 14px !important;
+  transform: translateY(-50%) scaleX(-1) !important;
+}
+.api-clan-site.is-subtab-screen .api-clan-site-caption::before,
+.api-clan-site.is-subtab-screen .api-clan-site-caption::after {
+  display: none !important;
+}
+.api-clan-site.is-subtab-screen .api-clan-site-caption {
+  margin: 0 0 1px;
+  font-size: 10px;
+}
+.api-clan-site.is-subtab-screen .api-clan-site-plaque {
+  font-size: clamp(17px, 2vw, 22px) !important;
+  padding: 1px 12px !important;
+  margin: 0 !important;
+  line-height: 1.25 !important;
+}
+.api-clan-site.is-subtab-screen .api-clan-site-menu {
+  padding-top: 2px;
+  padding-bottom: 4px;
+  gap: 10px;
+}
+.api-clan-site.is-subtab-screen .api-clan-site-menu a {
+  min-height: 32px !important;
+  padding: 3px 16px !important;
+  font-size: 16px !important;
 }
 .api-clan-tree-hint {
   margin: 0;

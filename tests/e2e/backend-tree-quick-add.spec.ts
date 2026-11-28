@@ -20,6 +20,8 @@ test.use({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
 const GRAPH = '/family-trees/3/graph?maxNodes=500&maxEdges=1500&direction=FAMILY&depth=20';
 const personCard = (page: Page) =>
   page.locator('.api-tree-person').filter({ hasText: 'Lê Đình Hòa' });
+const menuButton = (page: Page) =>
+  page.getByRole('button', { name: 'Thao tác với Lê Đình Hòa', exact: true });
 const menu = (page: Page) => page.getByRole('menu', { name: 'Lê Đình Hòa', exact: true });
 
 /** The recorded owner on the tree, with a new profile 77 saved by the box. */
@@ -145,7 +147,7 @@ test('a spouse is added in the box with the marriage state and dates, checked be
   page,
 }, testInfo) => {
   const { traffic, errors, relationships } = await openTree(page);
-  await personCard(page).click();
+  await menuButton(page).click();
   await menu(page).getByRole('menuitem', { name: 'Thêm vợ/chồng', exact: true }).click();
   const box = page.getByRole('dialog', { name: 'Thêm vợ / chồng' });
   await expect(box).toBeVisible();
@@ -225,8 +227,7 @@ test('with several wives the mother is chosen on purpose, and “Chưa rõ” re
     'GET /family-trees/3/graph': answer(200, withEarlier),
   });
   await personCard(page).click();
-  // The side panel offers the same box as the card menu.
-  await page.keyboard.press('Escape');
+  // The side panel opens directly on card click (no menu popup to dismiss first).
   await expect(page.locator('.genealogy-member-panel h2')).toHaveText('Lê Đình Hòa');
   await page
     .locator('.genealogy-member-panel')
@@ -297,7 +298,7 @@ test('a mother not known by name is saved as a temporary wife first, then the ch
       });
     },
   });
-  await personCard(page).click();
+  await menuButton(page).click();
   await menu(page).getByRole('menuitem', { name: 'Thêm con', exact: true }).click();
   const box = page.getByRole('dialog', { name: 'Thêm con' });
   await box.getByLabel('Họ và tên *').fill('Lê Đình Khang');
@@ -345,7 +346,7 @@ test('a mother not known by name is saved as a temporary wife first, then the ch
 
 test('closing the box with something typed asks first, and nothing is saved', async ({ page }) => {
   const { traffic, errors } = await openTree(page);
-  await personCard(page).click();
+  await menuButton(page).click();
   await menu(page).getByRole('menuitem', { name: 'Thêm con', exact: true }).click();
   const box = page.getByRole('dialog', { name: 'Thêm con' });
   await expect(box.getByLabel('Họ và tên *')).toBeFocused();
@@ -381,7 +382,7 @@ test('a person with no wife yet is led to add one before a child, and told why',
     }),
   });
   const reason = 'Con ruột cần cha mẹ là vợ chồng trên cây';
-  await page.locator('.api-tree-person').filter({ hasText: 'Lê Đình Khang' }).click();
+  await page.getByRole('button', { name: 'Thao tác với Lê Đình Khang', exact: true }).click();
   const khang = page.getByRole('menu', { name: 'Lê Đình Khang', exact: true });
   const child = khang.getByRole('menuitem', { name: 'Thêm con', exact: true });
   await expect(child).toHaveAccessibleDescription(reason);
@@ -424,7 +425,7 @@ test('a link the server refuses opens the saved profile to finish it there', asy
       fullName: 'Lê Đình Tâm',
     }),
   });
-  await personCard(page).click();
+  await menuButton(page).click();
   await menu(page).getByRole('menuitem', { name: 'Thêm vợ/chồng', exact: true }).click();
   const box = page.getByRole('dialog', { name: 'Thêm vợ / chồng' });
   await box.getByLabel('Họ và tên *').fill('Lê Đình Tâm');
@@ -472,7 +473,7 @@ test('a name already on the tree is flagged under the name field, which stays wh
       candidates: lookAlikes,
     }),
   });
-  await personCard(page).click();
+  await menuButton(page).click();
   await menu(page).getByRole('menuitem', { name: 'Thêm con', exact: true }).click();
   const box = page.getByRole('dialog', { name: 'Thêm con' });
   await expect(box).toBeVisible();

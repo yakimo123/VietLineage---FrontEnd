@@ -48,6 +48,11 @@
     opacity 140ms ease,
     background 140ms ease;
 }
+.api-tree-card-tool.is-selected {
+  opacity: 0.92;
+  border-color: #d6c8a8;
+  background: #fffdf8;
+}
 .api-tree-canvas:focus-within .api-tree-card-tool,
 .api-tree-canvas:hover .api-tree-card-tool {
   opacity: 1;

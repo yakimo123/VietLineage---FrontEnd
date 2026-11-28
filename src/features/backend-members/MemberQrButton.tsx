@@ -29,12 +29,12 @@ export function MemberQrButton({
       <button type="button" className="button button-secondary" onClick={() => setOpen(true)}>
         <QrCode size={17} /> Mã QR
       </button>
-      {open && <MemberQr memberId={memberId} name={name} treeId={treeId} onClose={close} />}
+      {open && <MemberQrDialog memberId={memberId} name={name} treeId={treeId} onClose={close} />}
     </>
   );
 }
 
-function MemberQr({
+export function MemberQrDialog({
   memberId,
   name,
   treeId,

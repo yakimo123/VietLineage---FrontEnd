@@ -10,7 +10,6 @@ import {
   MapPin,
   Plus,
   Search,
-  Users,
 } from 'lucide-react';
 import { Badge, EmptyState, PageHeading } from '@/shared/ui';
 import { useGlide } from '@/shared/lib/glide';
@@ -157,7 +156,7 @@ function MembersDirectory({ treeId }: { treeId: number }) {
   const updating = Boolean(result) && search.isFetching && !search.isError;
 
   return (
-    <div className="members-page">
+    <div className="members-page api-members-page">
       {notice && (
         <p className="native-alert native-alert-success" role="status">
           {notice}
@@ -167,8 +166,8 @@ function MembersDirectory({ treeId }: { treeId: number }) {
         title="Danh sách thành viên"
         description={
           trees.length > 1 && activeTree
-            ? `Đang xem cây “${activeTree.name}”${total.data !== undefined ? ` (${total.data} thành viên)` : ''} thuộc dòng họ ${clanName}.`
-            : `Tra cứu hồ sơ ${total.data !== undefined ? `của ${total.data} thành viên ` : ''}thuộc dòng họ ${clanName}.`
+            ? `Cây “${activeTree.name}” · ${clanName}`
+            : `Gia phả dòng họ ${clanName}`
         }
         actions={
           <>
@@ -201,159 +200,44 @@ function MembersDirectory({ treeId }: { treeId: number }) {
           </>
         }
       />
-      <section className="members-summary card" aria-label="Thống kê thành viên">
-        <div>
-          <span>Tổng thành viên</span>
-          <p>
-            <strong>{stat(total.data, total.isPending)}</strong>
-            <small>
-              {generations?.count ? `Thuộc ${generations.count} đời` : 'Hồ sơ trong cây gia phả'}
-            </small>
-          </p>
-        </div>
-        <div>
+      <section className="api-kpi-strip" aria-label="Thống kê thành viên">
+        <button
+          type="button"
+          className={`api-kpi-chip${status === 'all' ? ' is-active' : ''}`}
+          aria-pressed={status === 'all'}
+          onClick={() => update({ status: null })}
+        >
+          <span>Tổng</span>
+          <strong>{stat(total.data, total.isPending)}</strong>
+          {generations?.count ? <small>{generations.count} đời</small> : null}
+        </button>
+        <button
+          type="button"
+          className={`api-kpi-chip${status === 'ALIVE' ? ' is-active' : ''}`}
+          aria-pressed={status === 'ALIVE'}
+          onClick={() => update({ status: status === 'ALIVE' ? null : 'ALIVE' })}
+        >
           <span>Đang sống</span>
-          <p>
-            <strong>{stat(alive.data, alive.isPending)}</strong>
-            <small>Thành viên trong gia phả</small>
-          </p>
-        </div>
-        <div>
+          <strong>{stat(alive.data, alive.isPending)}</strong>
+        </button>
+        <button
+          type="button"
+          className={`api-kpi-chip${status === 'DECEASED' ? ' is-active' : ''}`}
+          aria-pressed={status === 'DECEASED'}
+          onClick={() => update({ status: status === 'DECEASED' ? null : 'DECEASED' })}
+        >
           <span>Đã mất</span>
-          <p>
-            <strong>{stat(deceased.data, deceased.isPending)}</strong>
-            <small>Lưu giữ và tưởng nhớ</small>
-          </p>
-        </div>
-        <div>
-          <span>Chưa rõ tình trạng</span>
-          <p>
-            <strong>{stat(unknownLife, unknownLife === undefined && !total.isError)}</strong>
-            <small>Cần bổ sung thông tin</small>
-          </p>
-        </div>
-      </section>
-      <section className="members-toolbar card" aria-label="Tìm kiếm và bộ lọc">
-        <div className="members-search-row">
-          <label className="members-search">
-            <Search size={19} aria-hidden="true" />
-            <input
-              className="input"
-              type="search"
-              aria-label="Tìm thành viên"
-              aria-describedby="member-results-hint"
-              placeholder="Tìm theo họ tên hoặc tên gọi khác…"
-              value={text}
-              maxLength={255}
-              onChange={(event) => setText(event.target.value)}
-            />
-          </label>
-          <button
-            type="button"
-            className="button button-ghost"
-            onClick={reset}
-            disabled={!activeFilters && !text}
-          >
-            Đặt lại bộ lọc
-          </button>
-        </div>
-        <div className="members-filters">
-          <label className="field">
-            Đời thứ
-            <select
-              className="select"
-              aria-label="Lọc theo đời"
-              value={generation}
-              disabled={!generationOptions.length}
-              onChange={(event) => update({ gen: event.target.value })}
-            >
-              <option value="all">Tất cả các đời</option>
-              {generationOptions.map((value) => (
-                <option value={value} key={value}>
-                  Đời thứ {value}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            Tình trạng
-            <select
-              className="select"
-              aria-label="Lọc tình trạng"
-              value={status}
-              onChange={(event) => update({ status: event.target.value })}
-            >
-              <option value="all">Tất cả tình trạng</option>
-              <option value="ALIVE">Đang sống</option>
-              <option value="DECEASED">Đã mất</option>
-              <option value="MISSING">Mất tích</option>
-              <option value="UNKNOWN">Chưa rõ</option>
-            </select>
-          </label>
-          <label className="field">
-            Giới tính
-            <select
-              className="select"
-              aria-label="Lọc giới tính"
-              value={gender}
-              onChange={(event) => update({ gender: event.target.value })}
-            >
-              <option value="all">Tất cả giới tính</option>
-              <option value="MALE">Nam</option>
-              <option value="FEMALE">Nữ</option>
-              <option value="OTHER">Khác</option>
-              <option value="UNKNOWN">Chưa rõ</option>
-            </select>
-          </label>
-          {owner ? (
-            <label className="api-inline-check">
-              <input
-                type="checkbox"
-                checked={archived}
-                onChange={(event) => update({ archived: event.target.checked ? '1' : null })}
-              />
-              Gồm hồ sơ đã lưu trữ
-            </label>
-          ) : (
-            <div className="members-filter-context">
-              <Users size={20} />
-              <span>
-                Phạm vi gia phả<strong>{clan.name}</strong>
-              </span>
-            </div>
-          )}
-        </div>
-      </section>
-      <div className="members-results-header">
-        <div className="members-result-context">
-          <p className="members-result-count" role="status" aria-live="polite">
-            {search.isError ? (
-              'Chưa tải được kết quả'
-            ) : updating ? (
-              <span className="members-refresh-note">Đang cập nhật kết quả…</span>
-            ) : shownTotal === undefined ? (
-              'Đang tìm…'
-            ) : (
-              <>
-                Hiển thị <strong>{result?.content.length ?? 0}</strong> trong {shownTotal} thành
-                viên
-              </>
-            )}
-          </p>
-          <span id="member-results-hint" className="members-filter-status">
-            {search.isError
-              ? 'Hãy kiểm tra thông báo bên dưới rồi thử lại.'
-              : search.isPlaceholderData
-                ? 'Đang giữ kết quả trước trong khi tải danh sách mới.'
-                : typed.cut
-                  ? `Chỉ tìm theo ${MAX_SEARCH_WORDS} từ đầu: “${typed.text}”.`
-                  : generationFilter && founder
-                    ? `Đời thứ ${generation} tính từ ${founder.fullName}, gồm con cháu trực hệ`
-                    : activeFilters
-                      ? `${activeFilters} điều kiện đang áp dụng`
-                      : 'Tra cứu theo thông tin đã ghi nhận trong hồ sơ'}
-          </span>
-        </div>
+          <strong>{stat(deceased.data, deceased.isPending)}</strong>
+        </button>
+        <button
+          type="button"
+          className={`api-kpi-chip${status === 'UNKNOWN' ? ' is-active' : ''}`}
+          aria-pressed={status === 'UNKNOWN'}
+          onClick={() => update({ status: status === 'UNKNOWN' ? null : 'UNKNOWN' })}
+        >
+          <span>Chưa rõ</span>
+          <strong>{stat(unknownLife, unknownLife === undefined && !total.isError)}</strong>
+        </button>
         <div ref={viewGlide.ref} className="members-view-toggle" aria-label="Kiểu hiển thị">
           <button
             type="button"
@@ -361,7 +245,7 @@ function MembersDirectory({ treeId }: { treeId: number }) {
             aria-pressed={view === 'list'}
             onClick={() => update({ view: null }, true)}
           >
-            <List size={20} />
+            <List size={18} />
           </button>
           <button
             type="button"
@@ -369,10 +253,109 @@ function MembersDirectory({ treeId }: { treeId: number }) {
             aria-pressed={view === 'grid'}
             onClick={() => update({ view: 'grid' }, true)}
           >
-            <LayoutGrid size={19} />
+            <LayoutGrid size={17} />
           </button>
           {viewGlide.pill}
         </div>
+      </section>
+      <section className="api-members-toolbar" aria-label="Tìm kiếm và bộ lọc">
+        <label className="members-search">
+          <Search size={17} aria-hidden="true" />
+          <input
+            className="input"
+            type="search"
+            aria-label="Tìm thành viên"
+            aria-describedby="member-results-hint"
+            placeholder="Tìm theo họ tên hoặc tên gọi khác…"
+            value={text}
+            maxLength={255}
+            onChange={(event) => setText(event.target.value)}
+          />
+        </label>
+        <select
+          className="select"
+          aria-label="Lọc theo đời"
+          value={generation}
+          disabled={!generationOptions.length}
+          onChange={(event) => update({ gen: event.target.value })}
+        >
+          <option value="all">Tất cả các đời</option>
+          {generationOptions.map((value) => (
+            <option value={value} key={value}>
+              Đời thứ {value}
+            </option>
+          ))}
+        </select>
+        <select
+          className="select"
+          aria-label="Lọc tình trạng"
+          value={status}
+          onChange={(event) => update({ status: event.target.value })}
+        >
+          <option value="all">Tất cả tình trạng</option>
+          <option value="ALIVE">Đang sống</option>
+          <option value="DECEASED">Đã mất</option>
+          <option value="MISSING">Mất tích</option>
+          <option value="UNKNOWN">Chưa rõ</option>
+        </select>
+        <select
+          className="select"
+          aria-label="Lọc giới tính"
+          value={gender}
+          onChange={(event) => update({ gender: event.target.value })}
+        >
+          <option value="all">Tất cả giới tính</option>
+          <option value="MALE">Nam</option>
+          <option value="FEMALE">Nữ</option>
+          <option value="OTHER">Khác</option>
+          <option value="UNKNOWN">Chưa rõ</option>
+        </select>
+        {owner && (
+          <label className="api-inline-check">
+            <input
+              type="checkbox"
+              checked={archived}
+              onChange={(event) => update({ archived: event.target.checked ? '1' : null })}
+            />
+            Gồm lưu trữ
+          </label>
+        )}
+        <button
+          type="button"
+          className="button button-ghost"
+          onClick={reset}
+          disabled={!activeFilters && !text}
+        >
+          Đặt lại bộ lọc
+        </button>
+      </section>
+      <div className="members-results-header api-members-meta">
+        <p className="members-result-count" role="status" aria-live="polite">
+          {search.isError ? (
+            'Chưa tải được kết quả'
+          ) : updating ? (
+            <span className="members-refresh-note">Đang cập nhật kết quả…</span>
+          ) : shownTotal === undefined ? (
+            'Đang tìm…'
+          ) : (
+            <>
+              Hiển thị <strong>{result?.content.length ?? 0}</strong> trong {shownTotal} thành viên
+            </>
+          )}
+        </p>
+        <span id="member-results-hint" className="members-filter-status">
+          {search.isError
+            ? 'Hãy kiểm tra thông báo bên dưới rồi thử lại.'
+            : search.isPlaceholderData
+              ? 'Đang giữ kết quả trước trong khi tải danh sách mới.'
+              : typed.cut
+                ? `Chỉ tìm theo ${MAX_SEARCH_WORDS} từ đầu: “${typed.text}”.`
+                : generationFilter && founder
+                  ? `Đời thứ ${generation} tính từ ${founder.fullName}, gồm con cháu trực hệ`
+                  : activeFilters
+                    ? `${activeFilters} điều kiện đang áp dụng`
+                    : ''}
+        </span>
       </div>
       <div ref={listMotion} className="api-member-results" data-member-results="">
         {search.isError ? (

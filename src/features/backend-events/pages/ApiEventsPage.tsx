@@ -279,18 +279,17 @@ function EventsDirectory() {
             : 'Sự kiện trong tháng';
 
   return (
-    <div className="events-page">
+    <div className="events-page api-events-page">
       <header className="events-page-header">
         <div>
           <h1 ref={pageTitle} tabIndex={-1}>
             Sự kiện dòng họ
           </h1>
-          <p>Ngày giỗ, cuộc họp, hoạt động khuyến học và các dịp sum họp của dòng họ.</p>
         </div>
         <div className="events-header-actions">
           <span className="event-scope-pill">
             <Users size={14} aria-hidden="true" />
-            Phạm vi: {clan.name}
+            {clan.name}
           </span>
           {owner && (
             <div className="events-header-buttons">
@@ -299,11 +298,11 @@ function EventsDirectory() {
                 className="button button-secondary"
                 onClick={() => setPlacesOpen(true)}
               >
-                <MapPin size={18} aria-hidden="true" />
+                <MapPin size={17} aria-hidden="true" />
                 Địa điểm
               </button>
               <Link className="button button-primary" to="/events/new">
-                <Plus size={19} aria-hidden="true" />
+                <Plus size={18} aria-hidden="true" />
                 Tạo sự kiện
               </Link>
             </div>
@@ -311,59 +310,76 @@ function EventsDirectory() {
         </div>
       </header>
       {placesOpen && owner && <PlacesSheet onClose={() => setPlacesOpen(false)} />}
-      <div className="event-metrics">
-        <div className="card event-metric">
-          <div className="event-metric-label">
-            <span>Sự kiện sắp tới</span>
-            <CalendarDays aria-hidden="true" />
-          </div>
-          <div className="event-metric-value">
-            <strong>{count(upcoming.data, upcoming.isPending)}</strong>
-            <small>Đã công bố, chưa kết thúc</small>
-          </div>
-        </div>
-        <div className="card event-metric">
-          <div className="event-metric-label event-metric-gold">
-            <span>Ngày giỗ sắp tới</span>
-            <Flame aria-hidden="true" />
-          </div>
-          <div className="event-metric-value">
-            <strong>{count(memorials.data, memorials.isPending)}</strong>
-            <small>Trong 12 tháng tới</small>
-          </div>
-        </div>
-        <div className="card event-metric">
-          <div className="event-metric-label">
-            <span>Trong tháng đang xem</span>
-            <LayoutList aria-hidden="true" />
-          </div>
-          <div className="event-metric-value">
-            <strong>
-              {count(
-                monthEvents.isError
-                  ? undefined
-                  : monthEvents.data?.content.filter((event) => event.status !== 'CANCELLED')
-                      .length,
-                loadingMonth,
-              )}
-            </strong>
-            <small>
-              Tháng {month}/{year}
-            </small>
-          </div>
-        </div>
-        <div className="card event-metric">
-          <div className="event-metric-label">
-            <span>{owner ? 'Bản nháp chờ công bố' : 'Sự kiện đã diễn ra'}</span>
-            {owner ? <FileClock aria-hidden="true" /> : <CalendarCheck2 aria-hidden="true" />}
-          </div>
-          <div className="event-metric-value">
-            <strong>
-              {owner ? count(drafts.data, drafts.isPending) : count(past.data, past.isPending)}
-            </strong>
-            <small>{owner ? 'Thành viên chưa thấy' : 'Trong lịch dòng họ'}</small>
-          </div>
-        </div>
+      <div className="api-event-kpi-strip" aria-label="Thống kê sự kiện">
+        <button
+          type="button"
+          className={`api-event-kpi-chip${status === 'upcoming' ? ' is-active' : ''}`}
+          aria-pressed={status === 'upcoming'}
+          onClick={() => {
+            setDaySelection(null);
+            update({ status: status === 'upcoming' ? null : 'upcoming' });
+          }}
+        >
+          <CalendarDays size={15} aria-hidden="true" />
+          <span>Sự kiện sắp tới</span>
+          <strong>{count(upcoming.data, upcoming.isPending)}</strong>
+        </button>
+        <button
+          type="button"
+          className={`api-event-kpi-chip is-gold${type === 'MEMORIAL' ? ' is-active' : ''}`}
+          aria-pressed={type === 'MEMORIAL'}
+          onClick={() => {
+            setDaySelection(null);
+            update({ type: type === 'MEMORIAL' ? null : 'MEMORIAL' });
+          }}
+        >
+          <Flame size={15} aria-hidden="true" />
+          <span>Ngày giỗ (12 tháng)</span>
+          <strong>{count(memorials.data, memorials.isPending)}</strong>
+        </button>
+        <span className="api-event-kpi-chip is-static">
+          <LayoutList size={15} aria-hidden="true" />
+          <span>
+            Tháng {month}/{year}
+          </span>
+          <strong>
+            {count(
+              monthEvents.isError
+                ? undefined
+                : monthEvents.data?.content.filter((event) => event.status !== 'CANCELLED').length,
+              loadingMonth,
+            )}
+          </strong>
+        </span>
+        {owner ? (
+          <button
+            type="button"
+            className={`api-event-kpi-chip${status === 'draft' ? ' is-active' : ''}`}
+            aria-pressed={status === 'draft'}
+            onClick={() => {
+              setDaySelection(null);
+              update({ status: status === 'draft' ? null : 'draft' });
+            }}
+          >
+            <FileClock size={15} aria-hidden="true" />
+            <span>Bản nháp</span>
+            <strong>{count(drafts.data, drafts.isPending)}</strong>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={`api-event-kpi-chip${status === 'past' ? ' is-active' : ''}`}
+            aria-pressed={status === 'past'}
+            onClick={() => {
+              setDaySelection(null);
+              update({ status: status === 'past' ? null : 'past' });
+            }}
+          >
+            <CalendarCheck2 size={15} aria-hidden="true" />
+            <span>Đã diễn ra</span>
+            <strong>{count(past.data, past.isPending)}</strong>
+          </button>
+        )}
       </div>
       <div className="event-toolbar card">
         <div className="event-toolbar-main">

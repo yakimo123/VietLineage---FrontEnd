@@ -12,6 +12,9 @@ import {
   Heart,
   MapPin,
   Pencil,
+  Printer,
+  QrCode,
+  Share2,
   ShieldCheck,
   Trash2,
   UserRound,
@@ -30,8 +33,8 @@ import { ApiError } from '@/shared/api/client';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import { MemberMediaSection } from '@/features/backend-heritage/MemberMediaSection';
-import { ProfileShareButton } from '@/features/backend-profile-share/ProfileShareButton';
-import { MemberQrButton } from './MemberQrButton';
+import { ProfileShareDialog } from '@/features/backend-profile-share/ProfileShareButton';
+import { MemberQrDialog } from './MemberQrButton';
 import {
   problemKind,
   WorkspaceProblem,
@@ -233,8 +236,33 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
   const evidence = useMemberEvidence(treeId, member.id);
   const mine = myLink.data?.memberId === member.id;
   const deceased = member.lifeStatus === 'DECEASED';
-  const tab = resolveProfileTab(searchParams.get('tab'), false);
+  // Drop the redundant “Tiểu sử” tab (biography already lives in Hồ sơ); `?tab=story` focuses it.
+  const detailTabs = useMemo(() => memberProfileTabs.filter((item) => item.key !== 'story'), []);
+  const requestedTab = resolveProfileTab(searchParams.get('tab'), false);
+  const tab: MemberProfileTab = requestedTab === 'story' ? 'overview' : requestedTab;
   const tabGlide = useGlide<HTMLDivElement>(tab);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(() => searchParams.get('qr') === '1');
+  const closeQr = () => {
+    setQrOpen(false);
+    if (searchParams.has('qr')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('qr');
+      setSearchParams(next, { replace: true });
+    }
+  };
+  useEffect(() => {
+    if (searchParams.get('qr') === '1') setQrOpen(true);
+  }, [searchParams]);
+  useEffect(() => {
+    if (searchParams.get('tab') !== 'story') return;
+    const frame = requestAnimationFrame(() => {
+      document
+        .getElementById('member-story-section')
+        ?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [member.id, searchParams]);
   const setTab = (value: MemberProfileTab) => {
     const next = new URLSearchParams(searchParams);
     next.set('tab', value);
@@ -357,10 +385,16 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
 
   return (
     <div className="member-detail-page">
-      <Link className="members-back-link" to="/members">
-        <ArrowLeft size={17} />
-        Tất cả thành viên
-      </Link>
+      <div className="api-member-topbar">
+        <Link className="members-back-link" to="/members">
+          <ArrowLeft size={17} />
+          Tất cả thành viên
+        </Link>
+        <span className="api-member-eyebrow">
+          {mine ? 'HỒ SƠ CỦA BẠN' : 'HỒ SƠ GIA PHẢ'}
+          {generation ? ` · ĐỜI THỨ ${generation}` : ''}
+        </span>
+      </div>
       {(created || updated || proposed) && (
         <div className="members-notice" role="status">
           {proposed && !created && !updated ? (
@@ -388,30 +422,6 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
           </p>
         </div>
       )}
-      <div className="member-detail-heading">
-        <div>
-          <p>HỒ SƠ GIA PHẢ{generation ? ` · ĐỜI THỨ ${generation}` : ''}</p>
-          <h2>{mine ? 'Hồ sơ của bạn' : 'Chi tiết thành viên'}</h2>
-        </div>
-        <div className="inline-actions">
-          {(owner || mine) && (
-            <ProfileShareButton
-              subject={{ kind: 'MEMBER', treeId, memberId: member.id, version: member.version }}
-              name={member.fullName}
-              needsConsent={!mine && member.lifeStatus !== 'DECEASED'}
-              preview={{
-                fullName: member.fullName,
-                avatarUrl: member.avatarUrl ?? undefined,
-                gender: member.gender ?? undefined,
-                birthDate: member.birthDate ?? undefined,
-                deathDate: member.deathDate ?? undefined,
-                hometown: member.hometown ?? undefined,
-                biography: member.biography ?? undefined,
-              }}
-            />
-          )}
-        </div>
-      </div>
       {mine && (
         <section className="member-self-banner">
           <ShieldCheck size={22} />
@@ -467,46 +477,83 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
               </span>
             </div>
           </div>
-          <div className="member-detail-header-actions">
-            <div className="inline-actions">
-              <Link className="button button-primary" to={`/tree?focus=${member.id}`}>
-                <GitFork size={17} />
-                Xem trên gia phả
+          <div className="member-detail-header-actions api-member-actions">
+            <Link className="button button-primary" to={`/tree?focus=${member.id}`}>
+              <GitFork size={17} aria-hidden="true" />
+              Xem trên cây
+            </Link>
+            {!member.archived && (
+              <Link className="button button-secondary" to={`/members/${member.id}/edit`}>
+                <Pencil size={16} aria-hidden="true" />
+                {owner ? 'Chỉnh sửa' : 'Đề xuất chỉnh sửa'}
               </Link>
-              {!member.archived && (
-                <Link className="button button-secondary" to={`/members/${member.id}/edit`}>
-                  <Pencil size={16} />
-                  {owner ? 'Chỉnh sửa' : 'Đề xuất chỉnh sửa'}
-                </Link>
+            )}
+            <MoreActions text="Chia sẻ" icon={<Share2 size={16} aria-hidden="true" />}>
+              {(owner || mine) && (
+                <button type="button" onClick={() => setShareOpen(true)}>
+                  <Share2 size={16} aria-hidden="true" />
+                  Chia sẻ hồ sơ
+                </button>
               )}
-            </div>
-            <div className="inline-actions">
-              <Link className="button button-secondary" to={`/relationships?from=${member.id}`}>
-                <Heart size={16} />
-                Tìm quan hệ
+              <button type="button" onClick={() => setQrOpen(true)}>
+                <QrCode size={16} aria-hidden="true" />
+                Mã QR
+              </button>
+              <button type="button" onClick={() => window.print()}>
+                <Printer size={16} aria-hidden="true" />
+                In hồ sơ
+              </button>
+            </MoreActions>
+            <MoreActions>
+              <Link to={`/relationships?from=${member.id}`}>
+                <Heart size={16} aria-hidden="true" />
+                Tra xưng hô
               </Link>
-              <Link className="button button-secondary" to={`/family-records?member=${member.id}`}>
-                <BookOpen size={16} />
-                Quan hệ & tư liệu
+              <Link to={`/family-records?member=${member.id}`}>
+                <BookOpen size={16} aria-hidden="true" />
+                Quan hệ &amp; tư liệu
               </Link>
-              <MemberQrButton memberId={member.id} name={member.fullName} treeId={treeId} />
-              <MoreActions>
-                <Link to={`/requests?member=${member.id}`}>
-                  <ShieldCheck size={16} aria-hidden="true" />
-                  Gửi phản ánh về hồ sơ
-                </Link>
-              </MoreActions>
-            </div>
+              <Link to={`/requests?member=${member.id}`}>
+                <ShieldCheck size={16} aria-hidden="true" />
+                Gửi phản ánh về hồ sơ
+              </Link>
+            </MoreActions>
           </div>
         </div>
       </section>
+      {(owner || mine) && (
+        <ProfileShareDialog
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+          subject={{ kind: 'MEMBER', treeId, memberId: member.id, version: member.version }}
+          name={member.fullName}
+          needsConsent={!mine && member.lifeStatus !== 'DECEASED'}
+          preview={{
+            fullName: member.fullName,
+            avatarUrl: member.avatarUrl ?? undefined,
+            gender: member.gender ?? undefined,
+            birthDate: member.birthDate ?? undefined,
+            deathDate: member.deathDate ?? undefined,
+            hometown: member.hometown ?? undefined,
+            biography: member.biography ?? undefined,
+          }}
+        />
+      )}
+      {qrOpen && (
+        <MemberQrDialog
+          memberId={member.id}
+          name={member.fullName}
+          treeId={treeId}
+          onClose={closeQr}
+        />
+      )}
       <div
         ref={tabGlide.ref}
         className="member-detail-tabs"
         role="tablist"
         aria-label="Nội dung hồ sơ"
       >
-        {memberProfileTabs.map((item, index) => (
+        {detailTabs.map((item, index) => (
           <button
             key={item.key}
             type="button"
@@ -516,10 +563,10 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
             aria-controls={`member-${member.id}-panel-${item.key}`}
             tabIndex={tab === item.key ? 0 : -1}
             onKeyDown={(event) => {
-              const next = nextTabIndex(event.key, index, memberProfileTabs.length);
+              const next = nextTabIndex(event.key, index, detailTabs.length);
               if (next === null || event.ctrlKey || event.altKey || event.metaKey) return;
               event.preventDefault();
-              const target = memberProfileTabs[next]!;
+              const target = detailTabs[next]!;
               setTab(target.key);
               document.getElementById(`member-${member.id}-tab-${target.key}`)?.focus();
             }}
@@ -579,54 +626,6 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
               Dòng thời gian được ghép từ ngày tháng và quan hệ đã ghi trong cây gia phả.
             </p>
           </section>
-        ) : tab === 'story' ? (
-          <div className="member-detail-columns">
-            <div className="member-detail-main">
-              <section className="card member-section">
-                <h2>
-                  <BookOpen size={21} />
-                  Tiểu sử chi tiết
-                </h2>
-                <p className="member-biography">
-                  {member.biography || 'Chưa có nội dung tiểu sử.'}
-                </p>
-                {!member.archived && (
-                  <Link className="button button-secondary" to={`/members/${member.id}/edit`}>
-                    {owner ? 'Bổ sung câu chuyện' : 'Đề xuất bổ sung câu chuyện'}
-                  </Link>
-                )}
-              </section>
-              {deceased && (
-                <section className="card member-section">
-                  <h2>
-                    <CalendarDays size={21} />
-                    Dấu mốc cuộc đời
-                  </h2>
-                  <ol className="member-life-timeline">
-                    {lifeMoments(member, relatives)
-                      .filter((moment) => moment.key === 'birth' || moment.key === 'death')
-                      .map((moment) => (
-                        <li key={moment.key}>
-                          <time>{moment.when}</time>
-                          <strong>{moment.title}</strong>
-                          <p>{moment.text}</p>
-                        </li>
-                      ))}
-                  </ol>
-                </section>
-              )}
-            </div>
-            <aside className="member-detail-aside">
-              <section className="card member-section">
-                <h2>
-                  <Heart size={21} />
-                  Quan hệ gia đình
-                </h2>
-                {relativeCards(true)}
-              </section>
-              {sources}
-            </aside>
-          </div>
         ) : (
           <div className="member-detail-columns">
             <div className="member-detail-main">
@@ -679,14 +678,20 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                   </>
                 )}
               </section>
-              <section className="card member-section">
+              <section id="member-story-section" className="card member-section">
                 <h2>
                   <BookOpen size={21} />
-                  Tiểu sử và câu chuyện cuộc đời
+                  Tiểu sử chi tiết
                 </h2>
                 <p className="member-biography">
                   {member.biography || 'Câu chuyện của thành viên đang chờ được bổ sung.'}
                 </p>
+                {!member.archived && (
+                  <Link className="members-table-action" to={`/members/${member.id}/edit`}>
+                    {owner ? 'Bổ sung câu chuyện' : 'Đề xuất bổ sung câu chuyện'}
+                    <ArrowRight size={15} />
+                  </Link>
+                )}
               </section>
               <section className="card member-section">
                 <h2>

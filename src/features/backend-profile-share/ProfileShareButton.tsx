@@ -25,17 +25,26 @@ type Props = {
   preview: PublicProfile['fields'];
   needsConsent?: boolean;
 };
-export function ProfileShareButton(props: Props) {
-  const [open, setOpen] = useState(false);
+export function ProfileShareDialog({
+  open,
+  onClose,
+  ...props
+}: Props & { open: boolean; onClose: () => void }) {
   const { session } = useSession();
   const scope = `${session?.user.id}:${tokenSessionEpoch()}:${shareEndpoint(props.subject)}`;
+  if (!open) return null;
+  return <ShareDialog key={scope} {...props} onClose={onClose} />;
+}
+
+export function ProfileShareButton(props: Props) {
+  const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" className="button button-secondary" onClick={() => setOpen(true)}>
         <Share2 size={17} />
         Chia sẻ hồ sơ
       </button>
-      {open && <ShareDialog key={scope} {...props} onClose={() => setOpen(false)} />}
+      <ProfileShareDialog {...props} open={open} onClose={() => setOpen(false)} />
     </>
   );
 }

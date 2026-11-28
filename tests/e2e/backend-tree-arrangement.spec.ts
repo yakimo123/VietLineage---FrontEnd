@@ -375,7 +375,7 @@ test('desktop editor controls and menu fit projector and desktop widths', async 
       expect(toolbar.height).toBeLessThan(80);
       expect(Math.abs(legend.y - (toolbar.y + toolbar.height))).toBeLessThan(2);
     }
-    await page.locator('#api-tree-member-9').click();
+    await page.getByRole('button', { name: 'Thao tác với Nguyễn Văn Khải', exact: true }).click();
     await expect(page.getByRole('menu', { name: 'Nguyễn Văn Khải', exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`tree-menu-${width}.png`), fullPage: true });
     await page.keyboard.press('Escape');

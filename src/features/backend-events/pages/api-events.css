@@ -842,3 +842,109 @@
     animation: workspace-content-enter var(--motion-selection) ease-out;
   }
 }
+
+/* N10: 720p density on /events & sticky compact header on non-info event tabs */
+.api-events-page .events-page-header {
+  margin-bottom: 10px;
+  align-items: center;
+}
+.api-events-page .events-page-header h1 {
+  font-size: 26px;
+}
+.api-event-kpi-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.api-event-kpi-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 5px 12px;
+  border: 1px solid #dfd7c7;
+  border-radius: 999px;
+  background: #fbf8f1;
+  color: #455047;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.api-event-kpi-chip.is-static {
+  cursor: default;
+}
+.api-event-kpi-chip:not(.is-static):hover {
+  border-color: var(--gold-border);
+  background: #fffdf8;
+}
+.api-event-kpi-chip.is-active {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--green);
+}
+.api-event-kpi-chip.is-gold svg {
+  color: var(--gold-text);
+}
+.api-event-kpi-chip strong {
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-figures);
+}
+.api-events-page .event-toolbar {
+  padding: 10px 14px;
+  margin-bottom: 12px;
+}
+.event-compact-bar {
+  position: sticky;
+  top: 10px;
+  z-index: 12;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  margin-bottom: 10px;
+  background: #fbf8f1;
+  box-shadow: 0 4px 12px rgb(1 45 29 / 6%);
+}
+.event-compact-bar .back-link {
+  margin: 0;
+  white-space: nowrap;
+}
+.event-compact-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.event-compact-title {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin: 0;
+  color: var(--green);
+  font-size: 18px;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.event-compact-actions {
+  margin-left: auto;
+}
+.event-compact-actions .button {
+  min-height: 34px;
+  padding: 5px 12px;
+  font-size: 13px;
+}

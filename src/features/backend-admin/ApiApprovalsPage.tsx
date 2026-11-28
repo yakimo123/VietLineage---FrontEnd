@@ -237,38 +237,40 @@ function ProposalApprovals({ treeId, reportCount }: { treeId: number; reportCoun
         title="Trung tâm xử lý"
         description="Đối chiếu thông tin, quan hệ gia đình và lý do trước khi cập nhật vào gia phả."
       />
-      <ProcessingTabs
-        section="proposals"
-        proposalCount={all.filter((item) => item.status === 'PENDING').length}
-        reportCount={reportCount}
-      />
+      <div className="api-approvals-bar">
+        <ProcessingTabs
+          section="proposals"
+          proposalCount={all.filter((item) => item.status === 'PENDING').length}
+          reportCount={reportCount}
+        />
+        <div
+          ref={tabGlide.ref}
+          className="admin-status-tabs api-approvals-status-tabs"
+          role="tablist"
+          aria-label="Trạng thái phê duyệt"
+        >
+          {tabs.map(({ value, label }) => (
+            <button
+              key={value}
+              ref={tab === value ? activeTab : undefined}
+              type="button"
+              role="tab"
+              aria-selected={tab === value}
+              className={tab === value ? 'active' : ''}
+              onClick={() => setTab(value)}
+            >
+              {label}
+              <span>{all.filter((item) => item.status === value).length}</span>
+            </button>
+          ))}
+          {tabGlide.pill}
+        </div>
+      </div>
       {feedback && !proposals.isError && (
         <p key={feedback} className="admin-feedback" role="status">
           <SavedMark size={18} /> {feedback}
         </p>
       )}
-      <div
-        ref={tabGlide.ref}
-        className="admin-status-tabs"
-        role="tablist"
-        aria-label="Trạng thái phê duyệt"
-      >
-        {tabs.map(({ value, label }) => (
-          <button
-            key={value}
-            ref={tab === value ? activeTab : undefined}
-            type="button"
-            role="tab"
-            aria-selected={tab === value}
-            className={tab === value ? 'active' : ''}
-            onClick={() => setTab(value)}
-          >
-            {label}
-            <span>{all.filter((item) => item.status === value).length}</span>
-          </button>
-        ))}
-        {tabGlide.pill}
-      </div>
       <section className="card admin-filter-bar">
         <label className="admin-search">
           <Search size={18} />

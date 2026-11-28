@@ -104,17 +104,39 @@ export function WebsiteTreeView({
     return { total: list.length, male, female, unknown, gens };
   }, [activeGraph, numbered, maxGeneration, layout]);
 
-  const fitCanvas = () => {
+  const fitCanvas = (readableInitial = false) => {
     const viewport = scrollRef.current;
     if (!viewport || !layout) return;
     const availableW = Math.max(240, viewport.clientWidth - 40);
     const availableH = Math.max(260, viewport.clientHeight - 40);
-    const next = Math.min(1, availableW / layout.width, availableH / layout.height);
-    setZoom(Math.max(0.35, Math.floor(next * 100) / 100));
-    viewport.scrollTo({ left: 0, top: 0 });
+    // Initial view fits horizontally with a readable floor so card text stays >= 11px on 720p (N10b).
+    const next = readableInitial
+      ? Math.max(0.68, Math.min(1, availableW / layout.width))
+      : Math.max(0.42, Math.min(1, availableW / layout.width, availableH / layout.height));
+    const rounded = Math.floor(next * 100) / 100;
+    setZoom(rounded);
+    requestAnimationFrame(() => {
+      const box = scrollRef.current;
+      if (!box) return;
+      const founderId = numbered?.founder?.id;
+      const founderEl = founderId ? document.getElementById(memberDomId(founderId)) : null;
+      if (readableInitial && founderEl) {
+        const vRect = box.getBoundingClientRect();
+        const eRect = founderEl.getBoundingClientRect();
+        box.scrollTo({
+          left: Math.max(
+            0,
+            box.scrollLeft + eRect.left - vRect.left - box.clientWidth / 2 + eRect.width / 2,
+          ),
+          top: 0,
+        });
+      } else {
+        box.scrollTo({ left: 0, top: 0 });
+      }
+    });
   };
 
-  // Auto-fit once per tree + filter state so the diagram greets the reader whole and centered.
+  // Auto-fit once per tree + filter state so the diagram greets the reader readable and centered.
   const fitKey = `${treeId}:${hideSpouses}:${maxGeneration}:${layout?.width ?? 0}`;
   useEffect(() => {
     if (viewMode !== 'diagram' || !layout || memberId !== null) return;
@@ -122,7 +144,7 @@ export function WebsiteTreeView({
     const frame = requestAnimationFrame(() => {
       if (!scrollRef.current || scrollRef.current.clientWidth <= 0) return;
       fittedRef.current = fitKey;
-      fitCanvas();
+      fitCanvas(true);
     });
     return () => cancelAnimationFrame(frame);
   });
@@ -417,7 +439,7 @@ export function WebsiteTreeView({
               type="button"
               className="api-clan-tree-fit"
               aria-label="Vừa khung phả đồ"
-              onClick={fitCanvas}
+              onClick={() => fitCanvas(false)}
             >
               <Maximize size={13} aria-hidden="true" />
               Vừa khung
