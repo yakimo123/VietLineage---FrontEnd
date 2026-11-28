@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Share2 } from 'lucide-react';
 import { PanelDialog } from '@/features/backend-workspace/PanelDialog';
@@ -10,6 +11,7 @@ import {
   fieldLabels,
   fieldNames,
   profileShareRepository,
+  publicProfileSchema,
   shareEndpoint,
   shareUrl,
   type PublicProfile,
@@ -26,7 +28,16 @@ type Props = {
   needsConsent?: boolean;
 };
 export function ProfileShareButton(props: Props) {
-  const [open, setOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [open, setOpen] = useState(params.get('qr') === '1');
+  const close = () => {
+    setOpen(false);
+    if (params.has('qr')) {
+      const next = new URLSearchParams(params);
+      next.delete('qr');
+      setParams(next, { replace: true });
+    }
+  };
   const { session } = useSession();
   const scope = `${session?.user.id}:${tokenSessionEpoch()}:${shareEndpoint(props.subject)}`;
   return (
@@ -35,7 +46,7 @@ export function ProfileShareButton(props: Props) {
         <Share2 size={17} />
         Chia sẻ hồ sơ
       </button>
-      {open && <ShareDialog key={scope} {...props} onClose={() => setOpen(false)} />}
+      {open && <ShareDialog key={scope} {...props} onClose={close} />}
     </>
   );
 }
@@ -153,11 +164,14 @@ function ShareForm({
       setBusy(false);
     }
   };
-  const selectedPreview = Object.fromEntries(
-    Object.entries(preview).filter(
-      ([key, value]) => fields.includes(key as ShareField) && value != null,
+  const selectedPreview = publicProfileSchema.parse({
+    kind: subject.kind,
+    fields: Object.fromEntries(
+      Object.entries(preview).filter(
+        ([key, value]) => fields.includes(key as ShareField) && value != null,
+      ),
     ),
-  ) as PublicProfile['fields'];
+  }).fields;
   const local = url && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname);
   return (
     <PanelDialog
@@ -255,6 +269,8 @@ function ShareForm({
           </div>
           {error && <p role="alert">{error}</p>}
           {message && <p role="status">{message}</p>}
+        </div>
+        <div className="profile-share-preview">
           {url && (
             <div className="profile-share-result">
               {image ? (
@@ -297,10 +313,12 @@ function ShareForm({
               </div>
             </div>
           )}
-        </div>
-        <div className="profile-share-preview">
-          <p className="eyebrow">XEM TRƯỚC CÁC MỤC ĐÃ CHỌN</p>
-          <ProfileCard profile={{ kind: subject.kind, fields: selectedPreview }} />
+          {!url && (
+            <>
+              <p className="eyebrow">XEM TRƯỚC CÁC MỤC ĐÃ CHỌN</p>
+              <ProfileCard profile={{ kind: subject.kind, fields: selectedPreview }} />
+            </>
+          )}
         </div>
       </div>
     </PanelDialog>

@@ -2086,3 +2086,14 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   - Mock desktop browser (`desktop-home-upgrade`, `desktop-public-display`, `desktop-navigation`, `desktop-tree-geometry`): đã sửa 1 assertion cũ `'đang được phát triển'` → `'Thư viện di sản'` ở `desktop-home-upgrade.spec.ts:126` và re-verify **PASS**.
   - Kiểm tra trực quan trên Docker BE thật (`127.0.0.1:18080`, đã khôi phục mẫu gốc `RONG_MAY`): mọi màn hình Desktop `1280×720` & Mobile `390×844` có `overflowX = 0`.
   - Push thẳng lên `main` sau khi rebase sạch trên PR #7 (`0b70a6b`) theo xác nhận trực tiếp của Duy (`"đẩy lên main đi được ko, mất nhiều nhánh tùm lum"`), dùng đúng git author `dbao3175 <duytnbce180461@fpt.edu.vn>`, không gắn `Co-Authored-By`.
+
+## Codex — 27/11/2026: Chia sẻ hồ sơ bằng link/QR
+
+- Đã tích hợp chia sẻ hồ sơ ở trang thành viên (owner hoặc confirmed self) và tài khoản cá nhân (không cần gắn gia phả). Chọn trường, xác nhận đồng ý khi chia sẻ hộ người còn sống, thời hạn, tạo/thay thế, thu hồi, sao chép link và tải QR PNG. QR sinh tại client.
+- Trang `/shared/profiles/:token` ở ngoài SessionGate, chỉ gọi endpoint public, không gửi auth, no-store/no-referrer/noindex, không fallback mock; không giữ dữ liệu khi server từ chối. Token chỉ lưu trong state của hộp đang mở.
+- Hoàn thiện sau cập nhật checkout: bỏ chỗ gọi MemberQrButton cũ còn sót gây TS2304, giữ shortcut `?qr=1` mở hộp chia sẻ mới, đặt QR/link/download ở cột phải để đủ màn 1280x720; preview lọc theo schema public để không lộ rawText của ngày.
+- BE: module profileshare và 7 endpoint, migration V29/V25/V26 theo lineage; contract `../VietLineage/docs/frontend/18-profile-sharing-api.md`. Owner là chủ dòng họ thực tế; chức danh/role không tự cấp quyền. Người chưa có tài khoản vẫn được owner chia sẻ. Người nhận link không cần đăng nhập.
+- Verify lượt cuối: typecheck, lint, unit 1385/1385 (148 file), build, build:mock, check:api-build PASS; Prettier file chia sẻ PASS. Format:check toàn repo ở lượt trước fail 834 file, không format cả dự án.
+- Browser API 380 ca: 373 pass, 1 fail, 6 skip. Bốn ca profile-share và QR shortcut PASS. Lỗi ngoài phạm vi: `backend-workspace.spec.ts:199` đo offset.fits sau fit cây; chạy riêng 1 ca vẫn fail. Không sửa tree layout/test để che lỗi. Log BE `target/profile-share-all-api.log`, `target/profile-share-workspace-recheck.log`; screenshot `test-results/profile-share-desktop.png`, `profile-share-public.png` đã xem.
+- BE focused clean install 127/127 PASS; native PostgreSQL17 riêng 31/31 PASS; HTTP thật H2 riêng 27/27 PASS gồm đăng ký/OTP mail mock/login/share/read/revoke, không dùng DB thật. Full H2 có 3 lỗi nền ở committee migration/SePay như memory BE.
+- Chưa rollout DB đang chạy. Cần đúng Flyway lineage/target và public origin FE để quét được từ thiết bị khác. Không commit/push trong phiên này. Tư vấn cơ chế nhiệm kỳ chưa sửa lifecycle.
