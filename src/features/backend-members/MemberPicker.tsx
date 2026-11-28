@@ -58,7 +58,7 @@ export function MemberPicker({
   error?: string;
   disabled?: boolean;
   required?: boolean;
-  /** `card`: the tall Stitch selector used on “Tìm kiếm quan hệ”. */
+  /** `card`: the tall Stitch selector used on “Tra xưng hô”. */
   variant?: 'field' | 'card';
   /** One-click choices offered while nothing is chosen; never chosen automatically. */
   suggestions?: { id: number; label: string }[];

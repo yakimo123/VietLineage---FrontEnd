@@ -66,7 +66,7 @@ async function openChild(page: Page, extra: Record<string, Handler> = {}) {
     .first()
     .click();
   await expect(personCard(page)).toBeVisible();
-  await personCard(page).click();
+  await page.getByRole('button', { name: 'Thao tác với Lê Đình Hòa', exact: true }).click();
   await page
     .getByRole('menu', { name: 'Lê Đình Hòa', exact: true })
     .getByRole('menuitem', { name: 'Thêm con', exact: true })

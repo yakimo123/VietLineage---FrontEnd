@@ -239,24 +239,25 @@ export function ApiWebsitePage() {
     );
 
   const stageKey = memberId ? `member:${memberId}` : '';
+  const isSubtab = activeTab !== 'home';
 
   return (
     <SiteStage screen={stageKey}>
       <ScreenTransition key="page">
         <div
-          className={presentation.className}
+          className={`${presentation.className}${isSubtab ? ' is-subtab-screen' : ''}`}
           data-theme={presentation.code}
           style={themeStyle}
           id="trang-chu"
         >
-          <header className="api-clan-site-head">
-            {CLAN_ATMOSPHERE[presentation.code] && (
+          <header className={`api-clan-site-head${isSubtab ? ' is-subtab-head' : ''}`}>
+            {!isSubtab && CLAN_ATMOSPHERE[presentation.code] && (
               <HeritageAtmosphereCanvas
                 variant={CLAN_ATMOSPHERE[presentation.code]}
                 className="api-clan-atmosphere"
               />
             )}
-            <div className="api-clan-site-banner">
+            <div className={`api-clan-site-banner${isSubtab ? ' is-compact' : ''}`}>
               <p className="api-clan-site-caption">
                 TRANG DÒNG HỌ · {clan.name.toLocaleUpperCase('vi')}
               </p>

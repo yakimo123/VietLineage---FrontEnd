@@ -14,7 +14,7 @@
 - DB local đã backup + rehearsal rồi Flyway V25, dữ liệu donation/refund giữ nguyên; BE8080 Java17 trong IntelliJ có API mới, FE5173 hoạt động. H2/mailbox/probe/nativePG tạm đã dừng, cloneDB đã xóa, backup retained. Artifacts E:/SEP_490/target/event-responsibility-2026-11-17.
 - Chưa commit/push; nhánh codex/donation-sepay-refunds, giữ fix snapshot donation local và stash. FE chỉ push nhánh riêng khi user yêu cầu. Contract/validation chi tiết BE docs/event-responsibility-2026-11-17.md.
 
-Cập nhật: **27/11/2026 (01:50) — Antigravity: hoàn tất toàn bộ Gói 1 (UI/UX luồng cốt lõi) + Gói 2 (đại tu Website dòng họ: 2 mẫu hiện đại Mặc định/Xanh thanh nhã, Truyền thống chuẩn Noto Serif, giữ mẫu động Cổ trang sơn son, đồng bộ Rồng phượng/Rồng mây, trang đọc bài giữ mẫu, Mobile giữ song long) + góp ý Mentor 26/11 (EventTimeline 5 chặng, bỏ hoàn toàn radio Chính thức/Kiểm thử trên Lập kế hoạch dự toán thay bằng Tiền mặt & Chuyển khoản) + lập tài liệu Gói 3 gửi BE Hùng (`CAP/DanhSach_CanFix_BE_Goi3_GuiHung_2026-11-27.md`). Đã kiểm đủ 7 cổng FE + trọn bộ CI API browser + mock desktop, commit & push thẳng lên `main` theo lệnh trực tiếp của Duy.**
+Cập nhật: **28/11/2026 (tối) — Antigravity: commit mốc gói 45 tệp của Claude (`9219c84`) + hoàn tất gói P1 bố cục 720p & UX (N15, N11, N10/N10b/N10c, giữ nguyên N12 theo chốt Duy), xác minh đủ 7/7 cổng FE (unit 152 tệp / 1.397 test), 250+ test E2E API và 21/21 hồi quy mock desktop, rồi push 1 lần lên `origin/main`.** Xem mục cuối; các mục trước giữ làm lịch sử.
 
 ## 14/11/2026 — Thiết kế lại hộp nhiệm kỳ ban liên lạc
 
@@ -2147,3 +2147,73 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   - 8 bộ API E2E bị ảnh hưởng bởi P0–P1 (**64/64 PASS**) + 4 bộ API tree vừa sửa (**41/41 PASS**) + trọn bộ `Desktop mock (shard 2/4)` trên bản `preview:mock` mới build (**37/37 chạy qua, 146 skip, 0 fail**).
   - Push 1 lần lên `main` bằng đúng git author `dbao3175 <duytnbce180461@fpt.edu.vn>` (không gắn `Co-Authored-By`) để tiết kiệm GitHub Actions minutes.
 - Còn lại cho ngày mai (theo báo cáo vòng 5): nhóm P1 bố cục màn 720p (N10, N11, N15) + P2/V1–V12.
+
+## Claude — 28/11/2026: review `5c374eb` (Antigravity P0–P1) + sửa 2 lỗi form thành viên
+
+- Duy yêu cầu: "check lại oke chưa" rồi "Sửa 1 và 2". Commit/push: chưa, chờ Duy nói push.
+- Review `5c374eb`: 11 lỗi vòng 5 (CN2, N1–N7, N9, N13, V6) sửa đúng hướng báo cáo. Test cây đổi theo URL mới `clanId/treeId` của `202c960`, vẫn so khớp chính xác. Chạy lại trên `5c374eb`: typecheck, lint, format PASS; unit 151 tệp/1.394; E2E API 12 bộ liên quan 105/105.
+- Đã đổi:
+  - `src/features/backend-members/ApiMemberFormPage.tsx`:
+    - Đời thứ: khi đã có cha/mẹ, sửa/đề xuất hồ sơ giữ nguyên `generationLevel` đã lưu. Trước đây chọn thêm cha/mẹ thì gửi `null`: xóa ngầm số đời và sinh thêm đề xuất "Cập nhật hồ sơ" thừa. Tạo mới vẫn để trống cho cây tự tính.
+    - Hồ sơ tạm "Mẹ/Cha chưa rõ tên" nhớ `version`. Tạo mới mà nối lỗi: "Lưu trữ hồ sơ vừa tạo" lưu trữ cả hồ sơ tạm (không lưu trữ được thì báo rõ); "Thử nối lại" dùng lại hồ sơ tạm cũ. Sửa hồ sơ mà nối lỗi: lưu trữ hồ sơ tạm ngay (lỗi lưu trữ cộng vào `relationIssues`).
+  - `tests/e2e/backend-member-relation-terms.spec.ts`: thêm 3 test, đỏ trên bản cũ và xanh sau khi sửa. Tạo mới nối lỗi: lưu trữ cả con lẫn hồ sơ tạm, thử lại không tạo thêm. Sửa hồ sơ thêm cha + mẹ chưa rõ tên: không gửi PATCH Đời thứ. Sửa hồ sơ nối lỗi: lưu trữ hồ sơ tạm.
+- Kiểm tra: 7/7 cổng PASS (typecheck, lint, format:check, test 151 tệp/1.394, build, build:mock, check:api-build); E2E API 12 bộ liên quan 108/108 (`--workers=4`). Lưu ý: bật dev chế độ API bằng PowerShell. Git Bash đổi `VITE_API_BASE_URL=/api/v1` thành đường dẫn Windows nên đăng nhập báo "Địa chỉ API không hợp lệ".
+- Còn dở / rủi ro:
+  - Sửa hồ sơ: nếu cả nối quan hệ lẫn lưu trữ hồ sơ tạm đều lỗi (ví dụ mất mạng) thì hồ sơ tạm vẫn còn; trang chi tiết chỉ báo số quan hệ chưa nối.
+  - Ý review chưa sửa: N7 kiểm quyền chủ họ ở dòng họ khác mà gặp lỗi mạng/500 thì nút "Vô hiệu hóa tài khoản" mở (`ApiAccountPage.tsx` khoảng dòng 846–853).
+  - N1 tự tải lại trang một lần: với Docker BE `7107e42` tải lại là đăng xuất, chỉ hết khi Docker lên `b38716e` (P0 mục 1, cần Duy đồng ý). Luật BE cho CN2, N7, N8 vẫn chờ Hùng.
+- Bước tiếp theo: 1) Duy nói push thì commit 2 tệp trên (và mục này) lên `main`. 2) Sửa ý N7 nếu Duy muốn. 3) Nhóm bố cục 720p (N10, N11, N12, N15) theo báo cáo vòng 5.
+
+## Claude — 28/11/2026 (tối): xử lý 2 rủi ro còn lại + sửa nốt phần FE nhỏ trong báo cáo vòng 5
+
+- Duy yêu cầu: "kiểm rủi ro đi sẵn còn cái sửa fe gì trong báo cáo á". Commit/push: chưa, chờ Duy nói push.
+- Đã đổi (chưa commit, 43 tệp sửa + 2 tệp mới):
+  - Rủi ro ghi ở mục trước:
+    - `ApiMemberFormPage.tsx`, `ApiMemberDetailPage.tsx`: sửa hồ sơ mà nối quan hệ lỗi và lưu trữ hồ sơ tạm cũng lỗi → sang trang chi tiết với `tempLeft`, trang báo kèm liên kết "mở hồ sơ tạm" để tự lưu trữ.
+    - `ApiAccountPage.tsx` (N7): kiểm quyền chủ họ ở dòng họ khác bị lỗi → khóa nút "Vô hiệu hóa tài khoản", báo "Chưa kiểm được quyền của bạn ở …" kèm "Kiểm tra lại". Đã là chủ họ ở dòng họ đang chọn thì không kiểm thêm (giữ như cũ).
+  - Báo cáo vòng 5, phần FE nhỏ:
+    - V1 `auth/schemas.ts`: đăng ký báo riêng từng ô trống (họ tên, email, nhập lại mật khẩu).
+    - V3 `shared/lib/plain-text.ts` (mới): bỏ ký tự điều hướng chữ ẩn (U+202A–202E, U+2066–2069) trong tên ở form thành viên và thêm nhanh trên cây. Ô tìm thành viên chỉ gửi 8 từ đầu (BE từ chối hơn 8 từ) và báo "Chỉ tìm theo 8 từ đầu".
+    - V4 form thành viên: phải chọn giới tính (mặc định "Chưa chọn", báo lỗi ngay tại ô). Lối tắt thêm hôn phối điền sẵn giới tính ngược lại.
+    - Một nút đậm mỗi màn: danh sách cây (V2), trang khách khi nhập mã (V10), nút "Liên kết ngân hàng" ở trang Đóng góp.
+    - V7 website: tên trang tối đa 80 ký tự (bộ đếm /80, báo lỗi khi rời ô), ô nhập không bị thanh "chưa lưu" che ở 720p.
+    - V8 gói dịch vụ: "Hạn thanh toán" chỉ hiện với đơn đang chờ, đơn khác ghi "—"; bỏ mũi tên ở "Mua gói này".
+    - V9: chi tiết thành viên/sự kiện không tồn tại không hiện "Thử lại" (chỉ ở 2 trang này; bản sửa chung làm hỏng 3 test cố ý thử lại sau 403/404 nên đã bỏ). Màn chọn dòng họ: "Không mở được dòng họ này".
+    - Chữ: sidebar "Tìm kiếm quan hệ" → "Tra xưng hô" (icon mới, cả các trang nhắc tới); trang phân quyền "Quyền hệ thống" → "Vai trò trong dòng họ"; mô tả cây không còn mã `NORTHERN/CHAU`; hộp rời trang không lặp "chưa lưu"; trang Ý kiến đổi chữ cho dễ hiểu.
+  - Test: E2E mới hoặc sửa trong 13 tệp spec; unit mới `plain-text.test.ts`, thêm ca trong `schemas.test.ts`. Test của từng lỗi đã thấy đỏ trên bản cũ rồi xanh sau khi sửa.
+- Kiểm tra:
+  - 7/7 cổng PASS: typecheck, lint, format:check, test (152 tệp/1.397), build, build:mock, check:api-build. Lần đầu format:check đỏ vì `git checkout` ghi lại `WorkspaceStates.tsx` dạng CRLF (máy bật `core.autocrlf`). Đã đổi về LF; nội dung trùng HEAD.
+  - Bộ API như CI, 56 tệp, chạy trên dev chế độ API ở 5270: 355 đạt, 6 bỏ qua, 0 lỗi; nhóm cây (bật encoder) 37/37.
+  - Mock desktop (`build:mock`, preview ở 4273): 737 test, 314 đạt, 423 bỏ qua (test chế độ API), 0 lỗi.
+  - Test riêng của V7 và nút "Liên kết ngân hàng": đỏ trên bản HEAD, xanh trên bản sửa.
+- Còn dở / rủi ro:
+  - Việc FE lớn chưa làm: N10 bố cục 720p, N11 thao tác ở chi tiết thành viên và menu cây, N15 bảng điều khiển dùng số liệu thật, cỡ chữ/tương phản, ô ngày dd/mm/yyyy, màn 390 px, V5 gộp các khối ngân hàng, Phần 5 (thiết kế lại).
+  - N12 gộp "Quan hệ & tư liệu" vào chi tiết thành viên: cần Duy chốt vì bỏ một mục sidebar.
+  - Cần Duy hoặc BE: CN1 cập nhật Docker BE lên `b38716e`, CN3–CN5 dữ liệu demo, luật BE cho CN2, N7, N8, N14 (Hùng).
+- Bước tiếp theo: 1) Duy nói push thì commit 45 tệp lên `main`. 2) Mở phiên mới cho nhóm bố cục 720p (N10, N11, N15). 3) Duy chốt N12.
+
+## Antigravity — 28/11/2026 (tối): Mốc 45 tệp Claude (`9219c84`) + trọn gói P1 bố cục 720p & UX (N15, N11, N10/N10b/N10c) và push 1 lần lên `main`
+
+- Bối cảnh & quyết định Duy chốt:
+  - Commit mốc gói 45 tệp đã kiểm chứng của Claude thành **`9219c84`** (`fix(frontend): polish member/account edge cases and round-5 small UX fixes`) rồi làm tiếp toàn bộ gói P1 lớn (N15, N11, N10/N10b/N10c), kiểm đủ rồi **push đúng 1 lần** lên `origin/main` để tiết kiệm phút GitHub Actions còn lại trước 01/12.
+  - **N12 (`Quan hệ & tư liệu`):** Duy chốt **giữ nguyên tách riêng trên sidebar** (không gộp vào `/members/:id`) để tránh rủi ro đổi luồng và giữ thao tác cho thành viên trước ngày demo 03/12. Không sửa BE, không đụng Docker/DB.
+- Đã làm:
+  - **N15 — Bảng điều khiển dùng tín hiệu thật (`ApiDashboardPage.tsx`, `api-shell.css`):**
+    - Bỏ khối `"Lối tắt nhanh"` trùng sidebar.
+    - Khối `"Việc cần chú ý"` tính trực tiếp từ các truy vấn sẵn có (không gọi thêm endpoint nào → 0 `traffic.misses`): đề xuất chờ duyệt, hồ sơ chưa gắn đời, hồ sơ chưa rõ tình trạng sống/mất, hồ sơ thiếu năm sinh, sự kiện sắp diễn ra trong 30 ngày, thông báo chưa đọc; khi trống hiện thẻ `"Không có việc cần xử lý"`.
+    - Khối `"Dòng dõi của bạn"` khi chủ họ chưa liên kết hồ sơ dẫn thẳng tới `/administration/permissions` với nút `"Tự liên kết hồ sơ của tôi"`.
+  - **N11 — Dọn thao tác chi tiết thành viên & phân biệt click thẻ vs `⋯` trên cây (`ProfileShareButton.tsx`, `MemberQrButton.tsx`, `ApiMemberDetailPage.tsx`, `api-members.css`, `ApiFamilyCanvas.tsx`, `tree-editor.css`, + 6 E2E spec):**
+    - `/members/:id` (N11a): Bỏ tiêu đề phụ trùng `"Chi tiết thành viên"` + nút chia sẻ rời; gom 7 nút 2 hàng còn **1 hàng 4 nút** (1 nút đậm duy nhất: `Xem trên cây` · `Chỉnh sửa / Đề xuất` · menu `Chia sẻ` gồm Chia sẻ hồ sơ / Mã QR / In hồ sơ · menu `⋯` gồm Tra xưng hô / Quan hệ & tư liệu / Gửi phản ánh). Bỏ tab trùng `"Tiểu sử"` (còn 3 tab `Hồ sơ · Thư viện ảnh · Dòng thời gian`, giữ tương thích `?tab=story` tự cuộn tới `#member-story-section` và `?qr=1`).
+    - `/tree` (N11b): Bấm trái thẻ thành viên chỉ chọn thẻ, sáng huyết thống và mở bảng chi tiết bên phải (không còn mở popup đè lên cây); menu thao tác mở bằng nút `⋯`, chuột phải hoặc `Shift+F10`. Cập nhật 6 bộ E2E cây/chia sẻ khớp hành vi mới và thêm assertion khóa hành vi chọn thẻ không mở menu.
+  - **N10 / N10b / N10c — Nén bố cục 1280×720 (`ApiMembersPage.tsx`, `api-members.css`, `ApiEventsPage.tsx`, `ApiEventDetailPage.tsx`, `api-events.css`, `api-requests.css`, `AdminFrame.tsx`, `ApiApprovalsPage.tsx`, `ApiActivityPage.tsx`, `api-admin.css`, `ApiWebsitePage.tsx`, `WebsiteTreeView.tsx`, `api-website.css`):**
+    - `/members`: dải chip KPI 36px bấm lọc nhanh, toolbar 1 dòng, hàng bảng gọn hơn & tăng tương phản tiêu đề cột (`#49534b`) — dòng đầu lên `y=318px` (trước `583px`, hiện ~6,5 dòng trong 720p).
+    - `/events` & `/events/:id`: dải KPI gọn trên danh sách; ở chi tiết sự kiện khi sang tab tài chính (`Kế hoạch & dự toán`, `Thu tiền mặt`, `Khoản chi`, `Báo cáo`) thu gọn hero ~370px thành thanh sticky ~58px (`.event-compact-bar`); ở tab `Thông tin sự kiện` bỏ 5 mục `<dl>` lặp lại với hero.
+    - `/requests`: thu gọn đầu trang, dải KPI và khung nội dung.
+    - `/administration/*` (N10c): thu gọn header & tab quản trị; `/administration/approvals` gộp tab Đề xuất/Phản ánh và bộ lọc trạng thái vào 1 hàng `.api-approvals-bar` (`y=199px`); `/administration/activity` thay 4 thẻ thống kê cao bằng dải KPI 1 hàng + hàng bảng gọn (`y=404px`, hiện 5 dòng thay vì 0 dòng ở 720p).
+    - `/website` subtabs & `Phả đồ` (N10b): thêm `.is-subtab-screen` thu gọn dải biểu ngữ (vẫn giữ đôi rồng mini trên `RONG_MAY` / `RONG_PHUONG`, tắt canvas mây/đèn lồng trên tab phụ), dải thống kê phả đồ nội tuyến, thanh điều khiển gọn và auto-fit ban đầu giữ tối thiểu `68%` căn vào Thủy tổ (khung cây lên `y=426px` từ `595px`, thấy đủ Đời 1 + toàn bộ Đời 2 trong 720p).
+- Kiểm chứng trước khi push `main` (sau lần sửa cuối cùng):
+  - 7/7 cổng FE (`format:check`, `typecheck`, `lint`, Vitest **152 tệp / 1.397 test**, `build`, `check:api-build`, `build:mock`): **PASS**.
+  - E2E API chế độ `VITE_DATA_MODE=api` (`PLAYWRIGHT_AUTH_API_AUDIT=true`, `TZ=UTC`): 18 bộ trọng tâm (**150/150 qua, 2 bỏ qua, 0 lỗi**) + 16 bộ đợt 1 (140/140 qua sau sửa) + lượt xác nhận cuối sau tinh chỉnh CSS (`backend-clan-website` + `api-stitch-screens`: **27/27 qua**).
+  - Hồi quy giao diện Mock Desktop trên bản `preview:mock` mới build (`desktop-shared-polish.spec.ts`, `deep-ui-audit.spec.ts` đủ 5 khổ 320–1920px, `complete-stitch.spec.ts`): **21/21 qua, 0 lỗi** (mọi rule 720p đều scope chặt theo class API).
+  - Đo ảnh trực quan `1280×720` trên 7 màn hình chính: `overflowX = 0` toàn bộ 7/7 màn hình.
+- Còn lại cho team / BE trước 03/12: cập nhật Docker BE lên `b38716e` (CN1), làm sạch/dựng dữ liệu demo "câu chuyện tiền" (CN3–CN5), luật BE phía Hùng (CN2, N7, N8, N14).

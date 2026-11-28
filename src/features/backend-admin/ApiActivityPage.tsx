@@ -268,51 +268,31 @@ function Activity({ treeId }: { treeId: number }) {
           </>
         }
       />
-      <section className="admin-stat-grid" aria-label="Thống kê hoạt động">
-        <article className="card admin-stat">
-          <span>
-            Tổng thay đổi
-            <FileClock size={20} />
-          </span>
+      <section className="api-admin-kpi-strip" aria-label="Thống kê hoạt động">
+        <span className="api-admin-kpi-chip">
+          <FileClock size={15} aria-hidden="true" />
+          <span>Tổng thay đổi</span>
           <strong>{history.isPending ? '—' : total}</strong>
-          <small>Từ khi tạo cây</small>
-        </article>
-        <article className="card admin-stat">
-          <span>
-            Hôm nay
-            <FileClock size={20} />
-          </span>
+        </span>
+        <span className="api-admin-kpi-chip">
+          <FileClock size={15} aria-hidden="true" />
+          <span>Hôm nay</span>
           <strong>{entries.filter((entry) => entry.createdAt.startsWith(today)).length}</strong>
-          <small>Thay đổi trong ngày</small>
-        </article>
-        <article className="card admin-stat">
-          <span>
-            Về hồ sơ
-            <UserRound size={20} />
-          </span>
+        </span>
+        <span className="api-admin-kpi-chip">
+          <UserRound size={15} aria-hidden="true" />
+          <span>Về hồ sơ</span>
           <strong>
             {entries.filter((entry) => entityTexts[entry.entityType] === 'Hồ sơ').length}
           </strong>
-          <small>
-            {entries.length < total
-              ? `Trong ${entries.length} thay đổi gần nhất`
-              : 'Thêm, sửa, lưu trữ hồ sơ'}
-          </small>
-        </article>
-        <article className="card admin-stat">
-          <span>
-            Về quan hệ
-            <GitFork size={20} />
-          </span>
+        </span>
+        <span className="api-admin-kpi-chip">
+          <GitFork size={15} aria-hidden="true" />
+          <span>Về quan hệ</span>
           <strong>
             {entries.filter((entry) => entityTexts[entry.entityType] === 'Quan hệ').length}
           </strong>
-          <small>
-            {entries.length < total
-              ? `Trong ${entries.length} thay đổi gần nhất`
-              : 'Cha mẹ, hôn phối'}
-          </small>
-        </article>
+        </span>
       </section>
       <section className="card admin-activity-filters">
         <div className="admin-filter-bar">

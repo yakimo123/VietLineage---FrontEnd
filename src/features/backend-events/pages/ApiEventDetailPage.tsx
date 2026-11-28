@@ -159,7 +159,8 @@ export function ApiEventDetailPage() {
               ? 'Sự kiện có thể đã bị xóa hoặc chưa được công bố.'
               : undefined
           }
-          retry={() => void detail.refetch()}
+          // An event that is gone does not come back by trying again; the link above leads back (V9).
+          retry={problemKind(detail.error) === 'missing' ? undefined : () => void detail.refetch()}
         />
       </div>
     );
@@ -188,139 +189,193 @@ export function ApiEventDetailPage() {
         ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
         : null;
   const intro = event.description?.split(/\n+/)[0]?.trim();
+  const compactHeader = tab !== 'info';
   return (
     <div className="event-detail-page">
-      <Link className="back-link" to="/events">
-        <ArrowLeft size={17} aria-hidden="true" />
-        Lịch sự kiện
-      </Link>
-      <div className="event-detail-topline">
-        <span className="event-scope-pill">
-          <Users size={14} aria-hidden="true" />
-          Phạm vi: {clan.name}
-        </span>
-        {owner && event.status !== 'CANCELLED' && (
-          <div className="inline-actions">
-            <Link className="button button-secondary" to={`/events/${event.id}/edit`}>
-              <Pencil size={16} aria-hidden="true" />
-              Chỉnh sửa sự kiện
-            </Link>
-            {event.status === 'DRAFT' && (
-              <button
-                type="button"
-                className="button button-primary"
-                onClick={() => setConfirm('publish')}
-              >
-                <Send size={16} aria-hidden="true" />
-                Công bố sự kiện
-              </button>
-            )}
-            {/* Cancelling or deleting stays one step away, still asked through ConfirmDialog. */}
-            {(event.status === 'PUBLISHED' || event.status === 'DRAFT') && (
-              <MoreActions>
-                {event.status === 'PUBLISHED' ? (
-                  <button type="button" className="is-danger" onClick={() => setConfirm('cancel')}>
-                    <Ban size={16} aria-hidden="true" />
-                    Hủy sự kiện
-                  </button>
-                ) : (
-                  <button type="button" className="is-danger" onClick={() => setConfirm('delete')}>
-                    <Trash2 size={16} aria-hidden="true" />
-                    Xóa bản nháp
-                  </button>
-                )}
-              </MoreActions>
-            )}
-          </div>
-        )}
-      </div>
-      {params.get('saved') === '1' && (
-        <p className="notice" role="status">
-          <SavedMark size={18} /> Đã lưu sự kiện.
-        </p>
-      )}
-      {published === event.id && event.status === 'PUBLISHED' && (
-        <p className="notice" role="status">
-          <SavedMark size={18} /> Đã công bố sự kiện. Thành viên dòng họ giờ đã xem được sự kiện
-          này.
-        </p>
-      )}
-      {event.status === 'DRAFT' && (
-        <p className="notice" role="status">
-          Bản nháp chưa công bố — thành viên dòng họ chưa thấy sự kiện này.
-          {!event.startTime && ' Hãy chọn ngày giờ trước khi công bố.'}
-        </p>
-      )}
-      {event.status === 'CANCELLED' && (
-        <p className="notice api-notice-muted" role="status">
-          Sự kiện đã được hủy. Thông tin được giữ lại để tra cứu.
-        </p>
-      )}
-      <header
-        className={`event-detail-hero card${event.status === 'CANCELLED' ? ' is-cancelled' : ''}`}
-      >
-        <div className="event-date-block" aria-hidden="true">
-          {date ? (
-            <>
-              <span>THG {date.month}</span>
-              <strong>{String(date.day).padStart(2, '0')}</strong>
-              <span>{date.year}</span>
-            </>
-          ) : (
-            <>
-              <span>CHƯA</span>
-              <strong>—</strong>
-              <span>ẤN ĐỊNH</span>
-            </>
-          )}
-        </div>
-        <div className="event-detail-hero-body">
-          <div className="event-card-labels">
-            <span className={`event-category${memorial ? ' event-category-gold' : ''}`}>
-              {eventTypeLabels[event.type].toLocaleUpperCase('vi')}
-            </span>
-            <Badge tone={badge.tone}>{badge.label}</Badge>
-          </div>
-          <h1>
+      {compactHeader ? (
+        <header className="event-compact-bar card">
+          <Link className="back-link" to="/events" aria-label="Về lịch sự kiện">
+            <ArrowLeft size={17} aria-hidden="true" />
+            <span>Lịch sự kiện</span>
+          </Link>
+          <span className="event-compact-date">
+            <CalendarDays size={15} aria-hidden="true" />
+            {date
+              ? `${String(date.day).padStart(2, '0')}/${String(date.month).padStart(2, '0')}/${date.year}`
+              : 'Chưa ấn định'}
+          </span>
+          <h1 className="event-compact-title">
             <Shared name={sharedName.event(event.id)}>
               <span className="vt-text">{event.name}</span>
             </Shared>
           </h1>
-          <p>
-            {intro ||
-              (memorial
-                ? 'Cùng tưởng nhớ cội nguồn và gắn kết các thế hệ trong dòng họ.'
-                : 'Gặp gỡ, chia sẻ và cùng gìn giữ những hoạt động của dòng họ.')}
-          </p>
-          <div className="event-hero-facts">
-            <span>
-              <CalendarDays size={16} aria-hidden="true" />
-              {event.startTime
-                ? formatEventLong(event.startTime).split(' · ')[0]
-                : 'Chưa ấn định ngày'}
+          <span className="event-information-status">
+            <Badge tone={badge.tone}>{badge.label}</Badge>
+          </span>
+          {owner && event.status !== 'CANCELLED' && (
+            <div className="inline-actions event-compact-actions">
+              <Link className="button button-secondary" to={`/events/${event.id}/edit`}>
+                <Pencil size={15} aria-hidden="true" />
+                Chỉnh sửa
+              </Link>
+              {event.status === 'DRAFT' && (
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => setConfirm('publish')}
+                >
+                  <Send size={15} aria-hidden="true" />
+                  Công bố
+                </button>
+              )}
+            </div>
+          )}
+        </header>
+      ) : (
+        <>
+          <Link className="back-link" to="/events">
+            <ArrowLeft size={17} aria-hidden="true" />
+            Lịch sự kiện
+          </Link>
+          <div className="event-detail-topline">
+            <span className="event-scope-pill">
+              <Users size={14} aria-hidden="true" />
+              Phạm vi: {clan.name}
             </span>
-            <span>
-              <Clock3 size={16} aria-hidden="true" />
-              {timeRangeLabel(event)}
-            </span>
-            <span>
-              <MapPin size={16} aria-hidden="true" />
-              {location?.name ?? 'Chưa chọn địa điểm'}
-            </span>
-            {event.relatedMemberId && (
-              <span>
-                <UserRound size={16} aria-hidden="true" />
-                {memorial ? 'Giỗ' : 'Liên quan'}:{' '}
-                {member ? (
-                  <Link to={`/members/${member.id}`}>{member.fullName}</Link>
-                ) : (
-                  'hồ sơ trong gia phả'
+            {owner && event.status !== 'CANCELLED' && (
+              <div className="inline-actions">
+                <Link className="button button-secondary" to={`/events/${event.id}/edit`}>
+                  <Pencil size={16} aria-hidden="true" />
+                  Chỉnh sửa sự kiện
+                </Link>
+                {event.status === 'DRAFT' && (
+                  <button
+                    type="button"
+                    className="button button-primary"
+                    onClick={() => setConfirm('publish')}
+                  >
+                    <Send size={16} aria-hidden="true" />
+                    Công bố sự kiện
+                  </button>
                 )}
-              </span>
+                {/* Cancelling or deleting stays one step away, still asked through ConfirmDialog. */}
+                {(event.status === 'PUBLISHED' || event.status === 'DRAFT') && (
+                  <MoreActions>
+                    {event.status === 'PUBLISHED' ? (
+                      <button
+                        type="button"
+                        className="is-danger"
+                        onClick={() => setConfirm('cancel')}
+                      >
+                        <Ban size={16} aria-hidden="true" />
+                        Hủy sự kiện
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="is-danger"
+                        onClick={() => setConfirm('delete')}
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                        Xóa bản nháp
+                      </button>
+                    )}
+                  </MoreActions>
+                )}
+              </div>
             )}
           </div>
-        </div>
-      </header>
+          {params.get('saved') === '1' && (
+            <p className="notice" role="status">
+              <SavedMark size={18} /> Đã lưu sự kiện.
+            </p>
+          )}
+          {published === event.id && event.status === 'PUBLISHED' && (
+            <p className="notice" role="status">
+              <SavedMark size={18} /> Đã công bố sự kiện. Thành viên dòng họ giờ đã xem được sự kiện
+              này.
+            </p>
+          )}
+          {event.status === 'DRAFT' && (
+            <p className="notice" role="status">
+              Bản nháp chưa công bố — thành viên dòng họ chưa thấy sự kiện này.
+              {!event.startTime && ' Hãy chọn ngày giờ trước khi công bố.'}
+            </p>
+          )}
+          {event.status === 'CANCELLED' && (
+            <p className="notice api-notice-muted" role="status">
+              Sự kiện đã được hủy. Thông tin được giữ lại để tra cứu.
+            </p>
+          )}
+          <header
+            className={`event-detail-hero card${event.status === 'CANCELLED' ? ' is-cancelled' : ''}`}
+          >
+            <div className="event-date-block" aria-hidden="true">
+              {date ? (
+                <>
+                  <span>THG {date.month}</span>
+                  <strong>{String(date.day).padStart(2, '0')}</strong>
+                  <span>{date.year}</span>
+                </>
+              ) : (
+                <>
+                  <span>CHƯA</span>
+                  <strong>—</strong>
+                  <span>ẤN ĐỊNH</span>
+                </>
+              )}
+            </div>
+            <div className="event-detail-hero-body">
+              <div className="event-card-labels">
+                <span className={`event-category${memorial ? ' event-category-gold' : ''}`}>
+                  {eventTypeLabels[event.type].toLocaleUpperCase('vi')}
+                </span>
+                <span className="event-information-status">
+                  <Badge tone={badge.tone}>{badge.label}</Badge>
+                </span>
+              </div>
+              <h1>
+                <Shared name={sharedName.event(event.id)}>
+                  <span className="vt-text">{event.name}</span>
+                </Shared>
+              </h1>
+              <p>
+                {intro ||
+                  (memorial
+                    ? 'Cùng tưởng nhớ cội nguồn và gắn kết các thế hệ trong dòng họ.'
+                    : 'Gặp gỡ, chia sẻ và cùng gìn giữ những hoạt động của dòng họ.')}
+              </p>
+              <div className="event-hero-facts">
+                <span>
+                  <CalendarDays size={16} aria-hidden="true" />
+                  {event.startTime
+                    ? formatEventLong(event.startTime).split(' · ')[0]
+                    : 'Chưa ấn định ngày'}
+                </span>
+                <span>
+                  <Clock3 size={16} aria-hidden="true" />
+                  {timeRangeLabel(event)}
+                </span>
+                <span>
+                  <MapPin size={16} aria-hidden="true" />
+                  {location?.name ?? 'Chưa chọn địa điểm'}
+                </span>
+                {event.relatedMemberId && (
+                  <span>
+                    <UserRound size={16} aria-hidden="true" />
+                    {memorial ? 'Giỗ' : 'Liên quan'}:{' '}
+                    {member ? (
+                      <Link to={`/members/${member.id}`}>{member.fullName}</Link>
+                    ) : (
+                      'hồ sơ trong gia phả'
+                    )}
+                  </span>
+                )}
+              </div>
+            </div>
+          </header>
+        </>
+      )}
       <div
         ref={tabGlide.ref}
         className="event-detail-tabs"
@@ -439,15 +494,6 @@ export function ApiEventDetailPage() {
                     <dt>Loại sự kiện</dt>
                     <dd>{eventTypeLabels[event.type]}</dd>
                   </div>
-                  {memorial && (
-                    <div>
-                      <dt>Người được giỗ</dt>
-                      <dd>
-                        {member?.fullName ??
-                          (event.relatedMemberId ? 'Hồ sơ trong gia phả' : 'Chưa chọn')}
-                      </dd>
-                    </div>
-                  )}
                   <div>
                     <dt>Người tạo sự kiện</dt>
                     <dd>{organizer}</dd>
@@ -460,24 +506,6 @@ export function ApiEventDetailPage() {
                           ? 'Tài khoản được giao phụ trách'
                           : 'Chưa phân công')}
                     </dd>
-                  </div>
-                  <div>
-                    <dt>Trạng thái</dt>
-                    <dd className="event-information-status">{badge.label}</dd>
-                  </div>
-                  <div>
-                    <dt>Bắt đầu</dt>
-                    <dd>{event.startTime ? formatEventLong(event.startTime) : 'Chưa ấn định'}</dd>
-                  </div>
-                  <div>
-                    <dt>Kết thúc</dt>
-                    <dd>
-                      {event.endTime ? formatEventLong(event.endTime) : 'Không ghi giờ kết thúc'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Địa điểm</dt>
-                    <dd>{location?.name ?? 'Chưa chọn địa điểm'}</dd>
                   </div>
                   <div>
                     <dt>Phạm vi</dt>

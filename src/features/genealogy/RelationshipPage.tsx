@@ -131,7 +131,7 @@ export function RelationshipPage() {
   return (
     <div className="relationship-page">
       <PageHeading
-        title={generationsView ? 'Tra cứu Đời & Thế hệ' : 'Tìm kiếm quan hệ'}
+        title={generationsView ? 'Tra cứu Đời & Thế hệ' : 'Tra xưng hô'}
         description={
           generationsView
             ? 'Tìm thành viên theo Đời và xác định vị trí trên tuyến gia phả đã ghi nhận.'

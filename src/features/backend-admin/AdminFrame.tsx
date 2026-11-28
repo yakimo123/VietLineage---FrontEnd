@@ -22,11 +22,11 @@ export function ApiAdminHeader({
 }) {
   const { clan } = useActiveClan();
   return (
-    <>
+    <div className="api-admin-frame-head">
       <PageHeading
-        eyebrow={overview ? 'KHÔNG GIAN QUẢN TRỊ DÒNG HỌ' : clan.name.toLocaleUpperCase('vi')}
+        eyebrow={overview ? 'KHÔNG GIAN QUẢN TRỊ DÒNG HỌ' : undefined}
         title={title}
-        description={description}
+        description={overview ? description : clan.name}
         actions={actions}
       />
       <nav className="admin-navigation" aria-label="Chức năng quản trị">
@@ -37,7 +37,7 @@ export function ApiAdminHeader({
         <NavLink to="/administration/approvals">Trung tâm xử lý</NavLink>
         <NavLink to="/administration/activity">Lịch sử hoạt động</NavLink>
       </nav>
-    </>
+    </div>
   );
 }
 

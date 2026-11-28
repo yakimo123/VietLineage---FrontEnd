@@ -285,7 +285,10 @@ test('back from VNPay after the in-memory session ended, sign-in leads back to t
   await serve(
     page,
     rec,
-    reads(true, { 'GET /me/subscription-orders': answer(200, paged([order('PAID')])) }),
+    reads(true, {
+      'GET /me/subscription-orders': answer(200, paged([order('PAID')])),
+      [`GET /clans/${clanId}/subscription-orders`]: answer(200, paged([order('PAID')])),
+    }),
   );
   // VNPay sends the browser back with a full page load, which ends the session kept in memory.
   await signIn(page, rec, {
@@ -297,6 +300,10 @@ test('back from VNPay after the in-memory session ended, sign-in leads back to t
     'VietLineage đã nhận thanh toán, gói đã được kích hoạt',
   );
   await expect(page.getByRole('button', { name: 'Mở dòng họ của đơn' })).toHaveCount(0);
+  // A paid order has no payment deadline left to show in the history (V8).
+  const row = page.locator('.subscription-table-wrap tbody tr').first();
+  await expect(row).toContainText('Đã thanh toán');
+  await expect(row.locator('td').last()).toHaveText('—');
 });
 
 test('an order paid for another clan says so instead of claiming the open clan changed', async ({

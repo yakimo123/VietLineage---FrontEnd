@@ -364,6 +364,13 @@ test('owner creates a hosted link, refreshes verified accounts, and unlinks with
   );
   await signIn(page, rec);
   await go(page, '/donations');
+  // One bold button on the page: creating a campaign; linking a bank account stays secondary.
+  await expect(page.getByRole('button', { name: 'Tạo đợt đóng góp', exact: true })).toHaveClass(
+    /button-primary/,
+  );
+  await expect(page.getByRole('button', { name: 'Liên kết ngân hàng', exact: true })).toHaveClass(
+    /button-secondary/,
+  );
   await page.getByRole('button', { name: 'Liên kết ngân hàng', exact: true }).click();
   const modal = page.getByRole('dialog', { name: 'Liên kết ngân hàng qua SePay' });
   await expect(modal).toBeVisible();

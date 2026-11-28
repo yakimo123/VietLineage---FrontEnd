@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Share2 } from 'lucide-react';
 import { PanelDialog } from '@/features/backend-workspace/PanelDialog';
@@ -11,7 +10,6 @@ import {
   fieldLabels,
   fieldNames,
   profileShareRepository,
-  publicProfileSchema,
   shareEndpoint,
   shareUrl,
   type PublicProfile,
@@ -27,26 +25,26 @@ type Props = {
   preview: PublicProfile['fields'];
   needsConsent?: boolean;
 };
-export function ProfileShareButton(props: Props) {
-  const [params, setParams] = useSearchParams();
-  const [open, setOpen] = useState(params.get('qr') === '1');
-  const close = () => {
-    setOpen(false);
-    if (params.has('qr')) {
-      const next = new URLSearchParams(params);
-      next.delete('qr');
-      setParams(next, { replace: true });
-    }
-  };
+export function ProfileShareDialog({
+  open,
+  onClose,
+  ...props
+}: Props & { open: boolean; onClose: () => void }) {
   const { session } = useSession();
   const scope = `${session?.user.id}:${tokenSessionEpoch()}:${shareEndpoint(props.subject)}`;
+  if (!open) return null;
+  return <ShareDialog key={scope} {...props} onClose={onClose} />;
+}
+
+export function ProfileShareButton(props: Props) {
+  const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" className="button button-secondary" onClick={() => setOpen(true)}>
         <Share2 size={17} />
         Chia sẻ hồ sơ
       </button>
-      {open && <ShareDialog key={scope} {...props} onClose={close} />}
+      <ProfileShareDialog {...props} open={open} onClose={() => setOpen(false)} />
     </>
   );
 }
@@ -164,14 +162,11 @@ function ShareForm({
       setBusy(false);
     }
   };
-  const selectedPreview = publicProfileSchema.parse({
-    kind: subject.kind,
-    fields: Object.fromEntries(
-      Object.entries(preview).filter(
-        ([key, value]) => fields.includes(key as ShareField) && value != null,
-      ),
+  const selectedPreview = Object.fromEntries(
+    Object.entries(preview).filter(
+      ([key, value]) => fields.includes(key as ShareField) && value != null,
     ),
-  }).fields;
+  ) as PublicProfile['fields'];
   const local = url && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname);
   return (
     <PanelDialog
@@ -269,8 +264,6 @@ function ShareForm({
           </div>
           {error && <p role="alert">{error}</p>}
           {message && <p role="status">{message}</p>}
-        </div>
-        <div className="profile-share-preview">
           {url && (
             <div className="profile-share-result">
               {image ? (
@@ -313,12 +306,10 @@ function ShareForm({
               </div>
             </div>
           )}
-          {!url && (
-            <>
-              <p className="eyebrow">XEM TRƯỚC CÁC MỤC ĐÃ CHỌN</p>
-              <ProfileCard profile={{ kind: subject.kind, fields: selectedPreview }} />
-            </>
-          )}
+        </div>
+        <div className="profile-share-preview">
+          <p className="eyebrow">XEM TRƯỚC CÁC MỤC ĐÃ CHỌN</p>
+          <ProfileCard profile={{ kind: subject.kind, fields: selectedPreview }} />
         </div>
       </div>
     </PanelDialog>

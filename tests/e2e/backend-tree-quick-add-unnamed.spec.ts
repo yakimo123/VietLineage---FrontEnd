@@ -68,7 +68,7 @@ async function openUnnamedChild(
     .click();
   const card = page.locator('.api-tree-person').filter({ hasText: parentName });
   await expect(card).toBeVisible();
-  await card.click();
+  await page.getByRole('button', { name: `Thao tác với ${parentName}`, exact: true }).click();
   await page
     .getByRole('menu', { name: parentName, exact: true })
     .getByRole('menuitem', { name: 'Thêm con', exact: true })

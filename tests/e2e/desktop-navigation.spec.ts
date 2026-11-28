@@ -12,9 +12,9 @@ test('desktop breadcrumbs and browser titles follow the actual screen and relati
   const breadcrumbs = page.getByRole('navigation', { name: 'Đường dẫn trang', exact: true });
   await expect(page).toHaveTitle('Tra cứu Đời & Thế hệ · VietLineage');
   await expect(breadcrumbs.locator('[aria-current="page"]')).toHaveText('Tra cứu Đời & Thế hệ');
-  await breadcrumbs.getByRole('link', { name: 'Tìm kiếm quan hệ', exact: true }).click();
+  await breadcrumbs.getByRole('link', { name: 'Tra xưng hô', exact: true }).click();
   await expect(page).toHaveURL(/\/relationships$/);
-  await expect(page).toHaveTitle('Tìm kiếm quan hệ · VietLineage');
+  await expect(page).toHaveTitle('Tra xưng hô · VietLineage');
   for (const [path, title] of [
     ['/members/new', 'Thêm thành viên'],
     ['/members/an/edit', 'Cập nhật thành viên'],

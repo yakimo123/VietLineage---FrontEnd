@@ -51,7 +51,7 @@ export function ApiRelationshipPage() {
   const generationsView = params.get('view') === 'generations';
   const viewGlide = useGlide<HTMLDivElement>(generationsView);
   const facts = useTreeFacts(tree?.id);
-  if (!tree) return <TreeMissing title="Tìm kiếm quan hệ" />;
+  if (!tree) return <TreeMissing title="Tra xưng hô" />;
   const switchView = (generations: boolean) => {
     const next = new URLSearchParams(params);
     if (generations) next.set('view', 'generations');
@@ -61,7 +61,7 @@ export function ApiRelationshipPage() {
   return (
     <div className="relationship-page">
       <PageHeading
-        title={generationsView ? 'Tra cứu Đời & Thế hệ' : 'Tìm kiếm quan hệ'}
+        title={generationsView ? 'Tra cứu Đời & Thế hệ' : 'Tra xưng hô'}
         description={
           generationsView
             ? 'Tìm thành viên theo Đời và xác định vị trí trên tuyến gia phả đã ghi nhận.'

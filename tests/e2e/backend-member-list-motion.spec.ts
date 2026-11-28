@@ -137,6 +137,24 @@ async function open(page: Page) {
   return { errors, traffic, searches, people };
 }
 
+test('a search longer than 8 words sends its first 8 words, keeps what was typed and says so (V3)', async ({
+  page,
+}) => {
+  const { searches, errors } = await open(page);
+  const input = page.getByRole('searchbox', { name: 'Tìm thành viên' });
+  const typed = 'Lê Đình Hòa con trai trưởng của cụ Thuận ở làng';
+  await input.fill(`‮${typed}`);
+  await expect
+    .poll(() => searches.calls.at(-1)?.get('q'))
+    .toBe('Lê Đình Hòa con trai trưởng của cụ');
+  await expect(page.locator('#member-results-hint')).toContainText('Chỉ tìm theo 8 từ đầu');
+  await expect(input).toHaveValue(`‮${typed}`);
+  // The server refuses more than 8 words; no request ever carries more.
+  for (const query of searches.calls)
+    expect((query.get('q') ?? '').split(' ').length).toBeLessThanOrEqual(8);
+  expect(errors).toEqual([]);
+});
+
 test('a delayed filter keeps the previous list and search focus, then moves the surviving rows', async ({
   page,
 }) => {

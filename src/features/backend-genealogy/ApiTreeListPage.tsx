@@ -20,19 +20,22 @@ const regionLabels: Record<string, string> = {
   SOUTHERN: 'Miền Nam',
 };
 const selfTermLabels: Record<string, string> = {
-  CHAU: 'gọi Cháu',
-  CON: 'gọi Con',
-  TOI: 'gọi Tôi',
-  EM: 'gọi Em',
+  CHAU: 'người xem tự xưng “cháu”',
+  CON: 'người xem tự xưng “con”',
+  TOI: 'người xem tự xưng “tôi”',
+  EM: 'người xem tự xưng “em”',
 };
 
-/** Dịch các mã vùng miền/xưng hô thô kiểu `NORTHERN/CHAU` nếu có trong mô tả từ máy chủ. */
+/**
+ * Dịch các mã vùng miền/xưng hô thô kiểu `NORTHERN/CHAU` (kể cả chữ "bộ từ" đứng trước) trong mô
+ * tả từ máy chủ thành lời người dùng hiểu được.
+ */
 function formatTreeDescription(value?: string | null) {
   if (!value?.trim()) return 'Chưa có mô tả.';
   return value.replace(
-    /\b(NORTHERN|CENTRAL|SOUTHERN)\s*\/\s*(CHAU|CON|TOI|EM)\b/g,
+    /(?:bộ từ\s+)?\b(NORTHERN|CENTRAL|SOUTHERN)\s*\/\s*(CHAU|CON|TOI|EM)\b/g,
     (_match, region: string, selfTerm: string) =>
-      `${regionLabels[region] ?? region} · ${selfTermLabels[selfTerm] ?? selfTerm}`,
+      `cách xưng hô ${regionLabels[region] ?? region}, ${selfTermLabels[selfTerm] ?? selfTerm}`,
   );
 }
 
@@ -126,9 +129,10 @@ export function ApiTreeListPage() {
                           ? 'Chưa đọc được số hồ sơ'
                           : 'Đang đếm hồ sơ…'}
                     </p>
+                    {/* One bold button per screen: the owner's “Tạo cây gia phả” above, or the tree in view. */}
                     <button
                       type="button"
-                      className="button button-primary"
+                      className={`button ${!owner && active ? 'button-primary' : 'button-secondary'}`}
                       aria-label={`Mở cây ${item.name}`}
                       onClick={() => open(item)}
                     >

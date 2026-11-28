@@ -977,7 +977,6 @@ export function ApiSubscriptionPage() {
                     onClick={() => setCheckout(plan)}
                   >
                     {renew ? 'Gia hạn gói này' : 'Mua gói này'}
-                    <ArrowUpRight size={16} aria-hidden="true" />
                   </button>
                   {blockedBySwitch && (
                     <p className="api-subscription-plan-note">
@@ -1074,7 +1073,10 @@ export function ApiSubscriptionPage() {
                         {orderStateLabels[order.state]}
                       </Badge>
                     </td>
-                    <td>{formatMoment(order.paymentExpiresAt)}</td>
+                    {/* The deadline only matters while the order still waits for payment. */}
+                    <td>
+                      {order.state === 'PENDING' ? formatMoment(order.paymentExpiresAt) : '—'}
+                    </td>
                   </tr>
                 ))}
               </tbody>

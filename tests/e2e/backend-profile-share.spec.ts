@@ -36,6 +36,7 @@ test('owner chooses fields, acknowledges consent, creates QR and revokes', async
   });
   await signIn(page, rec);
   await go(page, '/members/9?clanId=3&treeId=3');
+  await page.getByRole('button', { name: 'Chia sẻ', exact: true }).click();
   await page.getByRole('button', { name: 'Chia sẻ hồ sơ', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /Chia sẻ ·/ });
   await expect(dialog).toBeVisible();
@@ -131,6 +132,7 @@ test('server denial never shows publishing controls', async ({ page }) => {
   });
   await signIn(page, rec);
   await go(page, '/members/9?clanId=3&treeId=3');
+  await page.getByRole('button', { name: 'Chia sẻ', exact: true }).click();
   await page.getByRole('button', { name: 'Chia sẻ hồ sơ', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Chỉ chủ dòng họ');
   await expect(page.getByRole('button', { name: 'Tạo liên kết và QR' })).toHaveCount(0);

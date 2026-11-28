@@ -132,7 +132,9 @@ export function ApiFamilyCanvas({
   const controls = (key: CardKey, id: number, name: string, point: Point, reference = false) => (
     <button
       type="button"
-      className={`api-tree-card-tool${arranging ? ' is-grip' : ''}`}
+      className={`api-tree-card-tool${arranging ? ' is-grip' : ''}${
+        !arranging && id === focusId ? ' is-selected' : ''
+      }`}
       style={{
         left: point.x + cardWidth - 30 * scale,
         top: point.y + 5 * scale,
@@ -418,11 +420,8 @@ export function ApiFamilyCanvas({
                 }),
               }}
               aria-pressed={focused}
-              aria-haspopup={onMenu && !arranging && !kinshipPair ? 'menu' : undefined}
-              aria-expanded={onMenu && !arranging && !kinshipPair ? menuId === node.id : undefined}
-              onClick={(event) => {
+              onClick={() => {
                 onSelect(node.id);
-                if (!arranging && !kinshipPair) onMenu?.(node.id, event.currentTarget);
               }}
               onContextMenu={(event) => {
                 if (onMenu && !arranging && !kinshipPair) {

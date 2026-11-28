@@ -2,7 +2,7 @@ import {
   LayoutDashboard,
   ScrollText,
   GitFork,
-  Search,
+  GitCompareArrows,
   CalendarDays,
   Images,
   Sparkles,
@@ -24,7 +24,7 @@ export const stitchNavigation: ShellNavItem[] = [
   // Gia phả
   { to: '/tree', label: 'Cây gia phả', icon: GitFork, group: 'Gia phả' },
   { to: '/members', label: 'Thành viên gia phả', icon: ScrollText, group: 'Gia phả' },
-  { to: '/relationships', label: 'Tìm kiếm quan hệ', icon: Search, group: 'Gia phả' },
+  { to: '/relationships', label: 'Tra xưng hô', icon: GitCompareArrows, group: 'Gia phả' },
   { to: '/family-records', label: 'Quan hệ & tư liệu', icon: BookOpen, group: 'Gia phả' },
   // Hoạt động dòng họ
   { to: '/events', label: 'Sự kiện dòng họ', icon: CalendarDays, group: 'Hoạt động dòng họ' },

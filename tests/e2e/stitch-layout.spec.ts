@@ -73,7 +73,7 @@ test('đổi qua lại tra cứu đời và quan hệ, lưu tùy chọn cục b�
     page.getByRole('heading', { name: 'Tra cứu Đời & Thế hệ', exact: true }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Quan hệ giữa hai người' }).click();
-  await expect(page.getByRole('heading', { name: 'Tìm kiếm quan hệ', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tra xưng hô', exact: true })).toBeVisible();
   await page.goto('/settings/privacy');
   await page.getByRole('radio', { name: /^Chia sẻ bằng mã truy cập/ }).check();
   await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
