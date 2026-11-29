@@ -14,7 +14,7 @@
 - DB local đã backup + rehearsal rồi Flyway V25, dữ liệu donation/refund giữ nguyên; BE8080 Java17 trong IntelliJ có API mới, FE5173 hoạt động. H2/mailbox/probe/nativePG tạm đã dừng, cloneDB đã xóa, backup retained. Artifacts E:/SEP_490/target/event-responsibility-2026-11-17.
 - Chưa commit/push; nhánh codex/donation-sepay-refunds, giữ fix snapshot donation local và stash. FE chỉ push nhánh riêng khi user yêu cầu. Contract/validation chi tiết BE docs/event-responsibility-2026-11-17.md.
 
-Cập nhật: **28/11/2026 (tối) — Antigravity: commit mốc gói 45 tệp của Claude (`9219c84`) + hoàn tất gói P1 bố cục 720p & UX (N15, N11, N10/N10b/N10c, giữ nguyên N12 theo chốt Duy), xác minh đủ 7/7 cổng FE (unit 152 tệp / 1.397 test), 250+ test E2E API và 21/21 hồi quy mock desktop, rồi push 1 lần lên `origin/main`.** Xem mục cuối; các mục trước giữ làm lịch sử.
+Cập nhật: **29/11/2026 — Claude: Report 7 phần Duy (screen flow Clan Manager + kiểm 25 FR, ảnh chụp từ app thật) đã lên file nhóm trên Drive; Docker BE trên máy Duy đã lên `b38716e` (có V29 chia sẻ hồ sơ) theo lệnh Duy, DB demo đã sao lưu trước. Không đổi code FE.** Xem mục cuối; các mục trước giữ làm lịch sử.
 
 ## 14/11/2026 — Thiết kế lại hộp nhiệm kỳ ban liên lạc
 
@@ -2249,3 +2249,35 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Verify: regression trước sửa 8 fail/3 pass; sau sửa 11/11 PASS. Full unit 1403/1403 PASS; typecheck/lint/build/build:mock/check:api-build PASS. Bốn tệp thay đổi danh xưng/test qua Prettier; format:check toàn repo còn 856 tệp chưa đạt, gồm định dạng cũ của ApiMemberDetailPage. git diff --check PASS.
 - Browser API giả lập: relationship-recovery 6/6 PASS; toàn bộ danh sách API CI Chromium, UTC, 4 workers và encoder bật: 381 pass / 3 fail / 6 skip (390 ca). Fail ở backend-tree-arrangement.spec.ts:353 (nền kem thay nền tối), backend-tree-motion.spec.ts:283 (8 animation thay 0 khi reduced motion), backend-workspace.spec.ts:199 (offset.fits=false). Chưa đối chiếu baseline hai lỗi đầu; không tuyên bố full browser xanh, không sửa UI cây ngoài phạm vi.
 - Log tại checkout BE target/kinship-labels-20261128/; artifacts FE test-results/kinship-ci-api/. Vite tạm 5188 đã dừng; chưa nghiệm thu dữ liệu thật. Không sửa BE/DB, không commit/push.
+
+## Claude — 29/11/2026: Report 7 phần Duy + cập nhật Docker BE lên `b38716e`
+
+- Duy yêu cầu:
+  - Làm phần Report 7 được giao: screen flow Clan Manager (3.1.1, 3.1.2.4) và kiểm FR 3.11.2, 3.12, 3.13, 3.15, 3.16, 3.22, 3.24.1.
+  - Chạy AI tô màu bằng ảnh đen trắng của Duy.
+  - Sau đó: "Cập nhật Docker".
+- Commit/push: không có. Không đổi code FE hay BE; chỉ fast-forward checkout BE.
+- Đã đổi:
+  - File nhóm `Report7_Final Project Report.docx` trên Drive: 2 phiên bản mới (14:28, rồi 14:36), cùng link, sha256 khớp.
+    - Sơ đồ III-4d vẽ bằng draw.io.
+    - Bảng 3.1.2.4: 40 dòng.
+    - 24 ảnh từ app thật thay chỗ "[Screenshot required]" và ảnh mock.
+    - Câu nào Hùng đã sửa thì giữ nguyên.
+    - Script và file nguồn ở `C:\Users\USER\Documents\CAP\VietLineage-Report7-2026-11-29\`.
+  - Docker BE: fast-forward `7107e42` → `b38716e`, chạy lại `scripts\Start-LocalDev.ps1`. Flyway V29 `profile shares` chạy thành công; dữ liệu demo còn nguyên.
+  - Dữ liệu demo:
+    - Có thêm yêu cầu phục hồi #3 (Phục hồi và tô màu, 18/20 lượt còn lại).
+    - Bài "Quỹ khuyến học…" lỡ bị ẩn khi chụp, đã sửa DB về y cũ theo lựa chọn của Duy. Dòng `audit_logs` POST_HIDE vẫn giữ.
+  - Sao lưu DB: `VietLineage-Report7-2026-11-29\db-backup\*.dump`, 2 bản: trước khi ghi và trước khi cập nhật.
+- Kiểm tra:
+  - Word mở được file (155 trang), các chú thích tìm thấy đủ.
+  - Docker: backend healthy, API `profile-share` trả 401 khi chưa đăng nhập (trước đó là 404).
+- Còn dở / rủi ro:
+  - Hình mới đánh số tạm III-30a, III-34a/b/c, III-37a/b, III-39a, III-41a, III-42a, III-48a/b/c, III-49a; nhóm cần đánh lại số hình và cập nhật mục lục khi ghép xong.
+  - Web chỉ cho chủ họ quản lý album, dù BE cho Manager làm việc này. Đã ghi rõ trong Report 7.
+- Kiểm CN1/N1 trên Docker `b38716e` (dev API 5270, tài khoản demo, chỉ đọc), `playwright-report/local/review/report7-n1-session-2026-11-29.spec.ts`: 3/3 đạt.
+  - F5 ở bảng điều khiển và ở trang hồ sơ, gõ thẳng `/events`, mở tab mới `/notifications`: vẫn đăng nhập. `POST /auth/refresh` trả 200 cả 3 lần.
+  - Mã trang Sự kiện tải lỗi lần đầu: app tự tải lại 1 lần rồi mở được trang, vẫn đăng nhập, không có màn lỗi tiếng Anh.
+  - Đăng xuất: `POST /auth/logout` trả 200 (trước là 400). Gắn lại cookie cũ rồi gọi `/auth/refresh` thì bị từ chối (401), nên máy chủ đã thu hồi phiên.
+- Bước tiếp theo:
+  1. Nếu nhóm muốn Manager quản lý album trên web thì cần BE trả quyền (capability) cho FE; FE không suy quyền từ tên vai trò.
