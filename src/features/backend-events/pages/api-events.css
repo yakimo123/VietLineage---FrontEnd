@@ -784,6 +784,49 @@
   border-top: 1px solid #deded4;
   padding-top: 10px;
 }
+.event-goong-map {
+  position: relative;
+  isolation: isolate;
+  contain: inline-size;
+  height: 224px;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #d8cebc;
+  border-radius: 10px;
+  background: #f1eee4;
+}
+.api-place-map-preview .event-goong-map {
+  height: clamp(150px, 25vh, 220px);
+}
+.event-goong-map-canvas {
+  position: relative;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+}
+.event-goong-map-message {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px;
+  background: #f1eee4;
+  color: #58635a;
+  text-align: center;
+  font-size: 13px;
+}
+.event-goong-map-message p,
+.event-map-note {
+  margin: 0;
+}
+.event-map-note {
+  color: #58635a;
+  font-size: 13px;
+  line-height: 1.55;
+}
 .event-honoree-note {
   margin: 14px 0 0;
   font-size: 12px;

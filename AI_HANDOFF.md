@@ -2217,3 +2217,26 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   - Hồi quy giao diện Mock Desktop trên bản `preview:mock` mới build (`desktop-shared-polish.spec.ts`, `deep-ui-audit.spec.ts` đủ 5 khổ 320–1920px, `complete-stitch.spec.ts`): **21/21 qua, 0 lỗi** (mọi rule 720p đều scope chặt theo class API).
   - Đo ảnh trực quan `1280×720` trên 7 màn hình chính: `overflowX = 0` toàn bộ 7/7 màn hình.
 - Còn lại cho team / BE trước 03/12: cập nhật Docker BE lên `b38716e` (CN1), làm sạch/dựng dữ liệu demo "câu chuyện tiền" (CN3–CN5), luật BE phía Hùng (CN2, N7, N8, N14).
+
+## Codex — 29/11/2026 — Bản đồ Goong trong chi tiết sự kiện
+
+- Tab **Thông tin sự kiện**, thẻ **Thời gian & địa điểm** hiển thị Goong GL JS với ghim theo tọa độ đã lưu, kéo và thu/phóng trong trang. Địa điểm chưa có tọa độ hiện hướng dẫn. Lỗi tải có nút thử lại. Tìm địa chỉ tiếp tục qua proxy REST của BE.
+- FE đọc Maptiles Key công khai từ `VITE_GOONG_MAPTILES_KEY`. `.env.local` đã nhận khóa Maptiles hiện có sau khi kiểm tra endpoint style Goong trả 200. Khóa REST vẫn ở BE. Môi trường khác cần đặt biến Maptiles theo domain tương ứng.
+- Kiểm chứng trên nền FE `433e1bc`: typecheck, lint, unit **1.397/1.397**, build API/mock và `check:api-build` đạt. `format:check` mặc định báo CRLF trên Windows, chạy với `--end-of-line auto` đạt. Browser bộ sự kiện có 12 ca đạt lượt đầu, ca bản đồ bị tràn ngang ở 1280×720 đã sửa và hai ca bản đồ/địa điểm đạt lượt kiểm riêng. Thử riêng Chromium với dữ liệu sự kiện fixture và Goong thật nhận style 200, 12 tile 200, ghim và nút zoom hoạt động khi tải xong, không tràn ngang ở 1280×720.
+- Thay đổi local trên FE, chưa commit/push. Logs và ảnh kiểm thử tại `playwright-report/local/goong-map-20261129/`.
+
+## Codex — 29/11/2026 — Xem trước bản đồ trong form địa điểm
+
+- `PlaceFields` dùng lại bản đồ Goong của chi tiết sự kiện để hiển thị bản đồ ngay dưới ô **Tìm trên bản đồ** trong form thêm/sửa và khi tạo địa điểm từ form sự kiện. Ban đầu hiển thị tổng quan, chọn gợi ý thì chuyển đến tọa độ và hiện ghim, **Bỏ ghim** xóa tọa độ. Payload lưu địa điểm giữ nguyên contract.
+- Browser 1280×720: 4 ca liên quan đạt trên hai lượt. Ca mới đạt sau khi bổ sung `clanId` còn thiếu trong response giả lập. Smoke Chromium dùng Goong thật và dữ liệu địa điểm fixture nhận 21 tile HTTP 200, hiển thị tổng quan và ghim sau chọn gợi ý. Không ghi DB thật. Logs `playwright-report/local/goong-map-20261129/`.
+
+## Codex — 29/11/2026 — Mở chỉ đường sự kiện trong Google Maps
+
+- Chi tiết sự kiện ở chế độ API mở Google Maps Directions trong tab mới từ thẻ **Thời gian & địa điểm**. Điểm đến ưu tiên tọa độ đã lưu rồi dùng tên và địa chỉ nếu thiếu tọa độ. Bản đồ Goong vẫn hiển thị trong trang khi có tọa độ.
+- Typecheck, lint, Vitest **1.397/1.397**, build API, build mock và kiểm tra cách ly build API đạt. Prettier mặc định báo CRLF trên Windows và toàn repo đạt khi dùng `--end-of-line auto`. Chromium trên bản build API qua **14/14** ca sự kiện bằng fixture, gồm URL tọa độ và mở tab mới bằng địa chỉ. Lượt dev server chạy cùng compiler có lỗi tải chậm hoặc mất kết nối. Kết quả lượt preview tại `playwright-report/local/event-directions-20261129/preview/`.
+
+## Codex — 29/11/2026 — Cấu hình đăng nhập Google
+
+- FE đọc `VITE_GOOGLE_CLIENT_ID` và dùng tên cũ `VITE_GOOGLE_OAUTH_CLIENT_ID` khi biến mới trống. Luồng Google Identity Services gửi ID token qua `POST /api/v1/auth/google`. Client ID local FE khớp cấu hình BE và probe token không hợp lệ nhận HTTP 401 từ BE8080 qua Vite.
+- Typecheck, lint, Vitest **1.401/1.401**, build API/mock, kiểm tra cách ly build API và Prettier với `--end-of-line auto` đạt. Chromium trên FE5173 dùng GIS và API fixture xác nhận đúng Client ID, POST ID token, báo lỗi 401 và retry thành công vào dashboard. Credential của fixture không xuất hiện trong URL hay web storage.
+- SDK Google thật tải được, endpoint Google render nút trả HTTP 403 cho `http://localhost:5173` và `http://127.0.0.1:5173`. Console xác nhận lỗi origin trên localhost. Cần thêm origin đang dùng vào **Authorized JavaScript origins** của OAuth web client. Chưa xác thực bằng tài khoản Google thật.
