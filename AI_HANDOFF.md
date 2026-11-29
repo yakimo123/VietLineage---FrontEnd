@@ -14,7 +14,7 @@
 - DB local đã backup + rehearsal rồi Flyway V25, dữ liệu donation/refund giữ nguyên; BE8080 Java17 trong IntelliJ có API mới, FE5173 hoạt động. H2/mailbox/probe/nativePG tạm đã dừng, cloneDB đã xóa, backup retained. Artifacts E:/SEP_490/target/event-responsibility-2026-11-17.
 - Chưa commit/push; nhánh codex/donation-sepay-refunds, giữ fix snapshot donation local và stash. FE chỉ push nhánh riêng khi user yêu cầu. Contract/validation chi tiết BE docs/event-responsibility-2026-11-17.md.
 
-Cập nhật: **29/11/2026 — Claude: Report 7 phần Duy (screen flow Clan Manager + kiểm 25 FR, ảnh chụp từ app thật) đã lên file nhóm trên Drive; Docker BE trên máy Duy đã lên `b38716e` (có V29 chia sẻ hồ sơ) theo lệnh Duy, DB demo đã sao lưu trước. Không đổi code FE.** Xem mục cuối; các mục trước giữ làm lịch sử.
+Cập nhật: **29/11/2026 (chiều) — Claude: kiểm `main` `699f344` (gồm PR #9, #10): 7/7 cổng PASS, API như CI 357 đạt/1 lỗi + cây 37/37, mock 314 đạt/0 lỗi; sửa test QR lệch app (PR #10) theo lệnh Duy, chưa commit. CI GitHub đỏ do billing Actions, không phải code.** Xem mục cuối; các mục trước giữ làm lịch sử.
 
 ## 14/11/2026 — Thiết kế lại hộp nhiệm kỳ ban liên lạc
 
@@ -2281,3 +2281,19 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   - Đăng xuất: `POST /auth/logout` trả 200 (trước là 400). Gắn lại cookie cũ rồi gọi `/auth/refresh` thì bị từ chối (401), nên máy chủ đã thu hồi phiên.
 - Bước tiếp theo:
   1. Nếu nhóm muốn Manager quản lý album trên web thì cần BE trả quyền (capability) cho FE; FE không suy quyền từ tên vai trò.
+
+## Claude — 29/11/2026 (chiều): kiểm `main` `699f344` và sửa test QR lệch app
+
+- Duy yêu cầu: "chạy 7 cổng", "chạy luôn test trình duyệt", rồi "Sửa test theo app". Commit/push: chưa, chờ Duy nói push.
+- Kết quả trên `699f344` (đã gồm PR #9 và #10):
+  - 7/7 cổng PASS: typecheck, lint, format:check, test (152 tệp/1.410), build, build:mock, check:api-build.
+  - API như CI: 357 đạt, 8 bỏ qua, 1 lỗi; nhóm cây 37/37.
+  - Mock desktop: 742 test, 314 đạt, 428 bỏ qua, 0 lỗi.
+- Lỗi duy nhất: `tests/e2e/backend-member-duplicate-qr.spec.ts`.
+  - PR #10 (commit `7a21e1f`) đổi test để `?qr=1` mở hộp "Chia sẻ", nhưng không đổi app. Từ `433e1bc` (N11), app mở hộp "Mã QR" nội bộ với `?qr=1`.
+  - Theo lựa chọn của Duy: đưa tệp test về bản `73c36d8` (trước PR #10, khớp app; CI #64 và #66 đều đạt). Chạy lại 2/2 đạt; prettier, eslint, tsc PASS.
+- Môi trường máy Duy:
+  - Cần `npm install` để có `@goongmaps/goong-js` 1.0.9 (PR #9 mới thêm); đã cài theo lockfile, lockfile không đổi.
+  - `core.autocrlf=true` làm tệp vừa kéo về thành CRLF, khiến `format:check` đỏ giả. Đổi về LF trước khi chạy.
+- CI GitHub đỏ từ lần chạy #66 do Actions không được chạy ("recent account payments have failed or your spending limit needs to be increased"), không phải do code. Duy cần kiểm Billing & plans trên GitHub.
+- Bước tiếp theo: Duy nói push thì commit tệp test cùng mục này lên `main`, tiêu đề commit thêm `[skip ci]` nếu Actions vẫn bị chặn.
