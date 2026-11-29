@@ -125,6 +125,36 @@ export async function serve(
       !reads.has(readKey(`${path}${url.search}`))
     )
       return route.fulfill({ status: 200, json: envelope(200, paged([])) });
+    // Older Event recordings predate event finance: like the server for an event without a plan,
+    // the plan read by the information tab's timeline answers 404 ("no plan yet").
+    if (
+      method === 'GET' &&
+      /^\/clans\/\d+\/events\/\d+\/finance\/plan$/.test(path) &&
+      !reads.has(readKey(`${path}${url.search}`))
+    )
+      return route.fulfill({ status: 404, json: envelope(404, null, 'RESOURCE_NOT_FOUND') });
+    // Older recordings predate the separate "Chưa rõ" count; their people have no unknown status.
+    if (
+      method === 'GET' &&
+      /^\/family-trees\/\d+\/members\/search$/.test(path) &&
+      url.searchParams.get('lifeStatus') === 'UNKNOWN' &&
+      !reads.has(readKey(`${path}${url.search}`))
+    )
+      return route.fulfill({
+        status: 200,
+        json: envelope(200, {
+          content: [],
+          pageNumber: 0,
+          pageSize: Number(url.searchParams.get('size') ?? 1),
+          totalElements: 0,
+          totalPages: 0,
+          last: true,
+          scopedTotalElements: 0,
+          completeness: 'SCOPE_COMPLETE',
+          graphVersion: null,
+          generationDistances: {},
+        }),
+      });
     // Historical donation recordings have no Sandbox simulator enabled.
     if (
       method === 'GET' &&

@@ -190,6 +190,17 @@
 .finance-plan-note .text-link {
   display: inline-flex;
 }
+/* N6-5: self-approval is stated in the dialog, in the warm "check this" tone of the app. */
+.finance-self-approval {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--gold-border);
+  border-radius: 10px;
+  background: #fffaf0;
+  color: var(--gold-text);
+  font-size: 14px;
+  line-height: 1.6;
+}
 .finance-empty {
   display: grid;
   justify-items: start;

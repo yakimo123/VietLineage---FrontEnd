@@ -2297,3 +2297,115 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   - `core.autocrlf=true` làm tệp vừa kéo về thành CRLF, khiến `format:check` đỏ giả. Đổi về LF trước khi chạy.
 - CI GitHub đỏ từ lần chạy #66 do Actions không được chạy ("recent account payments have failed or your spending limit needs to be increased"), không phải do code. Duy cần kiểm Billing & plans trên GitHub.
 - Bước tiếp theo: Duy nói push thì commit tệp test cùng mục này lên `main`, tiêu đề commit thêm `[skip ci]` nếu Actions vẫn bị chặn.
+
+## Claude — 30/11/2026: sửa lỗi vòng 6 phần FE + danh sách BE cho Hùng + kế hoạch dữ liệu demo
+
+- Duy yêu cầu: "Sửa lỗi vòng 6" theo `CAP/VietLineage-Audit-2026-11-29/BAO_CAO_SOI_LOI_VONG6.md`. Commit/push: chưa, chờ Duy nói push.
+- Đã đổi (chưa commit, 36 tệp sửa + 1 tệp mới):
+  - **N6-1 đăng xuất mọi tab:**
+    - `session.tsx` nghe sự kiện `storage` của khóa `vietlineage.api.session-account`.
+    - `token-session.ts` thêm `endSharedCookieSession`: tab khác đăng xuất hoặc đổi tài khoản thì tab này bỏ phiên trong RAM. Phiên không dùng cookie giữ nguyên.
+    - `session-cookie.ts` export khóa.
+  - **N6-2:**
+    - `AuthPanel.tsx`: ở chế độ API, khi thiếu `VITE_GOOGLE_CLIENT_ID` thì ẩn khối "Hoặc đăng nhập bằng · Google". Link `/login/google` vẫn giải thích.
+    - `EventLocationMap.tsx`: thiếu khóa Goong thì không hiện gì, chỉ còn link Google Maps.
+  - **N6-3 (phần FE):** `records/RelationshipDialog.tsx` `nextInput` chặn cha/mẹ (kể cả nuôi) sinh không trước con.
+  - **N6-4:** `CashForm.tsx` hướng dẫn trường hợp người nộp chưa có tài khoản.
+  - **N6-5:** `PlanTab.tsx` báo "tự duyệt" trong hộp duyệt và thêm dòng "Người duyệt: Chính người lập dự toán".
+  - **N6-6:** hộp mời ở `ApiPermissionsPage.tsx` chặn:
+    - email của mình;
+    - email đã nhận lời mời;
+    - email đang có lời mời PENDING: hiện lại mã cũ kèm nút sao chép.
+  - **N6-7:** `backend-admin/queries.ts` `useAccountDirectory` lấy tên tài khoản từ `GET /clans/{id}/events/responsible-candidates` (tối đa 10 × 20).
+  - **N6-8:** `ApiTreePage.tsx` "Vừa màn hình" không xuống dưới 30 % (mức của nút −), đưa người đang chọn vào giữa, kèm dòng giải thích (`.api-tree-fit-note`).
+  - **Lỗi Vặt:**
+    - V6-1: chip "Chưa rõ" đếm bằng `lifeStatus=UNKNOWN`.
+    - V6-3: bảng điều khiển: dòng họ 0 cây có việc "Tạo cây gia phả đầu tiên" và nút "Lập cây gia phả"; có nhiều cây thì việc cần chú ý ghi tên cây.
+    - V6-4: thẻ chọn dòng họ hiện "Mã …".
+    - V6-5: form sự kiện báo "Thời điểm kết thúc cần sau thời điểm bắt đầu…" trước mọi lỗi khác.
+    - V6-6: banner lưu sự kiện nói đã công bố hay còn nháp; bỏ câu mô tả lấp chỗ.
+    - V6-8: mã xác minh sai báo rõ.
+    - V6-10: trạng thái trống chỉ còn 1 nút đậm; icon thư viện là `FolderPlus`.
+    - V6-11: `button.text-link` bỏ khung xám; ô tìm thành viên "Tìm theo tên…".
+    - V6-12: số điện thoại kiểm `^(0|\+84)\d{9}$`.
+  - **Hạ tầng test:**
+    - `tests/support/stitch-replay.ts`: bản ghi cũ không có số đếm `UNKNOWN` thì trả 0.
+    - `tests/support/stitch-api-fixture.ts`: `responsible-candidates` trả danh sách rỗng.
+  - **Test mới hoặc sửa** (đều đỏ trên bản cũ rồi xanh): `desktop-auth-api-session-safety`, `api-stitch-screens` (N6-6, N6-7, V6-1, V6-3, V6-4, V6-10, V6-11 và đoạn Google), `backend-events` (bản đồ, V6-5, V6-6), `backend-event-finance` (N6-4, N6-5), `backend-otp` (V6-8), `backend-clan-website` (V6-12), `backend-tree-editor-large` (N6-8), `backend-relationship-edit` (Nghĩa 1955 bị FE chặn; Thuận 1918 vẫn tới 409 của BE). Unit: `token-session.test.ts` (4), `relationship-edit.test.ts` (+1).
+- Kiểm tra:
+  - 7/7 cổng PASS. Unit 153 tệp / 1.415 test.
+  - API như CI, 56 spec: lượt đầu 8 lỗi. Trong đó:
+    - 4 lỗi do chạy cục bộ ở cổng 5174 mà không đặt `PLAYWRIGHT_BASE_URL` (ảnh sự kiện trong `backend-dialog-phase4`).
+    - 4 lỗi do bộ giả lập test chưa biết lệnh mới: đã sửa fixture và test.
+    - Lượt lại: 368 + 38 = **406 đạt, 8 bỏ qua, 0 lỗi**.
+  - Mock desktop: 314 đạt, 439 bỏ qua (test chế độ API), 0 lỗi (`build:mock`, preview 4273, UTC).
+  - Màn 1280×720 trên Docker (chỉ đọc): `playwright-report/local/review/audit6-verify.spec.ts` 1/1 đạt, 12 ảnh ở `CAP/VietLineage-Audit-2026-11-29/shots/after/`. Kết quả: không có nút Google; thẻ chọn dòng họ hiện "Mã VL-DEMO"; cây Demo Bắc vừa màn ở 30 % kèm dòng giải thích; trang phân quyền hiện "Người xem Demo"; không có câu "chưa được cấu hình"; form sự kiện ngày ngược báo đúng. 0 lệnh ghi.
+- Còn dở:
+  - V6-7: ô tiền tự bỏ dấu trừ, chưa tách nghìn khi gõ.
+  - V6-9: cần BE trả lý do.
+  - V6-14: script seed của repo.
+  - Nhóm P1 lớn: ô ngày `dd/mm/yyyy` 24 giờ, thanh lưu dính, thang chữ/tương phản, điện thoại.
+- Chờ người khác:
+  - BE (Hùng): `CAP/VietLineage-Audit-2026-11-29/GUI_HUNG_LUAT_BE_VONG6.md`, 19 mục.
+  - Dữ liệu demo CN3–CN5: Duy đã duyệt, đã làm xong trên Docker (xem mục "sửa dữ liệu demo Docker" ngay dưới).
+- Lưu ý chạy test cục bộ: dùng `ci-like.config.ts` ở cổng 5174 thì đặt `PLAYWRIGHT_BASE_URL=http://127.0.0.1:5174`. Bộ mock chạy bằng `playwright-report/local/mock-desktop.config.ts` (preview 4273, UTC).
+
+## Claude — 30/11/2026 (đêm): sửa dữ liệu demo Docker CN3–CN5 (Duy duyệt)
+
+- Duy duyệt: "Duyệt, làm luôn" cho `CAP/VietLineage-Audit-2026-11-29/KE_HOACH_SUA_DU_LIEU_DEMO_CN3-CN5.md`. Chỉ đổi dữ liệu Docker (Postgres `vietlineage_local` + MinIO), không đổi code, không có gì để commit.
+- Sao lưu trước khi ghi: `CAP/VietLineage-Audit-2026-11-29/db-backup/truoc-sua-demo-2026-11-30.dump` (`pg_dump -Fc`). Bản này không chứa tệp trong MinIO (ảnh album, biên nhận).
+- Đã đổi (script ở `db-backup/`, đều chạy lại được):
+  - `cn4-cn3-van-ban-2026-11-30.sql` (1 giao dịch, mỗi câu kiểm số dòng):
+    - tên 2 dòng họ "Họ Trần — Hòa Vang, Đà Nẵng" và "Họ Đỗ — Đông Ngạc"; mã họ Đỗ `HO-DO-DN`, slug `ho-do-dong-ngac`;
+    - lời nói đầu trang họ Trần (4 đời, giỗ mùng 5 tháng Mười Một âm);
+    - 3 cây "Họ Trần — cách gọi miền Bắc/Trung/Nam";
+    - 3 tài khoản: Trần Văn Bình (`owner@`, bỏ ảnh đại diện), Trần Thị Hoa (`reader@`), Đỗ Minh Quân;
+    - 84 tiểu sử "hư cấu" để trống, cụ Đức có tiểu sử thật;
+    - ghi chú nguồn của quan hệ, thứ tự anh chị em, tên gọi; 3 tư liệu "giả lập" thành "Bản sao giấy khai sinh của An" (HO_TICH);
+    - địa chỉ nhà thờ họ; mô tả 2 sự kiện.
+  - `cn3-ngay-gio.mjs`: ngày giỗ cụ Trần Văn Đức (901001, 902001, 903001) 15/08 âm → 05/11 âm, khớp sự kiện 13/12/2026.
+  - `cn3-album.mjs`: album "Giỗ tổ" thêm 3 ảnh lễ thật của Duy, gỡ ảnh game (asset 2).
+  - `cn5-tien.mjs` (qua API như app, owner): sự kiện giỗ (id 1)
+    - kế hoạch 13.100.000 đ, 3 hạng mục, đã duyệt và đang mở thu;
+    - 3 phiếu thu tiền mặt PT-20261129-001…003, tổng 7.500.000 đ, đã xác nhận kèm ảnh biên nhận (`cn5-anh-phieu-thu.mjs` dựng ảnh từ dữ liệu phiếu, tệp ở `db-backup/phieu-thu/`);
+    - khoản chi "Đặt hương hoa" 1.500.000 đ tiền mặt, đã duyệt, chờ chi;
+    - 2 lời nhắc trong app, trước 7 ngày và trước 1 ngày: job đến hạn 06/12 và 12/12 lúc 08:00 giờ VN. Trước 06/12 mục Thông báo vẫn trống.
+  - Khác kế hoạch:
+    - phiếu ghi ngày 29/11: BE không nhận giờ thu ở tương lai, lúc chạy là 1 giờ sáng 30/11;
+    - khoản chi trả tiền mặt: quỹ chuyển khoản 0 đ nên BE không cho duyệt chi chuyển khoản.
+- Giữ nguyên có chủ ý:
+  - `clans.code` = `VL-DEMO`: `docker/seed.sql` của BE dừng khởi động nếu dòng họ 900001 có mã khác. Thẻ chọn dòng họ vì vậy vẫn hiện "Mã VL-DEMO".
+  - `subscription_orders` (bản ghi thanh toán), `family_relationships.episode/canonical_key` (khóa nội bộ).
+- Kiểm:
+  - Quét mọi cột chữ trong DB tìm "giả lập|hư cấu|demo": chỉ còn các chỗ giữ nguyên ở trên.
+  - 16 màn 1280×720 trên Docker, chỉ đọc: `playwright-report/local/review/audit6-du-lieu.spec.ts` 1/1 đạt. Ảnh ở `shots/du-lieu-moi/`, chữ ở `data-du-lieu-moi.json`. Chỉ còn "Mã VL-DEMO", 0 lỗi API.
+- Lưu ý:
+  - `docker/seed.sql` chỉ chèn dòng thiếu (`ON CONFLICT DO NOTHING`), nên chạy lại `Start-LocalDev.ps1` không ghi đè. Xóa volume (`down -v`) thì mất hết; muốn có lại thì chạy lại các script trên theo thứ tự.
+  - Script và tài liệu cũ còn gọi "Demo Bắc", "Chủ cây Demo", "Họ Trần — dữ liệu giả lập" (Report 7, spec cục bộ) cần đổi theo tên mới.
+  - Lỗi FE mới thấy: tab "Thông tin sự kiện" lấy kế hoạch chỉ từ bộ nhớ đệm (`cachedPlan` trong `ApiEventDetailPage.tsx`). Mở thẳng `/events/1` thì dòng thời gian ghi "Chờ mở thu", dù đợt thu đang mở. Đã sửa ở mục ngay dưới.
+  - Cây họ Trần (900001) có 3 hồ sơ thêm tay ngày 10/11, không có trong `seed.sql`: 903029 Nguyễn Thượng Hiệp, 903030 Trịnh Trần Phương Tuấn, 903031 Nguyễn Huy. Kế hoạch không đụng tới, chờ Duy quyết.
+
+## Claude — 30/11/2026 (đêm, tiếp): dòng thời gian tab "Thông tin sự kiện" đọc kế hoạch thật
+
+- Duy: "Sửa luôn" lỗi ghi ở mục trên. Chưa commit, chờ Duy nói push.
+- Nguyên nhân:
+  - `ApiEventDetailPage.tsx` lấy kế hoạch bằng `queryClient.getQueryData`: chỉ đọc bộ nhớ đệm, không tải, không theo dõi.
+  - Mở thẳng `/events/:id` thì chưa tab nào tải kế hoạch, nên dòng thời gian ghi "Lập & duyệt dự toán · Chờ mở thu" dù BE đang mở thu.
+  - Cách cũ chọn vậy để khỏi thêm request làm hỏng bản ghi test.
+- Sửa:
+  - `ApiEventDetailPage.tsx`: tab Thông tin dùng `useEventPlan`, cùng khóa và điều kiện với 4 tab tiền nên không tải hai lần.
+    - Có dữ liệu: hiện dòng thời gian.
+    - Lỗi: `WorkspaceProblem` gọn, có nút "Thử lại".
+    - Đang tải: khung chờ 1 dòng.
+    - BE trả 404 (chưa có kế hoạch, hoặc thành viên không xem được bản nháp): dòng thời gian như cũ.
+  - `tests/support/stitch-replay.ts`: bản ghi cũ không có lệnh đọc kế hoạch thì trả 404, như BE.
+- Test (`backend-event-finance.spec.ts`):
+  - Mới: "opened straight on its information tab…". Đỏ trên bản cũ (hiện "Chờ mở thu", không hỏi BE), xanh sau khi sửa.
+  - "the owner drafts…": bỏ ý "tab Thông tin không đọc kế hoạch", thay bằng kiểm dòng thời gian.
+  - "a member reads the summary only…": báo cáo lỗi liên tục cho tới khi bấm "Thử lại". Lý do: bản dev (StrictMode) có thể đọc báo cáo hai lần khi kế hoạch đã có sẵn.
+- Kiểm:
+  - 7/7 cổng đạt. Unit 153 tệp / 1.415 test.
+  - API như CI (`--project=chromium`, 56 tệp): 368 + 38 đạt, 8 bỏ qua. Một test `backend-relationship-edit` quá thời gian chờ khi chạy 4 luồng; chạy lại riêng tệp đó thì 10/10 đạt.
+  - Docker: mở thẳng `/events/1` (tải lại trang) bằng owner và reader. Dòng thời gian hiện "Đang mở thu · Đang nhận đóng góp", 0 lỗi API. Ảnh `shots/du-lieu-moi/b06-event-direct-*.jpg`; spec cục bộ `playwright-report/local/review/audit6-timeline.spec.ts`.
+  - Không chạy bộ mock desktop: trang này chỉ có ở chế độ API.
+- Lưu ý: chạy cục bộ các tệp API phải thêm `--project=chromium` như CI. Thiếu nó thì các tệp chạy cả khung điện thoại; ở đó 2 test `api-stitch-screens` (V9, N7) hỏng ở bước đăng nhập, trước khi vào trang sự kiện. CI không chạy khung này.

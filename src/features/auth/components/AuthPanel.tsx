@@ -3,7 +3,9 @@ import { ArrowLeft, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Brand } from '@/shared/ui';
+import { isMockMode } from '@/shared/config/env';
 import '../auth.css';
+import { getOAuthConfigurationIssue } from '../api/oauth-config';
 import { authenticationPath } from '../schemas';
 
 export function AuthPanel({
@@ -127,6 +129,8 @@ export function GoogleMark() {
 export function ProviderLinks({ intent }: { intent: 'login' | 'register' }) {
   const [params] = useSearchParams();
   const returnTo = params.get('returnTo');
+  // A provider that cannot sign anyone in is not offered; its direct link still explains why.
+  if (!isMockMode && getOAuthConfigurationIssue('google')) return null;
   return (
     <>
       <div className="login-divider">

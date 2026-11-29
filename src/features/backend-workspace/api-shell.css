@@ -217,6 +217,12 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+.clan-card-code {
+  color: var(--gold-text);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
 .clan-card:hover {
   border-color: var(--gold-border);
   background: #fffdf8;

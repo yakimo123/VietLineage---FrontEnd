@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import {
   ArrowLeft,
   ArrowRight,
@@ -32,7 +32,7 @@ import { CashTab } from '@/features/backend-event-finance/CashTab';
 import { ExpenseTab } from '@/features/backend-event-finance/ExpenseTab';
 import { ReportTab } from '@/features/backend-event-finance/ReportTab';
 import { EventTimeline } from '@/features/backend-event-finance/EventTimeline';
-import type { Plan } from '@/features/backend-event-finance/model';
+import { useEventPlan } from '@/features/backend-event-finance/queries';
 import { backendEventsRepository as repository } from '../repository';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { useGlide } from '@/shared/lib/glide';
@@ -64,19 +64,10 @@ type EventTab = (typeof eventTabs)[number]['key'];
 export function ApiEventDetailPage() {
   const { eventId: raw } = useParams();
   const eventId = /^[1-9]\d{0,15}$/.test(raw ?? '') ? Number(raw) : null;
-  const { clan, clanId, isOwner, tree, refresh, userId } = useActiveClan();
-  const queryClient = useQueryClient();
-  const cachedPlan =
-    eventId !== null
-      ? (queryClient.getQueryData<Plan | null>([
-          'api',
-          userId,
-          'event-finance',
-          clanId,
-          eventId,
-          'plan',
-        ]) ?? null)
-      : null;
+  const { clan, clanId, isOwner, tree, refresh } = useActiveClan();
+  // The timeline on the information tab reads the plan itself (shared with the finance tabs):
+  // opened straight from a link, nothing has loaded it yet, and an unread plan is not "chờ mở thu".
+  const plan = useEventPlan(clanId, eventId ?? 0, eventId !== null && isOwner !== undefined);
   const owner = isOwner === true;
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -286,6 +277,12 @@ export function ApiEventDetailPage() {
           {params.get('saved') === '1' && (
             <p className="notice" role="status">
               <SavedMark size={18} /> Đã lưu sự kiện.
+              {/* V6-6: say whether members can already see it. */}
+              {event.status === 'PUBLISHED'
+                ? ' Sự kiện đang công bố: thành viên dòng họ đã thấy.'
+                : event.status === 'DRAFT'
+                  ? ' Đây là bản nháp: thành viên chưa thấy cho tới khi công bố.'
+                  : ''}
             </p>
           )}
           {published === event.id && event.status === 'PUBLISHED' && (
@@ -337,12 +334,8 @@ export function ApiEventDetailPage() {
                   <span className="vt-text">{event.name}</span>
                 </Shared>
               </h1>
-              <p>
-                {intro ||
-                  (memorial
-                    ? 'Cùng tưởng nhớ cội nguồn và gắn kết các thế hệ trong dòng họ.'
-                    : 'Gặp gỡ, chia sẻ và cùng gìn giữ những hoạt động của dòng họ.')}
-              </p>
+              {/* V6-6: no stock sentence standing in for a description nobody wrote. */}
+              {intro && <p>{intro}</p>}
               <div className="event-hero-facts">
                 <span>
                   <CalendarDays size={16} aria-hidden="true" />
@@ -433,7 +426,18 @@ export function ApiEventDetailPage() {
         ) : (
           <div className="event-detail-layout">
             <div className="event-detail-main">
-              <EventTimeline event={event} plan={cachedPlan} onOpenPlan={() => setTab('plan')} />
+              {plan.data !== undefined ? (
+                <EventTimeline event={event} plan={plan.data} onOpenPlan={() => setTab('plan')} />
+              ) : plan.isError ? (
+                <WorkspaceProblem
+                  compact
+                  error={plan.error}
+                  scope="mốc thời gian của sự kiện"
+                  retry={() => void plan.refetch()}
+                />
+              ) : (
+                <WorkspaceSkeleton rows={1} label="Đang tải mốc thời gian…" />
+              )}
               {memorial && (
                 <section className="card event-detail-section event-honoree-card">
                   <h2>

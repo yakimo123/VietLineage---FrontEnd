@@ -47,6 +47,10 @@ import './api-events.css';
 
 type Draft = EventDraft;
 
+/** V6-5: one sentence for a reversed range, naming both the date and the time. */
+const END_BEFORE_START =
+  'Thời điểm kết thúc cần sau thời điểm bắt đầu (kiểm tra cả ngày và giờ kết thúc).';
+
 const reasonTexts: Record<string, string> = {
   NO_OCCURRENCE: 'Năm này không có ngày giỗ tương ứng (ví dụ tháng nhuận không xuất hiện).',
   ALIVE_PROFILE_NOT_ELIGIBLE: 'Hồ sơ đang ghi là còn sống nên chưa có ngày giỗ.',
@@ -205,6 +209,15 @@ function EventForm({ event }: { event?: ServerEvent }) {
     const name = draft.name.trim();
     if (!name) throw new Error('Hãy nhập tên sự kiện.');
     if (draft.startTime && !draft.startDate) throw new Error('Hãy chọn ngày bắt đầu.');
+    const start = draft.startDate ? `${draft.startDate}T${draft.startTime || '00:00'}:00` : null;
+    if ((draft.endDate || draft.endTime) && !start)
+      throw new Error('Hãy chọn ngày bắt đầu trước giờ kết thúc.');
+    const end =
+      draft.endDate || draft.endTime
+        ? `${draft.endDate || draft.startDate}T${draft.endTime || '23:59'}:00`
+        : null;
+    // V6-5: reversed dates come first and are named as dates and times, whatever else is missing.
+    if (start && end && end <= start) throw new Error(END_BEFORE_START);
     // A giỗ is for someone who has died; the living organizer is the account creating it.
     if (memorial && member?.lifeStatus === 'ALIVE')
       throw new Error(
@@ -223,14 +236,6 @@ function EventForm({ event }: { event?: ServerEvent }) {
         'Không thể công bố sự kiện có ngày đã qua. Hãy chọn ngày từ hôm nay trở đi, hoặc dùng “Lưu nháp” để ghi nhận lịch sử.',
       );
     if (publishing && !draft.startTime) throw new Error('Cần chọn giờ bắt đầu trước khi công bố.');
-    const start = draft.startDate ? `${draft.startDate}T${draft.startTime || '00:00'}:00` : null;
-    if ((draft.endDate || draft.endTime) && !start)
-      throw new Error('Hãy chọn ngày bắt đầu trước giờ kết thúc.');
-    const end =
-      draft.endDate || draft.endTime
-        ? `${draft.endDate || draft.startDate}T${draft.endTime || '23:59'}:00`
-        : null;
-    if (start && end && end <= start) throw new Error('Giờ kết thúc cần sau giờ bắt đầu.');
     const placeIssue = place ? placeProblem(place) : '';
     if (placeIssue) throw new Error(placeIssue);
     return {
@@ -253,7 +258,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
     message.includes('ngày bắt đầu') ||
     message.includes('giờ bắt đầu') ||
     message.includes('ngày đã qua') ||
-    message === 'Giờ kết thúc cần sau giờ bắt đầu.';
+    message === END_BEFORE_START;
 
   const submit = async (publish: boolean, submitEvent?: FormEvent) => {
     submitEvent?.preventDefault();
@@ -486,7 +491,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
                       className="input"
                       type="date"
                       min={draft.startDate || undefined}
-                      aria-invalid={error === 'Giờ kết thúc cần sau giờ bắt đầu.'}
+                      aria-invalid={error === END_BEFORE_START}
                       value={draft.endDate}
                       onChange={(input) => {
                         set('endDate', input.target.value);
@@ -499,7 +504,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
                     <input
                       className="input"
                       type="time"
-                      aria-invalid={error === 'Giờ kết thúc cần sau giờ bắt đầu.'}
+                      aria-invalid={error === END_BEFORE_START}
                       value={draft.endTime}
                       onChange={(input) => {
                         set('endTime', input.target.value);

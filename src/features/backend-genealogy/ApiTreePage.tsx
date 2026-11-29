@@ -99,6 +99,12 @@ import './tree-editor/tree-appearance.css';
 import '@/features/genealogy/genealogy.css';
 import './api-tree.css';
 
+/**
+ * "Vừa màn hình" never goes below the smallest zoom the "−" button allows (N6-8: a 150-person
+ * tree used to drop to 15 %, cards became dots and the right side was still cut off).
+ */
+const MIN_FIT_ZOOM = 0.3;
+
 function centerSelected(
   viewport: HTMLDivElement | null,
   focusId: number | null,
@@ -288,6 +294,8 @@ function TreeWorkspace({
   const [scopeMode, setScopeMode] = useState<'all' | GraphScope['direction']>('all');
   const [depth, setDepth] = useState(3);
   const [zoom, setZoom] = useState(1);
+  // N6-8: true after "Vừa màn hình" stopped at the readable zoom because the tree is wider.
+  const [fitTooWide, setFitTooWide] = useState(false);
   const canvas = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const [isPanning, setIsPanning] = useState(false);
@@ -943,7 +951,18 @@ function TreeWorkspace({
                     parseFloat(style.paddingTop) -
                     parseFloat(style.paddingBottom);
                   const next = Math.min(1, width / layout.width, height / layout.height);
-                  zoomTo(Math.max(0.15, Math.floor(next * 100) / 100), true);
+                  if (next < MIN_FIT_ZOOM) {
+                    // Shrinking further turns cards into dots: stop at the smallest zoom, centre
+                    // the selected person and say how to see the rest.
+                    setFitTooWide(true);
+                    zoomTo(MIN_FIT_ZOOM);
+                    requestAnimationFrame(() =>
+                      requestAnimationFrame(() => centerSelected(canvas.current, focusId)),
+                    );
+                  } else {
+                    setFitTooWide(false);
+                    zoomTo(Math.floor(next * 100) / 100, true);
+                  }
                   revealDrawing(viewport);
                 }}
               >
@@ -1000,6 +1019,13 @@ function TreeWorkspace({
               </MoreActions>
             </div>
           </div>
+          {fitTooWide && Math.round(zoom * 100) === MIN_FIT_ZOOM * 100 && (
+            <p className="api-tree-fit-note" role="status">
+              Đang ở mức thu nhỏ nhất {MIN_FIT_ZOOM * 100}% mà cây vẫn lớn hơn khung nên chưa thấy
+              hết. Kéo cây hoặc dùng phím mũi tên để xem tiếp, hoặc chọn “Đến Đời …” ở ô số đời để
+              chỉ hiện vài đời đầu.
+            </p>
+          )}
           {/* The scope list already names the scope and the side panel the chosen person; a screen
               reader still hears who is chosen. */}
           <p className="sr-only" role="status" aria-atomic="true">

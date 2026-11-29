@@ -185,3 +185,13 @@
     transition: none;
   }
 }
+/* N6-8: "Vừa màn hình" stopped at the readable zoom; one calm line under the toolbar says why. */
+.api-tree-fit-note {
+  margin: 0;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--gold-border);
+  background: var(--gold-soft);
+  color: var(--green);
+  font-size: 13px;
+  line-height: 1.5;
+}

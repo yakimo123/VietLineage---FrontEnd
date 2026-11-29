@@ -33,6 +33,12 @@ test('email verification validates OTP, handles SMTP failure, then verifies agai
   });
   await page.route('**/api/v1/auth/verify-email', (route) => {
     verificationCount += 1;
+    // V6-8: the server refuses a wrong, expired or used code with a plain 400.
+    if (route.request().postDataJSON().otp === '000000')
+      return route.fulfill({
+        status: 400,
+        json: { status: 400, message: 'Invalid verification code', errorCode: 'BAD_REQUEST' },
+      });
     expect(route.request().postDataJSON()).toEqual({ email, otp });
     return route.fulfill({ json: { status: 200 } });
   });
@@ -52,6 +58,9 @@ test('email verification validates OTP, handles SMTP failure, then verifies agai
   await page.getByRole('button', { name: 'Gửi lại mã xác minh', exact: true }).click();
   await expect(page.getByRole('button', { name: /Gửi lại sau \d+ giây/ })).toBeDisabled();
   await expect(page.getByRole('status')).toContainText('Nếu tài khoản cần xác minh');
+  await page.getByLabel('Mã xác minh 6 chữ số').fill('000000');
+  await page.getByRole('button', { name: 'Xác minh email', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Mã xác minh không đúng');
   await page.getByLabel('Mã xác minh 6 chữ số').fill(otp);
   await page.getByRole('button', { name: 'Xác minh email', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Email đã được xác minh' })).toBeVisible();
@@ -59,7 +68,7 @@ test('email verification validates OTP, handles SMTP failure, then verifies agai
     'href',
     '/login?returnTo=%2Ftree',
   );
-  expect(verificationCount).toBe(1);
+  expect(verificationCount).toBe(2);
   await expectNoStoredCapability(page);
 });
 

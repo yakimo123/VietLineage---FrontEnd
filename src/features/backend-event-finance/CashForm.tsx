@@ -125,6 +125,11 @@ export function CashForm({
       >
         {account('donorId', 'Người đóng góp')}
         {account('collectedById', 'Người nhận tiền')}
+        <p className="muted finance-cash-wide">
+          Chỉ chọn được người đã có tài khoản trong dòng họ. Người nộp chưa có tài khoản (ông bà,
+          người ở xa): chọn người đại diện gia đình đã có tài khoản và ghi tên người nộp vào Ghi
+          chú.
+        </p>
         {accounts.isError && (
           <div className="finance-cash-wide">
             <WorkspaceProblem

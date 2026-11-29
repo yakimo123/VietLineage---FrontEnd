@@ -249,6 +249,10 @@ test('account changes send only name and photo; an SMS that cannot go out is nev
   await expect(
     page.locator('aside.desktop-sidebar').getByText('Tên tài khoản đã cập nhật'),
   ).toBeVisible();
+  // V6-12: letters are not a phone number; nothing is sent and the field says why.
+  await page.getByRole('textbox', { name: /Số điện thoại/ }).fill('abc-không-phải-số');
+  await expect(page.getByText('Số điện thoại gồm 10 chữ số', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Gửi mã xác minh' })).toBeDisabled();
   await page.getByRole('textbox', { name: /Số điện thoại/ }).fill('0912345678');
   await page.getByRole('button', { name: 'Gửi mã xác minh' }).click();
   await expect(page.getByText('Dịch vụ gửi mã SMS hiện chưa kích hoạt')).toBeVisible();

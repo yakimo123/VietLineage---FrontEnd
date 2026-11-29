@@ -91,6 +91,25 @@ test('event directions fall back to the address when the place has no coordinate
   expect(traffic.misses).toEqual([]);
 });
 
+test('without a Maptiles key the event shows no map placeholder, only directions', async ({
+  page,
+}) => {
+  test.skip(!!process.env.VITE_GOONG_MAPTILES_KEY, 'Only meaningful when no Maptiles key is set.');
+  const place = { ...recordedPlaces[0]!, latitude: 21.028, longitude: 105.83991 };
+  const event = eventServer({ ...recordedEvent, locationId: place.id });
+  const traffic = await serve(page, rec, {
+    ...event.handlers,
+    'GET /clans/3/locations': answer(200, paged([place], 100)),
+  });
+  await signIn(page, rec);
+  await go(page, `/events/${recordedEvent.id}`);
+  await expect(page.getByRole('link', { name: 'Mở trong Google Maps' })).toBeVisible();
+  // A demo machine without the key must not announce an unconfigured feature.
+  await expect(page.getByText(/chưa được cấu hình/)).toHaveCount(0);
+  await expect(page.locator('.event-map-note')).toHaveCount(0);
+  expect(traffic.misses).toEqual([]);
+});
+
 test('the embedded Goong map recovers from a denied style request on retry', async ({
   page,
 }, testInfo) => {
@@ -409,6 +428,10 @@ test('create and publish keeps the saved draft when only publishing is refused, 
   await page.getByRole('combobox', { name: 'Địa điểm', exact: true }).selectOption({ index: 2 });
   await page.getByRole('button', { name: 'Lưu và công bố', exact: true }).click();
   await expect(page).toHaveURL(/\/events\/21\?saved=1$/);
+  // V6-6: the note says the event is now published, not only "saved".
+  await expect(page.getByRole('status').filter({ hasText: 'Đã lưu sự kiện.' })).toContainText(
+    'đang công bố',
+  );
   await expect(page.getByRole('button', { name: 'Công bố sự kiện' })).toHaveCount(0);
   await expectUnderMore(page, 'Hủy sự kiện');
   expect(bodies[0]).toEqual({ expectedVersion: 0 });
@@ -783,6 +806,29 @@ test('publishing refuses missing honoree, past dates, and missing start time (N4
   await page.getByLabel('Ngày bắt đầu', { exact: true }).fill('2027-05-01');
   await page.getByRole('button', { name: 'Tạo và công bố', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Cần chọn giờ bắt đầu trước khi công bố.');
+  expect(traffic.writes).toEqual([]);
+});
+
+test('an end before the start is named first and as a date and time, not only a time (V6-5)', async ({
+  page,
+}) => {
+  const traffic = await serve(page, rec, {});
+  await signIn(page, rec);
+  await go(page, '/events/new');
+  await page.getByLabel('Tên sự kiện *', { exact: true }).fill('Họp họ thử ngày ngược');
+  // Still "Ngày giỗ" with nobody chosen: the reversed dates must not hide behind that error.
+  await page.getByLabel('Ngày bắt đầu', { exact: true }).fill('2027-12-20');
+  await page.getByLabel('Giờ bắt đầu', { exact: true }).fill('10:00');
+  await page.getByLabel('Ngày kết thúc', { exact: true }).fill('2027-12-19');
+  await page.getByLabel('Giờ kết thúc', { exact: true }).fill('09:00');
+  await page.getByRole('button', { name: 'Tạo và công bố', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText(
+    'Thời điểm kết thúc cần sau thời điểm bắt đầu',
+  );
+  await expect(page.getByLabel('Ngày kết thúc', { exact: true })).toHaveAttribute(
+    'aria-invalid',
+    'true',
+  );
   expect(traffic.writes).toEqual([]);
 });
 

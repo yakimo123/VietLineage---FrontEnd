@@ -167,3 +167,64 @@ test('500 permitted profiles remain navigable and editable at both zoom limits w
     path: observationsPath,
   });
 });
+
+test('fitting a tree too wide for one screen stops at the smallest zoom and says how to see the rest (N6-8)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  const baseProfile = (rec.reads['/family-members/9']!.body as { data: object }).data;
+  // 150 fictional people, 7 generations of a binary family: far wider than one 1280 px screen.
+  const nodes = Array.from({ length: 150 }, (_, index) => ({
+    id: 3000 + index,
+    fullName: `Phan Văn Rộng ${index + 1}`,
+    gender: 'MALE',
+    birthYear: 1800 + Math.floor(Math.log2(index + 1)) * 25,
+    lifeStatus: 'ALIVE',
+    archived: false,
+  }));
+  const edges = nodes.slice(1).map((child, index) => ({
+    id: index + 1,
+    version: 0,
+    fromMemberId: nodes[Math.floor(index / 2)]!.id,
+    toMemberId: child.id,
+    type: 'PARENT_CHILD',
+    role: 'FATHER',
+    kind: 'BIOLOGICAL',
+  }));
+  const traffic = await serve(page, rec, {
+    'GET /me/subscription-orders': answer(200, paged([])),
+    'GET /family-trees/3/sibling-orders': answer(200, paged([], 100)),
+    'GET /family-trees/3/graph': answer(200, {
+      treeId: 3,
+      version: 41,
+      direction: 'FAMILY',
+      depth: 20,
+      completeness: 'SCOPE_COMPLETE',
+      limitReached: false,
+      hasMore: false,
+      nodes,
+      edges,
+    }),
+    ...Object.fromEntries(
+      nodes.map((person) => [
+        `GET /family-members/${person.id}`,
+        answer(200, { ...baseProfile, ...person, familyTreeId: 3, version: 0 }),
+      ]),
+    ),
+  });
+  await signIn(page, rec);
+  await go(page, '/tree');
+  await expect(page.locator('.api-tree-person')).toHaveCount(150);
+  await page.getByRole('button', { name: /Vừa màn hình/ }).click();
+  // Fitting all 150 would shrink the cards to dots; the view stops at the smallest zoom (30 %).
+  await expect(page.locator('.genealogy-zoom span')).toHaveText('30%');
+  await expect(page.getByRole('status').filter({ hasText: 'mức thu nhỏ nhất' })).toBeVisible();
+  // Showing fewer generations makes it fit again, and the note goes away.
+  await page.getByRole('combobox', { name: 'Giới hạn số đời' }).selectOption('3');
+  await page.getByRole('button', { name: /Vừa màn hình/ }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'mức thu nhỏ nhất' })).toHaveCount(0);
+  expect(traffic.writes).toEqual([]);
+  expect(traffic.misses).toEqual([]);
+});

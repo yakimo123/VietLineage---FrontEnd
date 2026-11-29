@@ -105,6 +105,8 @@ function MembersDirectory({ treeId }: { treeId: number }) {
   const total = useMemberTotal(treeId);
   const alive = useMemberTotal(treeId, { lifeStatus: 'ALIVE' });
   const deceased = useMemberTotal(treeId, { lifeStatus: 'DECEASED' });
+  // V6-1: the chip filters UNKNOWN only, so it counts UNKNOWN only (not "Mất tích" as well).
+  const unknown = useMemberTotal(treeId, { lifeStatus: 'UNKNOWN' });
   const activeFilters = [
     q,
     gender !== 'all',
@@ -126,10 +128,6 @@ function MembersDirectory({ treeId }: { treeId: number }) {
   const clanName = clanShortName(clan.name);
   const stat = (value: number | undefined, pending: boolean) =>
     pending ? <span className="members-stat-pending" aria-label="Đang tải" /> : (value ?? '—');
-  const unknownLife =
-    total.data !== undefined && alive.data !== undefined && deceased.data !== undefined
-      ? Math.max(0, total.data - alive.data - deceased.data)
-      : undefined;
 
   const rows = (result?.content ?? []).map((row) => {
     const node = tree.facts?.byId.get(row.id);
@@ -236,7 +234,7 @@ function MembersDirectory({ treeId }: { treeId: number }) {
           onClick={() => update({ status: status === 'UNKNOWN' ? null : 'UNKNOWN' })}
         >
           <span>Chưa rõ</span>
-          <strong>{stat(unknownLife, unknownLife === undefined && !total.isError)}</strong>
+          <strong>{stat(unknown.data, unknown.isPending)}</strong>
         </button>
         <div ref={viewGlide.ref} className="members-view-toggle" aria-label="Kiểu hiển thị">
           <button
@@ -266,7 +264,7 @@ function MembersDirectory({ treeId }: { treeId: number }) {
             type="search"
             aria-label="Tìm thành viên"
             aria-describedby="member-results-hint"
-            placeholder="Tìm theo họ tên hoặc tên gọi khác…"
+            placeholder="Tìm theo tên…"
             value={text}
             maxLength={255}
             onChange={(event) => setText(event.target.value)}

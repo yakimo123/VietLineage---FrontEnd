@@ -114,6 +114,16 @@ export function nextInput(
     const parentNode = people.find((node) => node.id === parentId);
     const genderProblem = parentGenderError(parentNode, draft.role);
     if (genderProblem) throw new Error(genderProblem);
+    // N6-3: a parent, adoptive or legal ones included, is born before the child.
+    const childNode = people.find((node) => node.id === (personIsChild ? personId : otherId));
+    if (
+      parentNode?.birthYear != null &&
+      childNode?.birthYear != null &&
+      parentNode.birthYear >= childNode.birthYear
+    )
+      throw new Error(
+        `${parentNode.fullName} (sinh năm ${parentNode.birthYear}) phải sinh trước ${childNode.fullName} (sinh năm ${childNode.birthYear}), kể cả khi là cha mẹ nuôi.`,
+      );
   }
   const sourceNote = draft.sourceNote.trim();
   if (!sourceNote) throw new Error('Hãy ghi nguồn hoặc căn cứ cho quan hệ này.');

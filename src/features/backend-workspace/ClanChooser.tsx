@@ -92,6 +92,8 @@ function ClanCard({
         <span className="clan-card-copy">
           <strong>{clan.name}</strong>
           {clan.description ? <em>{clan.description}</em> : <small>Chưa có lời giới thiệu</small>}
+          {/* V6-4: two clans may share a name ("Họ Nguyễn" nội and ngoại); the code never repeats. */}
+          {clan.code && <span className="clan-card-code">Mã {clan.code}</span>}
         </span>
         {selected ? (
           <Check size={18} aria-hidden="true" />

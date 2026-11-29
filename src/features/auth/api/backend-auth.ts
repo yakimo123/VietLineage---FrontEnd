@@ -27,6 +27,18 @@ function mailIssue(error: unknown, message: string) {
     : error;
 }
 
+/** V6-8: the server answers a wrong, expired, used or locked code with one plain 400. */
+function wrongCode(error: unknown): never {
+  if (error instanceof ApiError && error.status === 400 && !error.fields.length)
+    throw new ApiError(
+      'Mã xác minh không đúng, đã hết hạn hoặc đã dùng. Hãy nhập mã mới nhất trong email, hoặc bấm “Gửi lại mã xác minh”.',
+      error.status,
+      error.errorCode,
+      error.fields,
+    );
+  throw error;
+}
+
 export const backendUserSchema = z.object({
   id: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   email: z.email(),
@@ -213,7 +225,7 @@ export const backendAuth = {
       auth: 'none',
       method: 'POST',
       body: JSON.stringify(input),
-    });
+    }).catch(wrongCode);
   },
   async resendVerificationOtp(email: string) {
     await apiVoidRequest('/auth/resend-verification-otp', {
@@ -233,7 +245,7 @@ export const backendAuth = {
         method: 'POST',
         body: JSON.stringify(input),
       },
-    );
+    ).catch(wrongCode);
   },
   async resetPassword(input: { password: string; token: string }) {
     await apiVoidRequest('/auth/reset-password', {

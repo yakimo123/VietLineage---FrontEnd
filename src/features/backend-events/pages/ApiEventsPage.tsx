@@ -637,7 +637,8 @@ function EventsDirectory() {
                           </button>
                         )}
                       {owner ? (
-                        <Link className="button button-primary" to="/events/new">
+                        // V6-10: one strong "Tạo sự kiện" per screen; the heading has it.
+                        <Link className="button button-secondary" to="/events/new">
                           <Plus size={17} aria-hidden="true" />
                           Tạo sự kiện
                         </Link>

@@ -9,7 +9,8 @@ type MapPosition = { latitude: number | null; longitude: number | null; name: st
 export function EventLocationMap({ latitude, longitude, name }: MapPosition) {
   const [attempt, setAttempt] = useState(0);
 
-  if (!maptilesKey) return <p className="event-map-note">Bản đồ Goong chưa được cấu hình.</p>;
+  // Without a key there is no map to show; the directions link and the address still are.
+  if (!maptilesKey) return null;
 
   return (
     <MapView

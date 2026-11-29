@@ -11,7 +11,8 @@ import {
 } from './api/offline-accounts';
 import type { AuthUser } from './schemas';
 import { activateBackendIdentity } from './api/backend-auth';
-import { API_SESSION_ENDED } from '@/shared/api/token-session';
+import { API_SESSION_ENDED, endSharedCookieSession } from '@/shared/api/token-session';
+import { SESSION_ACCOUNT_HINT_KEY, sessionAccountHint } from '@/shared/api/session-cookie';
 
 // Local build flag lets the bundler remove the offline branch before generating chunks.
 const isMockMode = import.meta.env.VITE_DATA_MODE !== 'api';
@@ -84,8 +85,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (isMockMode) return;
     const ended = () => updateSession(null);
+    // Signing out in another tab clears the shared account hint (storage events reach other tabs only).
+    const shared = (event: StorageEvent) => {
+      if (event.key === null || event.key === SESSION_ACCOUNT_HINT_KEY)
+        endSharedCookieSession(sessionAccountHint());
+    };
     window.addEventListener(API_SESSION_ENDED, ended);
-    return () => window.removeEventListener(API_SESSION_ENDED, ended);
+    window.addEventListener('storage', shared);
+    return () => {
+      window.removeEventListener(API_SESSION_ENDED, ended);
+      window.removeEventListener('storage', shared);
+    };
   }, [updateSession]);
   useEffect(() => {
     if (isMockMode) return;

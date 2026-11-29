@@ -1,6 +1,8 @@
 import { appConfig } from '@/shared/config/env';
 
 const hintKey = 'vietlineage.api.session-account';
+/** Tabs watch this key: another tab signing out (or switching account) clears or changes it. */
+export const SESSION_ACCOUNT_HINT_KEY = hintKey;
 
 export function usesSameOriginAuth() {
   if (typeof window === 'undefined' || !appConfig.apiBaseUrl) return false;

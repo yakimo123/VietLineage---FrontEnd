@@ -182,6 +182,71 @@ test('cookie HttpOnly giữ phiên qua F5 và bị xóa khi đăng xuất', asyn
   expect(refreshCount).toBe(1);
 });
 
+test('đăng xuất ở một tab thì tab khác dùng chung phiên cookie cũng thoát', async ({ page }) => {
+  const claim = Buffer.from(JSON.stringify({ sub: String(previousUser.id) })).toString('base64url');
+  const access = `e30.${claim}.shared`;
+  const refreshCookie = (value: string, age = 300) =>
+    `vl_refresh_token=${value}; Path=/api/v1/auth; HttpOnly; SameSite=Lax; Max-Age=${age}`;
+  const context = page.context();
+  // Context-wide routes so the second tab gets the same intercepted backend.
+  await context.route('**/api/v1/**', (route) => route.abort('blockedbyclient'));
+  await context.route('**/api/v1/auth/login', (route) =>
+    route.fulfill({
+      headers: { 'set-cookie': refreshCookie('shared-cookie-fixture') },
+      json: envelope({ ...tokenPair(previousUser), accessToken: access, user: previousUser }),
+    }),
+  );
+  await context.route('**/api/v1/auth/refresh', (route) =>
+    route.fulfill({
+      headers: { 'set-cookie': refreshCookie('shared-cookie-fixture') },
+      json: envelope({ ...tokenPair(previousUser), accessToken: access }),
+    }),
+  );
+  await context.route('**/api/v1/users/me', (route) =>
+    route.fulfill({ json: envelope(previousUser) }),
+  );
+  await context.route('**/api/v1/clans?*', (route) =>
+    route.fulfill({
+      json: envelope({
+        content: [],
+        pageNumber: 0,
+        pageSize: 100,
+        totalElements: 0,
+        totalPages: 0,
+        last: true,
+      }),
+    }),
+  );
+  await context.route('**/api/v1/auth/logout', (route) =>
+    route.fulfill({
+      headers: { 'set-cookie': refreshCookie('', 0) },
+      json: { status: 200, message: 'Logged out' },
+    }),
+  );
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.goto('/login');
+  await page.getByLabel('Địa chỉ email', { exact: true }).fill(previousUser.email);
+  await page.locator('#login-password').fill('OnlyTestPass123');
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+  const account = (tab: Page) => tab.getByRole('group', { name: 'Tài khoản đang đăng nhập' });
+  await expect(account(page)).toContainText(previousUser.fullName);
+  const other = await context.newPage();
+  await other.goto('/dashboard');
+  await expect(account(other)).toContainText(previousUser.fullName);
+  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
+  await expect(page).toHaveURL('/');
+  // The other tab must drop its in-memory access token and leave the signed-in area by itself.
+  await expect(account(other)).toHaveCount(0, { timeout: 5_000 });
+  await expect(other).toHaveURL(/\/login/);
+  expect(
+    await other.evaluate(async () => {
+      const modulePath = '/src/shared/api/token-session.ts';
+      return (await import(modulePath)).readTokenSession();
+    }),
+  ).toBeNull();
+  await other.close();
+});
+
 for (const response of ['previous-user', 'unauthorized'] as const) {
   test(`refresh cũ ${response} không restore hoặc xóa phiên API mới hơn`, async ({ page }) => {
     await openProbe(page);

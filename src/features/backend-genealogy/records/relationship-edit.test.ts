@@ -188,6 +188,39 @@ describe('Sửa quan hệ: the link after the form', () => {
       'không thể chọn làm Cha',
     );
   });
+
+  it('refuses a parent born after the child, even for an adoption (N6-3)', () => {
+    const people = [
+      {
+        id: 7,
+        fullName: 'Phan Văn Tổ',
+        gender: 'MALE' as const,
+        lifeStatus: 'DECEASED' as const,
+        archived: false,
+        birthYear: 1890,
+      },
+      {
+        id: 9,
+        fullName: 'Phan Văn Sinh Trước Cha',
+        gender: 'MALE' as const,
+        lifeStatus: 'DECEASED' as const,
+        archived: false,
+        birthYear: 1880,
+      },
+      {
+        id: 15,
+        fullName: 'Phan Văn Lớn',
+        gender: 'MALE' as const,
+        lifeStatus: 'DECEASED' as const,
+        archived: false,
+        birthYear: 1850,
+      },
+    ];
+    expect(() => nextInput(father, 9, draft(father, 7), people)).toThrow(
+      'Phan Văn Tổ (sinh năm 1890) phải sinh trước Phan Văn Sinh Trước Cha (sinh năm 1880)',
+    );
+    expect(nextInput(father, 9, draft(father, 15), people).fromMemberId).toBe(15);
+  });
 });
 
 describe('Sửa quan hệ: adapter', () => {

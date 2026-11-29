@@ -666,6 +666,12 @@ function PhoneSection({
     },
   });
   const verified = account.phoneVerified && account.phone && account.phone === phone.trim();
+  // V6-12: a Vietnamese mobile number (spaces, dots and dashes allowed between digits).
+  const phoneValid = /^(0|\+84)\d{9}$/.test(phone.replace(/[\s.-]/g, ''));
+  const phoneProblem =
+    phone.trim() && !phoneValid
+      ? 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0 (hoặc +84), ví dụ 0912 345 678.'
+      : '';
   return (
     <section className="card privacy-section">
       <SectionHeading
@@ -677,7 +683,7 @@ function PhoneSection({
         className="api-account-form"
         onSubmit={(event) => {
           event.preventDefault();
-          if (phone.trim()) send.mutate();
+          if (phone.trim() && phoneValid) send.mutate();
         }}
       >
         <label className="field">
@@ -698,6 +704,8 @@ function PhoneSection({
               placeholder="Ví dụ: 0912 345 678"
               value={phone}
               maxLength={40}
+              aria-invalid={phoneProblem ? true : undefined}
+              aria-describedby={phoneProblem ? 'api-account-phone-problem' : undefined}
               onChange={(event) => {
                 setPhone(event.target.value);
                 send.reset();
@@ -707,11 +715,16 @@ function PhoneSection({
             <button
               type="submit"
               className="button button-secondary"
-              disabled={!phone.trim() || send.isPending || Boolean(verified)}
+              disabled={!phone.trim() || !phoneValid || send.isPending || Boolean(verified)}
             >
               {send.isPending ? 'Đang gửi…' : sentTo ? 'Gửi lại mã' : 'Gửi mã xác minh'}
             </button>
           </div>
+          {phoneProblem && (
+            <span id="api-account-phone-problem" className="field-error">
+              {phoneProblem}
+            </span>
+          )}
         </label>
         {send.isError && (
           <WorkspaceProblem

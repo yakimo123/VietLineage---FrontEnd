@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { ArrowRight, ClipboardList, Pencil, Plus, Send, ShieldCheck } from 'lucide-react';
 import { Badge, SavedMark } from '@/shared/ui';
+import { useSession } from '@/features/auth/session';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { formatServerDateTime } from '@/features/backend-clan/model';
@@ -65,6 +66,8 @@ export function PlanTab({
   isOwner: boolean | undefined;
 }) {
   const owner = isOwner === true;
+  const { session } = useSession();
+  const me = session ? Number(session.user.id) : null;
   const plan = useEventPlan(clanId, event.id, isOwner !== undefined);
   const reload = useReloadFinance(clanId, event.id);
   const reasonId = useId();
@@ -268,6 +271,12 @@ export function PlanTab({
           <dt>Ngày duyệt</dt>
           <dd>{approvedAt ?? 'Chưa duyệt'}</dd>
         </div>
+        {current.approvedById != null && current.approvedById === current.createdById && (
+          <div>
+            <dt>Người duyệt</dt>
+            <dd>Chính người lập dự toán</dd>
+          </div>
+        )}
       </dl>
       {messages}
       <div className="table-wrap">
@@ -422,6 +431,13 @@ export function PlanTab({
                 ? 'Sau khi duyệt, dự toán được khóa: không sửa hay thêm hạng mục được nữa, và thành viên dòng họ xem được kế hoạch.'
                 : 'Kế hoạch chuyển sang đang mở thu: dòng họ bắt đầu nhận đóng góp cho sự kiện theo dự toán đã duyệt.'}
             </p>
+            {asking.action === 'APPROVE' && me !== null && asking.plan.createdById === me && (
+              <p className="finance-self-approval" role="note">
+                Bạn đang tự duyệt dự toán do chính bạn lập. Kế hoạch sẽ ghi “Người duyệt: chính
+                người lập dự toán” để cả dòng họ thấy; nếu được, hãy nhờ một người trong ban liên
+                lạc xem lại trước khi duyệt.
+              </p>
+            )}
             <label className="field" htmlFor={reasonId}>
               Lý do (ghi vào lịch sử kế hoạch)
               <textarea

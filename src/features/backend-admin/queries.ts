@@ -17,6 +17,7 @@ import {
   type NativeProposal,
 } from '@/features/backend-genealogy/model';
 import { genealogyRepository } from '@/features/backend-genealogy/repository';
+import { backendEventsRepository } from '@/features/backend-events/repository';
 import { useTreeFacts } from '@/features/backend-members/queries';
 import { committeeRepository } from './committee-repository';
 
@@ -120,6 +121,28 @@ export function useProposalDetail(treeId: number, proposal: NativeProposal) {
   });
 }
 
+/**
+ * Display names of the clan's active accounts, from the same server list the event form uses for
+ * "Người phụ trách" (an owner can already read it). At most 10 pages of 20 accounts.
+ */
+function useAccountDirectory(clanId: number) {
+  const { userId } = useApiClan();
+  return useQuery({
+    queryKey: ['api', userId, 'account-directory', clanId],
+    queryFn: async ({ signal }) => {
+      const accounts: { userId: number; fullName: string }[] = [];
+      for (let index = 0; index < 10; index += 1) {
+        const page = await backendEventsRepository.responsibleCandidates(clanId, index, signal);
+        accounts.push(...page.content);
+        if (page.last || !page.content.length) break;
+      }
+      return accounts;
+    },
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
 export type AccountName = {
   name: string;
   email?: string;
@@ -131,13 +154,14 @@ export type AccountName = {
 
 /**
  * The membership list carries only account numbers. A readable name comes from what the clan
- * already knows: the signed-in owner, the genealogy profile linked to the account, or the email
- * the invitation was sent to. Nothing is guessed beyond that.
+ * already knows: the signed-in owner, the genealogy profile linked to the account, the account's
+ * own display name (N6-7), or the email the invitation was sent to. Nothing is guessed beyond that.
  */
 export function useAccountNames(clanId: number, treeId: number | undefined) {
   const { session } = useSession();
   const links = useAccountLinks(treeId);
   const invitations = useInvitations(clanId);
+  const directory = useAccountDirectory(clanId);
   const tree = useTreeFacts(treeId);
   return useMemo(() => {
     const names = new Map<number, AccountName>();
@@ -147,6 +171,10 @@ export function useAccountNames(clanId: number, treeId: number | undefined) {
           name: invitation.inviteeEmail,
           email: invitation.inviteeEmail,
         });
+    for (const account of directory.data ?? []) {
+      const known = names.get(account.userId);
+      names.set(account.userId, { name: account.fullName, email: known?.email });
+    }
     for (const link of links.data?.content ?? []) {
       if (link.status === 'REVOKED') continue;
       const profile = tree.facts?.byId.get(link.memberId);
@@ -171,5 +199,13 @@ export function useAccountNames(clanId: number, treeId: number | undefined) {
       ready: !links.isPending && !invitations.isPending,
       links: links.data?.content ?? [],
     };
-  }, [invitations.data, links.data, links.isPending, invitations.isPending, session, tree.facts]);
+  }, [
+    invitations.data,
+    directory.data,
+    links.data,
+    links.isPending,
+    invitations.isPending,
+    session,
+    tree.facts,
+  ]);
 }

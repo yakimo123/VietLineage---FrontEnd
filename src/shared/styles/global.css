@@ -534,6 +534,12 @@ button[aria-busy='true'] {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+/* V6-11: a button styled as a link must not keep the browser's grey box and border. */
+button.text-link {
+  padding: 0;
+  border: 0;
+  background: none;
+}
 /* A small way back on detail pages, under the breadcrumb (not a large “Quay lại” button). */
 .back-link,
 .members-back-link {

@@ -349,6 +349,14 @@
   gap: 10px;
   flex-wrap: wrap;
 }
+.api-invite-conflict {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.api-invite-conflict .form-error {
+  margin: 0;
+}
 .api-invite-code code {
   padding: 4px 9px;
   border: 1px dashed var(--gold-border);

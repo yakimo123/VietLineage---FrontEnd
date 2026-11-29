@@ -358,10 +358,15 @@ test('a change the family rules refuse is explained and the dialog keeps what wa
   await dialog.getByLabel('Vai trò').selectOption('FATHER');
   await expect(dialog.getByRole('alert')).toContainText('không thể chọn làm Cha');
   await expect(dialog.getByRole('button', { name: 'Lưu quan hệ' })).toBeDisabled();
-  // Switching to a male member clears the gender block so the server's PARENT_CONFLICT rule runs.
+  // N6-3: a younger brother (born 1955) cannot be the father of Hòa (born 1945), checked here.
   const parentBox = dialog.getByRole('combobox', { name: 'Cha hoặc mẹ' });
   await parentBox.fill('Lê Đình Nghĩa');
   await dialog.getByRole('option', { name: /Lê Đình Nghĩa/ }).click();
+  await dialog.getByRole('button', { name: 'Lưu quan hệ' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('phải sinh trước Lê Đình Hòa');
+  // An older man passes both checks, so the server's PARENT_CONFLICT rule runs.
+  await parentBox.fill('Lê Đình Thuận');
+  await dialog.getByRole('option', { name: /Lê Đình Thuận/ }).click();
   await dialog.getByRole('button', { name: 'Lưu quan hệ' }).click();
   const refusal = dialog.locator('.workspace-problem');
   await expect(refusal).toContainText('Chưa lưu được thay đổi');

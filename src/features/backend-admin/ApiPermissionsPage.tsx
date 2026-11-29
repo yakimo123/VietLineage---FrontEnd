@@ -541,13 +541,28 @@ function InviteDialog({
 }) {
   const { clanId, clan } = useActiveClan();
   const { session } = useSession();
+  const invitations = useInvitations(clanId);
   const [email, setEmail] = useState('');
   const create = useMutation({
     mutationFn: () =>
       backendClanRepository.createInvitation(clanId, Number(session!.user.id), email),
     onSuccess: () => onCreated(email.trim()),
   });
-  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const wanted = email.trim().toLowerCase();
+  const sent = (invitations.data?.content ?? []).filter(
+    (item) => item.inviteeEmail.toLowerCase() === wanted,
+  );
+  const pending = sent.find((item) => item.status === 'PENDING');
+  // N6-6: the server creates a new code for any email, so the obvious repeats are caught here.
+  const conflict =
+    wanted && wanted === session?.user.email?.toLowerCase()
+      ? 'Đây là email tài khoản của bạn — bạn đã ở trong dòng họ này.'
+      : sent.some((item) => item.status === 'ACCEPTED')
+        ? 'Người dùng email này đã tham gia dòng họ.'
+        : pending
+          ? `Email này đã có lời mời đang chờ (hết hạn ${formatServerDateTime(pending.expiredAt)?.split(' · ')[0] ?? 'sau 7 ngày'}). Hãy gửi lại mã cũ:`
+          : null;
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && !conflict;
   return (
     <AdminDialog title="Mời thành viên tham gia" onClose={onClose} busy={create.isPending}>
       {create.data ? (
@@ -589,9 +604,27 @@ function InviteDialog({
               autoComplete="off"
               value={email}
               placeholder="ten@example.com"
+              aria-invalid={conflict ? true : undefined}
               onChange={(event) => setEmail(event.target.value)}
             />
           </label>
+          {conflict && (
+            <div className="api-invite-conflict" role="alert">
+              <p className="form-error">{conflict}</p>
+              {pending && (
+                <>
+                  <div className="api-invite-code">
+                    <KeyRound size={16} aria-hidden="true" />
+                    <code>{pending.inviteCode}</code>
+                  </div>
+                  <div className="inline-actions">
+                    <CopyButton text={pending.inviteCode} label="Sao chép mã" />
+                    <CopyButton text={joinLink(pending.inviteCode)} label="Sao chép liên kết" />
+                  </div>
+                </>
+              )}
+            </div>
+          )}
           {create.isError && <WorkspaceProblem error={create.error} scope="lời mời" compact />}
           <div className="admin-footer-actions">
             <button

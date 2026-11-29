@@ -266,6 +266,9 @@ export async function stitchContracts(page: Page, owner = false): Promise<Stitch
       return reply(route, membership);
     }
     if (path === '/invitations') return reply(route, pagination([]));
+    // Account names for the owner's admin pages (N6-7); these fixtures name no extra accounts.
+    if (method === 'GET' && /^\/clans\/\d+\/events\/responsible-candidates$/.test(path))
+      return reply(route, pagination([]));
     const graphMatch = /^\/family-trees\/(\d+)\/graph$/.exec(path);
     if (graphMatch) {
       const treeId = Number(graphMatch[1]);

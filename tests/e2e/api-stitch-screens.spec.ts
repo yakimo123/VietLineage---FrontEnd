@@ -405,6 +405,183 @@ test('a profile or an event that is gone offers the way back instead of “Thử
   await expect(page.getByRole('link', { name: 'Lịch sự kiện' })).toBeVisible();
 });
 
+test('a link-like "Thử lại" looks like a link, and the search hint is not cut (V6-11)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  await serve(page, rec, {
+    'POST /family-trees/3/members/duplicate-check': answer(503, null, 'SERVICE_UNAVAILABLE'),
+  });
+  await signIn(page, rec);
+  await go(page, '/members/new');
+  await page
+    .getByLabel(/Họ và tên/)
+    .first()
+    .fill('Lê Đình Thử');
+  const retry = page.getByRole('button', { name: 'Thử lại', exact: true });
+  await expect(retry).toBeVisible();
+  await expect(retry).toHaveCSS('border-top-width', '0px');
+  await expect(retry).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await go(page, '/members');
+  const search = page.getByRole('searchbox', { name: 'Tìm thành viên' });
+  // The whole hint fits the box at 1280 px (it used to read "…hoặc têr").
+  expect(
+    await search.evaluate((input) => {
+      const field = input as HTMLInputElement;
+      const style = getComputedStyle(field);
+      const context = document.createElement('canvas').getContext('2d')!;
+      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const room =
+        field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      return context.measureText(field.placeholder).width <= room;
+    }),
+  ).toBe(true);
+});
+
+test('clans with alike names are told apart by their code in the chooser (V6-4)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  await serve(page, rec, subscriptionReads(true));
+  await signIn(page, rec);
+  await page.getByRole('button', { name: /^Dòng họ đang xem/ }).click();
+  const chooser = page.getByRole('dialog', { name: 'Chọn dòng họ', exact: true });
+  await expect(chooser.getByText('Mã THU-HO-TRAN', { exact: true })).toBeVisible();
+  await expect(chooser.getByText('Mã HO-LE-DINH', { exact: true })).toBeVisible();
+});
+
+test('a clan without a tree is told to make one, not that all is in order (V6-3)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  await serve(page, rec, {
+    ...subscriptionReads(true),
+    'GET /family-trees': answer(200, paged([], 20)),
+  });
+  await signIn(page, rec);
+  await go(page, '/dashboard');
+  await expect(page.getByText('Tạo cây gia phả đầu tiên')).toBeVisible();
+  await expect(page.getByText('Không có việc cần xử lý')).toHaveCount(0);
+  await expect(page.locator('main .button-primary:visible')).toHaveText(/Lập cây gia phả/);
+});
+
+test('an empty library offers one strong button, not two (V6-10)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  await serve(page, rec, { ...libraryReads, ...subscriptionReads(true) });
+  await signIn(page, rec);
+  await go(page, '/heritage');
+  await expect(page.getByText('Thư viện chưa có album nào')).toBeVisible();
+  await expect(page.locator('main .button-primary:visible')).toHaveCount(1);
+  await expect(page.locator('main .empty-state svg.lucide-search-x')).toHaveCount(0);
+});
+
+test('the "Chưa rõ" chip counts what it filters, not missing people as well (V6-1)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  const recorded = rec.reads['/family-trees/3/members/search?page=0&size=1'] as {
+    body: { data: Record<string, unknown> };
+  };
+  const count = (value: number) =>
+    answer(200, { ...recorded.body.data, totalElements: value, scopedTotalElements: value });
+  // 17 people: 12 alive, 3 dead, 1 missing ("Mất tích") and 1 unknown.
+  const traffic = await serve(page, rec, {
+    'GET /family-trees/3/members/search?page=0&size=1': count(17),
+    'GET /family-trees/3/members/search?page=0&size=1&lifeStatus=UNKNOWN': count(1),
+  });
+  await signIn(page, rec);
+  await go(page, '/members');
+  const chip = page.getByRole('button', { name: /^Chưa rõ/ });
+  await expect(chip.locator('strong')).toHaveText('1');
+  expect(traffic.misses).toEqual([]);
+});
+
+test('permissions name a member account before any profile is linked (N6-7)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  const active = rec.reads['/clans/3/members?page=0&size=100&status=ACTIVE'] as {
+    body: { data: { content: Record<string, unknown>[] } };
+  };
+  const rows = [
+    ...active.body.data.content,
+    {
+      id: 9,
+      userId: 7,
+      clanId: 3,
+      roleId: null,
+      roleName: null,
+      status: 'ACTIVE',
+      joinedAt: '2026-10-23T08:00:00',
+    },
+  ];
+  const traffic = await serve(page, rec, {
+    'GET /clans/3/members?page=0&size=100&status=ACTIVE': answer(200, paged(rows, 100)),
+    // The same account list the event form uses for "Người phụ trách".
+    'GET /clans/3/events/responsible-candidates?page=0&size=20': answer(
+      200,
+      paged([{ userId: 7, fullName: 'Người xem thử' }]),
+    ),
+  });
+  await signIn(page, rec);
+  await go(page, '/administration/permissions');
+  const row = page.getByRole('button', { name: /^Người xem thử/ });
+  await expect(row).toBeVisible();
+  await expect(row).toContainText('Chưa liên kết hồ sơ');
+  await expect(page.getByText(/Tài khoản #7/)).toHaveCount(0);
+  expect(traffic.misses).toEqual([]);
+});
+
+test('an invitation is not created for yourself, a joined member or a pending email (N6-6)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  const list = rec.reads['/invitations?clanId=3&page=0&size=100'] as {
+    body: { data: { content: Record<string, unknown>[] } };
+  };
+  const pending = {
+    id: 2,
+    clanId: 3,
+    inviterId: 1,
+    inviteeEmail: 'cho.loi.moi@example.test',
+    inviteeId: null,
+    inviteCode: 'A1B2C3D4E5F6',
+    status: 'PENDING',
+    expiredAt: '2026-12-06T10:00:00',
+  };
+  const traffic = await serve(page, rec, {
+    'GET /invitations?clanId=3&page=0&size=100': answer(
+      200,
+      paged([...list.body.data.content, pending], 100),
+    ),
+  });
+  await signIn(page, rec);
+  await go(page, '/administration/permissions');
+  await page.getByRole('button', { name: 'Mời thành viên', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Mời thành viên tham gia' });
+  const email = dialog.getByLabel('Email người được mời');
+  const create = dialog.getByRole('button', { name: 'Tạo lời mời' });
+  await email.fill(String(rec.meta.user.email).toUpperCase());
+  await expect(dialog.getByRole('alert')).toContainText('email tài khoản của bạn');
+  await expect(create).toBeDisabled();
+  await email.fill('fe-preview-member@example.test');
+  await expect(dialog.getByRole('alert')).toContainText('đã tham gia dòng họ');
+  await expect(create).toBeDisabled();
+  await email.fill(' Cho.Loi.Moi@example.test ');
+  await expect(dialog.getByRole('alert')).toContainText('đã có lời mời đang chờ');
+  await expect(dialog.getByText('A1B2C3D4E5F6')).toBeVisible();
+  await expect(create).toBeDisabled();
+  await email.fill('nguoi.moi@example.test');
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await expect(create).toBeEnabled();
+  expect(traffic.writes.filter((call) => call.path === '/invitations')).toEqual([]);
+});
+
 test('deactivating an account stays locked until every clan of it has been checked (N7)', async ({
   page,
 }) => {
@@ -608,7 +785,19 @@ test('sign-in screens hide unavailable options and keep home notes plain', async
   await expect(page.getByRole('checkbox', { name: /Ghi nhớ đăng nhập/ })).toHaveCount(0);
   await expect(page.locator('.login-options')).not.toContainText('Đang hoàn thiện');
   await expect(page.getByRole('link', { name: /Facebook/i })).toHaveCount(0);
+  // Google is offered only when its client ID is configured; otherwise it leads nowhere.
+  const googleConfigured = await page.evaluate(async () => {
+    const modulePath = '/src/shared/config/env.ts';
+    return Boolean((await import(modulePath)).appConfig.googleOAuthClientId);
+  });
+  await expect(page.getByRole('link', { name: 'Google', exact: true })).toHaveCount(
+    googleConfigured ? 1 : 0,
+  );
   await expectPlainWords(page, 'login');
+  await page.goto('/register');
+  await expect(page.getByRole('link', { name: 'Google', exact: true })).toHaveCount(
+    googleConfigured ? 1 : 0,
+  );
   await page.goto('/login/google');
   await expect(page.getByRole('status')).toContainText('đang được hoàn thiện');
   await expect(page.getByRole('button', { name: /Tiếp tục với/ })).toBeDisabled();

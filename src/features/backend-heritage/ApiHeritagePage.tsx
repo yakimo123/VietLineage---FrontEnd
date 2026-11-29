@@ -132,6 +132,7 @@ function Library() {
         ) : (
           <EmptyState
             title="Thư viện chưa có album nào"
+            icon={<FolderPlus size={32} aria-hidden="true" />}
             description={
               owner
                 ? 'Tạo album đầu tiên, ví dụ “Giỗ tổ năm 2026”, rồi mời mọi người cùng góp ảnh.'
@@ -139,9 +140,10 @@ function Library() {
             }
             action={
               owner ? (
+                // V6-10: the heading already holds the one strong "Tạo album" of this screen.
                 <button
                   type="button"
-                  className="button button-primary"
+                  className="button button-secondary"
                   onClick={() => setCreating(true)}
                 >
                   <FolderPlus size={17} aria-hidden="true" />

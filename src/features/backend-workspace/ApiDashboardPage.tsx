@@ -89,7 +89,9 @@ function Stat({
 
 export function ApiDashboardPage() {
   const { session } = useSession();
-  const { clan, clanId, trees, tree, isOwner, userId } = useActiveClan();
+  const { clan, clanId, trees, tree, isOwner, userId, state } = useActiveClan();
+  // V6-3: a clan without any tree has one thing to do first, whatever else is quiet.
+  const noTree = state === 'ready' && trees.length === 0;
   const warmEvent = useEventIntent(clanId);
   const warmMember = useMemberIntent();
   const warmPost = useSitePostIntent(clanId);
@@ -148,6 +150,19 @@ export function ApiDashboardPage() {
       actionLabel: string;
       role?: 'status';
     }[] = [];
+    if (noTree)
+      items.push({
+        key: 'first-tree',
+        icon: GitFork,
+        title: 'Tạo cây gia phả đầu tiên',
+        description: owner
+          ? 'Dòng họ chưa có cây nào. Lập cây rồi thêm hồ sơ các đời, nối quan hệ cha mẹ và hôn phối.'
+          : 'Dòng họ chưa có cây gia phả nào; chủ dòng họ sẽ lập cây đầu tiên.',
+        to: '/tree',
+        actionLabel: owner ? 'Lập cây gia phả' : 'Mở cây gia phả',
+      });
+    // With several trees, say which one the counts below belong to.
+    const inTree = tree && trees.length > 1 ? ` trong cây “${tree.name}”` : '';
     if (owner && tree) {
       if (proposals.isError) {
         items.push({
@@ -181,7 +196,7 @@ export function ApiDashboardPage() {
         items.push({
           key: 'unplaced-generation',
           icon: GitFork,
-          title: `${unplaced} hồ sơ chưa có đời trên cây`,
+          title: `${unplaced} hồ sơ chưa có đời${inTree || ' trên cây'}`,
           description: 'Bổ sung quan hệ cha mẹ hoặc hôn phối để hiển thị đúng vị trí thế hệ.',
           to: '/tree',
           actionLabel: 'Mở phả đồ',
@@ -191,7 +206,7 @@ export function ApiDashboardPage() {
         items.push({
           key: 'unknown-life',
           icon: AlertCircle,
-          title: `${unknownLife} hồ sơ chưa rõ tình trạng`,
+          title: `${unknownLife} hồ sơ chưa rõ tình trạng${inTree}`,
           description: 'Cập nhật đang sống hoặc đã mất để thống kê dòng họ đầy đủ hơn.',
           to: '/members?status=UNKNOWN',
           actionLabel: 'Rà soát ngay',
@@ -200,7 +215,7 @@ export function ApiDashboardPage() {
         items.push({
           key: 'missing-birth',
           icon: AlertCircle,
-          title: `${missingBirth} hồ sơ chưa có năm sinh`,
+          title: `${missingBirth} hồ sơ chưa có năm sinh${inTree}`,
           description: 'Bổ sung năm sinh giúp sắp xếp thứ bậc và dòng thời gian rõ ràng hơn.',
           to: '/members',
           actionLabel: 'Xem thành viên',
@@ -239,6 +254,8 @@ export function ApiDashboardPage() {
     }
     return items;
   }, [
+    noTree,
+    trees.length,
     owner,
     tree,
     proposals.isError,
@@ -284,16 +301,26 @@ export function ApiDashboardPage() {
         description={`Tổng quan dòng họ ${clanShortName(clan.name)}.`}
         actions={
           <>
-            {owner && (
-              <Link className="button button-primary" to="/members/new">
-                <Plus size={18} />
-                Thêm thành viên
+            {owner && noTree ? (
+              // V6-3: no tree yet, so the first step is making one, not adding a member.
+              <Link className="button button-primary" to="/tree">
+                <GitFork size={18} />
+                Lập cây gia phả
               </Link>
+            ) : (
+              <>
+                {owner && (
+                  <Link className="button button-primary" to="/members/new">
+                    <Plus size={18} />
+                    Thêm thành viên
+                  </Link>
+                )}
+                <Link className="button button-secondary" to="/tree">
+                  <GitFork size={18} />
+                  Mở cây gia phả
+                </Link>
+              </>
             )}
-            <Link className="button button-secondary" to="/tree">
-              <GitFork size={18} />
-              Mở cây gia phả
-            </Link>
           </>
         }
       />

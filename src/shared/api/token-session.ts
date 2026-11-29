@@ -38,6 +38,15 @@ export function rotateTokenSession(expectedEpoch: number, tokens: TokenPair) {
   };
   return true;
 }
+/**
+ * Tabs share one HttpOnly cookie session. When another tab signs out or signs in as someone else,
+ * this tab's in-memory copy of that session must end too, or it keeps reading data until its access
+ * token expires. Sessions without the shared cookie belong to this tab only and are left alone.
+ */
+export function endSharedCookieSession(currentAccount: string | null) {
+  if (current?.cookieAccount && current.cookieAccount !== currentAccount)
+    endTokenSession(current.epoch);
+}
 export function endTokenSession(expectedEpoch = epoch) {
   if (epoch !== expectedEpoch) return;
   current = null;

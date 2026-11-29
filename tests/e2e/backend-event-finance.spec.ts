@@ -1310,8 +1310,11 @@ test('the owner drafts, edits, approves and opens a plan, then tracks each item'
   const planTab = page.getByRole('tab', { name: 'Kế hoạch & dự toán', exact: true });
   await expect(infoTab).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.event-information-grid')).toBeVisible();
-  // The plan is read only when its tab opens.
-  expect(server.state.reads).toBe(0);
+  // The timeline on the information tab reads the plan as the server holds it: none yet.
+  const timeline = page.getByRole('region', { name: 'Mốc thời gian sự kiện' });
+  await expect(timeline).toContainText('Chờ mở thu');
+  await expect(timeline.getByRole('button', { name: 'Lập kế hoạch & thu chi' })).toBeVisible();
+  expect(server.state.reads).toBeGreaterThan(0);
   await infoTab.focus();
   await page.keyboard.press('ArrowRight');
   await expect(planTab).toBeFocused();
@@ -1391,9 +1394,12 @@ test('the owner drafts, edits, approves and opens a plan, then tracks each item'
   await page.getByRole('button', { name: 'Duyệt dự toán', exact: true }).click();
   const approve = page.getByRole('dialog', { name: 'Duyệt dự toán?' });
   await expect(approve).toContainText('1.250.000 đ');
+  // N6-5: approving a plan you drafted yourself is said plainly before and after.
+  await expect(approve.getByRole('note')).toContainText('tự duyệt dự toán do chính bạn lập');
   await approve.getByRole('button', { name: 'Duyệt dự toán', exact: true }).click();
   await expect(approve).toBeHidden();
   await expect(page.getByText(/Đã duyệt dự toán\./)).toBeVisible();
+  await expect(page.locator('.finance-facts')).toContainText('Chính người lập dự toán');
   expect(server.sent[2]!.body).toEqual({
     expectedVersion: 1,
     action: 'APPROVE',
@@ -1587,6 +1593,30 @@ test('a member reads an approved plan without owner tools, and sees no draft', a
   expect(traffic.unauthorized).toEqual([]);
 });
 
+test('opened straight on its information tab, the event timeline follows the plan the server holds', async ({
+  page,
+}) => {
+  const server = planServer(owner, 1, approvedPlan(1));
+  server.state.failReads = true;
+  const traffic = await serve(page, owner, { ...ownerReads, ...server.handlers });
+  await signIn(page, owner);
+  await go(page, '/events/1');
+  const timeline = page.getByRole('region', { name: 'Mốc thời gian sự kiện' });
+  // An unread plan is never shown as a collection still waiting to open: it says so and retries.
+  await expect(panel(page).getByText('Chưa tải được mốc thời gian của sự kiện')).toBeVisible();
+  await expect(timeline).toHaveCount(0);
+  server.state.failReads = false;
+  await panel(page).getByRole('button', { name: 'Thử lại', exact: true }).click();
+  const steps = timeline.locator('.event-timeline-step');
+  await expect(steps.nth(0)).toContainText('2 hạng mục đã duyệt');
+  await expect(steps.nth(1)).toContainText('Đang mở thu');
+  await expect(steps.nth(1)).toContainText('Đang nhận đóng góp');
+  await expect(timeline).not.toContainText('Chờ mở thu');
+  await expect(timeline.getByRole('button', { name: 'Xem kế hoạch & dự toán' })).toBeVisible();
+  await expectNoSideScroll(page);
+  expect(traffic.writes).toEqual([]);
+});
+
 test('a campaign that needs the event plan says so and leads to the plan tab', async ({ page }) => {
   const campaign = {
     id: 9,
@@ -1720,6 +1750,8 @@ test('the owner writes a cash receipt, confirms it with evidence, refunds part o
   // A receipt: who gave the money, who took it in hand; it waits and does not count yet.
   await page.getByRole('button', { name: 'Ghi phiếu thu', exact: true }).click();
   const form = page.locator('.finance-cash-form');
+  // N6-4: only accounts can be picked, so the form says what to do for an elder without one.
+  await expect(form.getByText(/Người nộp chưa có tài khoản/)).toBeVisible();
   await form.getByRole('button', { name: 'Ghi phiếu thu', exact: true }).click();
   await expect(form.getByText('Chọn người đóng góp.', { exact: true })).toBeVisible();
   await expect(form.getByText('Nhập số phiếu thu.', { exact: true })).toBeVisible();
@@ -3162,8 +3194,9 @@ test('a member reads the summary only, and after the owner signs out the next ac
   // owner's handlers (or any real server) any more.
   const memberServer = planServer(member, 1);
   Object.assign(memberServer.state, server.state);
-  // The first read of the report fails once, and can be tried again.
-  memberServer.state.failReports = 1;
+  // The report cannot be read at first, and can be tried again. Every read fails until the retry:
+  // the plan is already loaded when the tab opens, so a dev build may read the report twice.
+  memberServer.state.failReports = Number.POSITIVE_INFINITY;
   const traffic = await serve(page, member, memberServer.handlers);
   await go(page, '/login');
   await page.getByLabel('Địa chỉ email', { exact: true }).fill(member.meta.user.email);
@@ -3177,6 +3210,7 @@ test('a member reads the summary only, and after the owner signs out the next ac
   if (await clan.isVisible().catch(() => false)) await clan.click();
   await go(page, '/events/1?tab=report');
   await expect(panel(page).getByRole('button', { name: 'Thử lại' })).toBeVisible();
+  memberServer.state.failReports = 0;
   await panel(page).getByRole('button', { name: 'Thử lại' }).click();
   await expect(headline(page, 'Đã thu')).toContainText('1.200.000 đ');
   await expect(headline(page, 'Còn lại')).toContainText('1.050.000 đ');
