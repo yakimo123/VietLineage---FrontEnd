@@ -3,7 +3,10 @@ import type { BackendEdge, BackendGraph, BackendNode } from '@/features/backend-
 /** Server wording “cha của cha” reads better as “ông nội”; “phối ngẫu” as vợ/chồng. */
 export function readableKinship(text: string | null | undefined, target?: BackendNode) {
   if (!text) return '';
+  // Keep the address concise; family history and uncertainty still have their own wording.
   let value = text
+    .replace(/\s+\((?:anh|chị|em|người|phối ngẫu)\s+(?:[^()]|\([^()]*\))*\)/gu, '')
+    .replace(/(\S)\s+họ(?=\s*(?:hoặc|của|\(|$))/gu, '$1')
     .replace(/cha của cha/g, 'ông nội')
     .replace(/mẹ của cha/g, 'bà nội')
     .replace(/cha của mẹ/g, 'ông ngoại')

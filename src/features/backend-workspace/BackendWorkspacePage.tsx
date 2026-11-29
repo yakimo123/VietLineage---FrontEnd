@@ -16,6 +16,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useSession } from '@/features/auth/session';
+import { readableKinship } from '@/features/backend-members/kinship-text';
 import { ApiError } from '@/shared/api/client';
 import { useConfirmNavigation, useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { NativeError, NativeNotice, useNativeCommand } from '@/features/backend-common';
@@ -1392,10 +1393,14 @@ function KinshipLookup({
           )}
           {lookup.data.relations.map((relation, index) => (
             <article className="bw-relation-result" key={`${relation.type}:${index}`}>
-              <h4>{relation.fromCallsTo || relation.fromToDescription || relation.type}</h4>
+              <h4>
+                {readableKinship(relation.fromCallsTo) ||
+                  relation.fromToDescription ||
+                  relation.type}
+              </h4>
               <p>
                 <strong>Chiều ngược lại:</strong>{' '}
-                {relation.toCallsFrom ||
+                {readableKinship(relation.toCallsFrom) ||
                   relation.toFromDescription ||
                   'Chưa đủ thông tin để xác định'}
               </p>
