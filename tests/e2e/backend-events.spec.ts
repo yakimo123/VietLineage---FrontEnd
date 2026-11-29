@@ -29,6 +29,11 @@ const rec = recording('owner');
 const data = <T>(key: string) => (rec.reads[key]!.body as { data: T }).data;
 const recordedEvent = data<ServerEvent>('/clans/3/events/1');
 const recordedPlaces = data<{ content: Place[] }>('/clans/3/locations?page=0&size=100').content;
+const goongStyle = {
+  version: 8,
+  sources: {},
+  layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#e4efde' } }],
+};
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -45,6 +50,151 @@ function eventServer(initial: ServerEvent) {
   };
   return { state, handlers };
 }
+
+test('event directions fall back to the address when the place has no coordinates', async ({
+  page,
+}) => {
+  const place = {
+    ...recordedPlaces[0]!,
+    name: 'Nhà thờ họ mẫu',
+    address: 'Số 10 & 12, phố Huế',
+    commune: null,
+    district: null,
+    province: 'Hà Nội',
+    latitude: null,
+    longitude: null,
+  };
+  const event = eventServer({ ...recordedEvent, locationId: place.id });
+  const traffic = await serve(page, rec, {
+    ...event.handlers,
+    'GET /clans/3/locations': answer(200, paged([place], 100)),
+  });
+  await signIn(page, rec);
+  await go(page, `/events/${recordedEvent.id}`);
+  await expect(page.getByText('Địa điểm chưa có tọa độ', { exact: false })).toBeVisible();
+  const directions = page.getByRole('link', { name: 'Mở trong Google Maps' });
+  await expect(directions).toBeVisible();
+  await page
+    .context()
+    .route('https://www.google.com/maps/dir/**', (route) =>
+      route.fulfill({ body: 'Directions fixture' }),
+    );
+  const [maps] = await Promise.all([page.waitForEvent('popup'), directions.click()]);
+  await expect(maps.getByText('Directions fixture')).toBeVisible();
+  const url = new URL(maps.url());
+  expect(url.origin + url.pathname).toBe('https://www.google.com/maps/dir/');
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    api: '1',
+    destination: 'Nhà thờ họ mẫu, Số 10 & 12, phố Huế, Hà Nội',
+    dir_action: 'navigate',
+  });
+  expect(traffic.misses).toEqual([]);
+});
+
+test('the embedded Goong map recovers from a denied style request on retry', async ({
+  page,
+}, testInfo) => {
+  test.skip(!process.env.VITE_GOONG_MAPTILES_KEY, 'Set a fixture Maptiles key for this map test.');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const place = { ...recordedPlaces[0]!, latitude: 21.028, longitude: 105.83991 };
+  const event = eventServer({ ...recordedEvent, locationId: place.id });
+  const traffic = await serve(page, rec, {
+    ...event.handlers,
+    'GET /clans/3/locations': answer(200, paged([place], 100)),
+  });
+  let styleRequests = 0;
+  await page.route('https://tiles.goong.io/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname !== '/assets/goong_map_web.json') return route.abort();
+    expect(url.searchParams.has('api_key')).toBe(true);
+    styleRequests += 1;
+    return route.fulfill({
+      status: styleRequests === 1 ? 403 : 200,
+      headers: { 'access-control-allow-origin': '*' },
+      json: goongStyle,
+    });
+  });
+  await signIn(page, rec);
+  await go(page, `/events/${recordedEvent.id}`);
+  const map = page.getByRole('region', { name: `Bản đồ Goong: ${place.name}` });
+  await expect(map.getByRole('status')).toHaveText('Chưa tải được bản đồ Goong.');
+  await map.getByRole('button', { name: 'Tải lại bản đồ' }).click();
+  await expect(map.getByRole('button', { name: 'Phóng to' })).toBeVisible();
+  await expect(map.getByRole('status')).toHaveCount(0);
+  await expect(map.locator('.mapboxgl-marker')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Mở trong Google Maps' })).toHaveAttribute(
+    'href',
+    'https://www.google.com/maps/dir/?api=1&destination=21.028%2C105.83991&dir_action=navigate',
+  );
+  await expectNoSideScroll(page);
+  await map.screenshot({ path: testInfo.outputPath('embedded-map-1280.png') });
+  expect(styleRequests).toBe(2);
+  expect(traffic.misses).toEqual([]);
+});
+
+test('a new clan place previews a selected Goong pin before saving its coordinates', async ({
+  page,
+}, testInfo) => {
+  test.skip(!process.env.VITE_GOONG_MAPTILES_KEY, 'Set a fixture Maptiles key for this map test.');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const place = {
+    placeId: 'temple-fixture',
+    name: 'Nhà thờ họ mẫu',
+    formattedAddress: 'Địa chỉ mẫu, Hà Nội',
+    province: 'Hà Nội',
+    latitude: 21.028,
+    longitude: 105.83991,
+  };
+  const writes: Call[] = [];
+  const traffic = await serve(page, rec, {
+    'GET /maps/places/autocomplete': answer(200, [
+      { placeId: place.placeId, mainText: place.name, secondaryText: place.province },
+    ]),
+    'GET /maps/places/detail': answer(200, place),
+    'POST /clans/3/locations': async (route, call) => {
+      writes.push(call);
+      await route.fulfill({
+        status: 201,
+        json: envelope(201, { ...(call.body as object), id: 5, clanId: 3 }),
+      });
+    },
+  });
+  await page.route('https://tiles.goong.io/**', (route) =>
+    route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: goongStyle }),
+  );
+  await signIn(page, rec);
+  await go(page, '/events');
+  await page.getByRole('button', { name: 'Địa điểm', exact: true }).click();
+  await page.getByRole('button', { name: 'Thêm địa điểm', exact: true }).click();
+  const form = page.getByRole('dialog', { name: 'Thêm địa điểm' });
+  const map = form.getByRole('region', { name: /^Bản đồ Goong/ });
+  await expect(map.getByRole('button', { name: 'Phóng to' })).toBeVisible();
+  await expect(map.locator('.mapboxgl-marker')).toHaveCount(0);
+  const search = form.getByRole('combobox', { name: 'Tìm trên bản đồ (không bắt buộc)' });
+  const pickPlace = async () => {
+    await search.fill('Nhà thờ họ');
+    await form.getByRole('option', { name: /Nhà thờ họ mẫu/ }).click();
+    await expect(map.locator('.mapboxgl-marker')).toBeVisible();
+    await expect(map.getByRole('button', { name: 'Phóng to' })).toBeVisible();
+  };
+  await pickPlace();
+  await expect(form.getByLabel('Địa chỉ', { exact: true })).toHaveValue(place.formattedAddress);
+  await form.getByRole('button', { name: 'Bỏ ghim' }).click();
+  await expect(map.locator('.mapboxgl-marker')).toHaveCount(0);
+  await pickPlace();
+  await expectNoSideScroll(page);
+  await form.screenshot({ path: testInfo.outputPath('add-place-map-1280.png') });
+  await form.getByRole('button', { name: 'Thêm địa điểm', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Địa điểm của dòng họ' })).toBeVisible();
+  expect(writes).toHaveLength(1);
+  expect(writes[0]?.body).toMatchObject({
+    name: place.name,
+    address: place.formattedAddress,
+    latitude: place.latitude,
+    longitude: place.longitude,
+  });
+  expect(traffic.misses).toEqual([]);
+});
 
 /** Cancel/delete wait under “⋯” beside the edit button; Esc closes the list and keeps focus there. */
 async function expectUnderMore(page: Page, action: string) {

@@ -32,7 +32,7 @@ Lưu ý khi chạy:
 - Stack Docker không cấu hình gửi email nên các bước cần mã gửi qua email (đăng ký tài khoản mới, xác minh email, quên mật khẩu) không hoàn tất được trên stack này; hãy dùng tài khoản seed.
 - Ảnh, tư liệu và minh chứng được tải thẳng từ trình duyệt tới kho tệp bằng đường dẫn ký sẵn, không kèm phiên đăng nhập. Khi chạy cục bộ, trang đã cho phép MinIO `http://localhost:19000`; khi triển khai, đặt `VITE_STORAGE_ALLOWED_ORIGINS` là origin HTTPS của kho tệp.
 - Khi `/api/v1` cùng origin, tải lại trang khôi phục phiên qua cookie HttpOnly của backend. Token không được lưu vào Web Storage.
-- Để bật đăng nhập Google, đặt `VITE_GOOGLE_OAUTH_CLIENT_ID` ở frontend trùng `GOOGLE_CLIENT_ID` ở backend. Trong Google Cloud, thêm origin frontend vào Authorized JavaScript origins.
+- Để bật đăng nhập Google, đặt `VITE_GOOGLE_CLIENT_ID` ở frontend trùng `GOOGLE_CLIENT_ID` ở backend. FE cũng đọc tên cũ `VITE_GOOGLE_OAUTH_CLIENT_ID` khi biến mới để trống. Trong Google Cloud, thêm origin frontend vào Authorized JavaScript origins.
 - `npm run build` tạo bản phát hành dùng backend trong `dist/`; `npm run preview` xem thử bản này qua cùng proxy. Khi triển khai thật cần reverse proxy `/api/v1` tới backend và chuyển các đường dẫn ứng dụng về `index.html`; Vite không phải máy chủ production.
 - Trên Windows, nếu `npm` báo `Cannot find module ... npm-cli.js`, dùng `npm.cmd` như các lệnh trên.
 

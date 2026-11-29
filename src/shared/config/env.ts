@@ -5,6 +5,9 @@ export const isMockMode = import.meta.env.VITE_DATA_MODE !== 'api';
 export const appConfig = Object.freeze({
   dataMode: isMockMode ? ('mock' as const) : ('api' as const),
   apiBaseUrl: import.meta.env.VITE_API_BASE_URL?.trim() ?? '',
-  googleOAuthClientId: import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID?.trim() ?? '',
+  googleOAuthClientId:
+    import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() ||
+    import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID?.trim() ||
+    '',
   appName: 'VietLineage',
 });

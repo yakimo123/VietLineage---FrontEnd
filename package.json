@@ -27,6 +27,7 @@
     "check": "npm run typecheck && npm run lint && npm run test"
   },
   "dependencies": {
+    "@goongmaps/goong-js": "1.0.9",
     "@hookform/resolvers": "5.9.1",
     "@tanstack/react-query": "5.104.0",
     "jspdf": "4.2.1",
