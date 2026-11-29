@@ -182,3 +182,45 @@ test('Escape keeps a relationship choice and the focused picker opens again on c
   expect(traffic.misses).toEqual([]);
   expect(traffic.writes).toEqual([]);
 });
+
+for (const [label, title] of [
+  ['cậu họ (em họ của mẹ)', 'Cậu'],
+  ['bác họ hoặc cậu họ (người nam cùng thế hệ (chưa rõ thứ bậc) họ của mẹ)', 'Bác hoặc cậu'],
+]) {
+  test('lookup displays the concise address ' + title + ' in both directions', async ({ page }) => {
+    const { errors, traffic } = await openRelationship(page, {
+      'GET /family-trees/3/kinship': answer(200, {
+        treeId: 3,
+        graphVersion: 1,
+        fromMemberId: 9,
+        toMemberId: 18,
+        mode: 'FAMILY',
+        status: 'RESOLVED',
+        relations: [
+          {
+            type: 'COUSINS',
+            basis: 'BIOLOGICAL',
+            fromCallsTo: label,
+            toCallsFrom: 'cháu họ',
+            fromToDescription: 'em họ của mẹ',
+            commonAncestorIds: [],
+            paths: [],
+            missingFacts: [],
+            explanationsTruncated: false,
+          },
+        ],
+        pathNodes: [],
+        limitReached: false,
+      }),
+    });
+    await go(page, '/relationships?from=9&to=18');
+    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    const conclusion = page.locator('.relationship-conclusion');
+    await expect(conclusion).toContainText('là cháu của');
+    await expect(conclusion).not.toContainText(' họ');
+    await expect(conclusion).not.toContainText('(');
+    expect(errors).toEqual([]);
+    expect(traffic.misses).toEqual([]);
+    expect(traffic.writes).toEqual([]);
+  });
+}

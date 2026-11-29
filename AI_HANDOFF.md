@@ -2087,6 +2087,17 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   - Kiểm tra trực quan trên Docker BE thật (`127.0.0.1:18080`, đã khôi phục mẫu gốc `RONG_MAY`): mọi màn hình Desktop `1280×720` & Mobile `390×844` có `overflowX = 0`.
   - Push thẳng lên `main` sau khi rebase sạch trên PR #7 (`0b70a6b`) theo xác nhận trực tiếp của Duy (`"đẩy lên main đi được ko, mất nhiều nhánh tùm lum"`), dùng đúng git author `dbao3175 <duytnbce180461@fpt.edu.vn>`, không gắn `Co-Authored-By`.
 
+## Codex — 27/11/2026: Chia sẻ hồ sơ bằng link/QR
+
+- Đã tích hợp chia sẻ hồ sơ ở trang thành viên (owner hoặc confirmed self) và tài khoản cá nhân (không cần gắn gia phả). Chọn trường, xác nhận đồng ý khi chia sẻ hộ người còn sống, thời hạn, tạo/thay thế, thu hồi, sao chép link và tải QR PNG. QR sinh tại client.
+- Trang `/shared/profiles/:token` ở ngoài SessionGate, chỉ gọi endpoint public, không gửi auth, no-store/no-referrer/noindex, không fallback mock; không giữ dữ liệu khi server từ chối. Token chỉ lưu trong state của hộp đang mở.
+- Hoàn thiện sau cập nhật checkout: bỏ chỗ gọi MemberQrButton cũ còn sót gây TS2304, giữ shortcut `?qr=1` mở hộp chia sẻ mới, đặt QR/link/download ở cột phải để đủ màn 1280x720; preview lọc theo schema public để không lộ rawText của ngày.
+- BE: module profileshare và 7 endpoint, migration V29/V25/V26 theo lineage; contract `../VietLineage/docs/frontend/18-profile-sharing-api.md`. Owner là chủ dòng họ thực tế; chức danh/role không tự cấp quyền. Người chưa có tài khoản vẫn được owner chia sẻ. Người nhận link không cần đăng nhập.
+- Verify lượt cuối: typecheck, lint, unit 1385/1385 (148 file), build, build:mock, check:api-build PASS; Prettier file chia sẻ PASS. Format:check toàn repo ở lượt trước fail 834 file, không format cả dự án.
+- Browser API 380 ca: 373 pass, 1 fail, 6 skip. Bốn ca profile-share và QR shortcut PASS. Lỗi ngoài phạm vi: `backend-workspace.spec.ts:199` đo offset.fits sau fit cây; chạy riêng 1 ca vẫn fail. Không sửa tree layout/test để che lỗi. Log BE `target/profile-share-all-api.log`, `target/profile-share-workspace-recheck.log`; screenshot `test-results/profile-share-desktop.png`, `profile-share-public.png` đã xem.
+- BE focused clean install 127/127 PASS; native PostgreSQL17 riêng 31/31 PASS; HTTP thật H2 riêng 27/27 PASS gồm đăng ký/OTP mail mock/login/share/read/revoke, không dùng DB thật. Full H2 có 3 lỗi nền ở committee migration/SePay như memory BE.
+- Chưa rollout DB đang chạy. Cần đúng Flyway lineage/target và public origin FE để quét được từ thiết bị khác. Không commit/push trong phiên này. Tư vấn cơ chế nhiệm kỳ chưa sửa lifecycle.
+
 ## Codex — 27/11/2026 — Phiên đăng nhập, chọn cây và lời thanh toán
 
 - Nhánh FE `feat/auth-and-tree-selection` từ `origin/main` `577ce76`, đối chiếu BE `b38716e`.
@@ -2230,3 +2241,11 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - FE đọc `VITE_GOOGLE_CLIENT_ID` và dùng tên cũ `VITE_GOOGLE_OAUTH_CLIENT_ID` khi biến mới trống. Luồng Google Identity Services gửi ID token qua `POST /api/v1/auth/google`. Client ID local FE khớp cấu hình BE và probe token không hợp lệ nhận HTTP 401 từ BE8080 qua Vite.
 - Typecheck, lint, Vitest **1.401/1.401**, build API/mock, kiểm tra cách ly build API và Prettier với `--end-of-line auto` đạt. Chromium trên FE5173 dùng GIS và API fixture xác nhận đúng Client ID, POST ID token, báo lỗi 401 và retry thành công vào dashboard. Credential của fixture không xuất hiện trong URL hay web storage.
 - SDK Google thật tải được, endpoint Google render nút trả HTTP 403 cho `http://localhost:5173` và `http://127.0.0.1:5173`. Console xác nhận lỗi origin trên localhost. Cần thêm origin đang dùng vào **Authorized JavaScript origins** của OAuth web client. Chưa xác thực bằng tài khoản Google thật.
+
+## Codex — 28/11/2026: Rút gọn danh xưng khi tìm quan hệ
+
+- Theo yêu cầu người dùng, hàm dùng chung readableKinship bỏ hậu tố “họ” và diễn giải quan hệ trong ngoặc: “cậu họ (em họ của mẹ)” → “cậu”; “bác họ hoặc cậu họ (người nam cùng thế hệ (chưa rõ thứ bậc) họ của mẹ)” → “bác hoặc cậu”. Áp dụng cho trang Quan hệ, đường liên hệ, thanh tra trên cây và workspace. Giữ các lựa chọn, ngữ cảnh nuôi/lịch sử/giới tính chưa rõ; không đổi payload hoặc logic BE.
+- Bỏ một import MemberQrButton không dùng trong ApiMemberDetailPage đang làm typecheck/lint/build thất bại. Không format lại tệp này hoặc toàn repo.
+- Verify: regression trước sửa 8 fail/3 pass; sau sửa 11/11 PASS. Full unit 1403/1403 PASS; typecheck/lint/build/build:mock/check:api-build PASS. Bốn tệp thay đổi danh xưng/test qua Prettier; format:check toàn repo còn 856 tệp chưa đạt, gồm định dạng cũ của ApiMemberDetailPage. git diff --check PASS.
+- Browser API giả lập: relationship-recovery 6/6 PASS; toàn bộ danh sách API CI Chromium, UTC, 4 workers và encoder bật: 381 pass / 3 fail / 6 skip (390 ca). Fail ở backend-tree-arrangement.spec.ts:353 (nền kem thay nền tối), backend-tree-motion.spec.ts:283 (8 animation thay 0 khi reduced motion), backend-workspace.spec.ts:199 (offset.fits=false). Chưa đối chiếu baseline hai lỗi đầu; không tuyên bố full browser xanh, không sửa UI cây ngoài phạm vi.
+- Log tại checkout BE target/kinship-labels-20261128/; artifacts FE test-results/kinship-ci-api/. Vite tạm 5188 đã dừng; chưa nghiệm thu dữ liệu thật. Không sửa BE/DB, không commit/push.
