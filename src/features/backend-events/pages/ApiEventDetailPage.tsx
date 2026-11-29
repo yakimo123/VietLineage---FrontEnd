@@ -7,9 +7,8 @@ import {
   Ban,
   CalendarDays,
   Clock3,
-  Copy,
+  ExternalLink,
   Info,
-  Map as MapIcon,
   MapPin,
   Pencil,
   Send,
@@ -48,6 +47,7 @@ import {
 } from './event-facts';
 import { useEventDetail, useLocations } from './queries';
 import { EventGallery, MemberReminderNote, ReminderCard } from './EventSections';
+import { EventLocationMap } from './EventLocationMap';
 import '@/features/events/events.css';
 import './api-events.css';
 
@@ -93,7 +93,6 @@ export function ApiEventDetailPage() {
   const [confirm, setConfirm] = useState<'publish' | 'cancel' | 'delete' | null>(null);
   // The event just published here (by id): its own confirmation replaces “Đã lưu sự kiện.”.
   const [published, setPublished] = useState<number | null>(null);
-  const [copied, setCopied] = useState('');
   const tab: EventTab = eventTabs.find((item) => item.key === params.get('tab'))?.key ?? 'info';
   const tabGlide = useGlide<HTMLDivElement>(tab);
   const setTab = (value: EventTab) =>
@@ -181,13 +180,12 @@ export function ApiEventDetailPage() {
   const responsible =
     event.responsibleName ||
     (event.responsibleUserId ? 'Tài khoản được giao phụ trách' : 'Chưa phân công');
-  const address = [location?.name, locationLine(location)].filter(Boolean).join(', ');
-  const mapUrl =
-    location?.latitude != null && location.longitude != null
-      ? `https://www.google.com/maps/search/?api=1&query=${location.latitude},${location.longitude}`
-      : address
-        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`
-        : null;
+  const locationAddress = locationLine(location);
+  const { latitude, longitude } = location ?? {};
+  const hasCoordinates = location && latitude != null && longitude != null;
+  const destination = hasCoordinates
+    ? `${latitude},${longitude}`
+    : [location?.name.trim(), locationAddress].filter(Boolean).join(', ');
   const intro = event.description?.split(/\n+/)[0]?.trim();
   const compactHeader = tab !== 'info';
   return (
@@ -550,45 +548,35 @@ export function ApiEventDetailPage() {
                   <MapPin size={19} aria-hidden="true" />
                   <div>
                     <strong>{location?.name ?? 'Chưa chọn địa điểm'}</strong>
-                    <span>{locationLine(location) || 'Chưa cập nhật địa chỉ chi tiết.'}</span>
+                    <span>{locationAddress || 'Chưa cập nhật địa chỉ chi tiết.'}</span>
                   </div>
                 </div>
-                {(mapUrl || address) && (
-                  <div className="event-card-links event-location-links">
-                    {mapUrl && (
-                      <a
-                        className="text-link"
-                        href={mapUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <MapIcon size={15} aria-hidden="true" />
-                        Xem bản đồ
-                      </a>
-                    )}
-                    {address && (
-                      <button
-                        className="text-link"
-                        type="button"
-                        onClick={() =>
-                          void navigator.clipboard
-                            ?.writeText(address)
-                            .then(() => setCopied('Đã sao chép địa chỉ.'))
-                            .catch(() =>
-                              setCopied('Chưa sao chép được; hãy chọn và sao chép thủ công.'),
-                            )
-                        }
-                      >
-                        <Copy size={15} aria-hidden="true" />
-                        Sao chép địa chỉ
-                      </button>
-                    )}
-                  </div>
+                {hasCoordinates ? (
+                  <EventLocationMap
+                    latitude={latitude}
+                    longitude={longitude}
+                    name={location.name}
+                  />
+                ) : (
+                  location && (
+                    <p className="event-map-note">
+                      Địa điểm chưa có tọa độ để hiển thị trên bản đồ.
+                      {owner && ' Hãy cập nhật địa điểm bằng ô Tìm trên bản đồ.'}
+                    </p>
+                  )
                 )}
-                {copied && (
-                  <p className="event-location-feedback" role="status">
-                    {copied}
-                  </p>
+                {destination && (
+                  <div className="event-card-links event-location-links">
+                    <a
+                      className="text-link"
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&dir_action=navigate`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <ExternalLink size={15} aria-hidden="true" />
+                      Mở trong Google Maps
+                    </a>
+                  </div>
                 )}
               </section>
               <section className="card event-organizer-card">

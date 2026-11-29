@@ -1,7 +1,37 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getOAuthConfigurationIssue, validateOAuthHandoff } from './oauth-config';
 
 const callback = 'https://api.example.test/auth/oauth/google/callback';
+
+describe('Google Sign-In client ID', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it.each([
+    { current: ' new-client ', legacy: '', clientId: 'new-client' },
+    { current: 'new-client', legacy: 'old-client', clientId: 'new-client' },
+    { current: ' ', legacy: ' old-client ', clientId: 'old-client' },
+    { current: '', legacy: '', clientId: '' },
+  ])(
+    'selects "$clientId" with the configured environment',
+    async ({ current, legacy, clientId }) => {
+      vi.stubEnv('VITE_DATA_MODE', 'api');
+      vi.stubEnv('VITE_API_BASE_URL', '/api/v1');
+      vi.stubEnv('VITE_GOOGLE_CLIENT_ID', current);
+      vi.stubEnv('VITE_GOOGLE_OAUTH_CLIENT_ID', legacy);
+      vi.resetModules();
+
+      const { appConfig } = await import('@/shared/config/env');
+      const { getOAuthConfigurationIssue: configurationIssue } = await import('./oauth-config');
+
+      expect(appConfig.googleOAuthClientId).toBe(clientId);
+      expect(configurationIssue('google') === null).toBe(Boolean(clientId));
+    },
+  );
+});
+
 function authorizationUrl(provider: 'google' | 'facebook') {
   const url = new URL(
     provider === 'google'

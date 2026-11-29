@@ -1,5 +1,6 @@
 import { MapPin } from 'lucide-react';
 import { locationLabels } from '../model';
+import { EventLocationMap } from './EventLocationMap';
 import { PlaceSearch } from './PlaceSearch';
 import { withPicked, type PlaceDraft } from './place-draft';
 import '@/features/backend-members/api-members.css';
@@ -33,10 +34,17 @@ export function PlaceFields({
   return (
     <>
       <PlaceSearch onPick={(picked) => onChange(withPicked(place, picked))} />
+      <div className="api-place-map-preview">
+        <EventLocationMap
+          latitude={place.latitude}
+          longitude={place.longitude}
+          name={place.name.trim()}
+        />
+      </div>
       {place.latitude !== null && (
         <p className="api-place-pinned" role="status">
           <MapPin size={15} aria-hidden="true" />
-          <span>Đã ghim vị trí trên bản đồ; thành viên mở được chỉ đường.</span>
+          <span>Đã ghim vị trí trên bản đồ.</span>
           <button
             type="button"
             className="text-link"
