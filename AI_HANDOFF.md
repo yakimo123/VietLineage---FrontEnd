@@ -14,7 +14,7 @@
 - DB local đã backup + rehearsal rồi Flyway V25, dữ liệu donation/refund giữ nguyên; BE8080 Java17 trong IntelliJ có API mới, FE5173 hoạt động. H2/mailbox/probe/nativePG tạm đã dừng, cloneDB đã xóa, backup retained. Artifacts E:/SEP_490/target/event-responsibility-2026-11-17.
 - Chưa commit/push; nhánh codex/donation-sepay-refunds, giữ fix snapshot donation local và stash. FE chỉ push nhánh riêng khi user yêu cầu. Contract/validation chi tiết BE docs/event-responsibility-2026-11-17.md.
 
-Cập nhật: **29/11/2026 (chiều) — Claude: kiểm `main` `699f344` (gồm PR #9, #10): 7/7 cổng PASS, API như CI 357 đạt/1 lỗi + cây 37/37, mock 314 đạt/0 lỗi; sửa test QR lệch app (PR #10) theo lệnh Duy, chưa commit. CI GitHub đỏ do billing Actions, không phải code.** Xem mục cuối; các mục trước giữ làm lịch sử.
+Cập nhật: **30/11/2026 (trưa) — Claude: `main` ở `f7b9150` (đã push sửa vòng 6). Có danh sách 27 việc BE cần sửa (tài liệu + bản Word, xem mục cuối). Hộp chi tiết đóng góp và sổ ghi nhận của chủ họ hiện tên người đóng góp; sổ vừa khung 1280×720: 7/7 cổng PASS, unit 1.416, API như CI 0 lỗi; đã push.** Xem mục cuối; các mục trước giữ làm lịch sử.
 
 ## 14/11/2026 — Thiết kế lại hộp nhiệm kỳ ban liên lạc
 
@@ -2409,3 +2409,38 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   - Docker: mở thẳng `/events/1` (tải lại trang) bằng owner và reader. Dòng thời gian hiện "Đang mở thu · Đang nhận đóng góp", 0 lỗi API. Ảnh `shots/du-lieu-moi/b06-event-direct-*.jpg`; spec cục bộ `playwright-report/local/review/audit6-timeline.spec.ts`.
   - Không chạy bộ mock desktop: trang này chỉ có ở chế độ API.
 - Lưu ý: chạy cục bộ các tệp API phải thêm `--project=chromium` như CI. Thiếu nó thì các tệp chạy cả khung điện thoại; ở đó 2 test `api-stitch-screens` (V9, N7) hỏng ở bước đăng nhập, trước khi vào trang sự kiện. CI không chạy khung này.
+
+## Claude — 30/11/2026 (trưa): danh sách việc BE cần sửa + tên người đóng góp ở hộp chi tiết và sổ ghi nhận
+
+- Duy yêu cầu:
+  - "rà soát lại coi be còn thiếu gì với fe hai hay be sai gì fe ko chạy được thành cái file doc đi để tui gửi bên be sửa";
+  - "Sửa luôn" ghi chú cũ về tên người đóng góp ở hộp chi tiết đóng góp;
+  - "Thêm luôn" tên người đóng góp vào sổ ghi nhận của chủ họ;
+  - "Sửa luôn" nút "Đối chiếu" bị cắt ở màn 1280×720.
+  - Commit/push: Duy cho push ngày 30/11, commit viết tiếng Anh, đẩy thẳng `main`.
+- Tài liệu gửi BE (không đổi code):
+  - 27 việc: A1–A3 lỗi, B1–B10 thiếu API hoặc trường, C1–C11 luật nghiệp vụ, D1–D3 bảo mật. 13 việc nên xong trước 08/12.
+  - Claude Doc: https://claude.ai/artifact/1RQ5fEtpCmoDJvgHoYnpTK. Bản Word: `CAP/VietLineage-Audit-2026-11-29/VietLineage - Việc BE cần sửa để FE chạy đủ (30-11-2026).docx`.
+  - Kiểm trên BE `c1825c8` (code chạy như `b38716e`): C và D thử thật trên H2 ngày 29/11; A và B đọc code, cộng bảng `website_themes` trên Docker (chỉ đọc).
+- Đã đổi (chưa commit):
+  - `src/features/backend-donations/pages/donation-text.ts`: thêm `donorText(donation, mine)`, trả "Bạn", tên tài khoản BE gửi (`donorName`) hoặc "Thành viên dòng họ".
+  - `src/features/backend-donations/pages/DonationDetail.tsx`: dòng "Người đóng góp" dùng `donorText`. Bỏ ghi chú "Tên người đóng góp và lời nhắn của họ đang hoàn thiện", vì BE đã trả `donorName` và không có trường lời nhắn. Chỉ chủ họ mở được khoản của người khác.
+  - `src/features/backend-donations/pages/donation-text.test.ts`: test 5 trường hợp của `donorText`.
+  - `src/features/backend-donations/pages/ApiDonationsPage.tsx`: sổ ghi nhận của chủ họ có cột đầu "Người đóng góp" (tên in đậm, "Bạn" cho khoản của mình), tên đợt ghi nhỏ bên dưới. Thử thêm hẳn một cột riêng thì bảng rộng 756px trong khung 610px ở 1280×720, nút "Đối chiếu" bị đẩy ra ngoài, nên gộp vào cột đầu. Bỏ nhãn "Bạn" cũ ở ô đợt. Thành viên thường vẫn thấy cột "Đợt đóng góp".
+  - `src/features/backend-donations/pages/api-donations.css`:
+    - bỏ quy tắc `.donation-you` không còn dùng;
+    - sổ của chủ họ vừa khung 610px ở 1280×720: bảng tối thiểu 560px thay vì 650px dùng chung, tiêu đề cột được xuống dòng, đệm ngang ô 10px (cột đầu giữ 23px). Trước đó nút "Đối chiếu"/"Chi tiết" bị cắt khoảng 12px. Trang mẫu (mock) không đổi.
+  - `tests/e2e/backend-donation-review.spec.ts`: mẫu `pending` thêm `donorId`, `donorName`, `paymentMethod` như BE trả. Kiểm hộp chi tiết hiện tên và không còn chữ "đang hoàn thiện"; sổ có cột "Người đóng góp" với tên và tên đợt; khoản của chính chủ họ ghi "Bạn"; bảng sổ không tràn ngang ở 1280×720 (bản cũ tràn 40px). Đỏ trên bản cũ, xanh sau khi sửa.
+  - `tests/e2e/backend-donation-sepay.spec.ts`: thành viên thường không có cột "Người đóng góp".
+- Kiểm tra:
+  - 7/7 cổng PASS; unit 153 tệp / 1.416 test.
+  - Playwright `ci-like` (chromium, 2 worker): `backend-donation-review`, `backend-donation-sepay`, `backend-donation-refund` 26/26.
+  - Đo bằng spec tạm (đã xóa) với 4 khoản, có tên dài và số 150.000.000 đ. Bảng so với khung: 1280×720 là 610/610, 1263×720 (giả lập thanh cuộn Windows) là 593/593, 1366×768 là 696/696. Nút "Đối chiếu"/"Chi tiết" nằm trọn trong khung.
+  - Trước khi push:
+    - API như CI, 56 tệp (chromium, 4 worker): 369 + 38 đạt, 8 bỏ qua, 0 lỗi.
+    - Mock desktop (chromium): 313 đạt, 440 bỏ qua, 1 lỗi chập chờn ở `desktop-notifications-reliability` "expired account drops queued preference writes…". Test này giả lập mất mạng; trang về `chrome-error://` thay vì `/login`. Chạy riêng 3 lần thì đạt 2. Không đụng phần đóng góp.
+- Còn dở:
+  - Report 7: bản thay 24 ảnh đã lên Drive lúc 11:43 ngày 30/11 (16.621.581 byte). Đã dừng dev server 5270 dùng để chụp.
+- Bước tiếp theo:
+  1. Phần FE vòng 6 còn lại, làm ở phiên mới, cây lớn trước (thẻ đề xuất "Vòng 6 FE còn lại: cây lớn, ô ngày giờ, ô tiền").
+  2. BE báo đã sửa mục nào trong danh sách: kéo code BE, kiểm lại đúng mục đó, thêm câu tiếng Việt cho mã lỗi mới trong `src/shared/api/client.ts`.

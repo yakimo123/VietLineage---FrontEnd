@@ -7,6 +7,7 @@ import {
   entryText,
   campaignPhase,
   donationLabel,
+  donorText,
   groupDigits,
   noticeText,
   openingGaps,
@@ -112,5 +113,12 @@ describe('donation review helpers', () => {
     expect(entryText('CONFIRM_RECEIPT')).toBe('Quản trị viên xác nhận đã nhận tiền');
     expect(entryText('REJECT_CLAIM')).toBe('Quản trị viên không ghi nhận khoản này');
     expect(entryText('SOMETHING_NEW')).toBe('Cập nhật khoản đóng góp');
+  });
+  it('names the donor: you, their account name, or a plain fallback', () => {
+    expect(donorText({ donorName: 'Trần Văn Bình' }, true)).toBe('Bạn');
+    expect(donorText({ donorName: '  Lê Đình Minh ' }, false)).toBe('Lê Đình Minh');
+    expect(donorText({ donorName: '   ' }, false)).toBe('Thành viên dòng họ');
+    expect(donorText({ donorName: null }, false)).toBe('Thành viên dòng họ');
+    expect(donorText({}, false)).toBe('Thành viên dòng họ');
   });
 });

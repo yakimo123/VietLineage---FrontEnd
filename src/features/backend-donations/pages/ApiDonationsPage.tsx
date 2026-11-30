@@ -31,6 +31,7 @@ import {
   donationLabel,
   donationStatusText,
   donationTone,
+  donorText,
   groupDigits,
   openingGaps,
   percent,
@@ -401,7 +402,9 @@ export function ApiDonationsPage() {
                 <table className="donation-table">
                   <thead>
                     <tr>
-                      <th>Đợt đóng góp</th>
+                      {/* A manager reads who gave first; the campaign sits under the name so
+                          the ledger keeps its width at 1280×720. */}
+                      <th>{owner ? 'Người đóng góp' : 'Đợt đóng góp'}</th>
                       <th>Ngày đăng ký</th>
                       <th>Số tiền</th>
                       <th>Trạng thái</th>
@@ -414,9 +417,18 @@ export function ApiDonationsPage() {
                     {filtered.map((item) => (
                       <tr key={item.id}>
                         <td>
-                          <strong>{nameOf(item.campaignId)}</strong>
-                          {owner && myHere.some((own) => own.id === item.id) && (
-                            <span className="donation-you">Bạn</span>
+                          {owner ? (
+                            <>
+                              <strong>
+                                {donorText(
+                                  item,
+                                  myHere.some((own) => own.id === item.id),
+                                )}
+                              </strong>
+                              <span>{nameOf(item.campaignId)}</span>
+                            </>
+                          ) : (
+                            <strong>{nameOf(item.campaignId)}</strong>
                           )}
                         </td>
                         <td>

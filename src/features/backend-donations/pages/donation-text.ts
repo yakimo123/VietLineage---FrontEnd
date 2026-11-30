@@ -61,6 +61,12 @@ export function donationLabel(donation: Pick<Donation, 'origin' | 'status'>) {
   return donation.status ? donationStatusText[donation.status] : 'Đang cập nhật';
 }
 
+/** Who made a donation: the viewer, the donor's account name from the server, or a plain fallback. */
+export function donorText(donation: Pick<Donation, 'donorName'>, mine: boolean) {
+  if (mine) return 'Bạn';
+  return donation.donorName?.trim() || 'Thành viên dòng họ';
+}
+
 /** Where a campaign stands right now, including an opened one that has not started or has ended. */
 export type CampaignPhase = 'draft' | 'upcoming' | 'open' | 'ended' | 'closed' | 'cancelled';
 export function campaignPhase(

@@ -44,6 +44,10 @@ const pending = {
   refundState: 'NONE',
   refundDue: false,
   createdAt: '2026-11-10T08:00:00',
+  // BE always names the donor's account (DonationFinancialMapper).
+  donorId: 21,
+  donorName: 'Lê Đình Minh',
+  paymentMethod: 'BANK_TRANSFER',
 };
 const entry = (id: number, kind: string, fields: Record<string, unknown> = {}) => ({
   id,
@@ -141,13 +145,25 @@ test('a manager confirms a waiting donation with the bank statement, and the led
       },
     },
   });
+  // The manager's ledger names who made each donation, with the campaign under the name.
+  await expect(page.getByRole('columnheader', { name: 'Người đóng góp' })).toBeVisible();
+  const first = page.locator('.donation-table tbody tr').first().locator('td').first();
+  await expect(first.locator('strong')).toHaveText('Lê Đình Minh');
+  await expect(first).toContainText('Quỹ khuyến học họ Lê Đình 2026');
+  // At 1280×720 the ledger fits its card, so the review button is not cut off at the edge.
+  const overflow = await page
+    .locator('.donation-table-scroll')
+    .evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
   await page.getByRole('button', { name: /^Chi tiết khoản 500\.000 đ/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Chi tiết khoản đóng góp' });
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.donation-detail-facts')).toContainText(
     'Quỹ khuyến học họ Lê Đình 2026',
   );
-  await expect(dialog.locator('.donation-detail-facts')).toContainText('Thành viên dòng họ');
+  // A manager sees who made someone else's donation, and no stale "đang hoàn thiện" note.
+  await expect(dialog.locator('.donation-detail-facts')).toContainText('Lê Đình Minh');
+  await expect(dialog).not.toContainText('đang hoàn thiện');
   await expect(dialog.locator('.donation-detail-facts')).toContainText(
     'Mở mã QR hay bấm chuyển khoản chưa có nghĩa là tiền đã được ghi nhận.',
   );
@@ -273,6 +289,10 @@ test('the donor sees where to transfer and sends the receipt; nothing counts unt
       },
     },
   });
+  // The manager's own donation reads "Bạn" where the donor's name goes.
+  await expect(
+    page.locator('.donation-table tbody tr').first().locator('td').first().locator('strong'),
+  ).toHaveText('Bạn');
   await page.getByRole('button', { name: /^Chi tiết khoản 500\.000 đ/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Chi tiết khoản đóng góp' });
   await expect(dialog.locator('.donation-detail-facts')).toContainText('Bạn');

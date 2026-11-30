@@ -9,11 +9,7 @@ import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { formatServerDateTime } from '@/features/backend-clan/model';
 import { useEventDetail } from '@/features/backend-events/pages/queries';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
-import {
-  DevelopingNote,
-  WorkspaceProblem,
-  WorkspaceSkeleton,
-} from '@/features/backend-workspace/WorkspaceStates';
+import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { donationApi } from '../repository';
 import { financialCommand } from '../idempotency';
 import { donationImageProblem, sendDonationImage } from '../donation-images';
@@ -25,7 +21,14 @@ import {
   type Campaign,
   type Donation,
 } from '../model';
-import { bankTime, donationLabel, donationTone, entryText, groupDigits } from './donation-text';
+import {
+  bankTime,
+  donationLabel,
+  donationTone,
+  donorText,
+  entryText,
+  groupDigits,
+} from './donation-text';
 import { DonationDialog } from './DonationDialogs';
 
 const stateTexts: Record<NonNullable<Donation['status']>, string> = {
@@ -285,7 +288,7 @@ export function DonationDetailDialog({
         </div>
         <div>
           <dt>Người đóng góp</dt>
-          <dd>{mine ? 'Bạn' : 'Thành viên dòng họ'}</dd>
+          <dd>{donorText(donation, mine)}</dd>
         </div>
         <div>
           <dt>Ngày đăng ký</dt>
@@ -324,11 +327,6 @@ export function DonationDetailDialog({
           </dd>
         </div>
       </dl>
-      {!mine && (
-        <DevelopingNote>
-          Tên người đóng góp và lời nhắn của họ đang hoàn thiện; hiện chỉ người đóng góp thấy.
-        </DevelopingNote>
-      )}
 
       {mine && waiting && (
         <section className="donation-detail-section" aria-labelledby="donation-receipt-title">

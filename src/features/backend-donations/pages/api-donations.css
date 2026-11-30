@@ -226,9 +226,22 @@
   padding: 16px 23px;
   border-bottom: 1px solid #d8cebc80;
 }
-.donation-table td > .donation-you {
-  margin-left: 0;
-  margin-top: 4px;
+/* Beside the campaign panel the ledger card is about 610px wide at 1280×720 (less with a
+   Windows scrollbar); the shared 650px floor and one-line headers cut off the review button.
+   Here headers may wrap and cells keep a little less side room; phones still scroll. */
+.donation-ledger .donation-table {
+  min-width: 560px;
+}
+.donation-ledger .donation-table th {
+  white-space: normal;
+}
+.donation-ledger .donation-table th,
+.donation-ledger .donation-table td {
+  padding-inline: 10px;
+}
+.donation-ledger .donation-table th:first-child,
+.donation-ledger .donation-table td:first-child {
+  padding-left: 23px;
 }
 @media (prefers-reduced-motion: reduce) {
   .api-fund-list > li {

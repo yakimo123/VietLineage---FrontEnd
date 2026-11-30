@@ -180,7 +180,11 @@ test('donation details remove stale financial fields when a polling read loses p
   });
   await signIn(page, rec);
   await go(page, '/donations');
-  await page.getByRole('button', { name: /^Chi tiết khoản 500\.000 đ/ }).click();
+  const open = page.getByRole('button', { name: /^Chi tiết khoản 500\.000 đ/ });
+  await expect(open).toBeVisible();
+  // A member's own list has no donor column: every row is theirs.
+  await expect(page.getByRole('columnheader', { name: 'Người đóng góp' })).toHaveCount(0);
+  await open.click();
   const dialog = page.getByRole('dialog', { name: 'Chi tiết khoản đóng góp' });
   await expect(dialog.locator('.donation-detail-facts')).toBeVisible();
   denied = true;
