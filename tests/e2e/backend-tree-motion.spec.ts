@@ -316,6 +316,12 @@ test('a large tree opens without the growth so it stays smooth', async ({ page }
     }
   }
   await openTree(page, (_call, whole) => ({ ...whole, nodes, edges }) as unknown as Graph);
+  // Too tall to read whole, the founder's line opens folded from Đời 4 (P1-9): the other three
+  // families stay drawn, and nothing grows in either view.
+  await expect(page.locator('.api-tree-person')).toHaveCount(128);
+  expect(await animationNames(page, '.api-tree-person')).not.toContain('vl-rise');
+  await expect(page.locator('.api-tree-canvas')).not.toHaveClass(/is-growing/);
+  await page.getByRole('button', { name: 'Mở tất cả', exact: true }).click();
   await expect(page.locator('.api-tree-person')).toHaveCount(164);
   expect(await animationNames(page, '.api-tree-person')).not.toContain('vl-rise');
   await expect(page.locator('.api-tree-canvas')).not.toHaveClass(/is-growing/);

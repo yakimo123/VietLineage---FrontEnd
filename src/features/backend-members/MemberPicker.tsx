@@ -58,8 +58,11 @@ export function MemberPicker({
   error?: string;
   disabled?: boolean;
   required?: boolean;
-  /** `card`: the tall Stitch selector used on “Tra xưng hô”. */
-  variant?: 'field' | 'card';
+  /**
+   * `card`: the tall Stitch selector used on “Tra xưng hô”. `search`: the tree toolbar's “find
+   * someone” box: the label is read aloud only, and archived people drawn on the tree are found too.
+   */
+  variant?: 'field' | 'card' | 'search';
   /** One-click choices offered while nothing is chosen; never chosen automatically. */
   suggestions?: { id: number; label: string }[];
   /** Server search keeps the same keyboard and selection behaviour as the local picker. */
@@ -92,7 +95,7 @@ export function MemberPicker({
     const folded = foldVietnamese(query);
     const words = folded.split(/\s+/).filter(Boolean);
     return people
-      .filter((node) => !blocked.has(node.id) && !node.archived)
+      .filter((node) => !blocked.has(node.id) && (variant === 'search' || !node.archived))
       .filter((node) => {
         const name = foldVietnamese(node.fullName);
         return words.every((word) => name.includes(word));
@@ -107,7 +110,7 @@ export function MemberPicker({
         return ga - gb || a.fullName.localeCompare(b.fullName, 'vi');
       })
       .slice(0, 8);
-  }, [people, exclude, query, prefer, generations, search]);
+  }, [people, exclude, query, prefer, generations, search, variant]);
   const choose = (node: BackendNode | null) => {
     onChange(node?.id ?? null);
     setQuery('');
@@ -232,6 +235,41 @@ export function MemberPicker({
           <span className="relationship-select-chevron" aria-hidden="true">
             <ChevronDown size={18} />
           </span>
+        </div>
+        {list}
+      </div>
+    );
+  if (variant === 'search')
+    return (
+      <div className={`api-picker is-search${open ? ' is-open' : ''}`}>
+        <label className="sr-only" htmlFor={id}>
+          {label}
+        </label>
+        <div className="api-picker-box">
+          <Search size={17} aria-hidden="true" />
+          <input
+            ref={input}
+            id={id}
+            className="api-picker-input"
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={open && matches[active] ? optionId(active) : undefined}
+            autoComplete="off"
+            disabled={disabled}
+            placeholder={placeholder}
+            value={open ? query : (selected?.fullName ?? '')}
+            onFocus={openPicker}
+            onClick={openPicker}
+            onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setActive(0);
+              setOpen(true);
+            }}
+            onKeyDown={keys}
+          />
         </div>
         {list}
       </div>

@@ -3,11 +3,12 @@ import { useMutation } from '@tanstack/react-query';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import { vietnamWallClock } from '@/features/backend-events/model';
-import { moneyLabel } from '@/features/backend-donations/model';
-import { checkCashDraft, MAX_MONEY, type CashDraft, type CashInput } from './model';
+import { checkCashDraft, type CashDraft, type CashInput } from './model';
 import { financeProblem, needsReload } from './finance-text';
 import { eventFinanceRepository as repository } from './repository';
 import { useAssigneeOptions } from './queries';
+import { DateTimeField } from '@/features/backend-common/DateTimeField';
+import { MoneyInput } from '@/shared/ui/MoneyInput';
 
 const empty = (): CashDraft => ({
   donorId: null,
@@ -84,7 +85,6 @@ export function CashForm({
         {problems[key]}
       </span>
     ) : null;
-  const amount = /^\d{1,13}$/.test(draft.amount) ? Number(draft.amount) : null;
   const account = (key: 'donorId' | 'collectedById', label: string) => (
     <label className="field" htmlFor={`${formId}-${key}`}>
       {label} *
@@ -173,34 +173,30 @@ export function CashForm({
         </label>
         <label className="field" htmlFor={`${formId}-amount`}>
           Số tiền (đồng) *
-          <input
-            {...field('amount')}
-            className="input finance-number"
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder="Ví dụ: 500000"
+          <MoneyInput
+            id={field('amount').id}
+            label="Số tiền (đồng) *"
+            invalid={Boolean(problems.amount)}
+            error={problems.amount}
+            errorId={`${formId}-amount-problem`}
+            placeholder="Ví dụ: 500.000"
             value={draft.amount}
             disabled={busy}
-            onChange={(event) => set('amount', event.target.value.replace(/\D/g, '').slice(0, 13))}
+            onChange={(value) => set('amount', value)}
           />
-          <small className="finance-cash-hint" aria-live="polite">
-            {amount !== null && amount >= 1 && amount <= MAX_MONEY ? moneyLabel(amount) : ' '}
-          </small>
-          {problem('amount')}
         </label>
-        <label className="field" htmlFor={`${formId}-receivedAt`}>
-          Ngày giờ nhận tiền (giờ Việt Nam) *
-          <input
-            {...field('receivedAt')}
-            className="input"
-            type="datetime-local"
-            max={now.slice(0, 16)}
+        <div className="field">
+          <DateTimeField
+            label="Ngày giờ nhận tiền (giờ Việt Nam) *"
+            id={field('receivedAt').id}
+            invalid={Boolean(problems.receivedAt)}
+            describedBy={field('receivedAt')['aria-describedby']}
             value={draft.receivedAt}
             disabled={busy}
-            onChange={(event) => set('receivedAt', event.target.value)}
+            onChange={(value) => set('receivedAt', value)}
           />
           {problem('receivedAt')}
-        </label>
+        </div>
         <label className="field finance-cash-wide" htmlFor={`${formId}-note`}>
           Ghi chú *
           <textarea

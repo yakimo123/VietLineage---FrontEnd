@@ -15,6 +15,7 @@ import { CARD_HEIGHT, CARD_WIDTH, PADDING, ROW_GAP, type FamilyLayout } from './
 import { lifeYears } from './lineage';
 import { cardCaption, referenceWhere, statusDotClass } from './tree-text';
 import { snapPosition, type CardKey, type Point } from './tree-editor/tree-arrangement';
+import type { BranchState } from './tree-collapse';
 
 export const memberDomId = (id: number) => `api-tree-member-${id}`;
 
@@ -50,6 +51,8 @@ export function ApiFamilyCanvas({
   connectorHalo = false,
   interactionScope = '',
   kinshipPair = null,
+  branches = null,
+  onBranch,
 }: {
   layout: FamilyLayout;
   focusId: number | null;
@@ -74,6 +77,9 @@ export function ApiFamilyCanvas({
   connectorHalo?: boolean;
   interactionScope?: string;
   kinshipPair?: { fromId: number | null; toId: number | null } | null;
+  /** A large tree folded from Đời 4: the Đời 3 heads, with how many people each branch holds. */
+  branches?: ReadonlyMap<number, BranchState> | null;
+  onBranch?: (id: number) => void;
 }) {
   const cardWidth = layout.cardWidth ?? CARD_WIDTH;
   const cardHeight = layout.cardHeight ?? CARD_HEIGHT;
@@ -395,6 +401,7 @@ export function ApiFamilyCanvas({
         const isKinshipB = kinshipPair?.toId === node.id;
         const dot = statusDotClass(node.lifeStatus);
         const lineOrder = ink?.order.get(node.id);
+        const branch = arranging ? undefined : branches?.get(node.id);
         return (
           <Fragment key={node.id}>
             <button
@@ -449,6 +456,28 @@ export function ApiFamilyCanvas({
               </span>
             </button>
             {(onMenu || arranging) && controls(`p:${node.id}`, node.id, node.fullName, { x, y })}
+            {branch && (
+              // At the foot of the Đời 3 card: a separate control, as a button cannot hold one.
+              <button
+                type="button"
+                data-motion-key={`b:${node.id}`}
+                className={`api-tree-branch${branch.open ? ' is-open' : ''}`}
+                style={{
+                  left: x + cardWidth / 2,
+                  top: y + cardHeight,
+                  ...(growing ? vars({ row: depth }) : {}),
+                }}
+                aria-expanded={branch.open}
+                aria-label={
+                  branch.open
+                    ? `Thu gọn nhánh của ${node.fullName} (${branch.count} người)`
+                    : `Mở nhánh của ${node.fullName}: ${branch.count} người`
+                }
+                onClick={() => onBranch?.(node.id)}
+              >
+                {branch.open ? '▾ Thu gọn' : `▸ ${branch.count} người`}
+              </button>
+            )}
           </Fragment>
         );
       })}

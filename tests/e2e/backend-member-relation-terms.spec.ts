@@ -446,3 +446,23 @@ test('a name typed with a reading-direction mark is saved without it (V3)', asyn
   const created = traffic.writes.find((call) => call.path === '/family-members');
   expect((created?.body as { fullName?: string } | null)?.fullName).toBe('Nguyễn Thị Lan');
 });
+
+test('the long member form keeps “Lưu thành viên” in sight and leads to the first problem (P1-11)', async ({
+  page,
+}) => {
+  const { traffic } = await openForm(page, '/members/new?tree=3');
+  const bar = page.locator('.form-sticky-actions');
+  const save = bar.getByRole('button', { name: 'Lưu thành viên', exact: true });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  // 2.300 px of form on a 720p screen: the buttons stay at the bottom edge all the way down.
+  await expect(save).toBeInViewport();
+  const name = page.getByLabel('Họ và tên', { exact: false }).first();
+  await name.fill('');
+  await save.click();
+  await expect(bar).toContainText('Còn 1 lỗi');
+  await page.mouse.wheel(0, 3000);
+  await bar.getByRole('button', { name: 'Đến lỗi đầu tiên', exact: true }).click();
+  await expect(name).toBeFocused();
+  await expect(name).toBeInViewport();
+  expect(traffic.writes).toEqual([]);
+});

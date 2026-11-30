@@ -15,6 +15,7 @@ import {
 import { financeProblem, needsReload, payMethodLabels } from './finance-text';
 import { eventFinanceRepository as repository } from './repository';
 import { oneLine } from './CashReceipt';
+import { MoneyInput } from '@/shared/ui/MoneyInput';
 
 const draftOf = (expense: Expense | undefined, plan: Plan): ExpenseDraft =>
   expense
@@ -166,20 +167,17 @@ export function ExpenseForm({
         </label>
         <label className="field" htmlFor={`${formId}-amount`}>
           Số tiền (đồng) *
-          <input
-            {...field('amount')}
-            className="input finance-number"
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder="Ví dụ: 150000"
+          <MoneyInput
+            id={field('amount').id}
+            label="Số tiền (đồng) *"
+            invalid={Boolean(problems.amount)}
+            error={problems.amount}
+            errorId={`${formId}-amount-problem`}
+            placeholder="Ví dụ: 150.000"
             value={draft.amount}
             disabled={busy}
-            onChange={(event) => set('amount', event.target.value.replace(/\D/g, '').slice(0, 13))}
+            onChange={(value) => set('amount', value)}
           />
-          <small className="finance-cash-hint" aria-live="polite">
-            {validAmount !== null ? moneyLabel(validAmount) : ' '}
-          </small>
-          {problem('amount')}
         </label>
         <label className="field finance-cash-wide" htmlFor={`${formId}-description`}>
           Nội dung chi *

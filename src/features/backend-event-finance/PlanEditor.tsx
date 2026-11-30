@@ -22,6 +22,7 @@ import {
 import { financeProblem, needsReload, workStateLabels } from './finance-text';
 import { eventFinanceRepository as repository } from './repository';
 import { useAssigneeOptions, useBankMode } from './queries';
+import { MoneyInput } from '@/shared/ui/MoneyInput';
 
 const limit = BigInt(MAX_MONEY);
 const amountLabel = (value: bigint | null) =>
@@ -262,39 +263,31 @@ export function PlanEditor({
                   {found.description && <span className="field-error">{found.description}</span>}
                 </div>
                 <div>
-                  <input
-                    className="input finance-number"
-                    aria-label={`Số lượng hạng mục ${number}`}
-                    inputMode="numeric"
-                    autoComplete="off"
+                  <MoneyInput
+                    label={`Số lượng hạng mục ${number}`}
+                    noun="Số lượng"
+                    suffix={null}
+                    maxDigits={7}
                     value={item.quantity}
                     disabled={busy}
-                    aria-invalid={found.quantity ? true : undefined}
-                    onChange={(event) =>
-                      setItem(item.key, {
-                        quantity: event.target.value.replace(/\D/g, '').slice(0, 7),
-                      })
-                    }
+                    invalid={Boolean(found.quantity)}
+                    error={found.quantity}
+                    onChange={(quantity) => setItem(item.key, { quantity })}
                   />
-                  {found.quantity && <span className="field-error">{found.quantity}</span>}
                 </div>
                 <div>
-                  <input
-                    className="input finance-number"
-                    aria-label={`Đơn giá hạng mục ${number}`}
-                    inputMode="numeric"
-                    autoComplete="off"
-                    value={item.unitCost}
+                  <MoneyInput
+                    label={`Đơn giá hạng mục ${number}`}
+                    noun="Đơn giá"
+                    allowZero
+                    maxDigits={12}
                     placeholder="0"
+                    value={item.unitCost}
                     disabled={busy}
-                    aria-invalid={found.unitCost ? true : undefined}
-                    onChange={(event) =>
-                      setItem(item.key, {
-                        unitCost: event.target.value.replace(/\D/g, '').slice(0, 12),
-                      })
-                    }
+                    invalid={Boolean(found.unitCost)}
+                    error={found.unitCost}
+                    onChange={(unitCost) => setItem(item.key, { unitCost })}
                   />
-                  {found.unitCost && <span className="field-error">{found.unitCost}</span>}
                 </div>
                 <select
                   className="select"

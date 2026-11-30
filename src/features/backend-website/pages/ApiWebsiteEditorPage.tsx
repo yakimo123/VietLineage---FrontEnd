@@ -53,6 +53,7 @@ import {
 } from './WebsiteSharing';
 import { slugProblem, slugify } from './website-text';
 import './api-website.css';
+import { FormProblems } from '@/shared/ui/FormSaveBar';
 
 export function ApiWebsiteEditorPage() {
   return (
@@ -537,7 +538,7 @@ function WebsiteEditor({
         </dl>
       </section>
       <div className="public-editor-layout">
-        <div className="public-editor-fields">
+        <div className="public-editor-fields" data-form-scope>
           <EditorSection
             number={1}
             title="Lời giới thiệu"
@@ -657,18 +658,22 @@ function WebsiteEditor({
             </div>
           </EditorSection>
           <div className={`public-editor-savebar${dirty ? ' is-dirty' : ''}`}>
-            <span role="status" aria-live="polite">
-              <i className={dirty ? 'pending' : ''} />
-              {busy
-                ? 'Đang lưu…'
-                : dirty
-                  ? save.isError
-                    ? 'Chưa lưu được · nội dung bạn nhập vẫn còn'
-                    : 'Có thay đổi chưa lưu'
-                  : site.isPublished
-                    ? 'Đã lưu · đang hiển thị'
-                    : 'Đã lưu · chưa xuất bản'}
-            </span>
+            <FormProblems
+              fallback={
+                <span role="status" aria-live="polite">
+                  <i className={dirty ? 'pending' : ''} />
+                  {busy
+                    ? 'Đang lưu…'
+                    : dirty
+                      ? save.isError
+                        ? 'Chưa lưu được · nội dung bạn nhập vẫn còn'
+                        : 'Có thay đổi chưa lưu'
+                      : site.isPublished
+                        ? 'Đã lưu · đang hiển thị'
+                        : 'Đã lưu · chưa xuất bản'}
+                </span>
+              }
+            />
             <div className="inline-actions">
               <button
                 type="button"

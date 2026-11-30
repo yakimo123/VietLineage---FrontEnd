@@ -13,6 +13,7 @@ import {
 import { backendWebsiteRepository as repository } from './repository';
 import { audienceLabels, postStatusLabels } from './model';
 import type { BackendPost, BackendWebsite } from './model';
+import { DateTimeField } from '@/features/backend-common/DateTimeField';
 const value = (form: HTMLFormElement, name: string) => String(new FormData(form).get(name) ?? '');
 
 export function BackendWebsitePanel({ clanId, identity }: { clanId: number; identity: string }) {
@@ -626,6 +627,7 @@ function PostEditor({
 function AccessCodes({ clanId, identity }: { clanId: number; identity: string }) {
   const [page, setPage] = useState(0),
     [secret, setSecret] = useState(''),
+    [expiry, setExpiry] = useState(''),
     action = useBackendAction();
   const codes = useQuery({
     queryKey: ['backend-website', identity, clanId, 'codes', page],
@@ -661,10 +663,12 @@ function AccessCodes({ clanId, identity }: { clanId: number; identity: string })
             Số lượt tối đa
             <input type="number" name="uses" min={1} max={1000} defaultValue={1} required />
           </label>
-          <label>
-            Hết hạn (giờ thiết bị, tối đa 30 ngày)
-            <input type="datetime-local" name="expiry" />
-          </label>
+          <DateTimeField
+            label="Hết hạn (giờ thiết bị, tối đa 30 ngày)"
+            value={expiry}
+            onChange={setExpiry}
+          />
+          <input type="hidden" name="expiry" value={expiry} />
         </div>
         <button className="button button-secondary" type="submit" disabled={action.isPending}>
           Yêu cầu cấp mã truy cập

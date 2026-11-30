@@ -110,6 +110,16 @@
   --shadow-heritage: 0 6px 18px rgb(64 45 17 / 10%);
   --radius: 12px;
   --text-meta: 12px;
+  /* P1-12: the type scale. Content text never goes below 12 px (badges: 12 px bold). */
+  --text-12: 12px;
+  --text-14: 14px;
+  --text-16: 16px;
+  --text-18: 18px;
+  --text-20: 20px;
+  --text-24: 24px;
+  --text-32: 32px;
+  /* Secondary text on the cream background at 4.5:1 or more (as on /members). */
+  --text-secondary: #49534b;
   /* Tables, counters and amounts: same-width digits, everything else Be Vietnam Pro. */
   --font-figures: 'VietLineage Figures', 'Be Vietnam Pro', Arial, sans-serif;
 }

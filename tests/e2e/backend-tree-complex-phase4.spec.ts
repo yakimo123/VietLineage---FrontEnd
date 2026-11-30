@@ -9,6 +9,7 @@ import {
   signIn,
   watchConsole,
 } from '../support/stitch-replay';
+import { findOnTree } from '../support/tree-tools';
 
 /** Real canvas geometry over fictional API responses; no backend writes or ACL shortcuts. */
 test.skip(process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true', 'Intercepted API contracts only.');
@@ -71,7 +72,13 @@ const family = {
 };
 type FixtureGraph = { nodes: ReturnType<typeof node>[]; edges: ReturnType<typeof edge>[] };
 
-async function open(page: Page, graph: FixtureGraph, extra: Record<string, unknown> = {}) {
+async function open(
+  page: Page,
+  graph: FixtureGraph,
+  extra: Record<string, unknown> = {},
+  /** A tree too large to read whole opens folded from Đời 4 (P1-9): show everyone first. */
+  { unfold = false } = {},
+) {
   const rec = recording('owner');
   const errors = watchConsole(page);
   const baseProfile = (rec.reads['/family-members/9']!.body as { data: object }).data;
@@ -108,9 +115,15 @@ async function open(page: Page, graph: FixtureGraph, extra: Record<string, unkno
   });
   await signIn(page, rec);
   await go(page, '/tree');
+  if (unfold) await page.getByRole('button', { name: 'Mở tất cả', exact: true }).click();
   await expect(page.locator('.api-tree-person')).toHaveCount(graph.nodes.length);
   await expect(page.locator('.api-tree-canvas.is-growing')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
+  // Only the drawing of everyone must stay still: the folded view shown before it may glide.
+  if (unfold)
+    await page.evaluate(() =>
+      (window as unknown as { __largeTreeMotion?: string[] }).__largeTreeMotion?.splice(0),
+    );
   return { traffic, errors };
 }
 
@@ -187,9 +200,7 @@ for (const width of [1366, 1440, 1920]) {
       );
     });
     expect(fullCardVisible).toBe(true);
-    await page
-      .getByRole('combobox', { name: 'Tìm thành viên trên cây', exact: true })
-      .selectOption('1004');
+    await findOnTree(page, 'Trần Minh Quân');
     const facts = page.locator('.genealogy-panel-facts');
     await expect(
       facts.locator('dl > div').filter({ has: page.locator('dt', { hasText: /^Mẹ$/ }) }),
@@ -237,16 +248,14 @@ test('a 230-person tree stays static during a large rearrange and remains search
     .map((person, index) =>
       parent(3000 + index, nodes[Math.floor(index / 2)]!.id, person.id, 'FATHER'),
     );
-  const { errors, traffic } = await open(page, { nodes, edges });
+  const { errors, traffic } = await open(page, { nodes, edges }, {}, { unfold: true });
   await expectNoCardOverlap(page);
   expect(
     await page.evaluate(
       () => (window as unknown as { __largeTreeMotion: string[] }).__largeTreeMotion,
     ),
   ).toEqual([]);
-  await page
-    .getByRole('combobox', { name: 'Tìm thành viên trên cây', exact: true })
-    .selectOption('2228');
+  await findOnTree(page, nodes[228]!.fullName);
   await expect(page.locator('.genealogy-member-panel h2')).toHaveText(nodes[228]!.fullName);
   const view = page.getByRole('region', { name: 'Sơ đồ gia phả', exact: true });
   await view.focus();
@@ -279,9 +288,7 @@ test('capture tree exploration with the same fictional family', async ({ page },
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await open(page, family);
-  await page
-    .getByRole('combobox', { name: 'Tìm thành viên trên cây', exact: true })
-    .selectOption('1001');
+  await findOnTree(page, 'Trần Văn Khánh');
   await page.waitForTimeout(500);
   await page.screenshot({ path: info.outputPath('tree-selected-parent.png'), fullPage: true });
   for (let count = 0; count < 3; count++)
@@ -289,9 +296,7 @@ test('capture tree exploration with the same fictional family', async ({ page },
   await page.waitForTimeout(700);
   await page.getByRole('button', { name: /Vừa màn hình/ }).click();
   await page.waitForTimeout(700);
-  await page
-    .getByRole('combobox', { name: 'Tìm thành viên trên cây', exact: true })
-    .selectOption('1005');
+  await findOnTree(page, 'Trần Bảo Ngọc');
   await page.waitForTimeout(700);
   await page.screenshot({ path: info.outputPath('tree-adopted-child.png'), fullPage: true });
 });

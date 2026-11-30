@@ -14,7 +14,7 @@
 - DB local đã backup + rehearsal rồi Flyway V25, dữ liệu donation/refund giữ nguyên; BE8080 Java17 trong IntelliJ có API mới, FE5173 hoạt động. H2/mailbox/probe/nativePG tạm đã dừng, cloneDB đã xóa, backup retained. Artifacts E:/SEP_490/target/event-responsibility-2026-11-17.
 - Chưa commit/push; nhánh codex/donation-sepay-refunds, giữ fix snapshot donation local và stash. FE chỉ push nhánh riêng khi user yêu cầu. Contract/validation chi tiết BE docs/event-responsibility-2026-11-17.md.
 
-Cập nhật: **30/11/2026 (trưa) — Claude: `main` ở `f7b9150` (đã push sửa vòng 6). Có danh sách 27 việc BE cần sửa (tài liệu + bản Word, xem mục cuối). Hộp chi tiết đóng góp và sổ ghi nhận của chủ họ hiện tên người đóng góp; sổ vừa khung 1280×720: 7/7 cổng PASS, unit 1.416, API như CI 0 lỗi; đã push.** Xem mục cuối; các mục trước giữ làm lịch sử.
+Cập nhật: **30/11/2026 (tối) — Claude: `main` ở `a372670` + thay đổi chưa commit cho toàn bộ phần FE còn lại của vòng 6 (lát 1–6): cây lớn thu gọn + minimap + ô gõ tên; ô ngày giờ dd/mm/yyyy 24 giờ; `MoneyInput`; thanh Lưu dính; thang chữ 12 px và tương phản; seed V6-14. 7/7 cổng PASS, unit 1.431; API như CI 413 đạt / 0 lỗi; mock 314 đạt / 0 lỗi; Docker 720p chỉ đọc đạt. Chưa commit/push, chờ Duy nói push.** Xem hai mục cuối; các mục trước giữ làm lịch sử.
 
 ## 14/11/2026 — Thiết kế lại hộp nhiệm kỳ ban liên lạc
 
@@ -2444,3 +2444,62 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Bước tiếp theo:
   1. Phần FE vòng 6 còn lại, làm ở phiên mới, cây lớn trước (thẻ đề xuất "Vòng 6 FE còn lại: cây lớn, ô ngày giờ, ô tiền").
   2. BE báo đã sửa mục nào trong danh sách: kéo code BE, kiểm lại đúng mục đó, thêm câu tiếng Việt cho mã lỗi mới trong `src/shared/api/client.ts`.
+
+## Claude — 30/11/2026 (chiều): vòng 6 FE còn lại, lát 1–3 — cây lớn, ô ngày giờ, ô tiền
+
+- Duy yêu cầu (qua phiên giao việc "Sửa lỗi vòng 6"): làm nốt phần FE vòng 6 theo `CAP/VietLineage-Audit-2026-11-29/BAO_CAO_SOI_LOI_VONG6.md` (P1 mục 9–12, V6-7, V6-14). Phiên này xong lát 1–3; lát 4–6 để phiên mới. Commit/push: chưa, chờ Duy nói push.
+- Gốc: `main` `a372670`.
+- Đã đổi (chưa commit):
+  - **Cây lớn (P1-9):**
+    - `backend-genealogy/tree-collapse.ts` (mới, + test 5): thu gọn từ Đời 4 trên đồ thị đã tải, không đổi dữ liệu BE, giữ mọi hôn phối và cha mẹ; vợ/chồng và thông gia chỉ nối qua người bị thu gọn thì ẩn theo; họ khác trong cùng cây giữ nguyên.
+    - `ApiTreePage.tsx`: lần vẽ đầu, cây không vừa khung ở 30 % **và** thu gọn bớt được ít nhất 10 người (`FOLD_MIN_HIDDEN`) thì mở thu gọn (đợi biết liên kết hồ sơ để mở nhánh của người đăng nhập); người đang chọn luôn được mở nhánh; dòng "Đang hiện 3 đời đầu … · Mở tất cả" / "Đang hiện đủ N đời · Thu gọn về 3 đời đầu"; ô "Tìm thành viên trên cây" thành ô gõ tên có gợi ý, chọn xong phóng 100 %; cây lớn không chạy hiệu ứng mọc; đo chiều cao khung ở khung hình sau (hết "ResizeObserver loop").
+    - `ApiFamilyCanvas.tsx`: nút "▸ N người" / "▾ Thu gọn" ở chân thẻ Đời 3.
+    - `TreeMinimap.tsx` (mới): 160×100 góc dưới phải, khung xem màu `--gold`, bấm/kéo để tới.
+    - `backend-members/MemberPicker.tsx`: kiểu `search`. `tree-editor.css`: kiểu cho các phần trên.
+  - **Ô ngày giờ (P1-10):**
+    - `backend-common/date-time-parts.ts` (+ test 6) và `DateTimeField.tsx` (mới): `DayField` (dd/mm/yyyy qua `GenealogyDateField` kind `day`), `TimeSelect` (24 giờ, bước 15 phút, giữ giờ lẻ như 10:19), `DateTimeField`. Giá trị vẫn là `yyyy-MM-dd`, `HH:mm`, `yyyy-MM-ddTHH:mm` như ô cũ.
+    - `GenealogyDateField.tsx`: kind `day`, `inputId`/`invalid`/`describedBy`, thêm ô cùng hàng.
+    - Thay ở `ApiEventFormPage`, `CashForm`, `CashReceipt`, `ExpenseDetail` (2), `DonationDialogs` (2), `DonationDetail`, và 3 panel không có route (`BackendDonationsPanel`, `BackendEventsPanel`, `BackendWebsitePanel`). Không còn `type="datetime-local"`.
+  - **Ô tiền (V6-7):** `shared/lib/money-input.ts` (+ test 4), `shared/ui/MoneyInput.tsx` (mới), `.money-input` trong `global.css`. Áp cho phiếu thu, khoản chi, số lượng và đơn giá dự toán, mục tiêu đóng góp; thêm số tiền hoàn (phiếu thu) và số tiền thu hồi (khoản chi).
+  - **Test:** `tests/support/date-time.ts` (mới), `findOnTree` trong `tree-tools.ts`. Test mới P1-9 trong `backend-tree-editor-large` (cây 150 người thu gọn theo nhánh người đăng nhập; cây rộng 30 người chỉ có 1 người Đời 4 thì mở đủ); sửa theo hành vi mới ở `backend-tree-editor-large` (150, 500), `backend-tree-complex-phase4`, `backend-tree-explore`, `backend-tree-motion`, `backend-events` (+ 2 spec live), `backend-event-finance`, `backend-donation-review`. Test mới đỏ trên bản cũ rồi xanh (đã thử thật cho cây, form sự kiện, dự toán: "-5" thành "5").
+- Kiểm tra:
+  - 7/7 cổng PASS (chạy lại sau lần sửa cuối). Unit 156 tệp / 1.431 test.
+  - API như CI (56 tệp, `ci-like` 5174, `PLAYWRIGHT_BASE_URL` đặt, chromium, 4 luồng): 368 + 39 đạt, 8 bỏ qua, 1 lỗi ở test cây 230 người (khung thu gọn 7 thẻ được sắp lại trước khi bấm "Mở tất cả" nên có hiệu ứng mờ đường nối; test chỉ cần bản vẽ đủ người đứng yên → xóa bộ ghi sau khi mở đủ). Chạy lại tệp đó 3 lần: 12/12. Sau sửa ngưỡng 10 người: 4 tệp cây (`editor-large`, `motion`, `complex-phase4`, `explore`) 22 đạt, 1 bỏ qua; chưa chạy lại cả 56 tệp.
+  - Mock desktop (`mock-desktop.config.ts`, 4273): 314 đạt, 441 bỏ qua, 0 lỗi (trước sửa ngưỡng; sửa đó chỉ ở trang cây API).
+  - Docker 1280×720, chỉ đọc (`playwright-report/local/review/audit6-p1.spec.ts`): 2/2, 0 lệnh ghi, 0 lỗi console. Lượt đầu cây "Họ Trần — cách gọi miền Bắc" (30 người, 4 đời) bị thu gọn chỉ để ẩn 1 người → thêm ngưỡng 10 người + test; lượt lại mở đủ 30 người, có minimap, ô gõ tên gợi ý, chọn xong 100 %; form sự kiện hiện dd/mm/yyyy và 08:00. Ảnh `CAP/VietLineage-Audit-2026-11-29/shots/p1-fe/`.
+- Còn dở / rủi ro:
+  - Lát 4 thanh Lưu dính (mục 11), lát 5 thang chữ/tương phản (mục 12), lát 6 V6-14 seed.
+  - Ô tiền chưa áp: đăng ký đóng góp (`DonationDialogs`), số tiền đã nhận (`DonationDetail`), `RefundDialog`.
+  - Ô ngày kiểu trình duyệt (`type="date"`) còn ở `CommitteeTermsPanel`, `ApiActivityPage`, `ApiPlatformPage`, `DateEditor`: ngoài phạm vi `datetime-local`.
+  - 1280×720: khi có thêm dòng "mức thu nhỏ nhất", minimap có thể nằm dưới mép màn (khung cây cao tối thiểu 460 px).
+- Bước tiếp theo:
+  1. Phiên mới: lát 4–6 (thanh Lưu dính, thang chữ/tương phản, seed V6-14).
+  2. Duy xem cây Họ Trần trên Docker ở 1280×720 (ảnh `shots/p1-fe/`), rồi nói "push" nếu đồng ý.
+
+## Claude — 30/11/2026 (tối): vòng 6 FE lát 4–6 — thanh Lưu dính, chữ/tương phản, seed
+
+- Duy yêu cầu: "Thực hiện tác vụ này tại đây: Vòng 6 FE lát 4–6" (làm luôn trong phiên, không mở phiên mới). Commit/push: chưa, chờ Duy nói push. Nối tiếp mục ngay trên (lát 1–3, cũng chưa commit).
+- Đã đổi (chưa commit):
+  - **Thanh Lưu dính (P1-11):**
+    - `shared/ui/FormSaveBar.tsx` (mới): `FormSaveBar` dính đáy cửa sổ (cao tối thiểu 64 px), trái "Còn N lỗi · Đến lỗi đầu tiên", phải Hủy · Lưu; `FormProblems` đếm các `.field-error` đang hiện trong form (hoặc `[data-form-scope]`), nút nhảy tới ô của lỗi đầu tiên và đặt con trỏ vào đó.
+    - `global.css`: `.form-sticky-actions`, `.form-problems`, `html:has(.form-sticky-actions) { scroll-padding-bottom: 96px }` để ô được Tab tới không nằm dưới thanh.
+    - Áp cho `ApiMemberFormPage` (thêm/sửa/đề xuất) và `ApiEventFormPage` (tạo/sửa). Trang website (`ApiWebsiteEditorPage`): thanh lưu sẵn có thêm `FormProblems`; nó vẫn chỉ dính khi có thay đổi chưa lưu (thiết kế cũ ở `api-website.css`, lúc chưa sửa gì nút Lưu bị tắt). `administration.css`: giữ kiểu dòng trạng thái trong thanh đó.
+  - **Chữ và tương phản (P1-12):**
+    - `tokens.css`: thang `--text-12 … --text-32`, `--text-secondary: #49534b`.
+    - 20 cỡ chữ 10–11,5 px lên `--text-12` ở các quy tắc gây chữ nhỏ trên 8 màn chủ họ: chọn dòng họ ở thanh bên, bảng điều khiển (ngày sự kiện, hoạt động gần đây), lịch và thẻ sự kiện, bảng thành viên (badge, chân bảng), thẻ KPI, dòng thời gian sự kiện, tra cứu Đời & Thế hệ (nhãn, ghi chú, "Phạm vi").
+    - Badge 12 px chữ đậm; badge xám ("Đã mất") `#49534b`; tiêu đề cột `.data-table th` `#49534b`; "Xem lịch sử" `--gold-text`; nút "Tra cứu Đời & Thế hệ" `#49534b`.
+  - **Seed (V6-14):** `tests/support/seed-backend-demo.mjs`: con ruột tạo bằng 1 lệnh cha → con kèm `otherParentId` (BE tự ghi liên kết với mẹ; lệnh thứ hai cho mẹ bị từ chối). `sourceNote` đã có, không rỗng.
+  - **Test:** P1-11 ×3 (`backend-member-relation-terms`, `backend-events`, `backend-clan-website`); P1-12 ×1 (`api-stitch-screens`: quét chữ < 12 px trên 8 màn, bỏ qua bản vẽ cây, bản xem trước website, ảnh đại diện; đo tương phản 5 chỗ báo cáo nêu). Đều đỏ trên bản trước (P1-12: 41 chữ nhỏ, "Xem lịch sử" 4,13:1) rồi xanh.
+- Kiểm tra (sau toàn bộ lát 1–6):
+  - 7/7 cổng PASS. Unit 156 tệp / 1.431 test.
+  - API như CI (56 tệp, `ci-like` 5174, chromium, 4 luồng): 373 + 40 = 413 đạt, 8 bỏ qua, 0 lỗi (đã gồm các test mới của lát 1–6; xóa được lưu ý "chưa chạy lại cả 56 tệp" ở mục trên).
+  - Mock desktop (4273): 314 đạt, 446 bỏ qua, 0 lỗi.
+  - Seed trên H2 riêng (`VietLineage-Audit-2026-11-29/h2/Start-H2.ps1`, BE `b38716e`, tài khoản giả): bản cũ dừng ở `POST /family-trees/1/relationships → 400`; bản sửa 17/17 bước ok, 23 quan hệ (khớp bản ghi 15 người / 23 quan hệ). Đã dừng H2, cổng 18081/18082/1026 trống.
+  - Docker 1280×720 chỉ đọc (`audit6-p1.spec.ts`): form thành viên và sự kiện có nút Lưu ở màn đầu; 5 màn chính (bảng điều khiển, thành viên, sự kiện, tra cứu đời, phân quyền) 0 chữ < 12 px trên dữ liệu thật; 0 lệnh ghi, 0 lỗi console. Ảnh `shots/p1-fe/p1-06…p1-13`.
+- Còn dở / rủi ro:
+  - Thang chữ mới phủ 8 màn chủ họ theo test; CSS còn khoảng 490 chỗ 10–11 px ở màn khác (trang website công khai, hồ sơ & tư liệu, trang mock). Mở rộng bằng cách thêm màn vào test P1-12.
+  - Tab Phả đồ của Website: chữ thẻ tối thiểu 11 px khi zoom (cuối mục 12) chưa làm.
+  - Các mục "Còn dở" của lát 1–3 ở mục trên vẫn còn.
+- Bước tiếp theo:
+  1. Duy xem ảnh 1280×720 (`CAP/VietLineage-Audit-2026-11-29/shots/p1-fe/`), rồi nói "push" để đẩy cả lát 1–6 lên `main`.
+  2. Thêm màn vào test P1-12 (hồ sơ & tư liệu, đóng góp, website) và sửa chữ nhỏ ở đó.

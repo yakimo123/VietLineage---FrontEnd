@@ -23,6 +23,7 @@ import { useGlide } from '@/shared/lib/glide';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { MemberPicker } from '@/features/backend-members/MemberPicker';
+import { DayField, TimeSelect } from '@/features/backend-common/DateTimeField';
 import { useTreeFacts } from '@/features/backend-members/queries';
 import { backendEventsRepository as repository } from '../repository';
 import {
@@ -44,6 +45,7 @@ import '@/features/events/events.css';
 import '@/features/events/event-form.css';
 import '@/features/backend-members/api-members.css';
 import './api-events.css';
+import { FormSaveBar } from '@/shared/ui/FormSaveBar';
 
 type Draft = EventDraft;
 
@@ -459,55 +461,46 @@ function EventForm({ event }: { event?: ServerEvent }) {
                   Thời gian và địa điểm
                 </h2>
                 <div className="form-grid event-time-grid">
-                  <label className="field">
-                    Ngày bắt đầu
-                    <input
-                      className="input"
-                      type="date"
-                      aria-invalid={error.includes('ngày bắt đầu') || error.includes('ngày đã qua')}
-                      value={draft.startDate}
-                      onChange={(input) => {
-                        set('startDate', input.target.value);
-                        if (isTimeError(error)) setError('');
-                      }}
-                    />
-                  </label>
+                  {/* P1-10: dd/mm/yyyy and 24 giờ, still sent as yyyy-MM-dd and HH:mm. */}
+                  <DayField
+                    label="Ngày bắt đầu"
+                    invalid={error.includes('ngày bắt đầu') || error.includes('ngày đã qua')}
+                    value={draft.startDate}
+                    onChange={(value) => {
+                      set('startDate', value);
+                      if (isTimeError(error)) setError('');
+                    }}
+                  />
                   <label className="field">
                     Giờ bắt đầu
-                    <input
-                      className="input"
-                      type="time"
-                      aria-invalid={error.includes('giờ bắt đầu')}
+                    <TimeSelect
+                      label="Giờ bắt đầu"
+                      invalid={error.includes('giờ bắt đầu')}
                       value={draft.startTime}
-                      onChange={(input) => {
-                        set('startTime', input.target.value);
+                      onChange={(value) => {
+                        set('startTime', value);
                         if (isTimeError(error)) setError('');
                       }}
                     />
                   </label>
-                  <label className="field">
-                    Ngày kết thúc
-                    <input
-                      className="input"
-                      type="date"
-                      min={draft.startDate || undefined}
-                      aria-invalid={error === END_BEFORE_START}
-                      value={draft.endDate}
-                      onChange={(input) => {
-                        set('endDate', input.target.value);
-                        if (isTimeError(error)) setError('');
-                      }}
-                    />
-                  </label>
+                  <DayField
+                    label="Ngày kết thúc"
+                    invalid={error === END_BEFORE_START}
+                    value={draft.endDate}
+                    onChange={(value) => {
+                      set('endDate', value);
+                      if (isTimeError(error)) setError('');
+                    }}
+                  />
                   <label className="field">
                     Giờ kết thúc
-                    <input
-                      className="input"
-                      type="time"
-                      aria-invalid={error === END_BEFORE_START}
+                    <TimeSelect
+                      label="Giờ kết thúc"
+                      empty="Không ghi giờ"
+                      invalid={error === END_BEFORE_START}
                       value={draft.endTime}
-                      onChange={(input) => {
-                        set('endTime', input.target.value);
+                      onChange={(value) => {
+                        set('endTime', value);
                         if (isTimeError(error)) setError('');
                       }}
                     />
@@ -669,7 +662,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
               onDiscard={() => takeNewer(false)}
             />
           )}
-          <div className="event-form-actions">
+          <FormSaveBar>
             <Link className="button button-ghost" to={back}>
               Hủy
             </Link>
@@ -699,7 +692,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
                     ? 'Lưu và công bố'
                     : 'Lưu thay đổi'}
             </button>
-          </div>
+          </FormSaveBar>
         </fieldset>
       </form>
       {placesOpen && <PlacesSheet onClose={() => setPlacesOpen(false)} />}

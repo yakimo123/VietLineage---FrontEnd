@@ -5,6 +5,8 @@ import { Link } from 'react-router-dom';
 export { MoreActions } from './MoreActions';
 export { PageSkeleton } from './PageSkeleton';
 export { SavedMark } from './SavedMark';
+export { MoneyInput } from './MoneyInput';
+export { FormProblems, FormSaveBar } from './FormSaveBar';
 
 export function Brand() {
   return (

@@ -31,6 +31,8 @@ import { readyProof, startProof, type ProofAttempt } from './cash-proof';
 import { eventFinanceRepository as repository } from './repository';
 import { useCashReceipt, useReloadFinance } from './queries';
 import { ProofFiles, sizeLabel } from './ProofFiles';
+import { DateTimeField } from '@/features/backend-common/DateTimeField';
+import { MoneyInput } from '@/shared/ui/MoneyInput';
 
 type Step = 'CONFIRM' | 'REJECT' | 'REFUND';
 const actionOf: Record<Step, CashAction> = {
@@ -442,34 +444,29 @@ function CashActionDialog({
         <div className="finance-cash-fields">
           <label className="field" htmlFor={`${formId}-amount`}>
             Số tiền hoàn (đồng) *
-            <input
+            <MoneyInput
               id={`${formId}-amount`}
-              {...described('amount')}
-              className="input finance-number"
-              inputMode="numeric"
-              autoComplete="off"
+              label="Số tiền hoàn (đồng) *"
+              invalid={Boolean(problems.amount)}
+              error={problems.amount}
+              errorId={`${formId}-amount-problem`}
               value={refund.amount}
               disabled={pending}
-              onChange={(event) =>
-                setRefundField('amount', event.target.value.replace(/\D/g, '').slice(0, 13))
-              }
+              onChange={(value) => setRefundField('amount', value)}
             />
-            {fieldProblem('amount')}
           </label>
-          <label className="field" htmlFor={`${formId}-occurredAt`}>
-            Ngày giờ trả lại (giờ Việt Nam) *
-            <input
+          <div className="field">
+            <DateTimeField
+              label="Ngày giờ trả lại (giờ Việt Nam) *"
               id={`${formId}-occurredAt`}
-              {...described('occurredAt')}
-              className="input"
-              type="datetime-local"
-              max={vietnamWallClock(new Date()).slice(0, 16)}
+              invalid={Boolean(problems.occurredAt)}
+              describedBy={described('occurredAt')['aria-describedby']}
               value={refund.occurredAt}
               disabled={pending}
-              onChange={(event) => setRefundField('occurredAt', event.target.value)}
+              onChange={(value) => setRefundField('occurredAt', value)}
             />
             {fieldProblem('occurredAt')}
-          </label>
+          </div>
           <label className="field finance-cash-wide" htmlFor={`${formId}-reference`}>
             Số chứng từ hoàn tiền *
             <input

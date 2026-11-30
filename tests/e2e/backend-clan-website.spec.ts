@@ -1326,3 +1326,28 @@ test('public guest website (/families/:slug) renders saved themes (CO_TRANG, GAR
     await expectNoSideScroll(page);
   }
 });
+
+test('the save bar of the page editor counts the problems left and leads to the first (P1-11)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const server = siteServer();
+  const traffic = await serve(page, rec, { 'GET /clans/3/website': server.read });
+  await signIn(page, rec);
+  await go(page, '/website/edit');
+  const title = page.getByLabel(/^Tên trang/);
+  await expect(title).toHaveValue(recordedSite.title);
+  await title.fill('');
+  await title.blur();
+  const bar = page.locator('.public-editor-savebar');
+  await expect(bar).toContainText('Còn 1 lỗi');
+  await expect(bar).toBeInViewport();
+  await page.mouse.wheel(0, 2000);
+  await bar.getByRole('button', { name: 'Đến lỗi đầu tiên', exact: true }).click();
+  await expect(title).toBeFocused();
+  await expect(title).toBeInViewport();
+  await title.fill('Gia phả họ Nguyễn làng Đông');
+  await expect(bar).not.toContainText('lỗi');
+  expect(traffic.writes).toEqual([]);
+  expect(traffic.misses).toEqual([]);
+});

@@ -11,6 +11,7 @@ import {
   type Handler,
   type Recording,
 } from '../support/stitch-replay';
+import { findOnTree } from '../support/tree-tools';
 
 /**
  * Exploring the family (đợt 6): resting on a person lights their parents, partner and children
@@ -182,9 +183,7 @@ test('finding someone by name from far out zooms in, brings them into sight and 
     await page.getByRole('button', { name: 'Thu nhỏ cây' }).click();
   const zoom = page.locator('.genealogy-zoom span');
   await expect(zoom).toHaveText('50%');
-  await page
-    .getByLabel('Tìm thành viên trên cây')
-    .selectOption({ label: 'Lê Thị Bảo Châu · Sinh năm 2007' });
+  await findOnTree(page, 'Lê Thị Bảo Châu');
   await expect(zoom).toHaveText('100%');
   const found = card(page, 'Lê Thị Bảo Châu');
   await expect(found).toHaveClass(/tree-person--focus/);

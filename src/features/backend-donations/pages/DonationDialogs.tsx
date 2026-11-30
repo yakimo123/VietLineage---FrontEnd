@@ -14,6 +14,8 @@ import { buildCampaignBody, hasControlCharacter, type CampaignDraft } from '../f
 import { moneyLabel, parseMoney, type Campaign, type FundAccount } from '../model';
 import { useCampaignEvents } from './queries';
 import { groupDigits } from './donation-text';
+import { DateTimeField } from '@/features/backend-common/DateTimeField';
+import { MoneyInput } from '@/shared/ui/MoneyInput';
 
 /** Stitch donation dialog shell. Escape and the close button never interrupt a request. */
 export function DonationDialog({
@@ -342,7 +344,7 @@ export function CampaignDialog({
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
-  const closesAtRef = useRef<HTMLInputElement>(null);
+  const closesAtId = useId();
   const supportRef = useRef<HTMLInputElement>(null);
   const locked = Boolean(campaign && campaign.status !== 'DRAFT');
   const dateOrderError = !locked
@@ -420,8 +422,9 @@ export function CampaignDialog({
           }
           if (dateOrderError) {
             setProblem(dateOrderError);
-            closesAtRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            closesAtRef.current?.focus({ preventScroll: true });
+            const closes = document.getElementById(closesAtId);
+            closes?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            closes?.focus({ preventScroll: true });
             return;
           }
           if (locked && !draft.supportContact.trim()) {
@@ -467,23 +470,14 @@ export function CampaignDialog({
               <div className="form-grid">
                 <label className="field">
                   Mục tiêu (không bắt buộc)
-                  <span className="donation-amount-input">
-                    <input
-                      className="input"
-                      inputMode="numeric"
-                      value={draft.targetAmount}
-                      placeholder="Ví dụ: 50.000.000"
-                      onChange={(event) =>
-                        set('targetAmount', event.target.value.replace(/\D/g, '').slice(0, 12))
-                      }
-                    />
-                    <span aria-hidden="true">VNĐ</span>
-                  </span>
-                  {draft.targetAmount && (
-                    <small className="api-donation-hint">
-                      {moneyLabel(Number(draft.targetAmount))}
-                    </small>
-                  )}
+                  <MoneyInput
+                    label="Mục tiêu (không bắt buộc)"
+                    noun="Mục tiêu"
+                    maxDigits={12}
+                    placeholder="Ví dụ: 50.000.000"
+                    value={draft.targetAmount}
+                    onChange={(value) => set('targetAmount', value)}
+                  />
                 </label>
                 <label className="field">
                   Gắn với sự kiện (không bắt buộc)
@@ -506,32 +500,25 @@ export function CampaignDialog({
                 </label>
               </div>
               <div className="form-grid">
-                <label className="field">
-                  Bắt đầu nhận
-                  <input
-                    className="input"
-                    type="datetime-local"
-                    value={draft.opensAt}
-                    onChange={(event) => set('opensAt', event.target.value)}
-                  />
-                </label>
-                <label className="field">
-                  Kết thúc (không bắt buộc)
-                  <input
-                    ref={closesAtRef}
-                    className="input"
-                    type="datetime-local"
+                <DateTimeField
+                  label="Bắt đầu nhận"
+                  value={draft.opensAt}
+                  onChange={(value) => set('opensAt', value)}
+                />
+                <div className="field">
+                  <DateTimeField
+                    label="Kết thúc (không bắt buộc)"
+                    id={closesAtId}
                     value={draft.closesAt}
-                    min={draft.opensAt || undefined}
-                    aria-invalid={Boolean(dateOrderError)}
-                    onChange={(event) => set('closesAt', event.target.value)}
+                    invalid={Boolean(dateOrderError)}
+                    onChange={(value) => set('closesAt', value)}
                   />
                   {dateOrderError && (
                     <span className="field-error" role="alert">
                       {dateOrderError}
                     </span>
                   )}
-                </label>
+                </div>
               </div>
               <label className="field">
                 Tài khoản nhận đóng góp

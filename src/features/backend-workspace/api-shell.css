@@ -84,7 +84,7 @@
 }
 .clan-switcher-copy small {
   color: var(--gold-text);
-  font-size: 11px;
+  font-size: var(--text-12);
   font-weight: 600;
 }
 .clan-switcher-copy strong {

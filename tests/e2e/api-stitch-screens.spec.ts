@@ -809,3 +809,110 @@ test('sign-in screens hide unavailable options and keep home notes plain', async
   await expect(page.locator('.home-support-note p')).not.toContainText('Đang hoàn thiện');
   await expectPlainWords(page, 'home');
 });
+
+/** Readable content (P1-12): visible text under 12 px, outside drawings and miniatures. */
+async function textUnder12px(page: import('@playwright/test').Page) {
+  return page.evaluate(() => {
+    const skip = [
+      '.genealogy-scroll',
+      '.api-tree-minimap',
+      '.public-editor-preview-column',
+      '[class*="api-site-preview"]',
+      '[aria-hidden="true"]',
+      '.sr-only',
+      '.avatar',
+    ].join(', ');
+    const found = new Set<string>();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent?.trim();
+      const element = node.parentElement;
+      if (!text || !element || element.closest(skip) || !element.getClientRects().length) continue;
+      const size = parseFloat(getComputedStyle(element).fontSize);
+      if (size < 12)
+        found.add(
+          `${element.tagName.toLowerCase()}.${[...element.classList].join('.')} ${size}px “${text.slice(0, 24)}”`,
+        );
+    }
+    return [...found];
+  });
+}
+/** WCAG contrast of an element's text on the first opaque background behind it. */
+async function contrastOf(locator: Locator) {
+  return locator.evaluate((element) => {
+    const parse = (value: string) => {
+      const numbers = value.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 0];
+      const scale = value.startsWith('color(') ? 255 : 1;
+      return {
+        r: numbers[0]! * scale,
+        g: numbers[1]! * scale,
+        b: numbers[2]! * scale,
+        a: numbers.length > 3 ? numbers[3]! : 1,
+      };
+    };
+    const channel = (value: number) => {
+      const v = value / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance = ({ r, g, b }: { r: number; g: number; b: number }) =>
+      0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+    let background = { r: 255, g: 255, b: 255, a: 1 };
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      const color = parse(getComputedStyle(node).backgroundColor);
+      if (color.a > 0.5) {
+        background = color;
+        break;
+      }
+    }
+    const [light, dark] = [
+      luminance(parse(getComputedStyle(element).color)),
+      luminance(background),
+    ].sort((a, b) => b - a);
+    return (light! + 0.05) / (dark! + 0.05);
+  });
+}
+
+test('owner screens keep content text at 12 px or more and the named grey text at 4.5:1 (P1-12)', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  await serve(page, rec, { 'GET /me/subscription-orders': answer(200, paged([])) });
+  await signIn(page, rec);
+  const small: Record<string, string[]> = {};
+  for (const screen of [
+    '/dashboard',
+    '/tree',
+    '/members',
+    '/members/9',
+    '/relationships?view=generations',
+    '/events',
+    '/events/1',
+    '/administration/permissions',
+  ]) {
+    await go(page, screen);
+    await expect(page.locator('main h1').first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    const found = await textUnder12px(page);
+    if (found.length) small[screen] = found;
+  }
+  expect(small).toEqual({});
+  // The grey text the round-6 audit measured under 4.5:1 on the cream background.
+  await go(page, '/events');
+  expect(await contrastOf(page.locator('.event-history-link'))).toBeGreaterThanOrEqual(4.5);
+  await go(page, '/events/1');
+  expect(await contrastOf(page.locator('.event-scope-pill'))).toBeGreaterThanOrEqual(4.5);
+  await go(page, '/relationships');
+  expect(
+    await contrastOf(page.getByRole('button', { name: 'Tra cứu Đời & Thế hệ', exact: true })),
+  ).toBeGreaterThanOrEqual(4.5);
+  await go(page, '/members');
+  const deceased = page.locator('.badge', { hasText: 'Đã mất' }).first();
+  await expect(deceased).toBeVisible();
+  expect(await contrastOf(deceased)).toBeGreaterThanOrEqual(4.5);
+  await go(page, '/administration/permissions');
+  const heading = page.locator('th').first();
+  await expect(heading).toBeVisible();
+  expect(await contrastOf(heading)).toBeGreaterThanOrEqual(4.5);
+});

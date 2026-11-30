@@ -34,6 +34,7 @@ import {
   type FinancialDraft,
 } from './forms';
 import { createProofAttempt, continueProofUpload, type ProofAttempt } from './proof-upload';
+import { DateTimeField } from '@/features/backend-common/DateTimeField';
 type Scope = { clanId: number; identity: string };
 const tabs = [
   'Chiến dịch',
@@ -451,29 +452,41 @@ function CampaignForm(scope: Scope & { campaign: Campaign | null; onSaved: () =>
           : 'Có thể lưu bản nháp trước. Trước khi mở tiếp nhận cần hoàn thiện mục đích, quy tắc hủy, liên hệ, thời gian và tài khoản nhận. Để trống mã quỹ khi sửa để giữ tài khoản hiện tại.'}
       </p>
       <div className="native-form-grid">
-        {(Object.keys(labels) as (keyof typeof labels)[]).map((field) => (
-          <label key={field}>
-            {labels[field]}
-            <input
-              type={field.endsWith('At') ? 'datetime-local' : 'text'}
-              step={field.endsWith('At') ? 1 : undefined}
-              disabled={item != null && item.status !== 'DRAFT' && field !== 'supportContact'}
-              required={field === 'name'}
-              maxLength={
-                ['purpose', 'cancellationRules'].includes(field)
-                  ? 2000
-                  : field === 'supportContact'
-                    ? 500
-                    : 255
-              }
+        {(Object.keys(labels) as (keyof typeof labels)[]).map((field) =>
+          field.endsWith('At') ? (
+            <DateTimeField
+              key={field}
+              label={labels[field]}
+              disabled={item != null && item.status !== 'DRAFT'}
               value={draft[field]}
-              onChange={(event) => {
-                setDraft({ ...draft, [field]: event.target.value });
+              onChange={(value) => {
+                setDraft({ ...draft, [field]: value });
                 setDirty(true);
               }}
             />
-          </label>
-        ))}
+          ) : (
+            <label key={field}>
+              {labels[field]}
+              <input
+                type="text"
+                disabled={item != null && item.status !== 'DRAFT' && field !== 'supportContact'}
+                required={field === 'name'}
+                maxLength={
+                  ['purpose', 'cancellationRules'].includes(field)
+                    ? 2000
+                    : field === 'supportContact'
+                      ? 500
+                      : 255
+                }
+                value={draft[field]}
+                onChange={(event) => {
+                  setDraft({ ...draft, [field]: event.target.value });
+                  setDirty(true);
+                }}
+              />
+            </label>
+          ),
+        )}
       </div>
       <Feedback command={command} />
       <button className="button button-primary" disabled={command.pending}>
@@ -861,17 +874,25 @@ function FinancialForm(scope: Scope & { donation: Donation; refresh: () => void 
     description: 'Thao tác đối soát chưa hoàn tất.',
   });
   const path = `donation:${scope.donation.id}:${action}`;
-  const field = (name: keyof FinancialDraft, label: string, type = 'text', required = true) => (
-    <label key={name}>
-      {label}
-      <input
-        type={type}
-        required={required}
+  const field = (name: keyof FinancialDraft, label: string, type = 'text', required = true) =>
+    type === 'datetime-local' ? (
+      <DateTimeField
+        key={name}
+        label={label}
         value={String(draft[name])}
-        onChange={(event) => setDraft({ ...draft, [name]: event.target.value })}
+        onChange={(value) => setDraft({ ...draft, [name]: value })}
       />
-    </label>
-  );
+    ) : (
+      <label key={name}>
+        {label}
+        <input
+          type={type}
+          required={required}
+          value={String(draft[name])}
+          onChange={(event) => setDraft({ ...draft, [name]: event.target.value })}
+        />
+      </label>
+    );
   const isRefund = ['review-refund', 'withdraw-refund', 'release-refund', 'record-refund'].includes(
     action,
   );

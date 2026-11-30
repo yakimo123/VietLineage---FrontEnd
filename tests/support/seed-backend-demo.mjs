@@ -185,16 +185,15 @@ async function main() {
     );
   const marry = (husband, wife, from) =>
     relate(husband, wife, 'SPOUSE', { partnershipState: 'ACTIVE', validFrom: year(from) });
-  const child = async (father, mother, kid) => {
-    await relate(father, kid, 'PARENT_CHILD', {
+  // V6-14: a biological child names the other parent in the same call (BE cc80755+); the two
+  // must already be partners, and the server records the mother's link itself. A second call for
+  // her would be refused.
+  const child = (father, mother, kid) =>
+    relate(father, kid, 'PARENT_CHILD', {
       parentageKind: 'BIOLOGICAL',
       parentRole: 'FATHER',
+      otherParentId: mother.id,
     });
-    await relate(mother, kid, 'PARENT_CHILD', {
-      parentageKind: 'BIOLOGICAL',
-      parentRole: 'MOTHER',
-    });
-  };
   // Đời 1
   const lunarAnniversary = (dayOfMonth, month, rawText) => ({
     calendar: 'LUNAR',

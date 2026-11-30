@@ -8,6 +8,7 @@ import {
   uiLogin,
 } from '../support/live-backend';
 import { expectNoSideScroll, go } from '../support/stitch-replay';
+import { fillDay } from '../support/date-time';
 
 test.skip(
   process.env.PLAYWRIGHT_BACKEND_LIVE !== 'true',
@@ -58,9 +59,9 @@ test('a real owner creates, publishes and merges a stale edit on the Stitch scre
   await go(page, '/events/new');
   await page.getByLabel('Tên sự kiện *', { exact: true }).fill('Sum họp gia đình kiểm thử');
   await page.getByLabel(/^Loại sự kiện \*/).selectOption('CLAN_MEETING');
-  await page.getByLabel('Ngày bắt đầu', { exact: true }).fill('2027-05-20');
-  await page.getByLabel('Giờ bắt đầu', { exact: true }).fill('08:00');
-  await page.getByLabel('Giờ kết thúc', { exact: true }).fill('11:00');
+  await fillDay(page, 'Ngày bắt đầu', '2027-05-20');
+  await page.getByLabel('Giờ bắt đầu', { exact: true }).selectOption('08:00');
+  await page.getByLabel('Giờ kết thúc', { exact: true }).selectOption('11:00');
   await page
     .getByRole('textbox', { name: 'Nội dung', exact: true })
     .fill('Nội dung lưu từ trình duyệt qua API thật.');

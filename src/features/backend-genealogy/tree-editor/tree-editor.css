@@ -195,3 +195,110 @@
   font-size: 13px;
   line-height: 1.5;
 }
+/* P1-9 — a large tree folded from Đời 4: the line above the drawing… */
+.api-tree-fold-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 7px 18px;
+  border-bottom: 1px solid var(--gold-border);
+  background: var(--gold-soft);
+  color: var(--green);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.api-tree-fold-note > p {
+  margin: 0;
+  font-weight: 600;
+}
+.api-tree-fold-note > span {
+  color: var(--gold-text);
+}
+.api-tree-fold-note .text-link {
+  font-size: 14px;
+  font-weight: 700;
+}
+/* …and “▸ N người” at the foot of each Đời 3 card. `transform`, not `translate`: the cards'
+   glide animates `translate`, and the two add up. */
+.api-tree-branch {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  min-height: calc(26px * var(--card-scale, 1));
+  padding: 0 calc(11px * var(--card-scale, 1));
+  border: 1px solid var(--gold-border);
+  border-radius: 999px;
+  background: #fffdf8;
+  box-shadow: 0 2px 6px rgb(64 45 17 / 14%);
+  color: var(--gold-text);
+  font: inherit;
+  font-family: var(--tree-font-family, inherit);
+  font-size: calc(12px * var(--card-scale, 1));
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.api-tree-branch.is-open {
+  background: var(--gold-soft);
+  color: var(--green);
+}
+.api-tree-branch:hover {
+  border-color: var(--gold-accent);
+  background: var(--gold-soft);
+}
+.api-tree-branch:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .api-tree-canvas.is-growing .api-tree-branch {
+    animation: vl-fade 320ms ease-out backwards;
+    animation-delay: calc(var(--row, 0) * 120ms + 200ms);
+  }
+}
+/* The whole drawing in 160 × 100 px, bottom right; the window in gold. */
+.api-tree-minimap {
+  position: absolute;
+  right: 22px;
+  bottom: 22px;
+  z-index: 4;
+  width: 160px;
+  height: 100px;
+  overflow: hidden;
+  border: 1px solid var(--gold-border);
+  border-radius: 8px;
+  background: rgb(251 248 241 / 94%);
+  box-shadow: 0 6px 16px rgb(1 45 29 / 14%);
+  cursor: pointer;
+  touch-action: none;
+}
+.api-tree-minimap svg {
+  display: block;
+}
+.api-tree-minimap-cards {
+  fill: #a9b7a6;
+}
+.api-tree-minimap-focus {
+  fill: var(--gold);
+}
+.api-tree-minimap-view {
+  fill: rgb(198 146 46 / 14%);
+  stroke: var(--gold);
+  stroke-width: 1.5;
+}
+@media (max-width: 640px) {
+  .api-tree-minimap {
+    display: none;
+  }
+}
+/* “Tìm người”: the type-ahead box sized to the toolbar. */
+.api-tree-page .genealogy-search .api-picker-box {
+  min-height: 38px;
+}
+.api-tree-page .genealogy-search .api-picker-input {
+  min-height: 36px;
+  font-size: 14px;
+}

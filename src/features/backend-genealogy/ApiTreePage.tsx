@@ -30,7 +30,6 @@ import {
   Pencil,
   Palette,
   Plus,
-  Search,
   Redo2,
   RotateCcw,
   SlidersHorizontal,
@@ -92,8 +91,18 @@ import { subscriptionKeys } from '@/features/backend-subscription/queries';
 
 import { TreeNavigationPanel } from './TreeNavigationPanel';
 import { filterTreeGraph } from './tree-filter';
+import {
+  FOLD_FROM_GENERATION,
+  FOLD_MIN_HIDDEN,
+  branchesToShow,
+  foldTree,
+  foldableTree,
+} from './tree-collapse';
 import { TreeDirectoryView } from './TreeDirectoryView';
 import { TreeKinshipBar } from './TreeKinshipBar';
+import { TreeMinimap } from './TreeMinimap';
+import { MemberPicker } from '@/features/backend-members/MemberPicker';
+import '@/features/backend-members/api-members.css';
 import './tree-editor/tree-editor.css';
 import './tree-editor/tree-appearance.css';
 import '@/features/genealogy/genealogy.css';
@@ -104,6 +113,15 @@ import './api-tree.css';
  * tree used to drop to 15 %, cards became dots and the right side was still cut off).
  */
 const MIN_FIT_ZOOM = 0.3;
+
+/** The drawing area inside the scroll box's padding. */
+function innerSize(viewport: HTMLElement) {
+  const style = getComputedStyle(viewport);
+  return {
+    width: viewport.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+    height: viewport.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom),
+  };
+}
 
 function centerSelected(
   viewport: HTMLDivElement | null,
@@ -179,8 +197,10 @@ class Rearrange extends Component<RearrangeProps> {
   getSnapshotBeforeUpdate(previous: Readonly<RearrangeProps>): RearrangeSnapshot | null {
     if (previous.layout === this.props.layout) return null;
     const viewport = this.props.viewport.current;
+    // A zoom in the same step (finding someone in a folded branch) has its own animation.
+    const glide = this.props.animate && previous.zoom === this.props.zoom;
     const snapshot = {
-      boxes: this.props.animate && viewport && motionAllowed() ? snapshotCards(viewport) : null,
+      boxes: glide && viewport && motionAllowed() ? snapshotCards(viewport) : null,
     };
     // Capture the currently drawn positions, then remove the previous effect before measuring
     // the incoming layout. Rapid changes should not stack offsets or revive old connectors.
@@ -208,6 +228,8 @@ type ZoomIntent = {
   screen: { x: number; y: number } | null;
   /** The drawing point under `screen`, in the drawing's own pixels. */
   point: { x: number; y: number } | null;
+  /** Or the person to bring under `screen`, placed once the new drawing (an opened branch) exists. */
+  person?: number;
 };
 const partnerStates: Record<string, string> = labels.partnership;
 const isPartial = (graph: BackendGraph) =>
@@ -296,6 +318,11 @@ function TreeWorkspace({
   const [zoom, setZoom] = useState(1);
   // N6-8: true after "Vừa màn hình" stopped at the readable zoom because the tree is wider.
   const [fitTooWide, setFitTooWide] = useState(false);
+  // P1-9: decided on the first drawing. A tree too large to read whole at the smallest zoom opens
+  // folded from Đời 4 ('on'); 'all' shows everyone. `large` remembers it so it can fold again.
+  const [fold, setFold] = useState<'unknown' | 'on' | 'all'>('unknown');
+  const [large, setLarge] = useState(false);
+  const [openBranches, setOpenBranches] = useState<ReadonlySet<number>>(() => new Set());
   const canvas = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const [isPanning, setIsPanning] = useState(false);
@@ -333,7 +360,47 @@ function TreeWorkspace({
       graph.data ? filterTreeGraph(graph.data, numbered, { hideSpouses, maxGeneration }) : null,
     [graph.data, numbered, hideSpouses, maxGeneration],
   );
-  const activeGraph = filtered?.graph ?? graph.data;
+  const nodes = graph.data?.nodes;
+  const shown = (id: number | undefined) =>
+    id !== undefined && nodes?.some((node) => node.id === id) ? id : null;
+  // Open on the reader's own profile, else on the founder at the top of the tree.
+  const baseFocus =
+    (focusFromUrl !== null && nodes?.some((node) => node.id === focusFromUrl)
+      ? focusFromUrl
+      : null) ??
+    shown(link.data?.memberId) ??
+    shown(numbered?.founder?.id);
+  // Folding applies to the whole tree; a partial read is numbered on what the server sent.
+  const foldNumbers = useMemo(
+    () => (scopeMode !== 'all' || !graph.data ? null : (numbered ?? treeGenerations(graph.data))),
+    [scopeMode, graph.data, numbered],
+  );
+  const foldable = useMemo(
+    () => (filtered && foldNumbers ? foldableTree(filtered.graph, foldNumbers) : null),
+    [filtered, foldNumbers],
+  );
+  // Folding is only offered when it takes away a real part of the drawing, the chosen person's
+  // branch left open: a wide tree with one person in Đời 4 stays whole.
+  const worthFolding = useMemo(() => {
+    if (!foldable) return false;
+    const open = new Set(
+      baseFocus === null ? [] : branchesToShow(foldable, new Set<number>(), baseFocus),
+    );
+    return foldTree(foldable, open).hidden.size >= FOLD_MIN_HIDDEN;
+  }, [foldable, baseFocus]);
+  const folding = fold === 'on' ? foldable : null;
+  const foldView = useMemo(
+    () => (folding ? foldTree(folding, openBranches) : null),
+    [folding, openBranches],
+  );
+  // The chosen person is never folded away: their branch opens with them and stays open, which
+  // is also how a reader linked to a profile sees their own line on a large tree.
+  if (folding && foldView && baseFocus !== null && foldView.hidden.has(baseFocus)) {
+    const wanted = branchesToShow(folding, openBranches, baseFocus);
+    if (wanted.length) setOpenBranches(new Set([...openBranches, ...wanted]));
+    else setFold('all');
+  }
+  const activeGraph = foldView?.graph ?? filtered?.graph ?? graph.data;
   const autoLayout = useMemo(
     () => (activeGraph ? layoutFamily(activeGraph, siblingOrders.data ?? []) : null),
     [activeGraph, siblingOrders.data],
@@ -374,7 +441,6 @@ function TreeWorkspace({
   } | null>(null);
   const latestScope = useRef(scopeKey);
   latestScope.current = scopeKey;
-  const nodes = graph.data?.nodes;
   useEffect(() => {
     if (!kinshipOpen) return;
     const onEscape = (event: KeyboardEvent) => {
@@ -396,25 +462,14 @@ function TreeWorkspace({
       cancelTreeMotion(host);
     };
   }, [graph.isSuccess]);
-  const shown = (id: number | undefined) =>
-    id !== undefined && nodes?.some((node) => node.id === id) ? id : null;
-  // Open on the reader's own profile, else on the founder at the top of the tree.
-  const fallbackFocus =
-    shown(link.data?.memberId) ??
-    shown(numbered?.founder?.id) ??
-    layout?.people[0]?.node.id ??
-    null;
-  const focusId =
-    focusFromUrl !== null && nodes?.some((node) => node.id === focusFromUrl)
-      ? focusFromUrl
-      : fallbackFocus;
+  const focusId = baseFocus ?? layout?.people[0]?.node.id ?? null;
   const selected = nodes?.find((node) => node.id === focusId);
   const [panelOpen, setPanelOpen] = useState(focusFromUrl !== null);
   useEffect(() => {
     if (focusFromUrl !== null) setPanelOpen(true);
   }, [focusFromUrl]);
-  const select = (id: number) => {
-    setPanelOpen(true);
+  const select = (id: number, panel = true) => {
+    if (panel) setPanelOpen(true);
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current);
@@ -444,13 +499,78 @@ function TreeWorkspace({
   // from another screen glows once where they stand, after the view has flown there; from far
   // out the view first zooms in on them.
   const [reveal, setReveal] = useState<{ id: number; key: number } | null>(null);
-  const find = (id: number) => {
-    zoomOnto(id);
+  /** `exact`: a name picked in the search box, which always shows that person at 100 %. */
+  const find = (id: number, exact = false) => {
+    const zoomed = zoomOnto(id, exact);
     select(id);
     // The drawing itself comes fully into the window, so the person it centres is in sight.
     canvas.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
+    // Already at 100 %: the same person picked again is still brought to the middle.
+    if (exact && !zoomed)
+      requestAnimationFrame(() => requestAnimationFrame(() => centerSelected(canvas.current, id)));
     if (motionAllowed()) setReveal({ id, key: Date.now() });
   };
+  // Folding the branch that holds the chosen person moves the choice up to its head first; the
+  // branch folds once the new choice is in the address (else it would reopen for the old one).
+  const foldAfterChoice = useRef<number | null>(null);
+  const toggleBranch = (id: number) => {
+    const branch = foldView?.branches.get(id);
+    if (!folding || !branch) return;
+    const next = new Set(openBranches);
+    if (branch.open) {
+      next.delete(id);
+      if (focusId !== null && foldTree(folding, next).hidden.has(focusId)) {
+        foldAfterChoice.current = id;
+        select(id, false);
+        return;
+      }
+    } else next.add(id);
+    setOpenBranches(next);
+  };
+  useEffect(() => {
+    const head = foldAfterChoice.current;
+    if (head === null || focusId !== head) return;
+    foldAfterChoice.current = null;
+    setOpenBranches((current) => new Set([...current].filter((item) => item !== head)));
+  }, [focusId]);
+  const me = shown(link.data?.memberId);
+  // The branch(es) that hold the reader's own profile (their own, when they head one).
+  const myBranches = useMemo(
+    () =>
+      !folding || me === null
+        ? []
+        : folding.branches.has(me)
+          ? [me]
+          : branchesToShow(folding, new Set(), me),
+    [folding, me],
+  );
+  const foldNote = (() => {
+    if (foldView) {
+      const opened = [...foldView.branches].filter(([, branch]) => branch.open);
+      const mine =
+        myBranches.length > 0 && myBranches.every((head) => foldView.branches.get(head)?.open);
+      const extra = !opened.length
+        ? ''
+        : mine && opened.length === myBranches.length
+          ? ' và nhánh của bạn'
+          : ` và ${opened.length} nhánh đã mở${mine ? ', có nhánh của bạn' : ''}`;
+      return {
+        text: `Đang hiện ${FOLD_FROM_GENERATION - 1} đời đầu${extra}`,
+        action: 'Mở tất cả',
+        run: () => setFold('all'),
+      };
+    }
+    if (fold === 'all' && worthFolding && foldNumbers && (large || fitTooWide))
+      return {
+        text: `Đang hiện đủ ${Math.min(foldNumbers.count, maxGeneration ?? Infinity)} đời`,
+        action: `Thu gọn về ${FOLD_FROM_GENERATION - 1} đời đầu`,
+        run: () => {
+          setOpenBranches(new Set());
+          setFold('on');
+        },
+      };
+    return null;
+  })();
   const arrival = useRef(focusFromUrl);
   if (arrival.current !== null && layout && !updating) {
     const id = arrival.current;
@@ -483,11 +603,18 @@ function TreeWorkspace({
       workspace.style.setProperty('--api-tree-chrome-height', `${height}px`);
     };
     measure();
-    const observer =
-      typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+    // A note appearing above the drawing (a folded tree, a fit that cannot fit) resizes the card,
+    // and measuring resizes it back: measured on the next frame, that is not a ResizeObserver loop.
+    let frame = 0;
+    const later = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    };
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(later);
     observer?.observe(workspace);
     window.addEventListener('resize', measure);
     return () => {
+      cancelAnimationFrame(frame);
       observer?.disconnect();
       window.removeEventListener('resize', measure);
       workspace.style.removeProperty('--api-tree-chrome-height');
@@ -507,15 +634,35 @@ function TreeWorkspace({
     });
     return () => cancelAnimationFrame(frame);
   }, [savedFrom, drawn, focusId]);
+  // Before the first paint: does the whole tree fit at the smallest readable zoom? If not, and
+  // folding takes away a real part of it, it opens folded — once the reader's own profile is
+  // known, so their branch opens with it.
+  useLayoutEffect(() => {
+    if (fold !== 'unknown' || !graph.data || updating) return;
+    const viewport = canvas.current;
+    if (!foldable || !viewport || !layout) {
+      if (!foldable || !viewport) setFold('all');
+      return;
+    }
+    const room = innerSize(viewport);
+    const fits =
+      layout.width * MIN_FIT_ZOOM <= room.width && layout.height * MIN_FIT_ZOOM <= room.height;
+    if (!fits && link.isLoading) return;
+    const folded = !fits && worthFolding;
+    setLarge(folded);
+    setFold(folded ? 'on' : 'all');
+  });
   // The first open of the whole tree in this session grows it one generation after another.
   const [growth, setGrowth] = useState<'unknown' | 'on' | 'off'>('unknown');
-  if (growth === 'unknown' && layout && !updating) {
+  if (growth === 'unknown' && layout && !updating && fold !== 'unknown') {
     const grow =
       scopeMode === 'all' &&
       !arranging &&
       !partialGraph &&
       layout.people.length > 0 &&
       layout.people.length <= GROWTH_CARD_LIMIT &&
+      // A tree too large to read whole opens folded and at once, without the staged growth.
+      !large &&
       !grownTrees.has(`${userId}:${treeId}`) &&
       motionAllowed();
     setGrowth(grow ? 'on' : 'off');
@@ -583,11 +730,12 @@ function TreeWorkspace({
     }
     setZoom(next);
   };
-  // From far out (below 75 %), finding someone zooms back to full size centred on them.
-  const zoomOnto = (id: number) => {
+  // From far out (below 75 %), finding someone zooms back to full size centred on them; `exact`
+  // goes to 100 % from any zoom. The person's place is read after the drawing updates, since
+  // someone in a folded branch is only placed once their branch has opened.
+  const zoomOnto = (id: number, exact = false) => {
     const viewport = canvas.current;
-    const person = layout?.people.find((item) => item.node.id === id);
-    if (zoom >= 0.75 || !viewport || !person) return;
+    if (!viewport || (exact ? zoom === 1 : zoom >= 0.75)) return false;
     const box = viewport.getBoundingClientRect();
     zoomIntent.current = {
       from: zoom,
@@ -595,12 +743,11 @@ function TreeWorkspace({
         x: box.left + viewport.clientLeft + viewport.clientWidth / 2,
         y: box.top + viewport.clientTop + viewport.clientHeight / 2,
       },
-      point: {
-        x: person.x + (layout?.cardWidth ?? CARD_WIDTH) / 2,
-        y: person.y + (layout?.cardHeight ?? CARD_HEIGHT) / 2,
-      },
+      point: null,
+      person: id,
     };
     setZoom(1);
+    return true;
   };
   useLayoutEffect(() => {
     const intent = zoomIntent.current;
@@ -608,18 +755,28 @@ function TreeWorkspace({
     const viewport = canvas.current;
     const drawing = viewport?.querySelector<HTMLElement>('.api-tree-canvas');
     if (!intent || !viewport || !drawing) return;
-    if (intent.screen && intent.point) {
+    const placed =
+      intent.person === undefined
+        ? undefined
+        : layout?.people.find((item) => item.node.id === intent.person);
+    const point =
+      intent.point ??
+      (placed && {
+        x: placed.x + (layout?.cardWidth ?? CARD_WIDTH) / 2,
+        y: placed.y + (layout?.cardHeight ?? CARD_HEIGHT) / 2,
+      });
+    if (intent.screen && point) {
       const rect = drawing.getBoundingClientRect();
-      viewport.scrollLeft += rect.left + intent.point.x * zoom - intent.screen.x;
-      viewport.scrollTop += rect.top + intent.point.y * zoom - intent.screen.y;
-    } else viewport.scrollTo({ left: 0, top: 0, behavior: 'instant' });
+      viewport.scrollLeft += rect.left + point.x * zoom - intent.screen.x;
+      viewport.scrollTop += rect.top + point.y * zoom - intent.screen.y;
+    } else if (!intent.screen) viewport.scrollTo({ left: 0, top: 0, behavior: 'instant' });
     if (!motionAllowed()) return;
     const rect = drawing.getBoundingClientRect();
     const origin = intent.screen
       ? `${((intent.screen.x - rect.left) / rect.width) * 100}% ${((intent.screen.y - rect.top) / rect.height) * 100}%`
       : '50% 50%';
     playZoom(drawing, intent.from / zoom, origin);
-  }, [zoom]);
+  }, [zoom, layout]);
   const family = selected && graph.data ? familyOf(graph.data, selected.id) : null;
   // Partners are counted on the whole tree: one outside a branch view still counts.
   const partnersComplete =
@@ -860,23 +1017,20 @@ function TreeWorkspace({
       ) : (
         <section className="genealogy-workspace card">
           <div className="genealogy-toolbar">
-            <label className="genealogy-search" htmlFor="api-tree-focus">
-              <Search size={17} />
-              <select
-                className="select"
-                aria-label="Tìm thành viên trên cây"
-                id="api-tree-focus"
-                value={selected?.id ?? ''}
-                onChange={(event) => event.target.value && find(Number(event.target.value))}
-              >
-                <option value="">Tìm theo tên thành viên…</option>
-                {sortedNodes.map((node) => (
-                  <option value={node.id} key={node.id}>
-                    {node.fullName} · {lifeYears(node)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {/* Type part of a name (accents optional); picking someone shows them at 100 %. */}
+            <div className="genealogy-search">
+              <MemberPicker
+                variant="search"
+                label="Tìm thành viên trên cây"
+                placeholder="Gõ tên để tìm người…"
+                value={selected?.id ?? null}
+                people={sortedNodes}
+                generations={numbered?.of}
+                onChange={(id) => {
+                  if (id !== null) find(id, true);
+                }}
+              />
+            </div>
             <span className="genealogy-clan-label" title={treeName}>
               {treeName}
             </span>
@@ -941,16 +1095,8 @@ function TreeWorkspace({
                 onClick={() => {
                   const viewport = canvas.current;
                   if (!viewport || !layout) return;
-                  const style = getComputedStyle(viewport);
-                  const width =
-                    viewport.clientWidth -
-                    parseFloat(style.paddingLeft) -
-                    parseFloat(style.paddingRight);
-                  const height =
-                    viewport.clientHeight -
-                    parseFloat(style.paddingTop) -
-                    parseFloat(style.paddingBottom);
-                  const next = Math.min(1, width / layout.width, height / layout.height);
+                  const room = innerSize(viewport);
+                  const next = Math.min(1, room.width / layout.width, room.height / layout.height);
                   if (next < MIN_FIT_ZOOM) {
                     // Shrinking further turns cards into dots: stop at the smallest zoom, centre
                     // the selected person and say how to see the rest.
@@ -1019,11 +1165,22 @@ function TreeWorkspace({
               </MoreActions>
             </div>
           </div>
+          {foldNote && viewMode === 'diagram' && (
+            <div className="api-tree-fold-note">
+              <p role="status">{foldNote.text}</p>
+              <span aria-hidden="true">·</span>
+              <button type="button" className="text-link" onClick={foldNote.run}>
+                {foldNote.action}
+              </button>
+            </div>
+          )}
           {fitTooWide && Math.round(zoom * 100) === MIN_FIT_ZOOM * 100 && (
             <p className="api-tree-fit-note" role="status">
               Đang ở mức thu nhỏ nhất {MIN_FIT_ZOOM * 100}% mà cây vẫn lớn hơn khung nên chưa thấy
-              hết. Kéo cây hoặc dùng phím mũi tên để xem tiếp, hoặc chọn “Đến Đời …” ở ô số đời để
-              chỉ hiện vài đời đầu.
+              hết. Kéo cây, dùng phím mũi tên hoặc bấm vào bản đồ nhỏ ở góc dưới để xem tiếp
+              {worthFolding && fold === 'all'
+                ? `, hoặc bấm “Thu gọn về ${FOLD_FROM_GENERATION - 1} đời đầu” ở dòng trên.`
+                : ', hoặc chọn “Đến Đời …” ở ô số đời để chỉ hiện vài đời đầu.'}
             </p>
           )}
           {/* The scope list already names the scope and the side panel the chosen person; a screen
@@ -1313,7 +1470,7 @@ function TreeWorkspace({
                       });
                     }}
                   >
-                    {layout && (
+                    {layout && fold !== 'unknown' && (
                       <Rearrange
                         layout={layout}
                         zoom={zoom}
@@ -1341,6 +1498,8 @@ function TreeWorkspace({
                           connectorHalo={!!appearance.imageUrl}
                           interactionScope={scopeKey}
                           kinshipPair={kinshipPair}
+                          branches={foldView?.branches ?? null}
+                          onBranch={toggleBranch}
                           onMove={(key, point) => {
                             if (updating || graph.isError) return;
                             const scale = appearance.fontSize / 14;
@@ -1350,6 +1509,9 @@ function TreeWorkspace({
                       </Rearrange>
                     )}
                   </div>
+                )}
+                {viewMode === 'diagram' && layout && fold !== 'unknown' && (
+                  <TreeMinimap viewport={canvas} layout={layout} zoom={zoom} focusId={focusId} />
                 )}
                 {updating && (
                   <p className="api-tree-updating" role="status">
@@ -1762,7 +1924,9 @@ function TreeWorkspace({
             title={treeName}
             scopeLabel={
               scopeMode === 'all'
-                ? 'Dữ liệu cây đã tải'
+                ? foldView
+                  ? `${FOLD_FROM_GENERATION - 1} đời đầu và các nhánh đang mở`
+                  : 'Dữ liệu cây đã tải'
                 : `${scopeMode === 'ANCESTORS' ? 'Tổ tiên' : scopeMode === 'DESCENDANTS' ? 'Hậu duệ' : 'Gia đình'} của ${selected?.fullName ?? 'người đang chọn'}`
             }
             partial={partialGraph}

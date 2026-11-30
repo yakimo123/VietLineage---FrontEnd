@@ -16,6 +16,7 @@ import { EventError, EventLoading, EventPagination, Field, ownerNote } from './u
 import { LocationsPanel } from './LocationsPanel';
 import { EventExtras } from './EventExtras';
 import './events.css';
+import { DateTimeField } from '@/features/backend-common/DateTimeField';
 
 export type BackendEventsProps = {
   clanId: number;
@@ -683,22 +684,8 @@ function EventEditor({
               ))}
             </select>
           </Field>
-          <Field label="Bắt đầu">
-            <input
-              type="datetime-local"
-              step="1"
-              value={start}
-              onChange={(event) => setStart(event.target.value)}
-            />
-          </Field>
-          <Field label="Kết thúc">
-            <input
-              type="datetime-local"
-              step="1"
-              value={end}
-              onChange={(event) => setEnd(event.target.value)}
-            />
-          </Field>
+          <DateTimeField label="Bắt đầu" value={start} onChange={setStart} />
+          <DateTimeField label="Kết thúc" value={end} onChange={setEnd} />
           <Field label="Địa điểm" wide>
             <select value={location} onChange={(event) => setLocation(event.target.value)}>
               <option value="">Chưa chọn địa điểm</option>

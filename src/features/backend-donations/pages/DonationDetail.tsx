@@ -30,6 +30,7 @@ import {
   groupDigits,
 } from './donation-text';
 import { DonationDialog } from './DonationDialogs';
+import { DateTimeField } from '@/features/backend-common/DateTimeField';
 
 const stateTexts: Record<NonNullable<Donation['status']>, string> = {
   PENDING:
@@ -494,15 +495,11 @@ export function DonationDetailDialog({
                       onChange={(event) => edit(setReference)(event.target.value)}
                     />
                   </label>
-                  <label className="field">
-                    Ngày giờ tiền vào tài khoản
-                    <input
-                      className="input"
-                      type="datetime-local"
-                      value={receivedAt}
-                      onChange={(event) => edit(setReceivedAt)(event.target.value)}
-                    />
-                  </label>
+                  <DateTimeField
+                    label="Ngày giờ tiền vào tài khoản"
+                    value={receivedAt}
+                    onChange={(value) => edit(setReceivedAt)(value)}
+                  />
                 </>
               )}
               <label className="field donation-detail-wide">

@@ -1,11 +1,12 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { useGlide } from '@/shared/lib/glide';
 import { describeDate, emptyDateDraft, type DateDraft } from './date-draft';
 
 /**
  * A family-book date: pick dương/âm lịch and fill only what is known. “Ngày giỗ” is a yearly
- * date, so it asks for day and month only and starts on the lunar calendar.
+ * date, so it asks for day and month only and starts on the lunar calendar. `day` (compact only)
+ * is a plain dương lịch day in dd/mm/yyyy, for events and money (see DateTimeField).
  */
 export function GenealogyDateField({
   label,
@@ -15,15 +16,25 @@ export function GenealogyDateField({
   disabled,
   error,
   compact = false,
+  inputId,
+  invalid,
+  describedBy,
+  children,
 }: {
   label: string;
   value: DateDraft;
   onChange: (value: DateDraft) => void;
-  kind?: 'date' | 'anniversary';
+  kind?: 'date' | 'anniversary' | 'day';
   disabled?: boolean;
   error?: string;
   /** One line of day / month / year and the calendar, for the quick boxes on the tree. */
   compact?: boolean;
+  /** Compact only: the day box's id, so a form can bring its first error into view. */
+  inputId?: string;
+  invalid?: boolean;
+  describedBy?: string;
+  /** Compact only: more on the same line, such as the time beside a day. */
+  children?: ReactNode;
 }) {
   const id = useId();
   const set = (patch: Partial<DateDraft>) => onChange({ ...value, ...patch });
@@ -58,50 +69,62 @@ export function GenealogyDateField({
           ? 'EXACT'
           : value.qualifier,
     });
-  if (compact)
+  if (compact) {
+    // The boxes are named after the field, without the “required” star.
+    const name = label.replace(/\s*\*$/, '');
+    const box = {
+      className: 'input',
+      inputMode: 'numeric' as const,
+      'aria-invalid': invalid || Boolean(error) || undefined,
+      'aria-describedby': [describedBy, errorId].filter(Boolean).join(' ') || undefined,
+    };
     return (
       <fieldset
-        className={`api-date-field is-compact${error ? ' has-error' : ''}`}
+        className={`api-date-field is-compact${kind === 'day' ? ' is-day' : ''}${
+          error ? ' has-error' : ''
+        }`}
         disabled={disabled}
         aria-describedby={errorId}
       >
         <legend>{label}</legend>
         <div className="api-date-compact">
           <input
-            className="input"
-            inputMode="numeric"
-            placeholder="Ngày"
-            aria-label={`${label}: ngày`}
+            {...box}
+            id={inputId}
+            placeholder={kind === 'day' ? 'dd' : 'Ngày'}
+            aria-label={`${name}: ngày`}
             value={value.day}
             onChange={(event) => set({ day: digits(event.target.value, 2) })}
           />
           <input
-            className="input"
-            inputMode="numeric"
-            placeholder="Tháng"
-            aria-label={`${label}: tháng`}
+            {...box}
+            placeholder={kind === 'day' ? 'mm' : 'Tháng'}
+            aria-label={`${name}: tháng`}
             value={value.month}
             onChange={(event) => set({ month: digits(event.target.value, 2) })}
           />
-          {kind === 'date' && (
+          {kind !== 'anniversary' && (
             <input
+              {...box}
               className="input is-year"
-              inputMode="numeric"
-              placeholder="Năm"
-              aria-label={`${label}: năm`}
+              placeholder={kind === 'day' ? 'yyyy' : 'Năm'}
+              aria-label={`${name}: năm`}
               value={value.year}
               onChange={(event) => set({ year: digits(event.target.value, 4) })}
             />
           )}
-          <select
-            className="select"
-            aria-label={`${label}: loại lịch`}
-            value={value.calendar}
-            onChange={(event) => setCalendar(event.target.value as DateDraft['calendar'])}
-          >
-            <option value="SOLAR">Dương lịch</option>
-            <option value="LUNAR">Âm lịch</option>
-          </select>
+          {kind !== 'day' && (
+            <select
+              className="select"
+              aria-label={`${name}: loại lịch`}
+              value={value.calendar}
+              onChange={(event) => setCalendar(event.target.value as DateDraft['calendar'])}
+            >
+              <option value="SOLAR">Dương lịch</option>
+              <option value="LUNAR">Âm lịch</option>
+            </select>
+          )}
+          {children}
         </div>
         {error && (
           <span className="field-error" id={errorId} role="alert">
@@ -110,6 +133,7 @@ export function GenealogyDateField({
         )}
       </fieldset>
     );
+  }
   return (
     <fieldset
       className={`api-date-field${error ? ' has-error' : ''}`}

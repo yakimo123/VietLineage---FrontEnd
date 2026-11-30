@@ -8,6 +8,7 @@ import {
   uiLogin,
 } from '../support/live-backend';
 import { go } from '../support/stitch-replay';
+import { fillDay } from '../support/date-time';
 
 test.skip(
   process.env.PLAYWRIGHT_EVENT_RESPONSIBILITY_LIVE !== 'true',
@@ -59,8 +60,8 @@ test('real HTTP memorial assignment persists and the coordinator remains a read-
   await uiLogin(page, email, password, clanName);
   await go(page, '/events/new');
   await page.getByLabel('Tên sự kiện *', { exact: true }).fill('Giỗ kiểm thử người phụ trách');
-  await page.getByLabel('Ngày bắt đầu', { exact: true }).fill('2027-01-20');
-  await page.getByLabel('Giờ bắt đầu', { exact: true }).fill('08:00');
+  await fillDay(page, 'Ngày bắt đầu', '2027-01-20');
+  await page.getByLabel('Giờ bắt đầu', { exact: true }).selectOption('08:00');
   await page
     .getByRole('combobox', { name: 'Người phụ trách tổ chức giỗ', exact: true })
     .selectOption(String(member.user.id));

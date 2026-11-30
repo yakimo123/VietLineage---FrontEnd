@@ -11,6 +11,7 @@ import {
   watchConsole,
   type Handler,
 } from '../support/stitch-replay';
+import { fillDateTime } from '../support/date-time';
 
 /**
  * One donation from pledge to the clan's confirmation (mentor's note, 11/11): the donor sends the
@@ -198,7 +199,7 @@ test('a manager confirms a waiting donation with the bank statement, and the led
   await submit.click();
   await expect(dialog.getByRole('alert')).toHaveText('Hãy chọn ngày giờ tiền vào tài khoản.');
   expect(traffic.writes).toEqual([]);
-  await dialog.getByLabel('Ngày giờ tiền vào tài khoản').fill('2026-11-10T08:30');
+  await fillDateTime(dialog, 'Ngày giờ tiền vào tài khoản', '2026-11-10T08:30');
   await dialog.screenshot({ path: testInfo.outputPath('review-dialog.png') });
   await expectPlainWords(page, 'donation review');
   await submit.click();
@@ -354,7 +355,7 @@ test('while the clan bank is not approved, a confirmation says so plainly and ch
     .getByLabel('Ảnh sao kê hoặc biên nhận ngân hàng')
     .setInputFiles({ name: 'sao-ke.png', mimeType: 'image/png', buffer: png });
   await dialog.getByLabel('Mã giao dịch trên sao kê').fill('FT26315123456');
-  await dialog.getByLabel('Ngày giờ tiền vào tài khoản').fill('2026-11-10T08:30');
+  await fillDateTime(dialog, 'Ngày giờ tiền vào tài khoản', '2026-11-10T08:30');
   await dialog.getByLabel('Ghi chú đối chiếu').fill('Đã đối chiếu sao kê.');
   await dialog.getByRole('button', { name: 'Xác nhận đã nhận tiền' }).click();
   await expect(dialog.getByText('Xác nhận theo sao kê đang hoàn thiện')).toBeVisible();
@@ -376,8 +377,17 @@ test('campaign creation stays clickable for missing fields and rejects reversed 
   await createBtn.click();
   await expect(dialog.getByRole('alert')).toHaveText('Hãy đặt tên cho đợt đóng góp.');
   await dialog.getByLabel('Tên đợt đóng góp *').fill('Quỹ thử ngày');
-  await dialog.getByLabel('Bắt đầu nhận').fill('2026-12-31T08:00');
-  await dialog.getByLabel('Kết thúc (không bắt buộc)').fill('2026-12-01T08:00');
+  // V6-7: a negative target is refused out loud; a valid one is grouped as it is typed.
+  const target = dialog.getByLabel('Mục tiêu (không bắt buộc)');
+  await target.fill('-1.000.000');
+  await expect(target).toHaveValue('-1.000.000');
+  await expect(
+    dialog.getByRole('alert').filter({ hasText: 'Mục tiêu phải lớn hơn 0.' }),
+  ).toBeVisible();
+  await target.fill('50000000');
+  await expect(target).toHaveValue('50.000.000');
+  await fillDateTime(dialog, 'Bắt đầu nhận', '2026-12-31T08:00');
+  await fillDateTime(dialog, 'Kết thúc (không bắt buộc)', '2026-12-01T08:00');
   await expect(
     dialog.getByRole('alert').filter({ hasText: 'Thời điểm kết thúc phải sau thời điểm bắt đầu.' }),
   ).toBeVisible();

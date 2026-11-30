@@ -1691,20 +1691,23 @@
   border-radius: 12px;
   box-shadow: 0 -8px 24px #152e241f;
 }
-.public-editor-savebar > span {
+.public-editor-savebar > span,
+.public-editor-savebar .form-problems > span {
   display: flex;
   gap: 8px;
   align-items: center;
   font-size: 12px;
   color: var(--muted);
 }
-.public-editor-savebar > span i {
+.public-editor-savebar > span i,
+.public-editor-savebar .form-problems > span i {
   width: 7px;
   height: 7px;
   background: #3b7950;
   border-radius: 50%;
 }
-.public-editor-savebar > span i.pending {
+.public-editor-savebar > span i.pending,
+.public-editor-savebar .form-problems > span i.pending {
   background: var(--gold);
 }
 .public-editor-savebar .button {

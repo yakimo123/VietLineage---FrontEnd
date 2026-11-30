@@ -80,6 +80,7 @@ import {
 import '@/features/members/members.css';
 import './api-members.css';
 import '@/features/backend-events/pages/api-events.css';
+import { FormSaveBar } from '@/shared/ui/FormSaveBar';
 
 type Gender = NonNullable<MemberCreate['gender']>;
 type Alias = AliasDraft;
@@ -1788,8 +1789,9 @@ function MemberForm({
               </div>
             </div>
           )}
-          <div className="member-form-actions">
-            {dirty && <span className="muted">Có thay đổi chưa được lưu.</span>}
+          <FormSaveBar
+            note={dirty ? <span className="muted">Có thay đổi chưa được lưu.</span> : undefined}
+          >
             <Link className="button button-secondary" to={back}>
               Hủy
             </Link>
@@ -1809,7 +1811,7 @@ function MemberForm({
                     ? 'Lưu thay đổi'
                     : 'Gửi đề xuất'}
             </button>
-          </div>
+          </FormSaveBar>
           <p className="sr-only" aria-live="polite">
             {busy ? `Đang lưu hồ sơ ${name}` : ''}
           </p>

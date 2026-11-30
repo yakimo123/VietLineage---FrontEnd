@@ -12,6 +12,7 @@ import {
   type Call,
   type Handler,
 } from '../support/stitch-replay';
+import { expectVietnameseTime, fillDay } from '../support/date-time';
 
 /**
  * Events on the Stitch screens (Sự kiện dòng họ, chi tiết, biểu mẫu, Thông báo). Reads of the
@@ -330,9 +331,19 @@ test('a new event keeps Vietnam wall-clock times and is published only after con
   await page.getByLabel('Tên sự kiện *', { exact: true }).fill('Ngày sum họp mới');
   // The label also reads out the chosen type, so match its start.
   await page.getByLabel(/^Loại sự kiện \*/).selectOption('CLAN_MEETING');
-  await page.getByLabel('Ngày bắt đầu', { exact: true }).fill('2027-01-30');
-  await page.getByLabel('Giờ bắt đầu', { exact: true }).fill('10:00');
-  await page.getByLabel('Giờ kết thúc', { exact: true }).fill('11:00');
+  // P1-10: the day is typed dd/mm/yyyy and the time picked in 24 giờ, every 15 minutes.
+  await expect(page.getByLabel('Ngày bắt đầu: ngày', { exact: true })).toHaveAttribute(
+    'placeholder',
+    'dd',
+  );
+  await expect(page.getByLabel('Ngày bắt đầu: tháng', { exact: true })).toHaveAttribute(
+    'placeholder',
+    'mm',
+  );
+  await fillDay(page, 'Ngày bắt đầu', '2027-01-30');
+  await expectVietnameseTime(page.getByLabel('Giờ bắt đầu', { exact: true }));
+  await page.getByLabel('Giờ bắt đầu', { exact: true }).selectOption('10:00');
+  await page.getByLabel('Giờ kết thúc', { exact: true }).selectOption('11:00');
   await page.getByRole('button', { name: 'Lưu nháp', exact: true }).click();
   await expect(page).toHaveURL(/\/events\/20\?saved=1$/);
   await expect(page.getByRole('heading', { name: 'Ngày sum họp mới', level: 1 })).toBeVisible();
@@ -414,8 +425,8 @@ test('create and publish keeps the saved draft when only publishing is refused, 
   await go(page, '/events/new');
   await page.getByLabel('Tên sự kiện *', { exact: true }).fill('Họp mặt cuối năm');
   await page.getByLabel(/^Loại sự kiện \*/).selectOption('CLAN_MEETING');
-  await page.getByLabel('Ngày bắt đầu', { exact: true }).fill('2027-01-30');
-  await page.getByLabel('Giờ bắt đầu', { exact: true }).fill('09:00');
+  await fillDay(page, 'Ngày bắt đầu', '2027-01-30');
+  await page.getByLabel('Giờ bắt đầu', { exact: true }).selectOption('09:00');
   await page.getByRole('combobox', { name: 'Địa điểm', exact: true }).selectOption({ index: 1 });
   await page.getByRole('button', { name: 'Tạo và công bố', exact: true }).click();
   await expect(page.locator('.event-form-page [role="alert"]')).toHaveText(
@@ -738,7 +749,7 @@ test('an anniversary draft uses the server preview and its tree and profile numb
   await expect(page.getByText('Ngày giỗ của Lê Đình Thuận')).toBeVisible();
   await page.getByRole('radio', { name: 'Năm 2027' }).click();
   await expect(page.locator('.api-anniversary-dates')).toContainText('22/03/2027');
-  await page.getByLabel('Giờ bắt đầu', { exact: true }).fill('08:00');
+  await page.getByLabel('Giờ bắt đầu', { exact: true }).selectOption('08:00');
   await page.getByRole('button', { name: 'Tạo nhanh bản nháp giỗ năm 2027 lúc 08:00' }).click();
   await expect(page).toHaveURL(/\/events\/21\?saved=1$/);
   expect(generated).toEqual([
@@ -792,7 +803,7 @@ test('publishing refuses missing honoree, past dates, and missing start time (N4
   await signIn(page, rec);
   await go(page, '/events/new');
   await page.getByLabel('Tên sự kiện *', { exact: true }).fill('Giỗ thử nghiệm');
-  await page.getByLabel('Ngày bắt đầu', { exact: true }).fill('2001-01-01');
+  await fillDay(page, 'Ngày bắt đầu', '2001-01-01');
   await page.getByRole('button', { name: 'Tạo và công bố', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Hãy chọn người được giỗ');
 
@@ -803,7 +814,7 @@ test('publishing refuses missing honoree, past dates, and missing start time (N4
   await page.getByRole('button', { name: 'Tạo và công bố', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Không thể công bố sự kiện có ngày đã qua');
 
-  await page.getByLabel('Ngày bắt đầu', { exact: true }).fill('2027-05-01');
+  await fillDay(page, 'Ngày bắt đầu', '2027-05-01');
   await page.getByRole('button', { name: 'Tạo và công bố', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Cần chọn giờ bắt đầu trước khi công bố.');
   expect(traffic.writes).toEqual([]);
@@ -817,15 +828,15 @@ test('an end before the start is named first and as a date and time, not only a 
   await go(page, '/events/new');
   await page.getByLabel('Tên sự kiện *', { exact: true }).fill('Họp họ thử ngày ngược');
   // Still "Ngày giỗ" with nobody chosen: the reversed dates must not hide behind that error.
-  await page.getByLabel('Ngày bắt đầu', { exact: true }).fill('2027-12-20');
-  await page.getByLabel('Giờ bắt đầu', { exact: true }).fill('10:00');
-  await page.getByLabel('Ngày kết thúc', { exact: true }).fill('2027-12-19');
-  await page.getByLabel('Giờ kết thúc', { exact: true }).fill('09:00');
+  await fillDay(page, 'Ngày bắt đầu', '2027-12-20');
+  await page.getByLabel('Giờ bắt đầu', { exact: true }).selectOption('10:00');
+  await fillDay(page, 'Ngày kết thúc', '2027-12-19');
+  await page.getByLabel('Giờ kết thúc', { exact: true }).selectOption('09:00');
   await page.getByRole('button', { name: 'Tạo và công bố', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText(
     'Thời điểm kết thúc cần sau thời điểm bắt đầu',
   );
-  await expect(page.getByLabel('Ngày kết thúc', { exact: true })).toHaveAttribute(
+  await expect(page.getByLabel('Ngày kết thúc: ngày', { exact: true })).toHaveAttribute(
     'aria-invalid',
     'true',
   );
@@ -902,4 +913,29 @@ test('cancel and delete wait under “⋯” and still ask first; focus comes ba
   expect(traffic.writes[0]!.body).toEqual({ expectedVersion: 1 });
   expect(traffic.writes[1]!.query.get('expectedVersion')).toBe('0');
   expect(traffic.unauthorized).toEqual([]);
+});
+
+test('the long event form keeps “Tạo và công bố” in sight and leads to the first problem (P1-11)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const traffic = await serve(page, rec, {});
+  await signIn(page, rec);
+  await go(page, '/events/new');
+  const bar = page.locator('.form-sticky-actions');
+  const publish = bar.getByRole('button', { name: 'Tạo và công bố', exact: true });
+  // On a 720p screen the form runs far below the fold; its buttons stay at the bottom edge.
+  await expect(publish).toBeInViewport();
+  await expect(bar.getByRole('link', { name: 'Hủy', exact: true })).toBeInViewport();
+  await publish.click();
+  await expect(bar).toContainText('Còn 1 lỗi');
+  await page.mouse.wheel(0, 2000);
+  await bar.getByRole('button', { name: 'Đến lỗi đầu tiên', exact: true }).click();
+  // The label also reads out the message under it, so match its start.
+  const name = page.getByLabel(/^Tên sự kiện \*/);
+  await expect(name).toBeFocused();
+  await expect(name).toBeInViewport();
+  await name.fill('Họp họ cuối năm');
+  await expect(bar).not.toContainText('lỗi');
+  expect(traffic.writes).toEqual([]);
 });

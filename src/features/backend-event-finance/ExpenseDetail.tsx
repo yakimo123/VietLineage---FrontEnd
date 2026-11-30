@@ -46,6 +46,8 @@ import { useExpense, useReloadFinance } from './queries';
 import { ExpenseForm } from './ExpenseForm';
 import { ProofFiles, sizeLabel } from './ProofFiles';
 import { oneLine } from './CashReceipt';
+import { DateTimeField } from '@/features/backend-common/DateTimeField';
+import { MoneyInput } from '@/shared/ui/MoneyInput';
 
 type Step = 'SUBMIT' | 'APPROVE' | 'REJECT' | 'CANCEL' | 'RECORD_PAYMENT' | 'RECORD_RETURN';
 const actionOf: Record<Step, ExpenseAction> = {
@@ -574,7 +576,6 @@ function ExpenseActionDialog({
   const method = payMethodLabels[expense.method].toLowerCase();
   const budget = report?.budgetItems.find((row) => row.id === expense.budgetItemId);
   const source = report?.[expense.method === 'CASH' ? 'cash' : 'bank'];
-  const nowMinute = vietnamWallClock(new Date()).slice(0, 16);
   const reasonValue =
     step === 'RECORD_PAYMENT' ? payment.reason : step === 'RECORD_RETURN' ? back.reason : reason;
   return (
@@ -637,55 +638,47 @@ function ExpenseActionDialog({
             />
             {fieldProblem('reference')}
           </label>
-          <label className="field" htmlFor={`${formId}-occurredAt`}>
-            Ngày giờ chi (giờ Việt Nam) *
-            <input
+          <div className="field">
+            <DateTimeField
+              label="Ngày giờ chi (giờ Việt Nam) *"
               id={`${formId}-occurredAt`}
-              {...described('occurredAt')}
-              className="input"
-              type="datetime-local"
-              max={nowMinute}
+              invalid={Boolean(problems.occurredAt)}
+              describedBy={described('occurredAt')['aria-describedby']}
               value={payment.occurredAt}
               disabled={pending}
-              onChange={(event) => setPaymentField('occurredAt', event.target.value)}
+              onChange={(value) => setPaymentField('occurredAt', value)}
             />
             {fieldProblem('occurredAt')}
-          </label>
+          </div>
         </div>
       )}
       {step === 'RECORD_RETURN' && (
         <div className="finance-cash-fields">
           <label className="field" htmlFor={`${formId}-amount`}>
             Số tiền thu hồi (đồng) *
-            <input
+            <MoneyInput
               id={`${formId}-amount`}
-              {...described('amount')}
-              className="input finance-number"
-              inputMode="numeric"
-              autoComplete="off"
+              label="Số tiền thu hồi (đồng) *"
+              invalid={Boolean(problems.amount)}
+              error={problems.amount}
+              errorId={`${formId}-amount-problem`}
               value={back.amount}
               disabled={pending}
-              onChange={(event) =>
-                setBackField('amount', event.target.value.replace(/\D/g, '').slice(0, 13))
-              }
+              onChange={(value) => setBackField('amount', value)}
             />
-            {fieldProblem('amount')}
           </label>
-          <label className="field" htmlFor={`${formId}-occurredAt`}>
-            Ngày giờ nhận lại (giờ Việt Nam) *
-            <input
+          <div className="field">
+            <DateTimeField
+              label="Ngày giờ nhận lại (giờ Việt Nam) *"
               id={`${formId}-occurredAt`}
-              {...described('occurredAt')}
-              className="input"
-              type="datetime-local"
-              min={expense.paidAt?.slice(0, 16)}
-              max={nowMinute}
+              invalid={Boolean(problems.occurredAt)}
+              describedBy={described('occurredAt')['aria-describedby']}
               value={back.occurredAt}
               disabled={pending}
-              onChange={(event) => setBackField('occurredAt', event.target.value)}
+              onChange={(value) => setBackField('occurredAt', value)}
             />
             {fieldProblem('occurredAt')}
-          </label>
+          </div>
           <label className="field finance-cash-wide" htmlFor={`${formId}-reference`}>
             Số chứng từ thu hồi *
             <input

@@ -13,6 +13,7 @@ import {
   type Handler,
   type Recording,
 } from '../support/stitch-replay';
+import { expectDateTime, expectVietnameseTime } from '../support/date-time';
 
 /**
  * Tab “Kế hoạch & dự toán” on an event (part 1 of event finance, BE 858aeb0). Reads of the
@@ -1341,9 +1342,20 @@ test('the owner drafts, edits, approves and opens a plan, then tracks each item'
   expect(server.sent).toHaveLength(0);
   await page.getByLabel('Tên hạng mục 1', { exact: true }).fill('Mâm cỗ');
   await page.getByLabel('Mô tả hạng mục 1', { exact: true }).fill('Chuẩn bị bữa ăn');
-  await page.getByLabel('Số lượng hạng mục 1', { exact: true }).fill('2');
-  await page.getByLabel('Đơn giá hạng mục 1', { exact: true }).fill('500.000');
-  await expect(page.getByLabel('Đơn giá hạng mục 1', { exact: true })).toHaveValue('500000');
+  // V6-7: a minus sign is refused out loud, not silently dropped; amounts group as they are typed.
+  const quantity = page.getByLabel('Số lượng hạng mục 1', { exact: true });
+  await quantity.fill('-5');
+  await expect(quantity).toHaveValue('-5');
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Số lượng phải lớn hơn 0.' }),
+  ).toBeVisible();
+  await quantity.fill('2');
+  await expect(page.getByText('Số lượng phải lớn hơn 0.')).toHaveCount(0);
+  const unitCost = page.getByLabel('Đơn giá hạng mục 1', { exact: true });
+  await unitCost.pressSequentially('99999999999');
+  await expect(unitCost).toHaveValue('99.999.999.999');
+  await unitCost.fill('500.000');
+  await expect(unitCost).toHaveValue('500.000');
   await page
     .getByLabel('Người phụ trách hạng mục 1', { exact: true })
     .selectOption(String(coordinator.userId));
@@ -1759,13 +1771,20 @@ test('the owner writes a cash receipt, confirms it with evidence, refunds part o
   await form.getByLabel('Người đóng góp *').selectOption(String(member.meta.user.id));
   await form.getByLabel('Người nhận tiền *').selectOption(String(coordinator.userId));
   await form.getByLabel('Số phiếu thu *').fill('PT-20261022-001');
-  await form.getByLabel('Số tiền (đồng) *').fill('500.000');
-  await expect(form.getByLabel('Số tiền (đồng) *')).toHaveValue('500000');
-  await expect(form.locator('.finance-cash-hint')).toHaveText('500.000 đ');
-  // The time defaults to now on the Vietnam clock (the test clock is 22/10/2026 10:19).
-  await expect(form.getByLabel('Ngày giờ nhận tiền (giờ Việt Nam) *')).toHaveValue(
-    '2026-10-22T10:19',
-  );
+  const amount = form.getByLabel('Số tiền (đồng) *');
+  await amount.fill('-200000');
+  await expect(amount).toHaveValue('-200.000');
+  await expect(
+    form.getByRole('alert').filter({ hasText: 'Số tiền phải lớn hơn 0.' }),
+  ).toBeVisible();
+  await amount.fill('500.000');
+  await expect(amount).toHaveValue('500.000');
+  await expect(form.locator('.money-input-suffix')).toHaveText('đ');
+  await expect(form.getByText('Số tiền phải lớn hơn 0.')).toHaveCount(0);
+  // The time defaults to now on the Vietnam clock (the test clock is 22/10/2026 10:19), shown
+  // as dd/mm/yyyy and 24 giờ (P1-10); 10:19 stays as it is between the quarter hours.
+  await expectDateTime(form, 'Ngày giờ nhận tiền (giờ Việt Nam)', '2026-10-22T10:19');
+  await expectVietnameseTime(form.getByLabel('Ngày giờ nhận tiền (giờ Việt Nam): giờ'));
   await form.getByLabel('Ghi chú *').fill('Chị Ngọc nộp trực tiếp,\ncho anh phụ trách');
   await expect(form.getByLabel('Ghi chú *')).toHaveValue(
     'Chị Ngọc nộp trực tiếp, cho anh phụ trách',
@@ -1858,7 +1877,7 @@ test('the owner writes a cash receipt, confirms it with evidence, refunds part o
   await detail.getByRole('button', { name: 'Ghi nhận hoàn tiền', exact: true }).click();
   const refund = page.getByRole('dialog', { name: 'Ghi nhận hoàn tiền mặt?' });
   await expect(refund).toContainText('không phải lệnh chuyển tiền');
-  await expect(refund.getByLabel('Số tiền hoàn (đồng) *')).toHaveValue('500000');
+  await expect(refund.getByLabel('Số tiền hoàn (đồng) *')).toHaveValue('500.000');
   await refund.getByLabel('Số tiền hoàn (đồng) *').fill('600000');
   await refund.getByRole('button', { name: 'Ghi nhận hoàn tiền', exact: true }).click();
   await expect(refund.getByText('Tối đa 500.000 đ, phần chưa hoàn của phiếu.')).toBeVisible();
@@ -2184,7 +2203,7 @@ test('the owner writes an expense against the budget, approves it, pays it with 
     'vượt phần dự toán còn lại của hạng mục (250.000 đ)',
   );
   await form.getByLabel('Số tiền (đồng) *').fill('200.000');
-  await expect(form.getByLabel('Số tiền (đồng) *')).toHaveValue('200000');
+  await expect(form.getByLabel('Số tiền (đồng) *')).toHaveValue('200.000');
   await expect(form.locator('.finance-expense-advice')).toHaveCount(0);
   await form.getByLabel('Nội dung chi *').fill('Mua hương hoa,\nnến cho lễ giỗ');
   await expect(form.getByLabel('Nội dung chi *')).toHaveValue('Mua hương hoa, nến cho lễ giỗ');
@@ -2216,7 +2235,7 @@ test('the owner writes an expense against the budget, approves it, pays it with 
 
   // Corrected while a draft (its own version), then submitted: nothing is held yet.
   await detail.getByRole('button', { name: 'Sửa', exact: true }).click();
-  await expect(form.getByLabel('Số tiền (đồng) *')).toHaveValue('200000');
+  await expect(form.getByLabel('Số tiền (đồng) *')).toHaveValue('200.000');
   await form.getByLabel('Người nhận tiền *').fill('Cửa hàng hoa Bình Minh, chợ Đồng Xuân');
   await form.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
   await expect(page.getByText(/Đã lưu khoản chi “Mua hương hoa, nến cho lễ giỗ”/)).toBeVisible();
@@ -2275,7 +2294,7 @@ test('the owner writes an expense against the budget, approves it, pays it with 
   await expect(pay.getByText('Nhập số chứng từ chi.', { exact: true })).toBeVisible();
   await expect(pay.getByText('Chọn ảnh hoặc tệp PDF làm minh chứng.')).toBeVisible();
   expect(server.proofCalls).toHaveLength(0);
-  await expect(pay.getByLabel('Ngày giờ chi (giờ Việt Nam) *')).toHaveValue('2026-10-22T10:19');
+  await expectDateTime(pay, 'Ngày giờ chi (giờ Việt Nam)', '2026-10-22T10:19');
   await pay.getByLabel('Số chứng từ chi *').fill('PC-20261022-001');
   await pay.getByLabel('Minh chứng đã chi *').setInputFiles(proofFile('hoa-don.png'));
   await pay.getByRole('button', { name: 'Ghi nhận đã chi', exact: true }).click();
@@ -2340,7 +2359,7 @@ test('the owner writes an expense against the budget, approves it, pays it with 
   await detail.getByRole('button', { name: 'Ghi nhận thu hồi', exact: true }).click();
   const back = page.getByRole('dialog', { name: 'Ghi nhận thu hồi tiền chi?' });
   await expect(back).toContainText('không phải lệnh chuyển tiền');
-  await expect(back.getByLabel('Số tiền thu hồi (đồng) *')).toHaveValue('200000');
+  await expect(back.getByLabel('Số tiền thu hồi (đồng) *')).toHaveValue('200.000');
   await back.getByLabel('Số tiền thu hồi (đồng) *').fill('250000');
   await back.getByRole('button', { name: 'Ghi nhận thu hồi', exact: true }).click();
   await expect(back.getByText('Tối đa 200.000 đ, phần chưa thu hồi của khoản chi.')).toBeVisible();
@@ -2467,7 +2486,7 @@ test('an approval over the budget or the money of its source says why; a rejecte
   ).toHaveText('Vượt dự toán hương hoa');
   await detail.getByRole('button', { name: 'Sửa lại', exact: true }).click();
   const form = page.locator('.finance-expense-form');
-  await expect(form.getByLabel('Số tiền (đồng) *')).toHaveValue('300000');
+  await expect(form.getByLabel('Số tiền (đồng) *')).toHaveValue('300.000');
   await form.getByLabel('Số tiền (đồng) *').fill('250000');
   await form.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
   await expect(detail.locator('.finance-plan-badges')).toHaveText('Bản nháp');
