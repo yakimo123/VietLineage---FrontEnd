@@ -207,9 +207,72 @@ test('members see the list and open a tree, without the tools to start one', asy
   await sidebar(page).getByRole('link', { name: 'Cây gia phả', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Danh sách cây gia phả' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tạo cây gia phả' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Xóa cây / })).toHaveCount(0);
   await page.getByRole('button', { name: /^Mở cây / }).click();
   await expect(page.locator('.api-tree-person').first()).toBeVisible();
   expect(traffic.writes).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('the owner confirms an empty tree by name and the list refreshes after deletion', async ({
+  page,
+}) => {
+  const rec = recording('owner');
+  const treePage = rec.reads['/family-trees?clanId=3&page=0&size=50']!.body as {
+    data: { content: Record<string, unknown>[]; totalElements: number };
+  };
+  const original = treePage.data.content[0]!;
+  const emptyTree = { ...original, id: 4, name: 'Gia phả chi thứ' };
+  let deleted = false;
+  const { errors, traffic } = await start(page, 'owner', {
+    'GET /family-trees?clanId=3&page=0&size=50': (route) =>
+      route.fulfill({
+        json: envelope(200, {
+          ...treePage.data,
+          content: deleted ? [original] : [original, emptyTree],
+          totalElements: deleted ? 1 : 2,
+        }),
+      }),
+    'GET /family-trees/4/members/search': answer(200, paged([], 1)),
+    'DELETE /family-trees/4': (route) => {
+      deleted = true;
+      return route.fulfill({ status: 204 });
+    },
+  });
+  await sidebar(page).getByRole('link', { name: 'Cây gia phả', exact: true }).click();
+  await expect(page.locator('.api-tree-card')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Xóa cây Gia phả chi thứ' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Xóa cây Gia phả chi thứ?' });
+  const confirm = dialog.getByRole('button', { name: 'Xóa cây gia phả' });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole('textbox').fill('Sai tên');
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole('textbox').fill('Gia phả chi thứ');
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.api-tree-card')).toHaveCount(1);
+  await expect(page.locator('.api-tree-card')).toContainText('Gia phả họ Lê Đình');
+  expect(traffic.writes.map((call) => `${call.method} ${call.path}`)).toEqual([
+    'DELETE /family-trees/4',
+  ]);
+  expect(traffic.misses).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('a tree with linked data stays listed when deletion is refused', async ({ page }) => {
+  const { errors, traffic } = await start(page, 'owner', {
+    'DELETE /family-trees/3': answer(409, null, 'TREE_IN_USE'),
+  });
+  await sidebar(page).getByRole('link', { name: 'Cây gia phả', exact: true }).click();
+  await page.getByRole('button', { name: 'Xóa cây Gia phả họ Lê Đình — chi trưởng' }).click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Xóa cây Gia phả họ Lê Đình — chi trưởng?',
+  });
+  await dialog.getByRole('textbox').fill('Gia phả họ Lê Đình — chi trưởng');
+  await dialog.getByRole('button', { name: 'Xóa cây gia phả' }).click();
+  await expect(dialog).toContainText('Cây gia phả còn dữ liệu liên quan nên chưa thể xóa');
+  await expect(page.locator('.api-tree-card')).toHaveCount(1);
+  expect(traffic.writes).toHaveLength(1);
   expect(errors).toEqual([]);
 });
 

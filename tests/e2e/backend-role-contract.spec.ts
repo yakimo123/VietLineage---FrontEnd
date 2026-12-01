@@ -74,8 +74,11 @@ test('owner records a committee term at 1280×720', async ({ page }, testInfo) =
   const state = await stitchContracts(page, true);
   await loginApi(page, '/administration/permissions');
   await chooseMainClan(page);
-  await page.getByRole('tab', { name: 'Ban liên lạc', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Nhiệm kỳ ban liên lạc' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Quyền tài khoản' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Chức vụ ban liên lạc' })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Nhiệm kỳ & chức vụ', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Nhiệm kỳ & chức vụ' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mời thành viên' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Tạo nhiệm kỳ', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Tạo nhiệm kỳ', exact: true });
   await dialog.getByLabel('Tên nhiệm kỳ', { exact: true }).fill('Khóa I');
@@ -86,9 +89,11 @@ test('owner records a committee term at 1280×720', async ({ page }, testInfo) =
   await expect(page.getByText('Khóa I', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Bản nháp', { exact: true })).toBeVisible();
   expect(writesOf(state).some((call) => call.path === '/clans/1/committee-terms')).toBe(true);
-  await page.getByRole('button', { name: 'Ghi chức vụ', exact: true }).click();
-  const appointment = page.getByRole('dialog', { name: 'Ghi chức vụ', exact: true });
-  await appointment.getByRole('combobox', { name: 'Người đảm nhiệm' }).fill('Quân');
+  await page.getByRole('button', { name: 'Thêm người giữ chức', exact: true }).click();
+  const appointment = page.getByRole('dialog', { name: 'Thêm người giữ chức', exact: true });
+  await appointment
+    .getByRole('combobox', { name: 'Hồ sơ gia phả của người giữ chức' })
+    .fill('Quân');
   await appointment.getByRole('option', { name: /Nguyễn Minh Quân/ }).click();
   await appointment.getByLabel('Bắt đầu đảm nhiệm', { exact: true }).fill('2026-02-01');
   await appointment.getByRole('button', { name: 'Lưu chức vụ', exact: true }).click();
@@ -99,6 +104,17 @@ test('owner records a committee term at 1280×720', async ({ page }, testInfo) =
   ).toBeVisible();
   expect(
     writesOf(state).some((call) => call.path === '/clans/1/committee-terms/501/appointments'),
+  ).toBe(true);
+  await page.getByRole('button', { name: 'Bỏ khỏi nhiệm kỳ' }).click();
+  const removing = page.getByRole('dialog', { name: 'Bỏ người khỏi nhiệm kỳ nháp?' });
+  await expect(removing).toContainText('Hồ sơ gia phả và tài khoản');
+  await removing.getByRole('button', { name: 'Bỏ khỏi nhiệm kỳ' }).click();
+  await expect(page.getByText('Chưa ghi nhận chức vụ.')).toBeVisible();
+  expect(
+    writesOf(state).some(
+      (call) =>
+        call.method === 'DELETE' && call.path === '/clans/1/committee-terms/501/appointments/701',
+    ),
   ).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)).toBe(
     false,

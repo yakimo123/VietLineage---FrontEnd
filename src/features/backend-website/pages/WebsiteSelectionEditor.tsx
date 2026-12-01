@@ -1,0 +1,268 @@
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
+import { apiDataRequest } from '@/shared/api/client';
+import { pageSchema } from '@/features/backend-workspace/model';
+import { serverId } from '@/features/backend-clan/model';
+import { useActiveClan } from '@/features/backend-workspace/clan-context';
+import { backendEventsRepository } from '@/features/backend-events/repository';
+import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
+import { backendWebsiteRepository } from '../repository';
+
+const album = z.object({ id: serverId, clanId: serverId, name: z.string() });
+type Kind = 'treeIds' | 'eventIds' | 'albumIds';
+type Choice = {
+  treeIds: number[];
+  eventIds: number[];
+  albumIds: number[];
+  guestEventIds: number[];
+  guestAlbumIds: number[];
+};
+const empty: Choice = {
+  treeIds: [],
+  eventIds: [],
+  albumIds: [],
+  guestEventIds: [],
+  guestAlbumIds: [],
+};
+
+export function WebsiteSelectionEditor({ version }: { version: number }) {
+  const { clanId, userId, trees } = useActiveClan();
+  const client = useQueryClient();
+  const selected = useQuery({
+    queryKey: ['api', userId, 'website-selection', clanId, version],
+    queryFn: ({ signal }) => backendWebsiteRepository.selection(clanId, signal),
+    retry: false,
+  });
+  const events = useQuery({
+    queryKey: ['api', userId, 'website-selection-events', clanId],
+    queryFn: ({ signal }) =>
+      backendEventsRepository.list(clanId, 0, { status: 'PUBLISHED', size: 100 }, signal),
+    retry: false,
+  });
+  const albums = useQuery({
+    queryKey: ['api', userId, 'website-selection-albums', clanId],
+    queryFn: ({ signal }) =>
+      apiDataRequest(`/clans/${clanId}/media-albums?page=0&size=100`, pageSchema(album), {
+        signal,
+      }),
+    retry: false,
+  });
+  const [draft, setDraft] = useState<Choice>(empty);
+  const [changed, setChanged] = useState(false);
+  useEffect(() => {
+    if (!selected.data || changed) return;
+    setDraft({
+      treeIds: selected.data.treeIds,
+      eventIds: selected.data.eventIds,
+      albumIds: selected.data.albumIds,
+      guestEventIds: selected.data.guestEventIds,
+      guestAlbumIds: selected.data.guestAlbumIds,
+    });
+  }, [selected.data, changed]);
+  const save = useMutation({
+    mutationFn: () =>
+      backendWebsiteRepository.saveSelection(
+        clanId,
+        selected.data!.version,
+        draft.treeIds,
+        draft.eventIds,
+        draft.albumIds,
+        draft.guestEventIds,
+        draft.guestAlbumIds,
+      ),
+    onSuccess: () => {
+      setChanged(false);
+      void client.invalidateQueries({ queryKey: ['api', userId, 'website', clanId] });
+      void client.invalidateQueries({ queryKey: ['api', userId, 'website-selection', clanId] });
+      void client.invalidateQueries({ queryKey: ['api', userId, 'site-selection', clanId] });
+    },
+  });
+  const toggle = (kind: Kind, id: number) => {
+    setChanged(true);
+    setDraft((old) => ({
+      ...old,
+      [kind]: old[kind].includes(id)
+        ? old[kind].filter((value) => value !== id)
+        : [...old[kind], id],
+      ...(kind === 'eventIds' && old.eventIds.includes(id)
+        ? { guestEventIds: old.guestEventIds.filter((value) => value !== id) }
+        : {}),
+      ...(kind === 'albumIds' && old.albumIds.includes(id)
+        ? { guestAlbumIds: old.guestAlbumIds.filter((value) => value !== id) }
+        : {}),
+    }));
+  };
+  const toggleGuest = (kind: 'guestEventIds' | 'guestAlbumIds', id: number) => {
+    setChanged(true);
+    setDraft((old) => ({
+      ...old,
+      [kind]: old[kind].includes(id)
+        ? old[kind].filter((value) => value !== id)
+        : [...old[kind], id],
+    }));
+  };
+  const move = (kind: Kind, index: number, step: number) => {
+    setChanged(true);
+    setDraft((old) => {
+      const ids = [...old[kind]];
+      [ids[index], ids[index + step]] = [ids[index + step], ids[index]];
+      return { ...old, [kind]: ids };
+    });
+  };
+  const choices: {
+    title: string;
+    kind: Kind;
+    items: { id: number; name: string }[];
+    loaded: boolean;
+  }[] = [
+    { title: 'Cây gia phả', kind: 'treeIds', items: trees, loaded: true },
+    {
+      title: 'Sự kiện đã xuất bản',
+      kind: 'eventIds',
+      items: events.data?.content ?? [],
+      loaded: events.isSuccess,
+    },
+    {
+      title: 'Album ảnh',
+      kind: 'albumIds',
+      items: albums.data?.content ?? [],
+      loaded: albums.isSuccess,
+    },
+  ];
+  return (
+    <div>
+      <p className="muted">
+        Chọn nội dung cho thành viên. Với sự kiện và album, bạn có thể cho khách xem riêng từng mục.
+      </p>
+      <p className="muted">
+        Ảnh album lưu ngoài kho VietLineage sẽ không hiện với khách; hãy tải ảnh vào thư viện trước
+        khi chia sẻ.
+      </p>
+      {selected.isError && (
+        <WorkspaceProblem
+          error={selected.error}
+          scope="nội dung trang"
+          compact
+          retry={() => void selected.refetch()}
+        />
+      )}
+      {events.isError && (
+        <WorkspaceProblem
+          error={events.error}
+          scope="sự kiện"
+          compact
+          retry={() => void events.refetch()}
+        />
+      )}
+      {albums.isError && (
+        <WorkspaceProblem
+          error={albums.error}
+          scope="album"
+          compact
+          retry={() => void albums.refetch()}
+        />
+      )}
+      {choices.map(({ title, kind, items, loaded }) => {
+        const missingIds = loaded
+          ? draft[kind].filter((id) => !items.some((candidate) => candidate.id === id))
+          : [];
+        return (
+          <fieldset key={kind} className="api-selection-group">
+            <legend>{title}</legend>
+            {missingIds.map((id) => (
+              <label className="checkbox-row" key={`missing-${id}`}>
+                <input
+                  type="checkbox"
+                  checked
+                  disabled={!selected.data || save.isPending}
+                  onChange={() => toggle(kind, id)}
+                />
+                <span>{`Mục #${id} (không còn khả dụng — bỏ chọn để lưu)`}</span>
+              </label>
+            ))}
+            {items.length
+              ? items.map((item) => (
+                  <div className="api-selection-item" key={item.id}>
+                    <label className="checkbox-row api-selection-item-name">
+                      <input
+                        type="checkbox"
+                        checked={draft[kind].includes(item.id)}
+                        disabled={!selected.data || save.isPending}
+                        onChange={() => toggle(kind, item.id)}
+                      />
+                      <span>{item.name}</span>
+                    </label>
+                    {kind !== 'treeIds' && draft[kind].includes(item.id) && (
+                      <label className="checkbox-row api-selection-item-guest">
+                        <input
+                          type="checkbox"
+                          checked={draft[
+                            kind === 'eventIds' ? 'guestEventIds' : 'guestAlbumIds'
+                          ].includes(item.id)}
+                          disabled={save.isPending}
+                          onChange={() =>
+                            toggleGuest(
+                              kind === 'eventIds' ? 'guestEventIds' : 'guestAlbumIds',
+                              item.id,
+                            )
+                          }
+                        />
+                        <span>Cho khách xem trên trang công khai</span>
+                      </label>
+                    )}
+                  </div>
+                ))
+              : !missingIds.length && <p className="muted">Chưa có nội dung để chọn.</p>}
+            {draft[kind].length > 1 && (
+              <ol>
+                {draft[kind].map((id, index) => {
+                  const item = items.find((candidate) => candidate.id === id);
+                  return (
+                    <li key={id}>
+                      {item?.name ?? `Mục #${id}`}{' '}
+                      <button
+                        type="button"
+                        disabled={index === 0 || save.isPending}
+                        onClick={() => move(kind, index, -1)}
+                        aria-label={`Đưa ${item?.name ?? id} lên`}
+                      >
+                        ↑
+                      </button>{' '}
+                      <button
+                        type="button"
+                        disabled={index === draft[kind].length - 1 || save.isPending}
+                        onClick={() => move(kind, index, 1)}
+                        aria-label={`Đưa ${item?.name ?? id} xuống`}
+                      >
+                        ↓
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </fieldset>
+        );
+      })}
+      {save.isError && (
+        <WorkspaceProblem
+          error={save.error}
+          title="Chưa lưu được nội dung hiển thị"
+          scope="nội dung trang"
+          compact
+          retry={() => save.mutate()}
+        />
+      )}
+      {save.isSuccess && !changed && <p role="status">Đã lưu nội dung hiển thị.</p>}
+      <button
+        type="button"
+        className="button button-primary"
+        disabled={!changed || !selected.data || save.isPending}
+        onClick={() => save.mutate()}
+      >
+        {save.isPending ? 'Đang lưu…' : 'Lưu nội dung hiển thị'}
+      </button>
+    </div>
+  );
+}

@@ -39,6 +39,7 @@ type ConfirmState =
   | { kind: 'activate'; term: CommitteeTerm }
   | { kind: 'close'; term: CommitteeTerm }
   | { kind: 'end'; term: CommitteeTerm; appointment: Appointment }
+  | { kind: 'remove'; term: CommitteeTerm; appointment: Appointment }
   | null;
 
 export function CommitteeTermsPanel() {
@@ -76,6 +77,15 @@ export function CommitteeTermsPanel() {
       refresh();
     },
   });
+  const removeDraft = useMutation({
+    mutationFn: (input: { termId: number; appointmentId: number }) =>
+      committeeRepository.removeDraftAppointment(clanId, input.termId, input.appointmentId),
+    onSuccess: () => {
+      setConfirming(null);
+      setFeedback('Đã bỏ người khỏi nhiệm kỳ nháp. Hồ sơ và tài khoản vẫn được giữ.');
+      refresh();
+    },
+  });
   const sorted = useMemo(
     () =>
       [...(terms.data ?? [])].sort(
@@ -87,7 +97,7 @@ export function CommitteeTermsPanel() {
     [terms.data],
   );
   const current = sorted.find((term) => term.status === 'CURRENT');
-  const pending = transition.isPending || finish.isPending;
+  const pending = transition.isPending || finish.isPending || removeDraft.isPending;
   const openCreate = () => setCreateOpen(true);
   const askActivate = (term: CommitteeTerm) => {
     transition.reset();
@@ -101,15 +111,22 @@ export function CommitteeTermsPanel() {
     finish.reset();
     setConfirming({ kind: 'end', term, appointment });
   };
+  const askRemove = (term: CommitteeTerm, appointment: Appointment) => {
+    removeDraft.reset();
+    setConfirming({ kind: 'remove', term, appointment });
+  };
   const closeConfirm = () => {
     if (pending) return;
     setConfirming(null);
     transition.reset();
     finish.reset();
+    removeDraft.reset();
   };
   const runConfirm = () => {
     if (!confirming) return;
-    if (confirming.kind === 'end')
+    if (confirming.kind === 'remove')
+      removeDraft.mutate({ termId: confirming.term.id, appointmentId: confirming.appointment.id });
+    else if (confirming.kind === 'end')
       finish.mutate({ termId: confirming.term.id, appointmentId: confirming.appointment.id });
     else transition.mutate({ termId: confirming.term.id, action: confirming.kind });
   };
@@ -119,11 +136,12 @@ export function CommitteeTermsPanel() {
         <div>
           <h2>
             <Users size={20} aria-hidden="true" />
-            Nhiệm kỳ ban liên lạc
+            Nhiệm kỳ & chức vụ
           </h2>
           <p>
-            Chức vụ lưu theo hồ sơ gia phả và thời gian đảm nhiệm; quyền quản trị tài khoản được
-            quản lý riêng.
+            Mỗi nhiệm kỳ là một khoảng thời gian ghi người giữ chức trong dòng họ. Tạo bản nháp,
+            thêm hoặc bỏ người, rồi kích hoạt khi đến ngày bắt đầu. Chức vụ không cấp quyền tài
+            khoản.
           </p>
         </div>
         {sorted.length > 0 && (
@@ -161,6 +179,7 @@ export function CommitteeTermsPanel() {
                 onActivate={askActivate}
                 onClose={askClose}
                 onEndAppointment={(appointment) => askEnd(term, appointment)}
+                onRemoveAppointment={(appointment) => askRemove(term, appointment)}
               />
             ))}
           </div>
@@ -168,7 +187,7 @@ export function CommitteeTermsPanel() {
       ) : (
         <EmptyState
           title="Chưa có nhiệm kỳ nào được ghi nhận."
-          description="Tạo nhiệm kỳ đầu tiên để ghi chức vụ ban liên lạc theo thời gian."
+          description="Tạo nhiệm kỳ nháp, chọn người giữ chức, rồi kích hoạt khi đến ngày bắt đầu. Quyền tài khoản được quản lý riêng."
           action={
             <button type="button" className="button button-primary" onClick={openCreate}>
               <Plus size={17} aria-hidden="true" />
@@ -206,18 +225,32 @@ export function CommitteeTermsPanel() {
             ? 'Kích hoạt nhiệm kỳ?'
             : confirming?.kind === 'close'
               ? 'Kết thúc nhiệm kỳ?'
-              : 'Kết thúc chức vụ?'
+              : confirming?.kind === 'remove'
+                ? 'Bỏ người khỏi nhiệm kỳ nháp?'
+                : 'Kết thúc chức vụ?'
         }
         confirmLabel={
           confirming?.kind === 'activate'
             ? 'Kích hoạt nhiệm kỳ'
             : confirming?.kind === 'close'
               ? 'Kết thúc nhiệm kỳ'
-              : 'Kết thúc chức vụ'
+              : confirming?.kind === 'remove'
+                ? 'Bỏ khỏi nhiệm kỳ'
+                : 'Kết thúc chức vụ'
         }
-        danger={confirming?.kind === 'close' || confirming?.kind === 'end'}
+        danger={
+          confirming?.kind === 'close' ||
+          confirming?.kind === 'end' ||
+          confirming?.kind === 'remove'
+        }
         pending={pending}
-        error={confirming?.kind === 'end' ? finish.error : transition.error}
+        error={
+          confirming?.kind === 'end'
+            ? finish.error
+            : confirming?.kind === 'remove'
+              ? removeDraft.error
+              : transition.error
+        }
         onConfirm={runConfirm}
         onClose={closeConfirm}
       >
@@ -226,7 +259,8 @@ export function CommitteeTermsPanel() {
             Nhiệm kỳ “{confirming.term.termName}” (
             {formatCommitteeDay(confirming.term.termStartDate)} –{' '}
             {formatCommitteeDay(confirming.term.termEndDate)}) sẽ chuyển sang Đương nhiệm. Chức vụ
-            đã ghi vẫn được giữ nguyên.
+            đã ghi vẫn được giữ nguyên. Cần đúng một Trưởng ban đang đảm nhiệm và ngày hiện tại nằm
+            trong nhiệm kỳ.
           </p>
         )}
         {confirming?.kind === 'close' && (
@@ -242,6 +276,12 @@ export function CommitteeTermsPanel() {
             giữ trong nhiệm kỳ “{confirming.term.termName}”.
           </p>
         )}
+        {confirming?.kind === 'remove' && (
+          <p>
+            Bỏ {confirming.appointment.fullName} khỏi nhiệm kỳ nháp “{confirming.term.termName}”. Hồ
+            sơ gia phả và tài khoản của người này vẫn được giữ nguyên.
+          </p>
+        )}
       </ConfirmDialog>
     </section>
   );
@@ -254,6 +294,7 @@ function TermBox({
   onActivate,
   onClose,
   onEndAppointment,
+  onRemoveAppointment,
 }: {
   term: CommitteeTerm;
   pending: boolean;
@@ -261,6 +302,7 @@ function TermBox({
   onActivate: (term: CommitteeTerm) => void;
   onClose: (term: CommitteeTerm) => void;
   onEndAppointment: (appointment: Appointment) => void;
+  onRemoveAppointment: (appointment: Appointment) => void;
 }) {
   const appointments = useMemo(
     () =>
@@ -336,6 +378,16 @@ function TermBox({
                         Kết thúc
                       </button>
                     )}
+                    {term.status === 'DRAFT' && (
+                      <button
+                        type="button"
+                        className="button button-ghost api-term-end"
+                        disabled={pending}
+                        onClick={() => onRemoveAppointment(appointment)}
+                      >
+                        Bỏ khỏi nhiệm kỳ
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -350,7 +402,7 @@ function TermBox({
               onClick={() => onAppoint(term)}
             >
               <UserPlus size={15} aria-hidden="true" />
-              Ghi chức vụ
+              Thêm người giữ chức
             </button>
             {term.status === 'DRAFT' && (
               <button
@@ -360,7 +412,7 @@ function TermBox({
                 onClick={() => onActivate(term)}
               >
                 <CircleCheck size={15} aria-hidden="true" />
-                Kích hoạt
+                Bắt đầu nhiệm kỳ
               </button>
             )}
             {term.status === 'CURRENT' && (
@@ -407,8 +459,9 @@ function CreateTermDialog({ onClose, onCreated }: { onClose: () => void; onCreat
   return (
     <AdminDialog title="Tạo nhiệm kỳ" onClose={onClose} busy={create.isPending}>
       <p className="muted">
-        Nhiệm kỳ lưu tên và thời gian. Sau khi tạo, bạn có thể ghi chức vụ cho từng hồ sơ trong cây
-        gia phả.
+        Nhiệm kỳ lưu tên và khoảng thời gian đảm nhiệm. Sau khi tạo bản nháp, chọn hồ sơ gia phả của
+        người giữ chức; bạn có thể bỏ họ trước khi kích hoạt. Việc này không thay đổi quyền tài
+        khoản.
       </p>
       <form
         className="admin-form"
@@ -532,7 +585,7 @@ function AppointmentDialog({
     (term.status !== 'PAST' || Boolean(end)) &&
     (position !== 'OTHER' || Boolean(customTitle.trim()));
   return (
-    <AdminDialog title="Ghi chức vụ" onClose={onClose} busy={appoint.isPending}>
+    <AdminDialog title="Thêm người giữ chức" onClose={onClose} busy={appoint.isPending}>
       <div className="api-term-dialog-summary">
         <strong>{term.termName}</strong>
         <span>
@@ -550,7 +603,7 @@ function AppointmentDialog({
       >
         {facts.facts ? (
           <MemberPicker
-            label="Người đảm nhiệm"
+            label="Hồ sơ gia phả của người giữ chức"
             value={personId}
             onChange={setPersonId}
             people={facts.facts.graph.nodes}

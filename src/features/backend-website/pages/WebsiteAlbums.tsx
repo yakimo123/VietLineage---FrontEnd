@@ -1,0 +1,57 @@
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { z } from 'zod';
+import { apiDataRequest } from '@/shared/api/client';
+import { serverId } from '@/features/backend-clan/model';
+import { pageSchema } from '@/features/backend-workspace/model';
+import { useActiveClan } from '@/features/backend-workspace/clan-context';
+import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
+
+const album = z.object({
+  id: serverId,
+  clanId: serverId,
+  name: z.string(),
+  description: z.string().nullish(),
+});
+
+export function WebsiteAlbums({ selectedIds }: { selectedIds: number[] }) {
+  const { clanId, userId } = useActiveClan();
+  const albums = useQuery({
+    queryKey: ['api', userId, 'website-albums', clanId],
+    queryFn: ({ signal }) =>
+      apiDataRequest(`/clans/${clanId}/media-albums?page=0&size=100`, pageSchema(album), {
+        signal,
+      }),
+    retry: false,
+  });
+  if (albums.isPending) return <WorkspaceSkeleton rows={2} label="Đang tải album…" />;
+  if (albums.isError)
+    return (
+      <WorkspaceProblem
+        error={albums.error}
+        scope="album dòng họ"
+        retry={() => void albums.refetch()}
+      />
+    );
+  const byId = new Map(
+    albums.data.content.filter((item) => item.clanId === clanId).map((item) => [item.id, item]),
+  );
+  const visible = selectedIds.map((id) => byId.get(id)).filter((item) => item !== undefined);
+  return (
+    <section className="api-clan-site-block" aria-label="Album dòng họ">
+      <h2 className="api-clan-site-brush">Album dòng họ</h2>
+      {visible.length ? (
+        <div className="api-clan-site-posts">
+          {visible.map((item) => (
+            <Link className="api-clan-site-post" key={item.id} to={`/heritage/albums/${item.id}`}>
+              <h3>{item.name}</h3>
+              {item.description && <p>{item.description}</p>}
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <p className="api-clan-site-note">Chưa có album nào trên trang.</p>
+      )}
+    </section>
+  );
+}

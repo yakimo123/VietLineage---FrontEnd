@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, GitFork, Plus } from 'lucide-react';
+import { ArrowRight, GitFork, Plus, Trash2 } from 'lucide-react';
 import { Badge, EmptyState, PageHeading } from '@/shared/ui';
 import { apiKeys, useActiveClan } from '@/features/backend-workspace/clan-context';
 import { backendWorkspaceRepository } from '@/features/backend-workspace/repository';
 import { PanelDialog } from '@/features/backend-workspace/PanelDialog';
+import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import type { BackendTree } from '@/features/backend-workspace/model';
 import { PlanLimit } from '@/features/backend-subscription/PlanLimit';
@@ -48,6 +49,7 @@ export function ApiTreeListPage() {
   const owner = isOwner === true;
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState<BackendTree | null>(null);
   // How many profiles each tree holds: the same one-row search the member list counts with.
   const counts = useQueries({
     queries: trees.map((item) => ({
@@ -129,16 +131,28 @@ export function ApiTreeListPage() {
                           ? 'Chưa đọc được số hồ sơ'
                           : 'Đang đếm hồ sơ…'}
                     </p>
-                    {/* One bold button per screen: the owner's “Tạo cây gia phả” above, or the tree in view. */}
-                    <button
-                      type="button"
-                      className={`button ${!owner && active ? 'button-primary' : 'button-secondary'}`}
-                      aria-label={`Mở cây ${item.name}`}
-                      onClick={() => open(item)}
-                    >
-                      Mở cây gia phả
-                      <ArrowRight size={16} />
-                    </button>
+                    <div className="api-tree-card-actions">
+                      <button
+                        type="button"
+                        className={`button ${!owner && active ? 'button-primary' : 'button-secondary'}`}
+                        aria-label={`Mở cây ${item.name}`}
+                        onClick={() => open(item)}
+                      >
+                        Mở cây gia phả
+                        <ArrowRight size={16} />
+                      </button>
+                      {owner && (
+                        <button
+                          type="button"
+                          className="button button-secondary api-tree-delete"
+                          aria-label={`Xóa cây ${item.name}`}
+                          onClick={() => setDeleting(item)}
+                        >
+                          <Trash2 size={16} />
+                          Xóa cây
+                        </button>
+                      )}
+                    </div>
                   </article>
                 </li>
               );
@@ -161,7 +175,85 @@ export function ApiTreeListPage() {
           }}
         />
       )}
+      {deleting && (
+        <DeleteTreeDialog
+          key={deleting.id}
+          tree={deleting}
+          clanId={clan.id}
+          userId={userId}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => {
+            if (current?.id === deleting.id) {
+              const next = trees.find((item) => item.id !== deleting.id);
+              if (next) setTreeId(next.id);
+            }
+            setDeleting(null);
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+function DeleteTreeDialog({
+  tree,
+  clanId,
+  userId,
+  onClose,
+  onDeleted,
+}: {
+  tree: BackendTree;
+  clanId: number;
+  userId: string;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
+  const client = useQueryClient();
+  const [confirmation, setConfirmation] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const remove = async () => {
+    setPending(true);
+    setError(null);
+    try {
+      await backendWorkspaceRepository.deleteTree(tree.id);
+      await client.invalidateQueries({ queryKey: apiKeys.access(userId, clanId) });
+      void client.invalidateQueries({ queryKey: subscriptionKeys.usage(userId, clanId) });
+      onDeleted();
+    } catch (reason) {
+      setError(reason);
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <ConfirmDialog
+      open
+      title={`Xóa cây ${tree.name}?`}
+      confirmLabel="Xóa cây gia phả"
+      cancelLabel="Giữ cây"
+      danger
+      pending={pending}
+      confirmDisabled={confirmation !== tree.name}
+      error={error}
+      onConfirm={() => void remove()}
+      onClose={onClose}
+    >
+      <p>
+        Chỉ có thể xóa cây chưa có hồ sơ, đề xuất hoặc lịch sử thay đổi. Thao tác này không thể hoàn
+        tác.
+      </p>
+      <label className="field">
+        Gõ đúng tên cây để xác nhận: <strong>{tree.name}</strong>
+        <input
+          className="input"
+          value={confirmation}
+          disabled={pending}
+          autoComplete="off"
+          onChange={(event) => setConfirmation(event.target.value)}
+        />
+      </label>
+    </ConfirmDialog>
   );
 }
 

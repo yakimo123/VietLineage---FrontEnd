@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -24,6 +24,8 @@ import { formatServerDateTime } from '@/features/backend-clan/model';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { backendWebsiteRepository as repository } from '../repository';
 import { GRANT_MINUTES, accessSecretSchema, codeFrom, themePresentation } from '../model';
+import { WebsitePostContent } from './WebsitePostContent';
+import { GuestWebsiteResources } from './GuestWebsiteResources';
 import { paragraphs, readingMinutes, summaryOf } from './website-text';
 import './api-website.css';
 
@@ -204,7 +206,13 @@ export function ApiGuestWebsitePage() {
   const { familySlug = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const postSlug = params.get('post');
-  const activeTab: 'home' | 'posts' = params.get('tab') === 'posts' ? 'posts' : 'home';
+  const activeTab = ['posts', 'events', 'albums'].includes(params.get('tab') ?? '')
+    ? (params.get('tab') as 'posts' | 'events' | 'albums')
+    : 'home';
+  const albumId =
+    Number(params.get('album')) > 0 && Number.isSafeInteger(Number(params.get('album')))
+      ? Number(params.get('album'))
+      : null;
   const [grant, setGrant] = useState(() => liveGrant(familySlug));
   const [ended, setEnded] = useState(false);
   const [tabSwitched, setTabSwitched] = useState(false);
@@ -258,15 +266,37 @@ export function ApiGuestWebsitePage() {
     setEnded(false);
     setGrant(next);
   };
-  const selectTab = (next: 'home' | 'posts') => {
+  const selectTab = (next: 'home' | 'posts' | 'events' | 'albums') => {
     if (next !== activeTab) setTabSwitched(true);
     const updated = new URLSearchParams(params);
     updated.delete('post');
-    if (next === 'posts') updated.set('tab', 'posts');
+    updated.delete('album');
+    if (next !== 'home') updated.set('tab', next);
     else updated.delete('tab');
     setParams(updated, { replace: true, preventScrollReset: true });
   };
+  const selectAlbum = (id: number | null) => {
+    const updated = new URLSearchParams(params);
+    if (id === null) updated.delete('album');
+    else {
+      updated.set('tab', 'albums');
+      updated.set('album', String(id));
+    }
+    setParams(updated, { preventScrollReset: true });
+  };
   const base = `/families/${encodeURIComponent(familySlug)}`;
+  const resolvePublicPostMedia = useCallback(
+    (assetId: number, disposition: 'inline' | 'attachment', signal?: AbortSignal) =>
+      repository.publicPostMediaDownload(
+        familySlug,
+        postSlug!,
+        assetId,
+        grant?.token,
+        disposition,
+        signal,
+      ),
+    [familySlug, postSlug, grant?.token],
+  );
   const list = posts.data?.pages.flatMap((page) => page.content) ?? [];
   const presentation = site.isSuccess
     ? themePresentation(site.data.theme, site.data.themeConfiguration)
@@ -353,11 +383,13 @@ export function ApiGuestWebsitePage() {
                       <p className="api-site-lead">{post.data.excerpt}</p>
                     )}
                   </header>
-                  <div className="api-site-article-body">
-                    {paragraphs(post.data.content).map((text, index) => (
-                      <p key={index}>{text}</p>
-                    ))}
-                  </div>
+                  <WebsitePostContent
+                    title={post.data.title}
+                    content={post.data.content}
+                    coverAssetId={post.data.coverAssetId}
+                    blocks={post.data.blocks}
+                    resolveDownload={resolvePublicPostMedia}
+                  />
                 </>
               )}
             </article>
@@ -413,6 +445,26 @@ export function ApiGuestWebsitePage() {
               >
                 Bài viết
               </a>
+              <a
+                href={`${base}?tab=events`}
+                aria-current={activeTab === 'events' ? 'page' : undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+                  selectTab('events');
+                }}
+              >
+                Sự kiện
+              </a>
+              <a
+                href={`${base}?tab=albums`}
+                aria-current={activeTab === 'albums' ? 'page' : undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+                  selectTab('albums');
+                }}
+              >
+                Album
+              </a>
               <Link to={memberLogin}>Đăng nhập thành viên</Link>
             </nav>
           </header>
@@ -456,69 +508,101 @@ export function ApiGuestWebsitePage() {
                 </div>
               </section>
             )}
-            <section id="bai-viet" className="api-clan-site-block" aria-labelledby="guest-posts">
-              <h2 id="guest-posts" className="api-clan-site-brush">
-                Bài viết của dòng họ
-              </h2>
-              {posts.isPending ? (
-                <WorkspaceSkeleton rows={3} variant="cards" label="Đang tải bài viết…" />
-              ) : posts.isError && !list.length ? (
-                <WorkspaceProblem
-                  error={posts.error}
-                  scope="bài viết"
-                  retry={() => void posts.refetch()}
-                  compact
-                />
-              ) : list.length ? (
-                <div className="api-clan-site-posts">
-                  {list.map((item, index) => (
-                    <Link
-                      key={item.slug}
-                      className="api-clan-site-post"
-                      style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
-                      to={`${base}?post=${encodeURIComponent(item.slug)}`}
-                    >
-                      <small>
-                        <CalendarDays size={14} aria-hidden="true" />
-                        {dateOnly(item.publishedAt) ?? 'Bài viết'}
-                      </small>
-                      <h3>{item.title}</h3>
-                      {summaryOf(item.excerpt) && <p>{summaryOf(item.excerpt)}</p>}
-                      <span>
-                        Đọc bài
-                        <ArrowRight size={15} aria-hidden="true" />
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              ) : (
-                <div className="card api-clan-site-empty">
-                  <EmptyState
-                    title="Chưa có bài viết nào"
-                    description="Dòng họ chưa chia sẻ bài viết nào. Hãy quay lại sau nhé."
+            {(activeTab === 'events' || activeTab === 'albums') && (
+              <GuestWebsiteResources
+                slug={familySlug}
+                token={token}
+                reading={reading}
+                kind={activeTab}
+                albumId={albumId}
+                onAlbum={selectAlbum}
+              />
+            )}
+            {(activeTab === 'home' || activeTab === 'posts') && (
+              <section id="bai-viet" className="api-clan-site-block" aria-labelledby="guest-posts">
+                <h2 id="guest-posts" className="api-clan-site-brush">
+                  Bài viết của dòng họ
+                </h2>
+                {posts.isPending ? (
+                  <WorkspaceSkeleton rows={3} variant="cards" label="Đang tải bài viết…" />
+                ) : posts.isError && !list.length ? (
+                  <WorkspaceProblem
+                    error={posts.error}
+                    scope="bài viết"
+                    retry={() => void posts.refetch()}
+                    compact
                   />
-                </div>
-              )}
-              {list.length > 0 && posts.isFetchNextPageError && (
-                <WorkspaceProblem
-                  error={posts.error}
-                  title="Chưa tải được các bài tiếp theo"
-                  scope="bài viết"
-                  retry={() => void posts.fetchNextPage()}
-                  compact
+                ) : list.length ? (
+                  <div className="api-clan-site-posts">
+                    {list.map((item, index) => (
+                      <Link
+                        key={item.slug}
+                        className="api-clan-site-post"
+                        style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
+                        to={`${base}?post=${encodeURIComponent(item.slug)}`}
+                      >
+                        <small>
+                          <CalendarDays size={14} aria-hidden="true" />
+                          {dateOnly(item.publishedAt) ?? 'Bài viết'}
+                        </small>
+                        <h3>{item.title}</h3>
+                        {summaryOf(item.excerpt) && <p>{summaryOf(item.excerpt)}</p>}
+                        <span>
+                          Đọc bài
+                          <ArrowRight size={15} aria-hidden="true" />
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="card api-clan-site-empty">
+                    <EmptyState
+                      title="Chưa có bài viết nào"
+                      description="Dòng họ chưa chia sẻ bài viết nào. Hãy quay lại sau nhé."
+                    />
+                  </div>
+                )}
+                {list.length > 0 && posts.isFetchNextPageError && (
+                  <WorkspaceProblem
+                    error={posts.error}
+                    title="Chưa tải được các bài tiếp theo"
+                    scope="bài viết"
+                    retry={() => void posts.fetchNextPage()}
+                    compact
+                  />
+                )}
+                {list.length > 0 && posts.hasNextPage && !posts.isFetchNextPageError && (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={posts.isFetchingNextPage}
+                    onClick={() => void posts.fetchNextPage()}
+                  >
+                    {posts.isFetchingNextPage ? 'Đang tải bài viết…' : 'Xem thêm bài viết'}
+                  </button>
+                )}
+              </section>
+            )}
+            {activeTab === 'home' && (
+              <>
+                <GuestWebsiteResources
+                  slug={familySlug}
+                  token={token}
+                  reading={reading}
+                  kind="events"
+                  albumId={null}
+                  onAlbum={selectAlbum}
                 />
-              )}
-              {list.length > 0 && posts.hasNextPage && !posts.isFetchNextPageError && (
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={posts.isFetchingNextPage}
-                  onClick={() => void posts.fetchNextPage()}
-                >
-                  {posts.isFetchingNextPage ? 'Đang tải bài viết…' : 'Xem thêm bài viết'}
-                </button>
-              )}
-            </section>
+                <GuestWebsiteResources
+                  slug={familySlug}
+                  token={token}
+                  reading={reading}
+                  kind="albums"
+                  albumId={null}
+                  onAlbum={selectAlbum}
+                />
+              </>
+            )}
           </div>
           <footer className="api-clan-site-foot">
             <div>

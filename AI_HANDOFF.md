@@ -2503,3 +2503,38 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Bước tiếp theo:
   1. Duy xem ảnh 1280×720 (`CAP/VietLineage-Audit-2026-11-29/shots/p1-fe/`), rồi nói "push" để đẩy cả lát 1–6 lên `main`.
   2. Thêm màn vào test P1-12 (hồ sơ & tư liệu, đóng góp, website) và sửa chữ nhỏ ở đó.
+
+## Codex — 01/12/2026: bố cục chọn album trên website
+
+- `WebsiteSelectionEditor.tsx` đặt mỗi mục trong `.api-selection-item`; tên dài tự xuống dòng, checkbox “Cho khách xem” nằm ở hàng phụ có đường ngăn. CSS có `min-width: 0` và `overflow-wrap: anywhere` cho viewport hẹp. Không đổi dữ liệu hoặc API.
+- Verify: Playwright ca album mobile 390px 1/1 PASS, typecheck/lint/Prettier/build FE PASS; BE Maven clean install 47/47 PASS theo AGENTS.md. Chưa kiểm trên server đang chạy; chưa commit/push.
+
+## Codex — 01/12/2026: sự kiện và album cho khách trên website
+
+- Owner có `guestEventIds`/`guestAlbumIds` trong selection, chỉ chọn được mục đã bật cho thành viên. Trang chủ `/families/:slug` hiển thị sự kiện/album đã chia sẻ và có tab riêng; album detail phân trang 24 ảnh. Link “Xem như khách” từ editor. Ảnh lưu URL ngoài không hiện cho khách; trang editor có lời nhắc. Không thêm migration.
+- BE public GET `/events`, `/albums`, `/albums/{id}` dùng policy website PUBLIC/PROTECTED và lọc lại clan/event PUBLISHED ở mỗi lần đọc. Contract `docs/frontend/21-website-guest-resources-api.md` ở BE.
+- Verify BE focused clean install 47/47 PASS; FE Vitest 1436/1436 PASS, lint/typecheck/build PASS, browser mock website 22/22 PASS (gồm mở thẳng `/families/le12`). Chưa thử live server, PostgreSQL native hoặc ảnh S3 thật; chưa commit/push.
+
+## Codex — 01/12/2026: sửa lỗi lưu nội dung website
+
+- `backendWebsiteRepository.saveSelection` trước đây dùng `resourceId` để tạo payload, khiến ID cây/sự kiện/album thành chuỗi và BE trả 400. Đã giữ ID kiểu số bằng `serverId.parse`; thêm unit test xác nhận ba mảng và version trong PUT `/selection`.
+- Verify: `tsc --noEmit`, Prettier/lint hai tệp đổi, Vitest **1435/1435 PASS** (156 file), `pnpm build` PASS. BE focused `mvn clean install` **107/107 PASS**. Chưa kiểm live server/DB; nếu vẫn lỗi sau khi tải lại FE, cần xem request PUT và log `Rejected website selection` của BE để biết ID nào sai clan hoặc sự kiện không còn PUBLISHED.
+
+## Codex — 01/12/2026: chọn nội dung website dòng họ
+
+- BE thêm GET/PUT `/clans/{clanId}/website/selection` và GET `/content/selection` cho chủ dòng họ chọn cây, sự kiện đã xuất bản, album cùng clan; website cũ trả `configured=false`. Chỉ thành viên có quyền đọc website nhận selection, guest không có route cây/sự kiện/album. Migration V30 canonical/local-donation/committee-local, V26 fresh, V27 local-donation-fresh; chưa áp DB đang chạy.
+- FE có mục “Nội dung hiển thị” ở trang chỉnh sửa, tab Album cho thành viên, và lọc Phả đồ/Sự kiện theo selection. Fixture browser cũ trả `configured=false`; `pnpm-lock.yaml` dirty từ trước được giữ nguyên.
+- Verify BE JDK21 focused `mvn clean install` 101/101 PASS; FE typecheck/lint, unit 1431/1431, build/build:mock/check:api-build PASS; browser website cũ 17/17 và hai ca selection mới 2/2 PASS. `format:check` toàn FE còn 874 file ngoài phạm vi; các file đổi đã qua Prettier. Chưa kiểm PostgreSQL native, live BE/H2 end-to-end hoặc browser trên dữ liệu nhiều hơn 100 sự kiện/album.
+- Phần ảnh/video/PDF trong bài chưa triển khai: cần luồng upload và link đọc có ACL/thu hồi riêng. FE hiện chỉ tải 100 sự kiện/album đầu để chọn; cần phân trang hoặc tìm kiếm khi dữ liệu lớn. Không commit/push.
+
+## Codex — 01/12/2026: xóa cây gia phả từ danh sách FE
+
+- Trang `/trees` hiện nút “Xóa cây” chỉ cho owner. Hộp thoại yêu cầu gõ đúng tên cây; dùng `backendWorkspaceRepository.deleteTree` có sẵn, tải lại danh sách và hạn mức. Nếu xóa cây đang chọn, chọn cây còn lại. BE từ chối cây có hồ sơ/đề xuất/lịch sử bằng `TREE_IN_USE`; FE giữ cây và hiển thị lỗi.
+- Verify: typecheck/lint/unit **1436/1436 PASS**, build/build:mock/check:api-build PASS; Playwright danh sách cây **11/11 PASS**; Prettier ba file đổi PASS. `format:check` toàn repo fail ở 866 file cũ, không format ngoài phạm vi. BE JDK21 focused `mvn clean install` **11/11 PASS**. Chưa thử trên DB đang chạy; chưa commit/push.
+- Sibling Order trên FE hiện hành nằm ở `/family-records`, mở hồ sơ cha/mẹ có ít nhất hai con rồi dùng “Thứ bậc giữa các con”. Tab “Thứ bậc” trong `BackendGenealogyPanel` thuộc trang workspace cũ, không nằm trên route hiện hành.
+
+## Codex — 02/12/2026: phân quyền và nhiệm kỳ
+
+- `/administration/permissions`: tab “Tài khoản & quyền” chỉ hiện vai trò, trạng thái và thao tác tài khoản; giải thích chức vụ theo nhiệm kỳ không cấp quyền. Tab “Ban liên lạc” đổi thành “Nhiệm kỳ & chức vụ”, mô tả bản nháp, thêm/bỏ người và điều kiện kích hoạt. Nút thêm tài khoản/mời không hiện trong tab nhiệm kỳ.
+- BE thêm DELETE `/clans/{clanId}/committee-terms/{termId}/appointments/{appointmentId}` cho owner gỡ appointment chỉ khi term DRAFT; khóa clan, trả term mới và ghi audit. Không xóa User/FamilyMember, không sửa migration. FE dùng API đó qua repository và hộp xác nhận; CURRENT/PAST không có nút bỏ. Chức vụ gắn với hồ sơ gia phả; userId vẫn optional theo contract cũ.
+- Verify: BE JDK21 Maven clean install focused **8/8 PASS**. FE typecheck/lint, unit **1436/1436**, build/build:mock/check:api-build, Prettier file đổi PASS; Playwright hai spec **22/23 PASS**, ca nhiệm kỳ 1280×720 PASS. Ca login Google cũ trong `api-stitch-screens.spec.ts:781` fail cả khi chạy riêng vì kỳ vọng text cũ; ngoài phạm vi. `format:check` toàn FE fail 858 file cũ. Chưa chạy live FE+BE H2/DB; chưa commit/push.

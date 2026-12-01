@@ -118,6 +118,16 @@ export function useSiteContent(clanId: number) {
   return useQuery({ ...siteContentQuery(userId, clanId), retry: false, staleTime: 30_000 });
 }
 
+export function useSiteSelection(clanId: number, enabled = true) {
+  const { userId } = useApiClan();
+  return useQuery({
+    queryKey: ['api', userId, 'site-selection', clanId],
+    queryFn: ({ signal }) => repository.contentSelection(clanId, signal),
+    enabled,
+    retry: false,
+  });
+}
+
 export function useSitePosts(clanId: number, enabled: boolean) {
   const { userId } = useApiClan();
   return useInfiniteQuery({
