@@ -14,7 +14,7 @@
 - DB local đã backup + rehearsal rồi Flyway V25, dữ liệu donation/refund giữ nguyên; BE8080 Java17 trong IntelliJ có API mới, FE5173 hoạt động. H2/mailbox/probe/nativePG tạm đã dừng, cloneDB đã xóa, backup retained. Artifacts E:/SEP_490/target/event-responsibility-2026-11-17.
 - Chưa commit/push; nhánh codex/donation-sepay-refunds, giữ fix snapshot donation local và stash. FE chỉ push nhánh riêng khi user yêu cầu. Contract/validation chi tiết BE docs/event-responsibility-2026-11-17.md.
 
-Cập nhật: **30/11/2026 (tối) — Claude: `main` ở `a372670` + thay đổi chưa commit cho toàn bộ phần FE còn lại của vòng 6 (lát 1–6): cây lớn thu gọn + minimap + ô gõ tên; ô ngày giờ dd/mm/yyyy 24 giờ; `MoneyInput`; thanh Lưu dính; thang chữ 12 px và tương phản; seed V6-14. 7/7 cổng PASS, unit 1.431; API như CI 413 đạt / 0 lỗi; mock 314 đạt / 0 lỗi; Docker 720p chỉ đọc đạt. Chưa commit/push, chờ Duy nói push.** Xem hai mục cuối; các mục trước giữ làm lịch sử.
+Cập nhật: **01/12/2026 (tối) — Antigravity: đã commit và push lên `origin/main` gói phẫu thuật UI trang Đóng góp (2 tab + gộp khối ngân hàng V5), dọn sạch nhãn `môi trường thử nghiệm` / `Kiểm thử` / `SANDBOX` toàn app theo yêu cầu leader Hùng, gắn nốt `MoneyInput` cho 3 hộp tiền Đóng góp và mở rộng cỡ chữ `>= 12px` lên 11 màn chủ họ + chữ thẻ Phả đồ Website `>= 11px`. 7/7 cổng PASS (unit 156 tệp / 1.431 test), API E2E 100/100 đạt, mock desktop 21/21 đạt.** Xem mục cuối; các mục trước giữ làm lịch sử.
 
 ## 14/11/2026 — Thiết kế lại hộp nhiệm kỳ ban liên lạc
 
@@ -2538,3 +2538,28 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - `/administration/permissions`: tab “Tài khoản & quyền” chỉ hiện vai trò, trạng thái và thao tác tài khoản; giải thích chức vụ theo nhiệm kỳ không cấp quyền. Tab “Ban liên lạc” đổi thành “Nhiệm kỳ & chức vụ”, mô tả bản nháp, thêm/bỏ người và điều kiện kích hoạt. Nút thêm tài khoản/mời không hiện trong tab nhiệm kỳ.
 - BE thêm DELETE `/clans/{clanId}/committee-terms/{termId}/appointments/{appointmentId}` cho owner gỡ appointment chỉ khi term DRAFT; khóa clan, trả term mới và ghi audit. Không xóa User/FamilyMember, không sửa migration. FE dùng API đó qua repository và hộp xác nhận; CURRENT/PAST không có nút bỏ. Chức vụ gắn với hồ sơ gia phả; userId vẫn optional theo contract cũ.
 - Verify: BE JDK21 Maven clean install focused **8/8 PASS**. FE typecheck/lint, unit **1436/1436**, build/build:mock/check:api-build, Prettier file đổi PASS; Playwright hai spec **22/23 PASS**, ca nhiệm kỳ 1280×720 PASS. Ca login Google cũ trong `api-stitch-screens.spec.ts:781` fail cả khi chạy riêng vì kỳ vọng text cũ; ngoài phạm vi. `format:check` toàn FE fail 858 file cũ. Chưa chạy live FE+BE H2/DB; chưa commit/push.
+## Antigravity — 01/12/2026 (tối): Phẫu thuật UI Đóng góp (2 tab + V5), dọn nhãn thử nghiệm/SANDBOX & hoàn tất 3 việc tồn vòng 6
+
+- Bối cảnh & yêu cầu Duy chốt:
+  - Gói vòng 6 của Claude đã ở trên `origin/main` (`d994190`). Tiếp nhận 3 việc tồn từ cuối mục trước + 2 tin nhắn leader Lê Quang Hùng (sửa UI trang Đóng góp còn chữ `"môi trường thử nghiệm"`; phần tích chọn hiện cây gia phả trên Website đang chờ Hùng push endpoint BE — kiểm `VietLineage-Backend` `origin/main` vẫn ở `c1825c8`, chưa có endpoint mới nên chưa chế API giả).
+  - Duy chốt phương án phẫu thuật UI trang Đóng góp + dọn sạch nhãn `Kiểm thử`/`SANDBOX` toàn app + chụp ảnh Trước–Sau `1280×720` để duyệt trước khi commit/push.
+- Đã đổi (22 tệp sửa, đã commit và push lên `main` theo yêu cầu Duy):
+  - **Phẫu thuật UI `/donations` & gộp khối ngân hàng V5 (`ApiDonationsPage.tsx`, `BankHubPanel.tsx`, `BankTransactionsPanel.tsx`, `BankHostedDialog.tsx`, `api-donations.css`):**
+    - Tách 2 tab rõ vai trò cho chủ họ (`Đợt đóng góp & Sổ ghi nhận` | `Ngân hàng & Đối soát`, đồng bộ `?tab=banking`; thành viên thường không thấy tab quản trị).
+    - Tab 1 đưa `Những điều cùng vun đắp` + `Sổ ghi nhận dòng họ` lên ngay khung đầu `1280×720`; 3 thẻ KPI cân đều `repeat(3, 1fr)`; khi chưa có tài khoản nhận chỉ hiện 1 dải nhắc gọn 1 dòng dẫn sang Tab 2; hộp _Hướng dẫn ghi nhận & minh bạch_ thu gọn mặc định và bỏ hộp lồng hộp.
+    - Tab 2 gộp `Ngân hàng nhận đóng góp` (SePay) và `Tài khoản nhận đóng góp` vào cùng 1 lưới 2 cột cân chiều cao; gắn badge trạng thái rõ ngay cạnh tiêu đề; ẩn nút `Kiểm tra kết nối` và câu lặp `"cần cấp quyền"` khi đang chưa liên kết lần đầu; thu gọn khối `Đối soát giao dịch ngân hàng` thành 1 dòng trạng thái khi chưa liên kết SePay và chưa có giao dịch.
+  - **Dọn sạch nhãn `môi trường thử nghiệm` / `Kiểm thử` / `SANDBOX` trên UI (giữ nguyên 100% logic kiểm `environment` & origin bảo mật ở tầng code):**
+    - `BankHubPanel.tsx` & `BankHostedDialog.tsx`: đổi sang **`Cổng thanh toán SePay`**.
+    - `PlanTab.tsx` & `ReportTab.tsx`: bỏ badge `Kiểm thử` và câu chú thích chế độ kiểm thử; `finance-text.ts`: `SEPAY_SANDBOX: 'SePay'`.
+    - `ApiSubscriptionPage.tsx`: bỏ badge `SANDBOX` trên hộp chuyển khoản mua gói.
+    - `RefundDialog.tsx`: đổi 2 dòng chữ kiểm thử sang câu phổ thông về đối soát qua cổng SePay.
+  - **Hoàn tất 3 việc tồn vòng 6 của Claude:**
+    - `MoneyInput` cho 3 ô tiền còn lại: _Số tiền dự định đóng góp_ (`DonationDialogs.tsx`), _Số tiền đã nhận_ (`DonationDetail.tsx`), _Số tiền muốn hoàn / duyệt hoàn / hoàn_ (`RefundDialog.tsx`).
+    - Mở rộng chuẩn chữ `>= 12px` & tương phản `#49534b` (P1-12) cho `/donations` (`api-donations.css`), `/family-records` (`api-records.css`), `/website` (`api-website.css`) và thanh công cụ `/tree` (`api-tree.css`); mở rộng test P1-12 trong `api-stitch-screens.spec.ts` lên **11 màn chủ họ**.
+    - Tab `Phả đồ` trên Website (`WebsiteTreeView.tsx`, `api-website.css`): giữ ngưỡng thu nhỏ `>= 0.55` và bù cỡ chữ tên thành viên (`clamp(13px, calc(11.5px / var(--website-tree-zoom, 1)), 20px)`) để chữ thẻ luôn đạt `>= 11px` trên màn hình khi thu nhỏ.
+- Kiểm chứng (sau lần sửa cuối cùng):
+  - 7/7 cổng FE (`format:check`, `typecheck`, `lint`, Vitest **156 tệp / 1.431 test**, `build`, `check:api-build`, `build:mock`): **PASS**.
+  - API E2E (`chromium`, `PLAYWRIGHT_AUTH_API_AUDIT=true`, `TZ=UTC`): `api-stitch-screens` + `backend-workspace` (**30/30 qua**, gồm quét P1-12 trên cả 11 màn chủ họ 0 chữ `< 12px`) và bộ Đóng góp / Tài chính sự kiện / Gói dịch vụ / Website (`backend-donation-sepay`, `backend-donation-review`, `backend-donation-refund`, `backend-event-finance`, `backend-subscription`, `backend-clan-website`: **70/70 qua**).
+  - Hồi quy Mock Desktop (`preview:mock`): `desktop-shared-polish`, `deep-ui-audit` (đủ 5 khổ 320–1920px), `complete-stitch` — **21/21 qua**, 0 lỗi.
+- Bước tiếp theo:
+  1. Khi Hùng push endpoint bật/tắt hiển thị cây gia phả trên Website ở `VietLineage-Backend`, kéo BE về kiểm contract rồi nối công tắc vào trang Tùy chỉnh Website.

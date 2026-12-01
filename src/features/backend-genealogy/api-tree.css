@@ -78,7 +78,13 @@
 }
 .api-tree-page .genealogy-canvas-hint {
   padding: 7px 14px;
-  font-size: 11px;
+  font-size: var(--text-12, 12px);
+}
+.api-tree-page .genealogy-zoom > span,
+.api-tree-page .genealogy-fit,
+.api-tree-page .more-actions-trigger,
+.api-tree-page .api-tree-reading > summary {
+  font-size: var(--text-12, 12px);
 }
 .api-tree-legend-bar {
   border-bottom: 1px solid #e5ddce;
@@ -94,7 +100,7 @@
   background: transparent;
   color: #4f5d54;
   font: inherit;
-  font-size: 11px;
+  font-size: var(--text-12, 12px);
   font-weight: 600;
   text-align: left;
   cursor: pointer;
@@ -103,7 +109,7 @@
   gap: 6px 14px;
   padding: 7px 14px;
   border-bottom: 0;
-  font-size: 11px;
+  font-size: var(--text-12, 12px);
 }
 /* Holds the drawing and the “updating” note, so the note stays put while the drawing scrolls. */
 .api-tree-stage {
@@ -938,7 +944,7 @@
   background: #fffdf8;
   color: #36473d;
   font: inherit;
-  font-size: 11px;
+  font-size: var(--text-12, 12px);
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -963,7 +969,7 @@
   background: #fffdf8;
   color: #2f4338;
   font: inherit;
-  font-size: 11px;
+  font-size: var(--text-12, 12px);
   font-weight: 600;
   cursor: pointer;
 }
@@ -972,7 +978,7 @@
   background: transparent;
   color: #9a6a2f;
   font: inherit;
-  font-size: 11px;
+  font-size: var(--text-12, 12px);
   font-weight: 600;
   text-decoration: underline;
   cursor: pointer;

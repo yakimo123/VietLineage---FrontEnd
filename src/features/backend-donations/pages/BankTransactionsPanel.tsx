@@ -36,9 +36,11 @@ const reasonLabels: Record<string, string> = {
 };
 export function BankTransactionsPanel({
   donations,
+  connected = true,
   onUpdated,
 }: {
   donations: Donation[];
+  connected?: boolean;
   onUpdated: () => void;
 }) {
   const { clanId, userId } = useActiveClan();
@@ -80,18 +82,38 @@ export function BankTransactionsPanel({
       void transactions.refetch();
     },
   });
+  const items = transactions.data?.content ?? [];
+  const compactEmpty =
+    !connected && !transactions.isPending && !transactions.isError && items.length === 0;
   return (
-    <section className="card sepay-bank-panel" aria-labelledby="sepay-transactions-title">
+    <section
+      className={`card sepay-bank-panel${compactEmpty ? ' is-compact-empty' : ''}`}
+      aria-labelledby="sepay-transactions-title"
+    >
       <div className="donation-section-heading">
         <div>
           <h2 id="sepay-transactions-title">Đối soát giao dịch ngân hàng</h2>
           <p>
-            Giao dịch đúng thông tin được ghi nhận tự động. Kiểm tra các khoản cần đối chiếu trước
-            khi xử lý.
+            {compactEmpty
+              ? 'Giao dịch ngân hàng sẽ tự động đồng bộ tại đây sau khi bạn liên kết tài khoản SePay ở trên.'
+              : 'Giao dịch đúng thông tin được ghi nhận tự động. Kiểm tra các khoản cần đối chiếu trước khi xử lý.'}
           </p>
         </div>
+        {!compactEmpty && (
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={transactions.isFetching || review.isPending}
+            onClick={() => {
+              setSelected(null);
+              void transactions.refetch();
+            }}
+          >
+            Tải lại giao dịch
+          </button>
+        )}
       </div>
-      {transactions.isPending ? (
+      {compactEmpty ? null : transactions.isPending ? (
         <p role="status">Đang tải giao dịch…</p>
       ) : transactions.isError ? (
         <WorkspaceProblem
@@ -99,11 +121,11 @@ export function BankTransactionsPanel({
           scope="giao dịch ngân hàng"
           retry={() => void transactions.refetch()}
         />
-      ) : !transactions.data.content.length ? (
-        <p>Chưa có giao dịch ngân hàng.</p>
+      ) : !items.length ? (
+        <p className="sepay-empty-note">Chưa có giao dịch ngân hàng.</p>
       ) : (
         <ul className="sepay-accounts sepay-transactions">
-          {transactions.data.content.map((item) => {
+          {items.map((item) => {
             const credit = item.direction === 'credit';
             // The bank feed carries no sender; a transfer matched to a donation shows its donor.
             const donor = donations.find((entry) => entry.id === item.donationId)?.donorName;
@@ -288,17 +310,6 @@ export function BankTransactionsPanel({
         />
       )}
       {notice && <p role="status">{notice}</p>}
-      <button
-        type="button"
-        className="button button-secondary"
-        disabled={transactions.isFetching || review.isPending}
-        onClick={() => {
-          setSelected(null);
-          void transactions.refetch();
-        }}
-      >
-        Tải lại giao dịch
-      </button>
     </section>
   );
 }

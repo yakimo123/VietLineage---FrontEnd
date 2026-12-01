@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, History, Landmark, ReceiptText } from 'lucide-react';
+import { MoneyInput } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
 import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { useDialogExit } from '@/shared/lib/dialog-exit';
@@ -471,18 +472,13 @@ export function DonationDetailDialog({
                   </label>
                   <label className="field">
                     Số tiền đã nhận
-                    <span className="donation-amount-input">
-                      <input
-                        className="input"
-                        inputMode="numeric"
-                        autoComplete="off"
-                        value={amount}
-                        onChange={(event) =>
-                          edit(setAmount)(event.target.value.replace(/\D/g, '').slice(0, 12))
-                        }
-                      />
-                      <span aria-hidden="true">VNĐ</span>
-                    </span>
+                    <MoneyInput
+                      value={amount}
+                      maxDigits={12}
+                      suffix="VNĐ"
+                      noun="Số tiền đã nhận"
+                      onChange={edit(setAmount)}
+                    />
                   </label>
                   <label className="field">
                     Mã giao dịch trên sao kê

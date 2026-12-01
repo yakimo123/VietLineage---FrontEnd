@@ -535,7 +535,6 @@ function TransferDialog({
             )}
           </span>
           <div className="api-subscription-transfer-badges">
-            {order.transfer?.environment === 'SANDBOX' && <Badge tone="gold">SANDBOX</Badge>}
             <Badge tone={orderStateTones[state]}>{orderStateLabels[state]}</Badge>
             <button
               className="button button-ghost"

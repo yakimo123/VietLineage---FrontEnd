@@ -3191,16 +3191,17 @@ test('a member reads the summary only, and after the owner signs out the next ac
   const server = planServer(owner, 1, approvedPlan(1, { environment: 'SANDBOX' }));
   booksOf(server, 'SEPAY_SANDBOX');
   await openReport(page, owner, server);
-  // A sandbox plan: its bank side is test transfers, named so.
-  await expect(page.locator('.finance-report .finance-plan-badges')).toContainText('Kiểm thử');
-  await expect(page.locator('.finance-report')).toContainText(
-    'Kế hoạch đang ở chế độ kiểm thử: các khoản chuyển khoản được đối soát trên cổng kiểm thử SePay.',
-  );
+  // Sandbox environment stays internal; the report presents plain clan wording without test badges.
+  await expect(page.locator('.finance-report .finance-plan-badges')).not.toContainText('Kiểm thử');
+  await expect(page.locator('.finance-report')).not.toContainText('chế độ kiểm thử');
   const books = page.locator('.finance-books');
   await books.getByText('Danh sách đóng góp', { exact: true }).click();
   await expect(page.getByRole('table', { name: 'Danh sách đóng góp của sự kiện' })).toContainText(
-    'SePay (kiểm thử)',
+    'SePay',
   );
+  await expect(
+    page.getByRole('table', { name: 'Danh sách đóng góp của sự kiện' }),
+  ).not.toContainText('kiểm thử');
   await books.getByText('Sổ thu chi kèm minh chứng', { exact: true }).click();
   await expect(page.getByRole('table', { name: 'Sổ thu chi của sự kiện' })).toContainText(
     'PC-20261021-001',

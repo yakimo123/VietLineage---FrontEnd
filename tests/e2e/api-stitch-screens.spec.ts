@@ -886,9 +886,12 @@ test('owner screens keep content text at 12 px or more and the named grey text a
     '/tree',
     '/members',
     '/members/9',
+    '/family-records',
     '/relationships?view=generations',
     '/events',
     '/events/1',
+    '/donations',
+    '/website',
     '/administration/permissions',
   ]) {
     await go(page, screen);

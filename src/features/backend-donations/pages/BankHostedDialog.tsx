@@ -64,8 +64,7 @@ export function BankHostedDialog({
       onClose={onClose}
     >
       <p className="donation-dialog-intro">
-        {environment === 'SANDBOX' ? 'Cổng SePay (môi trường thử nghiệm)' : 'Cổng SePay chính thức'}{' '}
-        · Chọn ngân hàng, nhập thông tin và xác thực ngay trong cửa sổ này.
+        Cổng thanh toán SePay · Chọn ngân hàng, nhập thông tin và xác thực ngay trong cửa sổ này.
       </p>
       {!allowed ? (
         <p role="alert">Địa chỉ liên kết không đúng môi trường. Hãy đóng và kiểm tra kết nối.</p>
