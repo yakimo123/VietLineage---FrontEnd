@@ -256,6 +256,18 @@ export async function stitchContracts(page: Page, owner = false): Promise<Stitch
       }
       return reply(route, term, committeePath[2] === 'appointments' ? 201 : 200);
     }
+    const draftAppointmentPath = /^\/clans\/1\/committee-terms\/(\d+)\/appointments\/(\d+)$/.exec(
+      path,
+    );
+    if (draftAppointmentPath && method === 'DELETE') {
+      const term = committeeTerms.find((row) => row.id === Number(draftAppointmentPath[1]));
+      if (!term) return deny(route, 404);
+      if (term.status !== 'DRAFT') return deny(route, 409);
+      term.appointments = (term.appointments as Array<{ id: number }>).filter(
+        (appointment) => appointment.id !== Number(draftAppointmentPath[2]),
+      );
+      return reply(route, term);
+    }
     if (path === '/clans/1/members/99/role' && method === 'PUT') {
       expect(state.owner).toBe(true);
       membership = {

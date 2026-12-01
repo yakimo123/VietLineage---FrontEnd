@@ -256,8 +256,8 @@ test('owner previews ancestors and website, then sees the real term form without
   await expect(appearance).toHaveCount(0);
 
   await go(page, '/administration/permissions');
-  await page.getByRole('tab', { name: 'Ban liên lạc', exact: true }).click();
-  const term = page.getByRole('heading', { name: 'Nhiệm kỳ ban liên lạc', exact: true });
+  await page.getByRole('tab', { name: 'Nhiệm kỳ & chức vụ', exact: true }).click();
+  const term = page.getByRole('heading', { name: 'Nhiệm kỳ & chức vụ', exact: true });
   await expect(term).toBeVisible();
   await expect(page.getByText('Chưa có nhiệm kỳ nào được ghi nhận.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tạo nhiệm kỳ', exact: true })).toBeVisible();

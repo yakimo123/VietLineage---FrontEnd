@@ -31,12 +31,19 @@ export function WebsiteTreeView({
   memberId,
   onSelectMember,
   onClearMember,
+  selectedTreeIds,
 }: {
   memberId: number | null;
   onSelectMember: (id: number) => void;
   onClearMember: () => void;
+  selectedTreeIds: number[] | null;
 }) {
-  const { userId, tree, trees, setTreeId, isOwner } = useActiveClan();
+  const { userId, tree: currentTree, trees: clanTrees, setTreeId, isOwner } = useActiveClan();
+  const trees =
+    selectedTreeIds === null
+      ? clanTrees
+      : clanTrees.filter((item) => selectedTreeIds.includes(item.id));
+  const tree = trees.find((item) => item.id === currentTree?.id) ?? trees[0];
   const treeId = tree?.id;
   const graph = useTreeGraph(treeId, null);
   const siblingOrders = useSiblingOrders(treeId ?? 0);
@@ -210,8 +217,16 @@ export function WebsiteTreeView({
       <section className="api-clan-site-block">
         <div className="card api-clan-site-empty">
           <EmptyState
-            title="Dòng họ chưa khởi tạo phả đồ"
-            description="Hãy tạo cây gia phả trong không gian quản lý để hiển thị sơ đồ trực tiếp tại đây."
+            title={
+              selectedTreeIds === null
+                ? 'Dòng họ chưa khởi tạo phả đồ'
+                : 'Chưa chọn phả đồ cho trang'
+            }
+            description={
+              selectedTreeIds === null
+                ? 'Hãy tạo cây gia phả trong không gian quản lý để hiển thị sơ đồ trực tiếp tại đây.'
+                : 'Chủ dòng họ có thể chọn cây gia phả trong phần chỉnh sửa trang.'
+            }
             action={
               <Link className="button button-primary" to="/tree">
                 <GitFork size={16} aria-hidden="true" />

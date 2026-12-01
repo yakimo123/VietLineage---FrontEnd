@@ -1,24 +1,32 @@
 import { z } from 'zod';
 import { apiDataRequest, apiVoidRequest } from '@/shared/api/client';
-import { resourceId } from '@/features/backend-clan/model';
+import { resourceId, serverId } from '@/features/backend-clan/model';
 import { pageSchema } from '@/features/backend-workspace/model';
 import {
   accessSecretSchema,
   codeCreatedSchema,
   codeSchema,
   grantSchema,
+  postBlockInputSchema,
   postContentSchema,
   postContentSummarySchema,
   postInputSchema,
   postSchema,
   postSlugSchema,
   postSummarySchema,
+  signedTransferSchema,
   siteContentSchema,
   slugSchema,
   slugSuggestionSchema,
   websiteInputSchema,
+  websiteMediaAssetSchema,
+  websiteMediaUploadSchema,
   websiteSchema,
   websiteThemeSchema,
+  websiteSelectionSchema,
+  guestEventSchema,
+  guestAlbumSchema,
+  guestAlbumDetailSchema,
 } from './model';
 const base = (clanId: number) => `/clans/${resourceId(clanId)}/website`;
 const json = (body: unknown, method = 'POST') => ({ method, body: JSON.stringify(body) });
@@ -136,6 +144,34 @@ export const backendWebsiteRepository = {
     ),
   content: (clanId: number, signal?: AbortSignal) =>
     apiDataRequest(`${base(clanId)}/content`, siteContentSchema, { signal }),
+  selection: (clanId: number, signal?: AbortSignal) =>
+    apiDataRequest(`${base(clanId)}/selection`, websiteSelectionSchema, { signal }),
+  contentSelection: (clanId: number, signal?: AbortSignal) =>
+    apiDataRequest(`${base(clanId)}/content/selection`, websiteSelectionSchema, { signal }),
+  saveSelection: (
+    clanId: number,
+    version: number,
+    treeIds: number[],
+    eventIds: number[],
+    albumIds: number[],
+    guestEventIds: number[] = [],
+    guestAlbumIds: number[] = [],
+  ) =>
+    apiDataRequest(
+      `${base(clanId)}/selection`,
+      websiteSelectionSchema,
+      json(
+        {
+          version: checkedVersion(version),
+          treeIds: treeIds.map((id) => serverId.parse(id)),
+          eventIds: eventIds.map((id) => serverId.parse(id)),
+          albumIds: albumIds.map((id) => serverId.parse(id)),
+          guestEventIds: guestEventIds.map((id) => serverId.parse(id)),
+          guestAlbumIds: guestAlbumIds.map((id) => serverId.parse(id)),
+        },
+        'PUT',
+      ),
+    ),
   posts: (clanId: number, page: number, status: string, signal?: AbortSignal) =>
     apiDataRequest(
       `${base(clanId)}/posts?${new URLSearchParams({ page: String(checkedPage(page)), size: '10', ...(status ? { status: z.enum(['DRAFT', 'PUBLISHED', 'HIDDEN']).parse(status) } : {}) })}`,
@@ -152,14 +188,28 @@ export const backendWebsiteRepository = {
     return apiDataRequest(
       `${base(clanId)}/posts`,
       postSchema,
-      json({ ...parsed, excerpt: parsed.excerpt || null }),
+      json({
+        slug: parsed.slug,
+        title: parsed.title,
+        excerpt: parsed.excerpt || null,
+        ...(parsed.coverAssetId !== undefined ? { coverAssetId: parsed.coverAssetId } : {}),
+        ...(parsed.blocks?.length
+          ? { blocks: parsed.blocks }
+          : { content: z.string().trim().min(1).max(50000).parse(parsed.content) }),
+      }),
     );
   },
   updatePost: (
     clanId: number,
     postId: number,
     version: number,
-    input: { title: string; content: string; excerpt: string },
+    input: {
+      title: string;
+      content?: string;
+      excerpt: string;
+      coverAssetId?: number | null;
+      blocks?: z.infer<typeof postBlockInputSchema>[];
+    },
   ) =>
     postResponse(
       postId,
@@ -170,12 +220,75 @@ export const backendWebsiteRepository = {
           {
             version: checkedVersion(version),
             title: z.string().trim().min(1).max(255).parse(input.title),
-            content: z.string().trim().min(1).max(50000).parse(input.content),
             excerpt: z.string().trim().max(255).parse(input.excerpt) || null,
+            ...(input.coverAssetId !== undefined
+              ? {
+                  coverAssetId: input.coverAssetId === null ? null : resourceId(input.coverAssetId),
+                }
+              : {}),
+            ...(input.blocks?.length
+              ? { blocks: z.array(postBlockInputSchema).max(30).parse(input.blocks) }
+              : {
+                  content: z.string().trim().min(1).max(50000).parse(input.content),
+                }),
           },
           'PATCH',
         ),
       ),
+    ),
+  createMediaUpload: (
+    clanId: number,
+    input: { fileName: string; contentType: string; fileSize: number },
+  ) =>
+    apiDataRequest(
+      `${base(clanId)}/media/uploads`,
+      websiteMediaUploadSchema,
+      json({
+        fileName: z.string().trim().min(1).max(255).parse(input.fileName),
+        contentType: z.string().trim().min(1).max(100).parse(input.contentType),
+        fileSize: z.number().int().positive().parse(input.fileSize),
+      }),
+    ),
+  finalizeMediaUpload: (clanId: number, uploadId: number) =>
+    apiDataRequest(
+      `${base(clanId)}/media/uploads/${resourceId(uploadId)}/finalize`,
+      websiteMediaAssetSchema,
+      { method: 'POST' },
+    ),
+  ownerMediaDownload: (
+    clanId: number,
+    assetId: number,
+    disposition: 'inline' | 'attachment' = 'inline',
+    signal?: AbortSignal,
+  ) =>
+    apiDataRequest(
+      `${base(clanId)}/media/${resourceId(assetId)}/download?disposition=${disposition}`,
+      signedTransferSchema,
+      { signal },
+    ),
+  ownerPostMediaDownload: (
+    clanId: number,
+    postId: number,
+    assetId: number,
+    disposition: 'inline' | 'attachment' = 'inline',
+    signal?: AbortSignal,
+  ) =>
+    apiDataRequest(
+      `${base(clanId)}/posts/${resourceId(postId)}/media/${resourceId(assetId)}/download?disposition=${disposition}`,
+      signedTransferSchema,
+      { signal },
+    ),
+  memberPostMediaDownload: (
+    clanId: number,
+    postSlug: string,
+    assetId: number,
+    disposition: 'inline' | 'attachment' = 'inline',
+    signal?: AbortSignal,
+  ) =>
+    apiDataRequest(
+      `${base(clanId)}/content/posts/${encodeURIComponent(postSlugSchema.parse(postSlug))}/media/${resourceId(assetId)}/download?disposition=${disposition}`,
+      signedTransferSchema,
+      { signal },
     ),
   publishPost: (clanId: number, postId: number, version: number, acknowledged: boolean) =>
     postResponse(
@@ -242,6 +355,30 @@ export const backendWebsiteRepository = {
       headers: headers(token),
       signal,
     }),
+  publicEvents: (slug: string, token?: string, signal?: AbortSignal) =>
+    apiDataRequest(`${guestBase(slug)}/events`, z.array(guestEventSchema), {
+      auth: 'none',
+      headers: headers(token),
+      signal,
+    }),
+  publicAlbums: (slug: string, token?: string, signal?: AbortSignal) =>
+    apiDataRequest(`${guestBase(slug)}/albums`, z.array(guestAlbumSchema), {
+      auth: 'none',
+      headers: headers(token),
+      signal,
+    }),
+  publicAlbum: (
+    slug: string,
+    albumId: number,
+    page: number,
+    token?: string,
+    signal?: AbortSignal,
+  ) =>
+    apiDataRequest(
+      `${guestBase(slug)}/albums/${resourceId(albumId)}?page=${checkedPage(page)}`,
+      guestAlbumDetailSchema,
+      { auth: 'none', headers: headers(token), signal },
+    ),
   publicPosts: (slug: string, page: number, token?: string, signal?: AbortSignal) =>
     apiDataRequest(
       `${guestBase(slug)}/posts?page=${checkedPage(page)}&size=10`,
@@ -252,6 +389,19 @@ export const backendWebsiteRepository = {
     apiDataRequest(
       `${guestBase(slug)}/posts/${encodeURIComponent(postSlugSchema.parse(postSlug))}`,
       postContentSchema,
+      { auth: 'none', headers: headers(token), signal },
+    ),
+  publicPostMediaDownload: (
+    slug: string,
+    postSlug: string,
+    assetId: number,
+    token?: string,
+    disposition: 'inline' | 'attachment' = 'inline',
+    signal?: AbortSignal,
+  ) =>
+    apiDataRequest(
+      `${guestBase(slug)}/posts/${encodeURIComponent(postSlugSchema.parse(postSlug))}/media/${resourceId(assetId)}/download?disposition=${disposition}`,
+      signedTransferSchema,
       { auth: 'none', headers: headers(token), signal },
     ),
   exchange: (slug: string, code: string) =>

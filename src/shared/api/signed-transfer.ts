@@ -53,6 +53,9 @@ function validate(ticket: SignedTransfer, method: 'PUT' | 'GET') {
       throw new Error('Chưa chuẩn bị được việc tải tệp lên. Chưa có tệp nào được gửi.');
   return { url: url.href, headers };
 }
+export function signedDownloadUrl(ticket: SignedTransfer): string {
+  return validate(ticket, 'GET').url;
+}
 export async function uploadSignedFile(ticket: SignedTransfer, file: Blob, signal?: AbortSignal) {
   const { url, headers } = validate(ticket, 'PUT');
   let response: Response;

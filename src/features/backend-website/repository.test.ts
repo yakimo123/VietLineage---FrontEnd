@@ -57,6 +57,35 @@ describe('native website/post/sharing contracts', () => {
     expect(call()[0]).toBe('/clans/8/website/posts?page=2&size=10&status=HIDDEN');
     expect(call(1)[0]).toBe('/clans/8/website/posts/12');
   });
+  it('sends selected tree, event, and album IDs as numbers', async () => {
+    await repo.saveSelection(8, 3, [21], [34], [55], [34], [55]);
+    expect(call()[0]).toBe('/clans/8/website/selection');
+    expect(call()[2].method).toBe('PUT');
+    expect(body()).toEqual({
+      version: 3,
+      treeIds: [21],
+      eventIds: [34],
+      albumIds: [55],
+      guestEventIds: [34],
+      guestAlbumIds: [55],
+    });
+  });
+  it('reads guest resources without an account and keeps access code in the header', async () => {
+    await repo.publicEvents('ho-le', 'grant-secret');
+    await repo.publicAlbums('ho-le', 'grant-secret');
+    await repo.publicAlbum('ho-le', 55, 1, 'grant-secret');
+    expect(apiDataRequest.mock.calls.map((request) => request[0])).toEqual([
+      '/public/clan-websites/ho-le/events',
+      '/public/clan-websites/ho-le/albums',
+      '/public/clan-websites/ho-le/albums/55?page=1',
+    ]);
+    for (const request of apiDataRequest.mock.calls) {
+      expect(request[2]).toMatchObject({
+        auth: 'none',
+        headers: { 'X-Website-Access-Token': 'grant-secret' },
+      });
+    }
+  });
   it('post create uses null excerpt, not unsupported media/theme fields', async () => {
     await repo.createPost(8, {
       slug: 'bai-viet-moi',
@@ -222,5 +251,102 @@ describe('address check for a new clan page (suggest-slug)', () => {
       'ho-tran-3',
     ]);
     expect(slugAlternatives(taken([]))).toEqual([]);
+  });
+});
+
+describe('website post media & blocks contracts', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    apiDataRequest.mockResolvedValue({ id: 12, clanId: 8 });
+  });
+  const call = (index = 0) => apiDataRequest.mock.calls[index];
+  const body = (index = 0) => JSON.parse(call(index)[2].body);
+
+  it('requests upload ticket, finalizes with empty POST body, and resolves signed downloads', async () => {
+    await repo.createMediaUpload(8, {
+      fileName: 'photo.jpg',
+      contentType: 'image/jpeg',
+      fileSize: 2048,
+    });
+    await repo.finalizeMediaUpload(8, 91);
+    await repo.ownerMediaDownload(8, 55, 'inline');
+    await repo.ownerPostMediaDownload(8, 12, 55, 'attachment');
+    await repo.memberPostMediaDownload(8, 'bai-da-phuong-tien', 55, 'inline');
+    await repo.publicPostMediaDownload(
+      'ho-le',
+      'bai-da-phuong-tien',
+      55,
+      'grant-token',
+      'attachment',
+    );
+
+    expect(call(0)[0]).toBe('/clans/8/website/media/uploads');
+    expect(body(0)).toEqual({
+      fileName: 'photo.jpg',
+      contentType: 'image/jpeg',
+      fileSize: 2048,
+    });
+    expect(call(1)[0]).toBe('/clans/8/website/media/uploads/91/finalize');
+    expect(call(1)[2]).toEqual({ method: 'POST' });
+    expect(call(2)[0]).toBe('/clans/8/website/media/55/download?disposition=inline');
+    expect(call(3)[0]).toBe('/clans/8/website/posts/12/media/55/download?disposition=attachment');
+    expect(call(4)[0]).toBe(
+      '/clans/8/website/content/posts/bai-da-phuong-tien/media/55/download?disposition=inline',
+    );
+    expect(call(5)[0]).toBe(
+      '/public/clan-websites/ho-le/posts/bai-da-phuong-tien/media/55/download?disposition=attachment',
+    );
+    expect(call(5)[2]).toMatchObject({
+      auth: 'none',
+      headers: { 'X-Website-Access-Token': 'grant-token' },
+    });
+  });
+
+  it('creates and updates posts with coverAssetId and ordered blocks while keeping empty clearable', async () => {
+    await repo.createPost(8, {
+      slug: 'bai-co-anh',
+      title: 'Bài có ảnh',
+      excerpt: '',
+      coverAssetId: 101,
+      blocks: [
+        { type: 'TEXT', text: 'Mở đầu' },
+        { type: 'IMAGE', assetId: 102, caption: 'Nhà thờ họ' },
+      ],
+    });
+    expect(body(0)).toEqual({
+      slug: 'bai-co-anh',
+      title: 'Bài có ảnh',
+      excerpt: null,
+      coverAssetId: 101,
+      blocks: [
+        { type: 'TEXT', text: 'Mở đầu' },
+        { type: 'IMAGE', assetId: 102, caption: 'Nhà thờ họ' },
+      ],
+    });
+
+    await repo.updatePost(8, 12, 2, {
+      title: 'Bài sửa',
+      excerpt: 'Tóm tắt',
+      coverAssetId: null,
+      blocks: [{ type: 'FILE', assetId: 103, caption: 'Văn khấn' }],
+    });
+    expect(call(1)[2].method).toBe('PATCH');
+    expect(body(1)).toEqual({
+      version: 2,
+      title: 'Bài sửa',
+      excerpt: 'Tóm tắt',
+      coverAssetId: null,
+      blocks: [{ type: 'FILE', assetId: 103, caption: 'Văn khấn' }],
+    });
+  });
+
+  it('rejects post inputs with neither content nor blocks', () => {
+    expect(() =>
+      postInputSchema.parse({
+        slug: 'bai-rong',
+        title: 'Trống',
+        excerpt: '',
+      }),
+    ).toThrow();
   });
 });

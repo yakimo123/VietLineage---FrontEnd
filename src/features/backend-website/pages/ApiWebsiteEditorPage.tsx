@@ -44,6 +44,7 @@ import { SitePreview, type PreviewMode } from './SitePreview';
 import { SlugCheck } from './SlugCheck';
 import { WebsitePosts } from './WebsitePosts';
 import { WebsiteAppearancePreview } from './WebsiteAppearancePreview';
+import { WebsiteSelectionEditor } from './WebsiteSelectionEditor';
 import {
   AccessCodes,
   AudienceSection,
@@ -87,10 +88,18 @@ function Editor() {
               </button>
             )}
             {site.data?.isPublished && (
-              <Link className="button button-secondary" to="/website">
-                <Eye size={17} aria-hidden="true" />
-                Xem trang như thành viên
-              </Link>
+              <>
+                <Link className="button button-secondary" to="/website">
+                  <Eye size={17} aria-hidden="true" />
+                  Xem trang như thành viên
+                </Link>
+                <Link
+                  className="button button-secondary"
+                  to={`/families/${encodeURIComponent(site.data.slug)}`}
+                >
+                  Xem như khách
+                </Link>
+              </>
             )}
           </>
         }
@@ -599,6 +608,13 @@ function WebsiteEditor({
           </EditorSection>
           <EditorSection
             number={3}
+            title="Nội dung hiển thị"
+            icon={<LayoutTemplate size={23} aria-hidden="true" />}
+          >
+            <WebsiteSelectionEditor version={site.version} />
+          </EditorSection>
+          <EditorSection
+            number={4}
             title="Ai được xem trang"
             icon={<Users size={23} aria-hidden="true" />}
           >
@@ -614,7 +630,7 @@ function WebsiteEditor({
             />
           </EditorSection>
           <EditorSection
-            number={4}
+            number={5}
             title="Địa chỉ trang"
             icon={<LinkIcon size={23} aria-hidden="true" />}
           >
@@ -642,7 +658,7 @@ function WebsiteEditor({
             )}
           </EditorSection>
           <EditorSection
-            number={5}
+            number={6}
             title="Giao diện trang"
             icon={<Palette size={23} aria-hidden="true" />}
           >

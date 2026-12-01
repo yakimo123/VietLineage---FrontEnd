@@ -118,6 +118,31 @@ export async function serve(
     if (method !== 'GET' && !nameCheck.test(path)) traffic.writes.push(call);
     const handler = handlers[`${method} ${path}${url.search}`] ?? handlers[`${method} ${path}`];
     if (handler) return handler(route, call);
+    // Historic website recordings predate owner-selected content.
+    if (method === 'GET' && /^\/clans\/\d+\/website\/(content\/)?selection$/.test(path))
+      return route.fulfill({
+        status: 200,
+        json: envelope(200, {
+          configured: false,
+          version: 0,
+          treeIds: [],
+          eventIds: [],
+          albumIds: [],
+        }),
+      });
+    if (
+      method === 'GET' &&
+      /^\/clans\/\d+\/media-albums$/.test(path) &&
+      !reads.has(readKey(`${path}${url.search}`))
+    )
+      return route.fulfill({ status: 200, json: envelope(200, paged([])) });
+    if (
+      method === 'GET' &&
+      /^\/clans\/\d+\/events$/.test(path) &&
+      url.searchParams.get('size') === '100' &&
+      !reads.has(readKey(`${path}${url.search}`))
+    )
+      return route.fulfill({ status: 200, json: envelope(200, paged([])) });
     // Older Event recordings have no coordinator assigned; this is a fixture-only API read.
     if (
       method === 'GET' &&

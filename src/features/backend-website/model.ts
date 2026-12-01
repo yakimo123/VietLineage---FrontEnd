@@ -42,6 +42,39 @@ export const siteContentSchema = z.object({
 });
 export type ThemeConfiguration = z.infer<typeof themeConfigurationSchema>;
 export type WebsiteTheme = z.infer<typeof websiteThemeSchema>;
+export const websiteSelectionSchema = z.object({
+  configured: z.boolean(),
+  version,
+  treeIds: z.array(serverId),
+  eventIds: z.array(serverId),
+  albumIds: z.array(serverId),
+  guestEventIds: z.array(serverId).default([]),
+  guestAlbumIds: z.array(serverId).default([]),
+});
+export const guestEventSchema = z.object({
+  id: serverId,
+  name: z.string(),
+  description: z.string().nullish(),
+  type: z.string(),
+  startTime: z.string().nullish(),
+  endTime: z.string().nullish(),
+  timeZone: z.string(),
+});
+export const guestAlbumSchema = z.object({
+  id: serverId,
+  name: z.string(),
+  description: z.string().nullish(),
+});
+export const guestAlbumDetailSchema = guestAlbumSchema.extend({
+  images: z
+    .object({
+      content: z.array(
+        z.object({ id: serverId, caption: z.string().nullish(), url: z.string().url().nullish() }),
+      ),
+      last: z.boolean(),
+    })
+    .passthrough(),
+});
 /**
  * The look this app draws for each theme the server stores. Every active theme has its own
  * distinct visual identity: DEFAULT is classic ivory-emerald editorial, while RONG_MAY keeps the
@@ -105,11 +138,78 @@ export const postSummarySchema = z.object({
   version,
   publishedAt: z.string().nullish(),
 });
+export const postBlockTypeSchema = z.enum(['TEXT', 'IMAGE', 'VIDEO', 'FILE']);
+export type PostBlockType = z.infer<typeof postBlockTypeSchema>;
+
+export const websiteMediaTypeSchema = z.enum(['IMAGE', 'VIDEO', 'DOCUMENT']);
+
+export const postBlockSchema = z.object({
+  type: postBlockTypeSchema,
+  text: z.string().nullish(),
+  assetId: serverId.nullish(),
+  caption: z.string().nullish(),
+  mimeType: z.string().nullish(),
+  fileSize: z.number().int().nonnegative().nullish(),
+  fileName: z.string().nullish(),
+});
+export type PostBlock = z.infer<typeof postBlockSchema>;
+
+export const WEBSITE_MEDIA_RULES = {
+  IMAGE: {
+    mimes: new Set(['image/jpeg', 'image/png', 'image/webp']),
+    maxBytes: 10 * 1024 * 1024,
+    label: 'Ảnh (JPEG, PNG, WebP · tối đa 10 MB)',
+  },
+  VIDEO: {
+    mimes: new Set(['video/mp4', 'video/webm']),
+    maxBytes: 100 * 1024 * 1024,
+    label: 'Video (MP4, WebM · tối đa 100 MB)',
+  },
+  FILE: {
+    mimes: new Set(['application/pdf']),
+    maxBytes: 20 * 1024 * 1024,
+    label: 'Tài liệu PDF (tối đa 20 MB)',
+  },
+} as const;
+
+export const MAX_POST_BLOCKS = 30;
+export const MAX_POST_MEDIA_BLOCKS = 15;
+export const MAX_BLOCK_TEXT_LENGTH = 10000;
+export const MAX_BLOCK_CAPTION_LENGTH = 255;
+
+export const signedTransferSchema = z.object({
+  url: z.string(),
+  httpMethod: z.string(),
+  expiresAt: z.string(),
+  requiredHeaders: z.record(z.string(), z.string()),
+});
+
+export const websiteMediaUploadSchema = z.object({
+  uploadId: serverId,
+  fileName: z.string(),
+  contentType: z.string(),
+  fileSize: z.number().int().positive(),
+  mediaType: websiteMediaTypeSchema,
+  upload: signedTransferSchema,
+});
+export type WebsiteMediaUpload = z.infer<typeof websiteMediaUploadSchema>;
+
+export const websiteMediaAssetSchema = z.object({
+  assetId: serverId,
+  mediaType: websiteMediaTypeSchema,
+  mimeType: z.string(),
+  fileSize: z.number().int().nonnegative(),
+  fileName: z.string(),
+});
+export type WebsiteMediaAsset = z.infer<typeof websiteMediaAssetSchema>;
+
 export const postSchema = postSummarySchema.extend({
   websiteId: serverId,
   authorId: serverId,
   content: z.string(),
   excerpt: z.string().nullish(),
+  coverAssetId: serverId.nullish(),
+  blocks: z.array(postBlockSchema).nullish(),
 });
 export const postContentSummarySchema = z.object({
   slug: z.string(),
@@ -117,7 +217,11 @@ export const postContentSummarySchema = z.object({
   excerpt: z.string().nullish(),
   publishedAt: z.string().nullish(),
 });
-export const postContentSchema = postContentSummarySchema.extend({ content: z.string() });
+export const postContentSchema = postContentSummarySchema.extend({
+  content: z.string(),
+  coverAssetId: serverId.nullish(),
+  blocks: z.array(postBlockSchema).nullish(),
+});
 export const codeSchema = z.object({
   id: serverId,
   version,
@@ -170,12 +274,32 @@ export const websiteInputSchema = z.object({
   title: z.string().trim().min(1).max(255),
   description: z.string().trim().min(1).max(5000),
 });
-export const postInputSchema = z.object({
-  slug: postSlugSchema,
-  title: z.string().trim().min(1).max(255),
-  content: z.string().trim().min(1).max(50000),
-  excerpt: z.string().trim().max(255),
-});
+export const postBlockInputSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('TEXT'),
+    text: z.string().trim().min(1).max(MAX_BLOCK_TEXT_LENGTH),
+  }),
+  z.object({
+    type: z.enum(['IMAGE', 'VIDEO', 'FILE']),
+    assetId: serverId,
+    caption: z.string().trim().max(MAX_BLOCK_CAPTION_LENGTH).nullish(),
+  }),
+]);
+export type PostBlockInput = z.infer<typeof postBlockInputSchema>;
+
+export const postInputSchema = z
+  .object({
+    slug: postSlugSchema,
+    title: z.string().trim().min(1).max(255),
+    content: z.string().trim().max(50000).optional(),
+    excerpt: z.string().trim().max(255),
+    coverAssetId: serverId.nullish(),
+    blocks: z.array(postBlockInputSchema).max(MAX_POST_BLOCKS).optional(),
+  })
+  .refine(
+    (value) => Boolean(value.content?.trim()) || Boolean(value.blocks && value.blocks.length > 0),
+    { message: 'Hãy viết nội dung hoặc chèn ít nhất một khối nội dung.' },
+  );
 export type BackendWebsite = z.infer<typeof websiteSchema>;
 export type BackendPost = z.infer<typeof postSchema>;
 export type WebsiteContent = z.infer<typeof siteContentSchema>;

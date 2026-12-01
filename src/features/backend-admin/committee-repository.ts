@@ -79,4 +79,11 @@ export const committeeRepository = {
       { method: 'POST' },
     ).then((row) => scoped(clanId, row));
   },
+  removeDraftAppointment(clanId: number, termId: number, appointmentId: number) {
+    return apiDataRequest(
+      `${path(clanId)}/${resourceId(termId)}/appointments/${resourceId(appointmentId)}`,
+      committeeTermSchema,
+      { method: 'DELETE' },
+    ).then((row) => scoped(clanId, row));
+  },
 };

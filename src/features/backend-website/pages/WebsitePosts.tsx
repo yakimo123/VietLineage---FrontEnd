@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Eye, EyeOff, FilePlus2, Newspaper, PenLine, Send, Trash2 } from 'lucide-react';
@@ -13,8 +13,25 @@ import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { formatServerDateTime } from '@/features/backend-clan/model';
 import { backendWebsiteRepository as repository } from '../repository';
-import { audienceReaders, postStatusLabels, type BackendPost, type BackendWebsite } from '../model';
+import {
+  MAX_BLOCK_CAPTION_LENGTH,
+  MAX_BLOCK_TEXT_LENGTH,
+  MAX_POST_BLOCKS,
+  MAX_POST_MEDIA_BLOCKS,
+  audienceReaders,
+  postStatusLabels,
+  type BackendPost,
+  type BackendWebsite,
+} from '../model';
 import { useManagedPosts } from '../queries';
+import {
+  ComposerBlocksEditor,
+  CoverImageField,
+  blocksEqualToInitial,
+  initialDraftBlocks,
+  serializeBlocks,
+  type DraftBlock,
+} from './WebsitePostMediaBlocks';
 import { postSlug } from './website-text';
 
 type Status = '' | 'DRAFT' | 'PUBLISHED' | 'HIDDEN';
@@ -442,6 +459,39 @@ function PostComposer({
   return <ComposerForm site={site} initial={detail.data} onClose={onClose} onSaved={onSaved} />;
 }
 
+function blockValidationProblem(blocks: DraftBlock[], coverAssetId: number | null): string {
+  const firstBlock = blocks[0];
+  if (coverAssetId == null && blocks.length === 1 && firstBlock?.type === 'TEXT') {
+    const len = firstBlock.text.trim().length;
+    if (!len) return 'Hãy viết nội dung bài.';
+    if (len > 50000) return 'Nội dung tối đa 50.000 ký tự.';
+    return '';
+  }
+  if (blocks.length === 0) return 'Hãy thêm ít nhất một khối nội dung.';
+  if (blocks.length > MAX_POST_BLOCKS) {
+    return `Mỗi bài viết tối đa ${MAX_POST_BLOCKS} khối nội dung.`;
+  }
+  const mediaCount = blocks.filter((block) => block.type !== 'TEXT').length;
+  if (mediaCount > MAX_POST_MEDIA_BLOCKS) {
+    return `Mỗi bài viết tối đa ${MAX_POST_MEDIA_BLOCKS} khối ảnh, video hoặc tệp.`;
+  }
+  let totalText = 0;
+  for (const block of blocks) {
+    if (block.type === 'TEXT') {
+      const len = block.text.trim().length;
+      if (!len) return 'Các đoạn chữ không được để trống (hãy viết nội dung hoặc xóa đoạn trống).';
+      if (len > MAX_BLOCK_TEXT_LENGTH) {
+        return `Mỗi đoạn chữ tối đa ${MAX_BLOCK_TEXT_LENGTH.toLocaleString('vi-VN')} ký tự khi bài có nhiều khối.`;
+      }
+      totalText += len;
+    } else if (block.caption.trim().length > MAX_BLOCK_CAPTION_LENGTH) {
+      return `Chú thích mỗi khối tối đa ${MAX_BLOCK_CAPTION_LENGTH} ký tự.`;
+    }
+  }
+  if (totalText > 50000) return 'Tổng độ dài các đoạn chữ tối đa 50.000 ký tự.';
+  return '';
+}
+
 function ComposerForm({
   site,
   initial,
@@ -456,14 +506,24 @@ function ComposerForm({
   const { clanId } = useActiveClan();
   const [title, setTitle] = useState(initial?.title ?? '');
   const [excerpt, setExcerpt] = useState(initial?.excerpt ?? '');
-  const [content, setContent] = useState(initial?.content ?? '');
+  const [coverAssetId, setCoverAssetId] = useState<number | null>(initial?.coverAssetId ?? null);
+  const [blocks, setBlocks] = useState<DraftBlock[]>(() => initialDraftBlocks(initial));
   const [publishNow, setPublishNow] = useState(false);
   const [tried, setTried] = useState(false);
+
+  const resolveOwnerMedia = useCallback(
+    (assetId: number, disposition: 'inline' | 'attachment', signal?: AbortSignal) =>
+      repository.ownerMediaDownload(clanId, assetId, disposition, signal),
+    [clanId],
+  );
+
   const changed =
     !initial ||
     title.trim() !== initial.title ||
-    content.trim() !== initial.content.trim() ||
-    excerpt.trim() !== (initial.excerpt ?? '').trim();
+    excerpt.trim() !== (initial.excerpt ?? '').trim() ||
+    coverAssetId !== (initial.coverAssetId ?? null) ||
+    !blocksEqualToInitial(blocks, initial);
+
   const problems = {
     title: !title.trim()
       ? 'Hãy đặt tiêu đề cho bài viết.'
@@ -471,15 +531,16 @@ function ComposerForm({
         ? 'Tiêu đề tối đa 255 ký tự.'
         : '',
     excerpt: excerpt.trim().length > 255 ? 'Tóm tắt tối đa 255 ký tự.' : '',
-    content: !content.trim()
-      ? 'Hãy viết nội dung bài.'
-      : content.trim().length > 50000
-        ? 'Nội dung tối đa 50.000 ký tự.'
-        : '',
+    blocks: blockValidationProblem(blocks, coverAssetId),
   };
-  const invalid = Boolean(problems.title || problems.excerpt || problems.content);
+  const invalid = Boolean(problems.title || problems.excerpt || problems.blocks);
   const [saving, setSaving] = useState(false);
-  const dirty = changed && Boolean(title.trim() || content.trim() || excerpt.trim());
+  const hasAnyContent =
+    Boolean(title.trim()) ||
+    Boolean(excerpt.trim()) ||
+    coverAssetId != null ||
+    blocks.some((block) => (block.type === 'TEXT' ? Boolean(block.text.trim()) : true));
+  const dirty = changed && hasAnyContent;
   const { markClean, confirmDiscard } = useUnsavedChanges({
     dirty,
     pending: saving,
@@ -489,7 +550,21 @@ function ComposerForm({
     onMutate: () => setSaving(true),
     onSettled: () => setSaving(false),
     mutationFn: async () => {
-      const input = { title: title.trim(), content: content.trim(), excerpt: excerpt.trim() };
+      const usesStructured = Boolean(
+        initial?.blocks?.length ||
+        coverAssetId != null ||
+        blocks.length > 1 ||
+        blocks[0]?.type !== 'TEXT',
+      );
+      const plainText =
+        blocks.length === 1 && blocks[0].type === 'TEXT' ? blocks[0].text.trim() : undefined;
+      const includeCover = coverAssetId != null || initial?.coverAssetId != null;
+      const input = {
+        title: title.trim(),
+        excerpt: excerpt.trim(),
+        ...(includeCover ? { coverAssetId } : {}),
+        ...(usesStructured ? { blocks: serializeBlocks(blocks) } : { content: plainText }),
+      };
       let saved: BackendPost;
       if (!initial) {
         try {
@@ -579,22 +654,23 @@ function ComposerForm({
             />
             {tried && problems.excerpt && <span className="field-error">{problems.excerpt}</span>}
           </label>
-          <label className="field">
-            <span className="api-field-head">
-              Nội dung
-              <span className={`api-char-count ${content.trim().length > 50000 ? 'is-over' : ''}`}>
-                {content.trim().length.toLocaleString('vi-VN')}/50.000
-              </span>
-            </span>
-            <textarea
-              className="textarea api-composer-body"
-              value={content}
-              placeholder={'Viết nội dung bài tại đây.\n\nĐể trống một dòng giữa các đoạn văn.'}
-              aria-invalid={tried && Boolean(problems.content)}
-              onChange={(event) => setContent(event.target.value)}
-            />
-            {tried && problems.content && <span className="field-error">{problems.content}</span>}
-          </label>
+          <CoverImageField
+            clanId={clanId}
+            coverAssetId={coverAssetId}
+            onChange={setCoverAssetId}
+            resolveOwnerMedia={resolveOwnerMedia}
+            disabled={save.isPending}
+          />
+          <ComposerBlocksEditor
+            clanId={clanId}
+            blocks={blocks}
+            coverAssetId={coverAssetId}
+            onChange={setBlocks}
+            resolveOwnerMedia={resolveOwnerMedia}
+            disabled={save.isPending}
+            tried={tried}
+            blockProblem={problems.blocks}
+          />
           <div className="api-composer-publish">
             <label className="checkbox-row">
               <input

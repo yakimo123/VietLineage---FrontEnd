@@ -287,7 +287,7 @@ export function MemberAccessDrawer({
           className="button button-secondary api-drawer-action"
           onClick={onManageCommittee}
         >
-          Quản lý trong Ban liên lạc
+          Xem nhiệm kỳ & chức vụ
           <ArrowUpRight size={16} aria-hidden="true" />
         </button>
       </section>

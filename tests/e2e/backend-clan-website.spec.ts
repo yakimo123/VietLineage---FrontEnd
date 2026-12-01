@@ -328,6 +328,48 @@ const dragon = (page: Page, side: '::before' | '::after') =>
     return { display: style.display, image: style.backgroundImage, transform: style.transform };
   }, side);
 
+test('a configured clan page only shows the trees and events the owner selected', async ({
+  page,
+}) => {
+  const member = recording('member');
+  await serve(page, member, {
+    ...publishedPage(readerPosts),
+    'GET /clans/3/website/content/selection': answer(200, {
+      configured: true,
+      version: 1,
+      treeIds: [],
+      eventIds: [],
+      albumIds: [],
+    }),
+  });
+  await signIn(page, member);
+  await go(page, '/website?tab=tree');
+  await expect(page.getByText('Chưa chọn phả đồ cho trang')).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Mục trang dòng họ' })
+    .getByRole('link', { name: 'Sự kiện' })
+    .click();
+  await expect(page.getByText('Chưa có sự kiện nào sắp diễn ra.')).toBeVisible();
+});
+
+test('a selected published event appears outside the upcoming window', async ({ page }) => {
+  const member = recording('member');
+  const traffic = await serve(page, member, {
+    ...publishedPage(readerPosts),
+    'GET /clans/3/website/content/selection': answer(200, {
+      configured: true,
+      version: 1,
+      treeIds: [],
+      eventIds: [1],
+      albumIds: [],
+    }),
+  });
+  await signIn(page, member);
+  await go(page, '/website?tab=events');
+  await expect(page.getByRole('heading', { name: 'Giỗ cụ Lê Đình Thuận' })).toBeVisible();
+  expect(traffic.misses).toEqual([]);
+});
+
 test('a member reads the clan page laid out like a clan home page, with the next events and days left', async ({
   page,
 }) => {
@@ -355,10 +397,22 @@ test('a member reads the clan page laid out like a clan home page, with the next
     image: expect.stringContaining('/assets/website-themes/rong-may/rong-xanh.webp'),
   });
   const menu = page.getByRole('navigation', { name: 'Mục trang dòng họ' });
-  await expect(menu.getByRole('link')).toHaveText(['Trang chủ', 'Phả đồ', 'Sự kiện', 'Bài viết']);
+  await expect(menu.getByRole('link')).toHaveText([
+    'Trang chủ',
+    'Phả đồ',
+    'Sự kiện',
+    'Bài viết',
+    'Album',
+  ]);
   expect(
     await menu.getByRole('link').evaluateAll((links) => links.map((a) => a.getAttribute('href'))),
-  ).toEqual(['/website', '/website?tab=tree', '/website?tab=events', '/website?tab=posts']);
+  ).toEqual([
+    '/website',
+    '/website?tab=tree',
+    '/website?tab=events',
+    '/website?tab=posts',
+    '/website?tab=albums',
+  ]);
   await expect(menu.getByRole('link', { name: 'Trang chủ' })).toHaveAttribute(
     'aria-current',
     'page',
@@ -1174,6 +1228,62 @@ test('a theme change that fails says so, reloads the page and never pretends it 
   expect(traffic.misses).toEqual([]);
 });
 
+test('public guests see only shared events and albums on the clan page', async ({ page }) => {
+  await page.route('**/api/v1/public/clan-websites/le12**', (route) => {
+    const { pathname } = new URL(route.request().url());
+    const base = '/api/v1/public/clan-websites/le12';
+    if (pathname === base)
+      return route.fulfill({
+        json: envelope(200, {
+          slug: 'le12',
+          title: 'Dòng họ Lê',
+          description: 'Lời giới thiệu',
+          theme: 'DEFAULT',
+        }),
+      });
+    if (pathname === `${base}/posts`) return route.fulfill({ json: envelope(200, paged([], 10)) });
+    if (pathname === `${base}/events`)
+      return route.fulfill({
+        json: envelope(200, [
+          {
+            id: 4,
+            name: 'Ngày họp họ',
+            description: 'Họp tại nhà thờ',
+            type: 'CLAN_MEETING',
+            startTime: '2026-12-20T09:00:00',
+            endTime: null,
+            timeZone: 'Asia/Ho_Chi_Minh',
+          },
+        ]),
+      });
+    if (pathname === `${base}/albums`)
+      return route.fulfill({
+        json: envelope(200, [
+          {
+            id: 7,
+            name: 'Ảnh họp họ',
+            description: 'Kỷ niệm năm 2026',
+          },
+        ]),
+      });
+    if (pathname === `${base}/albums/7`)
+      return route.fulfill({
+        json: envelope(200, {
+          id: 7,
+          name: 'Ảnh họp họ',
+          description: 'Kỷ niệm năm 2026',
+          images: { content: [{ id: 9, caption: 'Nhà thờ họ', url: null }], last: true },
+        }),
+      });
+    return route.fulfill({ status: 404, json: envelope(404, null, 'UNEXPECTED_TEST_REQUEST') });
+  });
+  await page.goto('/families/le12');
+  await expect(page.getByRole('heading', { name: 'Ngày họp họ' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ảnh họp họ' })).toBeVisible();
+  await page.getByRole('button', { name: /Ảnh họp họ/ }).click();
+  await expect(page.getByText('Album chưa có ảnh có thể chia sẻ.')).toBeVisible();
+});
+
 test('public guest website (/families/:slug) renders saved themes (CO_TRANG, GARDEN, RONG_PHUONG, DEFAULT) on landing and article views', async ({
   page,
 }, testInfo) => {
@@ -1350,4 +1460,357 @@ test('the save bar of the page editor counts the problems left and leads to the 
   await expect(bar).not.toContainText('lỗi');
   expect(traffic.writes).toEqual([]);
   expect(traffic.misses).toEqual([]);
+});
+
+test('owner uploads cover and media blocks, reorders, publishes, and member reads media blocks', async ({
+  page,
+}) => {
+  const pngBytes = Buffer.from(
+    '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082',
+    'hex',
+  );
+  const pdfBytes = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF');
+  const expiresAt = () => new Date(Date.now() + 60_000).toISOString();
+  const stored = new Map<string, { body: Buffer; contentType: string }>();
+
+  await page.route('**/mock-storage/**', async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (req.method() === 'PUT') {
+      stored.set(pathname, {
+        body: req.postDataBuffer() ?? Buffer.alloc(0),
+        contentType: req.headers()['content-type'] ?? 'application/octet-stream',
+      });
+      return route.fulfill({ status: 200, body: '' });
+    }
+    const saved = stored.get(pathname);
+    return route.fulfill({
+      status: 200,
+      contentType: saved?.contentType ?? 'application/octet-stream',
+      body: saved?.body ?? pngBytes,
+    });
+  });
+
+  let nextUploadId = 100;
+  let nextAssetId = 200;
+  const uploads = new Map<
+    number,
+    { fileName: string; contentType: string; fileSize: number; mediaType: string }
+  >();
+  const assets = new Map<
+    number,
+    { assetId: number; fileName: string; mimeType: string; fileSize: number; mediaType: string }
+  >();
+  type MockPost = {
+    id: number;
+    websiteId: number;
+    authorId: number;
+    slug: string;
+    title: string;
+    content: string;
+    excerpt: string | null;
+    status: string;
+    version: number;
+    publishedAt: string | null;
+    coverAssetId: number | null;
+    blocks: Array<{ type: string; [key: string]: unknown }>;
+  };
+  const postState: { post: MockPost | null } = { post: null };
+  let memberCanReadMedia = true;
+
+  const ticketFor = (requestUrl: string, assetId: number) => ({
+    url: new URL(`/mock-storage/asset-${assetId}`, requestUrl).href,
+    httpMethod: 'GET',
+    expiresAt: expiresAt(),
+    requiredHeaders: {},
+  });
+
+  const server = siteServer();
+  server.state.site = { ...recordedSite, isPublished: true, visibility: 'PUBLIC' };
+  const traffic = await serve(page, rec, {
+    'GET /clans/3/website': server.read,
+    'POST /clans/3/website/media/uploads': (route, call) => {
+      const body = call.body as { fileName: string; contentType: string; fileSize: number };
+      const uploadId = ++nextUploadId;
+      const mediaType = body.contentType.startsWith('image/')
+        ? 'IMAGE'
+        : body.contentType.startsWith('video/')
+          ? 'VIDEO'
+          : 'DOCUMENT';
+      uploads.set(uploadId, { ...body, mediaType });
+      return route.fulfill({
+        status: 201,
+        json: envelope(201, {
+          uploadId,
+          ...body,
+          mediaType,
+          upload: {
+            url: new URL(`/mock-storage/upload-${uploadId}`, route.request().url()).href,
+            httpMethod: 'PUT',
+            expiresAt: expiresAt(),
+            requiredHeaders: { 'content-type': body.contentType },
+          },
+        }),
+      });
+    },
+    'POST /clans/3/website/media/uploads/101/finalize': (route) => {
+      const meta = uploads.get(101)!;
+      const asset = {
+        assetId: ++nextAssetId,
+        mediaType: meta.mediaType,
+        mimeType: meta.contentType,
+        fileSize: meta.fileSize,
+        fileName: meta.fileName,
+      };
+      assets.set(asset.assetId, asset);
+      stored.set(`/mock-storage/asset-${asset.assetId}`, stored.get('/mock-storage/upload-101')!);
+      return route.fulfill({ json: envelope(200, asset) });
+    },
+    'POST /clans/3/website/media/uploads/102/finalize': (route) => {
+      const meta = uploads.get(102)!;
+      const asset = {
+        assetId: ++nextAssetId,
+        mediaType: meta.mediaType,
+        mimeType: meta.contentType,
+        fileSize: meta.fileSize,
+        fileName: meta.fileName,
+      };
+      assets.set(asset.assetId, asset);
+      stored.set(`/mock-storage/asset-${asset.assetId}`, stored.get('/mock-storage/upload-102')!);
+      return route.fulfill({ json: envelope(200, asset) });
+    },
+    'POST /clans/3/website/media/uploads/103/finalize': (route) => {
+      const meta = uploads.get(103)!;
+      const asset = {
+        assetId: ++nextAssetId,
+        mediaType: meta.mediaType,
+        mimeType: meta.contentType,
+        fileSize: meta.fileSize,
+        fileName: meta.fileName,
+      };
+      assets.set(asset.assetId, asset);
+      stored.set(`/mock-storage/asset-${asset.assetId}`, stored.get('/mock-storage/upload-103')!);
+      return route.fulfill({ json: envelope(200, asset) });
+    },
+    'GET /clans/3/website/media/201/download': (route) =>
+      route.fulfill({ json: envelope(200, ticketFor(route.request().url(), 201)) }),
+    'GET /clans/3/website/media/202/download': (route) =>
+      route.fulfill({ json: envelope(200, ticketFor(route.request().url(), 202)) }),
+    'GET /clans/3/website/media/203/download': (route) =>
+      route.fulfill({ json: envelope(200, ticketFor(route.request().url(), 203)) }),
+    'POST /clans/3/website/posts': (route, call) => {
+      const body = call.body as {
+        slug: string;
+        title: string;
+        excerpt: string | null;
+        coverAssetId?: number | null;
+        blocks: Array<{ type: string; text?: string; assetId?: number; caption?: string }>;
+      };
+      const enrichedBlocks = body.blocks.map((block) => {
+        if (block.type === 'TEXT') return block;
+        const meta = assets.get(block.assetId!)!;
+        return {
+          ...block,
+          mimeType: meta.mimeType,
+          fileSize: meta.fileSize,
+          fileName: meta.fileName,
+        };
+      });
+      postState.post = {
+        id: 901,
+        websiteId: recordedSite.id,
+        authorId: 1,
+        slug: body.slug,
+        title: body.title,
+        content: 'Bài viết có ảnh bìa và khối đa phương tiện.',
+        excerpt: body.excerpt,
+        status: 'DRAFT',
+        version: 0,
+        publishedAt: null,
+        coverAssetId: body.coverAssetId ?? null,
+        blocks: enrichedBlocks,
+      };
+      return route.fulfill({ status: 201, json: envelope(201, postState.post) });
+    },
+    'POST /clans/3/website/posts/901/publish': (route) => {
+      postState.post = {
+        ...postState.post!,
+        status: 'PUBLISHED',
+        version: 1,
+        publishedAt: '2026-12-01T10:00:00Z',
+      };
+      return route.fulfill({ json: envelope(200, postState.post) });
+    },
+    'GET /clans/3/website/posts': (route) =>
+      route.fulfill({ json: envelope(200, paged(postState.post ? [postState.post] : [], 10)) }),
+    'GET /clans/3/website/content': answer(200, readerSite),
+    'GET /clans/3/website/content/posts': (route) =>
+      route.fulfill({
+        json: envelope(
+          200,
+          paged(
+            postState.post
+              ? [
+                  {
+                    slug: postState.post.slug,
+                    title: postState.post.title,
+                    excerpt: postState.post.excerpt,
+                    publishedAt: postState.post.publishedAt,
+                  },
+                ]
+              : [],
+            10,
+          ),
+        ),
+      }),
+    'GET /clans/3/website/content/posts/le-gio-to-ho-le': (route) =>
+      route.fulfill({ json: envelope(200, postState.post) }),
+    'GET /clans/3/website/content/posts/le-gio-to-ho-le/media/201/download': (route) =>
+      memberCanReadMedia
+        ? route.fulfill({ json: envelope(200, ticketFor(route.request().url(), 201)) })
+        : route.fulfill({ status: 404, json: envelope(404, null, 'RESOURCE_NOT_FOUND') }),
+    'GET /clans/3/website/content/posts/le-gio-to-ho-le/media/202/download': (route) =>
+      memberCanReadMedia
+        ? route.fulfill({ json: envelope(200, ticketFor(route.request().url(), 202)) })
+        : route.fulfill({ status: 404, json: envelope(404, null, 'RESOURCE_NOT_FOUND') }),
+    'GET /clans/3/website/content/posts/le-gio-to-ho-le/media/203/download': (route) =>
+      memberCanReadMedia
+        ? route.fulfill({ json: envelope(200, ticketFor(route.request().url(), 203)) })
+        : route.fulfill({ status: 404, json: envelope(404, null, 'RESOURCE_NOT_FOUND') }),
+  });
+
+  await signIn(page, rec);
+  await go(page, '/website/edit');
+  await page.getByRole('button', { name: 'Viết bài mới' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Viết bài mới' });
+  await dialog.getByLabel(/^Tiêu đề/).fill('Lễ giỗ tổ họ Lê');
+  await dialog.getByLabel(/^Tóm tắt/).fill('Kèm ảnh bìa, ảnh và tài liệu PDF');
+
+  // Invalid file type rejected client-side before upload ticket request.
+  const fileInputs = dialog.locator('input[type="file"]');
+  await fileInputs.nth(1).setInputFiles({
+    name: 'bad.html',
+    mimeType: 'text/html',
+    buffer: Buffer.from('<html>no</html>'),
+  });
+  await expect(dialog.getByRole('alert')).toContainText('Chỉ hỗ trợ ảnh JPEG, PNG hoặc WebP');
+
+  // Upload cover image (101 -> 201), content image (102 -> 202), PDF (103 -> 203).
+  await fileInputs.nth(0).setInputFiles({
+    name: 'bia.png',
+    mimeType: 'image/png',
+    buffer: pngBytes,
+  });
+  await expect(dialog.getByText('Đã chọn ảnh bìa')).toBeVisible();
+
+  await dialog.locator('.api-composer-block textarea').fill('Mở đầu lễ giỗ tổ.');
+
+  await fileInputs.nth(1).setInputFiles({
+    name: 'nha-tho.png',
+    mimeType: 'image/png',
+    buffer: pngBytes,
+  });
+  await expect(dialog.getByText('#2 · Ảnh')).toBeVisible();
+
+  await fileInputs.nth(3).setInputFiles({
+    name: 'van-khan.pdf',
+    mimeType: 'application/pdf',
+    buffer: pdfBytes,
+  });
+  await expect(dialog.getByText('#3 · Tài liệu PDF')).toBeVisible();
+
+  // Add caption to photo block and move photo block above text block.
+  await dialog.getByPlaceholder('Ví dụ: Lễ dâng hương ngày giỗ tổ').first().fill('Ảnh nhà thờ họ');
+  await dialog.getByRole('button', { name: 'Chuyển khối 2 lên' }).click();
+  await expect(dialog.getByText('#1 · Ảnh')).toBeVisible();
+  await expect(dialog.getByText('#2 · Đoạn văn')).toBeVisible();
+
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByRole('button', { name: 'Lưu và đăng' }).click();
+  await expect(dialog).toBeHidden();
+
+  expect(postState.post).toBeTruthy();
+  expect(postState.post?.coverAssetId).toBe(201);
+  expect(postState.post?.blocks.map((b) => b.type)).toEqual(['IMAGE', 'TEXT', 'FILE']);
+
+  // Member portal renders cover, ordered image, text, and PDF card.
+  await go(page, '/website?post=le-gio-to-ho-le');
+  await expect(page.getByRole('heading', { level: 1, name: 'Lễ giỗ tổ họ Lê' })).toBeVisible();
+  await expect(page.locator('.api-post-cover img')).toBeVisible();
+  await expect(page.getByText('Ảnh nhà thờ họ')).toBeVisible();
+  await expect(page.getByText('Mở đầu lễ giỗ tổ.')).toBeVisible();
+  await expect(page.getByText('van-khan.pdf')).toBeVisible();
+  await page.getByRole('button', { name: 'Tải xuống' }).click();
+
+  // Revoking post media access shows friendly error instead of broken/cached download.
+  memberCanReadMedia = false;
+  await page.getByRole('button', { name: 'Tải xuống' }).click();
+  await expect(page.locator('.api-post-file-card').getByRole('alert')).toBeVisible();
+  expect(traffic.misses).toEqual([]);
+});
+
+test('section 3 selection save error shows save failure title instead of load failure title', async ({
+  page,
+}) => {
+  const server = siteServer();
+  const traffic = await serve(page, rec, {
+    'GET /clans/3/website': server.read,
+    'GET /clans/3/website/selection': answer(200, {
+      configured: false,
+      version: recordedSite.version,
+      treeIds: [],
+      eventIds: [],
+      albumIds: [],
+    }),
+    'PUT /clans/3/website/selection': (route) =>
+      route.fulfill({
+        status: 400,
+        json: envelope(400, null, 'WEBSITE_INVALID_REQUEST'),
+      }),
+  });
+  await signIn(page, rec);
+  await go(page, '/website/edit');
+  const section = page.locator('section', { hasText: 'Nội dung hiển thị' });
+  await section.locator('input[type="checkbox"]').first().check();
+  await section.getByRole('button', { name: 'Lưu nội dung hiển thị' }).click();
+  const alert = section.getByRole('alert');
+  await expect(alert).toContainText('Chưa lưu được nội dung hiển thị');
+  expect(traffic.misses).toEqual([]);
+});
+
+test('long album names and guest visibility stay on separate rows on mobile', async ({ page }) => {
+  const name = 'Cấp Giấy chứng nhận đủ điều kiện buôn bán thuốc bảo vệ thực vật';
+  const server = siteServer();
+  await serve(page, rec, {
+    'GET /clans/3/website': server.read,
+    'GET /clans/3/website/selection': answer(200, {
+      configured: true,
+      version: recordedSite.version,
+      treeIds: [],
+      eventIds: [],
+      albumIds: [77],
+      guestEventIds: [],
+      guestAlbumIds: [77],
+    }),
+    'GET /clans/3/media-albums': answer(200, paged([{ id: 77, clanId: 3, name }], 100)),
+  });
+  await signIn(page, rec);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await go(page, '/website/edit');
+  const album = page.getByRole('group', { name: 'Album ảnh' }).locator('.api-selection-item');
+  await expect(album.getByText(name)).toBeVisible();
+  await expect(album.getByText('Cho khách xem trên trang công khai')).toBeVisible();
+  const bounds = await album.evaluate((node) => {
+    const title = node.querySelector('.api-selection-item-name')!.getBoundingClientRect();
+    const guest = node.querySelector('.api-selection-item-guest')!.getBoundingClientRect();
+    return {
+      titleBottom: title.bottom,
+      guestTop: guest.top,
+      right: Math.max(title.right, guest.right),
+    };
+  });
+  expect(bounds.guestTop).toBeGreaterThanOrEqual(bounds.titleBottom);
+  expect(bounds.right).toBeLessThanOrEqual(390);
+  await expectNoSideScroll(page);
 });

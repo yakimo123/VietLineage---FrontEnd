@@ -15,24 +15,17 @@ import { formatServerDateTime, type BackendMembership } from '@/features/backend
 import { PersonPortrait } from '@/features/backend-members/PersonPortrait';
 import { foldVietnamese } from '@/features/backend-members/MemberPicker';
 import { ApiAdminHeader, OwnerOnly } from './AdminFrame';
-import {
-  useAccountNames,
-  useClanMemberships,
-  useClanRoles,
-  useCommitteeTerms,
-  useInvitations,
-} from './queries';
+import { useAccountNames, useClanMemberships, useClanRoles, useInvitations } from './queries';
 import { AccountPortrait } from './AccountPortrait';
 import { invitationTexts, membershipTexts, roleText } from './roles';
 import { CommitteeTermsPanel } from './CommitteeTermsPanel';
-import { MemberAccessDrawer, currentCommitteePositions } from './MemberAccessDrawer';
-import { committeeAppointmentTitle } from './committee-text';
+import { MemberAccessDrawer } from './MemberAccessDrawer';
 
 type StatusFilter = 'ACTIVE' | 'PENDING' | 'INACTIVE' | 'REMOVED' | 'BANNED' | 'all';
 
 const permissionTabs = [
-  { key: 'members', label: 'Thành viên & quyền' },
-  { key: 'committee', label: 'Ban liên lạc' },
+  { key: 'members', label: 'Tài khoản & quyền' },
+  { key: 'committee', label: 'Nhiệm kỳ & chức vụ' },
   { key: 'invitations', label: 'Lời mời' },
 ] as const;
 type TabKey = (typeof permissionTabs)[number]['key'];
@@ -92,7 +85,6 @@ function Permissions() {
   const allActive = useClanMemberships(clanId, 'ACTIVE');
   const roles = useClanRoles(clanId);
   const invitations = useInvitations(clanId);
-  const terms = useCommitteeTerms(clanId);
   const names = useAccountNames(clanId, tree?.id);
   const rows = useMemo(() => {
     const words = foldVietnamese(search).split(/\s+/).filter(Boolean);
@@ -108,7 +100,6 @@ function Permissions() {
   const pendingInvites = (invitations.data?.content ?? []).filter(
     (item) => item.status === 'PENDING',
   );
-  const currentTerm = terms.data?.find((term) => term.status === 'CURRENT');
   const me = Number(session?.user.id);
   const hasFilters = Boolean(search || roleFilter !== 'all' || status !== 'ACTIVE');
   useEffect(() => {
@@ -140,26 +131,28 @@ function Permissions() {
     <div className="administration-page">
       <ApiAdminHeader
         title="Thành viên & phân quyền"
-        description="Quản lý quyền truy cập, liên kết hồ sơ gia phả và chức vụ trong dòng họ."
+        description="Quản lý tài khoản tham gia dòng họ, quyền truy cập và người giữ chức vụ theo từng nhiệm kỳ."
         actions={
-          <>
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={() => setDialog('add')}
-            >
-              <UserPlus size={16} aria-hidden="true" />
-              Thêm tài khoản có sẵn
-            </button>
-            <button
-              className={`button ${tab === 'committee' ? 'button-secondary' : 'button-primary'}`}
-              type="button"
-              onClick={() => setDialog('invite')}
-            >
-              <MailPlus size={17} aria-hidden="true" />
-              Mời thành viên
-            </button>
-          </>
+          tab === 'committee' ? undefined : (
+            <>
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => setDialog('add')}
+              >
+                <UserPlus size={16} aria-hidden="true" />
+                Thêm tài khoản có sẵn
+              </button>
+              <button
+                className="button button-primary"
+                type="button"
+                onClick={() => setDialog('invite')}
+              >
+                <MailPlus size={17} aria-hidden="true" />
+                Mời thành viên
+              </button>
+            </>
+          )
         }
       />
       {feedback && (
@@ -207,6 +200,11 @@ function Permissions() {
       >
         {tab === 'members' ? (
           <section className="card api-permission-surface">
+            <p className="api-permission-explainer">
+              Danh sách này quản lý <strong>tài khoản và quyền truy cập</strong> của người trong
+              dòng họ. Người giữ chức vụ được ghi riêng ở mục “Nhiệm kỳ & chức vụ”; chức vụ không tự
+              cấp quyền quản trị.
+            </p>
             <div className="api-members-toolbar">
               <label className="admin-search">
                 <Search size={18} />
@@ -273,8 +271,7 @@ function Permissions() {
                   <thead>
                     <tr>
                       <th>Thành viên</th>
-                      <th>Vai trò trong dòng họ</th>
-                      <th>Chức vụ ban liên lạc</th>
+                      <th>Quyền tài khoản</th>
                       <th>Trạng thái</th>
                       <th>
                         <span className="sr-only">Thao tác</span>
@@ -285,14 +282,6 @@ function Permissions() {
                     {rows.map((row) => {
                       const person = names.nameOf(row.userId);
                       const role = roles.data?.find((item) => item.id === row.roleId);
-                      const positions = currentTerm
-                        ? currentCommitteePositions(
-                            currentTerm,
-                            row.userId,
-                            person.memberId,
-                            person.linkPending,
-                          ).filter((appointment) => !appointment.endDate)
-                        : [];
                       return (
                         <tr key={row.id} className={selectedId === row.userId ? 'is-selected' : ''}>
                           <td>
@@ -326,17 +315,6 @@ function Permissions() {
                                 ? `Tham gia ${formatServerDateTime(row.joinedAt)?.split(' · ')[0]}`
                                 : ''}
                             </small>
-                          </td>
-                          <td className="api-member-positions">
-                            {terms.isPending ? (
-                              <span className="muted">Đang tải…</span>
-                            ) : terms.isError ? (
-                              <span className="muted">—</span>
-                            ) : positions.length ? (
-                              positions.map(committeeAppointmentTitle).join(', ')
-                            ) : (
-                              <span className="muted">Chưa có</span>
-                            )}
                           </td>
                           <td>
                             <Badge

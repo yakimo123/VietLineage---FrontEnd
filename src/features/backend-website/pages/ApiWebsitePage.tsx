@@ -1,4 +1,5 @@
-import { useLayoutEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -23,6 +24,7 @@ import { formatServerDateTime } from '@/features/backend-clan/model';
 import { useClanMemberTotal, useTreeGraph } from '@/features/backend-genealogy/queries';
 import { treeGenerations } from '@/features/backend-genealogy/generations';
 import { eventDateParts, eventWeekday, vietnamWallClock } from '@/features/backend-events/model';
+import { backendEventsRepository } from '@/features/backend-events/repository';
 import {
   daysLeftLabel,
   eventTypeLabels,
@@ -39,6 +41,7 @@ import {
   useSitePost,
   useSitePostIntent,
   useSitePosts,
+  useSiteSelection,
 } from '../queries';
 import { intentProps } from '@/shared/lib/intent';
 import { ScreenTransition, Shared, sharedName } from '@/shared/lib/shared-transition';
@@ -46,6 +49,9 @@ import { paragraphs, readingMinutes, summaryOf } from './website-text';
 import { themePresentation } from '../model';
 import { SiteStage } from './SiteStage';
 import { WebsiteTreeView } from './WebsiteTreeView';
+import { WebsiteAlbums } from './WebsiteAlbums';
+import { WebsitePostContent } from './WebsitePostContent';
+import { backendWebsiteRepository as repository } from '../repository';
 import './api-website.css';
 
 const dateOnly = (value?: string | null) => formatServerDateTime(value)?.split(' · ')[0];
@@ -59,10 +65,11 @@ const CLAN_ATMOSPHERE: Partial<Record<string, HeritageAtmosphereVariant>> = {
   GARDEN: 'clan-garden',
 };
 
-type SiteTab = 'home' | 'tree' | 'events' | 'posts';
+type SiteTab = 'home' | 'tree' | 'events' | 'posts' | 'albums';
 
 function parseSiteTab(value: string | null): SiteTab {
-  if (value === 'tree' || value === 'events' || value === 'posts') return value;
+  if (value === 'tree' || value === 'events' || value === 'posts' || value === 'albums')
+    return value;
   return 'home';
 }
 
@@ -86,6 +93,7 @@ export function ApiWebsitePage() {
   const [tabSwitched, setTabSwitched] = useState(false);
 
   const site = useSiteContent(clanId);
+  const selection = useSiteSelection(clanId, Boolean(site.data));
   const posts = useSitePosts(clanId, Boolean(site.data));
   const warm = useSitePostIntent(clanId);
 
@@ -149,6 +157,17 @@ export function ApiWebsitePage() {
       </div>
     );
 
+  if (selection.isPending)
+    return <WorkspaceSkeleton rows={3} variant="cards" label="Đang tải nội dung trang dòng họ…" />;
+  if (selection.isError)
+    return (
+      <WorkspaceProblem
+        error={selection.error}
+        scope="nội dung trang dòng họ"
+        retry={() => void selection.refetch()}
+      />
+    );
+
   const presentation = themePresentation(site.data.theme, site.data.themeConfiguration);
   const themeStyle = presentation.style as CSSProperties | undefined;
   const list = posts.data?.pages.flatMap((page) => page.content) ?? [];
@@ -195,6 +214,16 @@ export function ApiWebsitePage() {
         }}
       >
         Bài viết
+      </Link>
+      <Link
+        to="/website?tab=albums"
+        aria-current={activeTab === 'albums' ? 'page' : undefined}
+        onClick={(event) => {
+          event.preventDefault();
+          goTab('albums');
+        }}
+      >
+        Album
       </Link>
     </nav>
   );
@@ -277,9 +306,16 @@ export function ApiWebsitePage() {
                 memberId={memberId}
                 onSelectMember={openMember}
                 onClearMember={clearMember}
+                selectedTreeIds={selection.data.configured ? selection.data.treeIds : null}
               />
             ) : activeTab === 'events' ? (
-              <UpcomingEvents clanId={clanId} expanded />
+              <UpcomingEvents
+                clanId={clanId}
+                expanded
+                selectedEventIds={selection.data.configured ? selection.data.eventIds : null}
+              />
+            ) : activeTab === 'albums' ? (
+              <WebsiteAlbums selectedIds={selection.data.albumIds} />
             ) : activeTab === 'posts' ? (
               <section
                 id="bai-viet"
@@ -331,8 +367,9 @@ export function ApiWebsitePage() {
                 </section>
                 <ClanStats
                   clanId={clanId}
-                  treeId={tree?.id}
+                  treeId={selection.data.configured ? selection.data.treeIds[0] : tree?.id}
                   postCount={totalPosts}
+                  selectedEventIds={selection.data.configured ? selection.data.eventIds : null}
                   onOpenTab={goTab}
                 />
                 <section
@@ -345,7 +382,10 @@ export function ApiWebsitePage() {
                   </h2>
                   <PostsGrid posts={posts} list={list} isOwner={Boolean(isOwner)} warm={warm} />
                 </section>
-                <UpcomingEvents clanId={clanId} />
+                <UpcomingEvents
+                  clanId={clanId}
+                  selectedEventIds={selection.data.configured ? selection.data.eventIds : null}
+                />
               </>
             )}
           </div>
@@ -473,18 +513,20 @@ function ClanStats({
   clanId,
   treeId,
   postCount,
+  selectedEventIds,
   onOpenTab,
 }: {
   clanId: number;
   treeId: number | undefined;
   postCount: number;
+  selectedEventIds: number[] | null;
   onOpenTab: (tab: SiteTab) => void;
 }) {
   const { trees } = useActiveClan();
   const treeGraph = useTreeGraph(treeId);
   // Every tree of the clan, as the dashboard counts it, not only the tree open right now.
   const memberTotal = useClanMemberTotal(trees);
-  const upcoming = useUpcomingEvents(clanId);
+  const upcoming = useUpcomingEvents(clanId, selectedEventIds === null);
   const generations = useMemo(
     () => (treeGraph.data ? treeGenerations(treeGraph.data) : null),
     [treeGraph.data],
@@ -551,8 +593,12 @@ function ClanStats({
           <CalendarDays size={18} />
         </span>
         <div>
-          <strong>{upcoming.data?.totalElements ?? upcoming.data?.content.length ?? 0}</strong>
-          <span>Sự kiện sắp tới</span>
+          <strong>
+            {selectedEventIds === null
+              ? (upcoming.data?.totalElements ?? 0)
+              : selectedEventIds.length}
+          </strong>
+          <span>{selectedEventIds === null ? 'Sự kiện sắp tới' : 'Sự kiện trên trang'}</span>
         </div>
       </Link>
     </section>
@@ -564,11 +610,46 @@ function ClanStats({
  * and where on the right. BE cc80755 gives members no lunar date for an event (only the owner's
  * memorial preview converts dates), so none is shown or worked out here.
  */
-function UpcomingEvents({ clanId, expanded = false }: { clanId: number; expanded?: boolean }) {
+function UpcomingEvents({
+  clanId,
+  expanded = false,
+  selectedEventIds,
+}: {
+  clanId: number;
+  expanded?: boolean;
+  selectedEventIds: number[] | null;
+}) {
   // The home page shows the next three; the Sự kiện tab lists what the count on the home page counts.
-  const events = useUpcomingEvents(clanId, true, expanded ? 20 : 3);
-  const list = events.data?.content ?? [];
-  const total = events.data?.totalElements ?? list.length;
+  const events = useUpcomingEvents(clanId, selectedEventIds === null, expanded ? 20 : 3);
+  const { userId } = useActiveClan();
+  const chosen = useQuery({
+    queryKey: ['api', userId, 'website-selected-events', clanId, selectedEventIds],
+    queryFn: async ({ signal }) =>
+      (
+        await Promise.all(
+          selectedEventIds!.map(async (id) => {
+            try {
+              return await backendEventsRepository.detail(clanId, id, signal);
+            } catch (error) {
+              if (isMissing(error)) return null;
+              throw error;
+            }
+          }),
+        )
+      )
+        .filter((event): event is NonNullable<typeof event> => event !== null)
+        .filter((event) => event.status === 'PUBLISHED'),
+    enabled: selectedEventIds !== null,
+    retry: false,
+  });
+  const list =
+    selectedEventIds === null
+      ? (events.data?.content ?? [])
+      : (chosen.data ?? []).slice(0, expanded ? 20 : 3);
+  const total =
+    selectedEventIds === null
+      ? (events.data?.totalElements ?? list.length)
+      : (chosen.data?.length ?? 0);
   const places = useLocations(
     clanId,
     list.some((event) => event.locationId),
@@ -578,16 +659,20 @@ function UpcomingEvents({ clanId, expanded = false }: { clanId: number; expanded
   return (
     <section id="su-kien" className="api-clan-site-block" aria-labelledby="site-events-title">
       <h2 id="site-events-title" className="api-clan-site-brush">
-        {expanded ? 'Lịch sự kiện dòng họ' : 'Sự kiện sắp tới'}
+        {selectedEventIds !== null
+          ? 'Sự kiện dòng họ'
+          : expanded
+            ? 'Lịch sự kiện dòng họ'
+            : 'Sự kiện sắp tới'}
       </h2>
-      {events.isPending ? (
+      {(selectedEventIds === null ? events.isPending : chosen.isPending) ? (
         <WorkspaceSkeleton rows={2} label="Đang tải sự kiện…" />
-      ) : events.isError ? (
+      ) : (selectedEventIds === null ? events.isError : chosen.isError) ? (
         <WorkspaceProblem
-          error={events.error}
+          error={selectedEventIds === null ? events.error : chosen.error}
           scope="sự kiện"
           compact
-          retry={() => void events.refetch()}
+          retry={() => void (selectedEventIds === null ? events.refetch() : chosen.refetch())}
         />
       ) : list.length ? (
         <>
@@ -652,6 +737,11 @@ function UpcomingEvents({ clanId, expanded = false }: { clanId: number; expanded
 
 function PostReader({ clanId, slug }: { clanId: number; slug: string }) {
   const post = useSitePost(clanId, slug);
+  const resolveMemberPostMedia = useCallback(
+    (assetId: number, disposition: 'inline' | 'attachment', signal?: AbortSignal) =>
+      repository.memberPostMediaDownload(clanId, slug, assetId, disposition, signal),
+    [clanId, slug],
+  );
   // Before the new screen is pictured (view transitions), so the title lands where it stays.
   useLayoutEffect(() => {
     window.scrollTo({ top: 0 });
@@ -692,11 +782,13 @@ function PostReader({ clanId, slug }: { clanId: number; slug: string }) {
             </h1>
             {post.data.excerpt?.trim() && <p className="api-site-lead">{post.data.excerpt}</p>}
           </header>
-          <div className="api-site-article-body">
-            {paragraphs(post.data.content).map((text, index) => (
-              <p key={index}>{text}</p>
-            ))}
-          </div>
+          <WebsitePostContent
+            title={post.data.title}
+            content={post.data.content}
+            coverAssetId={post.data.coverAssetId}
+            blocks={post.data.blocks}
+            resolveDownload={resolveMemberPostMedia}
+          />
           <footer>
             <span>Bài viết đăng trên trang dòng họ.</span>
             <Link className="text-link" to="/website?tab=posts">
