@@ -407,6 +407,128 @@ async function openConsole(page: Page, extra: Record<string, Handler> = {}) {
   return { state, traffic, errors };
 }
 
+test('an administrator lists, opens, creates and updates website themes', async ({
+  page,
+}, testInfo) => {
+  const path = '/admin/website-themes';
+  const configuration = {
+    layout: 'DEFAULT',
+    font: 'BE_VIETNAM_PRO',
+    primaryColor: '#164734',
+    backgroundColor: '#FFF9EE',
+    textColor: '#172D24',
+    accentColor: '#B58A42',
+    backgroundImageUrl: null,
+  };
+  const defaultTheme = {
+    id: 1,
+    code: 'DEFAULT',
+    name: 'Mặc định',
+    description: 'Giao diện ban đầu',
+    previewImageUrl: null,
+    active: true,
+    version: 0,
+    configuration,
+  };
+  let custom = {
+    ...defaultTheme,
+    id: 2,
+    code: 'VUON_XANH',
+    name: 'Vườn xanh',
+    active: false,
+    previewImageUrl: 'https://example.test/theme.png',
+  };
+  let created = false;
+  let conflict = true;
+  const { traffic, errors } = await openConsole(page, {
+    [`GET ${path}`]: (route) =>
+      route.fulfill({
+        json: envelope(200, paged(created ? [defaultTheme, custom] : [defaultTheme])),
+      }),
+    [`GET ${path}/1`]: answer(200, defaultTheme),
+    [`GET ${path}/2`]: (route) => route.fulfill({ json: envelope(200, custom) }),
+    [`POST ${path}`]: (route, call) => {
+      if ((call.body as { code: string }).code === 'DEFAULT')
+        return route.fulfill({
+          status: 409,
+          json: envelope(409, null, 'WEBSITE_THEME_CODE_CONFLICT'),
+        });
+      custom = { ...custom, ...(call.body as Partial<typeof custom>) };
+      created = true;
+      return route.fulfill({ status: 201, json: envelope(201, custom) });
+    },
+    [`PATCH ${path}/2`]: (route, call) => {
+      if (conflict) {
+        conflict = false;
+        custom = { ...custom, name: 'Bản mới trên hệ thống', version: 1 };
+        return route.fulfill({
+          status: 409,
+          json: envelope(409, null, 'WEBSITE_VERSION_CONFLICT'),
+        });
+      }
+      custom = { ...custom, ...(call.body as Partial<typeof custom>), version: 2 };
+      return route.fulfill({ json: envelope(200, custom) });
+    },
+  });
+  await page.getByRole('tab', { name: 'Giao diện website' }).click();
+  await expect(page.getByText('Mặc định', { exact: true }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Sửa Mặc định' }).click();
+  let dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Mã giao diện')).toHaveJSProperty('readOnly', true);
+  await expect(dialog.getByLabel('Cho phép dòng họ chọn')).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Đóng' }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Thêm giao diện' }).click();
+  await dialog.getByLabel('Mã giao diện').fill('DEFAULT');
+  await dialog.getByLabel('Tên giao diện').fill('Vườn xanh');
+  await dialog.getByLabel('Mô tả').fill('Mẫu thử quản trị');
+  await dialog.getByLabel('Đường dẫn ảnh xem trước').fill('https://example.test/theme.png');
+  await dialog.getByLabel('Cho phép dòng họ chọn').uncheck();
+  await dialog.getByRole('button', { name: 'Tạo giao diện' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Mã giao diện đã được dùng');
+  await expect(dialog.getByLabel('Tên giao diện')).toHaveValue('Vườn xanh');
+  await dialog.getByLabel('Mã giao diện').fill('VUON_XANH');
+  await dialog.getByRole('button', { name: 'Tạo giao diện' }).click();
+  await expect(page.getByRole('row', { name: /VUON_XANH/ })).toContainText('Đã tắt');
+  expect(traffic.writes.at(-1)).toMatchObject({
+    method: 'POST',
+    path,
+    headers: { 'content-type': 'application/json' },
+    body: { code: 'VUON_XANH', active: false, configuration },
+  });
+  const listRead = traffic.calls.find((call) => call.method === 'GET' && call.path === path);
+  expect(Object.fromEntries(listRead!.query)).toEqual({ page: '0', size: '20' });
+  await page.screenshot({ path: testInfo.outputPath('platform-website-themes-1280x720.png') });
+
+  await page.getByRole('button', { name: 'Sửa Vườn xanh' }).click();
+  dialog = page.getByRole('dialog', { name: 'Chi tiết giao diện' });
+  await dialog.getByLabel('Tên giao diện').fill('Bản đang nhập');
+  await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('vừa được cập nhật');
+  await expect(dialog.getByLabel('Tên giao diện')).toHaveValue('Bản đang nhập');
+  await expect(dialog.getByRole('button', { name: 'Lưu thay đổi' })).toBeDisabled();
+  const countDetails = () =>
+    traffic.calls.filter((call) => call.method === 'GET' && call.path === `${path}/2`).length;
+  const beforeReload = countDetails();
+  expect(beforeReload).toBeGreaterThan(0);
+  await dialog.getByRole('button', { name: 'Tải bản mới và bỏ bản đang nhập' }).click();
+  await expect(dialog.getByLabel('Tên giao diện')).toHaveValue('Bản mới trên hệ thống');
+  await dialog.getByLabel('Đường dẫn ảnh xem trước').fill('');
+  await dialog.getByLabel('Cho phép dòng họ chọn').check();
+  await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click();
+  await expect(page.getByRole('row', { name: /VUON_XANH/ })).toContainText('Đang bật');
+  expect(traffic.writes.at(-1)).toMatchObject({
+    method: 'PATCH',
+    path: `${path}/2`,
+    headers: { 'content-type': 'application/json' },
+  });
+  expect(traffic.writes.at(-1)?.body).toEqual({ version: 1, active: true, previewImageUrl: null });
+  expect(countDetails()).toBeGreaterThan(beforeReload);
+  expect(traffic.unauthorized).toEqual([]);
+  expect(traffic.misses).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test('a confirmed administrator reads the figures and locks an account with a recorded reason', async ({
   page,
 }, testInfo) => {

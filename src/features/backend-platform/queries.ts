@@ -7,10 +7,49 @@ import type { AdminUser, UserStatus } from './model';
 
 const base = (userId: string) => ['api', userId, 'platform'] as const;
 const list = { placeholderData: keepPreviousData, retry: false, staleTime: 20_000 } as const;
+const websiteThemesKey = (userId: string) => [...base(userId), 'website-themes'] as const;
 
 function useUserId() {
   const { session } = useSession();
   return session?.user.id ?? 'anonymous';
+}
+
+export function usePlatformWebsiteThemes(page: number) {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: [...websiteThemesKey(userId), page],
+    queryFn: ({ signal }) => repository.websiteThemes(page, signal),
+    ...list,
+  });
+}
+
+export function usePlatformWebsiteTheme(id: number | null) {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: [...base(userId), 'website-theme', id],
+    queryFn: ({ signal }) => repository.websiteTheme(id!, signal),
+    enabled: id !== null,
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
+export function useRefreshWebsiteThemes() {
+  const client = useQueryClient();
+  const userId = useUserId();
+  return () =>
+    Promise.all(
+      [
+        websiteThemesKey(userId),
+        [...base(userId), 'audit'],
+        ['api', userId, 'website-themes'],
+        ['api', userId, 'website'],
+        ['api', userId, 'site'],
+        ['website-sharing'],
+      ].map((queryKey) => client.invalidateQueries({ queryKey })),
+    );
 }
 
 /** Whether the server treats this account as a platform administrator (asked once a session). */

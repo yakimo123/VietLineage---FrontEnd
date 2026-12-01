@@ -52,6 +52,7 @@ import {
 import './platform.css';
 import { ApiPlatformLayout } from './ApiPlatformLayout';
 import { platformSections as tabs } from './platform-navigation';
+import { WebsiteThemeAdmin } from './WebsiteThemeAdmin';
 type Tab = (typeof tabs)[number]['key'];
 
 /**
@@ -134,6 +135,8 @@ function Console({ me }: { me: number }) {
           <Clans />
         ) : tab === 'subscription' ? (
           <Subscription />
+        ) : tab === 'website-themes' ? (
+          <WebsiteThemeAdmin />
         ) : (
           <Audit />
         )}

@@ -1,6 +1,14 @@
 import { z } from 'zod';
 import { ApiError, apiDataRequest } from '@/shared/api/client';
 import { requestPageSchema, usageSchema } from '@/features/backend-restoration/model';
+import { websiteThemeSchema } from '@/features/backend-website/model';
+import { pageSchema } from '@/features/backend-workspace/model';
+import {
+  themeCreateInput,
+  themeUpdateInput,
+  type ThemeCreate,
+  type ThemeUpdate,
+} from './website-theme-input';
 import {
   adminClanDetailSchema,
   adminUserSchema,
@@ -92,8 +100,36 @@ const planCode = z
   .regex(/^[A-Z][A-Z0-9_]{1,99}$/, 'Mã gói gồm chữ in hoa, số và dấu gạch dưới, bắt đầu bằng chữ.')
   .refine((code) => code !== 'FREE', 'Mã FREE dành cho gói miễn phí.');
 const post = (body: unknown, method = 'POST') => ({ method, body: JSON.stringify(body) });
+const websiteThemePage = pageSchema(websiteThemeSchema);
 
 export const platformRepository = {
+  websiteThemes(page: number, signal?: AbortSignal) {
+    return apiDataRequest(`/admin/website-themes?${query(page, {})}`, websiteThemePage, { signal });
+  },
+  async websiteTheme(themeId: number, signal?: AbortSignal) {
+    const result = await apiDataRequest(
+      `/admin/website-themes/${id(themeId)}`,
+      websiteThemeSchema,
+      { signal },
+    );
+    if (result.id !== themeId) throw new Error('Phản hồi không đúng giao diện vừa chọn.');
+    return result;
+  },
+  async createWebsiteTheme(values: ThemeCreate) {
+    const body = themeCreateInput.parse(values);
+    const result = await apiDataRequest('/admin/website-themes', websiteThemeSchema, post(body));
+    if (result.code !== body.code) throw new Error('Phản hồi không đúng giao diện vừa tạo.');
+    return result;
+  },
+  async updateWebsiteTheme(themeId: number, values: ThemeUpdate) {
+    const result = await apiDataRequest(
+      `/admin/website-themes/${id(themeId)}`,
+      websiteThemeSchema,
+      post(themeUpdateInput.parse(values), 'PATCH'),
+    );
+    if (result.id !== themeId) throw new Error('Phản hồi không đúng giao diện vừa sửa.');
+    return result;
+  },
   /** The caller's id when the server treats this account as a platform administrator. */
   async me(signal?: AbortSignal) {
     try {

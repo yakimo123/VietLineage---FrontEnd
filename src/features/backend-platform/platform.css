@@ -267,6 +267,14 @@
   gap: 14px;
   margin-top: 16px;
 }
+.api-platform-theme-fields {
+  display: grid;
+  gap: inherit;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 .api-platform-fieldset {
   display: grid;
   gap: 10px;

@@ -2503,3 +2503,13 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Bước tiếp theo:
   1. Duy xem ảnh 1280×720 (`CAP/VietLineage-Audit-2026-11-29/shots/p1-fe/`), rồi nói "push" để đẩy cả lát 1–6 lên `main`.
   2. Thêm màn vào test P1-12 (hồ sơ & tư liệu, đóng góp, website) và sửa chữ nhỏ ở đó.
+
+
+## Codex — 01/12/2026: quản trị giao diện website
+
+- Đối chiếu FE d994190 và BE c1825c8. Controller có sẵn bốn API cho PLATFORM_ADMIN. FE trước đó chỉ gọi danh sách theme dành cho dòng họ.
+- FE thêm tab /platform?tab=website-themes với danh sách phân trang, tải chi tiết, tạo và sửa thông qua repository typed. PATCH gửi version và các trường thay đổi. Xóa URL ảnh gửi null, mã theme cố định và giao diện DEFAULT luôn bật.
+- Khi xung đột version, form giữ dữ liệu đang nhập và yêu cầu tải bản mới trước khi lưu tiếp. Sau khi lưu, tải lại danh sách và làm mới cache giao diện website.
+- Playwright 1280×720 đã xác nhận bốn yêu cầu, JSON, trùng mã, giữ dữ liệu, tải lại khi xung đột và xóa URL ảnh. Unit toàn FE 1431/1431. WebsiteThemeIntegrationTest của BE trên H2 riêng đạt 9/9.
+- Nhánh FE `feat/platform-website-themes`.
+- Typecheck, lint, build API, build mock và check:api-build đạt. Hai spec quản trị/website Playwright đạt 30/31 lượt đầu. Ca còn lại gặp ERR_CONNECTION_REFUSED từ dev server, chạy lại riêng đạt. Các tệp mã/test chỉnh sửa qua Prettier, kiểm tra cả checkout Windows báo khác kiểu xuống dòng ở nhiều tệp có sẵn.
