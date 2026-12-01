@@ -47,8 +47,11 @@ test('the real Sandbox runtime renders bank linking and persists a campaign draf
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.locator('.desktop-sidebar a[href="/donations"]').click();
-  await expect(page.getByText('Cổng SePay (môi trường thử nghiệm)', { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: /Ngân hàng & Đối soát/ }).click();
+  await expect(page.getByText('Cổng thanh toán SePay', { exact: true })).toBeVisible();
+  await expect(page.locator('main')).not.toContainText('môi trường thử nghiệm');
   await expect(page.getByRole('button', { name: 'Liên kết ngân hàng', exact: true })).toBeEnabled();
+  await page.getByRole('tab', { name: /Đợt đóng góp & Sổ ghi nhận/ }).click();
   await page.getByRole('button', { name: 'Tạo đợt đóng góp', exact: true }).first().click();
   const name = `Kiểm tra Sandbox ${Date.now()}`;
   await page.getByLabel('Tên đợt đóng góp', { exact: true }).fill(name);
@@ -115,6 +118,7 @@ test('a real SePay hosted link opens inside the frontend iframe', async ({
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.locator('.desktop-sidebar a[href="/donations"]').click();
+  await page.getByRole('tab', { name: /Ngân hàng & Đối soát/ }).click();
   await page.getByRole('button', { name: 'Liên kết ngân hàng', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Liên kết ngân hàng qua SePay' });
   await expect(dialog).toBeVisible({ timeout: 20_000 });

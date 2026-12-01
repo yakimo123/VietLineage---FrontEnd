@@ -109,10 +109,11 @@ export function WebsiteTreeView({
     if (!viewport || !layout) return;
     const availableW = Math.max(240, viewport.clientWidth - 40);
     const availableH = Math.max(260, viewport.clientHeight - 40);
-    // Initial view fits horizontally with a readable floor so card text stays >= 11px on 720p (N10b).
+    // Initial view fits horizontally with a readable floor; manual fit also stays >= 0.55 so card
+    // names remain >= 11px on screen (P1-12).
     const next = readableInitial
       ? Math.max(0.68, Math.min(1, availableW / layout.width))
-      : Math.max(0.42, Math.min(1, availableW / layout.width, availableH / layout.height));
+      : Math.max(0.55, Math.min(1, availableW / layout.width, availableH / layout.height));
     const rounded = Math.floor(next * 100) / 100;
     setZoom(rounded);
     requestAnimationFrame(() => {
@@ -421,8 +422,8 @@ export function WebsiteTreeView({
             <button
               type="button"
               aria-label="Thu nhỏ phả đồ"
-              disabled={zoom <= 0.35}
-              onClick={() => setZoom((z) => Math.max(0.35, Math.round((z - 0.1) * 10) / 10))}
+              disabled={zoom <= 0.55}
+              onClick={() => setZoom((z) => Math.max(0.55, Math.round((z - 0.1) * 10) / 10))}
             >
               <Minus size={14} />
             </button>
@@ -500,6 +501,7 @@ export function WebsiteTreeView({
             className={`genealogy-scroll api-clan-tree-scroll${
               isPanning ? ' genealogy-scroll--panning' : ''
             }`}
+            style={{ '--website-tree-zoom': String(zoom) } as React.CSSProperties}
             role="region"
             tabIndex={0}
             aria-label="Sơ đồ phả đồ dòng họ"

@@ -368,10 +368,14 @@ test('owner creates a hosted link, refreshes verified accounts, and unlinks with
   );
   await signIn(page, rec);
   await go(page, '/donations');
-  // One bold button on the page: creating a campaign; linking a bank account stays secondary.
+  // Campaigns lead Tab 1; bank setup & reconciliation live together on the Banking tab (V5).
+  await expect(page.getByRole('heading', { name: 'Những điều cùng vun đắp' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tạo đợt đóng góp', exact: true })).toHaveClass(
     /button-primary/,
   );
+  await page.getByRole('tab', { name: /Ngân hàng & Đối soát/ }).click();
+  await expect(page.locator('main')).not.toContainText('môi trường thử nghiệm');
+  // One bold button on the page: creating a campaign; linking a bank account stays secondary.
   await expect(page.getByRole('button', { name: 'Liên kết ngân hàng', exact: true })).toHaveClass(
     /button-secondary/,
   );
@@ -502,6 +506,7 @@ test('bank transactions read like a banking app: money in green with the sender,
   });
   await signIn(page, rec);
   await go(page, '/donations');
+  await page.getByRole('tab', { name: /Ngân hàng & Đối soát/ }).click();
   const rows = page.locator('.sepay-transaction');
   await expect(rows).toHaveCount(3);
 
@@ -587,6 +592,7 @@ test('owner handles a review conflict by reloading and selecting again, never bl
   });
   await signIn(page, rec);
   await go(page, '/donations');
+  await page.getByRole('tab', { name: /Ngân hàng & Đối soát/ }).click();
   await page.getByRole('button', { name: 'Đối chiếu giao dịch', exact: true }).click();
   await page.getByLabel('Cách xử lý').selectOption('IGNORE');
   await page.getByLabel('Lý do đối chiếu').fill('Không phải khoản đóng góp của dòng họ');
@@ -693,6 +699,7 @@ test('owner matches the selected pending donation with the event version and a r
   });
   await signIn(page, rec);
   await go(page, '/donations');
+  await page.getByRole('tab', { name: /Ngân hàng & Đối soát/ }).click();
   await page.getByRole('button', { name: 'Đối chiếu giao dịch', exact: true }).click();
   await page.getByRole('combobox', { name: /^Khoản đóng góp/ }).selectOption('55');
   await page.getByLabel('Lý do đối chiếu').fill('Đã kiểm tra người chuyển và khoản đăng ký');
@@ -810,6 +817,7 @@ for (const serverExpired of [true, false]) {
     });
     await signIn(page, rec);
     await go(page, '/donations');
+    await page.getByRole('tab', { name: /Ngân hàng & Đối soát/ }).click();
     const link = page.getByRole('button', { name: 'Liên kết ngân hàng', exact: true });
     await expect(link).toBeDisabled();
     await expect(page.getByText(/Phiên liên kết trước vẫn đang chờ/)).toBeVisible();

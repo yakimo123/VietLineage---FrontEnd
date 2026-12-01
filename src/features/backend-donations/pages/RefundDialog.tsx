@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { MoneyInput } from '@/shared/ui';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
@@ -278,11 +279,12 @@ export function RefundDialog({
                 <fieldset className="api-donation-fields" disabled={mutation.isPending}>
                   <label className="field">
                     Số tiền muốn hoàn
-                    <input
-                      className="input"
-                      inputMode="numeric"
+                    <MoneyInput
                       value={amount}
-                      onChange={(e) => setAmount(e.target.value.replace(/\D/g, '').slice(0, 12))}
+                      maxDigits={12}
+                      suffix="đ"
+                      noun="Số tiền muốn hoàn"
+                      onChange={setAmount}
                     />
                   </label>
                   <label className="field">
@@ -372,10 +374,7 @@ export function RefundDialog({
                       <p>Yêu cầu cũ chưa có tài khoản nhận hoàn.</p>
                     )}
                     {transfers.length > 0 && (
-                      <p>
-                        Chế độ kiểm thử SePay: các lần hoàn dưới đây được đối soát trên cổng kiểm
-                        thử, không phát sinh chuyển khoản ngân hàng.
-                      </p>
+                      <p>Các lần hoàn dưới đây được đối soát qua cổng thanh toán SePay.</p>
                     )}
                     {transfers.map((t) => (
                       <p role="status" key={t.id}>
@@ -392,19 +391,20 @@ export function RefundDialog({
                         <>
                           <label className="field">
                             {approved ? 'Số tiền hoàn' : 'Số tiền duyệt hoàn'}
-                            <input
-                              className="input"
-                              inputMode="numeric"
+                            <MoneyInput
                               value={
                                 values[request.id] ??
                                 String(
                                   approved ? request.outstandingAmount : request.requestedAmount,
                                 )
                               }
-                              onChange={(e) =>
+                              maxDigits={12}
+                              suffix="đ"
+                              noun={approved ? 'Số tiền hoàn' : 'Số tiền duyệt hoàn'}
+                              onChange={(digits) =>
                                 setValues({
                                   ...values,
-                                  [request.id]: e.target.value.replace(/\D/g, '').slice(0, 12),
+                                  [request.id]: digits,
                                 })
                               }
                             />
@@ -453,7 +453,7 @@ export function RefundDialog({
                                     })
                                   }
                                 />
-                                Tôi xác nhận thực hiện lệnh hoàn tiền trên chế độ kiểm thử SePay.
+                                Tôi xác nhận thực hiện lệnh hoàn tiền qua cổng SePay.
                               </label>
                               <button
                                 type="button"

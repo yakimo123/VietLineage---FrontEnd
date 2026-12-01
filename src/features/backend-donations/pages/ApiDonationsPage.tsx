@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowRight,
   BookOpen,
   CircleDashed,
   Clock3,
@@ -90,6 +91,15 @@ function preferred(list: Campaign[], now: string) {
 export function ApiDonationsPage() {
   const { clanId, clan, isOwner, userId } = useActiveClan();
   const owner = isOwner === true;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab: 'campaigns' | 'banking' =
+    owner && searchParams.get('tab') === 'banking' ? 'banking' : 'campaigns';
+  const openTab = (next: 'campaigns' | 'banking') => {
+    const params = new URLSearchParams(searchParams);
+    if (next === 'banking') params.set('tab', 'banking');
+    else params.delete('tab');
+    setSearchParams(params, { replace: true });
+  };
   const queryClient = useQueryClient();
   const campaigns = useCampaigns(clanId);
   const list = campaigns.data?.items ?? [];
@@ -148,6 +158,71 @@ export function ApiDonationsPage() {
     setNotice('');
     setDialog({ kind: 'donate', campaign });
   };
+  const fundsCard = (
+    <section className="donation-process card api-fund-card" aria-labelledby="fund-title">
+      <div className="api-fund-head">
+        <h2 id="fund-title">
+          <Landmark size={19} aria-hidden="true" />
+          Tài khoản nhận đóng góp
+        </h2>
+        <p>Tài khoản của dòng họ dùng để gắn vào các đợt đóng góp.</p>
+      </div>
+      {funds.isPending ? (
+        <WorkspaceSkeleton rows={1} label="Đang tải tài khoản nhận…" />
+      ) : funds.isError ? (
+        <WorkspaceProblem error={funds.error} scope="tài khoản nhận" compact />
+      ) : fundList.length ? (
+        <ul className="api-fund-list">
+          {fundList.map((fund) => (
+            <li key={fund.id} className={fund.enabled ? '' : 'is-paused'}>
+              <div>
+                <strong>{fund.bankSource}</strong>
+                <span>{groupDigits(fund.accountNumber)}</span>
+                <small>{fund.holderName}</small>
+              </div>
+              <div className="api-fund-side">
+                <Chip tone={fund.enabled ? 'confirmed' : 'cancelled'}>
+                  {fund.enabled ? 'Đang dùng' : 'Tạm ngưng'}
+                </Chip>
+                <button
+                  type="button"
+                  className="donation-text-button"
+                  onClick={() => {
+                    setNotice('');
+                    setDialog({ kind: 'fund', fund });
+                  }}
+                >
+                  <Pencil size={13} aria-hidden="true" />
+                  Sửa
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="api-fund-empty">
+          Chưa có tài khoản nào. Liên kết SePay bên cạnh hoặc thêm tài khoản thủ công của dòng họ.
+        </p>
+      )}
+      <div className="api-fund-footer">
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={() => {
+            setNotice('');
+            setDialog({ kind: 'fund', fund: null });
+          }}
+        >
+          <Plus size={16} aria-hidden="true" />
+          Thêm tài khoản nhận
+        </button>
+        <p className="api-fund-note">
+          Tiền đóng góp chuyển trực tiếp vào tài khoản dòng họ; tài khoản liên kết SePay tự hiện tại
+          đây và được đối chiếu tự động.
+        </p>
+      </div>
+    </section>
+  );
 
   return (
     <div className="donations-page api-donations-page">
@@ -197,453 +272,463 @@ export function ApiDonationsPage() {
           </button>
         </div>
       )}
-      <section className="donation-metrics" aria-label="Tổng quan đóng góp">
-        <article className="card">
-          <span className="donation-metric-icon">
-            <HeartHandshake size={21} aria-hidden="true" />
-          </span>
-          <span>Đã ghi nhận cho các đợt</span>
-          <strong>{campaigns.isSuccess && summariesReady ? moneyLabel(recorded) : '…'}</strong>
-          <small>Theo sổ đối chiếu của dòng họ, không phải số dư ngân hàng</small>
-        </article>
-        <article className="card">
-          <span className="donation-metric-icon donation-metric-gold">
-            <Clock3 size={21} aria-hidden="true" />
-          </span>
-          <span>{owner ? 'Khoản chờ đối chiếu' : 'Đăng ký của bạn chờ xác nhận'}</span>
-          <strong>
-            {ledgerQuery.isSuccess ? waiting : '…'}
-            <small> khoản</small>
-          </strong>
-          <small>
-            {owner
-              ? 'Giao dịch chưa khớp cần được kiểm tra'
-              : 'Giao dịch được đối chiếu sau khi ngân hàng thông báo'}
-          </small>
-        </article>
-        <article className="card">
-          <span className="donation-metric-icon">
-            <Sprout size={21} aria-hidden="true" />
-          </span>
-          <span>Sự chung tay của bạn</span>
-          <strong>
-            {mine.isSuccess ? myActive.length : '…'}
-            <small> lần đăng ký</small>
-          </strong>
-          <small>
-            {mine.isSuccess ? `${moneyLabel(myConfirmed)} đã được xác nhận` : 'Đang tải…'}
-          </small>
-        </article>
-      </section>
-
-      <div className="donation-content-layout">
-        <div className="donation-primary-column">
-          {owner && (
-            <BankHubPanel
-              key={`${userId}:${clanId}`}
-              donations={ledgerItems}
-              onUpdated={() => {
-                setPledgeClosed(false);
-                void queryClient.invalidateQueries({
-                  predicate: (query) =>
-                    query.queryKey[0] === 'api' &&
-                    query.queryKey[1] === userId &&
-                    donationKeys.has(String(query.queryKey[2])),
-                });
-              }}
-            />
-          )}
-          <section className="donation-campaign-section" aria-labelledby="donation-campaigns-title">
-            <div className="donation-section-heading">
-              <div>
-                <span className="eyebrow">MỘT MỤC ĐÍCH CHUNG</span>
-                <h2 id="donation-campaigns-title">Những điều cùng vun đắp</h2>
-              </div>
-              {campaigns.isSuccess && <span>{list.length} đợt đóng góp</span>}
-            </div>
-            {campaigns.isPending ? (
-              <WorkspaceSkeleton rows={3} variant="cards" label="Đang tải các đợt đóng góp…" />
-            ) : campaigns.isError ? (
-              <WorkspaceProblem
-                error={campaigns.error}
-                scope="các đợt đóng góp"
-                retry={() => void campaigns.refetch()}
-              />
-            ) : list.length ? (
-              <div className="donation-campaigns">
-                {list.map((campaign) => {
-                  const Icon = artIcons[campaignArt(campaign)];
-                  const phase = campaignPhase(campaign, now);
-                  const summary = summaries.get(campaign.id);
-                  const amount = summary?.purposeRecordedAmount ?? 0;
-                  const progress = percent(amount, campaign.targetAmount);
-                  return (
-                    <button
-                      key={campaign.id}
-                      type="button"
-                      className={`donation-campaign card${selected?.id === campaign.id ? ' donation-campaign-selected' : ''}`}
-                      aria-pressed={selected?.id === campaign.id}
-                      onClick={() => setSelectedId(campaign.id)}
-                    >
-                      <span
-                        className={`donation-campaign-art donation-art-${campaignArt(campaign)}`}
-                      >
-                        <Icon size={34} strokeWidth={1.4} aria-hidden="true" />
-                        <span>VIETLINEAGE</span>
-                        <span className={`api-campaign-phase is-${phase}`}>
-                          {phaseLabels[phase]}
-                        </span>
-                      </span>
-                      <span className="donation-campaign-body">
-                        <strong>{campaign.name ?? 'Đợt đóng góp'}</strong>
-                        <span>{campaign.purpose || 'Chưa ghi mục đích.'}</span>
-                        <span
-                          className="donation-progress"
-                          role="img"
-                          aria-label={
-                            campaign.targetAmount
-                              ? `Đã đạt ${progress}% mục tiêu`
-                              : 'Đợt này không đặt mục tiêu'
-                          }
-                        >
-                          <i style={{ width: `${campaign.targetAmount ? progress : 0}%` }} />
-                        </span>
-                        <span className="donation-campaign-amount">
-                          <b>{summary ? moneyLabel(amount) : '…'}</b>
-                          <small>
-                            {campaign.targetAmount
-                              ? `/ ${moneyLabel(campaign.targetAmount)}`
-                              : 'không đặt mục tiêu'}
-                          </small>
-                        </span>
-                        <span className="donation-campaign-meta">
-                          <span>{campaignPeriod(campaign)}</span>
-                          {campaign.targetAmount ? <b>{progress}%</b> : null}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="card">
-                <EmptyState
-                  title="Chưa có đợt đóng góp nào"
-                  description={
-                    owner
-                      ? 'Bấm “Tạo đợt đóng góp” ở góc trên để mở đợt đầu tiên, ghi rõ mục đích và tài khoản nhận của dòng họ.'
-                      : 'Khi quản trị viên dòng họ mở một đợt đóng góp, đợt đó sẽ hiện ở đây.'
-                  }
-                />
-              </div>
+      {owner && (
+        <div className="api-donation-tabs" role="tablist" aria-label="Phân mục đóng góp">
+          <button
+            type="button"
+            role="tab"
+            id="donations-tab-campaigns"
+            aria-selected={activeTab === 'campaigns'}
+            aria-controls="donations-panel-campaigns"
+            className={activeTab === 'campaigns' ? 'is-active' : undefined}
+            onClick={() => openTab('campaigns')}
+          >
+            <HeartHandshake size={16} aria-hidden="true" />
+            <span>Đợt đóng góp &amp; Sổ ghi nhận</span>
+            {campaigns.isSuccess && list.length > 0 && <em>{list.length}</em>}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="donations-tab-banking"
+            aria-selected={activeTab === 'banking'}
+            aria-controls="donations-panel-banking"
+            className={activeTab === 'banking' ? 'is-active' : undefined}
+            onClick={() => openTab('banking')}
+          >
+            <Landmark size={16} aria-hidden="true" />
+            <span>Ngân hàng &amp; Đối soát</span>
+            {funds.isSuccess && fundList.length === 0 && (
+              <em className="is-alert">Chưa thiết lập</em>
             )}
-          </section>
-
-          <section className="donation-ledger card" aria-labelledby="donation-ledger-title">
-            <div className="donation-section-heading">
-              <div>
-                <h2 id="donation-ledger-title">
-                  {owner ? 'Sổ ghi nhận dòng họ' : 'Đóng góp của bạn'}
-                </h2>
-                <p>
-                  {owner
-                    ? 'Mọi khoản đăng ký trong dòng họ, mới nhất ở trên. Lịch sử thay đổi được giữ nguyên.'
-                    : 'Theo dõi các khoản bạn đã đăng ký và trạng thái đối chiếu.'}
-                </p>
-              </div>
-              {ledgerQuery.isSuccess && <Badge tone="neutral">{`${ledgerTotal} khoản`}</Badge>}
-            </div>
-            {ledgerItems.length > 0 && (
-              <div className="donation-ledger-toolbar">
-                <select
-                  className="select"
-                  aria-label="Lọc theo đợt đóng góp"
-                  value={campaignFilter}
-                  onChange={(event) => setCampaignFilter(event.target.value)}
-                >
-                  <option value="all">Tất cả các đợt</option>
-                  {list.map((campaign) => (
-                    <option key={campaign.id} value={campaign.id}>
-                      {campaign.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className="select"
-                  aria-label="Lọc theo trạng thái"
-                  value={status}
-                  onChange={(event) => setStatus(event.target.value as StatusFilter)}
-                >
-                  <option value="all">Tất cả trạng thái</option>
-                  {(Object.keys(donationStatusText) as (keyof typeof donationStatusText)[]).map(
-                    (value) => (
-                      <option key={value} value={value}>
-                        {donationStatusText[value]}
-                      </option>
-                    ),
-                  )}
-                </select>
-              </div>
-            )}
-            {ledgerQuery.isPending ? (
-              <div className="api-donation-pad">
-                <WorkspaceSkeleton rows={3} label="Đang tải sổ đóng góp…" />
-              </div>
-            ) : ledgerQuery.isError ? (
-              <div className="api-donation-pad">
-                <WorkspaceProblem
-                  error={ledgerQuery.error}
-                  scope="sổ đóng góp"
-                  retry={() => void ledgerQuery.refetch()}
-                />
-              </div>
-            ) : filtered.length ? (
-              <div className="donation-table-scroll">
-                <table className="donation-table">
-                  <thead>
-                    <tr>
-                      {/* A manager reads who gave first; the campaign sits under the name so
-                          the ledger keeps its width at 1280×720. */}
-                      <th>{owner ? 'Người đóng góp' : 'Đợt đóng góp'}</th>
-                      <th>Ngày đăng ký</th>
-                      <th>Số tiền</th>
-                      <th>Trạng thái</th>
-                      <th>
-                        <span className="sr-only">Chi tiết</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filtered.map((item) => (
-                      <tr key={item.id}>
-                        <td>
-                          {owner ? (
-                            <>
-                              <strong>
-                                {donorText(
-                                  item,
-                                  myHere.some((own) => own.id === item.id),
-                                )}
-                              </strong>
-                              <span>{nameOf(item.campaignId)}</span>
-                            </>
-                          ) : (
-                            <strong>{nameOf(item.campaignId)}</strong>
-                          )}
-                        </td>
-                        <td>
-                          <span>{formatServerDateTime(item.createdAt) ?? 'Chưa rõ'}</span>
-                        </td>
-                        <td>
-                          <strong className="donation-table-money">
-                            {moneyLabel(item.declaredAmount)}
-                          </strong>
-                          {(item.confirmedAmount ?? 0) > 0 && (
-                            <small>Đã xác nhận {moneyLabel(item.confirmedAmount)}</small>
-                          )}
-                          {(item.refundedAmount ?? 0) > 0 && (
-                            <small>Đã hoàn {moneyLabel(item.refundedAmount)}</small>
-                          )}
-                          {item.refundDue && <small>Đang chờ hoàn tiền</small>}
-                        </td>
-                        <td>
-                          <Chip tone={item.status ? donationTone[item.status] : 'draft'}>
-                            {donationLabel(item)}
-                          </Chip>
-                          {item.origin === 'MVP_RECORDED' && (item.confirmedAmount ?? 0) > 0 && (
-                            <button
-                              type="button"
-                              className="donation-text-button"
-                              onClick={() => setDialog({ kind: 'refund', donationId: item.id })}
-                            >
-                              {owner ? 'Quản lý hoàn tiền' : 'Yêu cầu hoàn tiền'}
-                            </button>
-                          )}
-                          {item.status === 'PENDING' &&
-                            myHere.some((own) => own.id === item.id) && (
-                              <button
-                                type="button"
-                                className="donation-text-button"
-                                onClick={() => setDialog({ kind: 'payment', donationId: item.id })}
-                              >
-                                Xem mã chuyển khoản
-                              </button>
-                            )}
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            className="button button-secondary donation-detail-open"
-                            aria-label={`Chi tiết khoản ${moneyLabel(item.declaredAmount)} ngày ${formatServerDateTime(item.createdAt) ?? 'chưa rõ'}`}
-                            onClick={() => {
-                              setNotice('');
-                              setDialog({ kind: 'detail', donation: item });
-                            }}
-                          >
-                            {owner && item.status === 'PENDING' ? 'Đối chiếu' : 'Chi tiết'}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : ledgerItems.length ? (
-              <EmptyState
-                title="Không có khoản phù hợp"
-                description="Thử đổi bộ lọc đợt đóng góp hoặc trạng thái."
-                action={
-                  <button
-                    type="button"
-                    className="button button-secondary"
-                    onClick={() => {
-                      setStatus('all');
-                      setCampaignFilter('all');
-                    }}
-                  >
-                    Xóa bộ lọc
-                  </button>
-                }
-              />
-            ) : (
-              <EmptyState
-                title={owner ? 'Chưa có khoản đóng góp nào' : 'Bạn chưa đăng ký đóng góp nào'}
-                description={
-                  owner
-                    ? 'Khi thành viên đăng ký đóng góp, các khoản sẽ hiện ở đây để bạn đối chiếu.'
-                    : 'Chọn một đợt đang tiếp nhận ở trên để cùng chung tay.'
-                }
-              />
-            )}
-            {owner && ledger.hasNextPage && (
-              <div className="api-donation-more">
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={ledger.isFetchingNextPage}
-                  onClick={() => void ledger.fetchNextPage()}
-                >
-                  {ledger.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm khoản cũ hơn'}
-                </button>
-              </div>
-            )}
-            <p className="donation-ledger-footnote">
-              <LockKeyhole size={14} aria-hidden="true" />
-              {owner
-                ? 'Chỉ quản trị viên dòng họ xem được toàn bộ sổ. Xem giao dịch ngân hàng để xử lý các khoản cần đối chiếu.'
-                : 'Chỉ bạn và quản trị viên dòng họ xem được các khoản đóng góp của bạn.'}
-            </p>
-          </section>
+          </button>
         </div>
-
-        <aside className="donation-sidebar">
-          {selected && (
-            <SelectedCampaign
-              campaign={selected}
-              phase={campaignPhase(selected, now)}
-              owner={owner}
-              funds={owner ? fundList : undefined}
-              recorded={summaries.get(selected.id)?.purposeRecordedAmount}
-              gaps={owner && selected.status === 'DRAFT' ? gapsFor(selected) : []}
-              onDonate={() => donate(selected)}
-              onEdit={() => {
-                setNotice('');
-                setDialog({ kind: 'campaign', campaign: selected });
-              }}
-              onState={(action, gaps) => {
-                setNotice('');
-                setDialog({ kind: 'state', campaign: selected, action, gaps });
-              }}
-            />
-          )}
-          {owner && (
-            <section className="donation-process card api-fund-card" aria-labelledby="fund-title">
-              <h3 id="fund-title">
-                <Landmark size={19} aria-hidden="true" />
-                Tài khoản nhận đóng góp
-              </h3>
-              {funds.isPending ? (
-                <WorkspaceSkeleton rows={1} label="Đang tải tài khoản nhận…" />
-              ) : funds.isError ? (
-                <WorkspaceProblem error={funds.error} scope="tài khoản nhận" compact />
-              ) : fundList.length ? (
-                <ul className="api-fund-list">
-                  {fundList.map((fund) => (
-                    <li key={fund.id} className={fund.enabled ? '' : 'is-paused'}>
-                      <div>
-                        <strong>{fund.bankSource}</strong>
-                        <span>{groupDigits(fund.accountNumber)}</span>
-                        <small>{fund.holderName}</small>
-                      </div>
-                      <div className="api-fund-side">
-                        <Chip tone={fund.enabled ? 'confirmed' : 'cancelled'}>
-                          {fund.enabled ? 'Đang dùng' : 'Tạm ngưng'}
-                        </Chip>
-                        <button
-                          type="button"
-                          className="donation-text-button"
-                          onClick={() => {
-                            setNotice('');
-                            setDialog({ kind: 'fund', fund });
-                          }}
-                        >
-                          <Pencil size={13} aria-hidden="true" />
-                          Sửa
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="api-fund-empty">
-                  Chưa có tài khoản nào. Thêm tài khoản của dòng họ để gắn vào các đợt đóng góp.
-                </p>
-              )}
+      )}
+      {activeTab === 'banking' && owner ? (
+        <div id="donations-panel-banking" role="tabpanel" aria-labelledby="donations-tab-banking">
+          <BankHubPanel
+            key={`${userId}:${clanId}`}
+            donations={ledgerItems}
+            fundsPanel={fundsCard}
+            onUpdated={() => {
+              setPledgeClosed(false);
+              void queryClient.invalidateQueries({
+                predicate: (query) =>
+                  query.queryKey[0] === 'api' &&
+                  query.queryKey[1] === userId &&
+                  donationKeys.has(String(query.queryKey[2])),
+              });
+            }}
+          />
+        </div>
+      ) : (
+        <div
+          id="donations-panel-campaigns"
+          role={owner ? 'tabpanel' : undefined}
+          aria-labelledby={owner ? 'donations-tab-campaigns' : undefined}
+          className="api-donation-overview"
+        >
+          <section className="donation-metrics" aria-label="Tổng quan đóng góp">
+            <article className="card">
+              <span className="donation-metric-icon">
+                <HeartHandshake size={20} aria-hidden="true" />
+              </span>
+              <span>Đã ghi nhận cho các đợt</span>
+              <strong>{campaigns.isSuccess && summariesReady ? moneyLabel(recorded) : '…'}</strong>
+              <small>Theo sổ đối chiếu của dòng họ</small>
+            </article>
+            <article className="card">
+              <span className="donation-metric-icon donation-metric-gold">
+                <Clock3 size={20} aria-hidden="true" />
+              </span>
+              <span>{owner ? 'Khoản chờ đối chiếu' : 'Đăng ký của bạn chờ xác nhận'}</span>
+              <strong>
+                {ledgerQuery.isSuccess ? waiting : '…'}
+                <small> khoản</small>
+              </strong>
+              <small>
+                {owner
+                  ? 'Giao dịch chưa khớp cần được kiểm tra'
+                  : 'Được đối chiếu sau khi ngân hàng xác nhận'}
+              </small>
+            </article>
+            <article className="card">
+              <span className="donation-metric-icon">
+                <Sprout size={20} aria-hidden="true" />
+              </span>
+              <span>Sự chung tay của bạn</span>
+              <strong>
+                {mine.isSuccess ? myActive.length : '…'}
+                <small> lần đăng ký</small>
+              </strong>
+              <small>
+                {mine.isSuccess ? `${moneyLabel(myConfirmed)} đã được xác nhận` : 'Đang tải…'}
+              </small>
+            </article>
+          </section>
+          {owner && funds.isSuccess && fundList.length === 0 && (
+            <div className="api-donation-setup-strip" role="status">
+              <span className="api-donation-setup-icon" aria-hidden="true">
+                <Landmark size={18} />
+              </span>
+              <p>
+                <strong>Chưa có tài khoản nhận đóng góp.</strong> Liên kết SePay để đối chiếu tự
+                động hoặc thêm tài khoản của dòng họ trước khi mở đợt tiếp nhận.
+              </p>
               <button
                 type="button"
                 className="button button-secondary"
-                onClick={() => {
-                  setNotice('');
-                  setDialog({ kind: 'fund', fund: null });
-                }}
+                onClick={() => openTab('banking')}
               >
-                <Plus size={16} aria-hidden="true" />
-                Thêm tài khoản nhận
+                Thiết lập ngân hàng
+                <ArrowRight size={15} aria-hidden="true" />
               </button>
-              <p className="api-fund-note">
-                Tiền đóng góp chuyển trực tiếp vào tài khoản của dòng họ; tài khoản liên kết SePay
-                được đối chiếu tự động.
-              </p>
-            </section>
-          )}
-          <details className="card api-donation-guide" open={!selected}>
-            <summary>
-              <ShieldCheck size={18} aria-hidden="true" />
-              <span>Hướng dẫn ghi nhận &amp; minh bạch dòng tiền</span>
-            </summary>
-            <div className="api-donation-guide-body">
-              <ol>
-                <li>
-                  <strong>1. Đăng ký đóng góp:</strong> Chọn đợt đang tiếp nhận và nhập số tiền dự
-                  định.
-                </li>
-                <li>
-                  <strong>2. Chuyển khoản trực tiếp:</strong> Quét QR đúng số tiền và giữ nguyên nội
-                  dung chuyển khoản vào tài khoản của dòng họ.
-                </li>
-                <li>
-                  <strong>3. Ghi nhận &amp; đối chiếu:</strong> Hệ thống đối chiếu qua SePay hoặc
-                  ban quản trị xác nhận thủ công.
-                </li>
-              </ol>
-              <p className="api-donation-guide-note">
-                VietLineage chỉ hỗ trợ ghi nhận và đối chiếu sổ sách, không giữ hay trung chuyển
-                tiền. Số liệu trên trang là sổ theo dõi của dòng họ.
-              </p>
             </div>
-          </details>
-        </aside>
-      </div>
+          )}
+
+          <div className="donation-content-layout">
+            <div className="donation-primary-column">
+              <section
+                className="donation-campaign-section"
+                aria-labelledby="donation-campaigns-title"
+              >
+                <div className="donation-section-heading">
+                  <div>
+                    <span className="eyebrow">MỘT MỤC ĐÍCH CHUNG</span>
+                    <h2 id="donation-campaigns-title">Những điều cùng vun đắp</h2>
+                  </div>
+                  {campaigns.isSuccess && <span>{list.length} đợt đóng góp</span>}
+                </div>
+                {campaigns.isPending ? (
+                  <WorkspaceSkeleton rows={3} variant="cards" label="Đang tải các đợt đóng góp…" />
+                ) : campaigns.isError ? (
+                  <WorkspaceProblem
+                    error={campaigns.error}
+                    scope="các đợt đóng góp"
+                    retry={() => void campaigns.refetch()}
+                  />
+                ) : list.length ? (
+                  <div className="donation-campaigns">
+                    {list.map((campaign) => {
+                      const Icon = artIcons[campaignArt(campaign)];
+                      const phase = campaignPhase(campaign, now);
+                      const summary = summaries.get(campaign.id);
+                      const amount = summary?.purposeRecordedAmount ?? 0;
+                      const progress = percent(amount, campaign.targetAmount);
+                      return (
+                        <button
+                          key={campaign.id}
+                          type="button"
+                          className={`donation-campaign card${selected?.id === campaign.id ? ' donation-campaign-selected' : ''}`}
+                          aria-pressed={selected?.id === campaign.id}
+                          onClick={() => setSelectedId(campaign.id)}
+                        >
+                          <span
+                            className={`donation-campaign-art donation-art-${campaignArt(campaign)}`}
+                          >
+                            <Icon size={34} strokeWidth={1.4} aria-hidden="true" />
+                            <span>VIETLINEAGE</span>
+                            <span className={`api-campaign-phase is-${phase}`}>
+                              {phaseLabels[phase]}
+                            </span>
+                          </span>
+                          <span className="donation-campaign-body">
+                            <strong>{campaign.name ?? 'Đợt đóng góp'}</strong>
+                            <span>{campaign.purpose || 'Chưa ghi mục đích.'}</span>
+                            <span
+                              className="donation-progress"
+                              role="img"
+                              aria-label={
+                                campaign.targetAmount
+                                  ? `Đã đạt ${progress}% mục tiêu`
+                                  : 'Đợt này không đặt mục tiêu'
+                              }
+                            >
+                              <i style={{ width: `${campaign.targetAmount ? progress : 0}%` }} />
+                            </span>
+                            <span className="donation-campaign-amount">
+                              <b>{summary ? moneyLabel(amount) : '…'}</b>
+                              <small>
+                                {campaign.targetAmount
+                                  ? `/ ${moneyLabel(campaign.targetAmount)}`
+                                  : 'không đặt mục tiêu'}
+                              </small>
+                            </span>
+                            <span className="donation-campaign-meta">
+                              <span>{campaignPeriod(campaign)}</span>
+                              {campaign.targetAmount ? <b>{progress}%</b> : null}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="card">
+                    <EmptyState
+                      title="Chưa có đợt đóng góp nào"
+                      description={
+                        owner
+                          ? 'Bấm “Tạo đợt đóng góp” ở góc trên để mở đợt đầu tiên, ghi rõ mục đích và tài khoản nhận của dòng họ.'
+                          : 'Khi quản trị viên dòng họ mở một đợt đóng góp, đợt đó sẽ hiện ở đây.'
+                      }
+                    />
+                  </div>
+                )}
+              </section>
+
+              <section className="donation-ledger card" aria-labelledby="donation-ledger-title">
+                <div className="donation-section-heading">
+                  <div>
+                    <h2 id="donation-ledger-title">
+                      {owner ? 'Sổ ghi nhận dòng họ' : 'Đóng góp của bạn'}
+                    </h2>
+                    <p>
+                      {owner
+                        ? 'Mọi khoản đăng ký trong dòng họ, mới nhất ở trên. Lịch sử thay đổi được giữ nguyên.'
+                        : 'Theo dõi các khoản bạn đã đăng ký và trạng thái đối chiếu.'}
+                    </p>
+                  </div>
+                  {ledgerQuery.isSuccess && <Badge tone="neutral">{`${ledgerTotal} khoản`}</Badge>}
+                </div>
+                {ledgerItems.length > 0 && (
+                  <div className="donation-ledger-toolbar">
+                    <select
+                      className="select"
+                      aria-label="Lọc theo đợt đóng góp"
+                      value={campaignFilter}
+                      onChange={(event) => setCampaignFilter(event.target.value)}
+                    >
+                      <option value="all">Tất cả các đợt</option>
+                      {list.map((campaign) => (
+                        <option key={campaign.id} value={campaign.id}>
+                          {campaign.name}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      className="select"
+                      aria-label="Lọc theo trạng thái"
+                      value={status}
+                      onChange={(event) => setStatus(event.target.value as StatusFilter)}
+                    >
+                      <option value="all">Tất cả trạng thái</option>
+                      {(Object.keys(donationStatusText) as (keyof typeof donationStatusText)[]).map(
+                        (value) => (
+                          <option key={value} value={value}>
+                            {donationStatusText[value]}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </div>
+                )}
+                {ledgerQuery.isPending ? (
+                  <div className="api-donation-pad">
+                    <WorkspaceSkeleton rows={3} label="Đang tải sổ đóng góp…" />
+                  </div>
+                ) : ledgerQuery.isError ? (
+                  <div className="api-donation-pad">
+                    <WorkspaceProblem
+                      error={ledgerQuery.error}
+                      scope="sổ đóng góp"
+                      retry={() => void ledgerQuery.refetch()}
+                    />
+                  </div>
+                ) : filtered.length ? (
+                  <div className="donation-table-scroll">
+                    <table className="donation-table">
+                      <thead>
+                        <tr>
+                          {/* A manager reads who gave first; the campaign sits under the name so
+                          the ledger keeps its width at 1280×720. */}
+                          <th>{owner ? 'Người đóng góp' : 'Đợt đóng góp'}</th>
+                          <th>Ngày đăng ký</th>
+                          <th>Số tiền</th>
+                          <th>Trạng thái</th>
+                          <th>
+                            <span className="sr-only">Chi tiết</span>
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filtered.map((item) => (
+                          <tr key={item.id}>
+                            <td>
+                              {owner ? (
+                                <>
+                                  <strong>
+                                    {donorText(
+                                      item,
+                                      myHere.some((own) => own.id === item.id),
+                                    )}
+                                  </strong>
+                                  <span>{nameOf(item.campaignId)}</span>
+                                </>
+                              ) : (
+                                <strong>{nameOf(item.campaignId)}</strong>
+                              )}
+                            </td>
+                            <td>
+                              <span>{formatServerDateTime(item.createdAt) ?? 'Chưa rõ'}</span>
+                            </td>
+                            <td>
+                              <strong className="donation-table-money">
+                                {moneyLabel(item.declaredAmount)}
+                              </strong>
+                              {(item.confirmedAmount ?? 0) > 0 && (
+                                <small>Đã xác nhận {moneyLabel(item.confirmedAmount)}</small>
+                              )}
+                              {(item.refundedAmount ?? 0) > 0 && (
+                                <small>Đã hoàn {moneyLabel(item.refundedAmount)}</small>
+                              )}
+                              {item.refundDue && <small>Đang chờ hoàn tiền</small>}
+                            </td>
+                            <td>
+                              <Chip tone={item.status ? donationTone[item.status] : 'draft'}>
+                                {donationLabel(item)}
+                              </Chip>
+                              {item.origin === 'MVP_RECORDED' &&
+                                (item.confirmedAmount ?? 0) > 0 && (
+                                  <button
+                                    type="button"
+                                    className="donation-text-button"
+                                    onClick={() =>
+                                      setDialog({ kind: 'refund', donationId: item.id })
+                                    }
+                                  >
+                                    {owner ? 'Quản lý hoàn tiền' : 'Yêu cầu hoàn tiền'}
+                                  </button>
+                                )}
+                              {item.status === 'PENDING' &&
+                                myHere.some((own) => own.id === item.id) && (
+                                  <button
+                                    type="button"
+                                    className="donation-text-button"
+                                    onClick={() =>
+                                      setDialog({ kind: 'payment', donationId: item.id })
+                                    }
+                                  >
+                                    Xem mã chuyển khoản
+                                  </button>
+                                )}
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className="button button-secondary donation-detail-open"
+                                aria-label={`Chi tiết khoản ${moneyLabel(item.declaredAmount)} ngày ${formatServerDateTime(item.createdAt) ?? 'chưa rõ'}`}
+                                onClick={() => {
+                                  setNotice('');
+                                  setDialog({ kind: 'detail', donation: item });
+                                }}
+                              >
+                                {owner && item.status === 'PENDING' ? 'Đối chiếu' : 'Chi tiết'}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : ledgerItems.length ? (
+                  <EmptyState
+                    title="Không có khoản phù hợp"
+                    description="Thử đổi bộ lọc đợt đóng góp hoặc trạng thái."
+                    action={
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        onClick={() => {
+                          setStatus('all');
+                          setCampaignFilter('all');
+                        }}
+                      >
+                        Xóa bộ lọc
+                      </button>
+                    }
+                  />
+                ) : (
+                  <EmptyState
+                    title={owner ? 'Chưa có khoản đóng góp nào' : 'Bạn chưa đăng ký đóng góp nào'}
+                    description={
+                      owner
+                        ? 'Khi thành viên đăng ký đóng góp, các khoản sẽ hiện ở đây để bạn đối chiếu.'
+                        : 'Chọn một đợt đang tiếp nhận ở trên để cùng chung tay.'
+                    }
+                  />
+                )}
+                {owner && ledger.hasNextPage && (
+                  <div className="api-donation-more">
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      disabled={ledger.isFetchingNextPage}
+                      onClick={() => void ledger.fetchNextPage()}
+                    >
+                      {ledger.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm khoản cũ hơn'}
+                    </button>
+                  </div>
+                )}
+                <p className="donation-ledger-footnote">
+                  <LockKeyhole size={14} aria-hidden="true" />
+                  {owner
+                    ? 'Chỉ quản trị viên dòng họ xem được toàn bộ sổ. Xem giao dịch ngân hàng để xử lý các khoản cần đối chiếu.'
+                    : 'Chỉ bạn và quản trị viên dòng họ xem được các khoản đóng góp của bạn.'}
+                </p>
+              </section>
+            </div>
+
+            <aside className="donation-sidebar">
+              {selected && (
+                <SelectedCampaign
+                  campaign={selected}
+                  phase={campaignPhase(selected, now)}
+                  owner={owner}
+                  funds={owner ? fundList : undefined}
+                  recorded={summaries.get(selected.id)?.purposeRecordedAmount}
+                  gaps={owner && selected.status === 'DRAFT' ? gapsFor(selected) : []}
+                  onDonate={() => donate(selected)}
+                  onEdit={() => {
+                    setNotice('');
+                    setDialog({ kind: 'campaign', campaign: selected });
+                  }}
+                  onState={(action, gaps) => {
+                    setNotice('');
+                    setDialog({ kind: 'state', campaign: selected, action, gaps });
+                  }}
+                />
+              )}
+              <details className="card api-donation-guide">
+                <summary>
+                  <ShieldCheck size={18} aria-hidden="true" />
+                  <span>Hướng dẫn ghi nhận &amp; minh bạch</span>
+                </summary>
+                <div className="api-donation-guide-body">
+                  <ol>
+                    <li>
+                      <strong>1. Đăng ký đóng góp:</strong> Chọn đợt đang tiếp nhận và nhập số tiền
+                      dự định.
+                    </li>
+                    <li>
+                      <strong>2. Chuyển khoản trực tiếp:</strong> Quét QR đúng số tiền và giữ nguyên
+                      nội dung chuyển khoản vào tài khoản dòng họ.
+                    </li>
+                    <li>
+                      <strong>3. Ghi nhận &amp; đối chiếu:</strong> Hệ thống tự động đối chiếu qua
+                      SePay hoặc quản trị viên xác nhận theo sao kê.
+                    </li>
+                  </ol>
+                  <p className="api-donation-guide-note">
+                    VietLineage chỉ hỗ trợ ghi nhận và đối chiếu sổ sách, không giữ hay trung chuyển
+                    tiền.
+                  </p>
+                </div>
+              </details>
+            </aside>
+          </div>
+        </div>
+      )}
 
       {dialog?.kind === 'refund' ? (
         <RefundDialog

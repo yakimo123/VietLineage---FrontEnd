@@ -6,7 +6,7 @@ import { formatServerDateTime } from '@/features/backend-clan/model';
 import { moneyLabel } from '@/features/backend-donations/model';
 import type { ServerEvent } from '@/features/backend-events/model';
 import type { Plan, PlanState, Report, SourceTotals } from './model';
-import { environmentLabels, planStateLabels, workStateLabels } from './finance-text';
+import { planStateLabels, workStateLabels } from './finance-text';
 import { useEventPlan, useFinanceReport } from './queries';
 import { SettlementPanel, type FinanceTab } from './SettlementPanel';
 import { FinanceBooks } from './FinanceBooks';
@@ -106,9 +106,6 @@ export function ReportTab({
           <div className="finance-plan-badges">
             <Badge tone={stateTone[current.state]}>{planStateLabels[current.state]}</Badge>
             <Badge tone="neutral">Tiền mặt &amp; Chuyển khoản</Badge>
-            {data.environment === 'SANDBOX' && (
-              <Badge tone="gold">{environmentLabels.SANDBOX}</Badge>
-            )}
           </div>
         </div>
       </div>
@@ -161,8 +158,6 @@ export function ReportTab({
           ? `Số liệu đã chốt khi quyết toán${countedAt ? ` lúc ${countedAt}` : ''}.`
           : `Số liệu tính lúc ${countedAt ?? 'vừa xong'}.`}{' '}
         Đây là sổ ghi nhận thu chi của sự kiện, không phải số dư tài khoản ngân hàng.
-        {data.environment === 'SANDBOX' &&
-          ' Kế hoạch đang ở chế độ kiểm thử: các khoản chuyển khoản được đối soát trên cổng kiểm thử SePay.'}
       </p>
       <SourceTable data={data} />
       <BudgetTable data={data} />

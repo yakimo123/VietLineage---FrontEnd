@@ -17,13 +17,7 @@ import {
   type PlanState,
   type WorkState,
 } from './model';
-import {
-  environmentLabels,
-  financeProblem,
-  needsReload,
-  planStateLabels,
-  workStateLabels,
-} from './finance-text';
+import { financeProblem, needsReload, planStateLabels, workStateLabels } from './finance-text';
 import { eventFinanceRepository as repository } from './repository';
 import { useEventPlan, useReloadFinance } from './queries';
 import { PlanEditor } from './PlanEditor';
@@ -212,9 +206,6 @@ export function PlanTab({
           <div className="finance-plan-badges">
             <Badge tone={stateTone[current.state]}>{planStateLabels[current.state]}</Badge>
             <Badge tone="neutral">Tiền mặt &amp; Chuyển khoản</Badge>
-            {current.environment === 'SANDBOX' && (
-              <Badge tone="gold">{environmentLabels.SANDBOX}</Badge>
-            )}
           </div>
         </div>
         {editable && current.state === 'DRAFT' && (

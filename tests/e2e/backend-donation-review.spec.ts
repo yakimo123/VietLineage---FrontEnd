@@ -188,11 +188,13 @@ test('a manager confirms a waiting donation with the bank statement, and the led
     .getByLabel('Ảnh sao kê hoặc biên nhận ngân hàng')
     .setInputFiles({ name: 'sao-ke.png', mimeType: 'image/png', buffer: png });
   await dialog.getByLabel('Số tiền đã nhận').fill('400000');
+  await expect(dialog.getByLabel('Số tiền đã nhận')).toHaveValue('400.000');
   await submit.click();
   await expect(dialog.getByRole('alert')).toContainText(
     'Số tiền nhận khác số đã đăng ký cần người đóng góp đồng ý trước',
   );
   await dialog.getByLabel('Số tiền đã nhận').fill('500000');
+  await expect(dialog.getByLabel('Số tiền đã nhận')).toHaveValue('500.000');
   await submit.click();
   await expect(dialog.getByRole('alert')).toContainText('Hãy nhập mã giao dịch trên sao kê');
   await dialog.getByLabel('Mã giao dịch trên sao kê').fill('FT26315123456');

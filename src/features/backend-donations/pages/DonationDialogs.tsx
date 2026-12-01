@@ -201,20 +201,19 @@ export function DonateDialog({
         >
           <label className="field">
             Số tiền dự định đóng góp
-            <span className="donation-amount-input">
-              <input
-                className="input"
-                inputMode="numeric"
-                autoComplete="off"
-                value={amount}
-                placeholder="500000"
-                aria-describedby="donation-amount-hint"
-                onChange={(event) => setAmount(event.target.value.replace(/\D/g, '').slice(0, 12))}
-              />
-              <span aria-hidden="true">VNĐ</span>
-            </span>
+            <MoneyInput
+              value={amount}
+              maxDigits={12}
+              suffix="VNĐ"
+              noun="Số tiền đóng góp"
+              placeholder="500.000"
+              describedBy="donation-amount-hint"
+              onChange={setAmount}
+            />
             <small id="donation-amount-hint" className="api-donation-hint">
-              {value > 0 ? `Tức là ${moneyLabel(value)}` : 'Nhập số nguyên, không cần dấu chấm.'}
+              {value > 0
+                ? `Tức là ${moneyLabel(value)}`
+                : 'Nhập số nguyên đồng; dấu chấm tự tách hàng nghìn.'}
             </small>
           </label>
           <div className="donation-quick-amounts" aria-label="Số tiền gợi ý">
