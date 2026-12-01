@@ -43,4 +43,9 @@ export const authApi = {
     if (issue) throw new Error(issue);
     return backendAuth.googleLogin(idToken);
   },
+  async googleLink(idToken: string, currentPassword: string) {
+    const issue = getOAuthConfigurationIssue('google');
+    if (issue) throw new Error(issue);
+    return backendAuth.googleLink(idToken, currentPassword);
+  },
 };

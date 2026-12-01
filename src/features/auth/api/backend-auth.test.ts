@@ -117,6 +117,23 @@ describe('verified backend identity and credential activation', () => {
     expect(await result).toMatchObject({ status: 401 });
     expect(readTokenSession()?.accessToken).toBe('b-access');
   });
+  it('links a Google credential with the current password through the existing login session flow', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(wrapped({ ...pair('linked'), user }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const identity = await backendAuth.googleLink('fictional-google-token', registration.password);
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe(`${base}/auth/google/link`);
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(String(init?.body))).toEqual({
+      idToken: 'fictional-google-token',
+      currentPassword: registration.password,
+    });
+    expect(readTokenSession()).toBeNull();
+    activateBackendIdentity(identity);
+    expect(readTokenSession()?.accessToken).toBe('linked-access');
+  });
   it('does not activate credentials returned with an unverified login user', async () => {
     vi.stubGlobal(
       'fetch',

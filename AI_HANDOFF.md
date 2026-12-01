@@ -2563,3 +2563,9 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   - Hồi quy Mock Desktop (`preview:mock`): `desktop-shared-polish`, `deep-ui-audit` (đủ 5 khổ 320–1920px), `complete-stitch` — **21/21 qua**, 0 lỗi.
 - Bước tiếp theo:
   1. Khi Hùng push endpoint bật/tắt hiển thị cây gia phả trên Website ở `VietLineage-Backend`, kéo BE về kiểm contract rồi nối công tắc vào trang Tùy chỉnh Website.
+
+## Codex — 02/12/2026 — Liên kết Google với tài khoản hiện có
+
+- Khi `POST /api/v1/auth/google` trả `GOOGLE_ACCOUNT_LINK_REQUIRED`, màn Google yêu cầu mật khẩu VietLineage và gửi `idToken`, `currentPassword` sang `POST /api/v1/auth/google/link`. Phản hồi thành công dùng luồng phiên hiện có và `returnTo` đã kiểm soát. Google ID token chỉ giữ trong lượt xác thực đang mở. BE cũ trả `DUPLICATE_RESOURCE` sẽ nhận hướng dẫn đăng nhập bằng mật khẩu.
+- Kiểm chứng FE: typecheck và Vitest phạm vi auth API **44/44** đạt. Chromium với GIS/API fixture **2/2** đạt, gồm xác nhận liên kết, sai mật khẩu, tiếp tục đúng `returnTo` và chọn lại Google khi credential hết hạn. BE auth/profile **129/129** đạt. Chưa dùng tài khoản Google thật. Tiến trình BE8080 đang chạy bản trước.
+- Lint, Prettier với `--end-of-line auto`, build API/mock và `check:api-build` đạt. Vitest toàn FE chạy lại với 2 worker đạt **1.400/1.402**. Hai ca tài khoản offline hết hạn timeout 5 giây.
