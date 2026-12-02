@@ -2538,6 +2538,7 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - `/administration/permissions`: tab “Tài khoản & quyền” chỉ hiện vai trò, trạng thái và thao tác tài khoản; giải thích chức vụ theo nhiệm kỳ không cấp quyền. Tab “Ban liên lạc” đổi thành “Nhiệm kỳ & chức vụ”, mô tả bản nháp, thêm/bỏ người và điều kiện kích hoạt. Nút thêm tài khoản/mời không hiện trong tab nhiệm kỳ.
 - BE thêm DELETE `/clans/{clanId}/committee-terms/{termId}/appointments/{appointmentId}` cho owner gỡ appointment chỉ khi term DRAFT; khóa clan, trả term mới và ghi audit. Không xóa User/FamilyMember, không sửa migration. FE dùng API đó qua repository và hộp xác nhận; CURRENT/PAST không có nút bỏ. Chức vụ gắn với hồ sơ gia phả; userId vẫn optional theo contract cũ.
 - Verify: BE JDK21 Maven clean install focused **8/8 PASS**. FE typecheck/lint, unit **1436/1436**, build/build:mock/check:api-build, Prettier file đổi PASS; Playwright hai spec **22/23 PASS**, ca nhiệm kỳ 1280×720 PASS. Ca login Google cũ trong `api-stitch-screens.spec.ts:781` fail cả khi chạy riêng vì kỳ vọng text cũ; ngoài phạm vi. `format:check` toàn FE fail 858 file cũ. Chưa chạy live FE+BE H2/DB; chưa commit/push.
+
 ## Antigravity — 01/12/2026 (tối): Phẫu thuật UI Đóng góp (2 tab + V5), dọn nhãn thử nghiệm/SANDBOX & hoàn tất 3 việc tồn vòng 6
 
 - Bối cảnh & yêu cầu Duy chốt:
@@ -2569,3 +2570,18 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Khi `POST /api/v1/auth/google` trả `GOOGLE_ACCOUNT_LINK_REQUIRED`, màn Google yêu cầu mật khẩu VietLineage và gửi `idToken`, `currentPassword` sang `POST /api/v1/auth/google/link`. Phản hồi thành công dùng luồng phiên hiện có và `returnTo` đã kiểm soát. Google ID token chỉ giữ trong lượt xác thực đang mở. BE cũ trả `DUPLICATE_RESOURCE` sẽ nhận hướng dẫn đăng nhập bằng mật khẩu.
 - Kiểm chứng FE: typecheck và Vitest phạm vi auth API **44/44** đạt. Chromium với GIS/API fixture **2/2** đạt, gồm xác nhận liên kết, sai mật khẩu, tiếp tục đúng `returnTo` và chọn lại Google khi credential hết hạn. BE auth/profile **129/129** đạt. Chưa dùng tài khoản Google thật. Tiến trình BE8080 đang chạy bản trước.
 - Lint, Prettier với `--end-of-line auto`, build API/mock và `check:api-build` đạt. Vitest toàn FE chạy lại với 2 worker đạt **1.400/1.402**. Hai ca tài khoản offline hết hạn timeout 5 giây.
+
+## Antigravity — 02/12/2026 (tối): Tối ưu UI Website công khai (`/families/:slug`), đồng bộ với `/website` & sửa lỗi UI luồng demo sự kiện
+
+- **Website dòng họ công khai & nội bộ (`ApiGuestWebsitePage.tsx`, `GuestWebsiteResources.tsx`, `WebsiteAlbums.tsx`, `ApiWebsitePage.tsx`, `SitePreview.tsx`, `api-website.css`):**
+  - Bỏ toàn bộ 5 nút/liên kết `Đăng nhập thành viên` bị lặp trong nội dung `/families/:slug` (thanh trên cùng `ApiGuestLayout` vẫn giữ nút `Đăng nhập` gọn); đổi nút phụ dưới `Lời nói đầu` sang `Xem sự kiện`.
+  - Đồng bộ trải nghiệm `/families/:slug` với `/website`: xếp đúng thứ tự 4 tab (`Trang chủ`, `Sự kiện`, `Bài viết`, `Album`), thêm dải 3 thẻ tổng quan (`Bài viết dòng họ`, `Sự kiện trên trang`, `Album dòng họ`), nâng cấp mục `Sự kiện dòng họ` dùng đúng timeline lịch vàng `.api-clan-timeline`, nâng cấp thẻ Album trên cả `/families/:slug` và `/website` sang thẻ di sản ngang `.api-clan-album-card` (`820px`), cập nhật chân trang `/website` sang mô tả trung lập và thêm tab `Album` vào khung `Xem trước trực tiếp` ở `/website/edit`.
+  - Sửa lỗi banner `RONG_PHUONG` bị hụt 2 bên trên màn hình rộng (cho tràn viền 100% và neo đôi rồng theo khung `1160px`), làm mờ chuyển mượt `.api-clan-atmosphere`, sửa lỗi lưới `.api-clan-site-posts` dư cột trống bên phải (đổi sang `auto-fit` `300px` + căn giữa khi chỉ có 1 thẻ), thêm `align-content: start` sửa lỗi kéo giãn dọc trên các tab ngắn (`Sự kiện`, `Album`, `Bài viết`), căn ảnh nhà thờ họ thẳng đỉnh `Lời nói đầu` trong `/website`, và xử lý gọn lỗi `404`/`503` cho `/events` & `/albums` trang khách (không hiện khung lỗi `Thử lại` ngoài ý muốn).
+- **Trang Sự kiện dòng họ (`api-events.css`):**
+  - Sửa nút `Địa điểm` bị bẻ xuống 3 dòng ở độ rộng ~1024–1440px (`white-space: nowrap; flex: none`) và 2 ô lọc dropdown (`Loại sự kiện`, `Trạng thái`) bị rớt mũi tên `▼` xuống dòng thứ 2 (`appearance: none` + chevron SVG + `::picker-icon { display: none }`).
+- **Sửa lỗi định dạng CI (`AI_HANDOFF.md`):**
+  - Bổ sung dòng trống thiếu trước tiêu đề mục `01/12/2026` để `prettier --check` xanh toàn repo trên CI Linux.
+- **Kiểm chứng:**
+  - `prettier --check --end-of-line auto .`, `typecheck`, `lint`, Vitest toàn FE, `build`, `check:api-build`, `build:mock`: **PASS**.
+  - Playwright API E2E (`chromium`, `PLAYWRIGHT_AUTH_API_AUDIT=true`): `backend-guest`, `backend-clan-website`, `backend-website-sharing`, `backend-events`, `backend-heritage`, `backend-restoration`, `backend-public-phase4` — **66/66 qua** (2 skipped có điều kiện).
+  - Kiểm tra thực tế live trên trình duyệt (`1440×900` và Mobile `390×844`) toàn bộ luồng Duy: `/families/ho-tran` (4 tab, đọc bài, mở Album `Giỗ tổ`), `/website` (5 tab + Toàn màn hình + `Esc`), `/website/edit`, `/events` & `/events/1`, `/heritage/albums/1`, `/restoration` (Yêu cầu #3): **0 lỗi console, không tràn ngang, ảnh MinIO tải đầy đủ**.

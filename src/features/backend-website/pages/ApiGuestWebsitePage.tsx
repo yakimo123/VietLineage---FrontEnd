@@ -8,6 +8,7 @@ import {
   CalendarDays,
   Hammer,
   Home,
+  Images,
   KeyRound,
   LockKeyhole,
   LogIn,
@@ -298,6 +299,19 @@ export function ApiGuestWebsitePage() {
     [familySlug, postSlug, grant?.token],
   );
   const list = posts.data?.pages.flatMap((page) => page.content) ?? [];
+  const totalPosts = posts.data?.pages[0]?.totalElements ?? list.length;
+  const guestEventsSummary = useQuery({
+    queryKey: ['guest-events', familySlug, reading],
+    queryFn: ({ signal }) => repository.publicEvents(familySlug, token, signal),
+    enabled: site.isSuccess && !postSlug && activeTab === 'home',
+    retry: false,
+  });
+  const guestAlbumsSummary = useQuery({
+    queryKey: ['guest-albums', familySlug, reading],
+    queryFn: ({ signal }) => repository.publicAlbums(familySlug, token, signal),
+    enabled: site.isSuccess && !postSlug && activeTab === 'home',
+    retry: false,
+  });
   const presentation = site.isSuccess
     ? themePresentation(site.data.theme, site.data.themeConfiguration)
     : null;
@@ -340,10 +354,11 @@ export function ApiGuestWebsitePage() {
             </div>
             <nav className="api-clan-site-menu" aria-label="Mục trang dòng họ">
               <Link to={base}>Trang chủ</Link>
+              <Link to={`${base}?tab=events`}>Sự kiện</Link>
               <Link to={`${base}?tab=posts`} aria-current="page">
                 Bài viết
               </Link>
-              <Link to={memberLogin}>Đăng nhập thành viên</Link>
+              <Link to={`${base}?tab=albums`}>Album</Link>
             </nav>
           </header>
           <div className="api-clan-site-article-wrap">
@@ -401,8 +416,9 @@ export function ApiGuestWebsitePage() {
             </div>
             <nav aria-label="Liên kết cuối trang dòng họ">
               <Link to={base}>Trang chủ dòng họ</Link>
+              <Link to={`${base}?tab=events`}>Sự kiện</Link>
               <Link to={`${base}?tab=posts`}>Bài viết</Link>
-              <Link to={memberLogin}>Đăng nhập thành viên</Link>
+              <Link to={`${base}?tab=albums`}>Album</Link>
             </nav>
           </footer>
         </div>
@@ -436,16 +452,6 @@ export function ApiGuestWebsitePage() {
                 Trang chủ
               </a>
               <a
-                href={`${base}?tab=posts`}
-                aria-current={activeTab === 'posts' ? 'page' : undefined}
-                onClick={(event) => {
-                  event.preventDefault();
-                  selectTab('posts');
-                }}
-              >
-                Bài viết
-              </a>
-              <a
                 href={`${base}?tab=events`}
                 aria-current={activeTab === 'events' ? 'page' : undefined}
                 onClick={(event) => {
@@ -454,6 +460,16 @@ export function ApiGuestWebsitePage() {
                 }}
               >
                 Sự kiện
+              </a>
+              <a
+                href={`${base}?tab=posts`}
+                aria-current={activeTab === 'posts' ? 'page' : undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+                  selectTab('posts');
+                }}
+              >
+                Bài viết
               </a>
               <a
                 href={`${base}?tab=albums`}
@@ -465,7 +481,6 @@ export function ApiGuestWebsitePage() {
               >
                 Album
               </a>
-              <Link to={memberLogin}>Đăng nhập thành viên</Link>
             </nav>
           </header>
           <div
@@ -500,12 +515,75 @@ export function ApiGuestWebsitePage() {
                       <BookOpen size={17} aria-hidden="true" />
                       Đọc bài viết
                     </a>
-                    <Link className="button button-secondary" to={memberLogin}>
-                      <LogIn size={17} aria-hidden="true" />
-                      Đăng nhập thành viên
-                    </Link>
+                    <a
+                      className="button button-secondary"
+                      href={`${base}?tab=events`}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        selectTab('events');
+                      }}
+                    >
+                      <CalendarDays size={17} aria-hidden="true" />
+                      Xem sự kiện
+                    </a>
                   </div>
                 </div>
+              </section>
+            )}
+            {activeTab === 'home' && (
+              <section className="api-clan-stats is-three" aria-label="Tổng quan dòng họ">
+                <a
+                  className="api-clan-stat-card"
+                  href={`${base}?tab=posts`}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    selectTab('posts');
+                  }}
+                >
+                  <span className="api-clan-stat-icon" aria-hidden="true">
+                    <BookOpen size={18} />
+                  </span>
+                  <div>
+                    <strong>{posts.isSuccess ? totalPosts : '—'}</strong>
+                    <span>Bài viết dòng họ</span>
+                  </div>
+                </a>
+                <a
+                  className="api-clan-stat-card"
+                  href={`${base}?tab=events`}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    selectTab('events');
+                  }}
+                >
+                  <span className="api-clan-stat-icon" aria-hidden="true">
+                    <CalendarDays size={18} />
+                  </span>
+                  <div>
+                    <strong>
+                      {guestEventsSummary.isSuccess ? guestEventsSummary.data.length : '—'}
+                    </strong>
+                    <span>Sự kiện trên trang</span>
+                  </div>
+                </a>
+                <a
+                  className="api-clan-stat-card"
+                  href={`${base}?tab=albums`}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    selectTab('albums');
+                  }}
+                >
+                  <span className="api-clan-stat-icon" aria-hidden="true">
+                    <Images size={18} />
+                  </span>
+                  <div>
+                    <strong>
+                      {guestAlbumsSummary.isSuccess ? guestAlbumsSummary.data.length : '—'}
+                    </strong>
+                    <span>Album dòng họ</span>
+                  </div>
+                </a>
               </section>
             )}
             {(activeTab === 'events' || activeTab === 'albums') && (
@@ -592,6 +670,7 @@ export function ApiGuestWebsitePage() {
                   kind="events"
                   albumId={null}
                   onAlbum={selectAlbum}
+                  optional
                 />
                 <GuestWebsiteResources
                   slug={familySlug}
@@ -600,6 +679,7 @@ export function ApiGuestWebsitePage() {
                   kind="albums"
                   albumId={null}
                   onAlbum={selectAlbum}
+                  optional
                 />
               </>
             )}
@@ -621,15 +701,32 @@ export function ApiGuestWebsitePage() {
                 Lên đầu trang
               </a>
               <a
+                href={`${base}?tab=events`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  selectTab('events');
+                }}
+              >
+                Sự kiện
+              </a>
+              <a
                 href={`${base}?tab=posts`}
                 onClick={(event) => {
                   event.preventDefault();
                   selectTab('posts');
                 }}
               >
-                Bài viết của dòng họ
+                Bài viết
               </a>
-              <Link to={memberLogin}>Đăng nhập thành viên</Link>
+              <a
+                href={`${base}?tab=albums`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  selectTab('albums');
+                }}
+              >
+                Album
+              </a>
             </nav>
           </footer>
         </div>
