@@ -1,0 +1,230 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { GitFork, Minus, Plus } from 'lucide-react';
+import { ApiFamilyCanvas } from '@/features/backend-genealogy/ApiFamilyCanvas';
+import { familyOf, layoutFamily } from '@/features/backend-genealogy/family-layout';
+import { labels } from '@/features/backend-genealogy/model';
+import { treeGenerations } from '@/features/backend-genealogy/generations';
+import { formatGenealogyDate, lifeStatusLabels } from '@/features/backend-workspace/model';
+import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
+import { backendWebsiteRepository as repository } from '../repository';
+import '@/features/genealogy/genealogy.css';
+import '@/features/backend-genealogy/api-tree.css';
+
+export function GuestWebsiteTree({
+  slug,
+  token,
+  reading,
+}: {
+  slug: string;
+  token?: string;
+  reading: number;
+}) {
+  const [treeId, setTreeId] = useState<number | null>(null);
+  const [memberId, setMemberId] = useState<number | null>(null);
+  const [zoom, setZoom] = useState(0.85);
+  const detailRef = useRef<HTMLDivElement>(null);
+  const trees = useQuery({
+    queryKey: ['guest-trees', slug, reading],
+    queryFn: ({ signal }) => repository.publicTrees(slug, token, signal),
+    retry: false,
+  });
+  const selected = trees.data?.find((tree) => tree.id === treeId) ?? trees.data?.[0];
+  const graph = useQuery({
+    queryKey: ['guest-tree-graph', slug, selected?.id, reading],
+    queryFn: ({ signal }) => repository.publicTreeGraph(slug, selected!.id, token, signal),
+    enabled: Boolean(selected),
+    retry: false,
+  });
+  const member = useQuery({
+    queryKey: ['guest-tree-member', slug, selected?.id, memberId, reading],
+    queryFn: ({ signal }) =>
+      repository.publicTreeMember(slug, selected!.id, memberId!, token, signal),
+    enabled: Boolean(selected && memberId),
+    retry: false,
+  });
+  const layout = useMemo(() => (graph.data ? layoutFamily(graph.data) : null), [graph.data]);
+  const generations = useMemo(
+    () => (graph.data ? treeGenerations(graph.data) : null),
+    [graph.data],
+  );
+  const family = graph.data && memberId !== null ? familyOf(graph.data, memberId) : null;
+  useEffect(() => {
+    if (memberId !== null) detailRef.current?.scrollIntoView({ block: 'start' });
+  }, [memberId]);
+
+  if (trees.isPending) return <WorkspaceSkeleton rows={3} label="Đang tải cây gia phả…" />;
+  if (trees.isError)
+    return (
+      <WorkspaceProblem
+        error={trees.error}
+        scope="cây gia phả"
+        retry={() => void trees.refetch()}
+      />
+    );
+  return (
+    <section
+      className="api-clan-site-block api-clan-tree-section"
+      aria-label="Cây gia phả công khai"
+    >
+      <div className="api-clan-tree-top">
+        <div className="api-clan-tree-heading">
+          <GitFork size={18} aria-hidden="true" />
+          <h2>Phả đồ dòng họ</h2>
+        </div>
+        {trees.data.length > 1 && (
+          <label className="api-clan-tree-picker">
+            Chọn phả đồ
+            <select
+              className="select"
+              value={selected?.id ?? ''}
+              onChange={(event) => {
+                setTreeId(Number(event.target.value));
+                setMemberId(null);
+              }}
+            >
+              {trees.data.map((tree) => (
+                <option key={tree.id} value={tree.id}>
+                  {tree.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      {!selected ? (
+        <p>Chưa có cây gia phả nào được chia sẻ cho khách.</p>
+      ) : (
+        <>
+          <h3>{selected.name}</h3>
+          {graph.isPending ? (
+            <WorkspaceSkeleton rows={3} label="Đang dựng phả đồ…" />
+          ) : graph.isError ? (
+            <WorkspaceProblem
+              error={graph.error}
+              scope="phả đồ"
+              retry={() => void graph.refetch()}
+            />
+          ) : !graph.data.nodes.length ? (
+            <p>Phả đồ chưa có hồ sơ có thể chia sẻ.</p>
+          ) : (
+            <>
+              {graph.data.limitReached && (
+                <p>Phả đồ lớn; đang hiển thị 1.000 người và tối đa 4.000 quan hệ đầu tiên.</p>
+              )}
+              <div className="api-clan-tree-zoom" role="group" aria-label="Phóng to phả đồ">
+                <button
+                  type="button"
+                  aria-label="Thu nhỏ"
+                  disabled={zoom <= 0.55}
+                  onClick={() => setZoom((value) => Math.max(0.55, value - 0.1))}
+                >
+                  <Minus size={14} />
+                </button>
+                <span>{Math.round(zoom * 100)}%</span>
+                <button
+                  type="button"
+                  aria-label="Phóng to"
+                  disabled={zoom >= 1.4}
+                  onClick={() => setZoom((value) => Math.min(1.4, value + 0.1))}
+                >
+                  <Plus size={14} />
+                </button>
+              </div>
+              <div className="api-clan-tree-stage">
+                <div
+                  className="genealogy-scroll api-clan-tree-scroll"
+                  role="region"
+                  tabIndex={0}
+                  aria-label="Sơ đồ gia phả công khai"
+                  style={{ '--website-tree-zoom': String(zoom) } as React.CSSProperties}
+                >
+                  {layout && (
+                    <ApiFamilyCanvas
+                      layout={layout}
+                      focusId={memberId}
+                      onSelect={setMemberId}
+                      zoom={zoom}
+                      generations={generations?.of ?? null}
+                    />
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+          {memberId !== null && (
+            <div ref={detailRef} className="card api-guest-tree-member" aria-live="polite">
+              {member.isPending ? (
+                <p>Đang tải hồ sơ…</p>
+              ) : member.isError ? (
+                <WorkspaceProblem
+                  error={member.error}
+                  scope="hồ sơ"
+                  retry={() => void member.refetch()}
+                />
+              ) : (
+                <>
+                  <h3>{member.data.fullName}</h3>
+                  {member.data.avatarUrl && (
+                    <img src={member.data.avatarUrl} alt="" loading="lazy" />
+                  )}
+                  {member.data.otherNames.length > 0 && (
+                    <p>Tên khác: {member.data.otherNames.join(', ')}</p>
+                  )}
+                  <p>Giới tính: {labels.gender[member.data.gender ?? 'UNKNOWN']}</p>
+                  <p>Tình trạng: {lifeStatusLabels[member.data.lifeStatus]}</p>
+                  {member.data.generationLevel != null && (
+                    <p>Đời thứ {member.data.generationLevel}</p>
+                  )}
+                  <p>
+                    Ngày sinh: {formatGenealogyDate(member.data.birthDate, member.data.dateOfBirth)}
+                  </p>
+                  {(member.data.lifeStatus === 'DECEASED' ||
+                    member.data.deathDate ||
+                    member.data.dateOfDeath) && (
+                    <p>
+                      Ngày mất:{' '}
+                      {formatGenealogyDate(member.data.deathDate, member.data.dateOfDeath)}
+                    </p>
+                  )}
+                  {member.data.deathAnniversary && (
+                    <p>Ngày giỗ: {formatGenealogyDate(member.data.deathAnniversary)}</p>
+                  )}
+                  {member.data.hometown && <p>Quê quán: {member.data.hometown}</p>}
+                  {member.data.biography && <p>{member.data.biography}</p>}
+                  {family &&
+                    (
+                      [
+                        ['Cha mẹ', family.parents],
+                        ['Phu thê', family.partners],
+                        ['Con cái', family.children],
+                      ] as const
+                    ).map(
+                      ([title, people]) =>
+                        people.length > 0 && (
+                          <div key={title}>
+                            <h4>{title}</h4>
+                            <div className="inline-actions">
+                              {people.map(({ node }) => (
+                                <button
+                                  type="button"
+                                  className="button button-secondary"
+                                  key={node.id}
+                                  onClick={() => setMemberId(node.id)}
+                                >
+                                  {node.fullName}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ),
+                    )}
+                </>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { apiDataRequest, apiVoidRequest } from '@/shared/api/client';
 import { resourceId, serverId } from '@/features/backend-clan/model';
-import { pageSchema } from '@/features/backend-workspace/model';
+import { graphSchema, pageSchema } from '@/features/backend-workspace/model';
 import {
   accessSecretSchema,
   codeCreatedSchema,
@@ -27,6 +27,8 @@ import {
   guestEventSchema,
   guestAlbumSchema,
   guestAlbumDetailSchema,
+  guestTreeSchema,
+  guestTreeMemberSchema,
 } from './model';
 const base = (clanId: number) => `/clans/${resourceId(clanId)}/website`;
 const json = (body: unknown, method = 'POST') => ({ method, body: JSON.stringify(body) });
@@ -156,6 +158,7 @@ export const backendWebsiteRepository = {
     albumIds: number[],
     guestEventIds: number[] = [],
     guestAlbumIds: number[] = [],
+    guestTreeIds: number[] = [],
   ) =>
     apiDataRequest(
       `${base(clanId)}/selection`,
@@ -168,6 +171,7 @@ export const backendWebsiteRepository = {
           albumIds: albumIds.map((id) => serverId.parse(id)),
           guestEventIds: guestEventIds.map((id) => serverId.parse(id)),
           guestAlbumIds: guestAlbumIds.map((id) => serverId.parse(id)),
+          guestTreeIds: guestTreeIds.map((id) => serverId.parse(id)),
         },
         'PUT',
       ),
@@ -361,6 +365,34 @@ export const backendWebsiteRepository = {
       headers: headers(token),
       signal,
     }),
+  publicTrees: (slug: string, token?: string, signal?: AbortSignal) =>
+    apiDataRequest(`${guestBase(slug)}/trees`, z.array(guestTreeSchema), {
+      auth: 'none',
+      headers: headers(token),
+      signal,
+    }),
+  publicTreeGraph: (slug: string, treeId: number, token?: string, signal?: AbortSignal) =>
+    apiDataRequest(`${guestBase(slug)}/trees/${resourceId(treeId)}/graph`, graphSchema, {
+      auth: 'none',
+      headers: headers(token),
+      signal,
+    }),
+  publicTreeMember: (
+    slug: string,
+    treeId: number,
+    memberId: number,
+    token?: string,
+    signal?: AbortSignal,
+  ) =>
+    apiDataRequest(
+      `${guestBase(slug)}/trees/${resourceId(treeId)}/members/${resourceId(memberId)}`,
+      guestTreeMemberSchema,
+      {
+        auth: 'none',
+        headers: headers(token),
+        signal,
+      },
+    ),
   publicAlbums: (slug: string, token?: string, signal?: AbortSignal) =>
     apiDataRequest(`${guestBase(slug)}/albums`, z.array(guestAlbumSchema), {
       auth: 'none',

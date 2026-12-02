@@ -2563,3 +2563,8 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   - Hồi quy Mock Desktop (`preview:mock`): `desktop-shared-polish`, `deep-ui-audit` (đủ 5 khổ 320–1920px), `complete-stitch` — **21/21 qua**, 0 lỗi.
 - Bước tiếp theo:
   1. Khi Hùng push endpoint bật/tắt hiển thị cây gia phả trên Website ở `VietLineage-Backend`, kéo BE về kiểm contract rồi nối công tắc vào trang Tùy chỉnh Website.
+
+## Codex — 02/12/2026: cây gia phả cho khách trên website
+
+- BE và FE đã nối `guestTreeIds` vào lựa chọn nội dung, mặc định rỗng với dữ liệu cũ. Editor có ô “Cho khách xem” cho cây và lời nhắc khách sẽ thấy cả người còn sống. Trang `/families/:slug?tab=tree` dùng API khách `/trees`, `/trees/{id}/graph`, `/trees/{id}/members/{id}` để vẽ phả đồ và xem hồ sơ. API áp dụng quyền website PUBLIC/PROTECTED; chỉ đọc hồ sơ `MEMBERS_ONLY` chưa lưu trữ/xóa định danh, quan hệ `ACCEPTED`/`MEMBERS_ONLY`; `RESTRICTED` trả 404. Không migration. Contract BE ở `docs/frontend/21-website-guest-resources-api.md`.
+- Verify BE JDK21 Maven clean install focused **59/59 PASS**. FE typecheck/lint, Vitest **1436/1436 PASS**; browser website **24/24 PASS**, ca cây 1280×720 chạy lại sau sửa hồ sơ **1/1 PASS**. `format:check` toàn FE còn 861 file cũ; file đổi qua Prettier. Chưa thử trên BE/DB đang chạy. Cần restart BE và owner lưu lựa chọn cây để dùng tính năng mới.

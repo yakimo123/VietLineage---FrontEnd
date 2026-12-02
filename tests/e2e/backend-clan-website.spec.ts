@@ -1284,6 +1284,109 @@ test('public guests see only shared events and albums on the clan page', async (
   await expect(page.getByText('Album chưa có ảnh có thể chia sẻ.')).toBeVisible();
 });
 
+test('owner can choose a guest tree and guests can open the shared phả đồ', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const server = siteServer();
+  let saved: Record<string, unknown> | null = null;
+  await serve(page, rec, {
+    'GET /clans/3/website': server.read,
+    'GET /clans/3/website/selection': answer(200, {
+      configured: true,
+      version: recordedSite.version,
+      treeIds: [3],
+      eventIds: [],
+      albumIds: [],
+      guestTreeIds: [],
+      guestEventIds: [],
+      guestAlbumIds: [],
+    }),
+    'PUT /clans/3/website/selection': (route, call) => {
+      saved = call.body as Record<string, unknown>;
+      return route.fulfill({
+        json: envelope(200, { ...saved, configured: true, version: recordedSite.version + 1 }),
+      });
+    },
+  });
+  await signIn(page, rec);
+  await go(page, '/website/edit');
+  const group = page.getByRole('group', { name: 'Cây gia phả' });
+  await group.getByRole('checkbox', { name: 'Cho khách xem trên trang công khai' }).check();
+  await page.getByRole('button', { name: 'Lưu nội dung hiển thị' }).click();
+  await expect.poll(() => saved).toMatchObject({ guestTreeIds: [3] });
+
+  await page.route('**/api/v1/public/clan-websites/le12**', (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    const base = '/api/v1/public/clan-websites/le12';
+    if (pathname === base)
+      return route.fulfill({
+        json: envelope(200, {
+          slug: 'le12',
+          title: 'Dòng họ Lê',
+          description: 'Lời giới thiệu',
+          theme: 'DEFAULT',
+        }),
+      });
+    if (pathname === `${base}/trees`)
+      return route.fulfill({ json: envelope(200, [{ id: 3, name: 'Gia phả họ Lê' }]) });
+    if (pathname === `${base}/trees/3/graph`)
+      return route.fulfill({
+        json: envelope(200, {
+          treeId: 3,
+          version: 1,
+          focusMemberId: null,
+          direction: 'FAMILY',
+          depth: 0,
+          nodes: [
+            {
+              id: 9,
+              fullName: 'Lê Văn A',
+              gender: 'MALE',
+              lifeStatus: 'ALIVE',
+              birthYear: 1950,
+              earliestBirth: null,
+              latestBirth: null,
+              earliestDeath: null,
+              latestDeath: null,
+              archived: false,
+              mergedIntoId: null,
+            },
+          ],
+          edges: [],
+          limitReached: false,
+          hasMore: false,
+          completeness: 'SCOPE_COMPLETE',
+        }),
+      });
+    if (pathname === `${base}/trees/3/members/9`)
+      return route.fulfill({
+        json: envelope(200, {
+          id: 9,
+          fullName: 'Lê Văn A',
+          gender: 'MALE',
+          lifeStatus: 'ALIVE',
+          birthDate: null,
+          deathDate: null,
+          dateOfBirth: '1950-01-01',
+          dateOfDeath: null,
+          biography: 'Chuyện đời của ông A',
+          hometown: 'Hà Nội',
+          avatarUrl: null,
+          generationLevel: 1,
+          otherNames: [],
+        }),
+      });
+    return route.fulfill({ status: 404, json: envelope(404, null, 'UNEXPECTED_TEST_REQUEST') });
+  });
+  await page.goto('/families/le12?tab=tree');
+  await expect(page.getByRole('heading', { name: 'Gia phả họ Lê' })).toBeVisible();
+  await page.getByRole('button', { name: /Lê Văn A/ }).click();
+  await expect(page.getByText('Chuyện đời của ông A')).toBeVisible();
+  await expect(page.getByText('Ngày sinh: 01/01/1950')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('guest-tree-1280.png') });
+});
+
 test('public guest website (/families/:slug) renders saved themes (CO_TRANG, GARDEN, RONG_PHUONG, DEFAULT) on landing and article views', async ({
   page,
 }, testInfo) => {

@@ -5368,3 +5368,15 @@ html:has(.api-site-stage.is-full) {
   padding-top: 8px;
   border-top: 1px solid var(--border);
 }
+/* Keep the opened guest profile in view below the sticky clan navigation. */
+.api-guest-tree-member {
+  margin-top: 1rem;
+  scroll-margin-top: 6rem;
+}
+
+.api-guest-tree-member > img {
+  width: 5rem;
+  height: 5rem;
+  object-fit: cover;
+  border-radius: 50%;
+}
