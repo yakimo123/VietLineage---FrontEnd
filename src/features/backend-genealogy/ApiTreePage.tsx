@@ -1177,7 +1177,11 @@ function TreeWorkspace({
           {fitTooWide && Math.round(zoom * 100) === MIN_FIT_ZOOM * 100 && (
             <p className="api-tree-fit-note" role="status">
               Đang ở mức thu nhỏ nhất {MIN_FIT_ZOOM * 100}% mà cây vẫn lớn hơn khung nên chưa thấy
-              hết. Kéo cây, dùng phím mũi tên hoặc bấm vào bản đồ nhỏ ở góc dưới để xem tiếp
+              hết.{' '}
+              <span className="api-tree-fit-pointer-help">
+                Kéo cây, dùng phím mũi tên hoặc bấm vào bản đồ nhỏ ở góc dưới để xem tiếp
+              </span>
+              <span className="api-tree-fit-touch-help">Vuốt trong khung sơ đồ để xem tiếp</span>
               {worthFolding && fold === 'all'
                 ? `, hoặc bấm “Thu gọn về ${FOLD_FROM_GENERATION - 1} đời đầu” ở dòng trên.`
                 : ', hoặc chọn “Đến Đời …” ở ô số đời để chỉ hiện vài đời đầu.'}

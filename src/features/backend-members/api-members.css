@@ -950,3 +950,101 @@ img.avatar {
   width: 34px;
   height: 34px;
 }
+
+@media (max-width: 760px) {
+  .api-members-page .api-members-toolbar .members-search {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .api-members-page .api-members-toolbar .members-search .input {
+    min-height: 44px;
+    font-size: 16px;
+    scroll-margin-top: 80px;
+  }
+
+  .api-members-page .members-view-toggle > button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .api-members-page .members-collection--grid {
+    gap: 12px;
+  }
+
+  .api-members-page .member-card {
+    padding: 14px;
+  }
+
+  .api-members-page .member-card-top :is(.avatar, .member-collection-portrait) {
+    width: 44px;
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .api-members-page .member-card-main {
+    margin-top: 8px;
+  }
+
+  .api-members-page .member-card-main .eyebrow {
+    font-size: var(--text-12);
+  }
+
+  .api-members-page .member-card-footer {
+    margin-top: 10px;
+    padding-top: 8px;
+  }
+
+  .api-member-detail .member-profile-body {
+    padding: 18px 16px;
+  }
+
+  .api-member-detail .member-profile-body > :is(.avatar, .member-collection-portrait) {
+    width: 64px;
+    height: 64px;
+    margin-bottom: 10px;
+    font-size: 22px;
+  }
+
+  .api-member-detail .member-detail-header-actions.api-member-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-items: stretch;
+    margin-top: 16px;
+  }
+
+  .api-member-detail .api-member-actions > a:only-of-type {
+    grid-column: 1 / -1;
+  }
+
+  .api-member-detail .api-member-actions > a,
+  .api-member-detail .api-member-actions .more-actions-trigger {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 6px;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .api-member-detail .api-member-share-actions .more-actions-list {
+    right: auto;
+    left: 0;
+  }
+
+  .api-member-detail .api-member-actions .more-actions-list {
+    min-width: min(220px, calc(100vw - 66px));
+    max-width: calc(100vw - 66px);
+  }
+
+  .api-member-detail .member-detail-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .api-member-detail .member-detail-tabs > button {
+    min-width: 0;
+    padding: 8px 4px;
+    white-space: normal;
+  }
+}

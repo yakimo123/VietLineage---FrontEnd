@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
   ArrowUpRight,
@@ -34,6 +34,15 @@ import './api-members.css';
 
 type Gender = NonNullable<MemberSearchFilters['gender']>;
 type Life = NonNullable<MemberSearchFilters['lifeStatus']>;
+const compactDirectory = '(max-width: 760px)';
+
+function subscribeToDirectoryWidth(listener: () => void) {
+  const media = window.matchMedia(compactDirectory);
+  media.addEventListener('change', listener);
+  return () => media.removeEventListener('change', listener);
+}
+
+const isCompactDirectory = () => window.matchMedia(compactDirectory).matches;
 
 export function ApiMembersPage() {
   const { tree, userId, clanId } = useActiveClan();
@@ -44,7 +53,9 @@ export function ApiMembersPage() {
 function MembersDirectory({ treeId }: { treeId: number }) {
   const { clan, trees, tree: activeTree, setTreeId, isOwner, userId } = useActiveClan();
   // A profile deleted from its page lands here with a one-line confirmation.
-  const notice = (useLocation().state as { notice?: string } | null)?.notice;
+  const location = useLocation();
+  const notice = (location.state as { notice?: string } | null)?.notice;
+  const profileState = { memberListSearch: location.search };
   const warm = useMemberIntent();
   const owner = isOwner === true;
   const [params, setParams] = useSearchParams();
@@ -55,7 +66,14 @@ function MembersDirectory({ treeId }: { treeId: number }) {
   const generation = params.get('gen') ?? 'all';
   const archived = owner && params.get('archived') === '1';
   const page = Math.max(0, (Number(params.get('page')) || 1) - 1);
-  const view = params.get('view') === 'grid' ? 'grid' : 'list';
+  const compact = useSyncExternalStore(subscribeToDirectoryWidth, isCompactDirectory);
+  const requestedView = params.get('view');
+  const view =
+    requestedView === 'grid' || requestedView === 'list'
+      ? requestedView
+      : compact
+        ? 'grid'
+        : 'list';
   const viewGlide = useGlide<HTMLDivElement>(view);
   const [text, setText] = useState(q);
   const typed = searchWords(text);
@@ -241,7 +259,7 @@ function MembersDirectory({ treeId }: { treeId: number }) {
             type="button"
             aria-label="Hiển thị dạng danh sách"
             aria-pressed={view === 'list'}
-            onClick={() => update({ view: null }, true)}
+            onClick={() => update({ view: compact ? 'list' : null }, true)}
           >
             <List size={18} />
           </button>
@@ -262,12 +280,18 @@ function MembersDirectory({ treeId }: { treeId: number }) {
           <input
             className="input"
             type="search"
+            enterKeyHint="search"
             aria-label="Tìm thành viên"
             aria-describedby="member-results-hint"
             placeholder="Tìm theo tên…"
             value={text}
             maxLength={255}
             onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+              if (typed.text !== q) update({ q: typed.text || null });
+              if (compact) event.currentTarget.blur();
+            }}
           />
         </label>
         <select
@@ -417,6 +441,7 @@ function MembersDirectory({ treeId }: { treeId: number }) {
                         <Link
                           className="members-table-person"
                           to={`/members/${row.id}`}
+                          state={profileState}
                           {...intentProps(() => warm(row.id))}
                         >
                           <Shared name={sharedName.portrait(row.id)}>
@@ -453,6 +478,7 @@ function MembersDirectory({ treeId }: { treeId: number }) {
                         <Link
                           className="members-table-action"
                           to={`/members/${row.id}`}
+                          state={profileState}
                           aria-label={`Xem hồ sơ ${row.fullName}`}
                           {...intentProps(() => warm(row.id))}
                         >
@@ -485,6 +511,7 @@ function MembersDirectory({ treeId }: { treeId: number }) {
               {rows.map(({ row, generation: number, years }) => (
                 <Link
                   to={`/members/${row.id}`}
+                  state={profileState}
                   className="member-card card"
                   key={row.id}
                   data-list-key={row.id}

@@ -256,7 +256,19 @@
     border-left: 0;
   }
 }
+.api-tree-fit-touch-help {
+  display: none;
+}
+
 @media (max-width: 640px) {
+  .api-tree-fit-pointer-help {
+    display: none;
+  }
+
+  .api-tree-fit-touch-help {
+    display: inline;
+  }
+
   .api-tree-page .genealogy-page-heading {
     gap: 8px;
     margin-bottom: 8px;
@@ -271,6 +283,59 @@
     min-height: 36px;
     padding: 6px 12px;
     font-size: 13px;
+  }
+}
+
+@media (max-width: 760px) {
+  .api-tree-page .genealogy-search .api-picker-input {
+    min-height: 44px;
+    font-size: 16px;
+    scroll-margin-top: 80px;
+  }
+
+  .api-tree-page .genealogy-search .api-picker-list {
+    max-height: min(260px, 36dvh);
+    overscroll-behavior: contain;
+  }
+
+  .api-tree-page .genealogy-search .api-picker-list [role='option'] {
+    min-height: 44px;
+  }
+
+  .api-tree-page .genealogy-search .api-picker-list strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .api-tree-page .genealogy-canvas-actions {
+    position: relative;
+    width: 100%;
+  }
+
+  .api-tree-page .genealogy-zoom {
+    height: auto;
+  }
+
+  .api-tree-page :is(.genealogy-zoom > button, .genealogy-center) {
+    width: 44px;
+  }
+
+  .api-tree-page
+    :is(.genealogy-zoom > button, .genealogy-fit, .genealogy-center, .api-tree-scope .select) {
+    min-height: 44px;
+  }
+
+  .api-tree-page .api-tree-tools {
+    position: static;
+  }
+
+  .api-tree-page .api-tree-tools .more-actions-trigger {
+    min-height: 44px;
+  }
+
+  .api-tree-page .api-tree-tools .more-actions-list {
+    min-width: min(220px, 100%);
+    max-width: 100%;
   }
 }
 /* A tall profile must not push a centred/fitted drawing below a laptop's fold. Each column

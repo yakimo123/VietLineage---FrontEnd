@@ -2569,3 +2569,12 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Khi `POST /api/v1/auth/google` trả `GOOGLE_ACCOUNT_LINK_REQUIRED`, màn Google yêu cầu mật khẩu VietLineage và gửi `idToken`, `currentPassword` sang `POST /api/v1/auth/google/link`. Phản hồi thành công dùng luồng phiên hiện có và `returnTo` đã kiểm soát. Google ID token chỉ giữ trong lượt xác thực đang mở. BE cũ trả `DUPLICATE_RESOURCE` sẽ nhận hướng dẫn đăng nhập bằng mật khẩu.
 - Kiểm chứng FE: typecheck và Vitest phạm vi auth API **44/44** đạt. Chromium với GIS/API fixture **2/2** đạt, gồm xác nhận liên kết, sai mật khẩu, tiếp tục đúng `returnTo` và chọn lại Google khi credential hết hạn. BE auth/profile **129/129** đạt. Chưa dùng tài khoản Google thật. Tiến trình BE8080 đang chạy bản trước.
 - Lint, Prettier với `--end-of-line auto`, build API/mock và `check:api-build` đạt. Vitest toàn FE chạy lại với 2 worker đạt **1.400/1.402**. Hai ca tài khoản offline hết hạn timeout 5 giây.
+
+## Codex — 02/12/2026 — Responsive phả đồ, tìm thành viên và hồ sơ
+
+- Nhánh FE `feat/mobile-tree-search-profile` từ GitHub main `4545416`. Phạm vi `/tree`, `/members`, `/members/:memberId`.
+- Phả đồ mobile tăng vùng chạm ô tìm, nút zoom và nhóm công cụ. Chạm gợi ý chuyển tới đúng người, bỏ focus ô nhập và dùng hướng dẫn vuốt khi minimap được ẩn. Thiết lập cây và thao tác bằng chuột/bàn phím desktop dùng luồng cũ.
+- Danh sách mobile mặc định dùng thẻ và có thể chọn lại bảng. Ô tìm hỗ trợ phím Search. Link hồ sơ mang bộ lọc/trang/chế độ xem qua router state. Chuyển tab hồ sơ vẫn giữ trạng thái đó để quay về đúng danh sách.
+- Hồ sơ mobile thu gọn avatar và xếp nút thành hai cột, các menu nằm trong chiều rộng khung. Ba tab nội dung nằm cùng hàng, chữ được xuống dòng khi cần.
+- Playwright API fixture tại 320, 390 và 430 px đạt 6/6 trên Chromium và giả lập Pixel 7. Hai ca phả đồ chạy lại sau khi sửa hướng dẫn đều đạt. 30/31 ca desktop đạt tính cả ca chạy lại, gồm kiểm tra 1280 × 720. Ca hiệu ứng mở bài từ dashboard lỗi giống bản sao `main`. Vitest 1437/1437, typecheck, lint, build API/mock và check:api-build đạt. Prettier các tệp mã/test đổi đạt. Toàn checkout Windows báo xuống dòng và AI_HANDOFF đã lệch format trên main.
+- Nhánh bàn giao `feat/mobile-tree-search-profile`.

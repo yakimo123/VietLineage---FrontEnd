@@ -74,6 +74,7 @@ jobs:
               tests/e2e/backend-otp.spec.ts
               tests/e2e/backend-workspace.spec.ts
               tests/e2e/api-stitch-screens.spec.ts
+              tests/e2e/backend-mobile-tree-search-profile.spec.ts
               tests/e2e/backend-member-duplicate-qr.spec.ts
               tests/e2e/backend-profile-share.spec.ts
               tests/e2e/subscription-cancellation.spec.ts

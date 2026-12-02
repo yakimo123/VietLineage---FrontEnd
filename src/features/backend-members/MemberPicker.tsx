@@ -164,7 +164,16 @@ export function MemberPicker({
               className={index === active ? 'is-active' : undefined}
               onMouseDown={(event) => event.preventDefault()}
               onMouseEnter={() => setActive(index)}
-              onClick={() => choose(node)}
+              onClick={(event) => {
+                if (
+                  variant === 'search' &&
+                  event.nativeEvent instanceof PointerEvent &&
+                  event.nativeEvent.pointerType === 'touch'
+                ) {
+                  input.current?.blur();
+                }
+                choose(node);
+              }}
             >
               <Avatar name={node.fullName} size="sm" />
               <span>
@@ -257,6 +266,7 @@ export function MemberPicker({
             aria-autocomplete="list"
             aria-activedescendant={open && matches[active] ? optionId(active) : undefined}
             autoComplete="off"
+            enterKeyHint="search"
             disabled={disabled}
             placeholder={placeholder}
             value={open ? query : (selected?.fullName ?? '')}

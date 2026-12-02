@@ -159,6 +159,12 @@ function lifeMoments(member: NativeMember, relatives: Relative[]): Moment[] {
 }
 
 export function ApiMemberDetailPage() {
+  const { state } = useLocation();
+  const memberListSearch = (state as { memberListSearch?: unknown } | null)?.memberListSearch;
+  const directory = {
+    pathname: '/members',
+    search: typeof memberListSearch === 'string' ? memberListSearch : '',
+  };
   const { memberId: raw } = useParams();
   const memberId = /^[1-9]\d{0,15}$/.test(raw ?? '') ? Number(raw) : null;
   const { tree, trees, setTreeId, userId } = useActiveClan();
@@ -182,7 +188,7 @@ export function ApiMemberDetailPage() {
         title="Không tìm thấy thành viên"
         description="Đường dẫn hồ sơ không đúng."
         action={
-          <Link className="button button-primary" to="/members">
+          <Link className="button button-primary" to={directory}>
             Về danh sách thành viên
           </Link>
         }
@@ -192,7 +198,7 @@ export function ApiMemberDetailPage() {
   if (profile.isError)
     return (
       <div className="member-detail-page">
-        <Link className="members-back-link" to="/members">
+        <Link className="members-back-link" to={directory}>
           <ArrowLeft size={17} />
           Tất cả thành viên
         </Link>
@@ -217,19 +223,28 @@ export function ApiMemberDetailPage() {
         title="Hồ sơ thuộc dòng họ khác"
         description="Hồ sơ này không nằm trong cây gia phả của dòng họ đang xem."
         action={
-          <Link className="button button-primary" to="/members">
+          <Link className="button button-primary" to={directory}>
             Về danh sách thành viên
           </Link>
         }
       />
     );
-  return <MemberProfile member={profile.data} treeId={tree.id} />;
+  return <MemberProfile member={profile.data} treeId={tree.id} directory={directory} />;
 }
 
-function MemberProfile({ member, treeId }: { member: NativeMember; treeId: number }) {
+function MemberProfile({
+  member,
+  treeId,
+  directory,
+}: {
+  member: NativeMember;
+  treeId: number;
+  directory: { pathname: string; search: string };
+}) {
   const { clan, tree, isOwner, refresh } = useActiveClan();
   const owner = isOwner === true;
   const warm = useMemberIntent();
+  const { state } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const facts = useTreeFacts(treeId);
   const myLink = useMyProfileLink(treeId);
@@ -248,7 +263,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
     if (searchParams.has('qr')) {
       const next = new URLSearchParams(searchParams);
       next.delete('qr');
-      setSearchParams(next, { replace: true });
+      setSearchParams(next, { replace: true, state });
     }
   };
   useEffect(() => {
@@ -266,7 +281,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
   const setTab = (value: MemberProfileTab) => {
     const next = new URLSearchParams(searchParams);
     next.set('tab', value);
-    setSearchParams(next, { preventScrollReset: true, replace: true });
+    setSearchParams(next, { preventScrollReset: true, replace: true, state });
   };
   const relatives = useMemo(
     () => (facts.facts ? relativesOf(familyOf(facts.facts.graph, member.id)) : []),
@@ -384,11 +399,11 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
   );
 
   return (
-    <div className="member-detail-page">
+    <div className="member-detail-page api-member-detail">
       <div className="api-member-topbar">
-        <Link className="members-back-link" to="/members">
+        <Link className="members-back-link" to={directory}>
           <ArrowLeft size={17} />
-          Tất cả thành viên
+          {directory.search ? 'Quay lại danh sách thành viên' : 'Tất cả thành viên'}
         </Link>
         <span className="api-member-eyebrow">
           {mine ? 'HỒ SƠ CỦA BẠN' : 'HỒ SƠ GIA PHẢ'}
@@ -488,7 +503,11 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                 {owner ? 'Chỉnh sửa' : 'Đề xuất chỉnh sửa'}
               </Link>
             )}
-            <MoreActions text="Chia sẻ" icon={<Share2 size={16} aria-hidden="true" />}>
+            <MoreActions
+              className="api-member-share-actions"
+              text="Chia sẻ"
+              icon={<Share2 size={16} aria-hidden="true" />}
+            >
               {(owner || mine) && (
                 <button type="button" onClick={() => setShareOpen(true)}>
                   <Share2 size={16} aria-hidden="true" />
