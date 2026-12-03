@@ -10,3 +10,5 @@ pnpm-lock.yaml
 public/assets
 # Recorded API answers (tests/support/record-stitch-fixtures.mjs); data, not hand-written code.
 tests/fixtures/api-stitch
+# Flutter mobile workspace managed with dart format instead of Prettier.
+mobile

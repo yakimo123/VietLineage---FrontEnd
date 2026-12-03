@@ -9,6 +9,7 @@ export default tseslint.config(
       'dist-api/**',
       'dist-mock/**',
       'node_modules/**',
+      'mobile/**',
       'playwright-report/**',
       'test-results/**',
     ],
