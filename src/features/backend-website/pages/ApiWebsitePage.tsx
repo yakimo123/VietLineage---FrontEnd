@@ -255,7 +255,7 @@ export function ApiWebsitePage() {
               <div>
                 <strong>{site.data.title}</strong>
                 <p>{clan.name}</p>
-                <small>Chỉ thành viên đang hoạt động của dòng họ xem được trang này.</small>
+                <small>Trang chính thức của dòng họ trên VietLineage.</small>
               </div>
               <nav aria-label="Liên kết cuối trang dòng họ">
                 <Link to="/website">Trang chủ dòng họ</Link>
@@ -391,7 +391,7 @@ export function ApiWebsitePage() {
             <div>
               <strong>{site.data.title}</strong>
               <p>{clan.name}</p>
-              <small>Chỉ thành viên đang hoạt động của dòng họ xem được trang này.</small>
+              <small>Trang chính thức của dòng họ trên VietLineage.</small>
             </div>
             <nav aria-label="Liên kết cuối trang dòng họ">
               <Link

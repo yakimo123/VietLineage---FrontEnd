@@ -1,14 +1,18 @@
-import { useEffect, useRef } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ExternalLink, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { Brand } from '@/shared/ui';
+import { ApiError } from '@/shared/api/client';
 import { appConfig, isMockMode } from '@/shared/config/env';
 import { GoogleMark } from './components/AuthPanel';
 import { GoogleSignInButton } from './components/GoogleSignInButton';
 import { authApi } from './api/auth-api';
 import { getOAuthConfigurationIssue } from './api/oauth-config';
-import { authenticationDestination, authenticationPath } from './schemas';
+import {
+  authenticationDestination,
+  authenticationPath,
+  googleLinkPasswordMaxLength,
+} from './schemas';
 import { useSession } from './session';
 import { useAuthAttempt, type AuthAttempt } from './use-auth-attempt';
 import './auth.css';
@@ -16,30 +20,10 @@ import './auth.css';
 export function OAuthPage({ intent }: { intent: 'login' | 'register' }) {
   const { provider } = useParams();
   const [params] = useSearchParams();
-  const navigate = useNavigate();
-  const { signIn } = useSession();
-  const back = authenticationPath(
-    intent === 'login' ? '/login' : '/register',
-    params.get('returnTo'),
-  );
+  const location = useLocation();
+  const returnTo = params.get('returnTo');
+  const back = authenticationPath(intent === 'login' ? '/login' : '/register', returnTo);
   const action = intent === 'login' ? 'Đăng nhập' : 'Đăng ký';
-  const beginAttempt = useAuthAttempt();
-  const attempt = useRef<AuthAttempt | null>(null);
-  const mutation = useMutation({
-    mutationFn: async (input: {
-      credential: string;
-      attempt: AuthAttempt;
-      returnTo: string | null;
-    }) => {
-      if (!input.attempt.isCurrent()) throw new Error('Yêu cầu xác thực trước đã kết thúc.');
-      return authApi.googleLogin(input.credential);
-    },
-    onSuccess: (user, input) => {
-      if (!input.attempt.isCurrent()) return;
-      signIn(user);
-      void navigate(authenticationDestination(user, input.returnTo), { replace: true });
-    },
-  });
   if (provider !== 'google')
     return (
       <main className="oauth-page">
@@ -48,7 +32,6 @@ export function OAuthPage({ intent }: { intent: 'login' | 'register' }) {
         <Link to={back}>Quay lại</Link>
       </main>
     );
-  const configurationIssue = getOAuthConfigurationIssue(provider);
   return (
     <div className="oauth-page">
       <header className="oauth-header">
@@ -94,39 +77,7 @@ export function OAuthPage({ intent }: { intent: 'login' | 'register' }) {
               Xác thực chưa hoàn tất. Vui lòng thử lại hoặc chọn phương thức khác.
             </p>
           )}
-          {configurationIssue && (
-            <p className="oauth-unavailable" role="status">
-              {configurationIssue}
-            </p>
-          )}
-          {mutation.error && (
-            <p role="alert" className="field-error">
-              {mutation.error.message}
-            </p>
-          )}
-          {configurationIssue ? (
-            <button className="button button-primary full-width" disabled>
-              Tiếp tục với Google <ExternalLink size={17} />
-            </button>
-          ) : (
-            <GoogleSignInButton
-              clientId={appConfig.googleOAuthClientId}
-              pending={mutation.isPending}
-              onStart={() => {
-                if (!mutation.isPending) attempt.current = beginAttempt();
-              }}
-              onCredential={(credential) => {
-                const currentAttempt = attempt.current;
-                attempt.current = null;
-                if (!currentAttempt?.isCurrent()) return;
-                mutation.mutate({
-                  credential,
-                  attempt: currentAttempt,
-                  returnTo: params.get('returnTo'),
-                });
-              }}
-            />
-          )}
+          <GoogleAuthentication key={location.key} returnTo={returnTo} />
           <Link className="text-link" to={back}>
             Hủy
           </Link>
@@ -142,6 +93,189 @@ export function OAuthPage({ intent }: { intent: 'login' | 'register' }) {
         </Link>
       </footer>
     </div>
+  );
+}
+
+function GoogleAuthentication({ returnTo }: { returnTo: string | null }) {
+  const navigate = useNavigate();
+  const { signIn } = useSession();
+  const beginAttempt = useAuthAttempt();
+  const popupAttempt = useRef<AuthAttempt | null>(null);
+  const linkAttempt = useRef<{ credential: string; attempt: AuthAttempt } | null>(null);
+  const requestInProgress = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [conflict, setConflict] = useState<'link' | 'existing' | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const configurationIssue = getOAuthConfigurationIssue('google');
+
+  useEffect(
+    () => () => {
+      popupAttempt.current = null;
+      linkAttempt.current = null;
+    },
+    [],
+  );
+
+  async function authenticate(credential: string, attempt: AuthAttempt, password?: string) {
+    if (requestInProgress.current || !attempt.isCurrent()) return;
+    const linking = password !== undefined;
+    requestInProgress.current = true;
+    setPending(true);
+    setFeedback(null);
+    try {
+      const user = linking
+        ? await authApi.googleLink(credential, password)
+        : await authApi.googleLogin(credential);
+      if (!attempt.isCurrent()) return;
+      linkAttempt.current = null;
+      signIn(user);
+      void navigate(authenticationDestination(user, returnTo), { replace: true });
+    } catch (error) {
+      if (!attempt.isCurrent()) return;
+      if (error instanceof ApiError) {
+        if (!linking && error.errorCode === 'GOOGLE_ACCOUNT_LINK_REQUIRED') {
+          linkAttempt.current = { credential, attempt };
+          setConflict('link');
+          return;
+        }
+        if (!linking && error.errorCode === 'DUPLICATE_RESOURCE') {
+          setConflict('existing');
+          setFeedback(
+            'Email này đã có tài khoản VietLineage. Hãy đăng nhập bằng mật khẩu đã đăng ký.',
+          );
+          return;
+        }
+        if (linking && error.errorCode === 'GOOGLE_LINK_INVALID_PASSWORD') {
+          setFeedback('Mật khẩu VietLineage chưa đúng. Vui lòng nhập lại.');
+          return;
+        }
+        if (linking && error.status === 401) {
+          linkAttempt.current = null;
+          setConflict('existing');
+          setFeedback(
+            'Phiên xác thực Google đã hết hạn hoặc không hợp lệ. Hãy chọn lại tài khoản Google.',
+          );
+          return;
+        }
+        if (linking && error.errorCode === 'GOOGLE_ACCOUNT_ALREADY_LINKED') {
+          linkAttempt.current = null;
+          setConflict('existing');
+          setFeedback('Không thể liên kết Google này. Hãy đăng nhập bằng phương thức đã dùng.');
+          return;
+        }
+        if (linking && error.status === 403) {
+          linkAttempt.current = null;
+          setConflict('existing');
+          setFeedback('Hãy xác minh email VietLineage trước khi liên kết Google.');
+          return;
+        }
+        setFeedback(error.message);
+        return;
+      }
+      setFeedback('Chưa hoàn tất xác thực Google. Vui lòng thử lại.');
+    } finally {
+      requestInProgress.current = false;
+      setPending(false);
+    }
+  }
+
+  if (configurationIssue)
+    return (
+      <>
+        <p className="oauth-unavailable" role="status">
+          {configurationIssue}
+        </p>
+        <button className="button button-primary full-width" disabled>
+          Tiếp tục với Google <ExternalLink size={17} />
+        </button>
+      </>
+    );
+
+  return (
+    <>
+      {conflict === 'link' ? (
+        <form
+          className="oauth-link-form"
+          aria-busy={pending}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const password = new FormData(form).get('currentPassword');
+            form.reset();
+            const current = linkAttempt.current;
+            if (!current?.attempt.isCurrent() || typeof password !== 'string') return;
+            void authenticate(current.credential, current.attempt, password);
+          }}
+        >
+          <p>
+            Email này đã có tài khoản VietLineage. Nhập mật khẩu của tài khoản VietLineage để xác
+            nhận liên kết Google.
+          </p>
+          <div className="field">
+            <label htmlFor="google-link-password">Mật khẩu VietLineage</label>
+            <input
+              className="input"
+              id="google-link-password"
+              name="currentPassword"
+              type="password"
+              autoComplete="current-password"
+              autoFocus
+              maxLength={googleLinkPasswordMaxLength}
+              required
+              disabled={pending}
+            />
+          </div>
+          {feedback && (
+            <p role="alert" className="field-error">
+              {feedback}
+            </p>
+          )}
+          <button type="submit" className="button button-primary full-width" disabled={pending}>
+            {pending ? 'Đang liên kết…' : 'Liên kết Google và đăng nhập'}
+          </button>
+          <button
+            type="button"
+            className="button button-secondary full-width"
+            disabled={pending}
+            onClick={() => {
+              linkAttempt.current = null;
+              setConflict(null);
+              setFeedback(null);
+            }}
+          >
+            Chọn tài khoản Google khác
+          </button>
+        </form>
+      ) : (
+        <>
+          {feedback && (
+            <p role="alert" className="field-error">
+              {feedback}
+            </p>
+          )}
+          <GoogleSignInButton
+            clientId={appConfig.googleOAuthClientId}
+            pending={pending}
+            onStart={() => {
+              if (requestInProgress.current) return;
+              setConflict(null);
+              setFeedback(null);
+              popupAttempt.current = beginAttempt();
+            }}
+            onCredential={(credential) => {
+              const attempt = popupAttempt.current;
+              popupAttempt.current = null;
+              if (attempt) void authenticate(credential, attempt);
+            }}
+          />
+        </>
+      )}
+      {conflict && (
+        <Link className="text-link" to={authenticationPath('/login', returnTo)}>
+          Đăng nhập bằng email và mật khẩu
+        </Link>
+      )}
+    </>
   );
 }
 

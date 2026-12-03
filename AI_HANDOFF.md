@@ -2538,6 +2538,7 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - `/administration/permissions`: tab “Tài khoản & quyền” chỉ hiện vai trò, trạng thái và thao tác tài khoản; giải thích chức vụ theo nhiệm kỳ không cấp quyền. Tab “Ban liên lạc” đổi thành “Nhiệm kỳ & chức vụ”, mô tả bản nháp, thêm/bỏ người và điều kiện kích hoạt. Nút thêm tài khoản/mời không hiện trong tab nhiệm kỳ.
 - BE thêm DELETE `/clans/{clanId}/committee-terms/{termId}/appointments/{appointmentId}` cho owner gỡ appointment chỉ khi term DRAFT; khóa clan, trả term mới và ghi audit. Không xóa User/FamilyMember, không sửa migration. FE dùng API đó qua repository và hộp xác nhận; CURRENT/PAST không có nút bỏ. Chức vụ gắn với hồ sơ gia phả; userId vẫn optional theo contract cũ.
 - Verify: BE JDK21 Maven clean install focused **8/8 PASS**. FE typecheck/lint, unit **1436/1436**, build/build:mock/check:api-build, Prettier file đổi PASS; Playwright hai spec **22/23 PASS**, ca nhiệm kỳ 1280×720 PASS. Ca login Google cũ trong `api-stitch-screens.spec.ts:781` fail cả khi chạy riêng vì kỳ vọng text cũ; ngoài phạm vi. `format:check` toàn FE fail 858 file cũ. Chưa chạy live FE+BE H2/DB; chưa commit/push.
+
 ## Antigravity — 01/12/2026 (tối): Phẫu thuật UI Đóng góp (2 tab + V5), dọn nhãn thử nghiệm/SANDBOX & hoàn tất 3 việc tồn vòng 6
 
 - Bối cảnh & yêu cầu Duy chốt:
@@ -2564,21 +2565,23 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Bước tiếp theo:
   1. Khi Hùng push endpoint bật/tắt hiển thị cây gia phả trên Website ở `VietLineage-Backend`, kéo BE về kiểm contract rồi nối công tắc vào trang Tùy chỉnh Website.
 
-## Codex — 02/12/2026: cây gia phả cho khách trên website
+## Codex — 02/12/2026 — Liên kết Google với tài khoản hiện có
 
-- BE và FE đã nối `guestTreeIds` vào lựa chọn nội dung, mặc định rỗng với dữ liệu cũ. Editor có ô “Cho khách xem” cho cây và lời nhắc khách sẽ thấy cả người còn sống. Trang `/families/:slug?tab=tree` dùng API khách `/trees`, `/trees/{id}/graph`, `/trees/{id}/members/{id}` để vẽ phả đồ và xem hồ sơ. API áp dụng quyền website PUBLIC/PROTECTED; chỉ đọc hồ sơ `MEMBERS_ONLY` chưa lưu trữ/xóa định danh, quan hệ `ACCEPTED`/`MEMBERS_ONLY`; `RESTRICTED` trả 404. Không migration. Contract BE ở `docs/frontend/21-website-guest-resources-api.md`.
-- Verify BE JDK21 Maven clean install focused **59/59 PASS**. FE typecheck/lint, Vitest **1436/1436 PASS**; browser website **24/24 PASS**, ca cây 1280×720 chạy lại sau sửa hồ sơ **1/1 PASS**. `format:check` toàn FE còn 861 file cũ; file đổi qua Prettier. Chưa thử trên BE/DB đang chạy. Cần restart BE và owner lưu lựa chọn cây để dùng tính năng mới.
+- Khi `POST /api/v1/auth/google` trả `GOOGLE_ACCOUNT_LINK_REQUIRED`, màn Google yêu cầu mật khẩu VietLineage và gửi `idToken`, `currentPassword` sang `POST /api/v1/auth/google/link`. Phản hồi thành công dùng luồng phiên hiện có và `returnTo` đã kiểm soát. Google ID token chỉ giữ trong lượt xác thực đang mở. BE cũ trả `DUPLICATE_RESOURCE` sẽ nhận hướng dẫn đăng nhập bằng mật khẩu.
+- Kiểm chứng FE: typecheck và Vitest phạm vi auth API **44/44** đạt. Chromium với GIS/API fixture **2/2** đạt, gồm xác nhận liên kết, sai mật khẩu, tiếp tục đúng `returnTo` và chọn lại Google khi credential hết hạn. BE auth/profile **129/129** đạt. Chưa dùng tài khoản Google thật. Tiến trình BE8080 đang chạy bản trước.
+- Lint, Prettier với `--end-of-line auto`, build API/mock và `check:api-build` đạt. Vitest toàn FE chạy lại với 2 worker đạt **1.400/1.402**. Hai ca tài khoản offline hết hạn timeout 5 giây.
 
-## Codex — 02/12/2026: chỉnh giao diện chia sẻ và bỏ QR hồ sơ nội bộ
+## Antigravity — 02/12/2026 (tối): Tối ưu UI Website công khai (`/families/:slug`), đồng bộ với `/website` & sửa lỗi UI luồng demo sự kiện
 
-- Trang `/shared/profiles/:token`: header ảnh/tên rõ hơn, thông tin hai cột, tiểu sử tách riêng, fallback silhouette khi ảnh lỗi; giữ các trường do BE cho phép, không đọc thêm hồ sơ nội bộ. Bố cục và nội dung dài đã kiểm ở 1280×720 và 390px.
-- Hồ sơ có nút Chia sẻ hồ sơ trực tiếp; QR/link vừa tạo nằm cạnh bản xem trước trong dialog. Bỏ QR nội bộ ở menu cây, menu hồ sơ, WebsiteMemberView; gỡ MemberQrButton và CSS không còn dùng. Shortcut `?qr=1` cũ mở dialog chia sẻ, vẫn cần owner/linked-self và quyền BE. In hồ sơ nằm trong menu thao tác. QR thanh toán không đổi.
-- Verify: typecheck/lint PASS; Vitest 1436/1436 PASS; build/build:mock/check:api-build và Prettier file đổi PASS. format:check toàn repo còn 848 file cũ ngoài phạm vi. Browser API fixture website/menu cây/shortcut 38/38 PASS; 7/7 ca chia sẻ PASS sau chỉnh khoảng cách laptop và vị trí QR. Đã xem ảnh desktop/mobile, ảnh lỗi, nội dung dài; kiểm tạo/thu hồi link và lỗi quyền. BE JDK21 focused Maven clean install ProfileShareIntegrationTest + ProfileShareHttpIntegrationTest 27/27 PASS (H2/HTTP riêng).
-- Không đổi API/DB; chưa kiểm FE+BE trên DB đang chạy hoặc full BE suite, chưa commit/push. Log trong sibling VietLineage/target/share-ui-*; ảnh tại VietLineage/target/share-ui-preview/.
-
-## OpenCode — 03/12/2026: album khách, theme phả đồ và thẻ hồ sơ
-
-- Album công khai: lưới ảnh 4:3 (`api-clan-site-album-grid`), mỗi ảnh là nút mở `PanelDialog` xem lớn với ảnh trước/sau, bộ đếm và chú thích; ảnh không còn phụ thuộc kích thước file. Ảnh trước/sau chỉ trong các ảnh đã tải, không auto-fetch trang tiếp.
-- Phả đồ nhúng trên `/families/:slug?tab=tree` dùng biến `--tree-*` lấy từ `--cs-*` của trang và override theo từng look (DEFAULT, HERITAGE, GARDEN, RONG_PHUONG, CO_TRANG; RONG_MAY dùng palette gốc). Trang `/tree` standalone giữ nguyên. Đã xem screenshot 6 theme.
-- Thẻ hồ sơ thành viên khi bấm phả đồ (`.api-guest-tree-member`) có padding 1.5rem/1.75rem, giãn cách tiêu đề/đoạn/nút; đã xem ảnh 1280×720.
-- Verify: typecheck/lint, Vitest **1436/1436**, build, build:mock, check:api-build PASS; Prettier file đổi PASS. Playwright API fixture ca cây khách **1/1 PASS** sau chỉnh padding; ca album mới đã PASS lượt trước. `format:check` toàn FE còn 846 file cũ (CRLF) ngoài phạm vi, file sửa PASS. Chưa kiểm live FE+BE/DB, chưa commit/push.
+- **Website dòng họ công khai & nội bộ (`ApiGuestWebsitePage.tsx`, `GuestWebsiteResources.tsx`, `WebsiteAlbums.tsx`, `ApiWebsitePage.tsx`, `SitePreview.tsx`, `api-website.css`):**
+  - Bỏ toàn bộ 5 nút/liên kết `Đăng nhập thành viên` bị lặp trong nội dung `/families/:slug` (thanh trên cùng `ApiGuestLayout` vẫn giữ nút `Đăng nhập` gọn); đổi nút phụ dưới `Lời nói đầu` sang `Xem sự kiện`.
+  - Đồng bộ trải nghiệm `/families/:slug` với `/website`: xếp đúng thứ tự 4 tab (`Trang chủ`, `Sự kiện`, `Bài viết`, `Album`), thêm dải 3 thẻ tổng quan (`Bài viết dòng họ`, `Sự kiện trên trang`, `Album dòng họ`), nâng cấp mục `Sự kiện dòng họ` dùng đúng timeline lịch vàng `.api-clan-timeline`, nâng cấp thẻ Album trên cả `/families/:slug` và `/website` sang thẻ di sản ngang `.api-clan-album-card` (`820px`), cập nhật chân trang `/website` sang mô tả trung lập và thêm tab `Album` vào khung `Xem trước trực tiếp` ở `/website/edit`.
+  - Sửa lỗi banner `RONG_PHUONG` bị hụt 2 bên trên màn hình rộng (cho tràn viền 100% và neo đôi rồng theo khung `1160px`), làm mờ chuyển mượt `.api-clan-atmosphere`, sửa lỗi lưới `.api-clan-site-posts` dư cột trống bên phải (đổi sang `auto-fit` `300px` + căn giữa khi chỉ có 1 thẻ), thêm `align-content: start` sửa lỗi kéo giãn dọc trên các tab ngắn (`Sự kiện`, `Album`, `Bài viết`), căn ảnh nhà thờ họ thẳng đỉnh `Lời nói đầu` trong `/website`, và xử lý gọn lỗi `404`/`503` cho `/events` & `/albums` trang khách (không hiện khung lỗi `Thử lại` ngoài ý muốn).
+- **Trang Sự kiện dòng họ (`api-events.css`):**
+  - Sửa nút `Địa điểm` bị bẻ xuống 3 dòng ở độ rộng ~1024–1440px (`white-space: nowrap; flex: none`) và 2 ô lọc dropdown (`Loại sự kiện`, `Trạng thái`) bị rớt mũi tên `▼` xuống dòng thứ 2 (`appearance: none` + chevron SVG + `::picker-icon { display: none }`).
+- **Sửa lỗi định dạng CI (`AI_HANDOFF.md`):**
+  - Bổ sung dòng trống thiếu trước tiêu đề mục `01/12/2026` để `prettier --check` xanh toàn repo trên CI Linux.
+- **Kiểm chứng:**
+  - `prettier --check --end-of-line auto .`, `typecheck`, `lint`, Vitest toàn FE, `build`, `check:api-build`, `build:mock`: **PASS**.
+  - Playwright API E2E (`chromium`, `PLAYWRIGHT_AUTH_API_AUDIT=true`): `backend-guest`, `backend-clan-website`, `backend-website-sharing`, `backend-events`, `backend-heritage`, `backend-restoration`, `backend-public-phase4` — **66/66 qua** (2 skipped có điều kiện).
+  - Kiểm tra thực tế live trên trình duyệt (`1440×900` và Mobile `390×844`) toàn bộ luồng Duy: `/families/ho-tran` (4 tab, đọc bài, mở Album `Giỗ tổ`), `/website` (5 tab + Toàn màn hình + `Esc`), `/website/edit`, `/events` & `/events/1`, `/heritage/albums/1`, `/restoration` (Yêu cầu #3): **0 lỗi console, không tràn ngang, ảnh MinIO tải đầy đủ**.

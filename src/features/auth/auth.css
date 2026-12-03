@@ -407,6 +407,14 @@
 .oauth-handoff .text-link {
   justify-self: center;
 }
+.oauth-link-form {
+  display: grid;
+  gap: 12px;
+  text-align: left;
+}
+.oauth-link-form p {
+  margin: 0;
+}
 .oauth-unavailable {
   background: #f4ead7;
   color: #79531f;

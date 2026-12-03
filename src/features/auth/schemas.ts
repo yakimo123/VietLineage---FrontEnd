@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export const googleLinkPasswordMaxLength = 100;
+
 export const passwordSchema = z
   .string()
   .min(1, 'Hãy nhập mật khẩu.')

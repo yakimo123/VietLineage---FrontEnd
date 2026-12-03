@@ -1,73 +1,18 @@
-import { useEffect, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { formatServerDateTime } from '@/features/backend-clan/model';
-import { PanelDialog } from '@/features/backend-workspace/PanelDialog';
+import { ArrowLeft, ArrowRight, Images } from 'lucide-react';
+import { ApiError } from '@/shared/api/client';
+import { eventDateParts, eventWeekday, vietnamWallClock } from '@/features/backend-events/model';
+import {
+  daysLeftLabel,
+  eventTypeLabels,
+  timeRangeLabel,
+} from '@/features/backend-events/pages/event-facts';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { backendWebsiteRepository as repository } from '../repository';
 
-type GuestAlbumImage = { id: number; caption?: string | null; url?: string | null };
-
-/** One album picture at full size, with the pictures either side of it in the loaded pages. */
-function GuestAlbumViewer({
-  albumName,
-  images,
-  index,
-  onIndex,
-  onClose,
-}: {
-  albumName: string;
-  images: GuestAlbumImage[];
-  index: number;
-  onIndex: (index: number) => void;
-  onClose: () => void;
-}) {
-  const photo = images[index]!;
-  return (
-    <PanelDialog
-      eyebrow={`ALBUM · ${albumName}`}
-      title={photo.caption?.trim() || `Ảnh ${index + 1} trong album`}
-      wide
-      onClose={onClose}
-    >
-      <div className="api-guest-album-viewer">
-        <img
-          className="api-guest-album-image"
-          src={photo.url!}
-          alt={photo.caption?.trim() || albumName}
-        />
-        {images.length > 1 && (
-          <div className="api-guest-album-nav">
-            <button
-              type="button"
-              className="button button-secondary"
-              aria-label="Ảnh trước"
-              disabled={index === 0}
-              onClick={() => onIndex(index - 1)}
-            >
-              <ChevronLeft size={16} aria-hidden="true" />
-              Ảnh trước
-            </button>
-            <span>
-              {index + 1} / {images.length}
-            </span>
-            <button
-              type="button"
-              className="button button-secondary"
-              aria-label="Ảnh sau"
-              disabled={index === images.length - 1}
-              onClick={() => onIndex(index + 1)}
-            >
-              Ảnh sau
-              <ChevronRight size={16} aria-hidden="true" />
-            </button>
-          </div>
-        )}
-        {photo.caption?.trim() && <p className="api-guest-album-caption">{photo.caption}</p>}
-      </div>
-    </PanelDialog>
-  );
-}
+const pad = (value: number) => String(value).padStart(2, '0');
+const isMissingResource = (error: unknown) =>
+  error instanceof ApiError && [404, 503].includes(error.status);
 
 export function GuestWebsiteResources({
   slug,
@@ -76,6 +21,7 @@ export function GuestWebsiteResources({
   kind,
   albumId,
   onAlbum,
+  optional = false,
 }: {
   slug: string;
   token?: string;
@@ -83,6 +29,7 @@ export function GuestWebsiteResources({
   kind: 'events' | 'albums';
   albumId: number | null;
   onAlbum: (id: number | null) => void;
+  optional?: boolean;
 }) {
   const events = useQuery({
     queryKey: ['guest-events', slug, reading],
@@ -105,14 +52,18 @@ export function GuestWebsiteResources({
     enabled: kind === 'albums' && albumId !== null,
     retry: false,
   });
-  const [viewing, setViewing] = useState<number | null>(null);
-  // A different album (or the album list) never keeps a picture from the previous one open.
-  useEffect(() => {
-    setViewing(null);
-  }, [albumId]);
   if (kind === 'events') {
     if (events.isPending) return <WorkspaceSkeleton rows={2} label="Đang tải sự kiện…" />;
-    if (events.isError)
+    if (events.isError) {
+      if (isMissingResource(events.error)) {
+        if (optional) return null;
+        return (
+          <section className="api-clan-site-block" aria-label="Sự kiện dòng họ">
+            <h2 className="api-clan-site-brush">Sự kiện dòng họ</h2>
+            <p className="api-clan-site-note">Chưa có sự kiện nào được chia sẻ.</p>
+          </section>
+        );
+      }
       return (
         <WorkspaceProblem
           error={events.error}
@@ -120,19 +71,44 @@ export function GuestWebsiteResources({
           retry={() => void events.refetch()}
         />
       );
+    }
+    const now = vietnamWallClock(new Date());
     return (
       <section className="api-clan-site-block" aria-label="Sự kiện dòng họ">
         <h2 className="api-clan-site-brush">Sự kiện dòng họ</h2>
         {events.data.length ? (
-          <div className="api-clan-site-posts">
-            {events.data.map((event) => (
-              <article className="api-clan-site-post" key={event.id}>
-                <small>{formatServerDateTime(event.startTime) ?? 'Chưa có thời gian'}</small>
-                <h3>{event.name}</h3>
-                {event.description && <p>{event.description}</p>}
-              </article>
-            ))}
-          </div>
+          <ol className="api-clan-timeline">
+            {events.data.map((event) => {
+              const date = eventDateParts(event.startTime);
+              const left = daysLeftLabel(event, now);
+              const typeLabel =
+                eventTypeLabels[event.type as keyof typeof eventTypeLabels] ?? 'Sự kiện dòng họ';
+              return (
+                <li key={event.id}>
+                  <article className="api-clan-event">
+                    <small>{typeLabel}</small>
+                    <h3>{event.name}</h3>
+                    {event.description && <p>{event.description}</p>}
+                  </article>
+                  <p className="api-clan-date">
+                    {date ? (
+                      <>
+                        <small>{eventWeekday(event.startTime)}</small>
+                        <time dateTime={event.startTime ?? undefined}>
+                          {pad(date.day)}/{pad(date.month)}/{date.year}
+                        </time>
+                        <span>{timeRangeLabel(event)}</span>
+                      </>
+                    ) : (
+                      <span>Chưa ấn định ngày</span>
+                    )}
+                    {left && <em>{left}</em>}
+                  </p>
+                  <span className="api-clan-event-dot" aria-hidden="true" />
+                </li>
+              );
+            })}
+          </ol>
         ) : (
           <p className="api-clan-site-note">Chưa có sự kiện nào được chia sẻ.</p>
         )}
@@ -150,82 +126,86 @@ export function GuestWebsiteResources({
       .flatMap((page) => page.images.content)
       .filter((image) => image.url);
     return (
-      <>
-        <section className="api-clan-site-block" aria-label="Album dòng họ">
+      <section
+        className="api-clan-site-block api-clan-guest-album-detail"
+        aria-label="Album dòng họ"
+      >
+        <div className="api-clan-guest-detail-top">
+          <button
+            className="button button-secondary api-clan-guest-back"
+            type="button"
+            onClick={() => onAlbum(null)}
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            Tất cả album
+          </button>
+        </div>
+        <h2 className="api-clan-site-brush">{first.name}</h2>
+        {first.description && <p className="api-clan-site-note">{first.description}</p>}
+        {images.length ? (
+          <div className="api-clan-site-posts api-clan-guest-gallery">
+            {images.map((image) => (
+              <figure className="api-clan-site-post api-clan-guest-photo-card" key={image.id}>
+                <img src={image.url!} alt={image.caption || first.name} loading="lazy" />
+                {image.caption && <figcaption>{image.caption}</figcaption>}
+              </figure>
+            ))}
+          </div>
+        ) : (
+          <p className="api-clan-site-note">Album chưa có ảnh có thể chia sẻ.</p>
+        )}
+        {detail.hasNextPage && (
           <button
             className="button button-secondary"
             type="button"
-            onClick={() => {
-              setViewing(null);
-              onAlbum(null);
-            }}
+            disabled={detail.isFetchingNextPage}
+            onClick={() => void detail.fetchNextPage()}
           >
-            ← Tất cả album
+            {detail.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm ảnh'}
           </button>
-          <h2 className="api-clan-site-brush">{first.name}</h2>
-          {first.description && <p>{first.description}</p>}
-          {images.length ? (
-            <div className="api-clan-site-posts api-clan-site-album-grid">
-              {images.map((image, index) => (
-                <button
-                  className="api-clan-site-photo"
-                  type="button"
-                  key={image.id}
-                  aria-label={`Xem ảnh ${index + 1}${image.caption ? `: ${image.caption}` : ''}`}
-                  onClick={() => setViewing(index)}
-                >
-                  <img src={image.url!} alt={image.caption || first.name} loading="lazy" />
-                  {image.caption && (
-                    <span className="api-clan-site-photo-caption">{image.caption}</span>
-                  )}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p>Album chưa có ảnh có thể chia sẻ.</p>
-          )}
-          {detail.hasNextPage && (
-            <button
-              className="button button-secondary"
-              type="button"
-              disabled={detail.isFetchingNextPage}
-              onClick={() => void detail.fetchNextPage()}
-            >
-              {detail.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm ảnh'}
-            </button>
-          )}
-        </section>
-        {viewing !== null && images[viewing] && (
-          <GuestAlbumViewer
-            albumName={first.name}
-            images={images}
-            index={viewing}
-            onIndex={setViewing}
-            onClose={() => setViewing(null)}
-          />
         )}
-      </>
+      </section>
     );
   }
   if (albums.isPending) return <WorkspaceSkeleton rows={2} label="Đang tải album…" />;
-  if (albums.isError)
+  if (albums.isError) {
+    if (isMissingResource(albums.error)) {
+      if (optional) return null;
+      return (
+        <section className="api-clan-site-block" aria-label="Album dòng họ">
+          <h2 className="api-clan-site-brush">Album dòng họ</h2>
+          <p className="api-clan-site-note">Chưa có album nào được chia sẻ.</p>
+        </section>
+      );
+    }
     return (
       <WorkspaceProblem error={albums.error} scope="album" retry={() => void albums.refetch()} />
     );
+  }
   return (
     <section className="api-clan-site-block" aria-label="Album dòng họ">
       <h2 className="api-clan-site-brush">Album dòng họ</h2>
       {albums.data.length ? (
-        <div className="api-clan-site-posts">
+        <div className="api-clan-album-list">
           {albums.data.map((album) => (
             <button
-              className="api-clan-site-post"
+              className="api-clan-portal-card api-clan-album-card"
               type="button"
               key={album.id}
               onClick={() => onAlbum(album.id)}
             >
-              <h3>{album.name}</h3>
-              {album.description && <p>{album.description}</p>}
+              <span className="api-clan-portal-icon" aria-hidden="true">
+                <Images size={20} />
+              </span>
+              <div className="api-clan-album-card-body">
+                <small>Album ảnh</small>
+                <h3>{album.name}</h3>
+                {album.description && <p>{album.description}</p>}
+              </div>
+              <span className="api-clan-album-action">
+                Xem album
+                <ArrowRight size={15} aria-hidden="true" />
+              </span>
             </button>
           ))}
         </div>

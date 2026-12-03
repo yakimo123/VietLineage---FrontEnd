@@ -15,7 +15,12 @@ import {
   tokenSessionEpoch,
   type TokenPair,
 } from '@/shared/api/token-session';
-import type { AuthUser, LoginInput, RegisterInput } from '../schemas';
+import {
+  googleLinkPasswordMaxLength,
+  type AuthUser,
+  type LoginInput,
+  type RegisterInput,
+} from '../schemas';
 
 /**
  * The server answers 503 when it cannot send the email (for example a stack without mail
@@ -50,6 +55,8 @@ export const backendUserSchema = z.object({
   phoneVerified: z.boolean(),
 });
 const loginResponseSchema = tokenPairSchema.extend({ user: backendUserSchema });
+const googleIdTokenSchema = z.string().min(1).max(8192);
+const currentPasswordSchema = z.string().min(1).max(googleLinkPasswordMaxLength);
 const pending = new WeakMap<AuthUser, TokenPair>();
 let restoring: Promise<AuthUser | null> | undefined;
 
@@ -83,7 +90,10 @@ export function activateBackendIdentity(user: AuthUser) {
   );
 }
 
-async function serverLogin(path: '/auth/login' | '/auth/google', body: object) {
+async function serverLogin(
+  path: '/auth/login' | '/auth/google' | '/auth/google/link',
+  body: object,
+) {
   const startingEpoch = tokenSessionEpoch();
   const sessionCookie = usesSameOriginAuth();
   const request = () =>
@@ -156,7 +166,13 @@ export const backendAuth = {
     );
   },
   googleLogin(idToken: string) {
-    return serverLogin('/auth/google', { idToken: z.string().min(1).max(16384).parse(idToken) });
+    return serverLogin('/auth/google', { idToken: googleIdTokenSchema.parse(idToken) });
+  },
+  googleLink(idToken: string, currentPassword: string) {
+    return serverLogin('/auth/google/link', {
+      idToken: googleIdTokenSchema.parse(idToken),
+      currentPassword: currentPasswordSchema.parse(currentPassword),
+    });
   },
   async register(input: RegisterInput) {
     await apiDataRequest('/auth/register', backendUserSchema, {

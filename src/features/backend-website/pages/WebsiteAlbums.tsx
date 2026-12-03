@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { ArrowRight, Images } from 'lucide-react';
 import { z } from 'zod';
 import { apiDataRequest } from '@/shared/api/client';
 import { serverId } from '@/features/backend-clan/model';
@@ -41,11 +42,25 @@ export function WebsiteAlbums({ selectedIds }: { selectedIds: number[] }) {
     <section className="api-clan-site-block" aria-label="Album dòng họ">
       <h2 className="api-clan-site-brush">Album dòng họ</h2>
       {visible.length ? (
-        <div className="api-clan-site-posts">
+        <div className="api-clan-album-list">
           {visible.map((item) => (
-            <Link className="api-clan-site-post" key={item.id} to={`/heritage/albums/${item.id}`}>
-              <h3>{item.name}</h3>
-              {item.description && <p>{item.description}</p>}
+            <Link
+              className="api-clan-portal-card api-clan-album-card"
+              key={item.id}
+              to={`/heritage/albums/${item.id}`}
+            >
+              <span className="api-clan-portal-icon" aria-hidden="true">
+                <Images size={20} />
+              </span>
+              <div className="api-clan-album-card-body">
+                <small>Album ảnh</small>
+                <h3>{item.name}</h3>
+                {item.description && <p>{item.description}</p>}
+              </div>
+              <span className="api-clan-album-action">
+                Xem album
+                <ArrowRight size={15} aria-hidden="true" />
+              </span>
             </Link>
           ))}
         </div>

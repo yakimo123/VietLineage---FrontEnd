@@ -4,7 +4,7 @@ import { formatServerDateTime } from '@/features/backend-clan/model';
 
 export type PreviewMode = 'desktop' | 'tablet' | 'mobile';
 type PreviewPost = { id: number; title: string; publishedAt?: string | null };
-const menuItems = ['Trang chủ', 'Phả đồ', 'Sự kiện', 'Bài viết'];
+const menuItems = ['Trang chủ', 'Phả đồ', 'Sự kiện', 'Bài viết', 'Album'];
 
 /**
  * The member page in miniature, aligned 1-to-1 with `/website`: themed header plaque, navigation
