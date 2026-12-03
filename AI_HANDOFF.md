@@ -2568,3 +2568,17 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 
 - BE và FE đã nối `guestTreeIds` vào lựa chọn nội dung, mặc định rỗng với dữ liệu cũ. Editor có ô “Cho khách xem” cho cây và lời nhắc khách sẽ thấy cả người còn sống. Trang `/families/:slug?tab=tree` dùng API khách `/trees`, `/trees/{id}/graph`, `/trees/{id}/members/{id}` để vẽ phả đồ và xem hồ sơ. API áp dụng quyền website PUBLIC/PROTECTED; chỉ đọc hồ sơ `MEMBERS_ONLY` chưa lưu trữ/xóa định danh, quan hệ `ACCEPTED`/`MEMBERS_ONLY`; `RESTRICTED` trả 404. Không migration. Contract BE ở `docs/frontend/21-website-guest-resources-api.md`.
 - Verify BE JDK21 Maven clean install focused **59/59 PASS**. FE typecheck/lint, Vitest **1436/1436 PASS**; browser website **24/24 PASS**, ca cây 1280×720 chạy lại sau sửa hồ sơ **1/1 PASS**. `format:check` toàn FE còn 861 file cũ; file đổi qua Prettier. Chưa thử trên BE/DB đang chạy. Cần restart BE và owner lưu lựa chọn cây để dùng tính năng mới.
+
+## Codex — 02/12/2026: chỉnh giao diện chia sẻ và bỏ QR hồ sơ nội bộ
+
+- Trang `/shared/profiles/:token`: header ảnh/tên rõ hơn, thông tin hai cột, tiểu sử tách riêng, fallback silhouette khi ảnh lỗi; giữ các trường do BE cho phép, không đọc thêm hồ sơ nội bộ. Bố cục và nội dung dài đã kiểm ở 1280×720 và 390px.
+- Hồ sơ có nút Chia sẻ hồ sơ trực tiếp; QR/link vừa tạo nằm cạnh bản xem trước trong dialog. Bỏ QR nội bộ ở menu cây, menu hồ sơ, WebsiteMemberView; gỡ MemberQrButton và CSS không còn dùng. Shortcut `?qr=1` cũ mở dialog chia sẻ, vẫn cần owner/linked-self và quyền BE. In hồ sơ nằm trong menu thao tác. QR thanh toán không đổi.
+- Verify: typecheck/lint PASS; Vitest 1436/1436 PASS; build/build:mock/check:api-build và Prettier file đổi PASS. format:check toàn repo còn 848 file cũ ngoài phạm vi. Browser API fixture website/menu cây/shortcut 38/38 PASS; 7/7 ca chia sẻ PASS sau chỉnh khoảng cách laptop và vị trí QR. Đã xem ảnh desktop/mobile, ảnh lỗi, nội dung dài; kiểm tạo/thu hồi link và lỗi quyền. BE JDK21 focused Maven clean install ProfileShareIntegrationTest + ProfileShareHttpIntegrationTest 27/27 PASS (H2/HTTP riêng).
+- Không đổi API/DB; chưa kiểm FE+BE trên DB đang chạy hoặc full BE suite, chưa commit/push. Log trong sibling VietLineage/target/share-ui-*; ảnh tại VietLineage/target/share-ui-preview/.
+
+## OpenCode — 03/12/2026: album khách, theme phả đồ và thẻ hồ sơ
+
+- Album công khai: lưới ảnh 4:3 (`api-clan-site-album-grid`), mỗi ảnh là nút mở `PanelDialog` xem lớn với ảnh trước/sau, bộ đếm và chú thích; ảnh không còn phụ thuộc kích thước file. Ảnh trước/sau chỉ trong các ảnh đã tải, không auto-fetch trang tiếp.
+- Phả đồ nhúng trên `/families/:slug?tab=tree` dùng biến `--tree-*` lấy từ `--cs-*` của trang và override theo từng look (DEFAULT, HERITAGE, GARDEN, RONG_PHUONG, CO_TRANG; RONG_MAY dùng palette gốc). Trang `/tree` standalone giữ nguyên. Đã xem screenshot 6 theme.
+- Thẻ hồ sơ thành viên khi bấm phả đồ (`.api-guest-tree-member`) có padding 1.5rem/1.75rem, giãn cách tiêu đề/đoạn/nút; đã xem ảnh 1280×720.
+- Verify: typecheck/lint, Vitest **1436/1436**, build, build:mock, check:api-build PASS; Prettier file đổi PASS. Playwright API fixture ca cây khách **1/1 PASS** sau chỉnh padding; ca album mới đã PASS lượt trước. `format:check` toàn FE còn 846 file cũ (CRLF) ngoài phạm vi, file sửa PASS. Chưa kiểm live FE+BE/DB, chưa commit/push.

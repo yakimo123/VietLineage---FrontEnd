@@ -1,3 +1,4 @@
+import { ClanIntroArtwork } from './ClanIntroArtwork';
 import { useCallback, useLayoutEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -81,7 +82,7 @@ function parseMemberId(value: string | null): number | null {
 /**
  * The clan website portal as members experience it: a cohesive multi-tab clan site (Trang chủ,
  * Phả đồ, Sự kiện, Bài viết) styled in the clan's chosen heritage theme. Switching tabs,
- * exploring the interactive family tree, opening a member profile with QR, or reading an article
+ * exploring the interactive family tree, opening a member profile, or reading an article
  * all stay seamlessly inside the clan website shell.
  */
 export function ApiWebsitePage() {
@@ -331,11 +332,7 @@ export function ApiWebsitePage() {
               <>
                 <section className="api-clan-site-intro" aria-labelledby="site-intro-title">
                   <figure>
-                    <img
-                      src="/assets/stitch-hero-temple.jpg"
-                      alt={`Không gian nhà thờ ${clan.name}`}
-                      fetchPriority="high"
-                    />
+                    <ClanIntroArtwork />
                   </figure>
                   <div className="api-clan-site-intro-text">
                     <h2 id="site-intro-title" className="api-clan-site-ribbon">

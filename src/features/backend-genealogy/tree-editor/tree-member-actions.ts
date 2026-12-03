@@ -11,7 +11,6 @@ export type TreeMemberAction = {
   group: 'Xem hồ sơ' | 'Khám phá' | 'Bổ sung gia đình' | 'Quản lý';
   icon:
     | 'profile'
-    | 'qr'
     | 'story'
     | 'family'
     | 'ancestors'
@@ -67,7 +66,6 @@ export function treeMemberActions({
   const profile = `/members/${member.id}`;
   const actions: TreeMemberAction[] = [
     { id: 'profile', label: 'Xem hồ sơ', group: 'Xem hồ sơ', icon: 'profile', href: profile },
-    { id: 'qr', label: 'Mã QR', group: 'Xem hồ sơ', icon: 'qr', href: `${profile}?qr=1` },
     {
       id: 'story',
       label: 'Xem tiểu sử',

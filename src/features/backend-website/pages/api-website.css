@@ -4784,58 +4784,6 @@ html:has(.api-site-stage.is-full) {
   flex-wrap: wrap;
   justify-content: center;
 }
-.api-clan-member-qr-box {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border: 1px solid rgb(184 134 11 / 35%);
-  border-radius: 12px;
-  background: rgb(255 253 247 / 94%);
-}
-.api-clan-member-qr-img {
-  display: block;
-  width: 96px;
-  height: 96px;
-  border-radius: 6px;
-  background: #fff;
-}
-.api-clan-member-qr-placeholder {
-  display: grid;
-  place-items: center;
-  width: 96px;
-  height: 96px;
-  border-radius: 6px;
-  background: #efe8da;
-  color: #6b543c;
-  font-weight: 700;
-}
-.api-clan-member-qr-actions {
-  display: grid;
-  gap: 7px;
-}
-.api-clan-qr-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 5px 10px;
-  border: 1px solid #d4cab7;
-  border-radius: 7px;
-  background: #fff;
-  color: #012d1d;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-}
-.api-clan-qr-btn:hover {
-  border-color: #012d1d;
-  background: #eef4ef;
-}
 .api-clan-member-main {
   display: grid;
   gap: 14px;
@@ -5371,12 +5319,506 @@ html:has(.api-site-stage.is-full) {
 /* Keep the opened guest profile in view below the sticky clan navigation. */
 .api-guest-tree-member {
   margin-top: 1rem;
+  padding: 1.5rem 1.75rem;
+  border-radius: 18px;
   scroll-margin-top: 6rem;
+}
+
+.api-guest-tree-member h3 {
+  margin: 0 0 0.75rem;
+}
+
+.api-guest-tree-member p {
+  margin: 0.35rem 0;
+}
+
+.api-guest-tree-member h4 {
+  margin: 1.1rem 0 0.5rem;
 }
 
 .api-guest-tree-member > img {
   width: 5rem;
   height: 5rem;
+  margin-bottom: 0.75rem;
   object-fit: cover;
   border-radius: 50%;
+}
+
+.api-guest-tree-member .inline-actions {
+  gap: 8px;
+  margin-top: 0.15rem;
+}
+
+.api-guest-tree-member .inline-actions .button {
+  min-height: 36px;
+  padding: 6px 14px;
+}
+
+/* ---------- Guest album: large, clickable pictures ----------
+   Public albums used to draw each photo at its own file size, so small files looked like
+   thumbnails and nothing opened them. The grid gives every picture a full card width and the
+   viewer shows it at the largest size the dialog can hold. */
+.api-clan-site-album-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  align-items: stretch;
+}
+.api-clan-site-photo {
+  display: grid;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--cs-line);
+  border-radius: 14px;
+  background: rgb(255 253 246 / 96%);
+  color: inherit;
+  text-align: left;
+  box-shadow: 0 6px 16px rgb(120 70 10 / 9%);
+  cursor: zoom-in;
+  transition:
+    transform 200ms var(--ease-out, ease-out),
+    box-shadow 200ms var(--ease-out, ease-out);
+}
+.api-clan-site-photo:hover,
+.api-clan-site-photo:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 30px rgb(120 70 10 / 18%);
+}
+.api-clan-site-photo:focus-visible {
+  outline: 3px solid var(--cs-gold);
+  outline-offset: 2px;
+}
+.api-clan-site-photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  transition: transform 260ms var(--ease-out, ease-out);
+}
+.api-clan-site-photo:hover img {
+  transform: scale(1.035);
+}
+.api-clan-site-photo-caption {
+  display: block;
+  padding: 10px 14px 12px;
+  color: var(--cs-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.api-guest-album-viewer {
+  display: grid;
+  gap: 14px;
+}
+.api-guest-album-image {
+  display: block;
+  width: 100%;
+  max-height: min(72vh, 760px);
+  margin-inline: auto;
+  border-radius: 12px;
+  background: #140c08;
+  object-fit: contain;
+}
+.api-guest-album-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.api-guest-album-nav > span {
+  min-width: 68px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.api-guest-album-caption {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.7;
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .api-clan-site-photo,
+  .api-clan-site-photo img {
+    transition: none;
+  }
+  .api-clan-site-photo:hover,
+  .api-clan-site-photo:hover img {
+    transform: none;
+  }
+}
+
+/* ---------- Embedded Phả đồ: the tree follows the clan theme ----------
+   The same drawing serves /website and /families/:slug. Its standalone Stitch colours are
+   app-green; inside a themed clan page that read as a different website. These variables and
+   look-scoped values recolour the cards, connectors, controls and member card from the page's
+   own --cs-* palette; the standalone /tree page is untouched because the scope is the portal. */
+.api-clan-tree-section {
+  --tree-surface: rgb(255 253 246 / 96%);
+  --tree-chrome: rgb(255 252 244 / 94%);
+  --tree-border: color-mix(in srgb, var(--cs-gold, #c6922e) 44%, transparent);
+  --tree-ink: var(--cs-red-dark, #7a1418);
+  --tree-muted: color-mix(in srgb, var(--cs-text, #4b2a17) 72%, #ffffff);
+  --tree-dots: color-mix(in srgb, var(--cs-red-dark, #7a1418) 12%, transparent);
+  --tree-chip: #fffdf8;
+  --tree-chip-ink: var(--cs-red-dark, #7a1418);
+  --tree-active: var(--cs-red-dark, #7a1418);
+  --tree-active-ink: var(--cs-gold-light, #ffe680);
+  --tree-card: #fbf8f1;
+  --tree-card-border: var(--cs-line, #e8cb86);
+  --tree-card-ink: var(--cs-red-dark, #7a1418);
+  --tree-card-muted: #6b543c;
+  --tree-card-hover: color-mix(in srgb, var(--cs-gold-light, #ffe680) 24%, #fffdf8);
+  --tree-avatar: color-mix(in srgb, var(--cs-red-dark, #7a1418) 14%, #ffffff);
+  --tree-avatar-ink: var(--cs-red-dark, #7a1418);
+  --tree-focus-bg: var(--cs-red-dark, #7a1418);
+  --tree-line: color-mix(in srgb, var(--cs-red-dark, #7a1418) 42%, #ffffff);
+  --tree-line-selected: var(--cs-red-dark, #7a1418);
+  --tree-marriage: var(--cs-gold-dark, #b07d14);
+  --tree-heart-bg: var(--tree-chrome);
+  /* Tokens the shared tree styles read. */
+  --green: var(--tree-focus-bg);
+  --gold-accent: var(--cs-gold, #b07d14);
+  --gold-text: var(--cs-gold-dark, #9b6f1c);
+  --gold-light: var(--cs-gold-light, #ffe680);
+  --gold-border: var(--tree-card-border);
+}
+.api-clan-tree-section .api-clan-tree-heading {
+  color: var(--tree-ink);
+}
+.api-clan-tree-section > h3 {
+  margin: 0;
+  color: var(--tree-ink);
+}
+.api-clan-tree-section > p {
+  color: var(--tree-muted);
+}
+.api-clan-tree-section .api-clan-tree-picker {
+  color: var(--tree-muted);
+}
+.api-clan-tree-section .api-clan-tree-picker .select {
+  border-color: var(--tree-border);
+  background: var(--tree-chip);
+  color: var(--tree-chip-ink);
+}
+.api-clan-tree-section .api-clan-tree-stats-box,
+.api-clan-tree-section .api-clan-tree-controls {
+  border-color: var(--tree-border);
+  background: var(--tree-chrome);
+  color: var(--tree-muted);
+}
+.api-clan-tree-section .api-clan-tree-stats-box strong {
+  color: var(--tree-ink);
+}
+.api-clan-tree-section .api-clan-tree-search {
+  border-color: var(--tree-border);
+  background: var(--tree-chip);
+  color: var(--tree-muted);
+}
+.api-clan-tree-section .api-clan-tree-search .select {
+  color: var(--tree-chip-ink);
+}
+.api-clan-tree-section .api-clan-tree-pill-select > select,
+.api-clan-tree-section .api-clan-tree-pill-btn,
+.api-clan-tree-section .api-clan-tree-checkbox,
+.api-clan-tree-section .api-clan-tree-manage {
+  border-color: var(--tree-border);
+  background: var(--tree-chip);
+  color: var(--tree-chip-ink);
+}
+.api-clan-tree-section .api-clan-tree-pill-btn:hover,
+.api-clan-tree-section .api-clan-tree-checkbox:hover,
+.api-clan-tree-section .api-clan-tree-manage:hover {
+  border-color: var(--cs-gold);
+  color: var(--tree-ink);
+}
+.api-clan-tree-section .api-clan-tree-pill-btn.is-active,
+.api-clan-tree-section .api-clan-tree-checkbox.is-active {
+  border-color: var(--tree-active);
+  background: var(--tree-active);
+  color: var(--tree-active-ink);
+}
+.api-clan-tree-section .api-clan-tree-checkbox > input {
+  accent-color: var(--tree-active);
+}
+.api-clan-tree-section .api-clan-tree-zoom {
+  border-color: var(--tree-border);
+  background: var(--tree-chip);
+}
+.api-clan-tree-section .api-clan-tree-zoom > button {
+  color: var(--tree-chip-ink);
+}
+.api-clan-tree-section .api-clan-tree-zoom > button:hover:not(:disabled) {
+  background: var(--tree-card-hover);
+}
+.api-clan-tree-section .api-clan-tree-zoom > span {
+  color: var(--tree-muted);
+}
+.api-clan-tree-section .api-tree-view-switch {
+  border-color: var(--tree-border);
+  background: var(--tree-chrome);
+}
+.api-clan-tree-section .api-tree-view-switch > button {
+  color: var(--tree-muted);
+}
+.api-clan-tree-section .api-tree-view-switch > button[aria-pressed='true'] {
+  border-color: var(--tree-active);
+  background: var(--tree-active);
+  color: var(--tree-active-ink);
+}
+.api-clan-tree-section .api-clan-tree-kinship-wrap,
+.api-clan-tree-section .api-clan-tree-stage {
+  border-color: var(--tree-border);
+  background: var(--tree-surface);
+}
+.api-clan-tree-section .api-clan-tree-kinship-wrap {
+  background: var(--tree-chrome);
+}
+.api-clan-tree-section .api-clan-tree-scroll {
+  background-color: color-mix(in srgb, var(--tree-surface) 70%, transparent);
+  background-image: radial-gradient(var(--tree-dots) 1px, transparent 1px);
+}
+.api-clan-tree-section .api-clan-tree-hint {
+  border-top-color: var(--tree-border);
+  background: var(--tree-chrome);
+  color: var(--tree-muted);
+}
+.api-clan-tree-section .api-tree-directory {
+  background: var(--tree-surface);
+}
+.api-clan-tree-section .api-tree-dir-search {
+  border-color: var(--tree-border);
+  background: var(--tree-chip);
+  color: var(--tree-muted);
+}
+.api-clan-tree-section .api-tree-dir-search > input {
+  color: var(--tree-chip-ink);
+}
+.api-clan-tree-section .api-tree-dir-btn {
+  border-color: var(--tree-border);
+  background: var(--tree-chip);
+  color: var(--tree-chip-ink);
+}
+.api-clan-tree-section .api-tree-dir-btn:hover {
+  border-color: var(--cs-gold);
+  background: var(--tree-card-hover);
+}
+.api-clan-tree-section .api-tree-dir-row {
+  border-color: var(--tree-card-border);
+  background: var(--tree-card);
+}
+.api-clan-tree-section .api-tree-dir-row:hover {
+  border-color: var(--cs-gold);
+  background: var(--tree-card-hover);
+}
+.api-clan-tree-section .api-tree-dir-row.is-selected {
+  border-color: var(--tree-active);
+  background: color-mix(in srgb, var(--tree-active) 10%, var(--tree-card));
+}
+.api-clan-tree-section .tree-person {
+  border-color: var(--tree-card-border);
+  background: var(--tree-card);
+  color: var(--tree-card-ink);
+}
+.api-clan-tree-section .tree-person:hover {
+  border-color: var(--cs-gold);
+  background: var(--tree-card-hover);
+}
+.api-clan-tree-section .tree-person.tree-person--focus {
+  border-color: var(--cs-gold);
+  background: var(--tree-focus-bg);
+}
+.api-clan-tree-section .tree-person > .avatar {
+  background: var(--tree-avatar);
+  color: var(--tree-avatar-ink);
+}
+.api-clan-tree-section .tree-person:not(.tree-person--focus) .tree-person-copy strong {
+  color: var(--tree-card-ink);
+}
+.api-clan-tree-section .tree-person:not(.tree-person--focus) .tree-person-copy > span {
+  color: var(--tree-card-muted);
+}
+.api-clan-tree-section .tree-person-copy i {
+  background: var(--tree-card-ink);
+}
+.api-clan-tree-section .tree-lineage {
+  stroke: var(--tree-line);
+}
+.api-clan-tree-section .tree-lineage--selected {
+  stroke: var(--tree-line-selected);
+}
+.api-clan-tree-section .tree-marriage-line {
+  stroke: var(--tree-marriage);
+}
+.api-clan-tree-section .tree-spouse-divider {
+  color: var(--tree-marriage);
+}
+.api-clan-tree-section .tree-spouse-divider > svg,
+.api-clan-tree-section .api-tree-heart {
+  background: var(--tree-heart-bg);
+}
+.api-clan-tree-section .api-tree-heart {
+  color: var(--tree-marriage);
+}
+.api-clan-tree-section .api-guest-tree-member {
+  border-color: var(--tree-card-border);
+  background: var(--tree-card);
+  color: var(--tree-card-ink);
+}
+.api-clan-tree-section .api-guest-tree-member h3,
+.api-clan-tree-section .api-guest-tree-member h4 {
+  color: var(--tree-ink);
+}
+.api-clan-tree-section .api-guest-tree-member p {
+  color: var(--tree-card-muted);
+}
+
+/* Light themes: match the cards and chips the clan page already draws in that look. */
+.api-clan-site.is-look-default .api-clan-tree-section {
+  --tree-surface: #ffffff;
+  --tree-chrome: #ffffff;
+  --tree-border: #e6ece8;
+  --tree-ink: #0b241b;
+  --tree-muted: #54645d;
+  --tree-dots: rgb(15 76 58 / 10%);
+  --tree-chip: #ffffff;
+  --tree-chip-ink: #0b241b;
+  --tree-active: #0f4c3a;
+  --tree-active-ink: #ffffff;
+  --tree-card: #ffffff;
+  --tree-card-border: #e6ece8;
+  --tree-card-ink: #0b241b;
+  --tree-card-muted: #54645d;
+  --tree-card-hover: #f4f8f6;
+  --tree-avatar: #dcebe3;
+  --tree-avatar-ink: #0f4c3a;
+  --tree-focus-bg: #0f4c3a;
+  --tree-line: #8aa99a;
+  --tree-line-selected: #0f4c3a;
+  --tree-marriage: #9b6f1c;
+  --green: #0f4c3a;
+  --gold-accent: #c6922e;
+  --gold-text: #9b6f1c;
+  --gold-light: #f4e1b0;
+  --gold-border: #e6ece8;
+}
+.api-clan-site.is-look-heritage .api-clan-tree-section {
+  --tree-surface: #fdfbf6;
+  --tree-chrome: #fbf7ed;
+  --tree-border: #d8cebc;
+  --tree-ink: #174538;
+  --tree-muted: #5b665f;
+  --tree-dots: rgb(23 69 56 / 10%);
+  --tree-chip: #fffdf8;
+  --tree-chip-ink: #174538;
+  --tree-active: #174538;
+  --tree-active-ink: #f4e1b0;
+  --tree-card: #fbf7ed;
+  --tree-card-border: #d8cebc;
+  --tree-card-ink: #174538;
+  --tree-card-muted: #5b665f;
+  --tree-card-hover: #f4efe2;
+  --tree-avatar: #e3ead9;
+  --tree-avatar-ink: #174538;
+  --tree-focus-bg: #174538;
+  --tree-line: #9caf9f;
+  --tree-line-selected: #174538;
+  --tree-marriage: #9b6f1c;
+  --green: #174538;
+  --gold-accent: #c6922e;
+  --gold-text: #9b6f1c;
+  --gold-light: #f4e1b0;
+  --gold-border: #d8cebc;
+}
+.api-clan-site.is-look-garden .api-clan-tree-section {
+  --tree-surface: rgb(255 255 255 / 92%);
+  --tree-chrome: rgb(255 255 255 / 90%);
+  --tree-border: #c5dccb;
+  --tree-ink: #103224;
+  --tree-muted: #466154;
+  --tree-dots: rgb(31 92 65 / 10%);
+  --tree-chip: rgb(255 255 255 / 92%);
+  --tree-chip-ink: #164430;
+  --tree-active: #1f5c41;
+  --tree-active-ink: #e5f3ea;
+  --tree-card: rgb(255 255 255 / 90%);
+  --tree-card-border: #c5dccb;
+  --tree-card-ink: #103224;
+  --tree-card-muted: #466154;
+  --tree-card-hover: #eef6f0;
+  --tree-avatar: #dcece2;
+  --tree-avatar-ink: #1f5c41;
+  --tree-focus-bg: #1f5c41;
+  --tree-line: #9dc0aa;
+  --tree-line-selected: #1f5c41;
+  --tree-marriage: #8f7a3d;
+  --green: #1f5c41;
+  --gold-accent: #5da07a;
+  --gold-text: #3c7258;
+  --gold-light: #e5f3ea;
+  --gold-border: #c5dccb;
+}
+.api-clan-site.is-look-rong-phuong .api-clan-tree-section {
+  --tree-surface: #fff8e8;
+  --tree-chrome: #fff5dd;
+  --tree-border: #e2c78e;
+  --tree-ink: #66100a;
+  --tree-muted: #7a4a2e;
+  --tree-dots: rgb(102 16 10 / 12%);
+  --tree-chip: #fff8e8;
+  --tree-chip-ink: #66100a;
+  --tree-active: #8c1d18;
+  --tree-active-ink: #f6e09e;
+  --tree-card: #fff8e8;
+  --tree-card-border: #e2c78e;
+  --tree-card-ink: #66100a;
+  --tree-card-muted: #7a4a2e;
+  --tree-card-hover: #fbecc8;
+  --tree-avatar: #f3dfb8;
+  --tree-avatar-ink: #66100a;
+  --tree-focus-bg: #8c1d18;
+  --tree-line: #c49a6a;
+  --tree-line-selected: #8c1d18;
+  --tree-marriage: #9c7224;
+  --green: #8c1d18;
+  --gold-accent: #dfba64;
+  --gold-text: #9c7224;
+  --gold-light: #f6e09e;
+  --gold-border: #e2c78e;
+}
+
+/* Cổ trang sơn son: dark lacquer paper, gold ink and red connectors. */
+.api-clan-site.is-look-co-trang .api-clan-tree-section {
+  --tree-surface: rgb(32 9 13 / 88%);
+  --tree-chrome: rgb(38 12 17 / 92%);
+  --tree-border: rgb(242 196 109 / 45%);
+  --tree-ink: #fff0c2;
+  --tree-muted: #e6d1aa;
+  --tree-dots: rgb(242 196 109 / 16%);
+  --tree-chip: rgb(58 20 26 / 92%);
+  --tree-chip-ink: #f7ead1;
+  --tree-active: #f2c46d;
+  --tree-active-ink: #2a0a10;
+  --tree-card: rgb(44 14 19 / 94%);
+  --tree-card-border: #8f6528;
+  --tree-card-ink: #fff0c2;
+  --tree-card-muted: #e0c9a0;
+  --tree-card-hover: rgb(64 22 28 / 96%);
+  --tree-avatar: #3a141b;
+  --tree-avatar-ink: #f2c46d;
+  --tree-focus-bg: #4a1119;
+  --tree-line: #b98f4a;
+  --tree-line-selected: #f2c46d;
+  --tree-marriage: #d8a94f;
+  --tree-heart-bg: #260c11;
+  --green: #4a1119;
+  --gold-accent: #f2c46d;
+  --gold-text: #f2c46d;
+  --gold-light: #fff0c2;
+  --gold-border: #8f6528;
+}
+.api-clan-site.is-look-co-trang .api-clan-tree-section .tree-person--focus > .avatar {
+  background: #2a0a10;
 }

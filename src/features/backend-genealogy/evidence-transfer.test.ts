@@ -18,13 +18,48 @@ describe('private evidence transfer boundary', () => {
       ticket.url,
       expect.objectContaining({
         method: 'PUT',
-        headers: ticket.requiredHeaders,
+        headers: { 'content-type': 'application/pdf' },
         body: file,
         credentials: 'omit',
         redirect: 'error',
         referrerPolicy: 'no-referrer',
       }),
     );
+  });
+  it('collapses mixed-case signed headers and drops browser-managed length', async () => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetch);
+    await putEvidenceFile(
+      {
+        ...ticket,
+        requiredHeaders: {
+          'content-length': '37566',
+          'content-type': 'application/pdf',
+          'Content-Type': 'application/pdf',
+        },
+      },
+      new File(['x'], 'source.pdf', { type: 'application/pdf' }),
+    );
+    expect((fetch.mock.calls[0][1] as RequestInit).headers).toEqual({
+      'content-type': 'application/pdf',
+    });
+  });
+  it('refuses conflicting duplicate storage headers', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    await expect(
+      putEvidenceFile(
+        {
+          ...ticket,
+          requiredHeaders: {
+            'content-type': 'application/pdf',
+            'Content-Type': 'text/html',
+          },
+        },
+        new File(['x'], 'source.pdf', { type: 'application/pdf' }),
+      ),
+    ).rejects.toThrow('không nhất quán');
+    expect(fetch).not.toHaveBeenCalled();
   });
   it.each([
     'http://storage.example.test/file',

@@ -1,3 +1,4 @@
+import { ClanIntroArtwork } from './ClanIntroArtwork';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
@@ -487,11 +488,7 @@ export function ApiGuestWebsitePage() {
             {activeTab === 'home' && (
               <section className="api-clan-site-intro" aria-labelledby="guest-intro-title">
                 <figure>
-                  <img
-                    src="/assets/stitch-hero-temple.jpg"
-                    alt={`Không gian nhà thờ ${site.data.title}`}
-                    fetchPriority="high"
-                  />
+                  <ClanIntroArtwork />
                 </figure>
                 <div className="api-clan-site-intro-text">
                   <h2 id="guest-intro-title" className="api-clan-site-ribbon">

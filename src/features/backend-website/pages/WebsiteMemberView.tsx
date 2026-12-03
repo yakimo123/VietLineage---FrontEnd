@@ -1,16 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  ArrowLeftRight,
-  Check,
-  Copy,
-  Download,
-  ExternalLink,
-  Heart,
-  Users,
-} from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, ExternalLink, Heart, Users } from 'lucide-react';
 import { Avatar, Badge } from '@/shared/ui';
 import { useGlide } from '@/shared/lib/glide';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
@@ -25,7 +16,6 @@ import { familyOf } from '@/features/backend-genealogy/family-layout';
 import { lifeYears } from '@/features/backend-genealogy/lineage';
 import { labels } from '@/features/backend-genealogy/model';
 import type { TreeGenerations } from '@/features/backend-genealogy/generations';
-import { copyPublicLink, useQrImage } from '@/features/public/QrImage';
 
 type MemberTab = 'info' | 'spouses' | 'children';
 
@@ -46,10 +36,9 @@ export function WebsiteMemberView({
   onOpenMember: (id: number) => void;
   onStartKinship: (id: number) => void;
 }) {
-  const { userId, clanId } = useActiveClan();
+  const { userId } = useActiveClan();
   const [tab, setTab] = useState<MemberTab>('info');
   const tabGlide = useGlide<HTMLDivElement>(tab);
-  const [copied, setCopied] = useState(false);
 
   const node = graph.nodes.find((item) => item.id === memberId);
   const detail = useQuery({
@@ -66,16 +55,6 @@ export function WebsiteMemberView({
   const deceased = lifeStatus === 'DECEASED';
   const generation = generations?.of.get(memberId) ?? person?.generationLevel ?? null;
   const family = familyOf(graph, memberId);
-
-  let memberLink = '';
-  try {
-    const base = new URL(import.meta.env.VITE_APP_PUBLIC_URL || window.location.origin);
-    memberLink = new URL(`/members/${memberId}?clanId=${clanId}&treeId=${treeId}`, base.origin)
-      .href;
-  } catch {
-    memberLink = '';
-  }
-  const qr = useQrImage(memberLink);
 
   const birthText =
     formatGenealogyDate(person?.birthDate) ||
@@ -133,56 +112,6 @@ export function WebsiteMemberView({
                 </Badge>
               </div>
             </div>
-
-            {memberLink && (
-              <div className="api-clan-member-qr-box">
-                {qr.image ? (
-                  <img
-                    src={qr.image}
-                    width={124}
-                    height={124}
-                    alt={`Mã QR hồ sơ ${fullName}`}
-                    className="api-clan-member-qr-img"
-                  />
-                ) : (
-                  <div className="api-clan-member-qr-placeholder">QR</div>
-                )}
-                <div className="api-clan-member-qr-actions">
-                  {qr.image && (
-                    <a
-                      className="api-clan-qr-btn"
-                      href={qr.image}
-                      download={`ho-so-${memberId}-qr.png`}
-                    >
-                      <Download size={14} aria-hidden="true" />
-                      Tải mã QR
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    className="api-clan-qr-btn"
-                    onClick={() => {
-                      void copyPublicLink(memberLink).then(() => {
-                        setCopied(true);
-                        window.setTimeout(() => setCopied(false), 2200);
-                      });
-                    }}
-                  >
-                    {copied ? (
-                      <>
-                        <Check size={14} aria-hidden="true" />
-                        Đã sao chép
-                      </>
-                    ) : (
-                      <>
-                        <Copy size={14} aria-hidden="true" />
-                        Sao chép liên kết
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            )}
           </aside>
 
           <div className="api-clan-member-main">

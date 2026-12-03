@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { LockKeyhole } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ApiGuestLayout } from '@/features/backend-common/ApiGuestLayout';
@@ -48,15 +49,21 @@ export function PublicProfilePage() {
           </button>
         </section>
       ) : profile.isPending ? (
-        <p role="status">Đang mở hồ sơ được chia sẻ…</p>
+        <div className="shared-profile-loading" role="status">
+          <div className="shared-profile-loading-portrait" aria-hidden="true" />
+          <p>Đang mở hồ sơ được chia sẻ…</p>
+        </div>
       ) : (
-        <>
+        <div className="shared-profile-page">
           <ProfileCard profile={profile.data} />
           <p className="shared-profile-note">
-            Chỉ hiển thị thông tin đã được chọn chia sẻ. Liên kết này không cấp quyền vào cây gia
-            phả.
+            <LockKeyhole size={16} aria-hidden="true" />
+            <span>
+              Chỉ hiển thị thông tin đã được chọn chia sẻ. Liên kết này không cấp quyền vào cây gia
+              phả.
+            </span>
           </p>
-        </>
+        </div>
       )}
     </ApiGuestLayout>
   );

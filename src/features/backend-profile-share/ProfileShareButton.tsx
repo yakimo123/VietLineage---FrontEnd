@@ -179,7 +179,7 @@ function ShareForm({
     >
       <div className="profile-share-columns">
         <div>
-          <p role="status">
+          <p className="profile-share-status" role="status">
             {state.active
               ? `Đang chia sẻ${state.expiresAt ? ` đến ${new Date(state.expiresAt).toLocaleString('vi-VN')}` : ' không giới hạn thời gian'}.`
               : 'Chưa có liên kết đang hoạt động.'}
@@ -264,52 +264,57 @@ function ShareForm({
           </div>
           {error && <p role="alert">{error}</p>}
           {message && <p role="status">{message}</p>}
+        </div>
+        <div className="profile-share-preview">
+          <p className="eyebrow">XEM TRƯỚC CÁC MỤC ĐÃ CHỌN</p>
+          <ProfileCard profile={{ kind: subject.kind, fields: selectedPreview }} />
           {url && (
-            <div className="profile-share-result">
-              {image ? (
-                <img src={image} width={200} height={200} alt="Mã QR chia sẻ hồ sơ" />
-              ) : (
-                <p role="status">{qrError || 'Đang tạo mã QR…'}</p>
-              )}
-              <input
-                className="input"
-                aria-label="Liên kết chia sẻ công khai"
-                value={url}
-                readOnly
-              />
+            <section className="profile-share-result" aria-label="Liên kết và mã QR">
+              <h3>Liên kết đã sẵn sàng</h3>
+              <div className="profile-share-result-code">
+                {image ? (
+                  <img src={image} width={128} height={128} alt="Mã QR chia sẻ hồ sơ" />
+                ) : (
+                  <p role="status">{qrError || 'Đang tạo mã QR…'}</p>
+                )}
+              </div>
+              <div className="profile-share-result-link">
+                <input
+                  className="input"
+                  aria-label="Liên kết chia sẻ công khai"
+                  value={url}
+                  readOnly
+                />
+                <div className="inline-actions">
+                  <button
+                    className="button button-secondary"
+                    onClick={() =>
+                      void copyPublicLink(url)
+                        .then(() => setMessage('Đã sao chép liên kết.'))
+                        .catch(() => setError('Hãy chọn và sao chép liên kết trong ô phía trên.'))
+                    }
+                  >
+                    Sao chép liên kết
+                  </button>
+                  {image && (
+                    <a
+                      className="button button-secondary"
+                      href={image}
+                      download="ho-so-chia-se-qr.png"
+                    >
+                      Tải QR PNG
+                    </a>
+                  )}
+                </div>
+              </div>
               {local && (
                 <p>
                   Địa chỉ này chỉ mở trên máy hiện tại. Cần dùng tên miền website khi gửi người
                   khác.
                 </p>
               )}
-              <div className="inline-actions">
-                <button
-                  className="button button-secondary"
-                  onClick={() =>
-                    void copyPublicLink(url)
-                      .then(() => setMessage('Đã sao chép liên kết.'))
-                      .catch(() => setError('Hãy chọn và sao chép liên kết trong ô phía trên.'))
-                  }
-                >
-                  Sao chép liên kết
-                </button>
-                {image && (
-                  <a
-                    className="button button-secondary"
-                    href={image}
-                    download="ho-so-chia-se-qr.png"
-                  >
-                    Tải QR PNG
-                  </a>
-                )}
-              </div>
-            </div>
+            </section>
           )}
-        </div>
-        <div className="profile-share-preview">
-          <p className="eyebrow">XEM TRƯỚC CÁC MỤC ĐÃ CHỌN</p>
-          <ProfileCard profile={{ kind: subject.kind, fields: selectedPreview }} />
         </div>
       </div>
     </PanelDialog>
