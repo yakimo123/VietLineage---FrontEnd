@@ -234,6 +234,7 @@ test('owner previews ancestors and website, then sees the real term form without
       '/assets/website-themes/co-trang/quat.webp': 200,
       '/assets/website-themes/co-trang/song-long-phai.webp': 200,
       '/assets/website-themes/co-trang/song-long-trai.webp': 200,
+      '/assets/website-themes/shared/banyan-engraving.png': 200,
     });
   await appearance.screenshot({ path: testInfo.outputPath('website-appearance-rong-phuong.png') });
 

@@ -94,7 +94,7 @@ export function ApiWebsitePage() {
   const [tabSwitched, setTabSwitched] = useState(false);
 
   const site = useSiteContent(clanId);
-  const selection = useSiteSelection(clanId, Boolean(site.data));
+  const selection = useSiteSelection(clanId, Boolean(site.data) && !slug);
   const posts = useSitePosts(clanId, Boolean(site.data));
   const warm = useSitePostIntent(clanId);
 
@@ -156,17 +156,6 @@ export function ApiWebsitePage() {
           />
         </section>
       </div>
-    );
-
-  if (selection.isPending)
-    return <WorkspaceSkeleton rows={3} variant="cards" label="Đang tải nội dung trang dòng họ…" />;
-  if (selection.isError)
-    return (
-      <WorkspaceProblem
-        error={selection.error}
-        scope="nội dung trang dòng họ"
-        retry={() => void selection.refetch()}
-      />
     );
 
   const presentation = themePresentation(site.data.theme, site.data.themeConfiguration);
@@ -266,6 +255,17 @@ export function ApiWebsitePage() {
           </div>
         </ScreenTransition>
       </SiteStage>
+    );
+
+  if (selection.isPending)
+    return <WorkspaceSkeleton rows={3} variant="cards" label="Đang tải nội dung trang dòng họ…" />;
+  if (selection.isError)
+    return (
+      <WorkspaceProblem
+        error={selection.error}
+        scope="nội dung trang dòng họ"
+        retry={() => void selection.refetch()}
+      />
     );
 
   const stageKey = memberId ? `member:${memberId}` : '';

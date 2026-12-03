@@ -1,3 +1,4 @@
+import { ClanIntroArtwork } from './ClanIntroArtwork';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
@@ -27,6 +28,7 @@ import { backendWebsiteRepository as repository } from '../repository';
 import { GRANT_MINUTES, accessSecretSchema, codeFrom, themePresentation } from '../model';
 import { WebsitePostContent } from './WebsitePostContent';
 import { GuestWebsiteResources } from './GuestWebsiteResources';
+import { GuestWebsiteTree } from './GuestWebsiteTree';
 import { paragraphs, readingMinutes, summaryOf } from './website-text';
 import './api-website.css';
 
@@ -207,8 +209,8 @@ export function ApiGuestWebsitePage() {
   const { familySlug = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const postSlug = params.get('post');
-  const activeTab = ['posts', 'events', 'albums'].includes(params.get('tab') ?? '')
-    ? (params.get('tab') as 'posts' | 'events' | 'albums')
+  const activeTab = ['tree', 'posts', 'events', 'albums'].includes(params.get('tab') ?? '')
+    ? (params.get('tab') as 'tree' | 'posts' | 'events' | 'albums')
     : 'home';
   const albumId =
     Number(params.get('album')) > 0 && Number.isSafeInteger(Number(params.get('album')))
@@ -267,7 +269,7 @@ export function ApiGuestWebsitePage() {
     setEnded(false);
     setGrant(next);
   };
-  const selectTab = (next: 'home' | 'posts' | 'events' | 'albums') => {
+  const selectTab = (next: 'home' | 'tree' | 'posts' | 'events' | 'albums') => {
     if (next !== activeTab) setTabSwitched(true);
     const updated = new URLSearchParams(params);
     updated.delete('post');
@@ -354,6 +356,7 @@ export function ApiGuestWebsitePage() {
             </div>
             <nav className="api-clan-site-menu" aria-label="Mục trang dòng họ">
               <Link to={base}>Trang chủ</Link>
+              <Link to={`${base}?tab=tree`}>Phả đồ</Link>
               <Link to={`${base}?tab=events`}>Sự kiện</Link>
               <Link to={`${base}?tab=posts`} aria-current="page">
                 Bài viết
@@ -416,6 +419,7 @@ export function ApiGuestWebsitePage() {
             </div>
             <nav aria-label="Liên kết cuối trang dòng họ">
               <Link to={base}>Trang chủ dòng họ</Link>
+              <Link to={`${base}?tab=tree`}>Phả đồ</Link>
               <Link to={`${base}?tab=events`}>Sự kiện</Link>
               <Link to={`${base}?tab=posts`}>Bài viết</Link>
               <Link to={`${base}?tab=albums`}>Album</Link>
@@ -450,6 +454,16 @@ export function ApiGuestWebsitePage() {
                 }}
               >
                 Trang chủ
+              </a>
+              <a
+                href={`${base}?tab=tree`}
+                aria-current={activeTab === 'tree' ? 'page' : undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+                  selectTab('tree');
+                }}
+              >
+                Phả đồ
               </a>
               <a
                 href={`${base}?tab=events`}
@@ -490,11 +504,7 @@ export function ApiGuestWebsitePage() {
             {activeTab === 'home' && (
               <section className="api-clan-site-intro" aria-labelledby="guest-intro-title">
                 <figure>
-                  <img
-                    src="/assets/stitch-hero-temple.jpg"
-                    alt={`Không gian nhà thờ ${site.data.title}`}
-                    fetchPriority="high"
-                  />
+                  <ClanIntroArtwork />
                 </figure>
                 <div className="api-clan-site-intro-text">
                   <h2 id="guest-intro-title" className="api-clan-site-ribbon">
@@ -595,6 +605,9 @@ export function ApiGuestWebsitePage() {
                 albumId={albumId}
                 onAlbum={selectAlbum}
               />
+            )}
+            {activeTab === 'tree' && (
+              <GuestWebsiteTree slug={familySlug} token={token} reading={reading} />
             )}
             {(activeTab === 'home' || activeTab === 'posts') && (
               <section id="bai-viet" className="api-clan-site-block" aria-labelledby="guest-posts">
@@ -699,6 +712,15 @@ export function ApiGuestWebsitePage() {
                 }}
               >
                 Lên đầu trang
+              </a>
+              <a
+                href={`${base}?tab=tree`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  selectTab('tree');
+                }}
+              >
+                Phả đồ
               </a>
               <a
                 href={`${base}?tab=events`}
