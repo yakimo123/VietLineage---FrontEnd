@@ -1,3 +1,4 @@
+import { ClanIntroArtwork } from './ClanIntroArtwork';
 import type { ReactNode } from 'react';
 import { formatServerDateTime } from '@/features/backend-clan/model';
 
@@ -7,7 +8,7 @@ const menuItems = ['Trang chủ', 'Phả đồ', 'Sự kiện', 'Bài viết', '
 
 /**
  * The member page in miniature, aligned 1-to-1 with `/website`: themed header plaque, navigation
- * bar, two-column introduction with temple picture, latest news, upcoming events strip and footer.
+ * bar, two-column introduction with themed artwork, latest news, upcoming events strip and footer.
  */
 export function SitePreview({
   clanName,
@@ -24,7 +25,6 @@ export function SitePreview({
   mode: PreviewMode;
   appearance?: { logo: string; cover: string; introImage: string; sections: ReactNode };
 }) {
-  const introPicture = appearance?.introImage || '/assets/stitch-hero-temple.jpg';
   return (
     <div
       className={`api-site-preview api-site-preview--${mode}`}
@@ -63,11 +63,15 @@ export function SitePreview({
       </div>
       <div className="api-site-preview-body">
         <div className="api-site-preview-intro">
-          <img
-            className="api-site-preview-photo"
-            src={introPicture}
-            alt={appearance?.introImage ? 'Ảnh lời giới thiệu xem trước' : ''}
-          />
+          {appearance?.introImage ? (
+            <img
+              className="api-site-preview-photo"
+              src={appearance.introImage}
+              alt="Ảnh lời giới thiệu xem trước"
+            />
+          ) : (
+            <ClanIntroArtwork />
+          )}
           <div className="api-site-preview-intro-copy">
             <h4>Lời nói đầu</h4>
             <p>{description.trim() || 'Lời giới thiệu dòng họ sẽ hiện ở đây.'}</p>

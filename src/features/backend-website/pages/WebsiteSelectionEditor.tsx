@@ -17,6 +17,7 @@ type Choice = {
   albumIds: number[];
   guestEventIds: number[];
   guestAlbumIds: number[];
+  guestTreeIds: number[];
 };
 const empty: Choice = {
   treeIds: [],
@@ -24,6 +25,7 @@ const empty: Choice = {
   albumIds: [],
   guestEventIds: [],
   guestAlbumIds: [],
+  guestTreeIds: [],
 };
 
 export function WebsiteSelectionEditor({ version }: { version: number }) {
@@ -58,6 +60,7 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
       albumIds: selected.data.albumIds,
       guestEventIds: selected.data.guestEventIds,
       guestAlbumIds: selected.data.guestAlbumIds,
+      guestTreeIds: selected.data.guestTreeIds,
     });
   }, [selected.data, changed]);
   const save = useMutation({
@@ -70,6 +73,7 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
         draft.albumIds,
         draft.guestEventIds,
         draft.guestAlbumIds,
+        draft.guestTreeIds,
       ),
     onSuccess: () => {
       setChanged(false);
@@ -91,9 +95,12 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
       ...(kind === 'albumIds' && old.albumIds.includes(id)
         ? { guestAlbumIds: old.guestAlbumIds.filter((value) => value !== id) }
         : {}),
+      ...(kind === 'treeIds' && old.treeIds.includes(id)
+        ? { guestTreeIds: old.guestTreeIds.filter((value) => value !== id) }
+        : {}),
     }));
   };
-  const toggleGuest = (kind: 'guestEventIds' | 'guestAlbumIds', id: number) => {
+  const toggleGuest = (kind: 'guestTreeIds' | 'guestEventIds' | 'guestAlbumIds', id: number) => {
     setChanged(true);
     setDraft((old) => ({
       ...old,
@@ -133,7 +140,8 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
   return (
     <div>
       <p className="muted">
-        Chọn nội dung cho thành viên. Với sự kiện và album, bạn có thể cho khách xem riêng từng mục.
+        Chọn nội dung cho thành viên. Với cây gia phả, sự kiện và album, bạn có thể cho khách xem
+        riêng từng mục.
       </p>
       <p className="muted">
         Ảnh album lưu ngoài kho VietLineage sẽ không hiện với khách; hãy tải ảnh vào thư viện trước
@@ -193,17 +201,25 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
                       />
                       <span>{item.name}</span>
                     </label>
-                    {kind !== 'treeIds' && draft[kind].includes(item.id) && (
+                    {draft[kind].includes(item.id) && (
                       <label className="checkbox-row api-selection-item-guest">
                         <input
                           type="checkbox"
                           checked={draft[
-                            kind === 'eventIds' ? 'guestEventIds' : 'guestAlbumIds'
+                            kind === 'treeIds'
+                              ? 'guestTreeIds'
+                              : kind === 'eventIds'
+                                ? 'guestEventIds'
+                                : 'guestAlbumIds'
                           ].includes(item.id)}
                           disabled={save.isPending}
                           onChange={() =>
                             toggleGuest(
-                              kind === 'eventIds' ? 'guestEventIds' : 'guestAlbumIds',
+                              kind === 'treeIds'
+                                ? 'guestTreeIds'
+                                : kind === 'eventIds'
+                                  ? 'guestEventIds'
+                                  : 'guestAlbumIds',
                               item.id,
                             )
                           }
@@ -214,6 +230,12 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
                   </div>
                 ))
               : !missingIds.length && <p className="muted">Chưa có nội dung để chọn.</p>}
+            {kind === 'treeIds' && draft.guestTreeIds.length > 0 && (
+              <p className="muted">
+                Khách được truy cập trang sẽ xem được cả hồ sơ người đang sống, tên, quan hệ, ngày
+                tháng, quê quán và tiểu sử trong cây đã chọn. Hồ sơ đặt Riêng tư vẫn được ẩn.
+              </p>
+            )}
             {draft[kind].length > 1 && (
               <ol>
                 {draft[kind].map((id, index) => {

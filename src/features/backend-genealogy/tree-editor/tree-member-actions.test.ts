@@ -13,7 +13,6 @@ describe('tree member action authority', () => {
     const actions = treeMemberActions({ member: person, treeId: 7, owner: false });
     expect(actions.map((item) => item.id)).toEqual([
       'profile',
-      'qr',
       'story',
       'family',
       'descendants',

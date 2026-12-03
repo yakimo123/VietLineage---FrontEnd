@@ -1,0 +1,70 @@
+/* The same transparent engraving takes its ink and paper from the active website theme. */
+.api-clan-site,
+.api-site-appearance-canvas,
+.api-site-preview {
+  --intro-ink: #946324;
+  --intro-paper: #f5e9ce;
+  --intro-border: #cbb17b;
+}
+.api-clan-site.is-look-default,
+.api-site-appearance-canvas.is-default .api-site-preview {
+  --intro-ink: #315844;
+  --intro-paper: #edf3ed;
+  --intro-border: #d3dfd5;
+}
+.api-clan-site.is-look-heritage,
+.api-site-appearance-canvas.is-heritage .api-site-preview {
+  --intro-ink: #dbbb79;
+  --intro-paper: #183c2d;
+  --intro-border: #52664a;
+}
+.api-clan-site.is-look-garden,
+.api-site-appearance-canvas.is-garden .api-site-preview {
+  --intro-ink: #4c7255;
+  --intro-paper: #e6efe1;
+  --intro-border: #c6d7bd;
+}
+.api-clan-site.is-look-rong-phuong,
+.api-site-appearance-canvas.is-rong-phuong .api-site-preview {
+  --intro-ink: #e2bf75;
+  --intro-paper: #70251f;
+  --intro-border: #b68648;
+}
+.api-clan-site.is-look-co-trang,
+.api-site-appearance-canvas.is-co-trang .api-site-preview {
+  --intro-ink: #e4bd74;
+  --intro-paper: #321017;
+  --intro-border: #8d6639;
+}
+.clan-intro-artwork {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border: 1px solid var(--intro-border);
+  border-radius: 12px;
+  color: var(--intro-ink);
+  background: var(--intro-paper);
+}
+.clan-intro-artwork::before {
+  content: '';
+  position: absolute;
+  inset: 10px;
+  border: 1px solid color-mix(in srgb, var(--intro-ink) 20%, transparent);
+  border-radius: 5px;
+  pointer-events: none;
+}
+.clan-intro-artwork-tree {
+  position: absolute;
+  inset: 7%;
+  background: var(--intro-ink);
+  mask: url('/assets/website-themes/shared/banyan-engraving.png') center / contain no-repeat;
+}
+.api-site-preview .clan-intro-artwork {
+  align-self: start;
+  border-radius: 8px;
+}
+.api-site-preview .clan-intro-artwork::before {
+  inset: 6px;
+  border-radius: 3px;
+}

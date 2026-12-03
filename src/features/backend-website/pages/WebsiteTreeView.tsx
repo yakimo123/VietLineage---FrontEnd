@@ -571,7 +571,7 @@ export function WebsiteTreeView({
         <p className="api-clan-tree-hint">
           {kinshipOpen
             ? 'Bấm lần lượt 2 thành viên trên sơ đồ để xem cách xưng hô hai chiều.'
-            : 'Bấm vào bất kỳ thành viên nào để xem hồ sơ chi tiết, phu thê, con cái & mã QR ngay trên trang dòng họ · Kéo nền để di chuyển sơ đồ.'}
+            : 'Bấm vào bất kỳ thành viên nào để xem hồ sơ chi tiết, phu thê và con cái ngay trên trang dòng họ · Kéo nền để di chuyển sơ đồ.'}
         </p>
       </div>
     </section>

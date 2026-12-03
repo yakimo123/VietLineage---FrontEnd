@@ -28,13 +28,27 @@ export function validateEvidenceTicket(ticket: Ticket, method: 'GET' | 'PUT') {
     throw new Error('Đường dẫn lưu trữ đòi gửi kèm thông tin xác thực nên chưa gửi tệp.');
   return ticket;
 }
+/** Browser-managed headers must not be set by script. Signed values repeat under mixed case. */
+export function transferHeaders(required: Record<string, string>) {
+  const merged = new Map<string, string>();
+  for (const [name, value] of Object.entries(required)) {
+    const key = name.toLowerCase();
+    if (['host', 'content-length', 'origin', 'referer', 'set-cookie'].includes(key)) continue;
+    const existing = merged.get(key);
+    if (existing !== undefined && existing !== value)
+      throw new Error('Đường dẫn lưu trữ có thông tin tải lên không nhất quán. Chưa gửi tệp.');
+    merged.set(key, value);
+  }
+  return Object.fromEntries(merged);
+}
 export async function putEvidenceFile(ticket: Ticket, file: File) {
   validateEvidenceTicket(ticket, 'PUT');
+  const headers = transferHeaders(ticket.requiredHeaders);
   let response: Response;
   try {
     response = await fetch(ticket.url, {
       method: 'PUT',
-      headers: ticket.requiredHeaders,
+      headers,
       body: file,
       credentials: 'omit',
       redirect: 'error',
@@ -53,11 +67,12 @@ export async function putEvidenceFile(ticket: Ticket, file: File) {
 }
 export async function downloadEvidenceFile(ticket: Ticket) {
   validateEvidenceTicket(ticket, 'GET');
+  const headers = transferHeaders(ticket.requiredHeaders);
   let response: Response;
   try {
     response = await fetch(ticket.url, {
       method: 'GET',
-      headers: ticket.requiredHeaders,
+      headers,
       credentials: 'omit',
       redirect: 'error',
       referrerPolicy: 'no-referrer',

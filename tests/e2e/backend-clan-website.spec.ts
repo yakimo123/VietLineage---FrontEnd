@@ -427,8 +427,8 @@ test('a member reads the clan page laid out like a clan home page, with the next
   await expect(intro.locator('.api-clan-site-intro-text > p')).toHaveText(
     readerSite.description.split('\n\n'),
   );
-  // The introductory clan temple image renders cleanly without an unfinished placeholder caption.
-  await expect(intro.locator('img')).toBeVisible();
+  // The themed tree illustration replaces the generic temple photo on the introduction.
+  await expect(intro.getByRole('img', { name: 'Minh họa cây cội nguồn' })).toBeVisible();
   await expect(intro.getByText('Ảnh minh họa', { exact: true })).toHaveCount(0);
   await expect(intro.getByRole('link', { name: 'Xem cây gia phả' })).toHaveAttribute(
     'href',
@@ -491,6 +491,7 @@ test('a member reads the clan page laid out like a clan home page, with the next
       '/assets/website-themes/rong-may/cuon-thu-do.svg': 200,
       '/assets/website-themes/rong-may/rong-xanh.webp': 200,
       '/assets/website-themes/rong-may/rong-tron.webp': 200,
+      '/assets/website-themes/shared/banyan-engraving.png': 200,
     });
   await expectPlainWords(page, 'member clan page');
   await expectNoSideScroll(page);
@@ -1036,7 +1037,7 @@ test('the owner picks a theme the server offers and the clan page is then drawn 
       .evaluate((node) => getComputedStyle(node).borderImageSource),
   ).toContain('/assets/website-themes/rong-phuong/cuon-thu.svg');
   await expect(themed.getByRole('navigation', { name: 'Mục trang dòng họ' })).toBeVisible();
-  await expect(themed.locator('.api-clan-site-intro img')).toBeVisible();
+  await expect(themed.getByRole('img', { name: 'Minh họa cây cội nguồn' })).toBeVisible();
   await expect(themed.locator('.api-clan-site-intro-text p')).toHaveCount(3);
   await expect(themed.getByRole('heading', { name: 'Tin tức dòng họ' })).toBeVisible();
   await expect(themed.getByRole('heading', { name: 'Sự kiện sắp tới' })).toBeVisible();
@@ -1126,7 +1127,7 @@ test('switching themes back and forth keeps the page whole: long intro, every po
     await expect(whole.locator('p')).toHaveCount(3);
     await expect(whole).toContainText('Đoạn cuối: con cháu giữ gia phả.');
     await expect(whole).toContainText('<b>lạ</b> & "trích"');
-    await expect(themed.locator('.api-clan-site-intro img')).toBeVisible();
+    await expect(themed.getByRole('img', { name: 'Minh họa cây cội nguồn' })).toBeVisible();
     // Every post is listed and opens; odd titles are shown as words; an undated post says so.
     await expect(themed.locator('.api-clan-site-post')).toHaveCount(5);
     await expect(
@@ -1282,6 +1283,118 @@ test('public guests see only shared events and albums on the clan page', async (
   await expect(page.getByRole('heading', { name: 'Ảnh họp họ' })).toBeVisible();
   await page.getByRole('button', { name: /Ảnh họp họ/ }).click();
   await expect(page.getByText('Album chưa có ảnh có thể chia sẻ.')).toBeVisible();
+});
+
+test('owner can choose a guest tree and guests can open the shared phả đồ', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const server = siteServer();
+  let saved: Record<string, unknown> | null = null;
+  await serve(page, rec, {
+    'GET /clans/3/website': server.read,
+    'GET /clans/3/website/selection': answer(200, {
+      configured: true,
+      version: recordedSite.version,
+      treeIds: [3],
+      eventIds: [],
+      albumIds: [],
+      guestTreeIds: [],
+      guestEventIds: [],
+      guestAlbumIds: [],
+    }),
+    'PUT /clans/3/website/selection': (route, call) => {
+      saved = call.body as Record<string, unknown>;
+      return route.fulfill({
+        json: envelope(200, { ...saved, configured: true, version: recordedSite.version + 1 }),
+      });
+    },
+  });
+  await signIn(page, rec);
+  await go(page, '/website/edit');
+  const group = page.getByRole('group', { name: 'Cây gia phả' });
+  await group.getByRole('checkbox', { name: 'Cho khách xem trên trang công khai' }).check();
+  await page.getByRole('button', { name: 'Lưu nội dung hiển thị' }).click();
+  await expect.poll(() => saved).toMatchObject({ guestTreeIds: [3] });
+
+  await page.route('**/api/v1/public/clan-websites/le12**', (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    const base = '/api/v1/public/clan-websites/le12';
+    if (pathname === base)
+      return route.fulfill({
+        json: envelope(200, {
+          slug: 'le12',
+          title: 'Dòng họ Lê',
+          description: 'Lời giới thiệu',
+          theme: 'DEFAULT',
+        }),
+      });
+    if (pathname === `${base}/trees`)
+      return route.fulfill({ json: envelope(200, [{ id: 3, name: 'Gia phả họ Lê' }]) });
+    if (pathname === `${base}/trees/3/graph`)
+      return route.fulfill({
+        json: envelope(200, {
+          treeId: 3,
+          version: 1,
+          focusMemberId: null,
+          direction: 'FAMILY',
+          depth: 0,
+          nodes: [
+            {
+              id: 9,
+              fullName: 'Lê Văn A',
+              gender: 'MALE',
+              lifeStatus: 'ALIVE',
+              birthYear: 1950,
+              earliestBirth: null,
+              latestBirth: null,
+              earliestDeath: null,
+              latestDeath: null,
+              archived: false,
+              mergedIntoId: null,
+            },
+          ],
+          edges: [],
+          limitReached: false,
+          hasMore: false,
+          completeness: 'SCOPE_COMPLETE',
+        }),
+      });
+    if (pathname === `${base}/trees/3/members/9`)
+      return route.fulfill({
+        json: envelope(200, {
+          id: 9,
+          fullName: 'Lê Văn A',
+          gender: 'MALE',
+          lifeStatus: 'ALIVE',
+          birthDate: null,
+          deathDate: null,
+          dateOfBirth: '1950-01-01',
+          dateOfDeath: null,
+          biography: 'Chuyện đời của ông A',
+          hometown: 'Hà Nội',
+          avatarUrl: null,
+          generationLevel: 1,
+          otherNames: [],
+        }),
+      });
+    return route.fulfill({ status: 404, json: envelope(404, null, 'UNEXPECTED_TEST_REQUEST') });
+  });
+  await page.goto('/families/le12?tab=tree');
+  await expect(page.getByRole('heading', { name: 'Gia phả họ Lê' })).toBeVisible();
+  // The embedded tree takes the page's DEFAULT palette instead of the standalone app-green.
+  await expect(page.locator('.api-clan-tree-section .api-tree-person').first()).toHaveCSS(
+    'background-color',
+    'rgb(255, 255, 255)',
+  );
+  await expect(page.locator('.api-clan-tree-stage')).toHaveCSS(
+    'background-color',
+    'rgb(255, 255, 255)',
+  );
+  await page.getByRole('button', { name: /Lê Văn A/ }).click();
+  await expect(page.getByText('Chuyện đời của ông A')).toBeVisible();
+  await expect(page.getByText('Ngày sinh: 01/01/1950')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('guest-tree-1280.png') });
 });
 
 test('public guest website (/families/:slug) renders saved themes (CO_TRANG, GARDEN, RONG_PHUONG, DEFAULT) on landing and article views', async ({
@@ -1813,4 +1926,70 @@ test('long album names and guest visibility stay on separate rows on mobile', as
   expect(bounds.guestTop).toBeGreaterThanOrEqual(bounds.titleBottom);
   expect(bounds.right).toBeLessThanOrEqual(390);
   await expectNoSideScroll(page);
+});
+
+test('a guest album draws large pictures and opens them in a viewer', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const pixel = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  await page.route('https://album.test/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'image/png', body: pixel }),
+  );
+  await page.route('**/api/v1/public/clan-websites/le12**', (route) => {
+    const { pathname } = new URL(route.request().url());
+    const base = '/api/v1/public/clan-websites/le12';
+    if (pathname === base)
+      return route.fulfill({
+        json: envelope(200, {
+          slug: 'le12',
+          title: 'Dòng họ Lê',
+          description: 'Lời giới thiệu',
+          theme: 'DEFAULT',
+        }),
+      });
+    if (pathname === `${base}/posts`) return route.fulfill({ json: envelope(200, paged([], 10)) });
+    if (pathname === `${base}/albums`)
+      return route.fulfill({
+        json: envelope(200, [{ id: 7, name: 'Ảnh họp họ', description: 'Kỷ niệm năm 2026' }]),
+      });
+    if (pathname === `${base}/albums/7`)
+      return route.fulfill({
+        json: envelope(200, {
+          id: 7,
+          name: 'Ảnh họp họ',
+          description: 'Kỷ niệm năm 2026',
+          images: {
+            content: [
+              { id: 9, caption: 'Nhà thờ họ', url: 'https://album.test/le12/hoi-le.jpg' },
+              { id: 10, caption: 'Cổng làng', url: 'https://album.test/le12/cong-lang.jpg' },
+            ],
+            last: true,
+          },
+        }),
+      });
+    return route.fulfill({ status: 404, json: envelope(404, null, 'UNEXPECTED_TEST_REQUEST') });
+  });
+  await page.goto('/families/le12?tab=albums');
+  await page.getByRole('button', { name: /Ảnh họp họ/ }).click();
+  const photo = page.getByRole('button', { name: 'Xem ảnh 1: Nhà thờ họ' });
+  await expect(photo).toBeVisible();
+  expect((await photo.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(240);
+  await photo.click();
+  const viewer = page.getByRole('dialog');
+  await expect(viewer.getByRole('heading', { name: 'Nhà thờ họ' })).toBeVisible();
+  await expect(viewer.getByRole('img', { name: 'Nhà thờ họ' })).toHaveAttribute(
+    'src',
+    'https://album.test/le12/hoi-le.jpg',
+  );
+  await expect(viewer.getByText('1 / 2')).toBeVisible();
+  await viewer.getByRole('button', { name: 'Ảnh sau' }).click();
+  await expect(viewer.getByRole('heading', { name: 'Cổng làng' })).toBeVisible();
+  await expect(viewer.getByRole('img', { name: 'Cổng làng' })).toHaveAttribute(
+    'src',
+    'https://album.test/le12/cong-lang.jpg',
+  );
+  await viewer.getByRole('button', { name: 'Đóng' }).click();
+  await expect(viewer).toHaveCount(0);
 });

@@ -58,7 +58,7 @@ describe('native website/post/sharing contracts', () => {
     expect(call(1)[0]).toBe('/clans/8/website/posts/12');
   });
   it('sends selected tree, event, and album IDs as numbers', async () => {
-    await repo.saveSelection(8, 3, [21], [34], [55], [34], [55]);
+    await repo.saveSelection(8, 3, [21], [34], [55], [34], [55], [21]);
     expect(call()[0]).toBe('/clans/8/website/selection');
     expect(call()[2].method).toBe('PUT');
     expect(body()).toEqual({
@@ -68,16 +68,23 @@ describe('native website/post/sharing contracts', () => {
       albumIds: [55],
       guestEventIds: [34],
       guestAlbumIds: [55],
+      guestTreeIds: [21],
     });
   });
   it('reads guest resources without an account and keeps access code in the header', async () => {
     await repo.publicEvents('ho-le', 'grant-secret');
     await repo.publicAlbums('ho-le', 'grant-secret');
     await repo.publicAlbum('ho-le', 55, 1, 'grant-secret');
+    await repo.publicTrees('ho-le', 'grant-secret');
+    await repo.publicTreeGraph('ho-le', 21, 'grant-secret');
+    await repo.publicTreeMember('ho-le', 21, 7, 'grant-secret');
     expect(apiDataRequest.mock.calls.map((request) => request[0])).toEqual([
       '/public/clan-websites/ho-le/events',
       '/public/clan-websites/ho-le/albums',
       '/public/clan-websites/ho-le/albums/55?page=1',
+      '/public/clan-websites/ho-le/trees',
+      '/public/clan-websites/ho-le/trees/21/graph',
+      '/public/clan-websites/ho-le/trees/21/members/7',
     ]);
     for (const request of apiDataRequest.mock.calls) {
       expect(request[2]).toMatchObject({

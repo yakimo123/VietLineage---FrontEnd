@@ -36,7 +36,7 @@ test('owner chooses fields, acknowledges consent, creates QR and revokes', async
   });
   await signIn(page, rec);
   await go(page, '/members/9?clanId=3&treeId=3');
-  await page.getByRole('button', { name: 'Chia sẻ', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Mã QR', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Chia sẻ hồ sơ', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /Chia sẻ ·/ });
   await expect(dialog).toBeVisible();
@@ -76,6 +76,7 @@ test('account can share itself without a genealogy link', async ({ page }) => {
   });
   await signIn(page, rec);
   await go(page, '/account');
+  await expect(page.getByRole('button', { name: 'Mã QR', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Chia sẻ hồ sơ', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /Chia sẻ ·/ });
   await expect(dialog.getByRole('checkbox')).toHaveCount(2);
@@ -132,8 +133,87 @@ test('server denial never shows publishing controls', async ({ page }) => {
   });
   await signIn(page, rec);
   await go(page, '/members/9?clanId=3&treeId=3');
-  await page.getByRole('button', { name: 'Chia sẻ', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Mã QR', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Chia sẻ hồ sơ', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Chỉ chủ dòng họ');
   await expect(page.getByRole('button', { name: 'Tạo liên kết và QR' })).toHaveCount(0);
+});
+
+for (const width of [1280, 390]) {
+  test(`shared profile stays readable at ${width}px with long text and an unavailable photo`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: width === 1280 ? 720 : 844 });
+    await page.route('https://portrait.invalid/missing.png', (route) =>
+      route.fulfill({ status: 404, body: '' }),
+    );
+    const traffic = await serve(page, recording('owner'), {
+      [`GET /public/profiles/${token}`]: answer(200, {
+        kind: 'MEMBER',
+        fields: {
+          fullName: 'Lê Quang Trung',
+          avatarUrl: 'https://portrait.invalid/missing.png',
+          gender: 'MALE',
+          birthDate: {
+            calendar: 'SOLAR',
+            precision: 'DAY',
+            qualifier: 'EXACT',
+            year: 1941,
+            month: 2,
+            day: 2,
+          },
+          hometown: 'Hà Nội',
+          biography:
+            'Bộ đội dẫn đường Trường Sơn trong thời kỳ kháng chiến.\nLuôn gìn giữ ký ức gia đình và trao truyền cho các thế hệ con cháu.',
+        },
+      }),
+    });
+    await page.goto(`/shared/profiles/${token}`);
+    await expect(page.getByRole('heading', { name: 'Lê Quang Trung' })).toBeVisible();
+    await expect(page.locator('.shared-profile-portrait svg')).toBeVisible();
+    await expect(page.locator('.shared-profile-facts > div')).toHaveCount(3);
+    await expect(page.getByText('Ngày mất', { exact: true })).toHaveCount(0);
+    await expectNoSideScroll(page);
+    const card = (await page.locator('.shared-profile-card').boundingBox())!;
+    expect(card.x).toBeGreaterThanOrEqual(0);
+    expect(card.x + card.width).toBeLessThanOrEqual(width);
+    if (width === 1280) expect(card.y + card.height).toBeLessThanOrEqual(720);
+    await page.screenshot({
+      path: `test-results/profile-share-redesign-${width}.png`,
+      fullPage: true,
+    });
+    await page.route(`**/api/v1/public/profiles/${token}`, (route) =>
+      route.fulfill({
+        status: 200,
+        json: envelope(200, {
+          kind: 'MEMBER',
+          fields: {
+            fullName: 'Nguyễn Phúc Vĩnh Trường Minh An '.repeat(4),
+            hometown: 'Địa danh rất dài '.repeat(12),
+            biography: 'Ký ức gia đình. '.repeat(100),
+          },
+        }),
+      }),
+    );
+    await page.reload();
+    await expect(page.getByRole('heading', { name: /Nguyễn Phúc/ })).toBeVisible();
+    await expectNoSideScroll(page);
+    expect(traffic.unauthorized).toEqual([]);
+  });
+}
+
+test('account share only shows the selected name without empty detail sections', async ({
+  page,
+}) => {
+  await serve(page, recording('owner'), {
+    [`GET /public/profiles/${token}`]: answer(200, {
+      kind: 'USER',
+      fields: { fullName: 'Nguyễn Minh An' },
+    }),
+  });
+  await page.goto(`/shared/profiles/${token}`);
+  await expect(page.getByRole('heading', { name: 'Nguyễn Minh An' })).toBeVisible();
+  await expect(page.locator('.shared-profile-body')).toHaveCount(0);
+  await expect(page.getByText('Giới tính', { exact: true })).toHaveCount(0);
+  await expectNoSideScroll(page);
 });

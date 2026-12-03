@@ -13,7 +13,6 @@ import {
   MapPin,
   Pencil,
   Printer,
-  QrCode,
   Share2,
   ShieldCheck,
   Trash2,
@@ -34,7 +33,6 @@ import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import { MemberMediaSection } from '@/features/backend-heritage/MemberMediaSection';
 import { ProfileShareDialog } from '@/features/backend-profile-share/ProfileShareButton';
-import { MemberQrDialog } from './MemberQrButton';
 import {
   problemKind,
   WorkspaceProblem,
@@ -241,19 +239,21 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
   const requestedTab = resolveProfileTab(searchParams.get('tab'), false);
   const tab: MemberProfileTab = requestedTab === 'story' ? 'overview' : requestedTab;
   const tabGlide = useGlide<HTMLDivElement>(tab);
-  const [shareOpen, setShareOpen] = useState(false);
-  const [qrOpen, setQrOpen] = useState(() => searchParams.get('qr') === '1');
-  const closeQr = () => {
-    setQrOpen(false);
-    if (searchParams.has('qr')) {
+  // Old QR shortcuts now open the same permission-checked sharing flow.
+  const shareRequested = searchParams.get('share') === '1' || searchParams.get('qr') === '1';
+  const [shareOpen, setShareOpen] = useState(shareRequested);
+  const closeShare = () => {
+    setShareOpen(false);
+    if (searchParams.has('share') || searchParams.has('qr')) {
       const next = new URLSearchParams(searchParams);
+      next.delete('share');
       next.delete('qr');
       setSearchParams(next, { replace: true });
     }
   };
   useEffect(() => {
-    if (searchParams.get('qr') === '1') setQrOpen(true);
-  }, [searchParams]);
+    if (shareRequested) setShareOpen(true);
+  }, [shareRequested]);
   useEffect(() => {
     if (searchParams.get('tab') !== 'story') return;
     const frame = requestAnimationFrame(() => {
@@ -488,23 +488,21 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                 {owner ? 'Chỉnh sửa' : 'Đề xuất chỉnh sửa'}
               </Link>
             )}
-            <MoreActions text="Chia sẻ" icon={<Share2 size={16} aria-hidden="true" />}>
-              {(owner || mine) && (
-                <button type="button" onClick={() => setShareOpen(true)}>
-                  <Share2 size={16} aria-hidden="true" />
-                  Chia sẻ hồ sơ
-                </button>
-              )}
-              <button type="button" onClick={() => setQrOpen(true)}>
-                <QrCode size={16} aria-hidden="true" />
-                Mã QR
+            {(owner || mine) && (
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => setShareOpen(true)}
+              >
+                <Share2 size={16} aria-hidden="true" />
+                Chia sẻ hồ sơ
               </button>
+            )}
+            <MoreActions>
               <button type="button" onClick={() => window.print()}>
                 <Printer size={16} aria-hidden="true" />
                 In hồ sơ
               </button>
-            </MoreActions>
-            <MoreActions>
               <Link to={`/relationships?from=${member.id}`}>
                 <Heart size={16} aria-hidden="true" />
                 Tra xưng hô
@@ -524,7 +522,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
       {(owner || mine) && (
         <ProfileShareDialog
           open={shareOpen}
-          onClose={() => setShareOpen(false)}
+          onClose={closeShare}
           subject={{ kind: 'MEMBER', treeId, memberId: member.id, version: member.version }}
           name={member.fullName}
           needsConsent={!mine && member.lifeStatus !== 'DECEASED'}
@@ -537,14 +535,6 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
             hometown: member.hometown ?? undefined,
             biography: member.biography ?? undefined,
           }}
-        />
-      )}
-      {qrOpen && (
-        <MemberQrDialog
-          memberId={member.id}
-          name={member.fullName}
-          treeId={treeId}
-          onClose={closeQr}
         />
       )}
       <div

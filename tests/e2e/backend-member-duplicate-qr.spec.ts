@@ -12,10 +12,17 @@ import {
 test.skip(process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true', 'API contract fixtures.');
 test.use({ viewport: { width: 1280, height: 720 } });
 
-test('name warning is advisory and QR contains the scoped profile link', async ({ page }) => {
+test('name warning is advisory and legacy QR shortcut opens sharing', async ({ page }) => {
   const rec = recording('owner');
   await serve(page, rec, {
     'GET /me/subscription-orders': answer(200, paged([])),
+    'GET /family-trees/3/members/9/profile-share': answer(200, {
+      version: null,
+      active: false,
+      fields: [],
+      expiresAt: null,
+      sharePath: null,
+    }),
     'POST /family-trees/3/members/duplicate-check': answer(200, {
       treeId: 3,
       total: 1,
@@ -45,13 +52,11 @@ test('name warning is advisory and QR contains the scoped profile link', async (
   await expect(page.getByLabel('Cảnh báo trùng tên')).toHaveCount(0);
   await page.getByLabel('Họ và tên *', { exact: true }).fill('');
   await go(page, '/members/9?clanId=3&treeId=3&qr=1');
-  const dialog = page.getByRole('dialog', { name: 'Mã QR · Lê Đình Hòa' });
+  const dialog = page.getByRole('dialog', { name: 'Chia sẻ · Lê Đình Hòa' });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('img')).toBeVisible();
-  await expect(dialog.getByLabel('Liên kết hồ sơ')).toHaveValue(/\/members\/9\?clanId=3&treeId=3$/);
-  await expect(dialog.getByRole('link', { name: 'Tải PNG' })).toHaveAttribute(
-    'download',
-    'thanh-vien-9-qr.png',
-  );
-  await expectPlainWords(page, 'member QR');
+  await expect(dialog.getByRole('button', { name: 'Tạo liên kết và QR' })).toBeVisible();
+  await expect(dialog.getByLabel('Liên kết hồ sơ', { exact: true })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).not.toHaveURL(/qr=1/);
 });

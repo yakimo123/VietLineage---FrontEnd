@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { serverId } from '@/features/backend-clan/model';
+import { genealogyDateSchema, lifeStatusSchema } from '@/features/backend-workspace/model';
 const version = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 /** BE 72f2062: a theme's look (colours are #RRGGBB). The page draws the layout it names. */
 export const themeConfigurationSchema = z.object({
@@ -50,6 +51,7 @@ export const websiteSelectionSchema = z.object({
   albumIds: z.array(serverId),
   guestEventIds: z.array(serverId).default([]),
   guestAlbumIds: z.array(serverId).default([]),
+  guestTreeIds: z.array(serverId).default([]),
 });
 export const guestEventSchema = z.object({
   id: serverId,
@@ -64,6 +66,23 @@ export const guestAlbumSchema = z.object({
   id: serverId,
   name: z.string(),
   description: z.string().nullish(),
+});
+export const guestTreeSchema = z.object({ id: serverId, name: z.string() });
+export const guestTreeMemberSchema = z.object({
+  id: serverId,
+  fullName: z.string(),
+  gender: z.enum(['MALE', 'FEMALE', 'OTHER', 'UNKNOWN']).nullish(),
+  lifeStatus: lifeStatusSchema,
+  birthDate: genealogyDateSchema.nullish(),
+  deathDate: genealogyDateSchema.nullish(),
+  deathAnniversary: genealogyDateSchema.nullish(),
+  dateOfBirth: z.string().nullish(),
+  dateOfDeath: z.string().nullish(),
+  biography: z.string().nullish(),
+  hometown: z.string().nullish(),
+  avatarUrl: z.string().nullish(),
+  generationLevel: z.number().int().nullish(),
+  otherNames: z.array(z.string()),
 });
 export const guestAlbumDetailSchema = guestAlbumSchema.extend({
   images: z
