@@ -53,6 +53,7 @@ import {
   useClanSubscription,
   useClanSubscriptionOrders,
   useMySubscriptionOrders,
+  useRestorationPackages,
   useSubscriptionPlans,
   useSubscriptionUsage,
 } from './queries';
@@ -69,9 +70,16 @@ const notWritten = new Set([
 ]);
 /** Sau khi VNPay đưa người mua về, đọc lại đơn trong tối đa hai phút. */
 const RETURN_WATCH_MS = 120_000;
-const orderPath = (clanId: number) => `/clans/${clanId}/subscription-orders`;
-const orderIdentity = (userId: string, clanId: number, plan: SubscriptionPlan) =>
-  `${userId}:${clanId}:${plan.code}:${plan.version}`;
+const orderPath = (clanId: number, restorationPackage = false) =>
+  `/clans/${clanId}/${restorationPackage ? 'restoration-package-orders' : 'subscription-orders'}`;
+const isRestorationPackage = (plan: SubscriptionPlan) =>
+  plan.maxTrees === 0 && plan.maxMembers === 0 && (plan.maxRetroRestorations ?? 0) > 0;
+const orderIdentity = (
+  userId: string,
+  clanId: number,
+  plan: SubscriptionPlan,
+  restorationPackage: boolean,
+) => `${userId}:${clanId}:${restorationPackage ? 'restore' : 'plan'}:${plan.code}:${plan.version}`;
 
 /** Rời ứng dụng sang trang VNPay (đường dẫn đã qua `checkoutUrl`). */
 function leaveFor(url: string) {
@@ -292,19 +300,24 @@ function CheckoutDialog({
   }, []);
   const create = useMutation({
     mutationFn: async () => {
-      const identity = orderIdentity(userId, clanId, plan);
+      const restorationPackage = isRestorationPackage(plan);
+      const path = orderPath(clanId, restorationPackage);
+      const identity = orderIdentity(userId, clanId, plan, restorationPackage);
       let order: SubscriptionOrder;
       try {
         order = await financialCommand(
           identity,
-          orderPath(clanId),
+          path,
           { planCode: plan.code, planVersion: plan.version },
-          (key) => subscriptionApi.create(clanId, plan, key),
+          (key) =>
+            restorationPackage
+              ? subscriptionApi.createRestorationPackageOrder(clanId, plan, key)
+              : subscriptionApi.create(clanId, plan, key),
         );
       } catch (error) {
         if (error instanceof ApiError && notWritten.has(error.errorCode ?? ''))
           try {
-            clearReconciledCommand(identity, orderPath(clanId));
+            clearReconciledCommand(identity, path);
           } catch {
             /* An identical retry with the kept key is still safe. */
           }
@@ -327,6 +340,9 @@ function CheckoutDialog({
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: subscriptionKeys.orders(userId) });
+      void queryClient.invalidateQueries({
+        queryKey: ['api', userId, 'restoration', clanId, 'usage'],
+      });
     },
     onError: (error) => {
       if (!(error instanceof ApiError)) return;
@@ -364,8 +380,12 @@ function CheckoutDialog({
           <X size={21} />
         </button>
       </div>
-      <p className="eyebrow">Thanh toán gói dịch vụ</p>
-      <h2 id="api-subscription-checkout-title">Mua gói cho {clanName}</h2>
+      <p className="eyebrow">
+        Thanh toán {isRestorationPackage(plan) ? 'gói lượt phục hồi' : 'gói dịch vụ'}
+      </p>
+      <h2 id="api-subscription-checkout-title">
+        {isRestorationPackage(plan) ? 'Mua thêm lượt phục hồi' : `Mua gói cho ${clanName}`}
+      </h2>
       <p className="muted">
         Sau khi tạo đơn, VietLineage sẽ hiển thị hướng dẫn chuyển khoản hoặc mở cổng thanh toán. Gói
         có hiệu lực sau khi hệ thống xác nhận thanh toán.
@@ -374,8 +394,9 @@ function CheckoutDialog({
         <div>
           <strong>{plan.name}</strong>
           <span>
-            {formatCount(plan.durationDays)} ngày · tối đa {formatCount(plan.maxTrees)} cây và{' '}
-            {formatCount(plan.maxMembers)} hồ sơ
+            {isRestorationPackage(plan)
+              ? `${formatCount(plan.maxRetroRestorations ?? 0)} lượt · cộng ngay vào kỳ hiện tại`
+              : `${formatCount(plan.durationDays)} ngày · tối đa ${formatCount(plan.maxTrees)} cây và ${formatCount(plan.maxMembers)} hồ sơ`}
           </span>
         </div>
         <strong>{formatMoney(plan.price, plan.currency)}</strong>
@@ -384,7 +405,8 @@ function CheckoutDialog({
         <ShieldCheck size={18} aria-hidden="true" />
         <p>
           Kiểm tra tài khoản nhận, số tiền, nội dung và môi trường thanh toán trên đơn trước khi trả
-          tiền. Mỗi dòng họ chỉ có một đơn chờ thanh toán.
+          tiền. {isRestorationPackage(plan) ? 'Lượt mua thêm hết hạn cùng kỳ gói hiện tại. ' : ''}
+          Mỗi dòng họ chỉ có một đơn chờ thanh toán.
         </p>
       </div>
       <label className="subscription-consent">
@@ -718,15 +740,12 @@ export function ApiSubscriptionPage() {
   const [cancelTarget, setCancelTarget] = useState<ClanSubscription | null>(null);
   const [actionProblem, setActionProblem] = useState<unknown>(null);
   const plans = useSubscriptionPlans(userId);
+  const restorationPackages = useRestorationPackages(userId);
   const current = useClanSubscription(userId, clanId);
   const usage = useSubscriptionUsage(userId, clanId, owner);
-  const activePaidPlan =
-    current.data && current.data.planCode !== FREE_PLAN
-      ? (plans.data ?? []).find((plan) => plan.code === current.data!.planCode)
-      : undefined;
   const restorationUsage = useRestorationUsage(
     clanId,
-    owner && (activePaidPlan?.maxRetroRestorations ?? 0) > 0,
+    owner && Boolean(current.data) && current.data?.planCode !== FREE_PLAN,
   );
   const [orderSettled, setOrderSettled] = useState(false);
   const [watchingTransfer, setWatchingTransfer] = useState(false);
@@ -745,6 +764,9 @@ export function ApiSubscriptionPage() {
     // The plan or its period may have changed: read them again from the server.
     void queryClient.invalidateQueries({ queryKey: subscriptionKeys.current(userId, clanId) });
     void queryClient.invalidateQueries({ queryKey: subscriptionKeys.usage(userId, clanId) });
+    void queryClient.invalidateQueries({
+      queryKey: ['api', userId, 'restoration', clanId, 'usage'],
+    });
   }, [settledNow, orderSettled, queryClient, userId, clanId]);
   const pendingOrder = clanOrders.find((order) => order.state === 'PENDING');
   const transferCurrent =
@@ -757,6 +779,9 @@ export function ApiSubscriptionPage() {
     if (!transferOrder || !transferCurrent || transferCurrent.state === 'PENDING') return;
     void queryClient.invalidateQueries({ queryKey: subscriptionKeys.current(userId, clanId) });
     void queryClient.invalidateQueries({ queryKey: subscriptionKeys.usage(userId, clanId) });
+    void queryClient.invalidateQueries({
+      queryKey: ['api', userId, 'restoration', clanId, 'usage'],
+    });
     void queryClient.invalidateQueries({ queryKey: subscriptionKeys.orders(userId) });
   }, [transferOrder, transferCurrent, queryClient, userId, clanId]);
   const resume = useMutation({
@@ -811,10 +836,12 @@ export function ApiSubscriptionPage() {
     },
   });
   const plansList = plans.data ?? [];
+  const packageList = restorationPackages.data ?? [];
   const isInternalTestPlan = (plan: SubscriptionPlan) =>
     /sandbox/i.test(plan.code) || /thử nghiệm backend/i.test(plan.description ?? '');
   const commercialPlans = plansList.filter((plan) => !isInternalTestPlan(plan));
   const visiblePlans = commercialPlans.length > 0 ? commercialPlans : plansList;
+  const visiblePackages = packageList.filter((plan) => !isInternalTestPlan(plan));
   const runningPaid =
     current.data && current.data.planCode !== FREE_PLAN ? current.data.planCode : null;
   const knownPaymentClosed =
@@ -829,6 +856,9 @@ export function ApiSubscriptionPage() {
           : pendingOrder
             ? 'Dòng họ đang có một đơn chờ thanh toán. Hãy tiếp tục hoặc hủy đơn đó trước.'
             : null;
+  const packageDisabledReason =
+    buyDisabledReason ??
+    (!runningPaid ? 'Cần có gói trả phí đang hiệu lực để mua thêm lượt phục hồi.' : null);
   return (
     <div className="subscription-page api-subscription-page">
       <PageHeading
@@ -988,6 +1018,81 @@ export function ApiSubscriptionPage() {
           </div>
         )}
       </section>
+      {(restorationPackages.isPending ||
+        restorationPackages.isError ||
+        visiblePackages.length > 0) && (
+        <section className="subscription-plans" aria-label="Gói mua thêm lượt phục hồi ảnh">
+          <div className="subscription-section-heading">
+            <div>
+              <h2>Mua thêm lượt phục hồi ảnh</h2>
+              <p className="muted">
+                Lượt được cộng ngay khi thanh toán xác nhận và hết hạn cùng kỳ gói hiện tại.
+              </p>
+            </div>
+          </div>
+          {packageDisabledReason && (
+            <p className="subscription-view-only">
+              <LockKeyhole size={16} aria-hidden="true" />
+              {packageDisabledReason}
+            </p>
+          )}
+          {restorationPackages.isPending ? (
+            <WorkspaceSkeleton rows={1} variant="cards" label="Đang tải gói lượt phục hồi…" />
+          ) : restorationPackages.isError ? (
+            <WorkspaceProblem
+              error={restorationPackages.error}
+              scope="gói lượt phục hồi"
+              retry={() => void restorationPackages.refetch()}
+            />
+          ) : (
+            <div
+              className={`subscription-plan-grid${visiblePackages.length === 1 ? ' is-single' : ''}`}
+            >
+              {visiblePackages.map((plan) => (
+                <article className="card subscription-plan" key={plan.code}>
+                  <span className="subscription-plan-icon">
+                    <Sparkles size={23} aria-hidden="true" />
+                  </span>
+                  <h3>{plan.name}</h3>
+                  <p className="subscription-plan-description">
+                    {plan.description || 'Gói bổ sung lượt phục hồi ảnh cho dòng họ.'}
+                  </p>
+                  <div className="subscription-plan-price">
+                    <strong>{formatMoney(plan.price, plan.currency)}</strong>
+                    <span>/ gói</span>
+                  </div>
+                  <ul>
+                    <li>
+                      <Check size={17} aria-hidden="true" />
+                      <span>
+                        <strong>
+                          {formatCount(plan.maxRetroRestorations ?? 0)} lượt phục hồi AI
+                        </strong>
+                      </span>
+                    </li>
+                    <li>
+                      <Check size={17} aria-hidden="true" />
+                      <span>Cộng ngay sau khi thanh toán thành công</span>
+                    </li>
+                    <li>
+                      <Check size={17} aria-hidden="true" />
+                      <span>Dùng đến hết kỳ gói hiện tại</span>
+                    </li>
+                  </ul>
+                  <button
+                    className="button button-primary"
+                    type="button"
+                    disabled={Boolean(packageDisabledReason)}
+                    onClick={() => setCheckout(plan)}
+                  >
+                    Mua thêm lượt
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
       <section className="card subscription-history" aria-label="Đơn mua gói của dòng họ">
         <div className="subscription-section-heading">
           <div>
@@ -1161,7 +1266,7 @@ export function ApiSubscriptionPage() {
         <TransferDialog
           key={activeTransferOrder.id}
           order={activeTransferOrder}
-          plans={plansList}
+          plans={[...plansList, ...packageList]}
           current={current.data}
           checking={orders.isFetching}
           onRefresh={() => void orders.refetch()}

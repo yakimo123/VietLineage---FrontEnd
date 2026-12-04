@@ -772,10 +772,22 @@ function Subscription() {
                     )}
                   </td>
                   <td>{plan.terms ? vnd(plan.terms.price) : 'Chưa đọc được'}</td>
-                  <td>{plan.terms ? `${plan.terms.durationDays} ngày` : 'Chưa đọc được'}</td>
                   <td>
                     {plan.terms
-                      ? `${plan.terms.maxTrees} cây · ${plan.terms.maxMembers} hồ sơ · ${plan.terms.maxRetroRestorations} lượt phục hồi ảnh`
+                      ? plan.terms.maxTrees === 0 &&
+                        plan.terms.maxMembers === 0 &&
+                        plan.terms.maxRetroRestorations > 0
+                        ? 'Đến hết kỳ hiện tại'
+                        : `${plan.terms.durationDays} ngày`
+                      : 'Chưa đọc được'}
+                  </td>
+                  <td>
+                    {plan.terms
+                      ? plan.terms.maxTrees === 0 &&
+                        plan.terms.maxMembers === 0 &&
+                        plan.terms.maxRetroRestorations > 0
+                        ? `Gói phục hồi · ${plan.terms.maxRetroRestorations} lượt`
+                        : `${plan.terms.maxTrees} cây · ${plan.terms.maxMembers} hồ sơ · ${plan.terms.maxRetroRestorations} lượt phục hồi ảnh`
                       : 'Chưa đọc được'}
                   </td>
                   <td>

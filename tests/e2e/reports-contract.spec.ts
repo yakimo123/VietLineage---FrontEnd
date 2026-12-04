@@ -29,7 +29,7 @@ const receipt = {
   status: 'PENDING',
   submittedAt: '2026-10-20T08:00:00Z',
   updatedAt: '2026-10-20T08:00:00Z',
-  reviewAvailability: 'INDEPENDENT_REVIEW_REQUIRED',
+  reviewAvailability: 'AVAILABLE',
 };
 const privateWords = 'Tư liệu cần đối chiếu độc lập.';
 
@@ -98,30 +98,56 @@ test('a report keeps its words and request through an unclear failure and never 
   expect(traffic.misses).toEqual([]);
 });
 
-test('a report waiting for an independent reviewer stays private and offers no owner action', async ({
-  page,
-}) => {
+test('owner can receive a report about themselves for review', async ({ page }) => {
   const rec = recording('owner');
   const traffic = await serve(page, rec, {
-    'GET /clans/3/reports': answer(200, paged([{ ...receipt, contentAvailable: false }], 12)),
+    'GET /clans/3/reports': answer(
+      200,
+      paged(
+        [
+          {
+            ...receipt,
+            contentAvailable: true,
+            target: { type: 'CLAN_WEBSITE' },
+            reasonCode: 'CONTENT_INACCURACY',
+          },
+        ],
+        12,
+      ),
+    ),
+    'GET /clans/3/reports/30': answer(200, {
+      ...receipt,
+      submittedContent: {
+        target: { type: 'CLAN_WEBSITE' },
+        reasonCode: 'CONTENT_INACCURACY',
+        description: privateWords,
+        concernsOwner: true,
+      },
+      review: { currentTargetVersion: 0 },
+    }),
+    'POST /clans/3/reports/30/start-review': answer(200, {
+      ...receipt,
+      version: 3,
+      status: 'REVIEWING',
+    }),
   });
   await signIn(page, rec);
   await go(page, '/requests');
   await page.getByRole('button', { name: 'Phản ánh về dòng họ', exact: true }).click();
   const card = page.locator('.requests-report').filter({ hasText: 'Phản ánh về dòng họ' });
   await expect(card).toHaveCount(1);
-  await expect(card.getByRole('heading', { name: 'Nội dung được giữ kín' })).toBeVisible();
-  await expect(card.getByText(/cần người kiểm duyệt độc lập/)).toBeVisible();
+  await expect(card.getByRole('heading', { name: 'Trang dòng họ' })).toBeVisible();
   await expect(card.getByText('Chờ xem xét')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Nhận xem xét' })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Nhận xem xét' }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Nhận xem xét' }).click();
+  await expect.poll(() => traffic.writes.length).toBe(1);
+  expect(traffic.writes[0]?.path).toBe('/clans/3/reports/30/start-review');
   await expect(page.getByRole('button', { name: 'Kết luận' })).toHaveCount(0);
-  await expect(page.getByText(privateWords)).toHaveCount(0);
-  // Neither the private detail nor its history is asked for.
+  await expect(page.getByText(privateWords)).toBeVisible();
   const reads = traffic.calls.map((call) => call.path);
-  expect(reads).not.toContain('/clans/3/reports/30');
+  expect(reads).toContain('/clans/3/reports/30');
   expect(reads.some((path) => /\/reports\/\d+\/history$/.test(path))).toBe(false);
-  await expectPlainWords(page, 'private report');
-  expect(traffic.writes).toEqual([]);
+  await expectPlainWords(page, 'owner report');
   expect(traffic.misses).toEqual([]);
 });
 
@@ -236,6 +262,50 @@ test('a report names the people of its own tree, whichever tree is being viewed'
   );
   expect(traffic.writes).toEqual([]);
   expect(traffic.misses).toEqual([]);
+});
+
+test('manager with queue access can receive another account report for review', async ({
+  page,
+}) => {
+  const rec = recording('member');
+  const traffic = await serve(page, rec, {
+    'GET /clans/3/reports': answer(
+      200,
+      paged([
+        {
+          ...receipt,
+          contentAvailable: true,
+          target: { type: 'CLAN_WEBSITE' },
+          reasonCode: 'CONTENT_INACCURACY',
+        },
+      ]),
+    ),
+    'GET /clans/3/reports/30': answer(200, {
+      ...receipt,
+      submittedContent: {
+        target: { type: 'CLAN_WEBSITE' },
+        reasonCode: 'CONTENT_INACCURACY',
+        description: privateWords,
+        concernsOwner: true,
+      },
+      review: { currentTargetVersion: 0 },
+    }),
+    'POST /clans/3/reports/30/start-review': answer(200, {
+      ...receipt,
+      version: 3,
+      status: 'REVIEWING',
+    }),
+  });
+  await signIn(page, rec);
+  await go(page, '/requests?tab=queue');
+  await expect(page.getByText(privateWords)).toBeVisible();
+  await page.getByRole('button', { name: 'Nhận xem xét' }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Nhận xem xét' }).click();
+  await expect.poll(() => traffic.writes.length).toBe(1);
+  await expect(page.getByRole('button', { name: 'Kết luận' })).toHaveCount(0);
+  await go(page, '/administration/approvals?section=reports');
+  await expect(page.getByText(privateWords)).toBeVisible();
+  expect(traffic.writes[0]?.path).toBe('/clans/3/reports/30/start-review');
 });
 
 test('a conclusion refused because the content changed keeps the note and is not retried blindly', async ({

@@ -381,8 +381,8 @@ export function ReportDialog({
               onChange={(event) => setConcernsOwner(event.target.checked)}
             />
             <span>
-              Phản ánh này liên quan đến chính quản trị viên dòng họ. Khi đánh dấu, phản ánh sẽ cần
-              người kiểm duyệt độc lập.
+              Phản ánh này liên quan đến chủ dòng họ. Chủ dòng họ và người quản lý có thể xem và xử
+              lý phản ánh.
             </span>
           </label>
         </fieldset>
@@ -443,7 +443,7 @@ export function ReportDialog({
 }
 
 /**
- * The owner starts looking at a report, then closes it with an outcome. Recording a verified
+ * An authorized reviewer starts looking at a report, then closes it with an outcome. Recording a verified
  * correction needs the server's action check, which is still being completed. A conflict reads
  * the report again (and the list behind it) while the typed note stays in place.
  */
@@ -583,7 +583,7 @@ export function ReviewDialog({
             }
             description={
               run.error instanceof ApiError && run.error.status === 403
-                ? 'Bạn không thể xử lý phản ánh này lúc này: có thể phản ánh đã do người khác xem xét hoặc liên quan đến chính bạn.'
+                ? 'Bạn không có quyền xử lý hoặc phản ánh đã do người khác nhận xem xét.'
                 : undefined
             }
           />

@@ -46,6 +46,7 @@ export function pageSchema<T extends z.ZodType>(item: T) {
 export const graphNodeSchema = z.object({
   id: idSchema,
   fullName: z.string(),
+  avatarUrl: optionalText,
   gender: genderSchema,
   lifeStatus: lifeStatusSchema,
   birthYear: z.number().int().nullable().optional(),
@@ -132,6 +133,7 @@ export const memberDetailSchema = z.object({
   version: versionSchema,
   familyTreeId: idSchema,
   fullName: z.string(),
+  avatarUrl: optionalText,
   gender: genderSchema,
   lifeStatus: lifeStatusSchema,
   visibility: z.enum(['MEMBERS_ONLY', 'RESTRICTED']),

@@ -145,6 +145,19 @@ export const restorationRepository = {
       clanId,
     );
   },
+  /** A definitive failure can be requeued from its already verified source with a fresh key. */
+  async retry(clanId: number, requestId: number, key: string) {
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(key))
+      throw new Error('Mã chống gửi trùng không hợp lệ. Chưa gửi yêu cầu chạy lại.');
+    return inClan(
+      await apiDataRequest(
+        `/clans/${pathId(clanId)}/restoration-requests/${pathId(requestId)}/retry`,
+        requestSchema,
+        { method: 'POST', headers: { 'Idempotency-Key': key } },
+      ),
+      clanId,
+    );
+  },
   /** Chỉ hủy được yêu cầu còn chờ, đúng phiên bản đang xem; hệ thống hoàn lượt. */
   async cancel(clanId: number, request: Pick<RestorationRequest, 'requestId' | 'version'>) {
     const result = await apiDataRequest(

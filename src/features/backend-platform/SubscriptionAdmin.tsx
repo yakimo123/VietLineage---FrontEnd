@@ -616,6 +616,11 @@ export function PlanEditor({
               {field('maxMembers', 'Số hồ sơ tối đa', { inputMode: 'numeric' })}
               {field('maxRetroRestorations', 'Lượt phục hồi ảnh AI', { inputMode: 'numeric' })}
             </div>
+            <p className="muted">
+              Gói lượt phục hồi riêng: đặt số cây và hồ sơ bằng 0, nhập số lượt lớn hơn 0. Giá do
+              quản trị viên cấu hình; lượt cộng vào kỳ gói đang dùng và hết hạn cuối kỳ đó. Thời hạn
+              chỉ áp dụng cho gói dịch vụ thông thường.
+            </p>
             <label className="checkbox-row">
               <input
                 type="checkbox"

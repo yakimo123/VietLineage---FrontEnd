@@ -20,10 +20,9 @@ describe('report wording', () => {
   });
 
   it('explains why a report is waiting without technical words', () => {
-    expect(availabilityNote('AVAILABLE', 'owner')).toBeNull();
-    expect(availabilityNote('INDEPENDENT_REVIEW_REQUIRED', 'owner')).toMatch(/giữ kín/);
-    expect(availabilityNote('INDEPENDENT_REVIEW_REQUIRED', 'reporter')).toMatch(/hoàn thiện/);
-    expect(availabilityNote('TARGET_UNAVAILABLE', 'reporter')).toMatch(/không còn/);
+    expect(availabilityNote('AVAILABLE')).toBeNull();
+    expect(availabilityNote('INDEPENDENT_REVIEW_REQUIRED')).toMatch(/tải lại/);
+    expect(availabilityNote('TARGET_UNAVAILABLE')).toMatch(/không còn/);
     expect(statusTexts.REJECTED).toBe('Không điều chỉnh');
     expect(isOpen('REVIEWING')).toBe(true);
     expect(isOpen('RESOLVED')).toBe(false);
@@ -60,7 +59,7 @@ describe('report wording', () => {
         'conclude',
         '1',
       ),
-    ).toMatch(/giữ kín/);
+    ).toMatch(/tải lại/);
   });
 
   it('checks the description length the server requires', () => {

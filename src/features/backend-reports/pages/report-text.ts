@@ -57,11 +57,9 @@ export const outcomeTexts: Record<string, string> = {
 export const closingOutcomes = ['NO_VIOLATION', 'NOT_SUBSTANTIATED', 'INSUFFICIENT_INFORMATION'];
 
 /** Why a report cannot be looked at right now, worded for the person reading the card. */
-export function availabilityNote(value: Availability, reader: 'reporter' | 'owner') {
+export function availabilityNote(value: Availability) {
   if (value === 'INDEPENDENT_REVIEW_REQUIRED')
-    return reader === 'owner'
-      ? 'Phản ánh này cần người kiểm duyệt độc lập nên nội dung được giữ kín với quản trị viên. Phần kiểm duyệt độc lập đang hoàn thiện.'
-      : 'Phản ánh sẽ do người kiểm duyệt độc lập xem xét. Phần kiểm duyệt độc lập đang hoàn thiện.';
+    return 'Hãy tải lại phản ánh sau khi hệ thống được cập nhật để xem trạng thái xử lý mới.';
   if (value === 'TARGET_UNAVAILABLE')
     return 'Nội dung được phản ánh không còn hiển thị (có thể đã được xóa hoặc ẩn).';
   if (value === 'REVIEW_UNAVAILABLE')
@@ -75,7 +73,7 @@ export function availabilityNote(value: Availability, reader: 'reporter' | 'owne
  */
 export function reviewBlocker(report: ReportDetail, mode: 'start' | 'conclude', userId: string) {
   if (report.reviewAvailability !== 'AVAILABLE')
-    return availabilityNote(report.reviewAvailability, 'owner') ?? 'Phản ánh này chưa thể xem xét.';
+    return availabilityNote(report.reviewAvailability) ?? 'Phản ánh này chưa thể xem xét.';
   if (mode === 'start')
     return report.status === 'PENDING' ? null : 'Phản ánh này đã có người nhận xem xét.';
   if (report.status !== 'REVIEWING' || String(report.review?.reviewerId) !== userId)

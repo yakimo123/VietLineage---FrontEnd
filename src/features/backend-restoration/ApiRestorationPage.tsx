@@ -151,6 +151,8 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
   const [selected, setSelected] = useState<RestorationRequest | null>(null);
   const autoPicked = useRef(false);
   const [cancelling, setCancelling] = useState<RestorationRequest | null>(null);
+  const [retrying, setRetrying] = useState<RestorationRequest | null>(null);
+  const retryKeys = useRef(new Map<number, string>());
   const [dragging, setDragging] = useState(false);
   const selection = useRef(0);
   const previewUrl = useRef<string | null>(null);
@@ -356,6 +358,22 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
       setCancelling(null);
       if (selected?.requestId === request.requestId) setSelected(request);
       setNotice(`Đã hủy yêu cầu #${request.requestId} và hoàn 1 lượt.`);
+    },
+    onSettled: () => void refresh(),
+  });
+  const retry = useMutation({
+    mutationFn: (request: RestorationRequest) => {
+      const key = retryKeys.current.get(request.requestId) ?? newRequestKey();
+      retryKeys.current.set(request.requestId, key);
+      return repository.retry(clanId, request.requestId, key);
+    },
+    onSuccess: (created, previous) => {
+      retryKeys.current.delete(previous.requestId);
+      setRetrying(null);
+      setSelected(created);
+      setStatusFilter('');
+      setPage(0);
+      setNotice(`Đã gửi chạy lại thành yêu cầu #${created.requestId}; hệ thống giữ 1 lượt.`);
     },
     onSettled: () => void refresh(),
   });
@@ -667,6 +685,11 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
                         cancel.reset();
                         setCancelling(request);
                       }}
+                      onRetry={() => {
+                        retry.reset();
+                        setRetrying(request);
+                      }}
+                      retrying={retry.isPending && retry.variables?.requestId === request.requestId}
                     />
                   ))}
                 </ol>
@@ -700,6 +723,24 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
           <p>
             Ảnh chưa được gửi tới dịch vụ AI. Hủy thì hệ thống hoàn 1 lượt; ảnh gốc vẫn nằm trong
             kho riêng của dòng họ.
+          </p>
+        </ConfirmDialog>
+        <ConfirmDialog
+          open={retrying !== null}
+          title="Chạy lại yêu cầu phục hồi này?"
+          confirmLabel="Chạy lại · giữ 1 lượt"
+          cancelLabel="Để sau"
+          pending={retry.isPending}
+          error={retry.error ? asRefusal(retry.error) : undefined}
+          onConfirm={() => retrying && retry.mutate(retrying)}
+          onClose={() => {
+            setRetrying(null);
+            retry.reset();
+          }}
+        >
+          <p>
+            Hệ thống dùng lại ảnh gốc đã xác minh và tạo yêu cầu mới. Chỉ yêu cầu thất bại chắc chắn
+            mới chạy lại được; một lượt sẽ được giữ, rồi hoàn nếu lần này thất bại.
           </p>
         </ConfirmDialog>
       </div>
@@ -1018,11 +1059,15 @@ function RequestRow({
   selected,
   onSelect,
   onCancel,
+  onRetry,
+  retrying,
 }: {
   request: RestorationRequest;
   selected: boolean;
   onSelect: () => void;
   onCancel: () => void;
+  onRetry: () => void;
+  retrying: boolean;
 }) {
   const reason = failureLabel(request.errorCode);
   return (
@@ -1055,6 +1100,16 @@ function RequestRow({
           {request.status === 'PENDING' && (
             <button type="button" className="button button-secondary" onClick={onCancel}>
               Hủy yêu cầu
+            </button>
+          )}
+          {request.status === 'FAILED' && (
+            <button
+              type="button"
+              className="button button-primary"
+              disabled={retrying}
+              onClick={onRetry}
+            >
+              {retrying ? 'Đang chạy lại…' : 'Chạy lại · 1 lượt'}
             </button>
           )}
         </span>

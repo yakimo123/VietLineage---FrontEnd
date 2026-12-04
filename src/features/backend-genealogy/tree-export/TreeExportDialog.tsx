@@ -4,7 +4,7 @@ import { cycleDialogFocus, useLockedDialogFocus } from '@/shared/lib/dialog-focu
 import { useDialogExit } from '@/shared/lib/dialog-exit';
 import { isDialogBackdropClick } from '@/shared/lib/dialog-backdrop';
 import type { FamilyLayout, SiblingOrder } from '../family-layout';
-import type { TreeAppearance } from '../tree-editor/tree-appearance';
+import { backgroundImageUrl, type TreeAppearance } from '../tree-editor/tree-appearance';
 import { layoutForPrint, type PrintSource } from './print-layout';
 import {
   buildTreeScene,
@@ -41,6 +41,7 @@ export function TreeExportDialog(props: TreeExportDialogProps) {
   const [rowLimit, setRowLimit] = useState(0);
   const [hideSpouses, setHideSpouses] = useState(false);
   const [paperColor, setPaperColor] = useState('#faf0d8');
+  const [printImage, setPrintImage] = useState<string>();
   const [decoration, setDecoration] = useState<PrintDecoration>({
     leftVerse: 'Tổ tiên gây dựng cơ đồ',
     rightVerse: 'Con cháu gìn giữ nếp nhà',
@@ -133,7 +134,8 @@ export function TreeExportDialog(props: TreeExportDialogProps) {
           font: 'noto-serif',
           pattern: 'plain',
           backgroundColor: paperColor,
-          imageUrl: undefined,
+          imageUrl: printImage,
+          imageOpacity: 0.15,
         }
       : props.appearance,
     title: props.title,
@@ -156,6 +158,7 @@ export function TreeExportDialog(props: TreeExportDialogProps) {
     rowLimit,
     hideSpouses,
     paperColor,
+    printImage,
     decoration,
   ]);
   let sizeNotice = '',
@@ -184,6 +187,12 @@ export function TreeExportDialog(props: TreeExportDialogProps) {
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
   }, []);
+  useEffect(
+    () => () => {
+      if (printImage?.startsWith('blob:')) URL.revokeObjectURL(printImage);
+    },
+    [printImage],
+  );
   useEffect(() => {
     if (contentSignature !== initialSignature) {
       active.current?.abort();
@@ -357,6 +366,52 @@ export function TreeExportDialog(props: TreeExportDialogProps) {
                   <option value="#f8f3e5">Giấy ngà</option>
                 </select>
               </label>
+              <label className="tree-print-short">
+                Họa tiết có sẵn
+                <select
+                  className="select"
+                  disabled={busy}
+                  value={printImage?.startsWith('blob:') ? '' : (printImage ?? '')}
+                  aria-label="Chọn ảnh trang trí phả đồ có sẵn"
+                  onChange={(event) => setPrintImage(event.target.value || undefined)}
+                >
+                  <option value="">Không dùng ảnh trang trí</option>
+                  <option value="/assets/website-themes/rong-phuong/rong.webp">Rồng phượng</option>
+                  <option value="/assets/website-themes/rong-may/rong-xanh.webp">Rồng xanh</option>
+                  <option value="/assets/website-themes/rong-may/rong-do.webp">Rồng mây</option>
+                  <option value="/assets/website-themes/rong-may/rong-tron.webp">
+                    Huy hiệu rồng
+                  </option>
+                </select>
+              </label>{' '}
+              <label className="tree-print-short">
+                Ảnh trang trí (ví dụ rồng)
+                <input
+                  className="input"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={busy}
+                  aria-label="Chọn ảnh trang trí phả đồ"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    void backgroundImageUrl(file)
+                      .then(setPrintImage)
+                      .catch((reason) =>
+                        setError(reason instanceof Error ? reason.message : 'Ảnh không hợp lệ.'),
+                      );
+                  }}
+                />
+              </label>
+              {printImage && (
+                <button
+                  className="button button-ghost"
+                  type="button"
+                  onClick={() => setPrintImage(undefined)}
+                >
+                  Bỏ ảnh trang trí
+                </button>
+              )}
               {props.printSource && (
                 <label className="tree-print-short">
                   Số đời trong phạm vi
