@@ -1545,7 +1545,11 @@ function TreeWorkspace({
                     </button>
                     {/* The chosen person's portrait and name travel to their profile. */}
                     <Shared name={sharedName.portrait(selected.id)}>
-                      <Avatar name={selected.fullName} size="lg" />
+                      <Avatar
+                        name={selected.fullName}
+                        src={selected.avatarUrl ?? undefined}
+                        size="lg"
+                      />
                     </Shared>
                     <h2>
                       <Shared name={sharedName.person(selected.id)}>

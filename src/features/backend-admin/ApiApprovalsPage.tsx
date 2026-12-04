@@ -55,9 +55,10 @@ const statusTexts: Record<string, string> = {
 };
 
 export function ApiApprovalsPage() {
-  const { userId, clanId, tree } = useActiveClan();
+  const { userId, clanId, tree, isOwner } = useActiveClan();
   const [params] = useSearchParams();
   const section = params.get('section') === 'reports' ? 'reports' : 'proposals';
+  if (section === 'reports' && isOwner === false) return <ManagerReports clanId={clanId} />;
   return (
     <OwnerOnly>
       {tree ? (
@@ -75,6 +76,26 @@ export function ApiApprovalsPage() {
         </div>
       )}
     </OwnerOnly>
+  );
+}
+
+function ManagerReports({ clanId }: { clanId: number }) {
+  const queue = useReportQueue(clanId, true);
+  if (queue.isPending)
+    return <WorkspaceSkeleton rows={3} label="Đang kiểm tra quyền xem phản ánh…" />;
+  if (queue.isError)
+    return queue.error instanceof ApiError && queue.error.status === 403 ? (
+      <OwnerOnly>
+        <></>
+      </OwnerOnly>
+    ) : (
+      <WorkspaceProblem error={queue.error} scope="phản ánh" />
+    );
+  return (
+    <div className="administration-page">
+      <ApiAdminHeader title="Trung tâm xử lý" description="Phản ánh của thành viên dòng họ." />
+      <AdminReportQueue />
+    </div>
   );
 }
 

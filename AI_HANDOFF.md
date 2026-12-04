@@ -2671,3 +2671,20 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Bước tiếp theo:
   1. Xem CI trên GitHub của lần đẩy này. Đỏ ngay từ đầu kèm thông báo thanh toán là do hết phút Actions, không phải do code.
   2. Cả nhóm kéo `main`, rồi tập demo trọn vẹn trên Docker máy Duy trước 08/12.
+## Codex — 03/12/2026: owner và manager xem phản ánh
+
+- Trang `/requests` mở tab phản ánh dòng họ khi API cấp quyền đọc; `/administration/approvals?section=reports` cũng hiển thị cho manager. Nội dung `INDEPENDENT_REVIEW_REQUIRED` được hiện khi BE trả `contentAvailable=true`; hành động nhận xét/kết luận vẫn chỉ dành cho owner và vẫn theo kiểm tra độc lập của BE.
+- BE mở quyền đọc queue/detail/history cho CLAN_MANAGER đang hoạt động và không ẩn nội dung với owner chỉ vì xung đột. Không sửa DB/migration. Kiểm chứng BE focused `mvn clean install` **45/45 PASS**.
+- FE typecheck, lint (bỏ qua hai `tmp-*.cjs` untracked có sẵn), Vitest **1439/1439 PASS**, build/build:mock/check:api-build PASS. Chromium API fixture `reports-contract.spec.ts` **4/4 PASS** trên Vite cổng 6007 (gồm owner và manager xem nội dung); Prettier `--end-of-line auto` file sửa PASS. Chưa thử FE+BE thật với DB đang chạy; cần restart BE. Không commit/push.
+
+## Codex — 03/12/2026: owner và manager xử lý phản ánh
+
+- Mở nút “Nhận xem xét” và “Kết luận” cho owner và manager khi BE cấp quyền queue. Phản ánh liên quan owner và phản ánh chính mình gửi cũng được xử lý; bỏ câu hướng dẫn kiểm duyệt độc lập. Người nhận xem xét phải là người ghi kết luận, BE vẫn kiểm version và bằng chứng chỉnh sửa trước khi kết luận đã điều chỉnh.
+- BE cho owner/CLAN_MANAGER ACTIVE start/conclude, kể cả actor trùng reporter/owner; manager đọc được target hạn chế trong ngữ cảnh xử lý. Thêm migration mới thay constraint/trigger PostgreSQL cho 5 lineage, nâng target/guard fresh tương ứng. Chưa apply DB local hoặc restart BE.
+- Verify: BE focused clean install **158/158 PASS**; migration SQL chạy `BEGIN`/`ROLLBACK` trên PostgreSQL local PASS. FE typecheck/lint, Vitest **1439/1439 PASS**, build/build:mock/check:api-build PASS; Chromium API fixture `reports-contract.spec.ts` **4/4 PASS**. Chưa kiểm FE+BE live; không commit/push.
+
+## Codex — 04/12/2026: Ảnh hồ sơ thành viên trên phả đồ và tùy chỉnh bản xuất
+
+- Hộp xuất “Phả đồ tranh treo” có 4 họa tiết rồng có sẵn, cho tải ảnh JPEG/PNG/WebP riêng và bỏ ảnh; ảnh chỉ áp dụng cho bản xuất. Bấm thành viên trên cây hiện ảnh profile nếu có.
+- FE graph-node schema nhận `avatarUrl`; BE graph response truyền ảnh từ FamilyMember qua snapshot/mapper để ảnh thực sự đến được trình duyệt. Dùng lại ảnh rồng có sẵn trong `public/assets`; cũng có thể tải ảnh trang trí riêng.
+- Kiểm chứng FE: typecheck, ESLint 3 file, Prettier 3 file và production build: PASS. Chưa chạy browser/test suite. BE `FamilyGraphMapperTest` chưa chạy vì checkout không có `mvn` hoặc `mvnw.cmd`; cần chạy lại khi có Maven. Các thay đổi lời mời/hộp thư nhắc lịch đã được xác minh trước đó: focused BE 56/56 PASS.

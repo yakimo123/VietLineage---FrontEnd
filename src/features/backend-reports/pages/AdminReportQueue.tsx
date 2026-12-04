@@ -55,15 +55,17 @@ function AdminQueueCard({
   detail,
   subjectOf,
   userId,
+  canReview,
   onReview,
 }: {
   item: QueueRow;
   detail: UseQueryResult<ReportDetail> | undefined;
   subjectOf: SubjectOf;
   userId: string;
+  canReview: boolean;
   onReview: (report: ReportDetail, mode: 'start' | 'conclude') => void;
 }) {
-  const note = availabilityNote(item.reviewAvailability, 'owner');
+  const note = availabilityNote(item.reviewAvailability);
   const content = detail?.data?.submittedContent;
   const reviewer = detail?.data?.review?.reviewerId;
   const subject = item.contentAvailable
@@ -116,7 +118,7 @@ function AdminQueueCard({
       )}
       <div className="requests-card-footer">
         <span>Cập nhật {when(item.updatedAt)}</span>
-        {item.reviewAvailability === 'AVAILABLE' && detail?.data && (
+        {canReview && item.reviewAvailability === 'AVAILABLE' && detail?.data && (
           <div className="inline-actions">
             {item.status === 'PENDING' && (
               <button
@@ -262,6 +264,7 @@ export function AdminReportQueue() {
               detail={details.get(item.id)}
               subjectOf={subjectOf}
               userId={userId}
+              canReview={queue.isSuccess}
               onReview={(report, mode) => setReview({ report, mode })}
             />
           ))}

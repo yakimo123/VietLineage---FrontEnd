@@ -3,6 +3,7 @@ import { subscriptionApi } from './repository';
 
 export const subscriptionKeys = {
   plans: (userId: string) => ['api', userId, 'subscription-plans'] as const,
+  restorationPackages: (userId: string) => ['api', userId, 'restoration-packages'] as const,
   current: (userId: string, clanId: number) =>
     ['api', userId, 'clan-subscription', clanId] as const,
   usage: (userId: string, clanId: number) => ['api', userId, 'subscription-usage', clanId] as const,
@@ -15,6 +16,15 @@ export function useSubscriptionPlans(userId: string) {
   return useQuery({
     queryKey: subscriptionKeys.plans(userId),
     queryFn: ({ signal }) => subscriptionApi.plans(signal),
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+export function useRestorationPackages(userId: string) {
+  return useQuery({
+    queryKey: subscriptionKeys.restorationPackages(userId),
+    queryFn: ({ signal }) => subscriptionApi.restorationPackages(signal),
     retry: false,
     staleTime: 60_000,
   });

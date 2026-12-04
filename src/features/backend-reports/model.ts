@@ -158,7 +158,7 @@ export const concludeSchema = z.discriminatedUnion('decision', [
 ]);
 export const availabilityLabels = {
   AVAILABLE: 'Có thể xem xét',
-  INDEPENDENT_REVIEW_REQUIRED: 'Cần người kiểm tra độc lập',
+  INDEPENDENT_REVIEW_REQUIRED: 'Cần tải lại trạng thái xử lý',
   TARGET_UNAVAILABLE: 'Đối tượng hoặc nội dung không còn khả dụng',
   REVIEW_UNAVAILABLE: 'Kênh xem xét chưa khả dụng',
 };

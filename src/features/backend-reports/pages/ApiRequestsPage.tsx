@@ -131,9 +131,7 @@ function MyReportCard({
   subjectOf: SubjectOf;
 }) {
   const content = detail?.data?.submittedContent;
-  const note = isOpen(report.status)
-    ? availabilityNote(report.reviewAvailability, 'reporter')
-    : null;
+  const note = isOpen(report.status) ? availabilityNote(report.reviewAvailability) : null;
   return (
     <article className="card requests-report" data-list-key={`report:${report.id}`}>
       <div className="requests-card-top">
@@ -171,7 +169,7 @@ function MyReportCard({
       )}
       {note && <WaitingNote text={note} />}
       <div className="requests-card-footer">
-        <span>Chỉ bạn và người xem xét thấy nội dung phản ánh.</span>
+        <span>Chỉ bạn và người quản lý dòng họ được cấp quyền thấy nội dung phản ánh.</span>
       </div>
     </article>
   );
@@ -182,6 +180,7 @@ function QueueCard({
   detail,
   subjectOf,
   userId,
+  canReview,
   onReview,
 }: {
   item: Receipt & {
@@ -192,9 +191,10 @@ function QueueCard({
   detail: UseQueryResult<ReportDetail> | undefined;
   subjectOf: SubjectOf;
   userId: string;
+  canReview: boolean;
   onReview: (report: ReportDetail, mode: 'start' | 'conclude') => void;
 }) {
-  const note = availabilityNote(item.reviewAvailability, 'owner');
+  const note = availabilityNote(item.reviewAvailability);
   const content = detail?.data?.submittedContent;
   const reviewer = detail?.data?.review?.reviewerId;
   return (
@@ -231,7 +231,7 @@ function QueueCard({
       {note && isOpen(item.status) && <WaitingNote text={note} />}
       <div className="requests-card-footer">
         <span>Cập nhật {when(item.updatedAt)}</span>
-        {item.reviewAvailability === 'AVAILABLE' && detail?.data && (
+        {canReview && item.reviewAvailability === 'AVAILABLE' && detail?.data && (
           <div className="inline-actions">
             {item.status === 'PENDING' && (
               <button
@@ -400,20 +400,21 @@ export function ApiRequestsPage() {
     [mine.data],
   );
   const myDetails = useReportDetails(myReports);
-  const queue = useReportQueue(clanId, owner);
+  const queue = useReportQueue(clanId, Boolean(clanId));
+  const canReadQueue = owner || queue.isSuccess;
   const queueItems = useMemo(
     () => queue.data?.pages.flatMap((page) => page.content) ?? [],
     [queue.data],
   );
   const queueDetails = useReportDetails(
-    owner ? queueItems.filter((item) => item.contentAvailable) : [],
+    canReadQueue ? queueItems.filter((item) => item.contentAvailable) : [],
     clanId,
   );
   const proposals = useTreeProposals(tree?.id);
   const myProposals = (proposals.data?.content ?? []).filter(
     (proposal) => String(proposal.proposerId) === userId,
   );
-  const activeTab: Tab = tab === 'queue' && !owner ? 'mine' : tab;
+  const activeTab: Tab = tab === 'queue' && !canReadQueue ? 'mine' : tab;
   const tabGlide = useGlide<HTMLDivElement>(activeTab);
 
   const subjectOf = useReportSubjects(
@@ -577,14 +578,14 @@ export function ApiRequestsPage() {
         </div>
         <div
           className="card requests-metric-gold"
-          aria-busy={owner ? queue.isPending : !metricsReady}
+          aria-busy={canReadQueue ? queue.isPending : !metricsReady}
         >
           <span>
             <ClipboardList size={19} aria-hidden="true" />
-            {owner ? 'Phản ánh về dòng họ' : 'Đề xuất của bạn'}
+            {canReadQueue ? 'Phản ánh về dòng họ' : 'Đề xuất của bạn'}
           </span>
           <strong>
-            {owner
+            {canReadQueue
               ? queue.isSuccess
                 ? queueWaiting
                 : '—'
@@ -592,9 +593,7 @@ export function ApiRequestsPage() {
                 ? myProposals.length
                 : '—'}
           </strong>
-          <small>
-            {owner ? 'Đang chờ quản trị viên xem xét' : 'Gửi từ trang hồ sơ thành viên'}
-          </small>
+          <small>{canReadQueue ? 'Đang chờ xem xét' : 'Gửi từ trang hồ sơ thành viên'}</small>
         </div>
       </div>
       <section className="card requests-workspace">
@@ -615,7 +614,7 @@ export function ApiRequestsPage() {
             <FilePenLine size={17} aria-hidden="true" />
             Đề xuất chỉnh sửa
           </button>
-          {owner && (
+          {canReadQueue && (
             <button
               type="button"
               aria-pressed={activeTab === 'queue'}
@@ -764,6 +763,7 @@ export function ApiRequestsPage() {
               item={item}
               detail={queueDetails.get(item.id)}
               subjectOf={subjectOf}
+              canReview={canReadQueue}
               userId={userId}
               onReview={(report, mode) => setReview({ report, mode })}
             />

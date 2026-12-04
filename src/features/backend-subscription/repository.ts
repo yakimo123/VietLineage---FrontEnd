@@ -28,6 +28,10 @@ export const subscriptionApi = {
   plans(signal?: AbortSignal) {
     return apiDataRequest('/subscriptions', z.array(planSchema), { signal });
   },
+  /** Restoration-only packages are sold separately and add credits to the current period. */
+  restorationPackages(signal?: AbortSignal) {
+    return apiDataRequest('/restoration-packages', z.array(planSchema), { signal });
+  },
   /** Gói hiệu lực của dòng họ: chủ dòng họ hoặc thành viên đang hoạt động. */
   async current(clanId: number, signal?: AbortSignal) {
     return inClan(
@@ -105,6 +109,26 @@ export const subscriptionApi = {
     };
     return inClan(
       await apiDataRequest(`/clans/${pathId(clanId)}/subscription-orders`, orderSchema, {
+        method: 'POST',
+        headers: { 'Idempotency-Key': idempotencyKey },
+        body: JSON.stringify(body),
+      }),
+      clanId,
+    );
+  },
+  async createRestorationPackageOrder(
+    clanId: number,
+    plan: { code: string; version: number },
+    idempotencyKey: string,
+  ) {
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(idempotencyKey))
+      throw new Error('Mã chống gửi trùng không hợp lệ. Chưa tạo đơn.');
+    const body = {
+      planCode: planCodeSchema.parse(plan.code),
+      planVersion: versionValue.parse(plan.version),
+    };
+    return inClan(
+      await apiDataRequest(`/clans/${pathId(clanId)}/restoration-package-orders`, orderSchema, {
         method: 'POST',
         headers: { 'Idempotency-Key': idempotencyKey },
         body: JSON.stringify(body),
