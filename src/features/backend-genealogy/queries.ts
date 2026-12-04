@@ -29,8 +29,11 @@ export type MemberSearchFilters = {
 export type GraphScope = { focusMemberId?: number; direction: GraphDirection; depth: number };
 
 export const genealogyApi = {
-  /** Whole tree (or a focused neighbourhood) for drawing; the server caps very large trees. */
-  graph(treeId: number, scope: GraphScope | null, signal?: AbortSignal) {
+  /**
+   * Whole tree (or a focused neighbourhood) for drawing; the server caps very large trees.
+   * `includeArchived` also returns archived people and their links, to the clan owner only.
+   */
+  graph(treeId: number, scope: GraphScope | null, signal?: AbortSignal, includeArchived = false) {
     const query = new URLSearchParams({ maxNodes: '500', maxEdges: '1500' });
     if (scope?.focusMemberId) {
       query.set('focusMemberId', String(serverId.parse(scope.focusMemberId)));
@@ -40,6 +43,7 @@ export const genealogyApi = {
       query.set('direction', 'FAMILY');
       query.set('depth', '20');
     }
+    if (includeArchived) query.set('includeArchived', 'true');
     return apiDataRequest(`${tree(treeId)}/graph?${query}`, graphSchema, { signal }).then(
       (graph) => {
         if (graph.treeId !== treeId)
@@ -128,12 +132,13 @@ export function useSiblingOrders(treeId: number | undefined) {
 export function useTreeGraph(
   treeId: number | undefined,
   scope: GraphScope | null = null,
-  options: { keepShown?: boolean } = {},
+  options: { keepShown?: boolean; includeArchived?: boolean } = {},
 ) {
   const { userId } = useApiClan();
+  const { includeArchived = false } = options;
   return useQuery({
-    queryKey: ['api', userId, 'graph', treeId, scope],
-    queryFn: ({ signal }) => genealogyApi.graph(treeId!, scope, signal),
+    queryKey: ['api', userId, 'graph', treeId, scope, includeArchived],
+    queryFn: ({ signal }) => genealogyApi.graph(treeId!, scope, signal, includeArchived),
     enabled: Boolean(treeId),
     retry: false,
     staleTime: 15_000,

@@ -60,9 +60,12 @@ export function useMemberEvidence(treeId: number | undefined, memberId: number |
   });
 }
 
-/** The whole drawn tree with its “Đời” numbering, shared by the list, profile and lookups. */
-export function useTreeFacts(treeId: number | undefined) {
-  const graph = useTreeGraph(treeId);
+/**
+ * The whole drawn tree with its “Đời” numbering, shared by the list, profile and lookups.
+ * An archived person and their links are only in it when asked for (clan owner only).
+ */
+export function useTreeFacts(treeId: number | undefined, includeArchived = false) {
+  const graph = useTreeGraph(treeId, null, { includeArchived });
   const facts = useMemo(() => {
     if (!graph.data) return undefined;
     return {

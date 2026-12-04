@@ -14,7 +14,7 @@
 - DB local đã backup + rehearsal rồi Flyway V25, dữ liệu donation/refund giữ nguyên; BE8080 Java17 trong IntelliJ có API mới, FE5173 hoạt động. H2/mailbox/probe/nativePG tạm đã dừng, cloneDB đã xóa, backup retained. Artifacts E:/SEP_490/target/event-responsibility-2026-11-17.
 - Chưa commit/push; nhánh codex/donation-sepay-refunds, giữ fix snapshot donation local và stash. FE chỉ push nhánh riêng khi user yêu cầu. Contract/validation chi tiết BE docs/event-responsibility-2026-11-17.md.
 
-Cập nhật: **01/12/2026 (tối) — Antigravity: đã commit và push lên `origin/main` gói phẫu thuật UI trang Đóng góp (2 tab + gộp khối ngân hàng V5), dọn sạch nhãn `môi trường thử nghiệm` / `Kiểm thử` / `SANDBOX` toàn app theo yêu cầu leader Hùng, gắn nốt `MoneyInput` cho 3 hộp tiền Đóng góp và mở rộng cỡ chữ `>= 12px` lên 11 màn chủ họ + chữ thẻ Phả đồ Website `>= 11px`. 7/7 cổng PASS (unit 156 tệp / 1.431 test), API E2E 100/100 đạt, mock desktop 21/21 đạt.** Xem mục cuối; các mục trước giữ làm lịch sử.
+Cập nhật: **04/12/2026 (tối) — Claude: soát và sửa gói Antigravity để lại trong máy (55 tệp: gọn màn 720p, thẻ dự trù thu – chi, bàn giao quyền chủ họ, trang hồ sơ đã lưu trữ). 7/7 cổng đạt, unit 1.443, API như CI 435 đạt/0 lỗi, mock 315 đạt/1 lỗi có sẵn trên `main`. Duy đã cho push lên `main`.** Xem mục cuối; các mục trước giữ làm lịch sử.
 
 ## 14/11/2026 — Thiết kế lại hộp nhiệm kỳ ban liên lạc
 
@@ -2585,3 +2585,58 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   - `prettier --check --end-of-line auto .`, `typecheck`, `lint`, Vitest toàn FE, `build`, `check:api-build`, `build:mock`: **PASS**.
   - Playwright API E2E (`chromium`, `PLAYWRIGHT_AUTH_API_AUDIT=true`): `backend-guest`, `backend-clan-website`, `backend-website-sharing`, `backend-events`, `backend-heritage`, `backend-restoration`, `backend-public-phase4` — **66/66 qua** (2 skipped có điều kiện).
   - Kiểm tra thực tế live trên trình duyệt (`1440×900` và Mobile `390×844`) toàn bộ luồng Duy: `/families/ho-tran` (4 tab, đọc bài, mở Album `Giỗ tổ`), `/website` (5 tab + Toàn màn hình + `Esc`), `/website/edit`, `/events` & `/events/1`, `/heritage/albums/1`, `/restoration` (Yêu cầu #3): **0 lỗi console, không tràn ngang, ảnh MinIO tải đầy đủ**.
+
+## Claude — 04/12/2026 (tối): soát và sửa gói Antigravity chưa commit (720p, dự trù thu – chi)
+
+- Duy yêu cầu: "Check lại dự án… sang check git", rồi "tiếp tục công việc", "Cập nhật Docker", "Bật giúp tui", "Lưu trữ 3 hồ sơ", "Sửa luôn" (trang hồ sơ đã lưu trữ), "Push". Commit/push: Duy cho push tối 04/12, đẩy thẳng `main` 2 commit: gói giao diện, rồi trang hồ sơ đã lưu trữ kèm bàn giao này.
+- Trạng thái trước khi đẩy: `main` ở `848586e`, khớp GitHub. Gói có 55 tệp (chưa tính tệp bàn giao này), gồm 46 tệp Antigravity để lại trưa 04/12 (chưa có mục bàn giao) và các tệp Claude sửa thêm.
+- Gói Antigravity có gì (đọc từ diff):
+  - Gọn giao diện cho màn 720p: thanh bên, đầu trang, trang chủ, hồ sơ, trang cây. Chưa chọn dòng họ thì menu mờ.
+  - Thẻ "Dự trù thu – chi" (`budget-status.ts`, `BudgetCoverageBanner.tsx`): đủ dự toán thì xanh, thiếu thì đỏ.
+  - Bàn giao quyền chủ họ bắt gõ tên dòng họ. "Ẩn bài" hỏi lại. Enter ở form sự kiện không còn tự công bố. Đề xuất tải thêm từng trang.
+  - Cây dưới 16 người thu bản đồ thành nút. Ba ảnh `ceremony-0x.jpg` giảm từ 3840px còn 1200px.
+- Claude đã sửa:
+  - `api-tree.css`: đệm đáy khung cây từ 56px về 16px. Để 56px thì cây 6 đời không vừa 1280×720.
+  - `administration.css`: nhóm nút đầu trang co lại được ở dưới 1050px, hết tràn ngang ở 768px.
+  - `global.css`: tên nhóm menu 12px (trước là 11,5px). Bỏ `pointer-events: none` ở mục menu mờ để câu gợi ý hiện được.
+  - `TreeMinimap.tsx`: nút tên "Mở bản đồ cây", không trùng "Thu nhỏ cây". Chỉ ẩn hình vẽ với trình đọc màn hình, nút thu gọn thì không.
+  - `ApiSettingsPage.tsx`: mục bàn giao luôn nằm trong màn khi đến từ trang tài khoản. Câu báo sau bàn giao nằm ở đầu trang và không mất theo mục đó.
+  - `budget-status.ts`, `ExpenseTab.tsx`, `ReportTab.tsx`: 0 đ để màu thường, không tô xanh.
+  - Trang hồ sơ đã lưu trữ (`ApiMemberDetailPage.tsx`, `backend-members/queries.ts`, `backend-genealogy/queries.ts`):
+    - Đọc cây với `includeArchived=true` (BE chỉ cho chủ họ), nên hiện đúng cha mẹ, vợ chồng, con và Đời. Trước đó trang nói "Chưa ghi nhận…" dù quan hệ chỉ đang ẩn.
+    - Còn quan hệ thì khóa "Xóa hẳn hồ sơ" và nói lý do. Người thân cũng đang lưu trữ thì có chữ "Đã lưu trữ".
+    - Bỏ nút "Xem trên cây" (trước đó mở bảng của người đầu cây) và các câu khuyên "hãy dùng Lưu trữ hồ sơ".
+    - Mọi hồ sơ: không đọc được cây thì báo "Chưa tải được quan hệ gia đình" kèm "Thử lại", không nói "Chưa ghi nhận".
+  - `home-motion.ts`: sửa chú thích nhịp hoạt cảnh. Prettier cho các tệp trong gói.
+  - Test mới: bản đồ cây, hai test bàn giao quyền, menu mờ, dải thế hệ ở 1280×720 và 1366×768. Trừ test trang chủ, các test này đỏ trước khi sửa. Ba test mới trong `backend-member-delete.spec.ts` cho trang hồ sơ đã lưu trữ, cũng đỏ trước khi sửa. Sáu test cũ sửa theo câu chữ đóng góp và nhịp hoạt cảnh mới.
+- Kiểm tra trên đúng code cuối:
+  - 7/7 cổng đạt, unit 157 tệp / 1.443 test. Cổng định dạng chạy với `--end-of-line auto`; `format:check` thường vẫn báo các tệp cũ chỉ khác CRLF.
+  - API như CI (chromium, 4 worker, 57 tệp): 395 + 40 đạt, 8 bỏ qua, 0 lỗi.
+  - Mock desktop: 315 đạt, 467 bỏ qua, 1 lỗi có sẵn trên `main`: `desktop-member-transaction` "session expiry clears a paused member form…", trang về `chrome-error://` khi mất mạng. Bộ này chạy trước lần sửa trang hồ sơ đã lưu trữ; bản mock không dùng ba tệp của lần sửa đó.
+  - Docker, chỉ xem, 1280×720, trên BE `44effb8`: 10 màn chủ họ và 5 tab trang khách `/families/ho-tran`, 0 lệnh ghi, không tràn ngang. Lỗi API duy nhất là 403 `GET /admin/me` đã biết (B4). Sự kiện 1 báo thiếu 5.600.000 đ (thu 7.500.000 / dự toán 13.100.000). Hồ sơ đã lưu trữ 903029, 903031, 901025 hiện đúng quan hệ.
+- Còn dở:
+  - Khung SePay ở 720p chỉ cao 310px (trước 400px). Cần thử với trang SePay thật rồi mới quyết.
+  - `desktop-clan-upgrade` "gallery lightboxes…" chập chờn cả trên `main` khi chạy riêng.
+  - `/tree?focus=<người không có trên cây>` (link cũ, hoặc bấm Quay lại sau khi lưu trữ) vẫn mở bảng của người đầu cây. Chưa sửa.
+  - Liên kết Google chưa hiện ở FE máy Duy vì thiếu `VITE_GOOGLE_CLIENT_ID` (BE đã có client id).
+  - 27 việc gửi BE ngày 30/11 chưa mục nào xong. Bảng `website_themes` vẫn 5 mẫu, chưa có `CO_TRANG`.
+- Bước tiếp theo:
+  1. Xem CI trên GitHub của lần đẩy này. Đỏ ngay từ đầu kèm thông báo thanh toán là do hết phút Actions, không phải do code.
+  2. Chạy thử trọn kịch bản demo trên Docker trước 08/12.
+- Cập nhật Docker (Duy duyệt, 04/12 20:51):
+  - Checkout BE nối thêm từ `e7d8b3a` lên `44effb8`, không sửa source. Chỉ dựng lại service `backend`, không chạy lại `seed`.
+  - V32 đã thử trên bản khôi phục trong Postgres tạm trước khi chạy thật. Số dòng của 103 bảng trước và sau giống nhau, trừ 1 dòng `flyway_schema_history`.
+  - Sao lưu ở `CAP/VietLineage-Audit-2026-11-29/db-backup/`: `truoc-cap-nhat-be-44effb8-2026-12-04.dump`, `minio-truoc-44effb8-2026-12-04.tar.gz`, hai tệp đếm dòng và log build.
+  - Quay lại bản cũ: khôi phục dump, rồi gắn lại image `vietlineage-local-backend:truoc-44effb8` thành `latest` và `docker compose --env-file .env.docker up -d --no-deps --no-build backend`.
+- Cho khách xem phả đồ (Duy: "Bật giúp tui", 04/12 20:55):
+  - Bật qua màn `/website/edit`, một lệnh `PUT /clans/900001/website/selection`: thêm `guestTreeIds: [900001]`, các lựa chọn khác giữ nguyên.
+  - Lúc bật, khách thấy 29 người, 25 người đang sống, kèm ngày tháng, quê quán, tiểu sử (sau khi lưu trữ 3 hồ sơ bên dưới còn 26, 23 người đang sống). 1 hồ sơ Riêng tư và 1 hồ sơ lưu trữ vẫn ẩn. `/families/ho-tran?tab=tree` không có lỗi API.
+  - Tắt: bỏ tick "Cho khách xem trên trang công khai" ở cây đó rồi bấm "Lưu nội dung hiển thị".
+- Lưu trữ 3 hồ sơ thêm tay ngày 10/11 (Duy: "Lưu trữ 3 hồ sơ", 04/12 21:03), cây 900001:
+  - 903029 Nguyễn Thượng Hiệp, 903030 Trịnh Trần Phương Tuấn, 903031 Nguyễn Huy. Làm qua nút "Lưu trữ hồ sơ" của app, đúng 3 lệnh `POST /family-trees/900001/members/{id}/archive`.
+  - Đối chiếu từng dòng trước và sau: chỉ 3 hồ sơ này đổi (`archived = true`, phiên bản 0 lên 1). 140 quan hệ giữ nguyên. Thêm 3 dòng lịch sử.
+  - Cây chủ họ 30 người còn 27, tổng thành viên 84 còn 81, số đời 4 còn 3, khách 29 người còn 26. Nhánh Trần Thị Hoa – Đỗ Văn Tuấn gọn, không còn đường nối lửng.
+  - "Hoạt động gần đây" có 3 dòng "Lưu trữ hồ sơ" 21:03, không ghi tên.
+  - Khôi phục: chủ họ mở `/members/903029` (hoặc 903030, 903031), phần "Quản lý hồ sơ", bấm "Khôi phục hồ sơ". Quan hệ cũ hiện lại cùng hồ sơ.
+  - Sao lưu ngay trước khi ghi: `truoc-luu-tru-3-ho-so-2026-12-04.dump` trong `db-backup/`.
+  - Docker khởi động lại lúc 20:54 có chạy lại `seed`. `seed.sql` chỉ `ON CONFLICT DO NOTHING`, nên không ghi đè dữ liệu demo và không bật lại hồ sơ đã lưu trữ.

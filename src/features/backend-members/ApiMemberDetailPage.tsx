@@ -229,7 +229,8 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
   const owner = isOwner === true;
   const warm = useMemberIntent();
   const [searchParams, setSearchParams] = useSearchParams();
-  const facts = useTreeFacts(treeId);
+  // Only the owner can open an archived profile; its family links are kept but left out of the tree.
+  const facts = useTreeFacts(treeId, member.archived);
   const myLink = useMyProfileLink(treeId);
   const evidence = useMemberEvidence(treeId, member.id);
   const mine = myLink.data?.memberId === member.id;
@@ -327,6 +328,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                         ? `Đời ${facts.facts.generations.of.get(relative.node.id)}`
                         : null,
                       lifeYears(relative.node),
+                      relative.node.archived ? 'Đã lưu trữ' : null,
                     ]
                       .filter(Boolean)
                       .join(' · ')}
@@ -338,6 +340,13 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
       </div>
     ) : facts.isPending ? (
       <WorkspaceSkeleton rows={2} label="Đang tải quan hệ gia đình…" />
+    ) : facts.isError ? (
+      <WorkspaceProblem
+        error={facts.error}
+        scope="quan hệ gia đình"
+        compact
+        retry={() => void facts.refetch()}
+      />
     ) : (
       <p className="muted">Chưa ghi nhận cha mẹ, vợ chồng hoặc con trong cây gia phả.</p>
     );
@@ -478,15 +487,18 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
             </div>
           </div>
           <div className="member-detail-header-actions api-member-actions">
-            <Link className="button button-primary" to={`/tree?focus=${member.id}`}>
-              <GitFork size={17} aria-hidden="true" />
-              Xem trên cây
-            </Link>
+            {/* An archived person is not on the tree: the link would open somebody else there. */}
             {!member.archived && (
-              <Link className="button button-secondary" to={`/members/${member.id}/edit`}>
-                <Pencil size={16} aria-hidden="true" />
-                {owner ? 'Chỉnh sửa' : 'Đề xuất chỉnh sửa'}
-              </Link>
+              <>
+                <Link className="button button-primary" to={`/tree?focus=${member.id}`}>
+                  <GitFork size={17} aria-hidden="true" />
+                  Xem trên cây
+                </Link>
+                <Link className="button button-secondary" to={`/members/${member.id}/edit`}>
+                  <Pencil size={16} aria-hidden="true" />
+                  {owner ? 'Chỉnh sửa' : 'Đề xuất chỉnh sửa'}
+                </Link>
+              </>
             )}
             {(owner || mine) && (
               <button
@@ -803,7 +815,11 @@ function OwnerTools({
   const removalError =
     removal.error instanceof ApiError && removal.error.errorCode === 'MEMBER_IN_USE'
       ? new Error(
-          'Hồ sơ đã có dữ liệu liên quan (quan hệ, tên khác, nguồn, sự kiện, ảnh hoặc đề xuất) nên không xóa hẳn được. Hãy dùng “Lưu trữ hồ sơ” để ẩn hồ sơ.',
+          `Hồ sơ đã có dữ liệu liên quan (quan hệ, tên khác, nguồn, sự kiện, ảnh hoặc đề xuất) nên không xóa hẳn được. ${
+            member.archived
+              ? 'Hồ sơ đang lưu trữ nên vẫn ẩn với thành viên.'
+              : 'Hãy dùng “Lưu trữ hồ sơ” để ẩn hồ sơ.'
+          }`,
         )
       : removal.error;
   const parentCount = relatives.filter(
@@ -821,6 +837,7 @@ function OwnerTools({
   ]
     .filter(Boolean)
     .join(', ');
+  const kept = relativeSummary || `${relatives.length} quan hệ gia đình`;
   const deleteBlocked = relativesPending || hasRelatives;
   const nameMatches = confirmName.trim() === member.fullName.trim();
   useEffect(() => {
@@ -856,11 +873,7 @@ function OwnerTools({
             type="button"
             className="button button-secondary api-member-delete"
             disabled={deleteBlocked}
-            title={
-              hasRelatives
-                ? `Không thể xóa hẳn khi hồ sơ còn ${relativeSummary || `${relatives.length} quan hệ`}.`
-                : undefined
-            }
+            title={hasRelatives ? `Không thể xóa hẳn khi hồ sơ còn ${kept}.` : undefined}
             onClick={() => {
               removal.reset();
               setConfirmName('');
@@ -873,7 +886,9 @@ function OwnerTools({
         </div>
         <p className="muted small">
           {hasRelatives
-            ? `Còn ${relativeSummary || `${relatives.length} quan hệ gia đình`} trên cây nên không xóa hẳn được — hãy dùng “Lưu trữ hồ sơ”.`
+            ? member.archived
+              ? `Còn ${kept} đã ghi nên không xóa hẳn được. Các quan hệ này đang ẩn cùng hồ sơ.`
+              : `Còn ${kept} trên cây nên không xóa hẳn được — hãy dùng “Lưu trữ hồ sơ”.`
             : 'Chỉ xóa hẳn được hồ sơ tạo nhầm: chưa có quan hệ (kể cả quan hệ đã gỡ), tên khác, nguồn, sự kiện, ảnh hay gợi ý trùng hồ sơ.'}
         </p>
       </section>
@@ -898,7 +913,7 @@ function OwnerTools({
           {member.fullName} sẽ bị xóa khỏi cây gia phả và không khôi phục được. Không hồ sơ nào khác
           bị xóa theo; lịch sử hoạt động vẫn ghi lại lần xóa này.
         </p>
-        <p>Nếu chỉ muốn ẩn hồ sơ, hãy dùng “Lưu trữ hồ sơ”.</p>
+        {!member.archived && <p>Nếu chỉ muốn ẩn hồ sơ, hãy dùng “Lưu trữ hồ sơ”.</p>}
         <label className="field">
           Nhập chính xác họ tên <strong>{member.fullName}</strong> để xác nhận
           <input
