@@ -31,6 +31,8 @@ export type ShellNavItem = {
   note?: string;
   /** Other screens that belong to this item (e.g. one tree opened from the tree list). */
   activeOn?: string[];
+  /** Visually dims and blocks clicking when a workspace scope (such as a clan) is not selected yet. */
+  disabled?: boolean;
 };
 export type ShellBreadcrumb = { label: string; to: string };
 
@@ -225,39 +227,53 @@ export function StitchShell({
       <nav aria-label="Điều hướng chính">
         <span className="nav-glide" aria-hidden="true" />
         {[...groups].map(([label, items], index) => {
-          const links = items.map(({ to, label, icon: Icon, inactive, note, activeOn }) => {
-            const content = (
-              <>
-                <Icon size={21} />
-                <span>{label}</span>
-                {note && <small className="nav-item-note">{note}</small>}
-              </>
-            );
-            // A screen reached from this item (not its own address) keeps the item highlighted.
-            return matchesActiveOn(activeOn) && !inactive ? (
-              <Link
-                key={to}
-                aria-current="page"
-                className="nav-item active"
-                to={to}
-                onClick={close}
-                {...intentProps(() => preloadScreen(to))}
-              >
-                {content}
-              </Link>
-            ) : (
-              <NavLink
-                key={to}
-                aria-current={inactive ? false : 'page'}
-                className={({ isActive }) => `nav-item ${isActive && !inactive ? 'active' : ''}`}
-                to={to}
-                onClick={close}
-                {...intentProps(() => preloadScreen(to))}
-              >
-                {content}
-              </NavLink>
-            );
-          });
+          const links = items.map(
+            ({ to, label, icon: Icon, inactive, note, activeOn, disabled }) => {
+              const content = (
+                <>
+                  <Icon size={18} />
+                  <span>{label}</span>
+                  {note && <small className="nav-item-note">{note}</small>}
+                </>
+              );
+              if (disabled) {
+                return (
+                  <span
+                    key={to}
+                    className="nav-item is-disabled"
+                    aria-disabled="true"
+                    title="Chọn dòng họ trước để mở mục này"
+                  >
+                    {content}
+                  </span>
+                );
+              }
+              // A screen reached from this item (not its own address) keeps the item highlighted.
+              return matchesActiveOn(activeOn) && !inactive ? (
+                <Link
+                  key={to}
+                  aria-current="page"
+                  className="nav-item active"
+                  to={to}
+                  onClick={close}
+                  {...intentProps(() => preloadScreen(to))}
+                >
+                  {content}
+                </Link>
+              ) : (
+                <NavLink
+                  key={to}
+                  aria-current={inactive ? false : 'page'}
+                  className={({ isActive }) => `nav-item ${isActive && !inactive ? 'active' : ''}`}
+                  to={to}
+                  onClick={close}
+                  {...intentProps(() => preloadScreen(to))}
+                >
+                  {content}
+                </NavLink>
+              );
+            },
+          );
           if (!label) return links;
           const panelId = `${surface}-nav-group-${index}`;
           const current = items.some(
@@ -307,24 +323,26 @@ export function StitchShell({
           </div>
         )}
         {sidebarAction?.(close)}
-        <button
-          className="nav-item"
-          onClick={() => {
-            close();
-            setShowInfo(true);
-          }}
-        >
-          <HelpCircle size={21} />
-          Hỗ trợ
-        </button>
-        <button
-          className="nav-item sidebar-logout"
-          disabled={isLoggingOut}
-          onClick={() => confirmNavigation(() => void logout())}
-        >
-          <LogOut size={21} />
-          {isLoggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
-        </button>
+        <div className="sidebar-footer-actions">
+          <button
+            className="nav-item"
+            onClick={() => {
+              close();
+              setShowInfo(true);
+            }}
+          >
+            <HelpCircle size={18} />
+            Hỗ trợ
+          </button>
+          <button
+            className="nav-item sidebar-logout"
+            disabled={isLoggingOut}
+            onClick={() => confirmNavigation(() => void logout())}
+          >
+            <LogOut size={18} />
+            {isLoggingOut ? 'Đang thoát…' : 'Đăng xuất'}
+          </button>
+        </div>
         {logoutError && (
           <p className="field-error" role="alert">
             {logoutError}

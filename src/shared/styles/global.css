@@ -636,19 +636,22 @@ button.text-link {
   position: fixed;
   inset: 0 auto 0 0;
   width: 280px;
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   background: var(--surface);
   border-right: 1px solid var(--border);
   z-index: 20;
-  padding: 24px 16px 16px;
-  overflow-y: auto;
+  padding: 14px 14px 12px;
+  overflow: hidden;
 }
 .sidebar-brand {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 8px 30px;
+  padding: 0 6px 12px;
 }
 .brand {
   display: inline-flex;
@@ -681,18 +684,25 @@ button.text-link {
 }
 .sidebar nav {
   position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
   display: grid;
+  align-content: start;
   /* One column exactly as wide as the list: an item never pushes past the sidebar's edge, which
      showed as a sideways scrollbar wherever the system draws a classic vertical one. */
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: 4px;
+  padding-right: 2px;
 }
 .sidebar nav .nav-item {
   position: relative;
 }
 .sidebar-group {
   border-top: 1px solid var(--border);
-  padding-top: 5px;
+  padding-top: 4px;
 }
 .sidebar-group-toggle {
   display: flex;
@@ -700,8 +710,8 @@ button.text-link {
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  min-height: 38px;
-  padding: 8px 12px;
+  min-height: 30px;
+  padding: 5px 10px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -720,8 +730,8 @@ button.text-link {
 }
 .sidebar-group-items:not([hidden]) {
   display: grid;
-  gap: 5px;
-  margin-top: 4px;
+  gap: 2px;
+  margin-top: 2px;
 }
 /* The highlight that glides between sidebar items (see StitchShell); hidden at rest. */
 .nav-glide {
@@ -729,7 +739,7 @@ button.text-link {
   top: 0;
   left: 0;
   width: 100%;
-  height: 46px;
+  height: 36px;
   border-radius: 8px;
   background: var(--green);
   box-shadow: inset 3px 0 0 var(--gold-accent);
@@ -739,24 +749,29 @@ button.text-link {
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
-  min-height: 46px;
-  padding: 12px;
+  min-height: 36px;
+  padding: 7px 10px;
   color: var(--muted);
   border: 0;
   border-radius: 8px;
   background: transparent;
   text-align: left;
   text-decoration: none;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
+}
+/* It still takes the pointer, or its tooltip with the reason would never show. */
+.nav-item.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .nav-item svg {
   flex: none;
   stroke-width: 1.8;
 }
-.nav-item:hover:not(:disabled):not(.active) {
+.nav-item:hover:not(:disabled):not(.active):not(.is-disabled) {
   background: var(--green-soft);
   color: var(--green);
 }
@@ -767,16 +782,18 @@ button.text-link {
   box-shadow: inset 3px 0 0 var(--gold-accent);
 }
 .sidebar-bottom {
-  margin-top: auto;
-  padding-top: 28px;
+  flex: none;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
 .sidebar-account {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
-  padding: 12px;
-  margin-bottom: 16px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
   border: 1px solid var(--gold-border);
   border-radius: var(--control-radius);
   background: var(--gold-soft);
@@ -786,28 +803,43 @@ button.text-link {
 }
 .sidebar-account-copy {
   display: grid;
-  gap: 4px;
+  gap: 1px;
   min-width: 0;
 }
 .sidebar-account-name {
   color: var(--green);
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 .sidebar-account-role {
   color: var(--gold-text);
   font-size: var(--text-meta);
-  line-height: 1.6;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 .sidebar-add {
-  margin-bottom: 16px;
-  border-top: 1px solid var(--border);
+  margin-bottom: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.sidebar-footer-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.sidebar-footer-actions .nav-item {
+  min-height: 34px;
+  padding: 6px 8px;
+  gap: 6px;
+  font-size: 13px;
+  justify-content: center;
+  margin-top: 0;
 }
 .sidebar-logout {
   color: #b63d33;
-  margin-top: 8px;
+  margin-top: 0;
 }
 .development-mode-label {
   font-size: 10px;

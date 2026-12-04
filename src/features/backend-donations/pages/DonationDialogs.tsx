@@ -261,7 +261,7 @@ export function DonateDialog({
             error={unavailable ? bankPolicyClosed : create.error}
             scope="đăng ký đóng góp"
             compact
-            title={unavailable ? 'Đăng ký trực tuyến đang hoàn thiện' : undefined}
+            title={unavailable ? 'Chưa mở đăng ký đóng góp trực tuyến' : undefined}
             description={
               unavailable
                 ? `Ngân hàng nhận đóng góp của dòng họ chưa được phê duyệt nên chưa thể ghi nhận trực tuyến. Chưa có khoản nào được ghi.${campaign.supportContact ? ` Bạn có thể liên hệ ${campaign.supportContact}.` : ''}`

@@ -213,6 +213,26 @@ test('finding someone by name from far out zooms in, brings them into sight and 
   expect(traffic.misses).toEqual([]);
 });
 
+test('a small tree keeps its map folded; it opens and folds again from buttons with their own names', async ({
+  page,
+}) => {
+  const { traffic, errors } = await openTree(page);
+  const map = page.locator('.api-tree-minimap');
+  const openMap = page.getByRole('button', { name: 'Mở bản đồ cây', exact: true });
+  await expect(openMap).toHaveText('Bản đồ cây');
+  await expect(map).toHaveCount(0);
+  // Its name is not taken for the zoom button's.
+  await expect(page.getByRole('button', { name: 'Thu nhỏ cây' })).toHaveCount(1);
+  await openMap.click();
+  await expect(map).toBeVisible();
+  // Only the drawing is left out of the accessibility tree; the button on it can be found.
+  await page.getByRole('button', { name: 'Thu gọn bản đồ cây', exact: true }).click();
+  await expect(map).toHaveCount(0);
+  await expect(openMap).toBeVisible();
+  expect(errors).toEqual([]);
+  expect(traffic.misses).toEqual([]);
+});
+
 test('arriving with a person to show rings them once on the tree', async ({ page }) => {
   const { traffic, errors } = await open(page, profiles({ 18: ['Lê Đình Khang', 'MALE'] }));
   await go(page, '/tree?focus=18');

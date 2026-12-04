@@ -7,6 +7,7 @@ import type { ServerEvent } from '@/features/backend-events/model';
 import type { Expense, Plan, PlanState } from './model';
 import { expenseStateLabels, payMethodLabels, planStateLabels, refusalTitle } from './finance-text';
 import { useEventPlan, useExpenseReport, useExpenses, useReloadFinance } from './queries';
+import { budgetTone } from './budget-status';
 import { ExpenseForm } from './ExpenseForm';
 import { ExpenseDetail, expenseTone, itemNameOf, shortOf } from './ExpenseDetail';
 import { DayAndTime } from './CashTab';
@@ -14,6 +15,11 @@ import './finance.css';
 
 /** Expenses are written once collection opens; a closed plan still takes them, a settled one keeps them. */
 const spending: PlanState[] = ['FUNDRAISING', 'CLOSED', 'SETTLED'];
+
+function sourceClass(available: number) {
+  const tone = budgetTone(available);
+  return `finance-expense-source${tone ? ` is-${tone}` : ''}`;
+}
 
 /**
  * “Khoản chi” of one event (BE 858aeb0, tài liệu 15 mục 6): the owner writes each expense
@@ -130,10 +136,10 @@ export function ExpenseTab({
               <dd>
                 {totals ? (
                   <>
-                    <span className="finance-expense-source">
+                    <span className={sourceClass(totals.cash.available)}>
                       Tiền mặt {moneyLabel(totals.cash.available)}
                     </span>
-                    <span className="finance-expense-source">
+                    <span className={sourceClass(totals.bank.available)}>
                       Chuyển khoản {moneyLabel(totals.bank.available)}
                     </span>
                   </>

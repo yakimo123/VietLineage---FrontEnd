@@ -235,7 +235,7 @@ export function DonationDetailDialog({
       return 'Hãy nhập số tiền đã nhận là số nguyên đồng.';
     }
     if (value !== donation.declaredAmount)
-      return 'Số tiền nhận khác số đã đăng ký cần người đóng góp đồng ý trước; phần này đang hoàn thiện. Hãy nhập đúng số đã đăng ký hoặc ghi là không nhận được.';
+      return 'Số tiền thực nhận phải khớp số đã đăng ký. Hãy nhập đúng số đã đăng ký hoặc ghi là chưa nhận được để đối chiếu lại với người đóng góp.';
     const ref = reference.trim();
     if (!ref || ref.length > 128 || hasControlCharacter(ref))
       return 'Hãy nhập mã giao dịch trên sao kê (tối đa 128 ký tự).';
@@ -532,7 +532,7 @@ export function DonationDetailDialog({
                 error={review.error}
                 scope="kết quả đối chiếu"
                 compact
-                title="Xác nhận theo sao kê đang hoàn thiện"
+                title="Chưa thể ghi nhận đối chiếu sao kê"
                 description="Tài khoản ngân hàng nhận đóng góp của dòng họ chưa được phê duyệt nên hệ thống chưa ghi nhận được tiền vào. Chưa có thay đổi nào được ghi cho khoản này; ảnh sao kê đã gửi vẫn được giữ."
               />
             ) : (

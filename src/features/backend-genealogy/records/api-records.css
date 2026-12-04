@@ -7,9 +7,46 @@
   gap: 8px;
 }
 .api-records-tree {
-  margin: 0 0 14px;
+  margin: 0 0 10px;
   color: var(--muted);
   font-size: 13px;
+}
+.api-records-page .page-heading {
+  margin-bottom: 10px;
+  align-items: center;
+}
+.api-records-page .page-heading h1 {
+  font-size: 26px;
+  margin-bottom: 4px;
+}
+.api-records-page .fr-person-hero {
+  padding: 14px 18px;
+  gap: 16px;
+}
+.api-records-page .fr-person-main {
+  gap: 14px;
+}
+.api-records-page .fr-person-main h2 {
+  margin: 4px 0 2px;
+  font-size: clamp(20px, 1.8vw, 24px);
+}
+.api-records-page .fr-metrics {
+  gap: 10px;
+  margin: 10px 0 12px;
+}
+.api-records-page .fr-metrics > div {
+  padding: 9px 12px;
+  gap: 2px 8px;
+}
+.api-records-page .fr-metrics strong {
+  font-size: 16px;
+  line-height: 1.25;
+}
+.api-records-page .fr-tabs {
+  margin-bottom: 14px;
+}
+.api-records-page .fr-tabs > button {
+  padding: 9px 2px;
 }
 .api-records-tree strong {
   margin-left: 6px;

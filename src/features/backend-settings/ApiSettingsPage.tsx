@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   Bell,
   CalendarDays,
   Camera,
+  CircleCheck,
   GitFork,
   Info,
   Languages,
@@ -19,7 +20,9 @@ import { ApiError } from '@/shared/api/client';
 import { checkImage, uploadImage } from '@/shared/api/image-upload';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useGlide } from '@/shared/lib/glide';
+import { useSession } from '@/features/auth/session';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
+import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import type { BackendTree } from '@/features/backend-workspace/model';
 import { backendClanRepository } from '@/features/backend-clan/repository';
@@ -36,8 +39,14 @@ const vocabularies: { value: Vocabulary; label: string }[] = [
 ];
 
 export function ApiSettingsPage() {
-  const { clan, tree, trees, setTreeId, isOwner } = useActiveClan();
+  const { clan, clanId, tree, trees, setTreeId, isOwner } = useActiveClan();
   const owner = isOwner === true;
+  // The handover section leaves the page with the right to use it, so its answer is kept up here.
+  const [handover, setHandover] = useState<{ clanId: number; to: string } | null>(null);
+  const handoverNote = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (handover) handoverNote.current?.focus();
+  }, [handover]);
   return (
     <div className="privacy-page api-settings-page">
       <header className="privacy-header">
@@ -51,6 +60,20 @@ export function ApiSettingsPage() {
           <p>Thông tin chung và quy ước cách xưng hô theo vùng miền của gia đình.</p>
         </div>
       </header>
+      {handover?.clanId === clanId && (
+        <div
+          ref={handoverNote}
+          tabIndex={-1}
+          className="privacy-demo-notice api-transfer-done"
+          role="status"
+        >
+          <CircleCheck size={18} aria-hidden="true" />
+          <p>
+            Đã bàn giao quyền chủ dòng họ <strong>{clan.name}</strong> cho{' '}
+            <strong>{handover.to}</strong>. Bạn không còn là chủ của dòng họ này.
+          </p>
+        </div>
+      )}
       {!owner && (
         <div className="privacy-demo-notice">
           <Info size={18} aria-hidden="true" />
@@ -63,7 +86,6 @@ export function ApiSettingsPage() {
       <div className="privacy-layout">
         <div className="privacy-main">
           <ClanSection owner={owner} />
-          {owner && <TransferOwnershipSection />}
           {tree ? (
             <TreeSettings
               key={tree.id}
@@ -77,6 +99,7 @@ export function ApiSettingsPage() {
               <p className="muted">Dòng họ chưa có cây gia phả nên chưa có quy ước xưng hô.</p>
             </section>
           )}
+          {owner && <TransferOwnershipSection onHanded={(to) => setHandover({ clanId, to })} />}
         </div>
         <aside className="privacy-sidebar">
           <SettingsSummary treeId={tree?.id} />
@@ -216,7 +239,7 @@ function ClanSection({ owner }: { owner: boolean }) {
     } catch (error) {
       setProblem(
         error instanceof ApiError && error.status === 503
-          ? 'Lưu ảnh đang hoàn thiện, chưa tải ảnh lên được.'
+          ? 'Dịch vụ lưu trữ ảnh hiện chưa khả dụng. Vui lòng thử lại sau.'
           : error instanceof Error
             ? error.message
             : 'Chưa tải được ảnh.',
@@ -339,22 +362,59 @@ function ClanSection({ owner }: { owner: boolean }) {
   );
 }
 
-function TransferOwnershipSection() {
+type HandoverCandidate = Awaited<ReturnType<typeof backendClanRepository.candidate>>;
+
+function TransferOwnershipSection({ onHanded }: { onHanded: (to: string) => void }) {
   const { clan, clanId, refresh } = useActiveClan();
-  const [open, setOpen] = useState(false);
+  const { session } = useSession();
+  const { hash } = useLocation();
+  const sectionRef = useRef<HTMLElement>(null);
+  const [open, setOpen] = useState(hash === '#transfer-ownership');
   const [email, setEmail] = useState('');
   const [candidateEmail, setCandidateEmail] = useState('');
-  const [candidate, setCandidate] = useState<Awaited<
-    ReturnType<typeof backendClanRepository.candidate>
-  > | null>(null);
+  const [candidate, setCandidate] = useState<HandoverCandidate | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [typedClanName, setTypedClanName] = useState('');
   const [searchError, setSearchError] = useState('');
   const [transferError, setTransferError] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
+
+  // Arriving by the link on the account page: the settings above still load and push this section
+  // down, so it is kept in sight until the reader moves on their own.
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (hash !== '#transfer-ownership' || !section) return;
+    setOpen(true);
+    const show = () => section.scrollIntoView({ block: 'start', behavior: 'instant' });
+    show();
+    const column = section.parentElement;
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(show);
+    if (column) observer?.observe(column);
+    const moves = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    const release = () => {
+      observer?.disconnect();
+      moves.forEach((name) => window.removeEventListener(name, release));
+    };
+    moves.forEach((name) => window.addEventListener(name, release, { passive: true }));
+    return release;
+  }, [hash]);
+
+  const currentEmail = session?.user.email?.trim().toLowerCase() ?? '';
+  const currentUserId = session?.user.id;
 
   const searchMutation = useMutation({
     mutationFn: (searchEmail: string) => backendClanRepository.candidate(clanId, searchEmail),
     onSuccess: (found, searchEmail) => {
+      if (
+        (currentUserId !== undefined && String(found.userId) === String(currentUserId)) ||
+        found.email.trim().toLowerCase() === currentEmail
+      ) {
+        setCandidate(null);
+        setSearchError(
+          'Bạn hiện đang là chủ dòng họ này. Hãy nhập email của một thành viên khác trong dòng họ.',
+        );
+        return;
+      }
       setCandidate(found);
       setCandidateEmail(searchEmail);
       setSearchError('');
@@ -368,9 +428,12 @@ function TransferOwnershipSection() {
   });
 
   const transferMutation = useMutation({
-    mutationFn: (userId: number) => backendClanRepository.transferOwnership(clanId, userId),
-    onSuccess: () => {
-      setSuccessMsg('Đã bàn giao quyền chủ dòng họ thành công.');
+    mutationFn: (to: HandoverCandidate) =>
+      backendClanRepository.transferOwnership(clanId, to.userId),
+    onSuccess: (_clan, to) => {
+      setConfirmOpen(false);
+      setTypedClanName('');
+      onHanded(to.fullName);
       refresh();
     },
     onError: (err) => {
@@ -378,60 +441,68 @@ function TransferOwnershipSection() {
     },
   });
 
+  const canConfirmTransfer =
+    Boolean(candidate) && typedClanName.trim().toLowerCase() === clan.name.trim().toLowerCase();
+
   return (
     <section
-      className="card privacy-section api-settings-section"
-      style={{ borderColor: 'var(--red, #c0392b)' }}
+      id="transfer-ownership"
+      ref={sectionRef}
+      className="card privacy-section api-settings-section api-settings-danger"
     >
       <div className="privacy-section-heading">
-        <span className="privacy-section-icon" style={{ color: '#c0392b' }}>
+        <span className="privacy-section-icon api-settings-danger-icon">
           <ShieldAlert size={21} aria-hidden="true" />
         </span>
         <div>
-          <h2 style={{ color: '#c0392b' }}>Bàn giao quyền chủ dòng họ</h2>
-          <p>Chuyển giao quyền chủ sở hữu cho thành viên khác trong dòng họ.</p>
+          <h2>Bàn giao quyền chủ dòng họ</h2>
+          <p>Chuyển giao quyền chủ sở hữu cho một thành viên khác đang hoạt động trong dòng họ.</p>
         </div>
       </div>
 
       {!open ? (
-        <div>
-          <p className="muted" style={{ marginBottom: 12 }}>
-            Chỉ thực hiện thao tác này khi bạn muốn chuyển giao toàn bộ quyền điều hành và quản lý
-            dòng họ cho một người khác.
+        <div className="api-transfer-collapsed">
+          <p className="muted">
+            Chỉ thực hiện thao tác này khi bạn muốn chuyển giao toàn bộ quyền chủ sở hữu và điều
+            hành dòng họ cho người kế nhiệm.
           </p>
           <button
             type="button"
-            className="button button-secondary"
-            style={{ borderColor: '#c0392b', color: '#c0392b' }}
+            className="button button-secondary api-transfer-trigger"
             onClick={() => setOpen(true)}
           >
             Bắt đầu bàn giao dòng họ
           </button>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div
-            className="privacy-demo-notice"
-            style={{ background: '#fdf2f2', borderColor: '#f5c6cb' }}
-          >
-            <p style={{ color: '#721c24' }}>
-              <strong>Lưu ý quan trọng:</strong> Sau khi bàn giao thành công, bạn sẽ nhận vai trò{' '}
-              <strong>Quản trị viên</strong> và không còn là chủ dòng họ{' '}
-              <strong>{clan.name}</strong>. Hành động này không thể tự ý hoàn tác.
+        <div className="api-transfer-stack">
+          <div className="api-transfer-warning" role="note">
+            <p>
+              <strong>Lưu ý quan trọng:</strong> Sau khi bàn giao thành công, quyền chủ sở hữu dòng
+              họ <strong>{clan.name}</strong> sẽ thuộc về tài khoản nhận bàn giao và bạn sẽ không
+              thể tự hoàn tác thao tác này.
             </p>
           </div>
 
           <form
+            className="api-transfer-search"
             onSubmit={(e) => {
               e.preventDefault();
               const target = email.trim();
-              if (target) {
-                searchMutation.mutate(target);
+              if (!target) return;
+              if (currentEmail && target.toLowerCase() === currentEmail) {
+                setCandidate(null);
+                setSearchError(
+                  'Bạn hiện đang là chủ dòng họ này. Hãy nhập email của một thành viên khác trong dòng họ.',
+                );
+                return;
               }
+              setSearchError('');
+              searchMutation.mutate(target);
             }}
           >
-            <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-              <label className="field" style={{ flex: '1 1 250px', marginBottom: 0 }}>
+            <div className="api-transfer-search-row">
+              <label className="field">
                 Email tài khoản nhận bàn giao
                 <input
                   type="email"
@@ -453,43 +524,33 @@ function TransferOwnershipSection() {
                 className="button button-secondary"
                 disabled={!email.trim() || searchMutation.isPending || transferMutation.isPending}
               >
-                <Search size={16} /> {searchMutation.isPending ? 'Đang tìm…' : 'Tra cứu'}
+                <Search size={16} aria-hidden="true" />{' '}
+                {searchMutation.isPending ? 'Đang tìm…' : 'Tra cứu'}
               </button>
             </div>
             {searchError && (
-              <span className="field-error" style={{ display: 'block', marginTop: 6 }}>
+              <span className="field-error" role="alert">
                 {searchError}
               </span>
             )}
           </form>
 
           {candidate && candidateEmail === email.trim() && (
-            <div
-              className="card"
-              style={{ padding: 14, background: '#fafafa', border: '1px solid #e2e8f0' }}
-            >
-              <p>
-                <strong>{candidate.fullName}</strong> ({candidate.email})
+            <div className="api-transfer-candidate">
+              <p className="api-transfer-candidate-name">
+                <strong>{candidate.fullName}</strong> <span>({candidate.email})</span>
               </p>
               {!candidate.alreadyMember || candidate.membershipStatus !== 'ACTIVE' ? (
-                <p style={{ color: '#c0392b', marginTop: 4 }}>
-                  Tài khoản này chưa phải là thành viên đang hoạt động (ACTIVE) của dòng họ. Không
-                  thể bàn giao.
+                <p className="field-error">
+                  Tài khoản này chưa phải là thành viên đang hoạt động trong dòng họ nên chưa thể
+                  nhận bàn giao.
                 </p>
               ) : (
-                <div style={{ marginTop: 8 }}>
-                  <p style={{ color: '#27ae60', marginBottom: 8 }}>
-                    ✓ Thành viên đang hoạt động trong dòng họ.
+                <div className="api-transfer-eligible">
+                  <p className="api-transfer-ready">
+                    Thành viên đang hoạt động trong dòng họ — đủ điều kiện nhận bàn giao.
                   </p>
-                  <label
-                    style={{
-                      display: 'flex',
-                      gap: 8,
-                      alignItems: 'center',
-                      cursor: 'pointer',
-                      marginBottom: 12,
-                    }}
-                  >
+                  <label className="api-transfer-check">
                     <input
                       type="checkbox"
                       checked={confirmed}
@@ -501,15 +562,18 @@ function TransferOwnershipSection() {
                       cho tài khoản này.
                     </span>
                   </label>
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <div className="inline-actions">
                     <button
                       type="button"
-                      className="button button-primary"
-                      style={{ background: '#c0392b', borderColor: '#c0392b' }}
+                      className="button button-danger"
                       disabled={!confirmed || transferMutation.isPending}
-                      onClick={() => transferMutation.mutate(candidate.userId)}
+                      onClick={() => {
+                        setTransferError('');
+                        setTypedClanName('');
+                        setConfirmOpen(true);
+                      }}
                     >
-                      {transferMutation.isPending ? 'Đang bàn giao…' : 'Xác nhận chuyển quyền'}
+                      Xác nhận chuyển quyền
                     </button>
                     <button
                       type="button"
@@ -529,10 +593,50 @@ function TransferOwnershipSection() {
             </div>
           )}
 
-          {transferError && <p style={{ color: '#c0392b', marginTop: 4 }}>{transferError}</p>}
-          {successMsg && <p style={{ color: '#27ae60', marginTop: 4 }}>{successMsg}</p>}
+          {transferError && !confirmOpen && (
+            <p className="field-error" role="alert">
+              {transferError}
+            </p>
+          )}
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Xác nhận bàn giao quyền chủ dòng họ"
+        confirmLabel={transferMutation.isPending ? 'Đang bàn giao…' : 'Bàn giao ngay'}
+        cancelLabel="Quay lại"
+        danger
+        pending={transferMutation.isPending}
+        confirmDisabled={!canConfirmTransfer}
+        error={transferMutation.error}
+        onConfirm={() => {
+          if (candidate && canConfirmTransfer) {
+            transferMutation.mutate(candidate);
+          }
+        }}
+        onClose={() => {
+          setConfirmOpen(false);
+          setTypedClanName('');
+          transferMutation.reset();
+        }}
+      >
+        <p>
+          Bạn sắp chuyển toàn bộ quyền chủ dòng họ <strong>{clan.name}</strong> cho{' '}
+          <strong>{candidate?.fullName}</strong> ({candidate?.email}).
+        </p>
+        <label className="field api-transfer-confirm-input">
+          Nhập chính xác tên dòng họ để xác nhận: <strong>{clan.name}</strong>
+          <input
+            type="text"
+            className="input"
+            value={typedClanName}
+            placeholder={clan.name}
+            disabled={transferMutation.isPending}
+            onChange={(event) => setTypedClanName(event.target.value)}
+          />
+        </label>
+      </ConfirmDialog>
     </section>
   );
 }

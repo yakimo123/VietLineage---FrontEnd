@@ -159,7 +159,7 @@ export function ApiDonationsPage() {
     setDialog({ kind: 'donate', campaign });
   };
   const fundsCard = (
-    <section className="donation-process card api-fund-card" aria-labelledby="fund-title">
+    <section className="card api-fund-card" aria-labelledby="fund-title">
       <div className="api-fund-head">
         <h2 id="fund-title">
           <Landmark size={19} aria-hidden="true" />
@@ -343,7 +343,9 @@ export function ApiDonationsPage() {
               </span>
               <span>{owner ? 'Khoản chờ đối chiếu' : 'Đăng ký của bạn chờ xác nhận'}</span>
               <strong>
-                {ledgerQuery.isSuccess ? waiting : '…'}
+                {ledgerQuery.isSuccess
+                  ? `${waiting}${'hasNextPage' in ledgerQuery && ledgerQuery.hasNextPage ? '+' : ''}`
+                  : '…'}
                 <small> khoản</small>
               </strong>
               <small>
@@ -408,7 +410,9 @@ export function ApiDonationsPage() {
                     retry={() => void campaigns.refetch()}
                   />
                 ) : list.length ? (
-                  <div className="donation-campaigns">
+                  <div
+                    className={`donation-campaigns${list.length === 1 ? ' is-single' : list.length === 2 ? ' is-pair' : ''}`}
+                  >
                     {list.map((campaign) => {
                       const Icon = artIcons[campaignArt(campaign)];
                       const phase = campaignPhase(campaign, now);

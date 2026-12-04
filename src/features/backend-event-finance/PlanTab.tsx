@@ -19,7 +19,8 @@ import {
 } from './model';
 import { financeProblem, needsReload, planStateLabels, workStateLabels } from './finance-text';
 import { eventFinanceRepository as repository } from './repository';
-import { useEventPlan, useReloadFinance } from './queries';
+import { useEventPlan, useFinanceReport, useReloadFinance } from './queries';
+import { BudgetCoverageBanner } from './BudgetCoverageBanner';
 import { PlanEditor } from './PlanEditor';
 import { EventTimeline } from './EventTimeline';
 import './finance.css';
@@ -63,6 +64,13 @@ export function PlanTab({
   const { session } = useSession();
   const me = session ? Number(session.user.id) : null;
   const plan = useEventPlan(clanId, event.id, isOwner !== undefined);
+  const showCoverage = Boolean(
+    plan.data &&
+    (plan.data.state === 'FUNDRAISING' ||
+      plan.data.state === 'CLOSED' ||
+      plan.data.state === 'SETTLED'),
+  );
+  const report = useFinanceReport(clanId, event.id, showCoverage);
   const reload = useReloadFinance(clanId, event.id);
   const reasonId = useId();
   const [editing, setEditing] = useState<{ base: Plan | null } | null>(null);
@@ -269,6 +277,7 @@ export function PlanTab({
           </div>
         )}
       </dl>
+      {showCoverage && report.data && <BudgetCoverageBanner report={report.data} />}
       {messages}
       <div className="table-wrap">
         <table className="data-table finance-table">

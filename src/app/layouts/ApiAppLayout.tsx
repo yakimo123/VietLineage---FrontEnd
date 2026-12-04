@@ -100,10 +100,19 @@ function ScopedLayout() {
   const { clan, state, isOwner, clanId, tree } = useApiClan();
   const owner = isOwner === true;
   const platformAdmin = Boolean(usePlatformAdmin().data);
+  const clanRequired = clanId === null && state !== 'loading';
   // The page to read sits above its editor in the URL: only the editor is lit while editing.
-  const navigation = apiNavigation(owner, platformAdmin).map((item) =>
-    item.to === '/website' && pathname === '/website/edit' ? { ...item, inactive: true } : item,
-  );
+  const navigation = apiNavigation(owner, platformAdmin).map((item) => {
+    const isPersonalItem = personalPaths.some(
+      (path) => item.to === path || item.to.startsWith(`${path}/`),
+    );
+    if (clanRequired && !isPersonalItem) {
+      return { ...item, disabled: true, inactive: true };
+    }
+    return item.to === '/website' && pathname === '/website/edit'
+      ? { ...item, inactive: true }
+      : item;
+  });
   const resolved = resolveAppNavigation(pathname, search, '/account', owner);
   // One tree is opened from the clan's tree list.
   const parents =

@@ -386,6 +386,97 @@ test('a confirmation opened from a styled section still reads like every other d
   await expectOwnLook(page.getByRole('dialog', { name: 'Lưu trữ hồ sơ?' }), 'Lưu trữ');
 });
 
+test('the account page leads to the handover section, still in sight once the settings above have loaded', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  await serve(page, rec, {
+    ...subscriptionReads(true),
+    // The tree's settings sit above the section and arrive late, pushing it down.
+    'GET /family-trees/3': async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      await route.fulfill({ status: 200, json: rec.reads['/family-trees/3']!.body });
+    },
+  });
+  await signIn(page, rec);
+  await go(page, '/account');
+  await page.getByRole('link', { name: 'Chuyển quyền chủ dòng họ' }).click();
+  await expect(page.getByText('Từ ngữ theo vùng miền')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bàn giao quyền chủ dòng họ' })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(page.getByLabel('Email tài khoản nhận bàn giao')).toBeInViewport({ ratio: 1 });
+  // Once the reader moves on their own, a late change above no longer pulls them back.
+  await page.mouse.move(640, 360);
+  await page.mouse.wheel(0, -5000);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.evaluate(() => {
+    const late = document.createElement('div');
+    late.style.height = '300px';
+    document.querySelector('.privacy-main')!.prepend(late);
+  });
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('handing the clan over asks for its name, sends one request and leaves a lasting confirmation', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  const clan = (rec.reads['/clans/3']!.body as { data: { name: string } }).data;
+  const sent: unknown[] = [];
+  await serve(page, rec, {
+    ...subscriptionReads(true),
+    'GET /clans/3/member-candidates': answer(200, {
+      userId: 22,
+      fullName: 'Lê Thị Ngọc',
+      email: 'ngoc@vietlineage.test',
+      alreadyMember: true,
+      membershipStatus: 'ACTIVE',
+    }),
+    'POST /clans/3/transfer-ownership': (route, call) => {
+      sent.push(call.body);
+      return route.fulfill({ status: 200, json: envelope(200, clan) });
+    },
+    // The owner's own list is refused as soon as the clan has changed hands.
+    'GET /clans/3/members?page=0&size=1': (route) =>
+      sent.length
+        ? route.fulfill({ status: 403, json: envelope(403, null, 'ACCESS_DENIED') })
+        : route.fulfill({
+            status: 200,
+            json: rec.reads['/clans/3/members?page=0&size=1']!.body,
+          }),
+  });
+  await signIn(page, rec);
+  await go(page, '/settings/privacy');
+  await page.getByRole('button', { name: 'Bắt đầu bàn giao dòng họ' }).click();
+  await page.getByLabel('Email tài khoản nhận bàn giao').fill('ngoc@vietlineage.test');
+  await page.getByRole('button', { name: 'Tra cứu' }).click();
+  await page.getByRole('checkbox', { name: /Tôi xác nhận muốn chuyển giao/ }).check();
+  await page.getByRole('button', { name: 'Xác nhận chuyển quyền' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Xác nhận bàn giao quyền chủ dòng họ' });
+  const confirm = dialog.getByRole('button', { name: 'Bàn giao ngay' });
+  await expect(dialog).toContainText('Lê Thị Ngọc');
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole('textbox').fill('Dòng họ khác');
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole('textbox').fill(clan.name);
+  await page.screenshot({ path: testInfo.outputPath('handover-dialog-1280.png') });
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  // The section goes with the right to use it; the answer does not.
+  await expect(page.locator('#transfer-ownership')).toHaveCount(0);
+  const done = page.getByRole('status').filter({ hasText: 'Đã bàn giao quyền chủ dòng họ' });
+  await expect(done).toContainText('Lê Thị Ngọc');
+  await expect(done).toContainText(clan.name);
+  await expect(done).toBeInViewport({ ratio: 1 });
+  await expect(done).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath('handover-done-1280.png') });
+  expect(sent).toEqual([{ newOwnerUserId: 22 }]);
+});
+
 test('a profile or an event that is gone offers the way back instead of “Thử lại” (V9)', async ({
   page,
 }) => {
@@ -451,6 +542,33 @@ test('clans with alike names are told apart by their code in the chooser (V6-4)'
   const chooser = page.getByRole('dialog', { name: 'Chọn dòng họ', exact: true });
   await expect(chooser.getByText('Mã THU-HO-TRAN', { exact: true })).toBeVisible();
   await expect(chooser.getByText('Mã HO-LE-DINH', { exact: true })).toBeVisible();
+});
+
+test('until a clan is chosen the menu dims what needs one, and pointing at it says why', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  await serve(page, rec, subscriptionReads(true));
+  await page.clock.setFixedTime(new Date(rec.meta.recordedAt));
+  await page.goto('/login');
+  await page.getByLabel('Địa chỉ email', { exact: true }).fill(rec.meta.user.email);
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('StitchContract2026!');
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Chọn dòng họ của bạn' })).toBeVisible({
+    timeout: 15_000,
+  });
+  const waiting = page
+    .locator('aside.desktop-sidebar .nav-item')
+    .filter({ hasText: 'Cây gia phả' });
+  await expect(waiting).toHaveAttribute('aria-disabled', 'true');
+  await expect(waiting).toHaveAttribute('title', 'Chọn dòng họ trước để mở mục này');
+  // The reason is a tooltip: the item must take the pointer for the browser to show it.
+  await waiting.hover({ timeout: 5000 });
+  await expect(waiting).toHaveCSS('cursor', 'not-allowed');
+  await expect(waiting).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await waiting.click();
+  await expect(page).toHaveURL(/\/dashboard$/);
 });
 
 test('a clan without a tree is told to make one, not that all is in order (V6-3)', async ({
@@ -632,7 +750,7 @@ test('a donation pledge is refused honestly while the receiving bank is unapprov
   await dialog.getByLabel('Lời nhắn (không bắt buộc)').fill('Gia đình góp quỹ khuyến học');
   await dialog.getByRole('checkbox').check();
   await dialog.getByRole('button', { name: 'Gửi đăng ký' }).click();
-  await expect(dialog.getByText('Đăng ký trực tuyến đang hoàn thiện')).toBeVisible();
+  await expect(dialog.getByText('Chưa mở đăng ký đóng góp trực tuyến')).toBeVisible();
   await expect(dialog.getByText(/Chưa có khoản nào được ghi/)).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Gửi đăng ký' })).toHaveCount(0);
   expect(pledges).toHaveLength(1);
@@ -650,7 +768,7 @@ test('a donation pledge is refused honestly while the receiving bank is unapprov
   // Reopening shows the known state at once instead of inviting another doomed attempt.
   await page.getByRole('button', { name: 'Chung tay với đợt này' }).click();
   await expect(
-    page.locator('dialog[open]').getByText('Đăng ký trực tuyến đang hoàn thiện'),
+    page.locator('dialog[open]').getByText('Chưa mở đăng ký đóng góp trực tuyến'),
   ).toBeVisible();
   await expect(page.locator('dialog[open]').getByLabel('Số tiền dự định đóng góp')).toBeHidden();
   expect(pledges).toHaveLength(1);

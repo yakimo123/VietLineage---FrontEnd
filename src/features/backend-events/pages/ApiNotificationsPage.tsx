@@ -390,8 +390,9 @@ function NotificationInbox() {
     .filter((item) => family === 'all' || resolved.current.get(item.eventId)?.clanId === family)
     .filter((item) => {
       if (!words.length) return true;
-      const name = foldVietnamese(resolved.current.get(item.eventId)?.event.name ?? '');
-      return words.every((word) => name.includes(word));
+      const eventName = resolved.current.get(item.eventId)?.event.name ?? '';
+      const haystack = foldVietnamese(`${item.title ?? ''} ${eventName}`);
+      return words.every((word) => haystack.includes(word));
     })
     .sort((a, b) =>
       oldest ? a.createdAt.localeCompare(b.createdAt) : b.createdAt.localeCompare(a.createdAt),

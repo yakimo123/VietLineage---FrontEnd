@@ -1123,11 +1123,15 @@ function MemberForm({
 
   return (
     <div className={`member-create-page${member ? ' member-edit-page' : ''}`}>
-      <Link className="members-back-link" to={back}>
-        <ArrowLeft size={17} />
-        {member ? `Về hồ sơ ${member.fullName}` : 'Tất cả thành viên'}
-      </Link>
-      <PageHeading {...heading} />
+      <PageHeading
+        {...heading}
+        actions={
+          <Link className="button button-secondary" to={back}>
+            <ArrowLeft size={17} aria-hidden="true" />
+            {member ? `Về hồ sơ ${member.fullName}` : 'Tất cả thành viên'}
+          </Link>
+        }
+      />
       {shortcut && (
         <div className="members-notice" role="status">
           <Info size={18} />

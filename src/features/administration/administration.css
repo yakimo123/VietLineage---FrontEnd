@@ -2,21 +2,30 @@
   min-width: 0;
 }
 .administration-page .page-heading {
-  align-items: flex-start;
-  flex-wrap: wrap;
+  align-items: center;
+  flex-wrap: nowrap;
 }
-/* Buttons stay on one row at the right; when the title needs the room they move under it.
-   Use flex-basis: auto + min-width so flex-direction: column on narrow viewports never turns 26rem into height. */
 .administration-page .page-heading > div:first-child {
   flex: 1 1 auto;
-  min-width: min(100%, 19rem);
+  min-width: 0;
 }
 .administration-page .page-heading > .inline-actions {
-  flex: 0 1 auto;
-  flex-wrap: wrap;
-  max-width: 100%;
+  flex: none;
+  flex-wrap: nowrap;
   justify-content: flex-end;
   margin-left: auto;
+}
+@media (max-width: 1050px) {
+  .administration-page .page-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  /* Below the title the buttons shrink to the page and wrap, never push it sideways. */
+  .administration-page .page-heading > .inline-actions {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
 }
 .administration-page .page-heading h1 {
   max-width: 810px;
@@ -26,9 +35,9 @@
   align-items: stretch;
   gap: 6px;
   flex-wrap: wrap;
-  padding-bottom: 14px;
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 .admin-navigation a {
   display: inline-flex;

@@ -107,12 +107,15 @@ export function WebsitePosts({
   const count = (value: Status) => lists[value].data?.pages[0]?.totalElements;
   const [composer, setComposer] = useState<{ post?: Summary } | null>(null);
   const [publishing, setPublishing] = useState<Summary | null>(null);
+  const [hiding, setHiding] = useState<Summary | null>(null);
   const [removing, setRemoving] = useState<Summary | null>(null);
   const [reopening, setReopening] = useState<Summary | null>(null);
   const hide = useMutation({
     mutationFn: (post: Summary) => repository.hidePost(clanId, post.id, post.version),
-    onSuccess: (post) =>
-      changed(`Đã ẩn bài “${post.title}”. Thành viên không còn thấy bài này.`, post.id),
+    onSuccess: (post) => {
+      setHiding(null);
+      changed(`Đã ẩn bài “${post.title}”. Thành viên không còn thấy bài này.`, post.id);
+    },
   });
   const remove = useMutation({
     mutationFn: (post: Summary) => repository.deletePost(clanId, post.id, post.version),
@@ -207,7 +210,7 @@ export function WebsitePosts({
                         type="button"
                         className="button button-secondary"
                         disabled={hide.isPending}
-                        onClick={() => hide.mutate(post)}
+                        onClick={() => setHiding(post)}
                       >
                         <EyeOff size={15} aria-hidden="true" />
                         Ẩn bài
@@ -233,7 +236,7 @@ export function WebsitePosts({
                       </button>
                       <button
                         type="button"
-                        className="button button-primary"
+                        className="button button-secondary"
                         onClick={() => setPublishing(post)}
                       >
                         <Send size={15} aria-hidden="true" />
@@ -302,6 +305,23 @@ export function WebsitePosts({
           }}
         />
       )}
+      <ConfirmDialog
+        open={Boolean(hiding)}
+        title="Ẩn bài viết khỏi trang dòng họ?"
+        confirmLabel={hide.isPending ? 'Đang ẩn…' : 'Ẩn bài'}
+        pending={hide.isPending}
+        error={hide.isError ? hide.error : undefined}
+        onConfirm={() => hiding && hide.mutate(hiding)}
+        onClose={() => {
+          setHiding(null);
+          hide.reset();
+        }}
+      >
+        <p>
+          Bài “{hiding?.title}” sẽ tạm ẩn khỏi trang dòng họ. Bạn có thể chỉnh sửa và đăng lại bất
+          cứ lúc nào.
+        </p>
+      </ConfirmDialog>
       <ConfirmDialog
         open={Boolean(removing)}
         title="Xóa bài viết?"

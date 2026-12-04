@@ -101,16 +101,10 @@ function Overview() {
         title={`Quản trị ${clan.name}`}
         description="Quản lý thành viên, phân quyền, phê duyệt thay đổi và bảo tồn dữ liệu gia phả của dòng họ."
         actions={
-          <>
-            <Link className="button button-secondary" to="/website">
-              <Eye size={17} />
-              Trang dòng họ
-            </Link>
-            <Link className="button button-secondary" to="/administration/activity">
-              <History size={17} />
-              Lịch sử hoạt động
-            </Link>
-          </>
+          <Link className="button button-secondary" to="/website">
+            <Eye size={17} />
+            Trang dòng họ
+          </Link>
         }
       />
       {feedback && (

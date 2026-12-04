@@ -200,11 +200,6 @@ function Permissions() {
       >
         {tab === 'members' ? (
           <section className="card api-permission-surface">
-            <p className="api-permission-explainer">
-              Danh sách này quản lý <strong>tài khoản và quyền truy cập</strong> của người trong
-              dòng họ. Người giữ chức vụ được ghi riêng ở mục “Nhiệm kỳ & chức vụ”; chức vụ không tự
-              cấp quyền quản trị.
-            </p>
             <div className="api-members-toolbar">
               <label className="admin-search">
                 <Search size={18} />

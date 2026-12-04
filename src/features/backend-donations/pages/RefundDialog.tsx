@@ -24,23 +24,24 @@ const labels: Record<string, string> = {
   RELEASED: 'Đã dừng hoàn',
   PARTIALLY_RELEASED: 'Đã hoàn một phần, phần còn lại đã dừng',
 };
-const banks = [
-  'MB',
-  'VCB',
-  'TCB',
-  'BIDV',
-  'CTG',
-  'ACB',
-  'VPB',
-  'TPB',
-  'OCB',
-  'MSB',
-  'STB',
-  'VIB',
-  'KLB',
-  'SHB',
-  'EIB',
-];
+const bankNames: Record<string, string> = {
+  MB: 'MBBank (MB)',
+  VCB: 'Vietcombank (VCB)',
+  TCB: 'Techcombank (TCB)',
+  BIDV: 'BIDV',
+  CTG: 'VietinBank (CTG)',
+  ACB: 'ACB',
+  VPB: 'VPBank (VPB)',
+  TPB: 'TPBank (TPB)',
+  OCB: 'OCB',
+  MSB: 'MSB',
+  STB: 'Sacombank (STB)',
+  VIB: 'VIB',
+  KLB: 'KienlongBank (KLB)',
+  SHB: 'SHB',
+  EIB: 'Eximbank (EIB)',
+};
+const banks = Object.keys(bankNames);
 type Action = {
   kind: 'request' | 'approve' | 'reject' | 'withdraw' | 'simulate';
   request?: Refund;
@@ -296,7 +297,7 @@ export function RefundDialog({
                     >
                       {banks.map((code) => (
                         <option key={code} value={code}>
-                          {code === 'MB' ? 'MBBank (MB)' : code}
+                          {bankNames[code] ?? code}
                         </option>
                       ))}
                     </select>

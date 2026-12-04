@@ -315,7 +315,10 @@ export function ApiDashboardPage() {
                     Thêm thành viên
                   </Link>
                 )}
-                <Link className="button button-secondary" to="/tree">
+                <Link
+                  className={`button ${owner ? 'button-secondary' : 'button-primary'}`}
+                  to="/tree"
+                >
                   <GitFork size={18} />
                   Mở cây gia phả
                 </Link>

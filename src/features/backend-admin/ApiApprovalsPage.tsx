@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Check,
@@ -138,14 +138,16 @@ function ProposalApprovals({ treeId, reportCount }: { treeId: number; reportCoun
   const { userId, clanId, refresh } = useActiveClan();
   const [params] = useSearchParams();
   const requested = Number(params.get('proposal')) || null;
-  const proposals = useQuery({
+  const proposals = useInfiniteQuery({
     queryKey: ['api', userId, 'proposals-all', clanId, treeId],
-    queryFn: async ({ signal }) => {
-      const result = await genealogyApi.proposals(treeId, 0, signal);
+    queryFn: async ({ pageParam, signal }) => {
+      const result = await genealogyApi.proposals(treeId, pageParam, signal);
       if (result.content.some((item) => item.treeId !== treeId))
         throw new Error('Danh sách đề xuất không thuộc cây đang xem. Hãy tải lại.');
       return result;
     },
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.last ? undefined : last.pageNumber + 1),
     retry: false,
     staleTime: 10_000,
   });
@@ -164,7 +166,7 @@ function ProposalApprovals({ treeId, reportCount }: { treeId: number; reportCoun
   } | null>(null);
   const activeTab = useRef<HTMLButtonElement>(null);
   const all = useMemo(
-    () => (proposals.isError ? [] : (proposals.data?.content ?? [])),
+    () => (proposals.isError ? [] : (proposals.data?.pages.flatMap((page) => page.content) ?? [])),
     [proposals.data, proposals.isError],
   );
   const nameOf = (id: number) => facts.facts?.byId.get(id)?.fullName ?? 'Hồ sơ trong cây';
@@ -218,8 +220,8 @@ function ProposalApprovals({ treeId, reportCount }: { treeId: number; reportCoun
     setReviewed(null);
   }, [proposals.isError]);
   useEffect(() => {
-    if (!requested || !proposals.data) return;
-    const found = proposals.data.content.find((item) => item.id === requested);
+    if (!requested || !all.length) return;
+    const found = all.find((item) => item.id === requested);
     if (found && found.status !== 'CANCELLED') setTab(found.status as Tab);
     const timer = window.setTimeout(
       () =>
@@ -229,7 +231,7 @@ function ProposalApprovals({ treeId, reportCount }: { treeId: number; reportCoun
       250,
     );
     return () => window.clearTimeout(timer);
-  }, [requested, proposals.data]);
+  }, [requested, all]);
   const hasFilters = Boolean(search || type !== 'all' || sender !== 'all');
   return (
     <div className="administration-page">
@@ -371,8 +373,17 @@ function ProposalApprovals({ treeId, reportCount }: { treeId: number; reportCoun
             />
           </section>
         )}
-        {proposals.data && !proposals.data.last && (
-          <p className="muted">Đang hiển thị 100 đề xuất đầu tiên.</p>
+        {proposals.hasNextPage && (
+          <div className="inline-actions" style={{ justifyContent: 'center', marginTop: 12 }}>
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={proposals.isFetchingNextPage}
+              onClick={() => void proposals.fetchNextPage()}
+            >
+              {proposals.isFetchingNextPage ? 'Đang tải thêm…' : 'Tải thêm đề xuất'}
+            </button>
+          </div>
         )}
       </div>
       {chosen && !proposals.isError && (

@@ -8,17 +8,17 @@ import { markRevealed } from '@/shared/lib/scroll-reveal';
  * with reduced motion. Links only fade in place (a click during the opening always lands);
  * everything else uses `translate`, `scale` and `opacity`, and no style is left behind.
  *
- * Beats (ms from the first frame): heading lines 60 / 160 / 260, text 300, links 420, photo 40,
- * tree card 360 and its lines 440–1400, memory card 640, timeline 600–1900.
+ * Beats (ms from the first frame): heading lines 60 / 130 / 200, text 300, links 100, photo 40,
+ * tree card 180 and its lines 220–850, memory card 640, timeline 320–1580.
  */
 export const OPENING = {
-  lineStep: 100,
-  treeCard: 360,
-  treeLines: 440,
-  timeline: 760,
+  lineStep: 70,
+  treeCard: 180,
+  treeLines: 220,
+  timeline: 480,
 } as const;
 /** The family drawing, relative to its start: partners, the tie, the stem, the rail, children. */
-const FAMILY = { partner: 60, tie: 180, stem: 280, rail: 440, children: 600, child: 50 } as const;
+const FAMILY = { partner: 40, tie: 100, stem: 150, rail: 210, children: 260, child: 35 } as const;
 /** Each generation on the timeline appears this long after the previous one. */
 const STAGE_STEP = 240;
 

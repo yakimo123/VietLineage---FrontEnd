@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ExternalLink, Lock, RefreshCw, ShieldCheck } from 'lucide-react';
 import { DonationDialog } from './DonationDialogs';
 import { bankHubHostedOrigin, type BankHubEnvironment } from '../sepay-repository';
 
@@ -19,6 +20,7 @@ export function BankHostedDialog({
   const frame = useRef<HTMLIFrameElement>(null);
   const [now, setNow] = useState(() => Date.now());
   const [expiredByProvider, setExpiredByProvider] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [notice, setNotice] = useState('');
   const expectedOrigin = bankHubHostedOrigin(environment);
   const allowed = new URL(url).origin === expectedOrigin;
@@ -60,41 +62,81 @@ export function BankHostedDialog({
   return (
     <DonationDialog
       title="Liên kết ngân hàng qua SePay"
+      eyebrow="KẾT NỐI NGÂN HÀNG · ĐÓNG GÓP DÒNG HỌ"
       className="sepay-hosted-dialog"
       onClose={onClose}
     >
-      <p className="donation-dialog-intro">
-        Cổng thanh toán SePay · Chọn ngân hàng, nhập thông tin và xác thực ngay trong cửa sổ này.
-      </p>
+      <div className="sepay-hosted-bridge">
+        <span className="sepay-hosted-bridge-icon" aria-hidden="true">
+          <ShieldCheck size={20} />
+        </span>
+        <div className="sepay-hosted-bridge-copy">
+          <div className="sepay-hosted-bridge-title">
+            <strong>Cổng thanh toán đối tác SePay</strong>
+            <span className="sepay-hosted-badge">Bảo mật ngân hàng</span>
+          </div>
+          <p>
+            Chọn ngân hàng, nhập thông tin và xác thực trực tiếp trong khung đối tác SePay bên dưới.
+            VietLineage không thu thập mật khẩu ngân hàng của bạn.
+          </p>
+        </div>
+      </div>
       {!allowed ? (
-        <p role="alert">Địa chỉ liên kết không đúng môi trường. Hãy đóng và kiểm tra kết nối.</p>
+        <p className="sepay-hosted-alert is-danger" role="alert">
+          Địa chỉ liên kết không đúng môi trường. Hãy đóng và kiểm tra kết nối.
+        </p>
       ) : expired ? (
-        <p role="status">
+        <p className="sepay-hosted-alert is-warning" role="status">
           Phiên liên kết đã hết hạn. Đóng cửa sổ, kiểm tra kết nối trước khi tạo yêu cầu mới.
         </p>
       ) : (
-        <iframe
-          ref={frame}
-          className="sepay-hosted-frame"
-          title="SePay Bank Hub"
-          src={url}
-          referrerPolicy="no-referrer"
-        />
+        <div className="sepay-hosted-stage">
+          <div className="sepay-hosted-stage-bar">
+            <span className="sepay-hosted-stage-label">
+              <Lock size={14} aria-hidden="true" />
+              Cửa sổ xác thực SePay
+            </span>
+            <span className={`sepay-hosted-stage-state${loaded ? ' is-ready' : ''}`}>
+              {loaded ? 'Sẵn sàng xác thực' : 'Đang tải cổng SePay…'}
+            </span>
+          </div>
+          <div className="sepay-hosted-frame-mat">
+            {!loaded && (
+              <div className="sepay-hosted-loading" aria-hidden="true">
+                <span>Đang mở cổng xác thực ngân hàng SePay…</span>
+              </div>
+            )}
+            <iframe
+              ref={frame}
+              className={`sepay-hosted-frame${loaded ? ' is-loaded' : ''}`}
+              title="SePay Bank Hub"
+              src={url}
+              referrerPolicy="no-referrer"
+              onLoad={() => setLoaded(true)}
+            />
+          </div>
+        </div>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p className="sepay-hosted-notice" role="status">
+          {notice}
+        </p>
+      )}
       <div className="sepay-hosted-footer">
         <button type="button" className="button button-secondary" onClick={onSync}>
+          <RefreshCw size={15} aria-hidden="true" />
           Kiểm tra kết quả
         </button>
         {allowed && !expired && (
           <a
-            className="donation-text-button"
+            className="sepay-hosted-external"
             href={url}
             target="_blank"
             rel="noopener noreferrer"
             referrerPolicy="no-referrer"
           >
             Mở trang liên kết SePay
+            <ExternalLink size={14} aria-hidden="true" />
           </a>
         )}
       </div>

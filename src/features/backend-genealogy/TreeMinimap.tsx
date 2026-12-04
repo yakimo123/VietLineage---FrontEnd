@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { Map as MapIcon, X } from 'lucide-react';
 import { CARD_HEIGHT, CARD_WIDTH, type FamilyLayout } from './family-layout';
 
 const WIDTH = 160;
@@ -24,8 +25,9 @@ function viewOf(viewport: HTMLElement, zoom: number): View | null {
 /**
  * The whole drawing at 160 × 100 px in the corner of a large tree, with the window shown in gold.
  * Pressing or dragging on it moves the window there. Shown only while part of the tree is out of
- * sight; the same moves stay available from the keyboard (arrow keys on the drawing), so it is
- * left out of the accessibility tree. One path draws every card, so a tree of hundreds stays light.
+ * sight; the same moves stay available from the keyboard (arrow keys on the drawing), so the map's
+ * picture is left out of the accessibility tree, unlike the buttons that open and fold it. One path
+ * draws every card, so a tree of hundreds stays light.
  */
 export function TreeMinimap({
   viewport,
@@ -39,6 +41,8 @@ export function TreeMinimap({
   focusId: number | null;
 }) {
   const [view, setView] = useState<View | null>(null);
+  const [userExpanded, setUserExpanded] = useState<boolean | null>(null);
+  const expanded = userExpanded ?? layout.people.length >= 16;
   useEffect(() => {
     const host = viewport.current;
     if (!host) return;
@@ -112,12 +116,25 @@ export function TreeMinimap({
     right: Math.min(layout.width, view.x + view.width),
     bottom: Math.min(layout.height, view.y + view.height),
   };
+  if (!expanded) {
+    return (
+      <button
+        type="button"
+        className="api-tree-minimap-pill"
+        aria-label="Mở bản đồ cây"
+        onClick={() => setUserExpanded(true)}
+      >
+        <MapIcon size={14} aria-hidden="true" />
+        <span>Bản đồ cây</span>
+      </button>
+    );
+  }
   return (
     <div
       className="api-tree-minimap"
-      aria-hidden="true"
       title="Bản đồ thu nhỏ: bấm hoặc kéo để di chuyển tới phần đó của cây"
       onPointerDown={(event) => {
+        if ((event.target as HTMLElement).closest('button')) return;
         if (event.button !== 0) return;
         dragging.current = true;
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -128,7 +145,25 @@ export function TreeMinimap({
       onPointerCancel={() => (dragging.current = false)}
       onLostPointerCapture={() => (dragging.current = false)}
     >
-      <svg width={WIDTH} height={HEIGHT} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} focusable="false">
+      <button
+        type="button"
+        className="api-tree-minimap-close"
+        aria-label="Thu gọn bản đồ cây"
+        title="Thu gọn bản đồ"
+        onClick={(event) => {
+          event.stopPropagation();
+          setUserExpanded(false);
+        }}
+      >
+        <X size={12} aria-hidden="true" />
+      </button>
+      <svg
+        width={WIDTH}
+        height={HEIGHT}
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        aria-hidden="true"
+        focusable="false"
+      >
         <path className="api-tree-minimap-cards" d={cards} />
         {focus && (
           <rect

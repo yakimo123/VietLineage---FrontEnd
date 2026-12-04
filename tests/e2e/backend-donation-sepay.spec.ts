@@ -779,7 +779,7 @@ test('a previously unavailable pledge can be retried after the owner enables ban
   await page.getByLabel('Số tiền dự định đóng góp').fill('500000');
   await page.locator('dialog').getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Gửi đăng ký', exact: true }).click();
-  await expect(page.getByText('Đăng ký trực tuyến đang hoàn thiện')).toBeVisible();
+  await expect(page.getByText('Chưa mở đăng ký đóng góp trực tuyến')).toBeVisible();
   ready = true;
   const retry = page.getByRole('button', { name: 'Thử đăng ký lại', exact: true });
   await expect(retry).toBeVisible();

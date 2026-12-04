@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ShieldCheck } from 'lucide-react';
 import { ApiError } from '@/shared/api/client';
 import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { Badge } from '@/shared/ui';
@@ -236,7 +237,10 @@ export function BankHubPanel({
             <div className="donation-section-heading sepay-bank-head">
               <div>
                 <div className="sepay-bank-title-row">
-                  <h2 id="sepay-bank-title">Ngân hàng nhận đóng góp</h2>
+                  <h2 id="sepay-bank-title" className="sepay-panel-title">
+                    <ShieldCheck size={19} aria-hidden="true" />
+                    Ngân hàng nhận đóng góp
+                  </h2>
                   {status.isSuccess && status.data.enabled && (
                     <Badge tone={stateTone}>{stateLabel}</Badge>
                   )}
@@ -258,7 +262,9 @@ export function BankHubPanel({
                   : 'Liên kết tài khoản ngân hàng của dòng họ để bật đối chiếu tự động'}
               </p>
               {showAuthNotice && (
-                <p role="status">Chủ dòng họ hiện tại cần cấp quyền cho tài khoản nhận đóng góp.</p>
+                <p className="sepay-auth-note" role="status">
+                  Chủ dòng họ hiện tại cần cấp quyền cho tài khoản nhận đóng góp.
+                </p>
               )}
               {pendingUntil && (
                 <div className="sepay-confirmation" role="status">
@@ -419,7 +425,11 @@ export function BankHubPanel({
                   Trang liên kết đã hết hạn. Kiểm tra kết nối trước khi tạo yêu cầu mới.
                 </p>
               )}
-              {notice && <p role="status">{notice}</p>}
+              {notice && (
+                <p className="sepay-hosted-notice" role="status">
+                  {notice}
+                </p>
+              )}
               {command.isError && <BankProblem error={command.error} />}
               {refresh.isError && <BankProblem error={refresh.error} />}
             </>

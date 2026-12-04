@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight } from 'lucide-react';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import { formatServerDateTime } from '@/features/backend-clan/model';
@@ -92,7 +92,10 @@ export function BankTransactionsPanel({
     >
       <div className="donation-section-heading">
         <div>
-          <h2 id="sepay-transactions-title">Đối soát giao dịch ngân hàng</h2>
+          <h2 id="sepay-transactions-title" className="sepay-panel-title">
+            <ArrowLeftRight size={19} aria-hidden="true" />
+            Đối soát giao dịch ngân hàng
+          </h2>
           <p>
             {compactEmpty
               ? 'Giao dịch ngân hàng sẽ tự động đồng bộ tại đây sau khi bạn liên kết tài khoản SePay ở trên.'

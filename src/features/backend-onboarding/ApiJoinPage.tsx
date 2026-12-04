@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   BadgeCheck,
   Check,
@@ -127,10 +127,12 @@ function JoinScreen() {
   const results = searched
     ? directory.clans.filter((clan) => clanMatches(clan, searched.query, searched.place))
     : [];
+  const queryClient = useQueryClient();
   const logout = async () => {
     setLeaving(true);
     try {
       await signOut();
+      queryClient.clear();
       navigate('/', { replace: true });
     } finally {
       setLeaving(false);
@@ -403,8 +405,8 @@ function JoinScreen() {
                 </ul>
                 <p className="api-join-hint">
                   <Clock3 size={15} aria-hidden="true" />
-                  Gửi yêu cầu tham gia trực tuyến đang hoàn thiện. Hiện bạn hãy nhờ quản trị viên
-                  của dòng họ gửi lời mời tới {email}.
+                  Để bảo vệ quyền riêng tư của dòng họ, việc tham gia cần mã mời do quản trị viên
+                  dòng họ gửi trực tiếp tới {email}.
                 </p>
               </>
             ) : (

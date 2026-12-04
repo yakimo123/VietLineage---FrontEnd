@@ -451,13 +451,6 @@
   }
 }
 @media (max-width: 1300px) {
-  .dashboard-page .page-heading {
-    align-items: start;
-    flex-direction: column;
-  }
-  .dashboard-page .page-heading .inline-actions {
-    flex-wrap: wrap;
-  }
   .dashboard-stats {
     gap: 16px;
   }
@@ -469,6 +462,13 @@
   }
 }
 @media (max-width: 1050px) {
+  .dashboard-page .page-heading {
+    align-items: start;
+    flex-direction: column;
+  }
+  .dashboard-page .page-heading .inline-actions {
+    flex-wrap: wrap;
+  }
   .dashboard-columns {
     grid-template-columns: 1fr;
   }

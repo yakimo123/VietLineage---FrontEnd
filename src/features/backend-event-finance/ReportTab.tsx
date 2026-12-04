@@ -8,6 +8,8 @@ import type { ServerEvent } from '@/features/backend-events/model';
 import type { Plan, PlanState, Report, SourceTotals } from './model';
 import { planStateLabels, workStateLabels } from './finance-text';
 import { useEventPlan, useFinanceReport } from './queries';
+import { budgetTone } from './budget-status';
+import { BudgetCoverageBanner } from './BudgetCoverageBanner';
 import { SettlementPanel, type FinanceTab } from './SettlementPanel';
 import { FinanceBooks } from './FinanceBooks';
 import './finance.css';
@@ -92,6 +94,7 @@ export function ReportTab({
   const held = data.bank.refundReserved + data.cash.refundReserved + expenseHeld(data);
   const settled = current.state === 'SETTLED';
   const countedAt = formatServerDateTime(data.reportedAt);
+  const leftTone = budgetTone(data.balance);
   return (
     <section
       className="card event-detail-section finance-plan finance-report"
@@ -141,7 +144,7 @@ export function ReportTab({
             )}
           </dd>
         </div>
-        <div>
+        <div className={leftTone ? `finance-fact-status is-${leftTone}` : undefined}>
           <dt>Còn lại</dt>
           <dd>
             {moneyLabel(data.balance)}
@@ -153,6 +156,7 @@ export function ReportTab({
           </dd>
         </div>
       </dl>
+      <BudgetCoverageBanner report={data} />
       <p className="finance-plan-note">
         {settled
           ? `Số liệu đã chốt khi quyết toán${countedAt ? ` lúc ${countedAt}` : ''}.`
@@ -208,20 +212,30 @@ function SourceTable({ data }: { data: Report }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((line) => (
-              <tr key={line.label} className={line.strong ? 'is-total' : undefined}>
-                <th scope="row">{line.label}</th>
-                <td className="is-number">{moneyLabel(line.of(data.bank))}</td>
-                <td className="is-number">{moneyLabel(line.of(data.cash))}</td>
-                <td className="is-number">
-                  {line.strong ? (
-                    <strong>{moneyLabel(line.of(data.bank) + line.of(data.cash))}</strong>
-                  ) : (
-                    moneyLabel(line.of(data.bank) + line.of(data.cash))
-                  )}
-                </td>
-              </tr>
-            ))}
+            {rows.map((line) => {
+              const bankValue = line.of(data.bank);
+              const cashValue = line.of(data.cash);
+              const totalValue = bankValue + cashValue;
+              const toneClass = (value: number) => {
+                const tone = line.strong ? budgetTone(value) : null;
+                if (!tone) return '';
+                return tone === 'shortfall' ? ' finance-report-over' : ' finance-report-ok';
+              };
+              return (
+                <tr key={line.label} className={line.strong ? 'is-total' : undefined}>
+                  <th scope="row">{line.label}</th>
+                  <td className={`is-number${toneClass(bankValue)}`}>{moneyLabel(bankValue)}</td>
+                  <td className={`is-number${toneClass(cashValue)}`}>{moneyLabel(cashValue)}</td>
+                  <td className={`is-number${toneClass(totalValue)}`}>
+                    {line.strong ? (
+                      <strong>{moneyLabel(totalValue)}</strong>
+                    ) : (
+                      moneyLabel(totalValue)
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -237,6 +251,7 @@ function SourceTable({ data }: { data: Report }) {
 function BudgetTable({ data }: { data: Report }) {
   const sum = (pick: (row: Report['budgetItems'][number]) => number) =>
     data.budgetItems.reduce((total, row) => total + pick(row), 0);
+  const totalRemaining = sum((row) => row.remainingBudget);
   return (
     <div className="finance-report-part">
       <h3>Dự toán và thực chi theo hạng mục</h3>
@@ -275,7 +290,9 @@ function BudgetTable({ data }: { data: Report }) {
                 <td className="is-number">{moneyLabel(row.plannedAmount)}</td>
                 <td className="is-number">{moneyLabel(row.actualExpense)}</td>
                 <td className="is-number">{moneyLabel(row.reservedExpense)}</td>
-                <td className={`is-number${row.remainingBudget < 0 ? ' finance-report-over' : ''}`}>
+                <td
+                  className={`is-number ${row.remainingBudget < 0 ? 'finance-report-over' : 'finance-report-ok'}`}
+                >
                   {row.remainingBudget < 0
                     ? `vượt ${moneyLabel(-row.remainingBudget)}`
                     : moneyLabel(row.remainingBudget)}
@@ -291,14 +308,20 @@ function BudgetTable({ data }: { data: Report }) {
               <td className="is-number">{moneyLabel(data.budgetTotal)}</td>
               <td className="is-number">{moneyLabel(sum((row) => row.actualExpense))}</td>
               <td className="is-number">{moneyLabel(sum((row) => row.reservedExpense))}</td>
-              <td className="is-number">{moneyLabel(sum((row) => row.remainingBudget))}</td>
+              <td
+                className={`is-number ${totalRemaining < 0 ? 'finance-report-over' : 'finance-report-ok'}`}
+              >
+                {totalRemaining < 0
+                  ? `vượt ${moneyLabel(-totalRemaining)}`
+                  : moneyLabel(totalRemaining)}
+              </td>
             </tr>
           </tfoot>
         </table>
       </div>
       <p className="finance-plan-note">
         Đã chi là số đã chi trừ phần thu hồi; đang giữ là khoản đã duyệt chưa chi; còn lại là phần
-        dự toán chưa dùng.
+        dự toán chưa dùng (xanh là trong dự toán, đỏ là vượt dự toán).
       </p>
     </div>
   );

@@ -2179,6 +2179,9 @@ test('the owner writes an expense against the budget, approves it, pays it with 
   await expect(spendFact(page, 'Đang giữ')).toHaveText('0 đ');
   const sources = page.locator('.finance-expense-source');
   await expect(sources).toHaveText(['Tiền mặt 500.000 đ', 'Chuyển khoản 0 đ']);
+  // Money on hand is green; an empty source is neither enough nor short.
+  await expect(sources.first()).toHaveClass(/is-sufficient/);
+  await expect(sources.last()).not.toHaveClass(/is-(sufficient|shortfall)/);
 
   // A draft against one budget item; the server totals only advise, the approval decides.
   await page.getByRole('button', { name: 'Ghi khoản chi', exact: true }).click();
@@ -3334,4 +3337,56 @@ test('a cash refund: a failed upload goes again to the same ticket, a used vouch
   expect(server.sent.at(-1)!.body).toMatchObject({ proofId: 903, amount: 50000 });
   expect(server.state.cash[0]!.refundedAmount).toBe(150_000);
   await expectPlainWords(page, 'hoàn tiền mặt sau lỗi');
+});
+
+test('budget coverage turns red when collected is short and green once the budget is met', async ({
+  page,
+}, testInfo) => {
+  const server = planServer(owner, 1, approvedPlan(1));
+  booksOf(server);
+  await openReport(page, owner, server, afterEvent);
+
+  // 1.200.000 đ collected against 1.250.000 đ budget → shortfall (red).
+  const status = page.locator('.finance-budget-status');
+  await expect(status).toHaveAttribute('data-budget-status', 'shortfall');
+  await expect(status).toHaveClass(/is-shortfall/);
+  await expect(status).toContainText('Thiếu 50.000 đ');
+  await expect(status).toContainText('Thực thu 1.200.000 đ / Dự toán 1.250.000 đ (96%)');
+
+  // Switch to Plan tab: same shortfall indicator appears under plan facts.
+  await page.getByRole('tab', { name: 'Kế hoạch & dự toán', exact: true }).click();
+  await expect(page.locator('.finance-plan .finance-budget-status')).toHaveClass(/is-shortfall/);
+  await expect(page.locator('.finance-plan .finance-budget-status')).toContainText(
+    'Thiếu 50.000 đ',
+  );
+
+  // Add another confirmed 200.000 đ bank receipt → 1.400.000 đ collected (+150.000 đ surplus → green).
+  server.state.bankReceived += 200_000;
+  await page.clock.setFixedTime(new Date(Date.parse(afterEvent) + 10_000));
+  await page.getByRole('tab', { name: 'Báo cáo', exact: true }).click();
+  await expect(status).toHaveAttribute('data-budget-status', 'sufficient');
+  await expect(status).toHaveClass(/is-sufficient/);
+  await expect(status).toContainText('Đủ dự toán · Dư 150.000 đ');
+  await expect(status).toContainText('Thực thu 1.400.000 đ / Dự toán 1.250.000 đ (112%)');
+  await expect(page.locator('.finance-report-headline .finance-fact-status')).toHaveClass(
+    /is-sufficient/,
+  );
+  await expect(page.locator('.finance-report-table tfoot td.finance-report-ok')).toContainText(
+    '1.100.000 đ',
+  );
+  await expectNoSideScroll(page);
+  await expectPlainWords(page, 'dự trù thu chi đủ dự toán');
+  await page.screenshot({
+    path: testInfo.outputPath('report-sufficient-1280.png'),
+    fullPage: true,
+  });
+  await page.getByRole('tab', { name: 'Kế hoạch & dự toán', exact: true }).click();
+  await expect(page.locator('.finance-plan .finance-budget-status')).toHaveClass(/is-sufficient/);
+  await expect(page.locator('.finance-plan .finance-budget-status')).toContainText(
+    'Đủ dự toán · Dư 150.000 đ',
+  );
+  await page.screenshot({
+    path: testInfo.outputPath('plan-sufficient-1280.png'),
+    fullPage: true,
+  });
 });

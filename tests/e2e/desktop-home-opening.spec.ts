@@ -62,12 +62,12 @@ test('the home page opens in one pass and leaves nothing behind', async ({ page 
     'Mỗi gia đình là một câu chuyện đáng được lưu truyền',
   );
   expect(words.every((item) => item.frames.includes('translate'))).toBe(true);
-  expect([...new Set(words.map((item) => item.delay))]).toEqual([60, 160, 260]);
+  expect([...new Set(words.map((item) => item.delay))]).toEqual([60, 130, 200]);
   // The gold underline appears once the last line has landed.
   const underline = motion.filter((item) => item.cls === 'home-hero-mark');
   expect(underline).toHaveLength(1);
   expect(underline[0].frames).toContain('textDecorationColor');
-  expect(underline[0].delay).toBeGreaterThan(260);
+  expect(underline[0].delay).toBeGreaterThan(200);
 
   // Links never move: the actions only fade in place.
   const actions = motion.filter((item) => item.cls === 'home-hero-actions');
@@ -193,26 +193,48 @@ test('with reduced motion, or on a link to a section, the hero is simply there',
   ).toEqual([]);
 });
 
-test('on a laptop screen the timeline and the family drawing play once as they scroll in', async ({
+/** The timeline's own steps: four generations, each with its dot, and the three lines between. */
+const TIMELINE_STEPS = 4 * 2 + 3;
+const timelineMotion = async (page: Page) =>
+  (await played(page)).filter(
+    (item) =>
+      item.cls === 'B' ||
+      (item.cls === 'I' && item.frames.includes('[{"scale":"0"}')) ||
+      (item.cls === 'SPAN' && /^(Đời thứ|Hôm nay)/.test(item.text)),
+  );
+
+for (const size of [
+  { width: 1280, height: 720 },
+  { width: 1366, height: 768 },
+])
+  test(`at ${size.width}×${size.height} the whole timeline is in the first view and plays with the opening`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await recordMotion(page);
+    await page.goto('/');
+    await expect(page.locator('.home-timeline')).toBeInViewport({ ratio: 1 });
+    await settle(page);
+    expect(await timelineMotion(page)).toHaveLength(TIMELINE_STEPS);
+    // Scrolling away and back does not replay it.
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(300);
+    expect(await timelineMotion(page)).toHaveLength(TIMELINE_STEPS);
+  });
+
+test('in a short window the timeline and the family drawing play once as they scroll in', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.setViewportSize({ width: 1366, height: 600 });
   await recordMotion(page);
   await page.goto('/');
   await expect(page.locator('.home-hero h1')).toBeVisible();
   await settle(page);
   // Below the fold at first: the timeline waits for the visitor.
-  const timelineMotion = async () =>
-    (await played(page)).filter(
-      (item) =>
-        item.cls === 'B' ||
-        (item.cls === 'I' && item.frames.includes('[{"scale":"0"}')) ||
-        (item.cls === 'SPAN' && /^(Đời thứ|Hôm nay)/.test(item.text)),
-    );
-  expect(await timelineMotion()).toEqual([]);
+  expect(await timelineMotion(page)).toEqual([]);
   await page.locator('.home-timeline').scrollIntoViewIfNeeded();
-  // Four generations (each with its dot) and the three lines between them.
-  await expect.poll(async () => (await timelineMotion()).length).toBe(4 * 2 + 3);
+  await expect.poll(async () => (await timelineMotion(page)).length).toBe(TIMELINE_STEPS);
   await settle(page);
   expect(await atRest(page, '.home-timeline > span, .home-timeline i, .home-timeline > b')).toBe(
     true,
@@ -221,7 +243,7 @@ test('on a laptop screen the timeline and the family drawing play once as they s
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.locator('.home-timeline').scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
-  expect(await timelineMotion()).toHaveLength(4 * 2 + 3);
+  expect(await timelineMotion(page)).toHaveLength(TIMELINE_STEPS);
 
   // The family illustration of the first chapter draws itself as the chapter appears.
   const rails = async () =>

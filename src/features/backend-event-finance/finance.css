@@ -526,6 +526,12 @@
   display: block;
   font-size: 15px;
 }
+.finance-expense-source.is-sufficient {
+  color: var(--success);
+}
+.finance-expense-source.is-shortfall {
+  color: var(--danger);
+}
 .finance-expense-table thead th {
   white-space: nowrap;
 }
@@ -576,6 +582,141 @@
 .finance-report-headline dd {
   font-size: 22px;
 }
+.finance-facts > div.finance-fact-status.is-sufficient {
+  border-color: #a9c8ad;
+  background: var(--green-soft);
+}
+.finance-facts > div.finance-fact-status.is-sufficient dd {
+  color: var(--success);
+}
+.finance-facts > div.finance-fact-status.is-shortfall {
+  border-color: #e0afa6;
+  background: var(--danger-soft);
+}
+.finance-facts > div.finance-fact-status.is-shortfall dd {
+  color: var(--danger);
+}
+/* Dự trù thu – chi: đủ/dư dự toán hiện xanh, còn thiếu hiện đỏ. */
+.finance-budget-status {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+}
+.finance-budget-status.is-sufficient {
+  border-color: #a9c8ad;
+  border-left-color: var(--success);
+  background: var(--green-soft);
+}
+.finance-budget-status.is-shortfall {
+  border-color: #e0afa6;
+  border-left-color: var(--danger);
+  background: var(--danger-soft);
+}
+.finance-budget-status-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+.finance-budget-status-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.finance-budget-status-title > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.finance-budget-status-title strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: #012d1d;
+}
+.finance-budget-status.is-shortfall .finance-budget-status-title strong {
+  color: #6b1d15;
+}
+.finance-budget-status-title span {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.finance-budget-status-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+}
+.finance-budget-status.is-sufficient .finance-budget-status-icon {
+  background: #d8eadc;
+  color: var(--success);
+}
+.finance-budget-status.is-shortfall .finance-budget-status-icon {
+  background: #f1d2cc;
+  color: var(--danger);
+}
+.finance-budget-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-figures);
+  white-space: nowrap;
+}
+.finance-budget-pill.is-sufficient {
+  background: var(--success);
+  color: #fff;
+}
+.finance-budget-pill.is-shortfall {
+  background: var(--danger);
+  color: #fff;
+}
+.finance-budget-meter-row {
+  display: grid;
+  gap: 7px;
+}
+.finance-budget-meter {
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #ffffffbf;
+  border: 1px solid #00000012;
+}
+.finance-budget-meter > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 320ms var(--ease-out);
+}
+.finance-budget-status.is-sufficient .finance-budget-meter > i {
+  background: var(--success);
+}
+.finance-budget-status.is-shortfall .finance-budget-meter > i {
+  background: var(--danger);
+}
+.finance-budget-figure {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-figures);
+}
+.finance-budget-status.is-sufficient .finance-budget-figure strong {
+  color: var(--success);
+}
+.finance-budget-status.is-shortfall .finance-budget-figure strong {
+  color: var(--danger);
+}
 .finance-report-table tbody th {
   min-width: 220px;
   font-weight: 500;
@@ -586,9 +727,17 @@
   font-weight: 700;
   color: #012d1d;
 }
-.finance-report-over {
+.finance-report-ok,
+.finance-report-table tbody tr.is-total td.finance-report-ok,
+.finance-report-table tfoot td.finance-report-ok {
+  color: var(--success);
+  font-weight: 700;
+}
+.finance-report-over,
+.finance-report-table tbody tr.is-total td.finance-report-over,
+.finance-report-table tfoot td.finance-report-over {
   color: var(--danger);
-  font-weight: 600;
+  font-weight: 700;
 }
 .finance-settle {
   display: grid;
@@ -955,5 +1104,10 @@
   }
   .finance-item-name {
     grid-column: 1 / -1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .finance-budget-meter > i {
+    transition: none;
   }
 }

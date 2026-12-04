@@ -165,8 +165,19 @@
   align-items: center;
   gap: 10px;
 }
-.sepay-bank-title-row h2 {
+.sepay-bank-title-row h2,
+.sepay-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
+  color: var(--green);
+  font-size: 20px;
+}
+.sepay-panel-title svg,
+.api-fund-head h2 svg {
+  flex: none;
+  color: var(--gold-text);
 }
 .sepay-provider-line {
   margin: 0 0 10px;
@@ -175,6 +186,16 @@
 }
 .sepay-provider-line strong {
   color: var(--green);
+}
+.sepay-auth-note {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--gold-border);
+  border-radius: 10px;
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  font-size: var(--text-13, 13px);
+  line-height: 1.55;
 }
 .sepay-empty-note {
   margin: 4px 0 12px;
@@ -186,6 +207,9 @@
 }
 .sepay-bank-panel.is-compact-empty .donation-section-heading {
   margin-bottom: 0;
+}
+.api-banking-grid > .card {
+  border-top: 3px solid var(--gold-border);
 }
 .api-fund-head h2 {
   display: flex;
@@ -224,10 +248,21 @@
     top: 20px;
   }
 }
+.api-donations-page .donation-campaigns.is-single {
+  grid-template-columns: minmax(0, 440px);
+}
+.api-donations-page .donation-campaigns.is-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.api-donations-page .donation-campaign-art {
+  padding: 36px 14px 14px;
+  gap: 8px;
+}
 .donation-campaign-art > .api-campaign-phase {
   position: absolute;
   top: 10px;
-  left: 10px;
+  right: 10px;
+  left: auto;
   padding: 3px 9px;
   border-radius: 999px;
   border: 1px solid #ffffff33;
@@ -620,10 +655,19 @@
   max-width: 50%;
 }
 .sepay-confirmation {
-  padding: 18px;
-  margin: 16px 0;
-  background: var(--surface-muted, #f4f1e9);
+  padding: 16px 18px;
+  margin: 14px 0;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-border);
   border-radius: 12px;
+  color: var(--ink);
+}
+.sepay-confirmation p {
+  color: var(--ink);
+}
+.donation-form.sepay-confirmation {
+  background: var(--paper);
+  border-color: var(--border);
 }
 .sepay-payment-qr {
   display: block;
@@ -652,28 +696,214 @@
 .sepay-payment-result {
   padding: 20px 0;
 }
+/* Hosted SePay dialog: VietLineage deep-green & gold frame wrapping the external partner portal. */
 .donation-dialog.sepay-hosted-dialog {
-  width: min(900px, calc(100vw - 32px));
+  width: min(920px, calc(100vw - 32px));
+  background: var(--surface);
+  border-top: 4px solid var(--gold);
+}
+.sepay-hosted-bridge {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 10px 0 12px;
+  padding: 11px 15px;
+  border: 1px solid var(--gold-border);
+  border-radius: 12px;
+  background: linear-gradient(135deg, #012d1d, #0f3f2c);
+  color: #f7eedc;
+}
+.sepay-hosted-bridge-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid #d9b87966;
+  background: #f4d58d1f;
+  color: var(--gold-light);
+}
+.sepay-hosted-bridge-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.sepay-hosted-bridge-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.sepay-hosted-bridge-title strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff8ea;
+}
+.sepay-hosted-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid #d9b87980;
+  background: #f4d58d26;
+  color: var(--gold-light);
+  font-size: var(--text-12, 12px);
+  font-weight: 600;
+}
+.sepay-hosted-bridge-copy p {
+  margin: 0;
+  font-size: var(--text-13, 13px);
+  line-height: 1.55;
+  color: #e4efe8;
+}
+.sepay-hosted-stage {
+  display: grid;
+  border: 1.5px solid var(--gold-border);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+}
+.sepay-hosted-stage-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--green-soft);
+}
+.sepay-hosted-stage-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--text-13, 13px);
+  font-weight: 600;
+  color: var(--green);
+}
+.sepay-hosted-stage-label svg {
+  color: var(--gold-text);
+  flex: none;
+}
+.sepay-hosted-stage-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-border);
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  font-size: var(--text-12, 12px);
+  font-weight: 600;
+}
+.sepay-hosted-stage-state.is-ready {
+  border-color: #a9c8ad;
+  background: #edf4e9;
+  color: var(--success);
+}
+.sepay-hosted-frame-mat {
+  position: relative;
+  padding: 10px;
+  background: var(--paper);
+}
+.sepay-hosted-loading {
+  position: absolute;
+  inset: 10px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px dashed var(--gold-border);
+  background: var(--surface);
+  color: var(--green);
+  font-size: var(--text-13, 13px);
+  font-weight: 500;
+  pointer-events: none;
 }
 .sepay-hosted-frame {
   display: block;
   width: 100%;
-  height: clamp(320px, calc(100dvh - 320px), 620px);
+  height: clamp(260px, calc(100dvh - 410px), 520px);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  background: white;
+  border-radius: 10px;
+  background: var(--surface);
+  opacity: 0;
+  transition: opacity var(--motion-feedback) var(--ease-out);
+}
+.sepay-hosted-frame.is-loaded {
+  background: #fff;
+  opacity: 1;
+}
+.sepay-hosted-alert {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: var(--text-13, 13px);
+  line-height: 1.6;
+}
+.sepay-hosted-alert.is-danger {
+  border: 1px solid #e0afa6;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.sepay-hosted-alert.is-warning {
+  border: 1px solid var(--gold-border);
+  background: var(--gold-soft);
+  color: var(--gold-text);
+}
+.sepay-hosted-notice {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border: 1px solid #a9c8ad;
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-size: var(--text-13, 13px);
+  line-height: 1.55;
 }
 .sepay-hosted-footer {
+  position: sticky;
+  bottom: -28px;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 14px;
+  margin: 14px -28px -28px;
+  padding: 12px 28px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--paper);
+}
+.sepay-hosted-external {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 2px;
+  color: var(--green);
+  font-size: var(--text-13, 13px);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--gold-border);
+}
+.sepay-hosted-external:hover {
+  text-decoration-color: var(--green);
 }
 @media (max-width: 700px) {
   .sepay-bank-panel {
     padding: 18px;
+  }
+  .sepay-hosted-bridge {
+    padding: 12px 14px;
+  }
+  .sepay-hosted-footer {
+    bottom: -20px;
+    margin: 14px -20px -20px;
+    padding: 12px 20px 16px;
   }
   .sepay-accounts li {
     flex-direction: column;
@@ -688,6 +918,11 @@
   }
   .sepay-payment-details dd {
     margin-bottom: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sepay-hosted-frame {
+    transition: none;
   }
 }
 .refund-totals {
@@ -720,12 +955,13 @@
 .sandbox-payment-form {
   margin-block: 1.5rem;
   padding: 1.25rem;
-  border: 1px solid #d9ccba;
+  border: 1px solid var(--border);
   border-radius: 12px;
-  background: #faf7f0;
+  background: var(--paper);
 }
 .sandbox-payment-form h3 {
   margin-top: 0;
+  color: var(--green);
 }
 .sandbox-payment-form form {
   display: grid;
@@ -735,10 +971,10 @@
   width: 100%;
   min-width: 0;
   padding: 0.8rem;
-  border: 1px solid #b9b1a2;
+  border: 1px solid var(--control-border);
   border-radius: 8px;
-  background: #fff;
-  color: #003b31;
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
 }
 .sandbox-payment-form .button {

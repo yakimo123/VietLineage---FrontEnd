@@ -576,7 +576,11 @@ function PasswordSection() {
               change.reset();
             }}
           />
-          {wrongCurrent && <span className="field-error">Mật khẩu hiện tại chưa đúng.</span>}
+          {wrongCurrent ? (
+            <span className="field-error">Mật khẩu hiện tại chưa đúng.</span>
+          ) : tried && !current ? (
+            <span className="field-error">Hãy nhập mật khẩu hiện tại.</span>
+          ) : null}
         </label>
         <div className="form-grid">
           <label className="field">
@@ -589,6 +593,15 @@ function PasswordSection() {
               aria-invalid={tried && (!valid || same)}
               onChange={(event) => setNext(event.target.value)}
             />
+            {tried && !next ? (
+              <span className="field-error">Hãy nhập mật khẩu mới.</span>
+            ) : tried && !valid ? (
+              <span className="field-error">
+                Mật khẩu mới chưa đáp ứng đủ các yêu cầu bên dưới.
+              </span>
+            ) : tried && same ? (
+              <span className="field-error">Mật khẩu mới phải khác mật khẩu hiện tại.</span>
+            ) : null}
           </label>
           <label className="field">
             Nhập lại mật khẩu mới
@@ -600,7 +613,11 @@ function PasswordSection() {
               aria-invalid={mismatch || (tried && !again)}
               onChange={(event) => setAgain(event.target.value)}
             />
-            {mismatch && <span className="field-error">Mật khẩu nhập lại chưa trùng khớp.</span>}
+            {mismatch ? (
+              <span className="field-error">Mật khẩu nhập lại chưa trùng khớp.</span>
+            ) : tried && !again ? (
+              <span className="field-error">Hãy nhập lại mật khẩu mới để xác nhận.</span>
+            ) : null}
           </label>
         </div>
         <ul className="api-password-rules" aria-label="Yêu cầu mật khẩu">
@@ -884,7 +901,7 @@ function DeactivateCard({
             dòng họ trước khi vô hiệu hóa tài khoản để dòng họ không mất người quản trị.
           </p>
           <div className="inline-actions">
-            <Link className="button button-secondary" to="/administration/permissions">
+            <Link className="button button-secondary" to="/settings/privacy#transfer-ownership">
               Chuyển quyền chủ dòng họ
             </Link>
             <button type="button" className="button button-ghost" disabled>

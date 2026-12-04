@@ -25,7 +25,12 @@
 }
 .members-page .page-heading,
 .member-create-page .page-heading {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
+  align-items: center;
+}
+.member-create-page .page-heading h1 {
+  font-size: 26px;
+  margin-bottom: 4px;
 }
 .members-summary {
   display: grid;
@@ -641,26 +646,27 @@
 .member-create-page {
   max-width: 1200px;
   margin: 0 auto;
+  padding-bottom: 72px;
   container: member-form-page / inline-size;
 }
 .member-create-form {
-  padding: 24px;
+  padding: 18px 22px;
   background: #fbf8f1;
   box-shadow: var(--shadow-panel);
 }
 .member-create-form section + section {
-  padding-top: 28px;
+  padding-top: 24px;
   border-top: 1px solid #d8cebc;
-  margin-top: 28px;
+  margin-top: 24px;
 }
 .member-create-form h2 {
-  margin-bottom: 18px;
-  font-size: 20px;
+  margin-bottom: 10px;
+  font-size: 19px;
 }
 .member-form-helper {
   font-size: 12px;
-  line-height: 1.8;
-  margin-bottom: 22px;
+  line-height: 1.6;
+  margin-bottom: 14px;
 }
 .member-basic-layout {
   display: grid;

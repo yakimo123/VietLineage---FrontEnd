@@ -126,7 +126,7 @@ function EventCard({
           Xem chi tiết
         </Link>
         {owner && event.status !== 'CANCELLED' && (
-          <Link className="button button-primary" to={`/events/${event.id}/edit`}>
+          <Link className="button button-ghost" to={`/events/${event.id}/edit`}>
             <Pencil size={16} aria-hidden="true" />
             Chỉnh sửa
           </Link>

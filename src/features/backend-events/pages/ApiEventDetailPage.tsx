@@ -165,9 +165,9 @@ export function ApiEventDetailPage() {
   const date = eventDateParts(event.startTime);
   const memorial = event.type === 'MEMORIAL';
   const generation = member ? people.facts?.generations.of.get(member.id) : undefined;
-  // The server names the organizer by account only, and shows another account's name to nobody.
+  // The server names the organizer by account only; show a clear clan label until organizerName is returned.
   const mine = session?.user.id != null && event.organizerId === Number(session.user.id);
-  const organizer = mine ? 'Bạn' : 'Thành viên đã tạo sự kiện';
+  const organizer = mine ? 'Bạn' : 'Ban quản trị dòng họ';
   const responsible =
     event.responsibleName ||
     (event.responsibleUserId ? 'Tài khoản được giao phụ trách' : 'Chưa phân công');

@@ -191,7 +191,7 @@ test('a manager confirms a waiting donation with the bank statement, and the led
   await expect(dialog.getByLabel('Số tiền đã nhận')).toHaveValue('400.000');
   await submit.click();
   await expect(dialog.getByRole('alert')).toContainText(
-    'Số tiền nhận khác số đã đăng ký cần người đóng góp đồng ý trước',
+    'Số tiền thực nhận phải khớp số đã đăng ký',
   );
   await dialog.getByLabel('Số tiền đã nhận').fill('500000');
   await expect(dialog.getByLabel('Số tiền đã nhận')).toHaveValue('500.000');
@@ -360,7 +360,7 @@ test('while the clan bank is not approved, a confirmation says so plainly and ch
   await fillDateTime(dialog, 'Ngày giờ tiền vào tài khoản', '2026-11-10T08:30');
   await dialog.getByLabel('Ghi chú đối chiếu').fill('Đã đối chiếu sao kê.');
   await dialog.getByRole('button', { name: 'Xác nhận đã nhận tiền' }).click();
-  await expect(dialog.getByText('Xác nhận theo sao kê đang hoàn thiện')).toBeVisible();
+  await expect(dialog.getByText('Chưa thể ghi nhận đối chiếu sao kê')).toBeVisible();
   await expect(dialog).toContainText('chưa được phê duyệt');
   await expect(dialog).toContainText('Chưa có thay đổi nào được ghi');
   expect(writes).toEqual(['proof', 'review']);

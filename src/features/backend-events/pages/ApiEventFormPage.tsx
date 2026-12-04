@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -262,9 +262,10 @@ function EventForm({ event }: { event?: ServerEvent }) {
     message.includes('ngày đã qua') ||
     message === END_BEFORE_START;
 
+  const submittingRef = useRef(false);
   const submit = async (publish: boolean, submitEvent?: FormEvent) => {
     submitEvent?.preventDefault();
-    if (busy || blocked) return;
+    if (submittingRef.current || busy || blocked) return;
     setError('');
     setMerged('');
     let input: ReturnType<typeof build>;
@@ -274,6 +275,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
       setError(cause instanceof Error ? cause.message : 'Thông tin chưa hợp lệ.');
       return;
     }
+    submittingRef.current = true;
     setBusy(true);
     try {
       if (place) {
@@ -310,6 +312,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
       if (base && cause instanceof ApiError && [404, 409].includes(cause.status))
         void client.invalidateQueries({ queryKey: ['api', userId, 'event', clanId, base.id] });
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };
@@ -342,11 +345,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
           {merged}
         </p>
       )}
-      <form
-        onSubmit={(submitEvent) => void submit(!base || status === 'DRAFT', submitEvent)}
-        noValidate
-        aria-busy={busy}
-      >
+      <form onSubmit={(submitEvent) => void submit(false, submitEvent)} noValidate aria-busy={busy}>
         <fieldset disabled={busy} className="api-form-fieldset">
           <div className="event-form-layout">
             <div className="event-form-sections">
