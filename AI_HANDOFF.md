@@ -2688,3 +2688,8 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Hộp xuất “Phả đồ tranh treo” có 4 họa tiết rồng có sẵn, cho tải ảnh JPEG/PNG/WebP riêng và bỏ ảnh; ảnh chỉ áp dụng cho bản xuất. Bấm thành viên trên cây hiện ảnh profile nếu có.
 - FE graph-node schema nhận `avatarUrl`; BE graph response truyền ảnh từ FamilyMember qua snapshot/mapper để ảnh thực sự đến được trình duyệt. Dùng lại ảnh rồng có sẵn trong `public/assets`; cũng có thể tải ảnh trang trí riêng.
 - Kiểm chứng FE: typecheck, ESLint 3 file, Prettier 3 file và production build: PASS. Chưa chạy browser/test suite. BE `FamilyGraphMapperTest` chưa chạy vì checkout không có `mvn` hoặc `mvnw.cmd`; cần chạy lại khi có Maven. Các thay đổi lời mời/hộp thư nhắc lịch đã được xác minh trước đó: focused BE 56/56 PASS.
+
+## 05/12/2026 — Vercel reload route 404
+
+- Thêm `vercel.json` ở gốc FE: `/api/v1/:path*` proxy tới BE production trước, các URL ứng dụng còn lại rewrite về `/index.html` để `createBrowserRouter` xử lý khi tải lại trang.
+- Verify: JSON và thứ tự rewrite PASS; Prettier riêng `vercel.json` PASS; FE typecheck, unit test, build, build:mock và check:api-build PASS. Full lint còn 23 lỗi nền trong file tạm; full format:check còn 865 file cũ chưa đạt lúc chạy lần đầu, sau đó đã format riêng `vercel.json`. Chưa deploy/kiểm tra URL production; cần đưa cấu hình vào deployment FE.
