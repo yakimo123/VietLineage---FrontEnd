@@ -125,6 +125,119 @@ test('a report waiting for an independent reviewer stays private and offers no o
   expect(traffic.misses).toEqual([]);
 });
 
+test('a report names the people of its own tree, whichever tree is being viewed', async ({
+  page,
+}) => {
+  const rec = recording('owner');
+  const trees = '/family-trees?clanId=3&page=0&size=50';
+  const viewed = (rec.reads[trees]!.body as { data: { content: { id: number }[] } }).data
+    .content[0]!;
+  const person = (id: number, fullName: string, gender: 'MALE' | 'FEMALE') => ({
+    id,
+    fullName,
+    gender,
+    lifeStatus: 'ALIVE',
+    archived: false,
+  });
+  const drawing = (treeId: number, nodes: unknown[], edges: unknown[] = []) =>
+    answer(200, {
+      treeId,
+      version: 1,
+      direction: 'FAMILY',
+      depth: 20,
+      nodes,
+      edges,
+      limitReached: false,
+      hasMore: false,
+      completeness: 'SCOPE_COMPLETE',
+    });
+  const about = (id: number, target: Record<string, unknown>) => {
+    const row = { ...receipt, id, reviewAvailability: 'AVAILABLE' };
+    const content = { target, reasonCode: 'OTHER', description: 'Nội dung cần đối chiếu.' };
+    return {
+      row,
+      queued: { ...row, contentAvailable: true, target, reasonCode: 'OTHER' },
+      detail: answer(200, { ...row, submittedContent: { ...content, concernsOwner: false } }),
+    };
+  };
+  // Received by the clan: two about its second tree (4), one about the tree being viewed (3).
+  const sister = about(30, { type: 'FAMILY_MEMBER', treeId: 4, memberId: 41 });
+  const link = about(31, { type: 'FAMILY_RELATIONSHIP', treeId: 4, relationshipId: 43 });
+  const near = about(32, { type: 'FAMILY_MEMBER', treeId: 3, memberId: 9 });
+  // Sent by this account: the second tree, a tree of another clan, and a tree now closed to it.
+  const brother = about(33, { type: 'FAMILY_MEMBER', treeId: 4, memberId: 42 });
+  const elsewhere = about(34, { type: 'FAMILY_MEMBER', treeId: 1, memberId: 11 });
+  const closed = about(35, { type: 'FAMILY_MEMBER', treeId: 9, memberId: 91 });
+  const traffic = await serve(page, rec, {
+    [`GET ${trees}`]: answer(
+      200,
+      paged([viewed, { ...viewed, id: 4, name: 'Gia phả họ Lê Đình — chi thứ' }], 50),
+    ),
+    'GET /family-trees/4/members/search': answer(200, paged([], 1)),
+    'GET /family-trees/4/graph': drawing(
+      4,
+      [person(41, 'Đỗ Thị Sen', 'FEMALE'), person(42, 'Lê Đình Phúc', 'MALE')],
+      [
+        {
+          id: 43,
+          version: 0,
+          fromMemberId: 41,
+          toMemberId: 42,
+          type: 'PARENT_CHILD',
+          kind: 'BIOLOGICAL',
+          role: 'MOTHER',
+        },
+      ],
+    ),
+    'GET /family-trees/1/graph': drawing(1, [person(11, 'Nguyễn Văn Khoa', 'MALE')]),
+    'GET /family-trees/9/graph': answer(403, null, 'ACCESS_DENIED'),
+    'GET /clans/3/reports': answer(200, paged([sister.queued, link.queued, near.queued], 12)),
+    'GET /clans/3/reports/30': sister.detail,
+    'GET /clans/3/reports/31': link.detail,
+    'GET /clans/3/reports/32': near.detail,
+    'GET /reports/me': answer(200, paged([brother.row, elsewhere.row, closed.row], 12)),
+    'GET /reports/me/33': brother.detail,
+    'GET /reports/me/34': elsewhere.detail,
+    'GET /reports/me/35': closed.detail,
+  });
+  await signIn(page, rec);
+  await page.waitForLoadState('networkidle');
+  const readAtHome = traffic.calls.length;
+  const card = (id: number) => page.locator(`[data-list-key="report:${id}"]`);
+  const subject = (id: number) => card(id).getByRole('heading', { level: 3 });
+  for (const [screen, search] of [
+    ['/administration/approvals?section=reports', 'Tìm phản ánh'],
+    ['/requests?tab=queue', 'Tìm trong danh sách'],
+  ] as const) {
+    await go(page, screen);
+    await expect(subject(30)).toHaveText('Đỗ Thị Sen');
+    await expect(subject(30).getByRole('link')).toHaveAttribute('href', '/members/41');
+    await expect(subject(31)).toHaveText('Đỗ Thị Sen là mẹ của Lê Đình Phúc');
+    await expect(subject(32)).toHaveText('Lê Đình Hòa');
+    await expect(subject(32).getByRole('link')).toHaveAttribute('href', '/members/9');
+    // Searching by that name finds them as well.
+    await page.getByLabel(search, { exact: true }).fill('do thi sen');
+    await expect(card(32)).toHaveCount(0);
+    await expect(card(30)).toBeVisible();
+    await expect(card(31)).toBeVisible();
+  }
+  await go(page, '/requests');
+  await page.getByLabel('Tìm trong danh sách', { exact: true }).fill('');
+  await expect(subject(33)).toHaveText('Lê Đình Phúc');
+  await expect(subject(33).getByRole('link')).toHaveAttribute('href', '/members/42');
+  // A profile of another clan does not open from here, so it is named without a link.
+  await expect(subject(34)).toHaveText('Nguyễn Văn Khoa');
+  await expect(subject(34).getByRole('link')).toHaveCount(0);
+  await expect(subject(35)).toHaveText('Hồ sơ trong gia phả');
+  await expectPlainWords(page, 'reports about several trees');
+  // The tree being viewed was read by the home page; these screens share that answer.
+  expect(traffic.calls.slice(readAtHome).map((call) => call.path)).not.toContain(
+    '/family-trees/3/graph',
+  );
+  expect(traffic.writes).toEqual([]);
+  expect(traffic.misses).toEqual([]);
+});
+
 test('a conclusion refused because the content changed keeps the note and is not retried blindly', async ({
   page,
 }) => {

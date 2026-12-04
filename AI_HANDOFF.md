@@ -14,7 +14,7 @@
 - DB local đã backup + rehearsal rồi Flyway V25, dữ liệu donation/refund giữ nguyên; BE8080 Java17 trong IntelliJ có API mới, FE5173 hoạt động. H2/mailbox/probe/nativePG tạm đã dừng, cloneDB đã xóa, backup retained. Artifacts E:/SEP_490/target/event-responsibility-2026-11-17.
 - Chưa commit/push; nhánh codex/donation-sepay-refunds, giữ fix snapshot donation local và stash. FE chỉ push nhánh riêng khi user yêu cầu. Contract/validation chi tiết BE docs/event-responsibility-2026-11-17.md.
 
-Cập nhật: **04/12/2026 (tối) — Claude: soát và sửa gói Antigravity để lại trong máy (55 tệp: gọn màn 720p, thẻ dự trù thu – chi, bàn giao quyền chủ họ, trang hồ sơ đã lưu trữ). 7/7 cổng đạt, unit 1.443, API như CI 435 đạt/0 lỗi, mock 315 đạt/1 lỗi có sẵn trên `main`. Duy đã cho push lên `main`.** Xem mục cuối; các mục trước giữ làm lịch sử.
+Cập nhật: **05/12/2026 (1 giờ) — Claude: sửa 4 chỗ hội đồng sẽ thấy (câu xưng hô cây miền Nam và tên người trên thẻ phản ánh là code FE, Duy đã cho push lên `main`; mô tả nguồn và tọa độ nhà thờ là dữ liệu Docker, đã ghi). Kịch bản demo dùng bản ghi "05/12/2026 (lần 2)", cây gia phả đã TẮT lại với khách, có một đợt đóng góp mẫu ở trạng thái bản nháp. 7/7 cổng đạt, unit 1.443, API như CI 436 đạt, mock 315 đạt; mỗi bộ đỏ một bài chập chờn, không do phần mới. Trước đó, tối 04/12: gói Antigravity đã soát, sửa và đẩy lên `main` (`724ab71`).** Xem mục cuối; các mục trước giữ làm lịch sử.
 
 ## 14/11/2026 — Thiết kế lại hộp nhiệm kỳ ban liên lạc
 
@@ -2640,3 +2640,34 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   - Khôi phục: chủ họ mở `/members/903029` (hoặc 903030, 903031), phần "Quản lý hồ sơ", bấm "Khôi phục hồ sơ". Quan hệ cũ hiện lại cùng hồ sơ.
   - Sao lưu ngay trước khi ghi: `truoc-luu-tru-3-ho-so-2026-12-04.dump` trong `db-backup/`.
   - Docker khởi động lại lúc 20:54 có chạy lại `seed`. `seed.sql` chỉ `ON CONFLICT DO NOTHING`, nên không ghi đè dữ liệu demo và không bật lại hồ sơ đã lưu trữ.
+
+## Claude — 05/12/2026 (1 giờ): sửa 4 chỗ hội đồng sẽ thấy, kịch bản demo khớp Docker
+
+- Duy yêu cầu: "Sửa luôn" (khuya 04/12, kịch bản khớp Docker), "Tạo đợt mẫu", rồi "Sửa luôn" cho 4 chỗ hội đồng sẽ thấy trên màn hình, rồi "Push". Commit/push: Duy cho push ngày 05/12, đẩy thẳng `main` 2 commit: câu xưng hô, rồi thẻ phản ánh kèm bàn giao này.
+- Đã đổi code FE (5 tệp, thêm 2 tệp test):
+  - `backend-members/ApiRelationshipPage.tsx`: kết luận Tra xưng hô và tệp tải về viết theo cách gọi, ví dụ "Trần Minh An gọi Nguyễn Văn Thành là cậu. Ngược lại, Nguyễn Văn Thành gọi Trần Minh An là con." Trước đó chữ "con" bị ghép vào mẫu "A là … của B", nên cây miền Nam ghi An là con của Thành.
+  - `backend-reports/pages/report-subject.ts` (mới): hook `useReportSubjects` tra tên người hoặc quan hệ trong chính cây của phản ánh, dù đang xem cây khác. Hồ sơ thuộc dòng họ khác chỉ hiện tên, không có liên kết. Phản ánh mà BE giấu nội dung thì không tra gì.
+  - `AdminReportQueue.tsx`, `ApiRequestsPage.tsx`: dùng chung hook trên, bỏ hai hàm `subjectOf` chép đôi. Thẻ không còn chỉ ghi "Hồ sơ trong gia phả" khi khác cây, và ô tìm cũng tìm được theo tên đó.
+  - `backend-genealogy/queries.ts`: tách `treeGraphQuery` ra khỏi `useTreeGraph`, giữ nguyên khóa cache nên không đọc lại cây đã có.
+  - `backend-relationship-recovery.spec.ts`, `reports-contract.spec.ts`: mỗi tệp thêm một bài, cả hai đỏ trên code cũ.
+- Đã ghi vào Docker qua màn hình của chủ họ, lần nào cũng sao lưu trước (`CAP/VietLineage-Audit-2026-11-29/db-backup/`):
+  - `guestTreeIds: []`: khách KHÔNG còn xem được cây 900001 (mục 04/12 ghi "đã bật" không còn đúng). Lời giới thiệu trang họ Trần: "ba đời, gần ba mươi người". Sao lưu: `truoc-sua-kich-ban-2026-12-04.dump`.
+  - Đợt đóng góp mẫu id 1 "Quỹ khuyến học họ Trần năm 2027": Bản nháp, 30.000.000 đ, 01/01–31/03/2027, chưa có tài khoản nhận, chỉ chủ họ thấy. Sao lưu: `truoc-dot-dong-gop-mau-2026-12-04.dump` (app không có nút xóa bản nháp, muốn bỏ thì khôi phục bản này).
+  - Mô tả nguồn "Bản sao giấy khai sinh của An" ở cả ba cây (`source_evidences` 900001–900003) không còn câu thử của lập trình viên. "Nhà thờ họ Trần" (`locations` id 1) có tọa độ 15.9824858, 108.1892959, nên trang sự kiện hết câu nhắc. Sao lưu: `truoc-sua-nguon-va-toa-do-2026-12-05.dump`.
+  - `ban-demo-chuan-2026-12-05.dump`: đúng trạng thái dùng để demo. Hỏng dữ liệu thì khôi phục bản này. Ảnh nằm ở MinIO, `minio-truoc-44effb8-2026-12-04.tar.gz` vẫn đủ (40/40 tệp, soát 05/12).
+- Ba tệp kịch bản trong `CAP/` (bản gốc ở `VietLineage-Audit-2026-11-29/kich-ban-cu-2026-12-04/`):
+  - Kịch bản 4 người và tệp gợi ý: dùng bản ghi "05/12/2026 (lần 2)". Câu xưng hô, Hình 1.5 và tên trên thẻ phản ánh theo code mới, nên máy nào chưa kéo `main` sẽ thấy khác kịch bản.
+  - Bài thuyết trình trang dòng họ: giữ bản 04/12.
+- Kiểm tra trên đúng code cuối:
+  - 7/7 cổng đạt, unit 157 tệp / 1.443 test. Cổng định dạng chạy với `--end-of-line auto`.
+  - API như CI (chromium, 4 worker, 57 tệp): 396 + 40 đạt, 8 bỏ qua, 1 đỏ: `backend-tree-motion` "with reduced motion nothing moves…". Bài này đếm hoạt cảnh 0,01 ms mà không chờ, nên đỏ khi máy tải nặng; chạy lại riêng 52/52 đạt.
+  - Mock desktop: 315 đạt, 472 bỏ qua, 1 đỏ: `desktop-notifications-reliability` "expired account drops queued preference writes…", trang về `chrome-error://` khi mất mạng. Chạy xen kẽ 24 lần mỗi bên: `main` sạch (`724ab71`) đỏ 11, code này đỏ 12, nên là lỗi có sẵn.
+  - Docker, chỉ đọc, 1280×720, đang chọn cây miền Nam: thẻ phản ánh của chủ họ và của thành viên ghi "Trần Minh An", bấm vào thì mở hồ sơ và tự đổi về cây miền Bắc. Tra xưng hô đúng ở cả cây Bắc và Nam.
+- Cần nhớ khi demo:
+  - App nhớ cây đang chọn. Hiếu đổi sang cây miền Nam ở bước 5 thì phải đổi về miền Bắc trước khi bàn giao.
+  - Lời nhắc giỗ cụ Đức (BE gửi tự động) tới hạn 08:00 ngày 06/12 và 08:00 ngày 12/12; trước đó Hộp thư Thông báo trống. Chưa quan sát được lời nhắc thật.
+  - Sự kiện, tài chính, ảnh phục hồi, trang dòng họ và đợt đóng góp mẫu chỉ có trong Docker máy Duy, không có trong `seed.sql`. Máy khác muốn tập đúng số thì phải khôi phục bản sao lưu.
+- Còn dở: ô giờ "Kết thúc" trong hộp thoại tạo đợt đóng góp tràn khoảng 7px ở màn rộng 1280. Chưa có lệnh sửa.
+- Bước tiếp theo:
+  1. Xem CI trên GitHub của lần đẩy này. Đỏ ngay từ đầu kèm thông báo thanh toán là do hết phút Actions, không phải do code.
+  2. Cả nhóm kéo `main`, rồi tập demo trọn vẹn trên Docker máy Duy trước 08/12.

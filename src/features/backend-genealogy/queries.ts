@@ -129,19 +129,29 @@ export function useSiblingOrders(treeId: number | undefined) {
   });
 }
 
+/** One tree's drawing; screens that read it this way share one answer. */
+export const treeGraphQuery = (
+  userId: string,
+  treeId: number | undefined,
+  scope: GraphScope | null = null,
+  includeArchived = false,
+) => ({
+  queryKey: ['api', userId, 'graph', treeId, scope, includeArchived],
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    genealogyApi.graph(treeId!, scope, signal, includeArchived),
+  enabled: Boolean(treeId),
+  retry: false,
+  staleTime: 15_000,
+});
+
 export function useTreeGraph(
   treeId: number | undefined,
   scope: GraphScope | null = null,
   options: { keepShown?: boolean; includeArchived?: boolean } = {},
 ) {
   const { userId } = useApiClan();
-  const { includeArchived = false } = options;
   return useQuery({
-    queryKey: ['api', userId, 'graph', treeId, scope, includeArchived],
-    queryFn: ({ signal }) => genealogyApi.graph(treeId!, scope, signal, includeArchived),
-    enabled: Boolean(treeId),
-    retry: false,
-    staleTime: 15_000,
+    ...treeGraphQuery(userId, treeId, scope, options.includeArchived),
     // `keepShown`: a new scope, person or depth keeps the drawing on screen (marked as updating)
     // until the server answers. The tree page mounts one observer per tree and account, so the
     // drawing kept is always of the same tree.

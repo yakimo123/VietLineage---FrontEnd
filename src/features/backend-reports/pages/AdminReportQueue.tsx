@@ -4,13 +4,9 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
-  BookOpenText,
   CheckCheck,
-  Flag,
-  Globe2,
   Hourglass,
   LockKeyhole,
-  Network,
   Search,
   ShieldCheck,
   X,
@@ -20,10 +16,9 @@ import { formatServerDateTime } from '@/features/backend-clan/model';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { foldVietnamese } from '@/features/backend-members/MemberPicker';
-import { useTreeFacts } from '@/features/backend-members/queries';
-import { relationSentence } from '@/features/backend-admin/proposal-view';
 import type { ReportDetail } from '../model';
 import { useReportDetails, useReportQueue } from './queries';
+import { useReportSubjects, type SubjectOf } from './report-subject';
 import {
   availabilityNote,
   isOpen,
@@ -40,7 +35,6 @@ import { ReviewDialog } from './ReportDialogs';
 import '@/features/requests/requests.css';
 import './api-requests.css';
 
-type Facts = ReturnType<typeof useTreeFacts>['facts'];
 type QueueRow = {
   id: number;
   version: number;
@@ -56,62 +50,16 @@ type QueueRow = {
 
 const when = (value?: string | null) => formatServerDateTime(value) ?? 'chưa rõ thời gian';
 
-function subjectOf(target: ReportTarget | null | undefined, facts: Facts, treeId?: number) {
-  if (!target)
-    return { title: 'Nội dung phản ánh', icon: Flag, href: undefined, person: undefined };
-  if (target.type === 'FAMILY_MEMBER') {
-    const person = target.treeId === treeId ? facts?.byId.get(target.memberId) : undefined;
-    return {
-      title: person?.fullName ?? 'Hồ sơ trong gia phả',
-      icon: Flag,
-      href: person ? `/members/${target.memberId}` : undefined,
-      person: person?.fullName,
-    };
-  }
-  if (target.type === 'FAMILY_RELATIONSHIP') {
-    const edge =
-      target.treeId === treeId
-        ? facts?.graph.edges.find((item) => item.id === target.relationshipId)
-        : undefined;
-    const title = edge
-      ? relationSentence(
-          {
-            fromMemberId: edge.fromMemberId,
-            toMemberId: edge.toMemberId,
-            relationshipType: edge.type,
-            parentRole: edge.role,
-            parentageKind: edge.kind,
-            partnershipState: edge.partnershipState,
-          },
-          (id) => facts?.byId.get(id)?.fullName ?? 'Người trong cây',
-          (id) => facts?.byId.get(id)?.gender,
-        )
-      : 'Một quan hệ trong gia phả';
-    return { title, icon: Network, href: '/relationships', person: undefined };
-  }
-  if (target.type === 'POST') {
-    return {
-      title: 'Bài viết trên trang dòng họ',
-      icon: BookOpenText,
-      href: `/website?post=${encodeURIComponent(target.postSlug)}`,
-      person: undefined,
-    };
-  }
-  return { title: 'Trang dòng họ', icon: Globe2, href: '/website', person: undefined };
-}
-
 function AdminQueueCard({
   item,
   detail,
-  facts,
-  treeId,
+  subjectOf,
   userId,
   onReview,
 }: {
   item: QueueRow;
   detail: UseQueryResult<ReportDetail> | undefined;
-  facts: Facts;
-  treeId?: number;
+  subjectOf: SubjectOf;
   userId: string;
   onReview: (report: ReportDetail, mode: 'start' | 'conclude') => void;
 }) {
@@ -119,7 +67,7 @@ function AdminQueueCard({
   const content = detail?.data?.submittedContent;
   const reviewer = detail?.data?.review?.reviewerId;
   const subject = item.contentAvailable
-    ? subjectOf(item.target, facts, treeId)
+    ? subjectOf(item.target)
     : { title: 'Nội dung được giữ kín', icon: LockKeyhole, href: undefined, person: undefined };
   const Icon = subject.icon;
   return (
@@ -197,7 +145,7 @@ function AdminQueueCard({
 
 /** Owner moderation queue for clan reports inside the Processing Center. */
 export function AdminReportQueue() {
-  const { clanId, userId, tree } = useActiveClan();
+  const { clanId, userId } = useActiveClan();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
@@ -205,7 +153,6 @@ export function AdminReportQueue() {
   const [review, setReview] = useState<{ report: ReportDetail; mode: 'start' | 'conclude' } | null>(
     null,
   );
-  const facts = useTreeFacts(tree?.id).facts;
   const queue = useReportQueue(clanId, true);
   const items = useMemo(
     () => queue.data?.pages.flatMap((page) => page.content) ?? [],
@@ -215,11 +162,15 @@ export function AdminReportQueue() {
     items.filter((item) => item.contentAvailable),
     clanId,
   );
+  const subjectOf = useReportSubjects(
+    items.map((item) => item.target),
+    'Nội dung phản ánh',
+  );
   const words = foldVietnamese(search);
   const shown = items.filter((item) => {
     if (status !== 'all' && item.status !== status) return false;
     if (!words) return true;
-    const title = subjectOf(item.target, facts, tree?.id).title;
+    const title = subjectOf(item.target).title;
     const description = details.get(item.id)?.data?.submittedContent?.description ?? '';
     return foldVietnamese(`${title} ${description}`).includes(words);
   });
@@ -309,8 +260,7 @@ export function AdminReportQueue() {
               key={item.id}
               item={item}
               detail={details.get(item.id)}
-              facts={facts}
-              treeId={tree?.id}
+              subjectOf={subjectOf}
               userId={userId}
               onReview={(report, mode) => setReview({ report, mode })}
             />

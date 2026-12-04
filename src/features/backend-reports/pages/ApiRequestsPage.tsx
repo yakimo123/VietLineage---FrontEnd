@@ -4,17 +4,14 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
-  BookOpenText,
   CheckCheck,
   CircleAlert,
   ClipboardList,
   Clock3,
   FilePenLine,
   Flag,
-  Globe2,
   Hourglass,
   LockKeyhole,
-  Network,
   Plus,
   Search,
   ShieldCheck,
@@ -37,6 +34,7 @@ import {
 } from '@/features/backend-admin/proposal-view';
 import type { ReportDetail } from '../model';
 import { useMyReports, useReportDetails, useReportQueue, useTreeProposals } from './queries';
+import { useReportSubjects, type SubjectOf } from './report-subject';
 import {
   availabilityNote,
   isOpen,
@@ -81,66 +79,21 @@ const proposalOutcome: Record<string, string> = {
 };
 const when = (value?: string | null) => formatServerDateTime(value) ?? 'chưa rõ thời gian';
 
-/** Who or what a report is about, in words and with a link when the page exists. */
-function subjectOf(target: ReportTarget | null | undefined, facts: Facts, treeId?: number) {
-  if (!target) return { title: 'Nội dung đã gửi', icon: Flag, href: undefined, person: undefined };
-  if (target.type === 'FAMILY_MEMBER') {
-    const person = target.treeId === treeId ? facts?.byId.get(target.memberId) : undefined;
-    return {
-      title: person?.fullName ?? 'Hồ sơ trong gia phả',
-      icon: Flag,
-      href: person ? `/members/${target.memberId}` : undefined,
-      person: person?.fullName,
-    };
-  }
-  if (target.type === 'FAMILY_RELATIONSHIP') {
-    const edge =
-      target.treeId === treeId
-        ? facts?.graph.edges.find((item) => item.id === target.relationshipId)
-        : undefined;
-    const title = edge
-      ? relationSentence(
-          {
-            fromMemberId: edge.fromMemberId,
-            toMemberId: edge.toMemberId,
-            relationshipType: edge.type,
-            parentRole: edge.role,
-            parentageKind: edge.kind,
-            partnershipState: edge.partnershipState,
-          },
-          (id) => facts?.byId.get(id)?.fullName ?? 'Người trong cây',
-          (id) => facts?.byId.get(id)?.gender,
-        )
-      : 'Một quan hệ trong gia phả';
-    return { title, icon: Network, href: '/relationships', person: undefined };
-  }
-  if (target.type === 'POST')
-    return {
-      title: 'Bài viết trên trang dòng họ',
-      icon: BookOpenText,
-      href: `/website?post=${encodeURIComponent(target.postSlug)}`,
-      person: undefined,
-    };
-  return { title: 'Trang dòng họ', icon: Globe2, href: '/website', person: undefined };
-}
-
 function Subject({
   target,
-  facts,
-  treeId,
+  subjectOf,
   line,
   hidden = false,
 }: {
   target: ReportTarget | null | undefined;
-  facts: Facts;
-  treeId?: number;
+  subjectOf: SubjectOf;
   line: string;
   /** The owner may not read this report: name nothing about its subject. */
   hidden?: boolean;
 }) {
   const subject = hidden
     ? { title: 'Nội dung được giữ kín', icon: LockKeyhole, href: undefined, person: undefined }
-    : subjectOf(target, facts, treeId);
+    : subjectOf(target);
   const Icon = subject.icon;
   return (
     <div className="requests-subject">
@@ -171,13 +124,11 @@ function WaitingNote({ text }: { text: string }) {
 function MyReportCard({
   report,
   detail,
-  facts,
-  treeId,
+  subjectOf,
 }: {
   report: Receipt;
   detail: UseQueryResult<ReportDetail> | undefined;
-  facts: Facts;
-  treeId?: number;
+  subjectOf: SubjectOf;
 }) {
   const content = detail?.data?.submittedContent;
   const note = isOpen(report.status)
@@ -194,8 +145,7 @@ function MyReportCard({
       </div>
       <Subject
         target={content?.target}
-        facts={facts}
-        treeId={treeId}
+        subjectOf={subjectOf}
         line={`Bạn đã gửi · ${when(report.submittedAt)}`}
       />
       {detail?.isPending ? (
@@ -230,8 +180,7 @@ function MyReportCard({
 function QueueCard({
   item,
   detail,
-  facts,
-  treeId,
+  subjectOf,
   userId,
   onReview,
 }: {
@@ -241,8 +190,7 @@ function QueueCard({
     reasonCode?: string | null;
   };
   detail: UseQueryResult<ReportDetail> | undefined;
-  facts: Facts;
-  treeId?: number;
+  subjectOf: SubjectOf;
   userId: string;
   onReview: (report: ReportDetail, mode: 'start' | 'conclude') => void;
 }) {
@@ -261,8 +209,7 @@ function QueueCard({
       <Subject
         target={item.contentAvailable ? item.target : null}
         hidden={!item.contentAvailable}
-        facts={facts}
-        treeId={treeId}
+        subjectOf={subjectOf}
         line={`Nhận lúc ${when(item.submittedAt)}`}
       />
       {item.contentAvailable && (
@@ -469,10 +416,17 @@ export function ApiRequestsPage() {
   const activeTab: Tab = tab === 'queue' && !owner ? 'mine' : tab;
   const tabGlide = useGlide<HTMLDivElement>(activeTab);
 
+  const subjectOf = useReportSubjects(
+    [
+      ...myReports.map((report) => myDetails.get(report.id)?.data?.submittedContent?.target),
+      ...queueItems.map((item) => item.target),
+    ],
+    'Nội dung đã gửi',
+  );
   const words = foldVietnamese(search);
   const matches = (text: string) => !words || foldVietnamese(text).includes(words);
   const textOfReport = (target: ReportTarget | null | undefined, description = '') =>
-    `${subjectOf(target, facts, tree?.id).title} ${description}`;
+    `${subjectOf(target).title} ${description}`;
   const shownMine = myReports.filter((report) => {
     const content = myDetails.get(report.id)?.data?.submittedContent;
     return (
@@ -716,8 +670,7 @@ export function ApiRequestsPage() {
                 key={report.id}
                 report={report}
                 detail={myDetails.get(report.id)}
-                facts={facts}
-                treeId={tree?.id}
+                subjectOf={subjectOf}
               />
             ))}
             {mine.hasNextPage && (
@@ -810,8 +763,7 @@ export function ApiRequestsPage() {
               key={item.id}
               item={item}
               detail={queueDetails.get(item.id)}
-              facts={facts}
-              treeId={tree?.id}
+              subjectOf={subjectOf}
               userId={userId}
               onReview={(report, mode) => setReview({ report, mode })}
             />
