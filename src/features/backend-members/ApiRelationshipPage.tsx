@@ -354,12 +354,13 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
             </div>
             <div className="relationship-conclusion">
               <h3>{callsTo.charAt(0).toUpperCase() + callsTo.slice(1)}</h3>
+              {/* These are forms of address: a southern uncle says “con” to his nephew. */}
               <p>
-                <strong>{to.fullName}</strong> là {callsTo} của <strong>{from.fullName}</strong>.
+                <strong>{from.fullName}</strong> gọi <strong>{to.fullName}</strong> là {callsTo}.
                 {callsFrom && (
                   <>
                     {' '}
-                    Ngược lại, {from.fullName} là {callsFrom} của {to.fullName}.
+                    Ngược lại, {to.fullName} gọi {from.fullName} là {callsFrom}.
                   </>
                 )}
               </p>
@@ -531,7 +532,7 @@ function downloadSummary(
   const lines = [
     'VietLineage — Kết quả tra cứu quan hệ',
     '',
-    `${to.fullName} là ${term} của ${from.fullName}.`,
+    `${from.fullName} gọi ${to.fullName} là ${term}.`,
     '',
     'Đường dẫn quan hệ:',
     ...walk.map((person, index) =>

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import {
   answer,
@@ -216,7 +217,9 @@ for (const [label, title] of [
     await go(page, '/relationships?from=9&to=18');
     await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
     const conclusion = page.locator('.relationship-conclusion');
-    await expect(conclusion).toContainText('là cháu của');
+    await expect(conclusion.locator('p')).toHaveText(
+      `Lê Đình Hòa gọi Lê Đình Khang là ${title.toLowerCase()}. Ngược lại, Lê Đình Khang gọi Lê Đình Hòa là cháu.`,
+    );
     await expect(conclusion).not.toContainText(' họ');
     await expect(conclusion).not.toContainText('(');
     expect(errors).toEqual([]);
@@ -224,3 +227,69 @@ for (const [label, title] of [
     expect(traffic.writes).toEqual([]);
   });
 }
+
+test('a nephew addressed as “con” is never told to be the uncle’s child', async ({ page }) => {
+  // Southern trees: the uncle says “con” to his nephew. It is how he addresses him, not a parentage.
+  const uncle = {
+    fromCallsTo: 'cậu (em trai của mẹ)',
+    toCallsFrom: 'con',
+    fromToDescription: 'em trai của mẹ',
+    toFromDescription: 'cháu',
+  };
+  const { errors, traffic } = await openRelationship(page, {
+    'GET /family-trees/3/kinship': async (route, call) => {
+      const from = Number(call.query.get('fromMemberId'));
+      const nephewAsks = from === 9;
+      return route.fulfill({
+        status: 200,
+        json: envelope(200, {
+          treeId: 3,
+          graphVersion: 1,
+          fromMemberId: from,
+          toMemberId: nephewAsks ? 18 : 9,
+          mode: 'FAMILY',
+          status: 'RESOLVED',
+          relations: [
+            {
+              type: nephewAsks ? 'UNCLE_AUNT' : 'NEPHEW_NIECE',
+              basis: 'BIOLOGICAL',
+              fromCallsTo: nephewAsks ? uncle.fromCallsTo : uncle.toCallsFrom,
+              toCallsFrom: nephewAsks ? uncle.toCallsFrom : uncle.fromCallsTo,
+              fromToDescription: nephewAsks ? uncle.fromToDescription : uncle.toFromDescription,
+              toFromDescription: nephewAsks ? uncle.toFromDescription : uncle.fromToDescription,
+              commonAncestorIds: [],
+              paths: [],
+              missingFacts: [],
+              explanationsTruncated: false,
+            },
+          ],
+          pathNodes: [],
+          limitReached: false,
+        }),
+      });
+    },
+  });
+  const conclusion = page.locator('.relationship-conclusion');
+  await go(page, '/relationships?from=9&to=18');
+  await expect(conclusion.getByRole('heading', { name: 'Cậu', exact: true })).toBeVisible();
+  await expect(conclusion.locator('p')).toHaveText(
+    'Lê Đình Hòa gọi Lê Đình Khang là cậu. Ngược lại, Lê Đình Khang gọi Lê Đình Hòa là con.',
+  );
+
+  await go(page, '/relationships?from=18&to=9');
+  await expect(conclusion.getByRole('heading', { name: 'Con', exact: true })).toBeVisible();
+  await expect(conclusion.locator('p')).toHaveText(
+    'Lê Đình Khang gọi Lê Đình Hòa là con. Ngược lại, Lê Đình Hòa gọi Lê Đình Khang là cậu.',
+  );
+  // The saved file says it the same way.
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Xuất sơ đồ quan hệ', exact: true }).click(),
+  ]);
+  const saved = readFileSync(await download.path(), 'utf8');
+  expect(saved).toContain('Lê Đình Khang gọi Lê Đình Hòa là con.');
+  expect(saved).not.toContain('là con của');
+  expect(errors).toEqual([]);
+  expect(traffic.misses).toEqual([]);
+  expect(traffic.writes).toEqual([]);
+});
