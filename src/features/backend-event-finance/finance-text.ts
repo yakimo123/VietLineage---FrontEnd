@@ -232,7 +232,7 @@ function expenseProblem(error: ApiError, action: ExpenseAction) {
     case 'EVENT_FINANCE_STATE_CONFLICT':
       return expenseStates[action];
     case 'EVENT_FINANCE_BUDGET_EXCEEDED':
-      return 'Chưa duyệt được: số tiền vượt phần dự toán còn lại của hạng mục (đã tính các khoản đã duyệt và đã chi). Khoản chi vẫn chờ duyệt; có thể từ chối để sửa số tiền, hoặc hủy khoản chi. Dữ liệu đã được tải lại.';
+      return 'Chưa duyệt được: số tiền vượt phần dự toán còn lại của hạng mục (đã tính các khoản đã duyệt và đã chi). Chi vượt cần điều chỉnh dự toán, bản này chưa hỗ trợ; đừng ghi ít hơn số tiền thật. Khoản chi vẫn chờ duyệt: chỉ từ chối khi số tiền bị nhập nhầm, hoặc hủy khoản chi. Dữ liệu đã được tải lại.';
     case 'EVENT_FINANCE_INSUFFICIENT_FUNDS':
       return action === 'expense-return'
         ? `Số tiền thu hồi vượt phần chưa thu hồi của khoản chi, hoặc ngày nhận lại trước lúc chi. ${expenseAgain}`

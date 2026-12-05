@@ -14,7 +14,7 @@
 - DB local đã backup + rehearsal rồi Flyway V25, dữ liệu donation/refund giữ nguyên; BE8080 Java17 trong IntelliJ có API mới, FE5173 hoạt động. H2/mailbox/probe/nativePG tạm đã dừng, cloneDB đã xóa, backup retained. Artifacts E:/SEP_490/target/event-responsibility-2026-11-17.
 - Chưa commit/push; nhánh codex/donation-sepay-refunds, giữ fix snapshot donation local và stash. FE chỉ push nhánh riêng khi user yêu cầu. Contract/validation chi tiết BE docs/event-responsibility-2026-11-17.md.
 
-Cập nhật: **05/12/2026 (1 giờ) — Claude: sửa 4 chỗ hội đồng sẽ thấy (câu xưng hô cây miền Nam và tên người trên thẻ phản ánh là code FE, Duy đã cho push lên `main`; mô tả nguồn và tọa độ nhà thờ là dữ liệu Docker, đã ghi). Kịch bản demo dùng bản ghi "05/12/2026 (lần 2)", cây gia phả đã TẮT lại với khách, có một đợt đóng góp mẫu ở trạng thái bản nháp. 7/7 cổng đạt, unit 1.443, API như CI 436 đạt, mock 315 đạt; mỗi bộ đỏ một bài chập chờn, không do phần mới. Trước đó, tối 04/12: gói Antigravity đã soát, sửa và đẩy lên `main` (`724ab71`).** Xem mục cuối; các mục trước giữ làm lịch sử.
+Cập nhật: **05/12/2026 (vòng 7, làm nốt) — Claude: ngoài 3 lỗi P0 đã sửa, làm thêm P1-10 (câu báo 503), ô tiền khi dán, 6 bài E2E đỏ của nhóm, sửa chữ P0-4, P0-6, P0-8, P1-2, P1-4, P1-5, P1-7, P2-2, P2-29, và P0-5 (gỡ nút "Thêm tài khoản có sẵn", chỉ còn mời). Duy cho push 05/12: một commit "fix(frontend): address the round-7 review findings" trên `main`, sau `8d3077b`. Repo FE nay thuộc `yakimo123` (Hùng) để deploy www.giaphaviet.site. Trước push: 7/7 cổng đạt, unit 1.467, API như CI 407 đạt và 0 đỏ, encoder 40/40, Desktop mock 316/316. Docker `44effb8` thiếu `/restoration-packages` nên trang Gói dịch vụ có ô lỗi; nâng BE cần Duy đồng ý (mail OTP chuyển sang Resend). Trước đó, 05/12 (vòng 7): soi lỗi kiểu hội đồng, báo cáo `CAP/VietLineage-Audit-2026-12-05/BAO_CAO_SOI_LOI_VONG7.md`.** Xem mục cuối; các mục trước giữ làm lịch sử.
 
 ## 14/11/2026 — Thiết kế lại hộp nhiệm kỳ ban liên lạc
 
@@ -2671,6 +2671,7 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Bước tiếp theo:
   1. Xem CI trên GitHub của lần đẩy này. Đỏ ngay từ đầu kèm thông báo thanh toán là do hết phút Actions, không phải do code.
   2. Cả nhóm kéo `main`, rồi tập demo trọn vẹn trên Docker máy Duy trước 08/12.
+
 ## Codex — 03/12/2026: owner và manager xem phản ánh
 
 - Trang `/requests` mở tab phản ánh dòng họ khi API cấp quyền đọc; `/administration/approvals?section=reports` cũng hiển thị cho manager. Nội dung `INDEPENDENT_REVIEW_REQUIRED` được hiện khi BE trả `contentAvailable=true`; hành động nhận xét/kết luận vẫn chỉ dành cho owner và vẫn theo kiểm tra độc lập của BE.
@@ -2693,3 +2694,125 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 
 - Thêm `vercel.json` ở gốc FE: `/api/v1/:path*` proxy tới BE production trước, các URL ứng dụng còn lại rewrite về `/index.html` để `createBrowserRouter` xử lý khi tải lại trang.
 - Verify: JSON và thứ tự rewrite PASS; Prettier riêng `vercel.json` PASS; FE typecheck, unit test, build, build:mock và check:api-build PASS. Full lint còn 23 lỗi nền trong file tạm; full format:check còn 865 file cũ chưa đạt lúc chạy lần đầu, sau đó đã format riêng `vercel.json`. Chưa deploy/kiểm tra URL production; cần đưa cấu hình vào deployment FE.
+
+## Claude — 05/12/2026 (vòng 7): soi lỗi kiểu hội đồng, chỉ báo cáo
+
+- Duy yêu cầu: chạy prompt "BỐI CẢNH SINH TỬ & CHỈ THỊ TỐI CAO" (4 vai, 6 giai đoạn). Commit/push: không có gì để commit; ngoài mục này, repo không đổi.
+- Báo cáo: `CAP\VietLineage-Audit-2026-12-05\BAO_CAO_SOI_LOI_VONG7.md` (P0/P1/P2 kèm tệp:dòng và cách sửa, 21 câu hỏi, 11 bẫy demo, thứ tự làm 3 ngày ở mục 6.6). Script soi: `playwright-report/local/review/audit7-*.spec.ts` (git bỏ qua) và `CAP\VietLineage-Audit-2026-12-05\h2\*.mjs`.
+- Cách soi: Docker (BE `44effb8`, FE `1891a65`) chỉ đọc, Playwright chặn mọi lệnh ghi; luồng ghi chạy trên H2 riêng cùng jar, tài khoản giả `fe-*@example.test`. 817 ảnh, 605 lượt đo trang: 0 lỗi trang, 0 lỗi console thật, 0 tràn ngang ở 1280/1366/390, 1 chỗ chữ thô (tệp `demo-doc.pdf` của bài rác).
+- P0 phía FE, kịp sửa:
+  - P0-1 bấm đúp tạo trùng ở 4 form: `finally` mở khóa khi form còn trên màn hình (`ApiMemberFormPage.tsx:839, 1019-1020`; `ApiEventFormPage.tsx:278, 315-316`; `TreeQuickAddDialog.tsx:368-369, 411-413`).
+  - P0-2 JSON Zod trong hộp "Mời thành viên" và "Thêm tài khoản đã đăng ký" khi gõ `a@b.c` (`ApiPermissionsPage.tsx:538, 642`; `backend-clan/repository.ts:75, 136`; `WorkspaceStates.tsx:95-98`).
+  - P0-3 ô tiền nhân 100 khi có `,00`/`.00` (`shared/lib/money-input.ts`, `typeMoney`).
+- P0 còn lại cần BE hoặc dữ liệu: chức danh rỗng, không có đường ra và kéo người vào không cần đồng ý, phản ánh đúng không đóng được, bài đầu trang dòng họ là rác, nhật ký hoạt động rỗng.
+- Đính chính: câu "gõ sai email làm chết tab Lời mời" là sai; chỉ lời mời tạo thẳng bằng API với email `a@b` mới làm tab lỗi (P2-29).
+- Chưa kiểm: V6-1/3/4/6/9/11/14, N14; lời nhắc giỗ đúng giờ; đăng ký thật trên Docker; Goong và SePay thật; đăng xuất có vô hiệu access token không.
+- Bước tiếp theo:
+  1. Khi Duy ra lệnh sửa: P0-1, P0-2, P0-3, P1-10 (mỗi lỗi viết test đỏ trước), rồi sửa chữ P0-4/6/8, P1-2/4/5/7 theo mục 6.6.
+  2. Dọn dữ liệu demo (P0-7, mục 4.4) khi Duy OK, sao lưu DB + MinIO trước.
+  3. Gửi phần BE cho nhóm BE, đối chiếu danh sách đã gửi 30/11.
+
+## Claude — 05/12/2026 (vòng 7): sửa 3 lỗi P0 phía FE (bấm đúp, JSON hộp mời, tiền ×100)
+
+- Duy yêu cầu: "Sửa luôn" ba lỗi P0 phía FE của báo cáo vòng 7. Commit/push: chưa, chờ Duy nói "push". Code: FE `8d3077b` (đã kéo PR #14, #15 của nhóm); BE Docker vẫn `44effb8`, origin BE có 4 commit mới chưa kéo.
+- Đã đổi:
+  - P0-1 bấm đúp. `ApiMemberFormPage.tsx`, `ApiEventFormPage.tsx`, `TreeQuickAddDialog.tsx`: lưu xong và đang chuyển trang thì `finally` không mở khóa nữa; nút giữ "Đang lưu…" đến khi form hoặc hộp biến mất. Hộp "Thử nối lại quan hệ" và nút lưu trữ hồ sơ vừa tạo giữ trạng thái bận đến khi chuyển trang (trước đây `setRecovery(null)` mở khóa lại "Lưu thành viên").
+  - P0-2 email. `backend-clan/model.ts` thêm `emailAddress` (`z.email()`) và `isEmailAddress`, dùng chung cho nút gửi và `repository.ts`. `ApiPermissionsPage.tsx` có ô `EmailField`: ngừng gõ 0,7 giây hoặc rời ô thì báo "Email chưa đúng dạng, ví dụ ten@gmail.com." ngay dưới ô, nút khóa. `WorkspaceStates.tsx`: lỗi kiểm dữ liệu (ZodError) hiện "Thông tin chưa hợp lệ", không bao giờ in JSON.
+  - P0-3 tiền. `shared/lib/money-input.ts`: `1.500.000,00`, `1,500,000.00`, `1500000.00` đều là 1.500.000; phần lẻ khác 0, chữ (500k, 2tr, 1e6), dấu sai chỗ, quá số chữ số thì từ chối, giữ nguyên chữ đã gõ, form nhận rỗng. `MoneyInput.tsx` hiện câu từ chối (`role="alert"`, `aria-invalid`).
+  - Test mới: unit `money-input.test.ts` (+9), `backend-clan/model.test.ts`, `WorkspaceStates.test.ts`. E2E: 4 bài bấm đúp (nhãn nút phải đi đúng `nhãn gốc → Đang lưu… → không còn` và chỉ 1 lần ghi), 1 bài email sai ở 2 hộp (`api-stitch-screens.spec.ts`), thêm bước nhập tiền vào bài phiếu thu (`backend-event-finance.spec.ts`). Hàm phụ `watchButton`, `slowWrites` trong `tests/support/stitch-replay.ts`.
+- Kiểm tra:
+  - Đỏ trước khi sửa: 4 bài P0-1 đỏ trên code cũ (3 form quay lại nhãn gốc trước khi rời trang, cây gửi 2 POST); sau sửa 12/12 (mỗi bài chạy 3 lần). Bài P0-2, P0-3 cũng đỏ trước, xanh sau.
+  - 7 cổng đạt: typecheck, lint, format:check, test (1.451/1.451, 159 tệp), build, build:mock, check:api-build.
+  - API như CI: 51 tệp được 397 đạt, 6 đỏ, 8 bỏ qua; 6 tệp cây (encoder bật) 40/40. Cả 6 bài đỏ cũng đỏ trên `8d3077b` sạch (đã chạy lại khi cất thay đổi): thiếu dữ liệu giả cho `/restoration-packages`, `/clans/3/restoration-usage`, `/clans/3/reports?page=0&size=12`, và có 2 khối `.subscription-plans` từ commit `158a594` của nhóm.
+  - H2 riêng (jar `44effb8`, tài khoản giả, gieo lại bằng `seed7.mjs` rồi `seed-audit6.mjs`): bấm đúp thật, máy chủ chậm 60–120 ms, hai lần bấm cách 100–220 ms. Mỗi lần chỉ 1 bản ghi: "Lưu thành viên" 15/15, "Tạo và công bố" 9/9, "Thêm vào gia phả" 9/9, "Gửi đề xuất" 6/6 (vòng 7 trước khi sửa: 2 bản ghi). Số liệu: `CAP\VietLineage-Audit-2026-12-05\data-h2s-recheck-p01*.json`. H2 đã tắt.
+  - Docker chỉ đọc (chặn mọi lệnh ghi): 3 email sai × 2 hộp đều báo dưới ô, nút khóa, không JSON; 13 kiểu nhập tiền ở ô mục tiêu đợt góp và ô phiếu thu đúng như trên; gõ `50000000.00` thì lệnh gửi (bị chặn) mang `targetAmount: 50000000`. Số liệu: `data-recheck-p02-p03.json`. Không lỗi trang; console chỉ có cảnh báo dev của React Router.
+- Còn dở / rủi ro:
+  - Chưa sửa: P1-10 (câu báo 503), P2-2 (tiêu đề "Chưa tải được"), P2-29 (lời mời tạo thẳng bằng API với email sai làm lỗi tab), chống trùng phía BE (idempotency); 6 bài E2E đỏ do thiếu dữ liệu giả của nhóm.
+  - Ô tiền: `150.00` và `1.500.000.00` được hiểu là đang xóa bớt số (thành 15.000 và 150.000.000); dấu `.` gõ tay chỉ là dấu thập phân ở dạng `1500000.00` (từ 4 chữ số, 1–2 số lẻ).
+  - FE chỉ chặn trong một form; hai tab cùng gửi vẫn tạo 2 bản ghi cho đến khi BE chống trùng.
+- Bước tiếp theo:
+  1. Duy nói "push" thì commit (tiếng Anh) lên `main`.
+  2. Bổ sung dữ liệu giả cho 6 bài E2E đỏ (hoặc báo nhóm), rồi chạy lại API như CI.
+  3. P1-10 và các mục chữ ở mục 6.6 báo cáo vòng 7.
+
+## Claude — 05/12/2026 (vòng 7): P1-10, ô tiền khi dán, 6 bài E2E đỏ, sửa chữ mục 6.6, P2-2, P2-29, kiểm Docker
+
+- Duy yêu cầu: "còn làm gì nữa ko làm luôn đi, làm kiểm / rủi ro". Commit/push: chưa, chờ Duy nói "push" (gộp với gói P0 ở mục trên). FE `8d3077b` + thay đổi chưa commit; BE Docker `44effb8`.
+- Đã đổi:
+  - P1-10 (503). `shared/api/client.ts`: 503 không mã hoặc `SERVICE_UNAVAILABLE` là "máy chủ đang tạm gián đoạn, chưa lưu gì" (`isServiceOutage`), không còn là "đang hoàn thiện". `WorkspaceStates.tsx` thêm loại `outage`; sửa theo `ApiAccountPage`, `EventSections`, `TreeQuickAddDialog`, `ApiMemberFormPage`. Website: `sharingFromRefusal` chỉ coi `WEBSITE_SHARING_UNAVAILABLE` là "chưa bật chia sẻ"; 503 không mã hiện "Chưa kiểm tra được… Thử lại" (`backend-website/queries.ts`, `sharing.test.ts`).
+  - Ô tiền: `money-input.ts` phân biệt dán/gõ mới với xóa bớt tại con trỏ (`typeMoney(raw, caret, max, previous)`). Dán `150.00` thành 150, `1.500.000.00` thành 1.500.000; xóa một chữ số vẫn như cũ.
+  - 6 bài E2E đỏ có sẵn (do `158a594`): thêm dữ liệu giả `/restoration-packages`, `/clans/3/restoration-usage`, hàng chờ phản ánh của thành viên (403 `REPORT_REVIEW_FORBIDDEN`); chọn khối gói theo vùng "Các gói đang bán".
+  - P0-4: `roles.ts` nói đúng quyền từng danh xưng; hộp "Thêm tài khoản đã đăng ký" hiện câu đó dưới ô vai trò. Trang chủ (`HomeShowcase.tsx`) bỏ "Quản lý được ủy quyền", "ghi nhận đầy đủ".
+  - P0-6: hộp kết luận phản ánh (`ReportDialogs.tsx`) đổi nhãn "Ghi chú kết luận"; nói ghi chú chỉ người xem xét đọc, bản này chưa kết luận được "đã điều chỉnh".
+  - P0-8: `ApiActivityPage.tsx` đọc cả người đã lưu trữ (trang chỉ chủ họ), tên kèm "(đã lưu trữ)"; thêm dòng "chưa lưu nội dung trước và sau khi sửa" dưới các ô đếm. `stitch-replay.ts` trả cây đã ghi cho `includeArchived=true` khi bản ghi cũ thiếu.
+  - P1-2: chi vượt dự toán khuyên "cần điều chỉnh dự toán, bản này chưa hỗ trợ; đừng ghi ít hơn" (`finance-text.ts`, `ExpenseForm.tsx`); số dư quyết toán "được giữ lại trong sổ sự kiện" (`SettlementPanel.tsx`); hộp "Hủy sự kiện?" đọc báo cáo, nói số tiền đang giữ và việc còn làm (`ApiEventDetailPage.tsx`, chỉ khi kế hoạch đang thu hoặc đã đóng thu).
+  - P1-4 hộp lưu trữ hồ sơ (`ApiMemberDetailPage.tsx`), P1-5 hộp từ chối đề xuất (`ApiApprovalsPage.tsx`), P1-7 hộp chia sẻ hồ sơ (`ProfileShareButton.tsx`): nói đúng điều bản này chưa làm được.
+  - P2-29: `backend-clan/model.ts` đọc email (lời mời, tài khoản tra cứu, tài khoản) bằng `z.string()`; chỉ kiểm định dạng khi gửi (`emailAddress`). P2-2: hộp mời đã có "Chưa tạo được lời mời" (gói P0-2); hộp thêm tài khoản lỗi hiện "Chưa thêm được tài khoản".
+  - Test: unit mới `roles.test.ts`, `home-promises.test.ts`, thêm vào `finance-text.test.ts`, `backend-clan/model.test.ts`, `client.test.ts`, `money-input.test.ts`, `WorkspaceStates.test.ts`. E2E mới: nhật ký nêu tên người đã lưu trữ (P0-8), hủy sự kiện còn tiền (P1-2), thêm tài khoản lỗi + lời mời `a@b` (P2-2, P2-29); thêm câu kiểm P0-6, P1-4, P1-5, P1-7 vào bài sẵn có.
+- Kiểm tra:
+  - Đỏ trước khi sửa: unit 6 bài chữ và 2 bài P2-29; E2E 10 bài chữ, bài P2-2 và phần P2-29 (tạm bỏ phần sửa rồi trả lại). Sau sửa đều xanh.
+  - 7 cổng đạt: typecheck, lint, format:check, test (1.467/1.467, 161 tệp), build, build:mock, check:api-build.
+  - API như CI, 51 tệp: 405 đạt, 1 đỏ chập chờn, 8 bỏ qua. Bài đỏ là `backend-relationship-edit.spec.ts:349`: bấm lựa chọn trong ô tìm người khi danh sách đang vẽ lại lúc máy tải nặng. Chạy lại riêng 3/3 đạt, cả tệp 10/10 đạt.
+  - 6 tệp cây (encoder bật) 40/40. Desktop mock 316 đạt, 0 đỏ (481 bỏ qua là bài API).
+  - Docker chỉ đọc (chặn ghi; spec `audit7-recheck-wording.spec.ts`, số liệu `data-recheck-wording.json`):
+    - Nhật ký: 17 dòng tên "(đã lưu trữ)", 0 dòng "đã xóa"; ảnh 1280×720 ổn.
+    - Hộp hủy sự kiện 1 báo "đang giữ 7.500.000 đ"; sự kiện 2 chưa có kế hoạch nên không báo tiền.
+    - `GET /restoration-packages` trả 500.
+- Còn dở / rủi ro:
+  - Docker `44effb8` chưa có `GET /restoration-packages` nên trang Gói dịch vụ hiện ô lỗi "Chưa tải được gói lượt phục hồi".
+    - Nâng BE lên origin (`bf61ff7`) hết lỗi này, nhưng mail OTP chuyển sang Resend (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`).
+    - Docker chỉ có cấu hình SMTP, nên chưa có khóa Resend thì đăng ký và quên mật khẩu báo lỗi mail.
+    - V33 chỉ thêm cột.
+    - Cần Duy đồng ý và sao lưu DB + MinIO trước.
+  - BE (origin/main) vẫn còn các thiếu sót dưới đây; FE nay nói đúng các điều này:
+    - Chưa chống gửi trùng (`Idempotency-Key`) cho hồ sơ, quan hệ, sự kiện, đề xuất, lời mời.
+    - Chưa trả lý do duyệt đề xuất cho người gửi.
+    - Kết luận "đã xử lý" phản ánh vẫn trả 400 `REPORT_UNSUPPORTED_ACTION`.
+    - Danh xưng ngoài Quản lý không có quyền riêng.
+    - Mã QR ngừng hoạt động khi sửa hồ sơ.
+    - Hủy sự kiện không hoàn tiền, không đóng đợt góp.
+  - P0-5: Duy chọn ẩn nút; đã làm ở mục sau.
+  - Lời nhắc sự kiện: Docker bật cờ, chưa kiểm lời nhắc tới đúng giờ (câu trong hộp công bố, P1-6).
+  - `auth/api/backend-auth.ts` vẫn đọc email phiên bằng `z.email()`. Chưa đổi vì đụng đăng nhập; tài khoản `a@b` không tạo được qua giao diện.
+  - Hộp lỗi của các thao tác ghi khác không truyền `title` vẫn ghi "Chưa tải được …" (`ApiError` không biết phương thức).
+  - CI GitHub vẫn đỏ khi Actions hết phút (billing), không do code.
+- Bước tiếp theo:
+  1. Duy nói "push" thì commit (tiếng Anh) gói P0 và mục này lên `main`.
+  2. Duy chọn việc nâng BE Docker; nếu nâng thì sao lưu DB + MinIO và có khóa Resend trước.
+  3. Gửi nhóm BE các mục BE ở trên (kèm mục 6.3 báo cáo vòng 7).
+
+## Claude — 05/12/2026 (vòng 7): P0-5, gỡ nút "Thêm tài khoản có sẵn"
+
+- Duy yêu cầu: "Ẩn nút" (P0-5: chỉ giữ cách mời có người nhận đồng ý). Commit/push: Duy nói "push" (05/12). Cả ba mục vòng 7 vào một commit "fix(frontend): address the round-7 review findings" trên `main`, nối tiếp `8d3077b`.
+- Repo FE nay là `yakimo123/VietLineage---FrontEnd` (tài khoản của Hùng). Rạng sáng 05/12 Duy chuyển quyền sở hữu cho Hùng để Hùng deploy www.giaphaviet.site (BE ở api.giaphaviet.site). Remote trên máy Duy đã trỏ địa chỉ mới.
+- Đã đổi:
+  - `ApiPermissionsPage.tsx`: bỏ nút "Thêm tài khoản có sẵn" và hộp "Thêm tài khoản đã đăng ký". Hộp này tìm tài khoản qua `member-candidates` rồi gọi `POST /clans/{id}/members`, nên thêm người ngay mà họ không cần đồng ý. Trang nay chỉ còn "Mời thành viên", người nhận phải tự nhập mã mời. Đã bỏ các import thừa.
+  - `api-admin.css`: bỏ kiểu `.api-candidate`, không còn nơi nào dùng.
+  - Hai phần cũ biến mất theo hộp:
+    - Câu gợi ý quyền P0-4 dưới ô vai trò. Câu này vẫn hiện trong ngăn tài khoản (`MemberAccessDrawer`).
+    - Tiêu đề lỗi P2-2 "Chưa thêm được tài khoản".
+  - Giữ lại:
+    - `backendClanRepository.candidate`, vì bàn giao chủ họ dùng.
+    - `addMember`, vì `BackendClanPanel` cũ còn gọi. Trang đó không còn đường vào: `/workspace/*` chuyển về `/dashboard`.
+- Test trong `api-stitch-screens.spec.ts`:
+  - Mới, P0-5 ("the owner can only invite…"): tab "Tài khoản & quyền" và tab "Lời mời" chỉ có nút "Mời thành viên"; không gọi `member-candidates`, không ghi gì. Trước khi sửa test đỏ (thấy 1 nút), sau khi sửa xanh.
+  - Bài P0-2: bỏ nửa kiểm hộp thêm tài khoản.
+  - Bài P2-29: phần P2-2 chuyển sang hộp mời. `POST /invitations` trả 500 thì hộp hiện "Chưa tạo được lời mời", không hiện "Chưa tải được".
+- Kiểm tra:
+  - 7 cổng đạt: typecheck, lint, format:check, test (1.467/1.467, 161 tệp), build, build:mock, check:api-build.
+  - API như CI, 3 tệp có mở trang Phân quyền (`api-stitch-screens`, `backend-role-contract`, `backend-shell-motion`): 36/36 đạt.
+  - Trước khi push, trên đúng bản này:
+    - API như CI 51 tệp: 407 đạt, 8 bỏ qua, 0 đỏ.
+    - 6 tệp cây (encoder bật): 40/40.
+    - Desktop mock: 316 đạt, 0 đỏ (482 bỏ qua là bài API).
+- Còn dở / rủi ro:
+  - BE vẫn cho chủ họ gọi `POST /clans/{id}/members` để thêm người không cần đồng ý. FE chỉ không gọi nữa; cần nhóm BE khóa API này hoặc đổi thành lời mời.
+  - Kịch bản demo `Kich-ban-demo-VietLineage-4-nguoi.docx` lệch với FE mới ở hai chỗ:
+    - Bước 3: câu "các nút thêm tài khoản/mời" và Hình 4.3 còn nút cũ.
+    - Bước 4: câu "Hồ sơ đã ẩn hoặc đã xóa … không lộ tên" và Hình 4.4a. Nhật ký nay ghi tên kèm "(đã lưu trữ)" (P0-8, mục trên).
+    - Chưa sửa tệp kịch bản, chờ Duy.
+  - `BackendWorkspacePage` và `BackendClanPanel` cũ vẫn còn phần thêm tài khoản, dù không ai mở được. Nên xóa cả trang cũ trong một lượt dọn riêng.
+- Bước tiếp theo:
+  1. Sửa câu ở Bước 3 và Bước 4 của kịch bản demo; chụp lại Hình 4.3 và 4.4a bằng FE mới. Duy chọn "Để sau".
+  2. Gửi nhóm BE việc khóa `POST /clans/{id}/members`, cùng các mục BE ở mục trên.
+  3. Xem bản deploy của Hùng có nhận commit này không. Chưa kiểm trang deploy tự build lại khi `main` đổi.

@@ -376,7 +376,7 @@ test('review success highlights the updated report, while a refused conclusion r
   await expect.poll(() => confirmations(page)).toEqual(['report:30']);
   await row.getByRole('button', { name: 'Kết luận', exact: true }).click();
   const conclude = page.getByRole('dialog', { name: 'Kết luận phản ánh', exact: true });
-  const note = conclude.getByLabel('Ghi chú cho người gửi');
+  const note = conclude.getByLabel('Ghi chú kết luận');
   await note.fill('Chưa đủ tư liệu để kết luận chính xác.');
   await conclude.getByRole('button', { name: 'Lưu kết luận', exact: true }).click();
   await expect(conclude.getByRole('alert')).toContainText('Nội dung được phản ánh vừa thay đổi');

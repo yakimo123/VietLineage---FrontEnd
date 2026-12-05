@@ -85,6 +85,11 @@ describe('finance refusals in plain words', () => {
     expect(message(409, 'EVENT_FINANCE_BUDGET_EXCEEDED', 'expense-approve')).toMatch(
       /vượt phần dự toán còn lại của hạng mục/,
     );
+    // Round 7, P1-2: never advise writing down less than was really spent.
+    const overBudget = message(409, 'EVENT_FINANCE_BUDGET_EXCEEDED', 'expense-approve');
+    expect(overBudget).toMatch(/cần điều chỉnh dự toán, bản này chưa hỗ trợ/);
+    expect(overBudget).toMatch(/đừng ghi ít hơn số tiền thật/);
+    expect(overBudget).not.toMatch(/từ chối để sửa số tiền/);
     expect(message(409, 'EVENT_FINANCE_INSUFFICIENT_FUNDS', 'expense-approve')).toMatch(
       /tiền mặt và chuyển khoản tính riêng/,
     );

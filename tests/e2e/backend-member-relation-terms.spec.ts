@@ -8,6 +8,8 @@ import {
   recording,
   serve,
   signIn,
+  slowWrites,
+  watchButton,
   watchConsole,
   type Handler,
 } from '../support/stitch-replay';
@@ -86,6 +88,23 @@ async function openForm(
   if (gender && (await field.inputValue()) === '') await field.selectOption(gender);
   return { traffic, errors, relationships };
 }
+
+test('a double click on “Lưu thành viên” saves the profile once; the button stays locked until the page changes (round 7, P0-1)', async ({
+  page,
+}) => {
+  const { traffic, errors } = await openForm(page, '/members/new?tree=3');
+  await slowWrites(page, '**/api/v1/family-members', 60);
+  const labels = await watchButton(page, /^(Lưu thành viên|Đang lưu…)$/);
+  const save = page.getByRole('button', { name: /^(Lưu thành viên|Đang lưu…)$/ });
+  await save.click();
+  // The second press of a real double click, about 100 ms later.
+  await page.waitForTimeout(100);
+  await save.click({ force: true, timeout: 500 }).catch(() => {});
+  await expect(page).toHaveURL(/\/members\/77\?created=1$/);
+  expect(traffic.writes.filter((call) => call.path === '/family-members')).toHaveLength(1);
+  expect(await labels()).toEqual(['Lưu thành viên', 'Đang lưu…', 'không còn']);
+  expect(errors).toEqual([]);
+});
 
 test('a spouse is recorded with the marriage state and its dates, checked before saving', async ({
   page,

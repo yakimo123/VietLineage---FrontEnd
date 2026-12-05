@@ -71,11 +71,13 @@ describe('whether sharing is switched on', () => {
     const refusal = (status: number, errorCode?: string) =>
       new ApiError('refused', status, errorCode);
     expect(sharingFromRefusal(refusal(503, 'WEBSITE_SHARING_UNAVAILABLE'))).toBe(false);
-    expect(sharingFromRefusal(refusal(503))).toBe(false);
     for (const status of [401, 403, 404, 429])
       expect(sharingFromRefusal(refusal(status))).toBe(true);
-    // Offline or a server fault says nothing about sharing.
+    // Offline, an outage or a server fault says nothing about sharing. The server always names
+    // switched-off sharing; a 503 without that code is the server being down (round 7, P1-10).
     expect(() => sharingFromRefusal(refusal(0))).toThrow('refused');
+    expect(() => sharingFromRefusal(refusal(503))).toThrow('refused');
+    expect(() => sharingFromRefusal(refusal(503, 'SERVICE_UNAVAILABLE'))).toThrow('refused');
     expect(() => sharingFromRefusal(refusal(500, 'WEBSITE_INTERNAL_ERROR'))).toThrow('refused');
   });
 });

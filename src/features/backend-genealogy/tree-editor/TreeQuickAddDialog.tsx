@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ChevronDown, ImagePlus, Info, Plus, UserRound } from 'lucide-react';
-import { ApiError, isUnavailableFeature } from '@/shared/api/client';
+import { ApiError, isServiceOutage, isUnavailableFeature } from '@/shared/api/client';
 import { checkImage, uploadImage } from '@/shared/api/image-upload';
 import { API_SESSION_ENDED, tokenSessionEpoch } from '@/shared/api/token-session';
 import { PanelDialog } from '@/features/backend-workspace/PanelDialog';
@@ -229,11 +229,12 @@ export function TreeQuickAddDialog({
       if (!isCurrent() || transfer.signal.aborted) return;
       setPhoto({
         state: 'failed',
-        message: isUnavailableFeature(cause)
-          ? 'Dịch vụ lưu ảnh đang được hoàn thiện. Hồ sơ vẫn lưu được, ảnh có thể thêm sau.'
-          : cause instanceof Error
-            ? cause.message
-            : 'Chưa tải được ảnh.',
+        message:
+          isUnavailableFeature(cause) || isServiceOutage(cause)
+            ? 'Hiện chưa thể tải ảnh lên. Hồ sơ vẫn lưu được, ảnh có thể thêm sau.'
+            : cause instanceof Error
+              ? cause.message
+              : 'Chưa tải được ảnh.',
       });
     } finally {
       if (photoTransfer.current === transfer) photoTransfer.current = null;
@@ -367,6 +368,9 @@ export function TreeQuickAddDialog({
     }
     submitting.current = true;
     setBusy(true);
+    // Handed over to the tree or the profile page: the lock stays until this box is gone, or a
+    // second click while it closes would add the person twice (round 7, P0-1).
+    let done = false;
     try {
       const created = await genealogyRepository.createMember(
         build(1, draft.fullName.trim()).profile,
@@ -379,7 +383,10 @@ export function TreeQuickAddDialog({
           unnamedId = (await genealogyRepository.createMember(pending)).id;
         } catch {
           // Without that profile no parent link can be saved: finish it from the child's page.
-          if (isCurrent()) onPartial(created.id, 1);
+          if (isCurrent()) {
+            done = true;
+            onPartial(created.id, 1);
+          }
           return;
         }
         if (!isCurrent()) return;
@@ -397,6 +404,7 @@ export function TreeQuickAddDialog({
         }
       }
       if (!isCurrent()) return;
+      done = true;
       if (failed) onPartial(created.id, failed);
       else onSaved(created.id);
     } catch (cause) {
@@ -409,8 +417,10 @@ export function TreeQuickAddDialog({
             : 'Chưa lưu được hồ sơ. Vui lòng thử lại.',
       );
     } finally {
-      submitting.current = false;
-      if (isCurrent()) setBusy(false);
+      if (!done) {
+        submitting.current = false;
+        if (isCurrent()) setBusy(false);
+      }
     }
   };
 

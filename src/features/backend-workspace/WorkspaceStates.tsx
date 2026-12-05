@@ -1,6 +1,15 @@
 import { Link } from 'react-router-dom';
-import { Hammer, KeyRound, LockKeyhole, RefreshCw, SearchX, WifiOff } from 'lucide-react';
-import { ApiError, isUnavailableFeature } from '@/shared/api/client';
+import { ZodError } from 'zod';
+import {
+  Hammer,
+  KeyRound,
+  LockKeyhole,
+  RefreshCw,
+  SearchX,
+  ServerOff,
+  WifiOff,
+} from 'lucide-react';
+import { ApiError, isServiceOutage, isUnavailableFeature } from '@/shared/api/client';
 import { useRevealSuccessor } from '@/shared/lib/motion';
 import './api-shell.css';
 
@@ -30,10 +39,12 @@ export function WorkspaceSkeleton({
 }
 
 type ProblemKind =
-  'offline' | 'session' | 'denied' | 'missing' | 'developing' | 'conflict' | 'other';
+  'offline' | 'session' | 'denied' | 'missing' | 'developing' | 'outage' | 'conflict' | 'other';
 export function problemKind(error: unknown): ProblemKind {
   if (!(error instanceof ApiError)) return 'other';
   if (isUnavailableFeature(error)) return 'developing';
+  // A 503 is the server down for now, not a feature still being built (round 7, P1-10).
+  if (isServiceOutage(error)) return 'outage';
   if (error.status === 0) return 'offline';
   if (error.status === 401) return 'session';
   if (error.status === 403) return 'denied';
@@ -63,6 +74,8 @@ export function WorkspaceProblem({
   description?: string;
 }) {
   const kind = problemKind(error);
+  // Input the app refused before sending: its message is the validator's JSON (round 7, P0-2).
+  const refused = error instanceof ZodError;
   const Icon =
     kind === 'offline'
       ? WifiOff
@@ -72,7 +85,9 @@ export function WorkspaceProblem({
           ? LockKeyhole
           : kind === 'developing'
             ? Hammer
-            : SearchX;
+            : kind === 'outage'
+              ? ServerOff
+              : SearchX;
   const title =
     customTitle ??
     (kind === 'offline'
@@ -85,18 +100,26 @@ export function WorkspaceProblem({
             ? `Không tìm thấy ${scope}`
             : kind === 'developing'
               ? 'Tính năng đang được hoàn thiện'
-              : kind === 'conflict'
-                ? 'Dữ liệu vừa thay đổi'
-                : `Chưa tải được ${scope}`);
+              : kind === 'outage'
+                ? 'Máy chủ đang tạm gián đoạn'
+                : kind === 'conflict'
+                  ? 'Dữ liệu vừa thay đổi'
+                  : refused
+                    ? 'Thông tin chưa hợp lệ'
+                    : `Chưa tải được ${scope}`);
   const description =
     customDescription ??
     (kind === 'denied'
       ? 'Mỗi dòng họ tự quản lý quyền truy cập. Hãy nhờ quản trị viên dòng họ thêm bạn làm thành viên.'
       : kind === 'missing'
         ? 'Có thể dữ liệu đã bị xóa, hoặc bạn chưa là thành viên của dòng họ này.'
-        : error instanceof Error
-          ? error.message
-          : 'Hãy kiểm tra kết nối rồi thử lại.');
+        : kind === 'outage'
+          ? 'Chưa có dữ liệu nào được lưu. Vui lòng thử lại sau ít phút.'
+          : refused
+            ? 'Hãy kiểm tra lại thông tin vừa nhập rồi thử lại.'
+            : error instanceof Error
+              ? error.message
+              : 'Hãy kiểm tra kết nối rồi thử lại.');
   return (
     <div
       className={`workspace-problem workspace-problem--${kind}${compact ? ' is-compact' : ''}`}

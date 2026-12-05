@@ -3,16 +3,23 @@ const roleTexts: Record<string, string> = {
   CLAN_MANAGER: 'Quản lý dòng họ',
   CLAN_MEMBER: 'Thành viên dòng họ',
 };
+/**
+ * What each title lets a person do in this version (round 7, P0-4). The server checks every
+ * task: besides the owner, only a manager reviews reports; nothing else depends on a title.
+ */
 const roleHints: Record<string, string> = {
-  CLAN_ADMINISTRATOR: 'Người điều hành không gian dòng họ.',
-  CLAN_MANAGER: 'Người hỗ trợ điều phối công việc chung.',
-  CLAN_MEMBER: 'Thành viên tham gia, xem và góp ý nội dung.',
+  CLAN_ADMINISTRATOR:
+    'Ở bản này đây chỉ là danh xưng, chưa có quyền ghi riêng. Thêm, sửa hồ sơ, duyệt đề xuất và sự kiện vẫn do chủ dòng họ làm.',
+  CLAN_MANAGER:
+    'Ở bản này được xem và xử lý phản ánh của dòng họ. Thêm, sửa hồ sơ, duyệt đề xuất và sự kiện vẫn do chủ dòng họ làm.',
+  CLAN_MEMBER: 'Xem gia phả và sự kiện; gửi đề xuất chỉnh sửa và phản ánh.',
 };
 
 /** A clan title in Vietnamese; titles describe responsibility, not extra server rights. */
 export function roleText(code?: string | null, fallback?: string | null) {
   return (code && roleTexts[code]) || fallback || 'Thành viên dòng họ';
 }
+/** What the title lets its holder do in this version; '' for a title the app does not know. */
 export function roleHint(code?: string | null) {
   return (code && roleHints[code]) || '';
 }

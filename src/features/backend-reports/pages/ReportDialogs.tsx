@@ -519,7 +519,7 @@ export function ReviewDialog({
       intro={
         mode === 'start'
           ? 'Bạn sẽ là người xem xét và kết luận phản ánh này.'
-          : 'Ghi rõ kết quả kiểm tra để người gửi hiểu. Kết luận không tự sửa dữ liệu gia phả.'
+          : 'Ghi rõ kết quả kiểm tra. Kết luận không tự sửa dữ liệu gia phả.'
       }
       busy={run.isPending}
       onClose={close}
@@ -553,7 +553,7 @@ export function ReviewDialog({
               </select>
             </label>
             <label className="field">
-              Ghi chú cho người gửi
+              Ghi chú kết luận
               <textarea
                 className="textarea"
                 rows={4}
@@ -564,8 +564,9 @@ export function ReviewDialog({
               />
             </label>
             <p className="api-report-hint">
-              Kết luận sẽ được gửi lại cho người phản ánh. Nếu cần chỉnh sửa dữ liệu gia phả, hãy
-              cập nhật trực tiếp tại hồ sơ tương ứng.
+              Người gửi thấy kết quả bạn chọn; ghi chú này chỉ người xem xét đọc được. Bản này chưa
+              ghi được kết luận “đã điều chỉnh theo phản ánh”: nếu phản ánh đúng và hồ sơ được sửa,
+              phản ánh sẽ ở lại trạng thái “Đang xem xét”.
             </p>
           </fieldset>
         )}

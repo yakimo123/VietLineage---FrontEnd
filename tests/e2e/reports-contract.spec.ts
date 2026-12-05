@@ -370,7 +370,15 @@ test('a conclusion refused because the content changed keeps the note and is not
   const dialog = page.locator('dialog[open]');
   await expect(dialog.getByRole('heading', { name: 'Kết luận phản ánh' })).toBeVisible();
   await dialog.getByLabel('Kết quả').selectOption({ label: 'Cần thêm thông tin để xem xét.' });
-  const note = dialog.getByLabel('Ghi chú cho người gửi');
+  // Round 7, P0-6: the reporter sees the outcome only, and editing the profile first strands it.
+  await expect(dialog).toContainText(
+    'Người gửi thấy kết quả bạn chọn; ghi chú này chỉ người xem xét đọc được.',
+  );
+  await expect(dialog).toContainText(
+    'Bản này chưa ghi được kết luận “đã điều chỉnh theo phản ánh”',
+  );
+  await expect(dialog).not.toContainText('hãy cập nhật trực tiếp tại hồ sơ');
+  const note = dialog.getByLabel('Ghi chú kết luận');
   await note.fill('Chưa đủ chứng cứ để kết luận chính xác.');
   await dialog.getByRole('button', { name: 'Lưu kết luận' }).click();
   await expect(dialog.getByRole('alert')).toContainText('Nội dung được phản ánh vừa thay đổi');

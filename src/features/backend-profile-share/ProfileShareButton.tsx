@@ -238,7 +238,8 @@ function ShareForm({
           )}
           <p className="muted">
             Ai nhận lại liên kết cũng xem được. Tạo liên kết mới sẽ thay thế mã cũ. Với hồ sơ gia
-            phả, sau khi sửa nội dung cần tạo lại liên kết.
+            phả, mã sẽ ngừng hoạt động nếu hồ sơ thay đổi (kể cả sửa nhỏ); khi đó cần tạo lại liên
+            kết.
           </p>
           <div className="inline-actions">
             <button
@@ -307,6 +308,10 @@ function ShareForm({
                   )}
                 </div>
               </div>
+              {/* Round 7, P1-7: the server ties the code to this version of the profile. */}
+              {subject.kind !== 'USER' && (
+                <p>Mã sẽ ngừng hoạt động nếu hồ sơ thay đổi; khi đó cần tạo và in lại mã.</p>
+              )}
               {local && (
                 <p>
                   Địa chỉ này chỉ mở trên máy hiện tại. Cần dùng tên miền website khi gửi người

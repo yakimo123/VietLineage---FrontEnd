@@ -8,6 +8,8 @@ import {
   recording,
   serve,
   signIn,
+  slowWrites,
+  watchButton,
   watchConsole,
   type Handler,
 } from '../support/stitch-replay';
@@ -105,8 +107,18 @@ function subscriptionReads(owner: boolean) {
     'GET /me/subscription-orders': answer(200, paged([])),
     // The page also lists the clan's own orders; the BE lets any reader see them.
     'GET /clans/3/subscription-orders': answer(200, paged([])),
+    // Restoration-only packages (BE 3423481) are created by the platform admin: none on sale yet.
+    'GET /restoration-packages': answer(200, []),
   };
 }
+
+/**
+ * The requests page asks every reader for the clan's report queue and shows it only when the
+ * server answers (158a594); the BE refuses a plain member with REPORT_REVIEW_FORBIDDEN.
+ */
+const memberQueueRefusal = {
+  'GET /clans/3/reports': answer(403, null, 'REPORT_REVIEW_FORBIDDEN'),
+};
 
 /** The recordings also predate the media library (BE 9faa078): it answers as an empty library. */
 const libraryReads = { 'GET /clans/3/media-albums': answer(200, paged([])) };
@@ -316,7 +328,12 @@ test('member: the same screens open, while owner tools stay hidden without owner
   const traffic = await serve(
     page,
     rec,
-    { ...subscriptionReads(false), ...libraryReads, ...restorationReads(false) },
+    {
+      ...subscriptionReads(false),
+      ...libraryReads,
+      ...restorationReads(false),
+      ...memberQueueRefusal,
+    },
     { role: 'CLAN_ADMINISTRATOR' },
   );
   const problems = watchConsole(page);
@@ -383,6 +400,10 @@ test('a confirmation opened from a styled section still reads like every other d
   await go(page, '/members/9');
   await page.getByRole('tab', { name: 'Hồ sơ', exact: true }).click();
   await page.getByRole('button', { name: 'Lưu trữ hồ sơ' }).click();
+  // Round 7, P1-4: archiving the person a memorial is for takes it off the members' calendar.
+  await expect(page.getByRole('dialog', { name: 'Lưu trữ hồ sơ?' })).toContainText(
+    'Sự kiện giỗ gắn với người này (nếu có) cũng sẽ ẩn khỏi lịch của thành viên.',
+  );
   await expectOwnLook(page.getByRole('dialog', { name: 'Lưu trữ hồ sơ?' }), 'Lưu trữ');
 });
 
@@ -701,6 +722,94 @@ test('an invitation is not created for yourself, a joined member or a pending em
   expect(traffic.writes.filter((call) => call.path === '/invitations')).toEqual([]);
 });
 
+test('a malformed email is named under its box, never sent nor shown as JSON (round 7, P0-2)', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  const traffic = await serve(page, rec);
+  await signIn(page, rec);
+  await go(page, '/administration/permissions');
+  const problem = 'Email chưa đúng dạng, ví dụ ten@gmail.com.';
+
+  await page.getByRole('button', { name: 'Mời thành viên', exact: true }).click();
+  const invite = page.getByRole('dialog', { name: 'Mời thành viên tham gia' });
+  const invitee = invite.getByLabel('Email người được mời');
+  const create = invite.getByRole('button', { name: 'Tạo lời mời' });
+  for (const typed of ['a@b.c', 'ten..hai@gmail.com']) {
+    await invitee.fill(typed);
+    await expect(invite.getByRole('alert')).toHaveText(problem);
+    await expect(invitee).toHaveAttribute('aria-invalid', 'true');
+    await expect(create).toBeDisabled();
+  }
+  await page.screenshot({ path: testInfo.outputPath('invite-malformed-1280.png') });
+  await invitee.fill('ten@gmail.com');
+  await expect(invite.getByRole('alert')).toHaveCount(0);
+  await expect(create).toBeEnabled();
+  await invite.getByRole('button', { name: 'Hủy', exact: true }).click();
+  expect(traffic.writes).toEqual([]);
+});
+
+test('the owner can only invite: no button adds an account without its consent (round 7, P0-5)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  const traffic = await serve(page, rec);
+  await signIn(page, rec);
+  await go(page, '/administration/permissions');
+  for (const tab of [/^Tài khoản & quyền/, /^Lời mời/]) {
+    await page.getByRole('tab', { name: tab }).click();
+    await expect(page.getByRole('button', { name: 'Mời thành viên', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Thêm tài khoản/ })).toHaveCount(0);
+  }
+  expect(traffic.calls.filter((call) => call.path.includes('member-candidates'))).toEqual([]);
+  expect(traffic.writes).toEqual([]);
+});
+
+test('a failed invitation names what failed, and an address the dialogs refuse keeps the invitation list (round 7, P2-2, P2-29)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  const list = rec.reads['/invitations?clanId=3&page=0&size=100'] as {
+    body: { data: { content: Record<string, unknown>[] } };
+  };
+  // The server takes `a@b` when an invitation is made straight through the API.
+  const odd = {
+    id: 9,
+    clanId: 3,
+    inviterId: 1,
+    inviteeEmail: 'a@b',
+    inviteeId: null,
+    inviteCode: 'Z9Y8X7W6V5U4',
+    status: 'PENDING',
+    expiredAt: '2026-12-06T10:00:00',
+  };
+  const traffic = await serve(page, rec, {
+    'GET /invitations?clanId=3&page=0&size=100': answer(
+      200,
+      paged([...list.body.data.content, odd], 100),
+    ),
+    'POST /invitations': answer(500, null, 'INTERNAL_SERVER_ERROR'),
+  });
+  await signIn(page, rec);
+  await go(page, '/administration/permissions');
+
+  await page.getByRole('button', { name: 'Mời thành viên', exact: true }).click();
+  const invite = page.getByRole('dialog', { name: 'Mời thành viên tham gia' });
+  await invite.getByLabel('Email người được mời').fill('nguoi.moi@example.test');
+  await invite.getByRole('button', { name: 'Tạo lời mời' }).click();
+  await expect(invite).toContainText('Chưa tạo được lời mời');
+  await expect(invite).not.toContainText('Chưa tải được');
+  expect(traffic.writes.filter((call) => call.path === '/invitations')).toHaveLength(1);
+  await invite.getByRole('button', { name: 'Hủy', exact: true }).click();
+
+  await page.getByRole('tab', { name: /^Lời mời/ }).click();
+  await expect(page.getByRole('cell', { name: 'a@b', exact: true })).toBeVisible();
+  await expect(page.getByText('Chưa tải được lời mời')).toHaveCount(0);
+});
+
 test('deactivating an account stays locked until every clan of it has been checked (N7)', async ({
   page,
 }) => {
@@ -782,6 +891,7 @@ test('a report keeps one request id and says the intake channel is being finishe
   const rec = recording('member');
   const bodies: Record<string, unknown>[] = [];
   const traffic = await serve(page, rec, {
+    ...memberQueueRefusal,
     'POST /clans/3/reports': async (route, call) => {
       bodies.push(call.body as Record<string, unknown>);
       await route.fulfill({ status: 503, json: envelope(503, null, 'REPORT_POLICY_UNAVAILABLE') });
@@ -810,6 +920,49 @@ test('a report keeps one request id and says the intake channel is being finishe
   );
   await expectPlainWords(page, 'report refusal');
   expect(traffic.misses).toEqual([]);
+});
+
+test('the activity log names an archived person instead of calling them hidden or deleted (round 7, P0-8)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  const graphKey = '/family-trees/3/graph?maxNodes=500&maxEdges=1500&direction=FAMILY&depth=20';
+  const graph = (rec.reads[graphKey]!.body as { data: { nodes: Record<string, unknown>[] } }).data;
+  // Created, then archived: the tree everyone reads leaves them out, the owner's archived view not.
+  const archived = { ...graph.nodes[0]!, id: 40, fullName: 'Lê Văn Lưu', archived: true };
+  const entry = (id: number, actionType: string, createdAt: string) => ({
+    id,
+    actorId: rec.meta.user.id,
+    actionType,
+    entityType: 'MEMBER',
+    entityId: 40,
+    oldValue: null,
+    newValue: '{"version":1}',
+    createdAt,
+  });
+  const traffic = await serve(page, rec, {
+    'GET /family-trees/3/history': answer(
+      200,
+      paged(
+        [entry(2, 'ARCHIVE', '2026-12-01T09:05:00'), entry(1, 'CREATE', '2026-12-01T09:00:00')],
+        100,
+      ),
+    ),
+    [`GET ${graphKey}&includeArchived=true`]: answer(200, {
+      ...graph,
+      nodes: [...graph.nodes, archived],
+    }),
+  });
+  await signIn(page, rec);
+  await go(page, '/administration/activity');
+  const table = page.getByLabel('Bảng nhật ký hoạt động', { exact: true });
+  await expect(table.getByRole('link', { name: 'Lê Văn Lưu (đã lưu trữ)' })).toHaveCount(2);
+  await expect(table).not.toContainText('Hồ sơ đã ẩn hoặc đã xóa');
+  // The log says up front what it keeps, so nobody expects old and new values from it.
+  await expect(page.locator('main')).toContainText('chưa lưu nội dung trước và sau khi sửa');
+  expect(traffic.misses).toEqual([]);
+  expect(traffic.writes).toEqual([]);
 });
 
 test('a proposal sent in parts never sends the accepted part twice', async ({ page }) => {
@@ -879,6 +1032,50 @@ test('a proposal sent in parts never sends the accepted part twice', async ({ pa
   });
   await expectPlainWords(page, 'proposal sent in parts');
   expect(traffic.misses).toEqual([]);
+});
+
+test('a double click on “Gửi đề xuất” sends the proposal once; the button stays locked until the page changes (round 7, P0-1)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('member');
+  const proposals: Record<string, unknown>[] = [];
+  await serve(page, rec, {
+    'GET /family-trees/3/evidence?memberId=16&page=0&size=20': answer(200, paged([])),
+    'POST /family-trees/3/proposals': (route, call) => {
+      const body = call.body as Record<string, unknown>;
+      proposals.push(body);
+      return route.fulfill({
+        status: 201,
+        json: envelope(201, {
+          id: 40 + proposals.length,
+          version: 0,
+          treeId: 3,
+          proposerId: rec.meta.user.id,
+          action: body.action,
+          targetId: body.targetId,
+          title: body.title,
+          description: body.description,
+          status: 'PENDING',
+          payloadJson: JSON.stringify(body.payload),
+        }),
+      });
+    },
+  });
+  await slowWrites(page, '**/api/v1/family-trees/3/proposals', 60);
+  await signIn(page, rec);
+  await go(page, '/members/16/edit');
+  await page.getByLabel('Quê quán', { exact: true }).fill('Thạch Hà, Hà Tĩnh');
+  await page.getByLabel('Lý do chỉnh sửa *').fill('Theo sổ hộ khẩu.');
+  const labels = await watchButton(page, /^(Gửi đề xuất|Đang lưu…)$/);
+  const send = page.getByRole('button', { name: /^(Gửi đề xuất|Đang lưu…)$/ });
+  await send.click();
+  // The second press of a real double click, about 100 ms later.
+  await page.waitForTimeout(100);
+  await send.click({ force: true, timeout: 500 }).catch(() => {});
+  await expect(page).toHaveURL(/\/members\/16\?proposed=1$/);
+  expect(proposals).toHaveLength(1);
+  expect(await labels()).toEqual(['Gửi đề xuất', 'Đang lưu…', 'không còn']);
 });
 
 // Guest page states and actions are covered in backend-guest.spec.ts; this only checks wording.

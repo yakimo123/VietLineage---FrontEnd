@@ -44,7 +44,7 @@ const whyItems = [
 
 type ShowcaseId = 'tree' | 'governance' | 'website' | 'events' | 'privacy' | 'ai';
 
-const showcaseTabs: {
+export const showcaseTabs: {
   id: ShowcaseId;
   label: string;
   eyebrow: string;
@@ -83,7 +83,7 @@ const showcaseTabs: {
     bullets: [
       'Hàng chờ phê duyệt tách rõ đề xuất cập nhật hồ sơ và báo cáo sai sót',
       'Đính kèm nguồn tư liệu đối chiếu (gia phả cũ, sắc phong, giấy tờ)',
-      'Nhật ký hoạt động ghi nhận đầy đủ ai sửa, ai duyệt và thời điểm thực hiện',
+      'Nhật ký hoạt động ghi lại ai sửa, ai duyệt và thời điểm thực hiện',
     ],
     cta: 'Xem quy trình duyệt',
     to: '/requests',
@@ -663,7 +663,7 @@ export function HomeOwnershipMatrix() {
           </li>
           <li>
             <Check size={16} aria-hidden="true" />
-            Ghi nhận đầy đủ Nhật ký hoạt động để minh bạch giữa các thế hệ trong họ.
+            Nhật ký hoạt động ghi lại ai thay đổi gia phả và vào lúc nào.
           </li>
         </ul>
       </div>
@@ -682,7 +682,7 @@ const faqItems = [
   },
   {
     q: 'Nhiều con cháu cùng bổ sung thông tin có sợ làm sai lệch gia phả gốc không?',
-    a: 'Không. Thành viên thông thường không ghi đè trực tiếp dữ liệu gốc mà gửi Đề xuất chỉnh sửa hoặc Báo cáo sai sót kèm nguồn tư liệu. Chỉ Chủ dòng họ hoặc Quản lý được ủy quyền mới có quyền phê duyệt cập nhật vào cây chính thức.',
+    a: 'Không. Thành viên thông thường không ghi đè trực tiếp dữ liệu gốc mà gửi Đề xuất chỉnh sửa hoặc Báo cáo sai sót kèm nguồn tư liệu. Chỉ Chủ dòng họ mới có quyền phê duyệt cập nhật vào cây chính thức.',
   },
   {
     q: 'Dòng họ có thể chọn giao diện truyền thống cho website riêng của mình không?',

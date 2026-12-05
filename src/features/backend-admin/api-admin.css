@@ -396,27 +396,6 @@
   margin: 0;
   line-height: 1.7;
 }
-.api-candidate {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: #fbf8f1;
-  animation: vl-rise var(--motion-feedback) var(--ease-out);
-}
-.api-candidate > span:not(.avatar) {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-.api-candidate small {
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
 /* ---------- approvals ---------- */
 .api-relation-proposal {
   display: grid;
@@ -512,8 +491,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .api-person-editor,
-  .api-candidate {
+  .api-person-editor {
     animation: none;
   }
 }

@@ -171,9 +171,9 @@ export function useSitePostIntent(clanId: number) {
 }
 
 /**
- * What a refused guest read says about sharing: “unavailable” (503) means switched off; not
- * found, a limit or a refusal mean the guest address is served, so sharing is on. Anything else
- * (offline, a server fault) proves nothing and is rethrown.
+ * What a refused guest read says about sharing: “unavailable” (503 WEBSITE_SHARING_UNAVAILABLE)
+ * means switched off; not found, a limit or a refusal mean the guest address is served, so
+ * sharing is on. Anything else (offline, an outage, a server fault) proves nothing and is rethrown.
  */
 export function sharingFromRefusal(error: unknown) {
   if (isUnavailableFeature(error)) return false;

@@ -50,6 +50,18 @@ test('current owner cancels a prepaid plan, retains its term, and sees a former 
   });
   const traffic = await serve(page, rec, {
     'GET /subscriptions': answer(200, []),
+    // Restoration-only packages (BE 3423481) are created by the platform admin: none on sale yet.
+    'GET /restoration-packages': answer(200, []),
+    // The paid period's photo restoration slots (shown beside the plan's limits).
+    'GET /clans/3/restoration-usage': answer(200, {
+      periodId: 82,
+      limit: 3,
+      consumed: 1,
+      reserved: 0,
+      remaining: 2,
+      startsAt: '2026-11-01T00:00:00Z',
+      endsAt: '2026-12-01T00:00:00Z',
+    }),
     'GET /clans/3/subscription': (route) =>
       route.fulfill({ status: 200, json: envelope(200, current()) }),
     'GET /clans/3/subscription/usage': (route) =>
@@ -107,6 +119,8 @@ test('member cannot cancel a paid plan', async ({ page }) => {
   const rec = recording('member');
   const traffic = await serve(page, rec, {
     'GET /subscriptions': answer(200, []),
+    // Restoration-only packages (BE 3423481) are created by the platform admin: none on sale yet.
+    'GET /restoration-packages': answer(200, []),
     'GET /clans/3/subscription': answer(200, {
       clanId: 3,
       planCode: 'PAID',
@@ -133,6 +147,8 @@ test('new owner sees payment confirmation for an order absent from personal hist
   const rec = recording('owner');
   await serve(page, rec, {
     'GET /subscriptions': answer(200, []),
+    // Restoration-only packages (BE 3423481) are created by the platform admin: none on sale yet.
+    'GET /restoration-packages': answer(200, []),
     'GET /clans/3/subscription': answer(200, {
       clanId: 3,
       planCode: 'PAID',

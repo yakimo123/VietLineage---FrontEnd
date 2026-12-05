@@ -945,7 +945,7 @@ function OwnerTools({
         <p>
           {member.archived
             ? `${member.fullName} sẽ hiện lại trong danh sách thành viên và trên cây gia phả, cùng các quan hệ đã ghi.`
-            : `${member.fullName} sẽ ẩn khỏi danh sách thành viên và cây gia phả, kèm các đường nối tới cha mẹ, vợ/chồng và con của người này. Hồ sơ và quan hệ vẫn được giữ; khôi phục thì hiện lại.`}
+            : `${member.fullName} sẽ ẩn khỏi danh sách thành viên và cây gia phả, kèm các đường nối tới cha mẹ, vợ/chồng và con của người này. Hồ sơ và quan hệ vẫn được giữ; khôi phục thì hiện lại. Sự kiện giỗ gắn với người này (nếu có) cũng sẽ ẩn khỏi lịch của thành viên.`}
         </p>
         {mutation.isError && <WorkspaceProblem error={mutation.error} scope="hồ sơ" compact />}
         <div className="inline-actions dialog-actions">

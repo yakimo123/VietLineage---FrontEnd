@@ -257,6 +257,8 @@ for (const failure of [
     const readsBeforeReview = state.reads;
     state.failure = failure;
     const dialog = await decide(page, 'reject');
+    // Round 7, P1-5: the server keeps no reason for the sender to read yet; say so, not promise it.
+    await expect(dialog).toContainText('Người gửi chưa xem được lý do này ở bản hiện tại.');
     await expect(dialog.getByRole('textbox')).toHaveValue(
       'Đã đối chiếu nguồn tư liệu trong sổ gia đình.',
     );

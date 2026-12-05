@@ -35,7 +35,6 @@ export const unavailableFeatureCodes = new Set([
   'DONATION_BANK_POLICY_UNAPPROVED',
   'DONATION_BANK_UNAVAILABLE',
   'DONATION_SEPAY_UNAVAILABLE',
-  'SERVICE_UNAVAILABLE',
   'RECOVERY_UNAVAILABLE',
   'GOONG_UNAVAILABLE',
   'GOONG_NOT_CONFIGURED',
@@ -43,12 +42,22 @@ export const unavailableFeatureCodes = new Set([
   'RESTORATION_UNAVAILABLE',
 ]);
 export function isUnavailableFeature(error: unknown) {
+  return error instanceof ApiError && unavailableFeatureCodes.has(error.errorCode ?? '');
+}
+/**
+ * A 503 with the generic code or none: the server, or a service it needs (mail, SMS, file
+ * storage), is down for now and nothing was saved. Never shown as an unfinished feature
+ * (round 7, P1-10).
+ */
+export function isServiceOutage(error: unknown) {
   return (
     error instanceof ApiError &&
-    (unavailableFeatureCodes.has(error.errorCode ?? '') ||
-      (error.status === 503 && !error.errorCode))
+    error.status === 503 &&
+    (!error.errorCode || error.errorCode === 'SERVICE_UNAVAILABLE')
   );
 }
+const outageMessage =
+  'Máy chủ đang tạm gián đoạn nên chưa có dữ liệu nào được lưu. Vui lòng thử lại sau ít phút.';
 const codeMessages: Record<string, string> = {
   DONATION_BANK_LINK_REQUIRED:
     'Quản trị viên cần liên kết và cấp quyền cho tài khoản ngân hàng trước khi nhận đóng góp.',
@@ -70,8 +79,7 @@ const codeMessages: Record<string, string> = {
     'Kho chứng từ đóng góp đang được hoàn thiện. Chưa có chứng từ nào được tải lên hoặc xác nhận.',
   DONATION_BANK_POLICY_UNAPPROVED:
     'Ngân hàng nhận đóng góp chưa được phê duyệt. Chưa có tài khoản nhận nào được tạo hoặc xác minh.',
-  SERVICE_UNAVAILABLE:
-    'Dịch vụ tạm thời chưa sẵn sàng hoặc đang gián đoạn nên chưa có dữ liệu nào được lưu. Vui lòng thử lại sau ít phút.',
+  SERVICE_UNAVAILABLE: outageMessage,
   GOONG_UNAVAILABLE:
     'Dịch vụ tìm địa chỉ trên bản đồ chưa sẵn sàng. Bạn vẫn có thể nhập địa chỉ thủ công.',
   GOONG_NOT_CONFIGURED:
@@ -259,7 +267,7 @@ function statusMessage(status: number) {
             : status === 429
               ? 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.'
               : status === 503
-                ? 'Dịch vụ này đang được hoàn thiện hoặc tạm thời gián đoạn. Chưa có thay đổi nào được ghi nhận.'
+                ? outageMessage
                 : 'Có lỗi xảy ra nên thao tác chưa hoàn tất. Vui lòng thử lại sau ít phút.';
 }
 async function transport(path: string, options: ApiRequestOptions, accessToken?: string) {

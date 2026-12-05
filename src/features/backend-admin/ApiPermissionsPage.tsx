@@ -1,18 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { Check, Copy, Ellipsis, KeyRound, MailPlus, Search, UserPlus } from 'lucide-react';
+import { Check, Copy, Ellipsis, KeyRound, MailPlus, Search } from 'lucide-react';
 import { Badge, EmptyState, SavedMark } from '@/shared/ui';
 import { useGlide } from '@/shared/lib/glide';
 import { nextTabIndex } from '@/shared/lib/tab-navigation';
-import { ApiError } from '@/shared/api/client';
 import { useSession } from '@/features/auth/session';
 import { AdminDialog } from '@/features/administration/components';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { backendClanRepository } from '@/features/backend-clan/repository';
-import { formatServerDateTime, type BackendMembership } from '@/features/backend-clan/model';
-import { PersonPortrait } from '@/features/backend-members/PersonPortrait';
+import {
+  formatServerDateTime,
+  isEmailAddress,
+  type BackendMembership,
+} from '@/features/backend-clan/model';
 import { foldVietnamese } from '@/features/backend-members/MemberPicker';
 import { ApiAdminHeader, OwnerOnly } from './AdminFrame';
 import { useAccountNames, useClanMemberships, useClanRoles, useInvitations } from './queries';
@@ -77,7 +79,9 @@ function Permissions() {
   const [roleFilter, setRoleFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [dialog, setDialog] = useState<'invite' | 'add' | null>(null);
+  // Round 7, P0-5: an account joins only by accepting an invitation; the server's direct add,
+  // which needs no consent from the person added, is not offered.
+  const [dialog, setDialog] = useState<'invite' | null>(null);
   const [feedback, setFeedback] = useState('');
   const tabGlide = useGlide<HTMLDivElement>(tab);
   const activeTab = useRef<HTMLButtonElement>(null);
@@ -134,24 +138,14 @@ function Permissions() {
         description="Quản lý tài khoản tham gia dòng họ, quyền truy cập và người giữ chức vụ theo từng nhiệm kỳ."
         actions={
           tab === 'committee' ? undefined : (
-            <>
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => setDialog('add')}
-              >
-                <UserPlus size={16} aria-hidden="true" />
-                Thêm tài khoản có sẵn
-              </button>
-              <button
-                className="button button-primary"
-                type="button"
-                onClick={() => setDialog('invite')}
-              >
-                <MailPlus size={17} aria-hidden="true" />
-                Mời thành viên
-              </button>
-            </>
+            <button
+              className="button button-primary"
+              type="button"
+              onClick={() => setDialog('invite')}
+            >
+              <MailPlus size={17} aria-hidden="true" />
+              Mời thành viên
+            </button>
           )
         }
       />
@@ -390,15 +384,6 @@ function Permissions() {
           }
         />
       )}
-      {dialog === 'add' && (
-        <AddExistingDialog
-          onClose={() => setDialog(null)}
-          onAdded={(name) => {
-            setDialog(null);
-            changed(`Đã thêm ${name} vào dòng họ.`);
-          }}
-        />
-      )}
     </div>
   );
 }
@@ -505,6 +490,52 @@ function InvitationsPanel() {
   );
 }
 
+/**
+ * An email box that names a malformed address under itself once typing pauses or the box is
+ * left (round 7, P0-2), by the same rule the repository checks before sending.
+ */
+function EmailField({
+  label,
+  value,
+  onChange,
+  invalid,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  invalid?: boolean;
+}) {
+  const id = useId();
+  const [judged, setJudged] = useState<string | null>(null);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setJudged(value), 700);
+    return () => window.clearTimeout(timer);
+  }, [value]);
+  const wrong = judged === value && value.trim() !== '' && !isEmailAddress(value);
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        className="input"
+        type="email"
+        autoComplete="off"
+        value={value}
+        placeholder="ten@example.com"
+        aria-invalid={invalid || wrong ? true : undefined}
+        aria-describedby={wrong ? `${id}-problem` : undefined}
+        onBlur={() => setJudged(value)}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {wrong && (
+        <span id={`${id}-problem`} className="field-error" role="alert">
+          Email chưa đúng dạng, ví dụ ten@gmail.com.
+        </span>
+      )}
+    </div>
+  );
+}
+
 function InviteDialog({
   onClose,
   onCreated,
@@ -535,7 +566,7 @@ function InviteDialog({
         : pending
           ? `Email này đã có lời mời đang chờ (hết hạn ${formatServerDateTime(pending.expiredAt)?.split(' · ')[0] ?? 'sau 7 ngày'}). Hãy gửi lại mã cũ:`
           : null;
-  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && !conflict;
+  const valid = isEmailAddress(email) && !conflict;
   return (
     <AdminDialog title="Mời thành viên tham gia" onClose={onClose} busy={create.isPending}>
       {create.data ? (
@@ -569,18 +600,12 @@ function InviteDialog({
           }}
         >
           <p className="muted">Người được mời sẽ tham gia {clan.name} với vai trò thành viên.</p>
-          <label className="field">
-            Email người được mời
-            <input
-              className="input"
-              type="email"
-              autoComplete="off"
-              value={email}
-              placeholder="ten@example.com"
-              aria-invalid={conflict ? true : undefined}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </label>
+          <EmailField
+            label="Email người được mời"
+            value={email}
+            invalid={Boolean(conflict)}
+            onChange={setEmail}
+          />
           {conflict && (
             <div className="api-invite-conflict" role="alert">
               <p className="form-error">{conflict}</p>
@@ -598,7 +623,14 @@ function InviteDialog({
               )}
             </div>
           )}
-          {create.isError && <WorkspaceProblem error={create.error} scope="lời mời" compact />}
+          {create.isError && (
+            <WorkspaceProblem
+              error={create.error}
+              scope="lời mời"
+              compact
+              title="Chưa tạo được lời mời"
+            />
+          )}
           <div className="admin-footer-actions">
             <button
               type="button"
@@ -618,137 +650,6 @@ function InviteDialog({
           </div>
         </form>
       )}
-    </AdminDialog>
-  );
-}
-
-function AddExistingDialog({
-  onClose,
-  onAdded,
-}: {
-  onClose: () => void;
-  onAdded: (name: string) => void;
-}) {
-  const { clanId } = useActiveClan();
-  const roles = useClanRoles(clanId);
-  const [email, setEmail] = useState('');
-  const [roleId, setRoleId] = useState(0);
-  const lookup = useMutation({ mutationFn: () => backendClanRepository.candidate(clanId, email) });
-  const add = useMutation({
-    mutationFn: () =>
-      backendClanRepository.addMember(clanId, lookup.data!.userId, roleId || undefined),
-    onSuccess: () => onAdded(lookup.data!.fullName),
-  });
-  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const candidate = lookup.data;
-  return (
-    <AdminDialog title="Thêm tài khoản đã đăng ký" onClose={onClose} busy={add.isPending}>
-      <form
-        className="admin-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (valid) {
-            add.reset();
-            lookup.mutate();
-          }
-        }}
-      >
-        <p className="muted">
-          Dùng khi người thân đã có tài khoản VietLineage. Tài khoản được thêm ngay, không cần mã
-          mời.
-        </p>
-        <label className="field">
-          Email tài khoản
-          <input
-            className="input"
-            type="email"
-            autoComplete="off"
-            value={email}
-            placeholder="ten@example.com"
-            onChange={(event) => {
-              setEmail(event.target.value);
-              lookup.reset();
-            }}
-          />
-        </label>
-        <button
-          type="submit"
-          className="button button-secondary"
-          disabled={!valid || lookup.isPending}
-        >
-          <Search size={16} aria-hidden="true" />
-          {lookup.isPending ? 'Đang tìm…' : 'Tìm tài khoản'}
-        </button>
-        {lookup.isError && (
-          <WorkspaceProblem
-            error={lookup.error}
-            scope="tài khoản"
-            compact
-            title={
-              lookup.error instanceof ApiError && lookup.error.status === 404
-                ? 'Chưa có tài khoản dùng email này'
-                : undefined
-            }
-            description={
-              lookup.error instanceof ApiError && lookup.error.status === 404
-                ? 'Hãy gửi lời mời để người thân đăng ký bằng email này.'
-                : undefined
-            }
-          />
-        )}
-        {candidate && (
-          <div className="api-candidate">
-            <PersonPortrait name={candidate.fullName} />
-            <span>
-              <strong>{candidate.fullName}</strong>
-              <small>{candidate.email}</small>
-            </span>
-            {candidate.alreadyMember && (
-              <Badge tone="neutral">
-                {membershipTexts[candidate.membershipStatus ?? 'ACTIVE']}
-              </Badge>
-            )}
-          </div>
-        )}
-        {candidate && !candidate.alreadyMember && (
-          <label className="field">
-            Vai trò trong dòng họ
-            <select
-              className="select"
-              value={roleId}
-              onChange={(event) => setRoleId(Number(event.target.value))}
-            >
-              <option value={0}>Thành viên dòng họ (mặc định)</option>
-              {roles.data
-                ?.filter((role) => role.code !== 'CLAN_MEMBER')
-                .map((role) => (
-                  <option key={role.id} value={role.id}>
-                    {roleText(role.code, role.name)}
-                  </option>
-                ))}
-            </select>
-          </label>
-        )}
-        {add.isError && <WorkspaceProblem error={add.error} scope="tài khoản" compact />}
-        <div className="admin-footer-actions">
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={onClose}
-            disabled={add.isPending}
-          >
-            Hủy
-          </button>
-          <button
-            type="button"
-            className="button button-primary"
-            disabled={!candidate || candidate.alreadyMember || add.isPending}
-            onClick={() => add.mutate()}
-          >
-            {add.isPending ? 'Đang thêm…' : 'Thêm vào dòng họ'}
-          </button>
-        </div>
-      </form>
     </AdminDialog>
   );
 }

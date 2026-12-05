@@ -277,6 +277,9 @@ function EventForm({ event }: { event?: ServerEvent }) {
     }
     submittingRef.current = true;
     setBusy(true);
+    // Saved and on the way to the event: the lock stays until this form is gone, or a click
+    // while that page loads would create a second event (round 7, P0-1).
+    let leaving = false;
     try {
       if (place) {
         const created = await repository.saveLocation(clanId, placeInput(place));
@@ -305,6 +308,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
       }
       guard.markClean();
       refresh();
+      leaving = true;
       void navigate(`/events/${saved.id}?saved=1`);
     } catch (cause) {
       setError(saveError(cause));
@@ -312,8 +316,10 @@ function EventForm({ event }: { event?: ServerEvent }) {
       if (base && cause instanceof ApiError && [404, 409].includes(cause.status))
         void client.invalidateQueries({ queryKey: ['api', userId, 'event', clanId, base.id] });
     } finally {
-      submittingRef.current = false;
-      setBusy(false);
+      if (!leaving) {
+        submittingRef.current = false;
+        setBusy(false);
+      }
     }
   };
 

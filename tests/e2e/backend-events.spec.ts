@@ -9,6 +9,8 @@ import {
   recording,
   serve,
   signIn,
+  slowWrites,
+  watchButton,
   type Call,
   type Handler,
 } from '../support/stitch-replay';
@@ -457,6 +459,50 @@ test('create and publish keeps the saved draft when only publishing is refused, 
   expect(traffic.misses).toEqual([]);
 });
 
+test('a double click on “Tạo và công bố” creates one event; the button stays locked until the page changes (round 7, P0-1)', async ({
+  page,
+}) => {
+  const created: ServerEvent = {
+    id: 22,
+    clanId: 3,
+    organizerId: rec.meta.user.id,
+    status: 'DRAFT',
+    version: 0,
+    timeZone: 'Asia/Ho_Chi_Minh',
+  };
+  const server = eventServer(created);
+  const traffic = await serve(page, rec, {
+    ...server.handlers,
+    'POST /clans/3/events': async (route, call) => {
+      server.state.event = { ...created, ...(call.body as object) };
+      await route.fulfill({ status: 201, json: envelope(201, server.state.event) });
+    },
+    'POST /clans/3/events/22/publish': async (route) => {
+      server.state.event = { ...server.state.event, status: 'PUBLISHED', version: 1 };
+      await route.fulfill({ json: envelope(200, server.state.event) });
+    },
+  });
+  await slowWrites(page, '**/api/v1/clans/3/events**', 30);
+  await signIn(page, rec);
+  await go(page, '/events/new');
+  await page.getByLabel('Tên sự kiện *', { exact: true }).fill('Họp mặt cuối năm');
+  await page.getByLabel(/^Loại sự kiện \*/).selectOption('CLAN_MEETING');
+  await fillDay(page, 'Ngày bắt đầu', '2027-01-30');
+  await page.getByLabel('Giờ bắt đầu', { exact: true }).selectOption('09:00');
+  const labels = await watchButton(page, /^(Tạo và công bố|Đang lưu…)$/);
+  const publish = page.getByRole('button', { name: /^(Tạo và công bố|Đang lưu…)$/ });
+  await publish.click();
+  // The second press of a real double click, about 100 ms later.
+  await page.waitForTimeout(100);
+  await publish.click({ force: true, timeout: 500 }).catch(() => {});
+  await expect(page).toHaveURL(/\/events\/22\?saved=1$/);
+  expect(traffic.writes.map((call) => `${call.method} ${call.path}`)).toEqual([
+    'POST /clans/3/events',
+    'POST /clans/3/events/22/publish',
+  ]);
+  expect(await labels()).toEqual(['Tạo và công bố', 'Đang lưu…', 'không còn']);
+});
+
 test('an edit refused as stale keeps the typed text, shows what changed and saves only after a choice', async ({
   page,
 }) => {
@@ -693,7 +739,7 @@ test('a picture cannot be added while private storage is not set up, and nothing
     mimeType: 'image/png',
     buffer: Buffer.from('fictional-image'),
   });
-  await expect(page.getByText('Kho ảnh riêng của dòng họ đang được hoàn thiện')).toBeVisible();
+  await expect(page.getByText('Kho ảnh riêng của dòng họ tạm thời chưa sẵn sàng')).toBeVisible();
   expect(traffic.writes.map((call) => call.path)).toEqual(['/clans/3/events/1/media/uploads']);
   expect(traffic.writes[0]!.body).toMatchObject({
     contentType: 'image/png',

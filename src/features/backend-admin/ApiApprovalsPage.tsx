@@ -790,6 +790,10 @@ function DecisionDialog({
             onChange={(event) => setComment(event.target.value)}
           />
         </label>
+        {/* Round 7, P1-5: the server does not hand the review note back to the sender yet. */}
+        {decision !== 'APPROVED' && (
+          <p className="muted">Người gửi chưa xem được lý do này ở bản hiện tại.</p>
+        )}
         <label className="checkbox-row">
           <input
             type="checkbox"

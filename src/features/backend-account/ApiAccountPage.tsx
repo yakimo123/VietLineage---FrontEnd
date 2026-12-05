@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { Badge, SavedMark } from '@/shared/ui';
-import { ApiError, isUnavailableFeature } from '@/shared/api/client';
+import { ApiError, isServiceOutage, isUnavailableFeature } from '@/shared/api/client';
 import { checkImage, uploadImage } from '@/shared/api/image-upload';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useSession } from '@/features/auth/session';
@@ -751,14 +751,14 @@ function PhoneSection({
             title={
               send.error instanceof ApiError && send.error.status === 409
                 ? 'Số này đã được tài khoản khác xác minh'
-                : isUnavailableFeature(send.error)
+                : isUnavailableFeature(send.error) || isServiceOutage(send.error)
                   ? 'Dịch vụ gửi mã SMS hiện chưa kích hoạt'
                   : problemKind(send.error) === 'other'
                     ? 'Chưa gửi được mã xác minh'
                     : undefined
             }
             description={
-              isUnavailableFeature(send.error)
+              isUnavailableFeature(send.error) || isServiceOutage(send.error)
                 ? 'Hệ thống chưa gửi được tin nhắn nên chưa có mã nào được gửi. Số điện thoại của bạn chưa thay đổi.'
                 : undefined
             }

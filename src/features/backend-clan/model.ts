@@ -28,10 +28,21 @@ export const membershipSchema = z.object({
   status: membershipState,
   joinedAt: text,
 });
+/**
+ * The one email rule for invitations and account lookups: dialogs check with it before the
+ * repository parses with it, so a typed address is never refused as raw JSON (round 7, P0-2).
+ */
+export const emailAddress = z.email();
+export const isEmailAddress = (value: string) => emailAddress.safeParse(value.trim()).success;
+/**
+ * Addresses read back from the server are kept as they are: it accepts some (`a@b`) the dialogs
+ * refuse, and one such row must not fail a whole list (round 7, P2-29).
+ */
+const readEmail = z.string();
 export const candidateSchema = z.object({
   userId: serverId,
   fullName: z.string(),
-  email: z.email(),
+  email: readEmail,
   alreadyMember: z.boolean(),
   membershipStatus: membershipState.nullish(),
   roleId: serverId.nullish(),
@@ -41,7 +52,7 @@ export const invitationSchema = z.object({
   id: serverId,
   clanId: serverId,
   inviterId: serverId,
-  inviteeEmail: z.email(),
+  inviteeEmail: readEmail,
   inviteeId: serverId.nullish(),
   inviteCode: z.string(),
   status: z.enum(['PENDING', 'ACCEPTED', 'DECLINED', 'EXPIRED', 'CANCELLED']),
@@ -49,7 +60,7 @@ export const invitationSchema = z.object({
 });
 export const accountSchema = z.object({
   id: serverId,
-  email: z.email(),
+  email: readEmail,
   fullName: z.string(),
   phone: text,
   avatarUrl: text,

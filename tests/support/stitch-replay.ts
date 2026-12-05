@@ -241,6 +241,18 @@ export async function serve(
         status: 409,
         json: envelope(409, null, 'CONTRACT_WRITE_NOT_EXPECTED'),
       });
+    // Older recordings predate the owner's archived view of the tree; nobody in them is
+    // archived, so the recorded tree is what the server answers for it.
+    if (
+      /^\/family-trees\/\d+\/graph$/.test(path) &&
+      url.searchParams.get('includeArchived') === 'true' &&
+      !reads.has(readKey(`${path}${url.search}`))
+    ) {
+      const plain = new URLSearchParams(url.searchParams);
+      plain.delete('includeArchived');
+      const recorded = reads.get(readKey(`${path}?${plain}`));
+      if (recorded) return route.fulfill({ status: recorded.status, json: recorded.body });
+    }
     const reply = reads.get(readKey(`${path}${url.search}`));
     if (!reply) {
       traffic.misses.push(`${path}${url.search}`);
@@ -334,6 +346,41 @@ export async function go(page: Page, target: string) {
   await page.waitForLoadState('networkidle');
   await expect(page.locator('main .workspace-skeleton, main .page-skeleton')).toHaveCount(0, {
     timeout: 15_000,
+  });
+}
+
+/**
+ * Records every label the first button matching `labels` shows from now on, then 'không còn'
+ * once it has left the page. A save button must go straight from busy to gone: coming back to
+ * life in between is the moment a second click saved twice (round 7, P0-1).
+ */
+export async function watchButton(page: Page, labels: RegExp) {
+  await page.evaluate((source) => {
+    const pattern = new RegExp(source);
+    const seen: string[] = [];
+    (window as unknown as { buttonLabels: string[] }).buttonLabels = seen;
+    const read = () => {
+      const button = [...document.querySelectorAll('button')].find((item) =>
+        pattern.test(item.textContent?.trim() ?? ''),
+      );
+      const label = button?.textContent?.trim() ?? 'không còn';
+      if (seen.at(-1) !== label) seen.push(label);
+    };
+    read();
+    new MutationObserver(read).observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  }, labels.source);
+  return () => page.evaluate(() => (window as unknown as { buttonLabels: string[] }).buttonLabels);
+}
+
+/** Answers writes to `url` (a glob) `ms` later, as a busy server would (round 7 used 60 ms). */
+export async function slowWrites(page: Page, url: string, ms: number) {
+  await page.route(url, async (route) => {
+    if (route.request().method() !== 'GET') await new Promise((resolve) => setTimeout(resolve, ms));
+    await route.fallback();
   });
 }
 

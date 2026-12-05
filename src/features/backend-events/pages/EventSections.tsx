@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Bell, BellOff, ImagePlus, Images, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { EmptyState } from '@/shared/ui';
-import { isUnavailableFeature } from '@/shared/api/client';
+import { isServiceOutage, isUnavailableFeature } from '@/shared/api/client';
 import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { cycleDialogFocus } from '@/shared/lib/dialog-focus';
@@ -370,7 +370,10 @@ export function EventGallery({
       onChanged();
     },
   });
-  const unavailable = isUnavailableFeature(upload.error) || isUnavailableFeature(media.error);
+  // Not set up here, or down for now: the same 503 either way, so neither is called unfinished.
+  const unavailable = [upload.error, media.error].some(
+    (error) => isUnavailableFeature(error) || isServiceOutage(error),
+  );
   return (
     <section className="card event-detail-section event-materials-section">
       <div className="event-section-title">
@@ -418,7 +421,7 @@ export function EventGallery({
       )}
       {unavailable ? (
         <DevelopingNote>
-          Kho ảnh riêng của dòng họ đang được hoàn thiện, chưa nhận ảnh mới.
+          Kho ảnh riêng của dòng họ tạm thời chưa sẵn sàng, chưa nhận ảnh mới.
         </DevelopingNote>
       ) : upload.isError ? (
         <WorkspaceProblem error={upload.error} scope="ảnh" compact />

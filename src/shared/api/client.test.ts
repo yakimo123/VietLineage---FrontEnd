@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { apiDataRequest, apiRequest, apiVoidRequest, ApiError } from './client';
+import {
+  apiDataRequest,
+  apiRequest,
+  apiVoidRequest,
+  ApiError,
+  isServiceOutage,
+  isUnavailableFeature,
+} from './client';
 import {
   beginTokenSession,
   endTokenSession,
@@ -161,6 +168,39 @@ describe('shared API transport and Spring response contract', () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 503, errorCode: 'WEBSITE_SHARING_UNAVAILABLE' });
     expect((error as Error).message).not.toContain('private-email');
+  });
+  describe('a 503 is a server outage, not an unfinished feature (round 7, P1-10)', () => {
+    const outage =
+      'Máy chủ đang tạm gián đoạn nên chưa có dữ liệu nào được lưu. Vui lòng thử lại sau ít phút.';
+    const failing = (response: Response) => {
+      vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(response));
+      return apiRequest('/clans/3/events/1/cash-receipts', z.unknown()).catch(
+        (value: unknown) => value,
+      );
+    };
+    it.each([
+      ['the generic code', () => json({ errorCode: 'SERVICE_UNAVAILABLE', message: 'x' }, 503)],
+      [
+        'no code',
+        () => json({ status: 503, message: 'Email service temporarily unavailable' }, 503),
+      ],
+      ['a page that is not JSON', () => new Response('<html>down</html>', { status: 503 })],
+    ])('%s: nothing was saved, try again soon', async (_, response) => {
+      const error = await failing(response());
+      expect(isServiceOutage(error)).toBe(true);
+      expect(isUnavailableFeature(error)).toBe(false);
+      expect((error as Error).message).toBe(outage);
+    });
+    it('a feature the team keeps closed is still a closed feature, not an outage', async () => {
+      const error = await failing(json({ errorCode: 'DONATION_PROOF_UNAVAILABLE' }, 503));
+      expect(isUnavailableFeature(error)).toBe(true);
+      expect(isServiceOutage(error)).toBe(false);
+    });
+    it('a 503 with its own code keeps its own wording', async () => {
+      const error = await failing(json({ errorCode: 'EVENT_FINANCE_STORAGE_UNAVAILABLE' }, 503));
+      expect(isServiceOutage(error)).toBe(false);
+      expect(isUnavailableFeature(error)).toBe(false);
+    });
   });
   it.each([
     () => new Response(null, { status: 204 }),

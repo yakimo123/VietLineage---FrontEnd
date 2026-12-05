@@ -70,6 +70,8 @@ function reads(owner: boolean, extra: Record<string, Handler> = {}) {
       : answer(403, null, 'ACCESS_DENIED'),
     'GET /me/subscription-orders': answer(200, paged([])),
     [`GET /clans/${clanId}/subscription-orders`]: answer(200, paged([])),
+    // Restoration-only packages (BE 3423481) are created by the platform admin: none on sale yet.
+    'GET /restoration-packages': answer(200, []),
     ...extra,
   };
 }
@@ -128,7 +130,7 @@ test('owner sees the free tier, usage and plans; a closed VNPay is explained and
   expect(posts[0]!.key).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
   await dialog.getByRole('button', { name: 'Để sau' }).click();
   await expect(card.getByRole('button', { name: 'Mua gói này' })).toBeDisabled();
-  await expect(page.locator('.subscription-plans')).toContainText(
+  await expect(page.getByRole('region', { name: 'Các gói đang bán' })).toContainText(
     'Thanh toán chưa được bật trên hệ thống này',
   );
   expect(traffic.misses).toEqual([]);
@@ -342,7 +344,7 @@ test('a member sees the plan and limits but no usage, purchase or order tools', 
   );
   await expect(page.locator('.api-subscription-usage')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Mua gói này' })).toBeDisabled();
-  await expect(page.locator('.subscription-plans')).toContainText(
+  await expect(page.getByRole('region', { name: 'Các gói đang bán' })).toContainText(
     'Chỉ chủ dòng họ mua hoặc gia hạn gói.',
   );
   expect(traffic.calls.some((call) => call.path.endsWith('/subscription/usage'))).toBe(false);

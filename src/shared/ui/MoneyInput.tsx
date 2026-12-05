@@ -1,10 +1,16 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { groupThousands, typeMoney } from '@/shared/lib/money-input';
+import {
+  groupThousands,
+  moneyRefusal,
+  typeMoney,
+  type MoneyProblem,
+} from '@/shared/lib/money-input';
 
 /**
  * A whole amount (or a count) grouped vi-VN style while typing — 1.500.000 đ — for a form that
- * keeps plain digits ('1500000'). A minus sign stays visible and is refused out loud
- * (“Số tiền phải lớn hơn 0.”); the form then has no amount instead of a silently positive one.
+ * keeps plain digits ('1500000'). A minus sign, a decimal part other than zero (1.500.000,50),
+ * letters (500k, 2tr) or too many digits stay visible and are refused out loud; the form then
+ * has no amount instead of a silently different one.
  */
 export function MoneyInput({
   value,
@@ -31,7 +37,7 @@ export function MoneyInput({
   maxDigits?: number;
   /** Shown after the number; null for a count. */
   suffix?: string | null;
-  /** How the refusal of a negative number names the field. */
+  /** How a refusal (minus sign, decimal part, letters) names the field. */
   noun?: string;
   /** 0 is a valid value (a unit price still unknown). */
   allowZero?: boolean;
@@ -49,6 +55,7 @@ export function MoneyInput({
     seen: digits,
     text: groupThousands(digits),
     negative: false,
+    problem: null as MoneyProblem | null,
   });
   const [typed, setTyped] = useState(() => read(value));
   // A value set by the form (a reset, a loaded record) replaces what was typed.
@@ -62,11 +69,8 @@ export function MoneyInput({
     box.setSelectionRange(caret.current, caret.current);
     caret.current = null;
   });
-  const message = shown.negative
-    ? allowZero
-      ? `${noun} không được là số âm.`
-      : `${noun} phải lớn hơn 0.`
-    : error;
+  const refusal = moneyRefusal(shown, { noun, allowZero, maxDigits, money: Boolean(suffix) });
+  const message = refusal ?? error;
   const described = [...new Set([describedBy, message ? messageId : undefined])]
     .filter(Boolean)
     .join(' ');
@@ -80,17 +84,28 @@ export function MoneyInput({
           inputMode="numeric"
           autoComplete="off"
           aria-label={label}
-          aria-invalid={invalid || shown.negative || undefined}
+          aria-invalid={invalid || Boolean(refusal) || undefined}
           aria-describedby={described || undefined}
           value={shown.text}
           placeholder={placeholder}
           disabled={disabled}
           onChange={(event) => {
             const box = event.target;
-            const next = typeMoney(box.value, box.selectionStart ?? box.value.length, maxDigits);
+            // What the box showed until now tells a deleted digit from a pasted decimal part.
+            const next = typeMoney(
+              box.value,
+              box.selectionStart ?? box.value.length,
+              maxDigits,
+              shown.text,
+            );
             caret.current = next.caret;
-            const digits = next.negative ? '' : next.digits;
-            setTyped({ seen: digits, text: next.text, negative: next.negative });
+            const digits = next.negative || next.problem ? '' : next.digits;
+            setTyped({
+              seen: digits,
+              text: next.text,
+              negative: next.negative,
+              problem: next.problem,
+            });
             if (digits !== value) onChange(digits);
           }}
         />
@@ -101,7 +116,7 @@ export function MoneyInput({
         )}
       </span>
       {message && (
-        <span id={messageId} className="field-error" role={shown.negative ? 'alert' : undefined}>
+        <span id={messageId} className="field-error" role={refusal ? 'alert' : undefined}>
           {message}
         </span>
       )}

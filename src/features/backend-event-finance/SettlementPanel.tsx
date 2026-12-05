@@ -139,8 +139,8 @@ export function SettlementPanel({
           không ghi thêm, sửa hay hoàn tác thu chi của sự kiện nữa.
         </p>
         <p>
-          Số còn lại {moneyLabel(report.balance)} không bắt buộc bằng 0 và không được chuyển đi đâu
-          khi quyết toán; dòng họ tự thống nhất cách dùng số tiền này.
+          Số còn lại {moneyLabel(report.balance)} không bắt buộc bằng 0 và được giữ lại trong sổ sự
+          kiện; dòng họ tự thống nhất cách dùng số tiền này.
         </p>
       </section>
     );
@@ -353,7 +353,7 @@ export function SettlementPanel({
           <h4>4. Quyết toán</h4>
           <p className="finance-plan-note">
             Quyết toán chốt sổ của sự kiện: báo cáo giữ đúng số lúc chốt, không ghi thêm hay sửa thu
-            chi nữa. Số còn lại không bắt buộc bằng 0 và không được chuyển đi đâu.
+            chi nữa. Số còn lại không bắt buộc bằng 0 và được giữ lại trong sổ sự kiện.
           </p>
           <div className="inline-actions">
             <button
@@ -415,7 +415,7 @@ export function SettlementPanel({
             <p>
               {asking.action === 'CLOSE'
                 ? 'Sau khi đóng thu, sự kiện không nhận thêm đóng góp hay phiếu tiền mặt mới. Phiếu đang chờ, khoản chi, hoàn tiền và thu hồi vẫn xử lý được cho đến khi quyết toán.'
-                : 'Sau khi quyết toán, số liệu được chốt: không ghi thêm, sửa hay hoàn tác thu chi của sự kiện nữa. Quyết toán không chuyển số tiền còn lại đi đâu; dòng họ tự thống nhất cách dùng số tiền này.'}
+                : 'Sau khi quyết toán, số liệu được chốt: không ghi thêm, sửa hay hoàn tác thu chi của sự kiện nữa. Số tiền còn lại được giữ lại trong sổ sự kiện; dòng họ tự thống nhất cách dùng số tiền này.'}
             </p>
             <label className="field" htmlFor={reasonId}>
               Lý do (ghi vào lịch sử kế hoạch)

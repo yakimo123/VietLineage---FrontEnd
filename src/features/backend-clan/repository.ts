@@ -7,6 +7,7 @@ import {
   clanInput,
   clanSchema,
   createClanInput,
+  emailAddress,
   invitationSchema,
   inviteCodePath,
   membershipSchema,
@@ -72,7 +73,7 @@ export const backendClanRepository = {
   },
   candidate: (clanId: number, email: string) =>
     apiDataRequest(
-      `/clans/${resourceId(clanId)}/member-candidates?${new URLSearchParams({ email: z.email().parse(email.trim()) })}`,
+      `/clans/${resourceId(clanId)}/member-candidates?${new URLSearchParams({ email: emailAddress.parse(email.trim()) })}`,
       candidateSchema,
     ),
   addMember: (clanId: number, userId: number, roleId?: number) =>
@@ -133,7 +134,7 @@ export const backendClanRepository = {
       json({
         clanId: serverId.parse(clanId),
         inviterId: serverId.parse(inviterId),
-        inviteeEmail: z.email().parse(inviteeEmail.trim()),
+        inviteeEmail: emailAddress.parse(inviteeEmail.trim()),
       }),
     ).then((row) => {
       scoped([row], clanId);

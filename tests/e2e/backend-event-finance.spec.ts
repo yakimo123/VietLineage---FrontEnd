@@ -1777,10 +1777,31 @@ test('the owner writes a cash receipt, confirms it with evidence, refunds part o
   await expect(
     form.getByRole('alert').filter({ hasText: 'Số tiền phải lớn hơn 0.' }),
   ).toBeVisible();
-  await amount.fill('500.000');
+  // Round 7 (P0-3): letters and a decimal part are refused out loud, never read as a bigger
+  // amount; a zero decimal part pasted from a spreadsheet is whole đồng, not ×100.
+  await amount.fill('500k');
+  await expect(amount).toHaveValue('500k');
+  await expect(
+    form.getByRole('alert').filter({
+      hasText: 'Số tiền chỉ gồm chữ số, ví dụ 1500000 (không viết k, tr hay triệu).',
+    }),
+  ).toBeVisible();
+  await amount.fill('500.000,50');
+  await expect(
+    form.getByRole('alert').filter({ hasText: 'Số tiền tính theo đồng, không có phần lẻ.' }),
+  ).toBeVisible();
+  // A pasted dot before the last two digits is a decimal point, while Backspace at the end of
+  // a grouped amount only takes one digit away.
+  await amount.fill('1.500.000.00');
+  await expect(amount).toHaveValue('1.500.000,00');
+  await amount.fill('5.000.000');
+  await amount.press('End');
+  await amount.press('Backspace');
   await expect(amount).toHaveValue('500.000');
+  await amount.fill('500.000,00');
+  await expect(amount).toHaveValue('500.000,00');
   await expect(form.locator('.money-input-suffix')).toHaveText('đ');
-  await expect(form.getByText('Số tiền phải lớn hơn 0.')).toHaveCount(0);
+  await expect(form.getByText(/phải lớn hơn 0|phần lẻ|chỉ gồm chữ số/)).toHaveCount(0);
   // The time defaults to now on the Vietnam clock (the test clock is 22/10/2026 10:19), shown
   // as dd/mm/yyyy and 24 giờ (P1-10); 10:19 stays as it is between the quarter hours.
   await expectDateTime(form, 'Ngày giờ nhận tiền (giờ Việt Nam)', '2026-10-22T10:19');
@@ -2204,6 +2225,10 @@ test('the owner writes an expense against the budget, approves it, pays it with 
   await expect(form.getByText('Tiền mặt có thể chi: 500.000 đ.', { exact: true })).toBeVisible();
   await expect(form.locator('.finance-expense-advice')).toContainText(
     'vượt phần dự toán còn lại của hạng mục (250.000 đ)',
+  );
+  // Round 7, P1-2: going over needs a budget change, never a smaller amount than was spent.
+  await expect(form.locator('.finance-expense-advice')).toContainText(
+    'cần điều chỉnh dự toán, bản này chưa hỗ trợ',
   );
   await form.getByLabel('Số tiền (đồng) *').fill('200.000');
   await expect(form.getByLabel('Số tiền (đồng) *')).toHaveValue('200.000');
@@ -3042,14 +3067,14 @@ test('the owner reads what came in, went out and is left, closes the campaign an
   await expect(settleButton).toBeEnabled();
   await settleButton.click();
   const settling = page.getByRole('dialog', { name: 'Quyết toán tài chính sự kiện?' });
-  await expect(settling).toContainText('không chuyển số tiền còn lại đi đâu');
+  await expect(settling).toContainText('Số tiền còn lại được giữ lại trong sổ sự kiện');
   await settling.getByRole('button', { name: 'Quyết toán', exact: true }).dblclick();
   await expect(settling).toBeHidden();
   await expect(
     settle.getByText(/Đã quyết toán tài chính sự kiện\. Báo cáo đã được chốt/),
   ).toBeVisible();
   await expect(settle).toContainText(
-    'Số còn lại 1.050.000 đ không bắt buộc bằng 0 và không được chuyển đi đâu khi quyết toán',
+    'Số còn lại 1.050.000 đ không bắt buộc bằng 0 và được giữ lại trong sổ sự kiện',
   );
   const settles = server.sent.filter(
     (call) => (call.body as { action?: string }).action === 'SETTLE',
@@ -3337,6 +3362,25 @@ test('a cash refund: a failed upload goes again to the same ticket, a used vouch
   expect(server.sent.at(-1)!.body).toMatchObject({ proofId: 903, amount: 50000 });
   expect(server.state.cash[0]!.refundedAmount).toBe(150_000);
   await expectPlainWords(page, 'hoàn tiền mặt sau lỗi');
+});
+
+test('cancelling an event that still holds money says how much and what is left to do (round 7, P1-2)', async ({
+  page,
+}) => {
+  const server = planServer(owner, 1, approvedPlan(1));
+  server.state.cash.push(cashOnHand(400_000));
+  const traffic = await serve(page, owner, { ...ownerReads, ...server.handlers });
+  await signIn(page, owner);
+  await go(page, '/events/1');
+  await page.getByRole('button', { name: 'Thao tác khác' }).click();
+  await page.getByRole('button', { name: 'Hủy sự kiện', exact: true }).click();
+  const ask = page.getByRole('dialog', { name: 'Hủy sự kiện?' });
+  await expect(ask).toContainText('Sự kiện đang giữ 400.000 đ');
+  await expect(ask).toContainText('Hủy sự kiện không tự hoàn tiền');
+  await expect(ask).toContainText('không nhận thêm phiếu thu tiền mặt');
+  await ask.getByRole('button', { name: 'Giữ sự kiện', exact: true }).click();
+  await expect(ask).toBeHidden();
+  expect(traffic.writes).toEqual([]);
 });
 
 test('budget coverage turns red when collected is short and green once the budget is met', async ({

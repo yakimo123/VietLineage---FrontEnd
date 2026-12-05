@@ -7,6 +7,7 @@ import {
   recording,
   serve,
   signIn,
+  watchButton,
   watchConsole,
   type Handler,
 } from '../support/stitch-replay';
@@ -141,6 +142,56 @@ test('the tree add shortcuts open one dialog and the first profile appears witho
     fullName: name,
     gender: 'UNKNOWN',
   });
+});
+
+test('a double click on “Thêm vào gia phả” adds the profile once; the button stays locked until the box closes (round 7, P0-1)', async ({
+  page,
+}) => {
+  const rec = recording('owner');
+  const graph = (rec.reads[GRAPH]!.body as { data: object }).data;
+  const profile = (rec.reads['/family-members/9']!.body as { data: object }).data;
+  const name = 'Lê Đình Khởi';
+  let saved = false;
+  const { traffic } = await openTree(
+    page,
+    {
+      'GET /family-trees/3/graph': (route, call) =>
+        answer(200, {
+          ...graph,
+          edges: [],
+          nodes: saved
+            ? [{ id: 77, fullName: name, gender: 'UNKNOWN', lifeStatus: 'ALIVE', archived: false }]
+            : [],
+        })(route, call),
+      'GET /family-members/77': answer(200, { ...profile, id: 77, fullName: name }),
+      'POST /family-members': async (route, call) => {
+        saved = true;
+        // A server that takes a moment, as on the H2 run of round 7.
+        await new Promise((resolve) => setTimeout(resolve, 60));
+        return answer(201, { ...profile, id: 77, fullName: name, gender: 'UNKNOWN' })(route, call);
+      },
+    },
+    true,
+  );
+  await page
+    .locator('main')
+    .getByRole('button', { name: 'Thêm thành viên', exact: true })
+    .last()
+    .click();
+  await expect(page).toHaveURL(/\/tree\?clanId=3&treeId=3&addMember=1$/);
+  const box = page.getByRole('dialog', { name: 'Thêm thành viên' });
+  await box.getByLabel('Họ và tên *').fill(name);
+  // Every label the save button shows, until the box is gone.
+  const labels = await watchButton(page, /^(Thêm vào gia phả|Đang lưu…)$/);
+  const add = box.getByRole('button', { name: /^(Thêm vào gia phả|Đang lưu…)$/ });
+  await add.click();
+  // The second press of a real double click, about 100 ms later.
+  await page.waitForTimeout(100);
+  await add.click({ force: true, timeout: 1_000 }).catch(() => {});
+  await expect(box).toHaveCount(0);
+  await expect(page).toHaveURL(/\/tree\?clanId=3&treeId=3&focus=77&saved=created$/);
+  expect(traffic.writes).toHaveLength(1);
+  expect(await labels()).toEqual(['Thêm vào gia phả', 'Đang lưu…', 'không còn']);
 });
 
 test('a spouse is added in the box with the marriage state and dates, checked before saving', async ({

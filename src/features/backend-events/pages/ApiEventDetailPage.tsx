@@ -32,7 +32,8 @@ import { CashTab } from '@/features/backend-event-finance/CashTab';
 import { ExpenseTab } from '@/features/backend-event-finance/ExpenseTab';
 import { ReportTab } from '@/features/backend-event-finance/ReportTab';
 import { EventTimeline } from '@/features/backend-event-finance/EventTimeline';
-import { useEventPlan } from '@/features/backend-event-finance/queries';
+import { useEventPlan, useFinanceReport } from '@/features/backend-event-finance/queries';
+import { moneyLabel } from '@/features/backend-donations/model';
 import { backendEventsRepository as repository } from '../repository';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { useGlide } from '@/shared/lib/glide';
@@ -82,6 +83,9 @@ export function ApiEventDetailPage() {
   );
   const { session } = useSession();
   const [confirm, setConfirm] = useState<'publish' | 'cancel' | 'delete' | null>(null);
+  // Money comes in only while the plan collects or after it closes; settled books are final.
+  const holdsMoney = plan.data?.state === 'FUNDRAISING' || plan.data?.state === 'CLOSED';
+  const money = useFinanceReport(clanId, eventId ?? 0, confirm === 'cancel' && holdsMoney);
   // The event just published here (by id): its own confirmation replaces “Đã lưu sự kiện.”.
   const [published, setPublished] = useState<number | null>(null);
   const tab: EventTab = eventTabs.find((item) => item.key === params.get('tab'))?.key ?? 'info';
@@ -653,6 +657,7 @@ export function ApiEventDetailPage() {
               tin báo hủy gửi tới thành viên, hãy nhắn mọi người nếu cần.
             </p>
             <p>Sự kiện đã hủy không sửa lại được; muốn tổ chức lại cần tạo sự kiện mới.</p>
+            {holdsMoney && <CancelMoneyNote money={money} />}
           </>
         ) : (
           <p>
@@ -662,5 +667,25 @@ export function ApiEventDetailPage() {
         )}
       </ConfirmDialog>
     </div>
+  );
+}
+
+/**
+ * Round 7, P1-2: cancelling refunds nothing and closes no campaign, so the dialog says how much
+ * money the event still holds and where the rest is done.
+ */
+function CancelMoneyNote({ money }: { money: ReturnType<typeof useFinanceReport> }) {
+  if (money.isPending) return <p>Đang kiểm tra tiền của sự kiện…</p>;
+  if (money.isError)
+    return <p>Chưa đọc được số tiền sự kiện đang giữ; hãy xem tab Báo cáo trước khi hủy.</p>;
+  const report = money.data;
+  if (report.totalReceived === 0 && report.balance === 0) return null;
+  return (
+    <p>
+      <strong>Sự kiện đang giữ {moneyLabel(report.balance)}</strong> (đã thu{' '}
+      {moneyLabel(report.totalReceived)}, đã chi {moneyLabel(report.totalSpent)}). Hủy sự kiện không
+      tự hoàn tiền và không tự đóng đợt đóng góp: sau khi hủy, sự kiện không nhận thêm phiếu thu
+      tiền mặt; hoàn tiền, khoản chi, đóng thu và quyết toán vẫn làm ở các tab tài chính.
+    </p>
   );
 }

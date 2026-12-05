@@ -17,7 +17,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { EmptyState, PageHeading } from '@/shared/ui';
-import { ApiError, isUnavailableFeature } from '@/shared/api/client';
+import { ApiError, isServiceOutage, isUnavailableFeature } from '@/shared/api/client';
 import { checkImage, uploadImage } from '@/shared/api/image-upload';
 import { joinWords, rebaseFields } from '@/shared/lib/rebase';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
@@ -756,11 +756,12 @@ function MemberForm({
     } catch (cause) {
       setPhoto({
         state: 'failed',
-        message: isUnavailableFeature(cause)
-          ? 'Hiện chưa thể tải ảnh lên. Hồ sơ vẫn lưu được bình thường và bạn có thể thêm ảnh sau.'
-          : cause instanceof Error
-            ? cause.message
-            : 'Chưa tải được ảnh.',
+        message:
+          isUnavailableFeature(cause) || isServiceOutage(cause)
+            ? 'Hiện chưa thể tải ảnh lên. Hồ sơ vẫn lưu được bình thường và bạn có thể thêm ảnh sau.'
+            : cause instanceof Error
+              ? cause.message
+              : 'Chưa tải được ảnh.',
       });
     }
   };
@@ -838,6 +839,9 @@ function MemberForm({
     }
     submitting.current = true;
     setBusy(true);
+    // Saved and on the way to the next page: the lock stays until this form is gone, or a click
+    // while that page loads would save a second time (round 7, P0-1).
+    let leaving = false;
     try {
       const resolveUnnamed = async (): Promise<UnnamedOtherParent | undefined> => {
         if (!unnamedProfile || !unnamedOtherRole) return undefined;
@@ -898,6 +902,7 @@ function MemberForm({
           });
           return;
         }
+        leaving = true;
         void navigate(
           fromTree ? `/tree?focus=${created.id}&saved=created` : `/members/${created.id}?created=1`,
         );
@@ -968,6 +973,7 @@ function MemberForm({
         }
         guard.markClean();
         refresh();
+        leaving = true;
         void navigate(
           fromTree && !failed
             ? `/tree?focus=${member!.id}&saved=updated`
@@ -1008,6 +1014,7 @@ function MemberForm({
       }
       guard.markClean();
       refresh();
+      leaving = true;
       void navigate(
         `/members/${member!.id}?proposed=${sent}${failed ? `&relationIssues=${failed}` : ''}`,
       );
@@ -1016,8 +1023,10 @@ function MemberForm({
       // Read the profile again: the newer copy and what changed appear above the buttons.
       if (cause instanceof ApiError && cause.status === 409) onStale?.();
     } finally {
-      submitting.current = false;
-      setBusy(false);
+      if (!leaving) {
+        submitting.current = false;
+        setBusy(false);
+      }
     }
   };
 
@@ -1039,7 +1048,8 @@ function MemberForm({
     if (!stillFailed.length) {
       const targetId = recovery.member.id;
       guard.markClean();
-      setRecovery(null);
+      // The box stays busy until the profile opens: clearing it now would unlock “Lưu thành
+      // viên”, and a click while the page loads would create the profile again (round 7, P0-1).
       void navigate(
         fromTree ? `/tree?focus=${targetId}&saved=created` : `/members/${targetId}?created=1`,
       );
@@ -1077,7 +1087,7 @@ function MemberForm({
       }
       guard.markClean();
       refresh();
-      setRecovery(null);
+      // Stays busy until the list opens, so nothing on this form can be pressed again.
       void navigate('/members', {
         replace: true,
         state: { notice: `Đã lưu trữ hồ sơ vừa tạo ${recovery.member.fullName}${temp}.` },

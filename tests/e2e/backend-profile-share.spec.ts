@@ -49,6 +49,10 @@ test('owner chooses fields, acknowledges consent, creates QR and revokes', async
   await dialog.getByLabel('Thời hạn liên kết mới').selectOption('7');
   await dialog.getByRole('button', { name: 'Tạo liên kết và QR' }).click();
   await expect(dialog.getByRole('img', { name: 'Mã QR chia sẻ hồ sơ' })).toBeVisible();
+  // Round 7, P1-7: a printed code dies with the next edit of the profile; say so beside it.
+  await expect(dialog.getByRole('region', { name: 'Liên kết và mã QR' })).toContainText(
+    'Mã sẽ ngừng hoạt động nếu hồ sơ thay đổi',
+  );
   await expect(dialog.getByRole('link', { name: 'Tải QR PNG' })).toHaveAttribute(
     'download',
     'ho-so-chia-se-qr.png',

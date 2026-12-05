@@ -113,7 +113,9 @@ export function ApiActivityPage() {
 function Activity({ treeId }: { treeId: number }) {
   const { userId, clanId, clan, tree, trees, setTreeId } = useActiveClan();
   const names = useAccountNames(clanId, treeId);
-  const facts = useTreeFacts(treeId);
+  // Round 7, P0-8: the log keeps naming people after they are archived (this page is owner-only,
+  // and only the owner may read archived people).
+  const facts = useTreeFacts(treeId, true);
   // Proposal titles name what a review was about (same list the approvals page reads).
   const proposals = useQuery({
     queryKey: ['api', userId, 'proposals-all', treeId],
@@ -140,7 +142,11 @@ function Activity({ treeId }: { treeId: number }) {
   const [to, setTo] = useState('');
   const [page, setPage] = useState(0);
   const [detail, setDetail] = useState<Entry | null>(null);
-  const nameOf = (id: number) => facts.facts?.byId.get(id)?.fullName ?? 'Hồ sơ đã ẩn hoặc đã xóa';
+  const nameOf = (id: number) => {
+    const person = facts.facts?.byId.get(id);
+    if (!person) return 'Hồ sơ đã xóa hoặc không còn trong cây';
+    return person.archived ? `${person.fullName} (đã lưu trữ)` : person.fullName;
+  };
   const subject = (entry: Entry) => {
     if ((entry.entityType === 'MEMBER' || entry.entityType === 'FAMILY_MEMBER') && entry.entityId)
       return nameOf(entry.entityId);
@@ -149,7 +155,7 @@ function Activity({ treeId }: { treeId: number }) {
       entry.entityId
     ) {
       const edge = facts.facts?.graph.edges.find((item) => item.id === entry.entityId);
-      if (!edge) return 'Quan hệ đã gỡ hoặc đang ẩn';
+      if (!edge) return 'Quan hệ đã gỡ khỏi cây';
       const from = nameOf(edge.fromMemberId);
       const to = nameOf(edge.toMemberId);
       if (edge.type === 'PARENT_CHILD')
@@ -294,6 +300,11 @@ function Activity({ treeId }: { treeId: number }) {
           </strong>
         </span>
       </section>
+      {/* Round 7, P0-8: say up front what the log keeps, so nobody expects old and new values. */}
+      <p className="muted">
+        Nhật ký ghi ai làm gì và lúc nào với hồ sơ, quan hệ và đề xuất; chưa lưu nội dung trước và
+        sau khi sửa.
+      </p>
       <section className="card admin-activity-filters">
         <div className="admin-filter-bar">
           <label className="admin-search">
