@@ -41,6 +41,7 @@ import {
   type ExpenseAction,
 } from './finance-text';
 import { readyProof, startProof, type ProofAttempt } from './cash-proof';
+import { suggestFinanceReference } from './finance-reference';
 import { eventFinanceRepository as repository } from './repository';
 import { useExpense, useReloadFinance } from './queries';
 import { ExpenseForm } from './ExpenseForm';
@@ -430,17 +431,29 @@ function ExpenseActionDialog({
   const reload = useReloadFinance(clanId, eventId);
   const [reason, setReason] = useState(defaultReason[step]);
   const [file, setFile] = useState<File | null>(null);
-  const [payment, setPayment] = useState<PaymentDraft>(() => ({
-    reference: '',
-    occurredAt: vietnamWallClock(new Date()).slice(0, 16),
-    reason: defaultReason.RECORD_PAYMENT,
-  }));
-  const [back, setBack] = useState<ReturnDraft>(() => ({
-    amount: String(returnable(expense)),
-    reference: '',
-    occurredAt: vietnamWallClock(new Date()).slice(0, 16),
-    reason: defaultReason.RECORD_RETURN,
-  }));
+  const [payment, setPayment] = useState<PaymentDraft>(() => {
+    const occurredAt = vietnamWallClock(new Date()).slice(0, 16);
+    return {
+      reference:
+        step === 'RECORD_PAYMENT' && expense.method === 'CASH'
+          ? suggestFinanceReference('PC', occurredAt)
+          : '',
+      occurredAt,
+      reason: defaultReason.RECORD_PAYMENT,
+    };
+  });
+  const [back, setBack] = useState<ReturnDraft>(() => {
+    const occurredAt = vietnamWallClock(new Date()).slice(0, 16);
+    return {
+      amount: String(returnable(expense)),
+      reference:
+        step === 'RECORD_RETURN' && expense.method === 'CASH'
+          ? suggestFinanceReference('TH', occurredAt)
+          : '',
+      occurredAt,
+      reason: defaultReason.RECORD_RETURN,
+    };
+  });
   const [problems, setProblems] = useState<Problems>({});
   // The evidence of this press and the next ones, until the file or the expense changes.
   const attempt = useRef<ProofAttempt | null>(null);

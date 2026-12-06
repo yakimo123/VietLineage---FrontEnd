@@ -22,6 +22,7 @@ import { eventFinanceRepository as repository } from './repository';
 import { useEventPlan, useFinanceReport, useReloadFinance } from './queries';
 import { BudgetCoverageBanner } from './BudgetCoverageBanner';
 import { PlanEditor } from './PlanEditor';
+import { PlanAdjustments } from './PlanAdjustments';
 import { EventTimeline } from './EventTimeline';
 import './finance.css';
 
@@ -70,7 +71,11 @@ export function PlanTab({
       plan.data.state === 'CLOSED' ||
       plan.data.state === 'SETTLED'),
   );
-  const report = useFinanceReport(clanId, event.id, showCoverage);
+  const report = useFinanceReport(
+    clanId,
+    event.id,
+    Boolean(plan.data && plan.data.state !== 'DRAFT'),
+  );
   const reload = useReloadFinance(clanId, event.id);
   const reasonId = useId();
   const [editing, setEditing] = useState<{ base: Plan | null } | null>(null);
@@ -89,7 +94,7 @@ export function PlanTab({
       setDialogOpen(false);
       setSaved(
         input.action === 'APPROVE'
-          ? 'Đã duyệt dự toán. Dự toán đã được khóa; thành viên dòng họ xem được kế hoạch.'
+          ? 'Đã duyệt dự toán. Thành viên dòng họ xem được kế hoạch.'
           : 'Đã mở thu đóng góp theo dự toán đã duyệt.',
       );
     },
@@ -256,6 +261,18 @@ export function PlanTab({
         )}
       </div>
       <p className="finance-plan-purpose">{current.purpose}</p>
+      <PlanAdjustments
+        clanId={clanId}
+        event={event}
+        plan={current}
+        report={report.data}
+        editable={editable}
+        reload={reload}
+        onSaved={(message) => {
+          setRefusal(null);
+          setSaved(message);
+        }}
+      />
       <EventTimeline event={event} plan={current} compact />
       <dl className="finance-facts">
         <div>
@@ -364,7 +381,7 @@ export function PlanTab({
       {owner && current.state === 'DRAFT' && (
         <p className="finance-plan-note">
           Bản nháp chỉ chủ dòng họ thấy. Duyệt dự toán trước khi mở thu và kêu gọi đóng góp; sau khi
-          duyệt, dự toán được khóa.
+          duyệt, mọi lần điều chỉnh số lượng và đơn giá đều lưu thành phiên bản mới.
         </p>
       )}
       {owner && current.state === 'APPROVED' && event.status !== 'PUBLISHED' && !cancelled && (
@@ -428,7 +445,7 @@ export function PlanTab({
             </p>
             <p>
               {asking.action === 'APPROVE'
-                ? 'Sau khi duyệt, dự toán được khóa: không sửa hay thêm hạng mục được nữa, và thành viên dòng họ xem được kế hoạch.'
+                ? 'Sau khi duyệt, thành viên xem được kế hoạch. Khi chi phí thay đổi, chủ dòng họ có thể điều chỉnh số lượng và đơn giá bằng một phiên bản mới.'
                 : 'Kế hoạch chuyển sang đang mở thu: dòng họ bắt đầu nhận đóng góp cho sự kiện theo dự toán đã duyệt.'}
             </p>
             {asking.action === 'APPROVE' && me !== null && asking.plan.createdById === me && (

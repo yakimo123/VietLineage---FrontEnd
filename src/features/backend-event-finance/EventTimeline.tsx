@@ -72,19 +72,18 @@ export function EventTimeline({
       {model.fundraisingOverdue && model.fundraisingDeadlineLabel && (
         <p className="event-timeline-footnote is-warning" role="status">
           <AlertCircle size={15} aria-hidden="true" />
-          Đợt quyên góp đã quá hạn ({model.fundraisingDeadlineLabel}); chủ dòng họ có thể đóng đợt
-          và đóng thu tại tab Báo cáo.
+          Đợt quyên góp đã đến hạn ({model.fundraisingDeadlineLabel}). Xem tình trạng đóng thu tại
+          tab Báo cáo.
         </p>
       )}
       {!model.fundraisingOverdue && model.fundraisingDeadlineLabel && (
         <p className="event-timeline-footnote">
-          Hạn kêu gọi quyên góp theo đợt đã gắn: <strong>{model.fundraisingDeadlineLabel}</strong>.
+          Hạn đóng thu: <strong>{model.fundraisingDeadlineLabel}</strong>.
         </p>
       )}
       {model.missingAutoCloseDate && (
         <p className="event-timeline-footnote">
-          Đang mở thu chưa ấn định ngày kết thúc đợt quyên góp — có thể đặt hạn kết thúc khi tạo đợt
-          ở mục Đóng góp hoặc đóng thu chủ động tại tab Báo cáo.
+          Đang mở thu. Bạn có thể đặt hạn đóng thu trong tab Kế hoạch & dự toán.
         </p>
       )}
     </section>

@@ -28,6 +28,7 @@ import {
   type CashAction,
 } from './finance-text';
 import { readyProof, startProof, type ProofAttempt } from './cash-proof';
+import { suggestFinanceReference } from './finance-reference';
 import { eventFinanceRepository as repository } from './repository';
 import { useCashReceipt, useReloadFinance } from './queries';
 import { ProofFiles, sizeLabel } from './ProofFiles';
@@ -286,12 +287,15 @@ function CashActionDialog({
   const reload = useReloadFinance(clanId, eventId);
   const [reason, setReason] = useState(defaultReason[step]);
   const [file, setFile] = useState<File | null>(null);
-  const [refund, setRefund] = useState<RefundDraft>(() => ({
-    amount: String(refundable(cash)),
-    reference: '',
-    occurredAt: vietnamWallClock(new Date()).slice(0, 16),
-    reason: defaultReason.REFUND,
-  }));
+  const [refund, setRefund] = useState<RefundDraft>(() => {
+    const occurredAt = vietnamWallClock(new Date()).slice(0, 16);
+    return {
+      amount: String(refundable(cash)),
+      reference: step === 'REFUND' ? suggestFinanceReference('PH', occurredAt) : '',
+      occurredAt,
+      reason: defaultReason.REFUND,
+    };
+  });
   const [problems, setProblems] = useState<RefundProblems & { file?: string; reason?: string }>({});
   // The evidence of this press and the next ones, until the file or the receipt changes.
   const attempt = useRef<ProofAttempt | null>(null);

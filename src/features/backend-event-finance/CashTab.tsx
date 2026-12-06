@@ -1,3 +1,4 @@
+import { vietnamWallClock } from '@/features/backend-events/model';
 import { useState } from 'react';
 import { ArrowRight, Banknote, Plus } from 'lucide-react';
 import { Badge, SavedMark } from '@/shared/ui';
@@ -59,7 +60,10 @@ export function CashTab({
   const current = plan.data;
   if (!current || !open)
     return <NotCollecting owner={owner} plan={current} onOpenPlan={onOpenPlan} />;
-  const canCreate = owner && current.state === 'FUNDRAISING' && event.status === 'PUBLISHED';
+  const cutoff = current.effectiveCollectionClosesAt;
+  const intakeEnded = Boolean(cutoff && cutoff.slice(0, 19) <= vietnamWallClock(new Date()));
+  const canCreate =
+    owner && current.state === 'FUNDRAISING' && event.status === 'PUBLISHED' && !intakeEnded;
   const byId = new Map<number, Cash>();
   for (const page of receipts.data?.pages ?? [])
     for (const cash of page.content) byId.set(cash.id, cash);
