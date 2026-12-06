@@ -52,6 +52,7 @@ import {
 import './platform.css';
 import { ApiPlatformLayout } from './ApiPlatformLayout';
 import { platformSections as tabs } from './platform-navigation';
+import { WebsiteThemeAdmin } from './WebsiteThemeAdmin';
 type Tab = (typeof tabs)[number]['key'];
 
 /**
@@ -66,7 +67,7 @@ export function ApiPlatformPage() {
         <PageHeading
           eyebrow="VIETLINEAGE"
           title="Quản trị hệ thống"
-          description="Theo dõi tài khoản, dòng họ, gói dịch vụ và nhật ký thao tác của toàn hệ thống."
+          description="Quản lý tài khoản, dòng họ, gói dịch vụ, theme website và nhật ký toàn hệ thống."
         />
         {admin.isPending ? (
           <WorkspaceSkeleton rows={4} label="Đang kiểm tra quyền quản trị…" />
@@ -134,6 +135,8 @@ function Console({ me }: { me: number }) {
           <Clans />
         ) : tab === 'subscription' ? (
           <Subscription />
+        ) : tab === 'themes' ? (
+          <WebsiteThemeAdmin />
         ) : (
           <Audit />
         )}

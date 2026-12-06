@@ -124,24 +124,61 @@ export const ownLayoutThemes = new Set(['RONG_MAY']);
 
 /**
  * Class, `data-theme`, and inline CSS custom properties for rendering a clan page (both member
- * `/website` and public/shared guest `/families/:slug`). Resolves from `theme` first, falling
- * back to `configuration.layout` if the server sends a custom code.
+ * `/website` and public/shared guest `/families/:slug`). The saved configuration controls the
+ * layout; the theme code is its immutable catalogue identity.
  */
 export function themePresentation(
   theme: string | null | undefined,
   configuration?: ThemeConfiguration | null,
 ) {
   const code = theme?.trim() || configuration?.layout?.trim() || 'DEFAULT';
-  const look = ownLayoutThemes.has(code)
-    ? null
-    : (themeLook(code) ?? themeLook(configuration?.layout));
+  const layout = configuration?.layout?.trim() || code;
+  const look = ownLayoutThemes.has(layout) ? null : (themeLook(layout) ?? themeLook(code));
   const className = `api-clan-site${look ? ` is-look-${look}` : ''}`;
   const style: Record<string, string> = {};
-  if (configuration?.primaryColor) style['--theme-primary'] = configuration.primaryColor;
-  if (configuration?.backgroundColor) style['--theme-bg'] = configuration.backgroundColor;
-  if (configuration?.textColor) style['--theme-text'] = configuration.textColor;
-  if (configuration?.accentColor) style['--theme-accent'] = configuration.accentColor;
-  if (configuration?.font) style['--theme-font'] = configuration.font;
+  const color = (value?: string) => !!value && /^#[0-9a-f]{6}$/i.test(value);
+  if (color(configuration?.primaryColor)) {
+    style['--theme-primary'] = configuration!.primaryColor;
+    style['--cs-red'] = configuration!.primaryColor;
+    style['--cs-son'] = configuration!.primaryColor;
+  }
+  if (color(configuration?.accentColor)) {
+    style['--theme-accent'] = configuration!.accentColor;
+    style['--cs-gold'] = configuration!.accentColor;
+    style['--cs-line'] = configuration!.accentColor;
+    style.borderColor = configuration!.accentColor;
+  }
+  if (color(configuration?.textColor)) {
+    style['--theme-text'] = configuration!.textColor;
+    style['--cs-text'] = configuration!.textColor;
+    style.color = configuration!.textColor;
+  }
+  if (color(configuration?.backgroundColor)) {
+    style['--theme-bg'] = configuration!.backgroundColor;
+    style.backgroundColor = configuration!.backgroundColor;
+    // A preset's opaque gradient would otherwise cover the configured background.
+    style.backgroundImage = 'none';
+  }
+  if (configuration?.font === 'SERIF' || configuration?.font === 'BE_VIETNAM_PRO') {
+    style.fontFamily =
+      configuration.font === 'SERIF'
+        ? "'Noto Serif', Georgia, serif"
+        : "'Be Vietnam Pro', sans-serif";
+    style['--theme-font'] = style.fontFamily;
+  }
+  const background = configuration?.backgroundImageUrl;
+  if (background && /^https:\/\//.test(background) && !/[\s"\\]/.test(background)) {
+    try {
+      const url = new URL(background);
+      if (!url.username && !url.password && !url.hash) {
+        style.backgroundImage = `url(${JSON.stringify(url.href)})`;
+        style.backgroundSize = 'cover';
+        style.backgroundPosition = 'center';
+      }
+    } catch {
+      /* A malformed optional image must not break the website. */
+    }
+  }
   return {
     code,
     look,

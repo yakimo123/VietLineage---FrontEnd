@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { websiteThemes } from '../support/website-themes';
 import {
   answer,
   envelope,
@@ -20,6 +21,132 @@ test.skip(
 test.use({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
 
 const stamp = '2026-10-30T09:15:00';
+
+test('platform admin creates, edits and disables a website theme', async ({ page }, testInfo) => {
+  let theme = { ...websiteThemes[1]!, id: 7, code: 'TEST_THEME', name: 'Theme thử', version: 0 };
+  const { traffic } = await openConsole(page, {
+    'GET /admin/website-themes': (route) =>
+      route.fulfill({ status: 200, json: envelope(200, paged([websiteThemes[0]!, theme], 20)) }),
+    'GET /admin/website-themes/7': (route) =>
+      route.fulfill({ status: 200, json: envelope(200, theme) }),
+    'GET /admin/website-themes/1': answer(200, websiteThemes[0]!),
+    'POST /admin/website-themes': (route, call) => {
+      theme = { ...theme, ...(call.body as typeof theme), id: 7, version: 0 };
+      return route.fulfill({ status: 201, json: envelope(201, theme) });
+    },
+    'PATCH /admin/website-themes/7': (route, call) => {
+      expect(call.body).not.toHaveProperty('code');
+      expect(call.body).toMatchObject({ version: theme.version });
+      theme = { ...theme, ...(call.body as typeof theme), version: theme.version + 1 };
+      return route.fulfill({ status: 200, json: envelope(200, theme) });
+    },
+  });
+  await page.getByRole('tab', { name: 'Theme website', exact: true }).click();
+  await expect(page.getByRole('table', { name: 'Danh sách theme website' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('website-themes-1280x720.png') });
+  await page.getByRole('button', { name: 'Tạo theme', exact: true }).click();
+  let dialog = page.getByRole('dialog', { name: 'Tạo theme website' });
+  await dialog.getByLabel(/^Mã theme/).fill('MAU_XANH');
+  await dialog.getByLabel('Tên theme', { exact: true }).fill('Mẫu xanh mới');
+  await dialog.getByLabel('Mô tả', { exact: true }).fill('Mẫu dùng cho dòng họ');
+  await dialog.getByRole('combobox', { name: 'Bố cục', exact: true }).selectOption('GARDEN');
+  await dialog.getByRole('combobox', { name: 'Phông chữ', exact: true }).selectOption('SERIF');
+  await dialog.getByRole('textbox', { name: 'Màu chủ đạo', exact: true }).fill('#123456');
+  await page.screenshot({ path: testInfo.outputPath('website-theme-editor-1280x720.png') });
+  await dialog.getByRole('button', { name: 'Lưu theme' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('Đã lưu theme');
+  await page.getByRole('button', { name: 'Chỉnh sửa Mẫu xanh mới', exact: true }).click();
+  dialog = page.getByRole('dialog', { name: 'Chỉnh sửa theme' });
+  await expect(dialog.getByLabel(/^Mã theme/)).toBeDisabled();
+  await expect(dialog.getByRole('combobox', { name: 'Bố cục', exact: true })).toHaveValue('GARDEN');
+  await dialog.getByRole('checkbox', { name: 'Cho phép dòng họ chọn theme này' }).uncheck();
+  await dialog.getByRole('button', { name: 'Lưu theme' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('row').filter({ hasText: 'Mẫu xanh mới' })).toContainText('Đã tắt');
+  await page.getByRole('button', { name: 'Chỉnh sửa Mặc định', exact: true }).click();
+  await expect(
+    page.getByRole('checkbox', { name: 'Cho phép dòng họ chọn theme này' }),
+  ).toBeDisabled();
+  expect(traffic.misses).toEqual([]);
+});
+
+test('theme conflict keeps the draft and requires an explicit reload before saving', async ({
+  page,
+}) => {
+  let reads = 0;
+  const { traffic } = await openConsole(page, {
+    'GET /admin/website-themes': answer(200, paged([websiteThemes[1]!], 20)),
+    'GET /admin/website-themes/2': (route) =>
+      route.fulfill({
+        status: 200,
+        json: envelope(200, { ...websiteThemes[1]!, version: reads++ ? 4 : 3 }),
+      }),
+    'PATCH /admin/website-themes/2': answer(409, null, 'WEBSITE_VERSION_CONFLICT'),
+  });
+  await go(page, '/platform?tab=themes');
+  await page.getByRole('button', { name: 'Chỉnh sửa Truyền thống', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Chỉnh sửa theme' });
+  await dialog.getByLabel('Tên theme', { exact: true }).fill('Bản nháp cần giữ');
+  await dialog.getByRole('button', { name: 'Lưu theme' }).click();
+  await expect(dialog).toContainText('Theme vừa được người khác sửa');
+  await expect(dialog.getByLabel('Tên theme', { exact: true })).toHaveValue('Bản nháp cần giữ');
+  await expect(dialog.getByRole('button', { name: 'Lưu theme' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Bỏ bản nháp và tải bản mới' }).click();
+  await expect(dialog.getByLabel('Tên theme', { exact: true })).toHaveValue('Truyền thống');
+  await expect(dialog.getByRole('button', { name: 'Lưu theme' })).toBeEnabled();
+  expect(reads).toBeGreaterThanOrEqual(2);
+  expect(traffic.misses).toEqual([]);
+});
+
+test('theme listing distinguishes failure from empty and supports retry and pagination', async ({
+  page,
+}) => {
+  let failing = true;
+  await openConsole(page, {
+    'GET /admin/website-themes': (route, call) => {
+      if (failing) return route.fulfill({ status: 500, json: envelope(500, null) });
+      const second = call.query.get('page') === '1';
+      return route.fulfill({
+        status: 200,
+        json: envelope(200, {
+          ...paged(second ? [] : websiteThemes, 20),
+          pageNumber: second ? 1 : 0,
+          totalPages: 2,
+          last: second,
+        }),
+      });
+    },
+  });
+  await go(page, '/platform?tab=themes');
+  await expect(page.getByText('Chưa có theme', { exact: true })).toHaveCount(0);
+  failing = false;
+  await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
+  await expect(page.getByRole('table', { name: 'Danh sách theme website' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sau', exact: true }).click();
+  await expect(page.getByText('Chưa có theme', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sau', exact: true })).toBeDisabled();
+});
+
+test('an ordinary user cannot reach theme management by direct URL', async ({ page }) => {
+  let themeReads = 0;
+  const rec = recording('member');
+  await serve(page, rec, {
+    'GET /me/subscription-orders': answer(200, paged([])),
+    'GET /admin/me': answer(403, null, 'ACCESS_DENIED'),
+    'GET /admin/website-themes': (route) => {
+      themeReads++;
+      return route.fulfill({ status: 403, json: envelope(403, null) });
+    },
+  });
+  await signIn(page, rec);
+  await go(page, '/platform?tab=themes');
+  await expect(
+    page.getByText('Bạn chưa có quyền quản trị hệ thống', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tạo theme', exact: true })).toHaveCount(0);
+  expect(themeReads).toBe(0);
+});
 const people = {
   1: {
     id: 1,

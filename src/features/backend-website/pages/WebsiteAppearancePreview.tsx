@@ -141,7 +141,11 @@ export function WebsiteAppearancePreview({
     ? [...offline, ...previewOnly]
     : [
         ...(offered.data ?? [])
-          .map((item) => ({ item, look: themeLook(item.code) }))
+          .filter((item) => item.active)
+          .map((item) => ({
+            item,
+            look: themeLook(item.configuration.layout) ?? themeLook(item.code),
+          }))
           // Only show themes the server actively supports and this app draws natively.
           .filter((entry): entry is { item: (typeof entry)['item']; look: string } =>
             Boolean(entry.look),
@@ -149,7 +153,7 @@ export function WebsiteAppearancePreview({
           .map(({ item, look }) => ({
             code: item.code,
             name: item.name,
-            note: lookNotes[look] ?? item.description,
+            note: item.description,
             look,
             previewOnly: false,
           })),
