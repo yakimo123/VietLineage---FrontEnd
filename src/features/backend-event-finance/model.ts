@@ -52,6 +52,10 @@ export const planSchema = z.object({
   approvedAt: optionalText,
   settledById: serverId.nullish(),
   settledAt: optionalText,
+  collectionClosesAt: optionalText,
+  effectiveCollectionClosesAt: optionalText,
+  collectionClosedAt: optionalText,
+  collectionCloseMode: z.enum(['AUTO', 'MANUAL']).nullish(),
   items: z.array(budgetItemSchema).max(MAX_ITEMS),
 });
 export type Plan = z.infer<typeof planSchema>;
@@ -665,9 +669,29 @@ export type Entry = z.infer<typeof entrySchema>;
 /** One finance command and what it resulted in, newest first. */
 export const auditSchema = z.object({
   id: serverId,
-  actorId: serverId,
+  actorId: serverId.nullish(),
   actorName: accountName,
   operation: z.string(),
+  budgetChange: z
+    .object({
+      oldRevision: z.number().int().positive(),
+      newRevision: z.number().int().positive(),
+      oldTotal: money,
+      newTotal: money,
+      items: z.array(
+        z.object({
+          id: serverId,
+          name: z.string(),
+          oldQuantity: z.number().int().nonnegative(),
+          newQuantity: z.number().int().positive(),
+          oldUnitCost: money,
+          newUnitCost: money,
+          oldPlannedAmount: money,
+          newPlannedAmount: money,
+        }),
+      ),
+    })
+    .nullish(),
   reason: optionalText,
   result: commandSchema,
   recordedAt: z.string(),
@@ -677,11 +701,10 @@ export type Audit = z.infer<typeof auditSchema>;
 /** `yyyy-MM-ddTHH:mm[:ss]` to seconds, so wall clocks compare as text. */
 const toSeconds = (value: string) => (value.length === 16 ? `${value}:00` : value.slice(0, 19));
 /**
- * When the event is over for settlement: its end, or its start when it has no end (BE
- * EventFinanceServiceImpl.settle, Vietnam time). Null when the event has neither.
+ * Only an explicit event end establishes eligibility for settlement (Vietnam time).
  */
 export function settleFrom(event: { startTime?: string | null; endTime?: string | null }) {
-  const end = event.endTime ?? event.startTime;
+  const end = event.endTime;
   return end ? toSeconds(end) : null;
 }
 export const eventOver = (from: string | null, now: string) => from !== null && from <= now;

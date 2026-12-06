@@ -137,13 +137,17 @@ export function buildEventTimeline(
 
   // 2. Kêu gọi quyên góp
   const startDay = shortDate(cWindow.starts, false);
-  const closeDay = shortDate(cWindow.closes, true);
-  const closeFull = formatServerDateTime(cWindow.closes);
-  const closeComparable = comparableVietnamTime(cWindow.closes);
+  const closesAt =
+    plan?.effectiveCollectionClosesAt === undefined
+      ? cWindow.closes
+      : plan.effectiveCollectionClosesAt;
+  const closeDay = shortDate(closesAt, true);
+  const closeFull = formatServerDateTime(closesAt);
+  const closeComparable = comparableVietnamTime(closesAt);
   const fundraisingOverdue = Boolean(
     !cancelled &&
     closeComparable &&
-    now > closeComparable &&
+    now >= closeComparable &&
     (cWindow.anyOpen || plan?.state === 'FUNDRAISING'),
   );
   let fundraisingState: TimelineStepState;
@@ -268,7 +272,7 @@ export function buildEventTimeline(
   }
 
   const missingAutoCloseDate = Boolean(
-    !cancelled && (plan?.state === 'FUNDRAISING' || cWindow.anyOpen) && !cWindow.closes,
+    !cancelled && (plan?.state === 'FUNDRAISING' || cWindow.anyOpen) && !closesAt,
   );
 
   return {

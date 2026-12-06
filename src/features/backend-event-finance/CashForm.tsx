@@ -9,15 +9,19 @@ import { eventFinanceRepository as repository } from './repository';
 import { useAssigneeOptions } from './queries';
 import { DateTimeField } from '@/features/backend-common/DateTimeField';
 import { MoneyInput } from '@/shared/ui/MoneyInput';
+import { suggestFinanceReference } from './finance-reference';
 
-const empty = (): CashDraft => ({
-  donorId: null,
-  collectedById: null,
-  receiptNumber: '',
-  amount: '',
-  receivedAt: vietnamWallClock(new Date()).slice(0, 16),
-  note: '',
-});
+const empty = (): CashDraft => {
+  const receivedAt = vietnamWallClock(new Date()).slice(0, 16);
+  return {
+    donorId: null,
+    collectedById: null,
+    receiptNumber: suggestFinanceReference('PT', receivedAt),
+    amount: '',
+    receivedAt,
+    note: '',
+  };
+};
 const oneLine = (value: string) => value.replace(/[\r\n\t]+/g, ' ');
 
 /**
@@ -126,9 +130,9 @@ export function CashForm({
         {account('donorId', 'Người đóng góp')}
         {account('collectedById', 'Người nhận tiền')}
         <p className="muted finance-cash-wide">
-          Chỉ chọn được người đã có tài khoản trong dòng họ. Người nộp chưa có tài khoản (ông bà,
-          người ở xa): chọn người đại diện gia đình đã có tài khoản và ghi tên người nộp vào Ghi
-          chú.
+          Danh sách gồm tài khoản đang hoạt động trong dòng họ. Người nộp chưa có tài khoản hoặc chỉ
+          có hồ sơ gia phả có thể nhờ người đại diện đã có tài khoản. Ghi tên người thực tế nộp tiền
+          vào Ghi chú.
         </p>
         {accounts.isError && (
           <div className="finance-cash-wide">

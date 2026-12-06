@@ -3,9 +3,11 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { ApiError } from '@/shared/api/client';
 import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { useApiClan } from '@/features/backend-workspace/clan-context';
+import { vietnamWallClock } from '@/features/backend-events/model';
 import { backendEventsRepository } from '@/features/backend-events/repository';
 import { sepayApi } from '@/features/backend-donations/sepay-repository';
 import { eventFinanceRepository as repository } from './repository';
+import type { PlanState } from './model';
 
 /** Everything finance of one event for one signed-in account, cleared together after a write. */
 const financeKey = (userId: string, clanId: number, eventId: number) =>
@@ -19,6 +21,12 @@ export function useEventPlan(clanId: number, eventId: number, enabled = true) {
     enabled,
     retry: false,
     staleTime: 5_000,
+    refetchInterval: ({ state }) => {
+      const plan = state.data;
+      const cutoff = plan?.effectiveCollectionClosesAt;
+      if (plan?.state !== 'FUNDRAISING' || !cutoff) return false;
+      return cutoff.slice(0, 19) <= vietnamWallClock(new Date()) ? 15_000 : 60_000;
+    },
   });
 }
 
@@ -150,18 +158,19 @@ export const useHistory = (clanId: number, eventId: number, enabled: boolean) =>
   );
 
 /** Bank campaigns of the event still open, and what else is left before settlement. */
-export function useSettlementChecks(clanId: number, eventId: number, enabled: boolean) {
+export function useSettlementChecks(clanId: number, eventId: number, state: PlanState) {
   const { userId } = useApiClan();
-  const key = financeKey(userId, clanId, eventId);
+  const key = [...financeKey(userId, clanId, eventId), 'settlement', state];
+  const enabled = state === 'FUNDRAISING' || state === 'CLOSED';
   const campaigns = useQuery({
-    queryKey: [...key, 'settlement', 'campaigns'],
+    queryKey: [...key, 'campaigns'],
     queryFn: ({ signal }) => repository.openCampaigns(clanId, eventId, signal),
     enabled,
     retry: false,
     staleTime: 5_000,
   });
   const work = useQuery({
-    queryKey: [...key, 'settlement', 'work'],
+    queryKey: [...key, 'work'],
     queryFn: ({ signal }) => repository.openWork(clanId, eventId, signal),
     enabled,
     retry: false,

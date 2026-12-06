@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { BudgetRevisionInput, CollectionDeadlineInput } from './plan-adjustments';
 import { ApiError, apiDataRequest } from '@/shared/api/client';
 import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { downloadSignedFile } from '@/shared/api/signed-transfer';
@@ -135,6 +136,23 @@ export const eventFinanceRepository = {
       if (error instanceof ApiError && error.status === 404) return null;
       throw error;
     }
+  },
+  reviseBudget(clanId: number, eventId: number, version: number, input: BudgetRevisionInput) {
+    return write(`${finance(clanId, eventId)}/plan/budget`, 'PATCH', {
+      expectedVersion: serverVersion.parse(version),
+      ...input,
+    });
+  },
+  collectionDeadline(
+    clanId: number,
+    eventId: number,
+    version: number,
+    input: CollectionDeadlineInput,
+  ) {
+    return write(`${finance(clanId, eventId)}/plan/collection-deadline`, 'PATCH', {
+      expectedVersion: serverVersion.parse(version),
+      ...input,
+    });
   },
   createPlan(clanId: number, eventId: number, input: PlanInput) {
     return write(`${finance(clanId, eventId)}/plan`, 'POST', input);
