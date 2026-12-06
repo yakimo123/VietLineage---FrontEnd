@@ -1516,6 +1516,7 @@ function TreeWorkspace({
                           kinshipPair={kinshipPair}
                           branches={foldView?.branches ?? null}
                           onBranch={toggleBranch}
+                          showAvatars={!hideProfilePhoto}
                           onMove={(key, point) => {
                             if (updating || graph.isError) return;
                             const scale = appearance.fontSize / 14;

@@ -208,10 +208,12 @@ export type BackendEdge = z.infer<typeof graphEdgeSchema>;
 export type GenealogyDate = z.infer<typeof genealogyDateSchema>;
 export type GraphDirection = z.infer<typeof directionSchema>;
 export type GraphOptions = { focusMemberId?: number; direction: GraphDirection; depth: number };
+export type KinshipVocabulary = 'NORTHERN' | 'CENTRAL' | 'SOUTHERN';
 export type KinshipOptions = {
   fromMemberId: number;
   toMemberId: number;
   asOf: string;
+  kinshipVocabulary?: KinshipVocabulary;
 };
 
 export const lifeStatusLabels: Record<BackendNode['lifeStatus'], string> = {
