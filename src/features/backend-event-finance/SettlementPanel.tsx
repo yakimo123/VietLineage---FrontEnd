@@ -15,6 +15,7 @@ import { eventFinanceRepository as repository } from './repository';
 import { useReloadCampaigns, useReloadFinance, useSettlementChecks } from './queries';
 import { oneLine } from './CashReceipt';
 import { EventTimeline } from './EventTimeline';
+import { PlanAdjustments } from './PlanAdjustments';
 
 export type FinanceTab = 'plan' | 'cash' | 'expenses';
 type Step = 'CLOSE' | 'SETTLE';
@@ -49,7 +50,7 @@ export function SettlementPanel({
   const closeHintId = useId();
   const settleHintId = useId();
   const active = plan.state === 'FUNDRAISING' || plan.state === 'CLOSED';
-  const { campaigns, work } = useSettlementChecks(clanId, event.id, active);
+  const { campaigns, work } = useSettlementChecks(clanId, event.id, plan.state);
   const reload = useReloadFinance(clanId, event.id);
   const reloadCampaigns = useReloadCampaigns(clanId);
   const [saved, setSaved] = useState('');
@@ -171,7 +172,7 @@ export function SettlementPanel({
   if (collecting) missing.push('đóng thu');
   if (!over)
     missing.push(
-      endLabel ? `chờ sự kiện kết thúc (${endLabel})` : 'sự kiện cần có thời gian diễn ra',
+      endLabel ? `chờ sự kiện kết thúc (${endLabel})` : 'cần bổ sung ngày và giờ kết thúc sự kiện',
     );
   if (found?.pendingCash) missing.push(`xác nhận hoặc từ chối ${found.pendingCash} phiếu tiền mặt`);
   if (found?.openExpenses) missing.push(`ghi nhận đã chi hoặc hủy ${found.openExpenses} khoản chi`);
@@ -197,8 +198,8 @@ export function SettlementPanel({
       </h3>
       <EventTimeline event={event} plan={plan} campaigns={open} compact />
       <p className="finance-plan-note">
-        Làm theo thứ tự: đóng các đợt quyên góp chuyển khoản, đóng thu, xử lý các khoản còn dở, rồi
-        quyết toán để chốt sổ.
+        Bạn có thể hẹn giờ đóng thu hoặc đóng các đợt quyên góp chuyển khoản rồi đóng thu ngay. Sau
+        khi xử lý các khoản còn dở, bạn xác nhận quyết toán để chốt sổ.
       </p>
       {messages}
       <ol className="finance-settle-steps">
@@ -248,6 +249,18 @@ export function SettlementPanel({
                 Sau khi đóng thu, sự kiện không nhận thêm đóng góp hay phiếu tiền mặt mới. Phiếu
                 đang chờ, khoản chi, hoàn tiền và thu hồi vẫn xử lý được cho đến khi quyết toán.
               </p>
+              <PlanAdjustments
+                clanId={clanId}
+                event={event}
+                plan={plan}
+                editable
+                showBudget={false}
+                reload={reload}
+                onSaved={(message) => {
+                  setRefusal(null);
+                  setSaved(message);
+                }}
+              />
               <div className="inline-actions">
                 <button
                   type="button"
@@ -271,7 +284,14 @@ export function SettlementPanel({
             </>
           ) : (
             <ul className="finance-checks">
-              <Check ok>Đã đóng thu: không nhận thêm đóng góp hay phiếu tiền mặt mới.</Check>
+              <Check ok>
+                {plan.collectionCloseMode === 'AUTO'
+                  ? 'Đã tự đóng thu khi đến hạn.'
+                  : 'Đã đóng thu.'}
+                {plan.collectionClosedAt
+                  ? ` Lúc ${formatServerDateTime(plan.collectionClosedAt)}.`
+                  : ''}
+              </Check>
             </ul>
           )}
         </li>
@@ -283,7 +303,7 @@ export function SettlementPanel({
                 ? `Sự kiện đã kết thúc${endLabel ? ` (${endLabel})` : ''}.`
                 : endLabel
                   ? `Sự kiện kết thúc lúc ${endLabel}; quyết toán được từ lúc đó.`
-                  : 'Sự kiện chưa có thời gian diễn ra nên chưa quyết toán được.'}
+                  : 'Cần bổ sung ngày và giờ kết thúc trong Chỉnh sửa sự kiện để quyết toán.'}
             </Check>
             {work.isPending ? (
               <li className="finance-plan-note">Đang kiểm tra các phiếu và khoản chi…</li>

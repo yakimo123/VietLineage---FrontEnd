@@ -354,12 +354,33 @@ function HistoryBook({ clanId, eventId }: { clanId: number; eventId: number }) {
                 <td className="finance-cash-date">
                   <DayAndTime value={row.recordedAt} />
                 </td>
-                <th scope="row">{operationLabel(row.operation)}</th>
+                <th scope="row">
+                  {operationLabel(row.operation)}
+                  {row.budgetChange && (
+                    <small>
+                      {moneyLabel(row.budgetChange.oldTotal)} →{' '}
+                      {moneyLabel(row.budgetChange.newTotal)}
+                      {' · '}Phiên bản {row.budgetChange.oldRevision} →{' '}
+                      {row.budgetChange.newRevision}
+                    </small>
+                  )}
+                  {row.budgetChange?.items.map((item) => (
+                    <small key={item.id}>
+                      {item.oldQuantity === 0
+                        ? `Thêm ${item.name} · ${moneyLabel(item.newPlannedAmount)}`
+                        : `${item.name}: ${moneyLabel(item.oldPlannedAmount)} → ${moneyLabel(item.newPlannedAmount)}`}
+                    </small>
+                  ))}
+                </th>
                 <td>{resultLabel(row.result) ?? '—'}</td>
                 <td className="finance-book-reason">
                   {(!isProgress(row.operation) && row.reason?.trim()) || '—'}
                 </td>
-                <td className="finance-book-person">{nameOf(row.actorName)}</td>
+                <td className="finance-book-person">
+                  {row.operation.startsWith('PLAN_AUTO_CLOSE:')
+                    ? 'Hệ thống'
+                    : nameOf(row.actorName)}
+                </td>
               </tr>
             ))}
           </tbody>

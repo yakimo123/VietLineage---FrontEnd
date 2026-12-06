@@ -153,13 +153,11 @@ describe('the owner books', () => {
 });
 
 describe('when an event may be settled', () => {
-  it('counts from its end, or from its start when it has no end, in Vietnam time', () => {
+  it('requires a real end time and never settles from the start time alone', () => {
     expect(settleFrom({ startTime: '2026-11-20T08:00', endTime: '2026-11-20T11:30' })).toBe(
       '2026-11-20T11:30:00',
     );
-    expect(settleFrom({ startTime: '2026-11-20T08:00:00', endTime: null })).toBe(
-      '2026-11-20T08:00:00',
-    );
+    expect(settleFrom({ startTime: '2026-11-20T08:00:00', endTime: null })).toBeNull();
     expect(settleFrom({ startTime: null, endTime: null })).toBeNull();
   });
   it('is over from that very second, never before, and never without a time', () => {

@@ -2816,3 +2816,26 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
   1. Sửa câu ở Bước 3 và Bước 4 của kịch bản demo; chụp lại Hình 4.3 và 4.4a bằng FE mới. Duy chọn "Để sau".
   2. Gửi nhóm BE việc khóa `POST /clans/{id}/members`, cùng các mục BE ở mục trên.
   3. Xem bản deploy của Hùng có nhận commit này không. Chưa kiểm trang deploy tự build lại khi `main` đổi.
+
+## 06/12/2026 — Điều chỉnh dự toán và hạn đóng thu sự kiện
+
+- Nhánh local `codex/event-budget-close-20261205` từ `ab7ecdd`, đối chiếu BE working tree từ `bf61ff7`. Chủ dòng họ có thể điều chỉnh số lượng, đơn giá và lý do theo hạng mục hiện có. Giao diện nhận phiên bản mới sau lưu, hiển thị lịch sử và giữ nội dung nhập khi cần đọc lại kế hoạch.
+- Hạn đóng thu hiển thị theo giờ Việt Nam. Màn thu tiền mặt chặn tạo phiếu mới khi tới hạn, còn quyết toán kiểm tra giờ kết thúc sự kiện và các khoản đang chờ. Hai lệnh PATCH dùng chung cơ chế phiên bản và idempotency của các thao tác thu chi.
+- Typecheck, lint, Vitest 1.472/1.472, build API/mock và kiểm tra cách ly API đều đạt. Prettier đạt với `--end-of-line auto` trên checkout CRLF. Chromium API fixture thu chi sự kiện 23/23 đạt qua lượt chạy bộ và lần chạy lại ca khoản chi sau khi cập nhật kỳ vọng thông báo.
+
+## 06/12/2026 — Tự điền số phiếu thu tiền mặt
+
+- Form Ghi phiếu thu trên Web điền sẵn `PT-YYYYMMDD-XXXXXXXXXXXX` theo ngày Việt Nam lúc mở form. Người ghi có thể sửa số để khớp phiếu giấy. Mỗi form mới có một mã gợi ý riêng và API hiện tại tiếp tục kiểm tra trùng trong dòng họ.
+- Typecheck, lint, Prettier (`--end-of-line auto` trên checkout Windows), Vitest 1.472/1.472, build API/mock và kiểm tra cách ly API đều đạt. Hai bài Chromium về ghi phiếu và xử lý trùng đạt. Smoke Chromium 1280×720 với BE H2 in-memory đã lưu cả số gợi ý và số nhập thay thế, rồi xác nhận cả hai qua API đọc phiếu.
+
+## 06/12/2026 — Mã chứng từ và đóng thu từ tab Báo cáo
+
+- Web điền sẵn mã `PH`, `PC` và `TH` cho chứng từ hoàn tiền mặt, chi tiền mặt và thu hồi tiền mặt. Người ghi có thể sửa mã trước khi lưu. Chứng từ chuyển khoản dùng mã giao dịch thực tế do người ghi nhập.
+- Chủ dòng họ có thể hẹn giờ hoặc đóng thu ngay từ mục Đóng thu và quyết toán. Sau khi trạng thái chuyển sang đã đóng, Web đọc lại các đợt đóng góp và các khoản còn dở. Chủ dòng họ xác nhận quyết toán sau khi sự kiện kết thúc và xử lý xong các khoản đang chờ.
+- Typecheck, lint, Prettier, build API/mock và kiểm tra cách ly API đều đạt. Vitest 1.472/1.472 và Chromium API fixture 4/4 đạt. Smoke Chromium 1280×720 với BE H2 xác nhận cả `MANUAL` khi đóng trước hạn và `AUTO` khi đến hạn. Quyết toán vẫn chờ ngày giờ kết thúc sự kiện.
+
+## 06/12/2026 — Bổ sung hạng mục vào dự toán đã duyệt
+
+- Màn Điều chỉnh dự toán cho thêm tên, số lượng và đơn giá của hạng mục mới. Có thể bỏ dòng bổ sung trước khi lưu. Web gửi `newItems` khi có dòng mới và ghi rõ hạng mục bổ sung trong lịch sử báo cáo.
+- Làm rõ ô Người đóng góp lấy tài khoản đang hoạt động của dòng họ. Hồ sơ gia phả chưa có tài khoản có thể góp qua người đại diện và ghi tên người nộp vào ghi chú.
+- Vitest 1.472/1.472, Chromium API fixture 3/3, typecheck, lint, Prettier, build API/mock và kiểm tra cách ly API đều đạt. Smoke Chromium 1280×720 với BE H2 kiểm tra bản ghi đã lưu sau tải lại, tổng dự toán, báo cáo và lịch sử.

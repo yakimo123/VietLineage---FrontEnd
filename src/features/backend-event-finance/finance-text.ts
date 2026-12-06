@@ -85,6 +85,9 @@ const operationLabels: Record<string, string> = {
   PLAN_APPROVE: 'Duyệt dự toán',
   PLAN_OPEN: 'Mở thu đóng góp',
   PLAN_CLOSE: 'Đóng thu',
+  PLAN_AUTO_CLOSE: 'Tự động đóng thu',
+  PLAN_REVISE_BUDGET: 'Điều chỉnh dự toán',
+  PLAN_COLLECTION_DEADLINE: 'Đặt hạn đóng thu',
   PLAN_SETTLE: 'Quyết toán',
   WORK_PROGRESS: 'Cập nhật tiến độ hạng mục',
   CREATE_CASH: 'Ghi phiếu thu tiền mặt',
@@ -232,7 +235,7 @@ function expenseProblem(error: ApiError, action: ExpenseAction) {
     case 'EVENT_FINANCE_STATE_CONFLICT':
       return expenseStates[action];
     case 'EVENT_FINANCE_BUDGET_EXCEEDED':
-      return 'Chưa duyệt được: số tiền vượt phần dự toán còn lại của hạng mục (đã tính các khoản đã duyệt và đã chi). Chi vượt cần điều chỉnh dự toán, bản này chưa hỗ trợ; đừng ghi ít hơn số tiền thật. Khoản chi vẫn chờ duyệt: chỉ từ chối khi số tiền bị nhập nhầm, hoặc hủy khoản chi. Dữ liệu đã được tải lại.';
+      return 'Chưa duyệt được: số tiền vượt phần dự toán còn lại của hạng mục (đã tính các khoản đã duyệt và đã chi). Mở Kế hoạch & dự toán và chọn Điều chỉnh dự toán; đừng ghi ít hơn số tiền thật. Khoản chi vẫn chờ duyệt: chỉ từ chối khi số tiền bị nhập nhầm, hoặc hủy khoản chi. Dữ liệu đã được tải lại.';
     case 'EVENT_FINANCE_INSUFFICIENT_FUNDS':
       return action === 'expense-return'
         ? `Số tiền thu hồi vượt phần chưa thu hồi của khoản chi, hoặc ngày nhận lại trước lúc chi. ${expenseAgain}`
@@ -299,6 +302,16 @@ const settlementStep = (action: PlanAction) => action === 'close' || action === 
  */
 export function financeProblem(error: unknown, action: FinanceAction): unknown {
   if (!(error instanceof ApiError)) return error;
+  if (error.errorCode === 'EVENT_FINANCE_COLLECTION_ENDED') {
+    return new ApiError('Đã đến hạn đóng thu của sự kiện.', error.status, error.errorCode);
+  }
+  if (error.errorCode === 'EVENT_FINANCE_EVENT_END_REQUIRED') {
+    return new ApiError(
+      'Cần bổ sung ngày và giờ kết thúc sự kiện trước khi quyết toán.',
+      error.status,
+      error.errorCode,
+    );
+  }
   if (action.startsWith('cash-') || action.startsWith('expense-')) {
     const message = action.startsWith('cash-')
       ? cashProblem(error, action as CashAction)

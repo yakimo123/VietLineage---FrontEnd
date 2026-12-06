@@ -113,7 +113,7 @@ export function ExpenseForm({
   const source = draft.method ? report?.[draft.method === 'CASH' ? 'cash' : 'bank'] : undefined;
   const advice = [
     budget && validAmount !== null && validAmount > budget.remainingBudget
-      ? `Số tiền vượt phần dự toán còn lại của hạng mục (${moneyLabel(Math.max(0, budget.remainingBudget))}) nên sẽ không được duyệt. Chi vượt cần điều chỉnh dự toán, bản này chưa hỗ trợ; hãy ghi đúng số tiền thật.`
+      ? `Số tiền vượt phần dự toán còn lại của hạng mục (${moneyLabel(Math.max(0, budget.remainingBudget))}) nên sẽ không được duyệt. Hãy ghi đúng số tiền thật, rồi chọn Điều chỉnh dự toán trong tab Kế hoạch & dự toán.`
       : null,
     source && draft.method && validAmount !== null && validAmount > source.available
       ? `${payMethodLabels[draft.method]} của sự kiện hiện chỉ có thể chi ${moneyLabel(Math.max(0, source.available))}: cần thu thêm trước khi duyệt.`
