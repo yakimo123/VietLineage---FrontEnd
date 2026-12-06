@@ -384,3 +384,94 @@
 .api-platform-detail h3 {
   margin: 14px 0 6px;
 }
+
+.api-platform-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.api-platform-chart-card {
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #e5e0d8);
+  border-radius: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+
+.api-platform-chart-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.api-platform-chart-head h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.api-platform-chart-head p {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted, #6c645a);
+}
+
+.api-platform-chart-legend {
+  display: flex;
+  gap: 0.75rem;
+  font-size: 0.75rem;
+  color: var(--text-muted, #6c645a);
+  white-space: nowrap;
+}
+
+.api-platform-chart-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 4px;
+  background: var(--accent, #9a6b2f);
+}
+
+.api-platform-chart-legend span[data-tone='emerald']::before {
+  background: #1a6b3c;
+}
+
+.api-platform-chart-legend span[data-tone='secondary']::before {
+  background: #94a3b8;
+}
+
+.api-platform-chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.api-platform-chart-svg .chart-axis {
+  stroke: var(--border, #e5e0d8);
+  stroke-width: 1;
+}
+
+.api-platform-chart-svg .chart-bar-gold {
+  fill: #b47b2b;
+}
+
+.api-platform-chart-svg .chart-bar-emerald {
+  fill: #1a6b3c;
+}
+
+.api-platform-chart-svg .chart-bar-ink {
+  fill: #334155;
+}
+
+.api-platform-chart-svg .chart-bar-secondary {
+  fill: #94a3b8;
+}
+
+.api-platform-chart-svg .chart-label {
+  font-size: 10px;
+  fill: var(--text-muted, #6c645a);
+}

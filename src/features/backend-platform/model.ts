@@ -16,6 +16,19 @@ export type UserStatus = (typeof userStatuses)[number];
 export const platformRoles = ['USER', 'PLATFORM_ADMIN'] as const;
 export type PlatformRole = (typeof platformRoles)[number];
 
+const dailyPointSchema = z.object({
+  date: z.string(),
+  totalUsers: count,
+  newUsers: count,
+  totalClans: count,
+  newClans: count,
+  dailyRevenueVnd: count,
+  totalRevenueVnd: count,
+  dailyPaidOrders: count,
+  dailyRestorations: count,
+});
+export type PlatformDailyPoint = z.infer<typeof dailyPointSchema>;
+
 export const statsSchema = z.object({
   evaluatedAt: wallClock,
   users: z.object({
@@ -29,6 +42,16 @@ export const statsSchema = z.object({
   content: z.object({ clans: count, familyTrees: count, members: count, events: count }),
   subscription: z.object({ total: count, ordersByState: counts, activePeriods: count }),
   reports: z.object({ total: count, byStatus: counts }),
+  revenue: z
+    .object({
+      totalRevenueVnd: count,
+      todayRevenueVnd: count,
+      monthRevenueVnd: count,
+      paidOrders: count,
+    })
+    .optional(),
+  restorations: z.object({ total: count, done: count, failed: count }).optional(),
+  dailyStats: z.array(dailyPointSchema).optional(),
 });
 export type PlatformStats = z.infer<typeof statsSchema>;
 

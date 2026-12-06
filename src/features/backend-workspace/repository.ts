@@ -41,6 +41,7 @@ export const backendWorkspaceRepository = {
       maxPaths: '5',
     });
     if (options.asOf) query.set('asOf', options.asOf);
+    if (options.kinshipVocabulary) query.set('kinshipVocabulary', options.kinshipVocabulary);
     const result = await apiDataRequest(
       `/clans/${idPath(clanId)}/kinship?${query}`,
       clanKinshipSchema,
@@ -106,6 +107,7 @@ export const backendWorkspaceRepository = {
       maxPaths: '5',
     });
     if (options.asOf) query.set('asOf', options.asOf);
+    if (options.kinshipVocabulary) query.set('kinshipVocabulary', options.kinshipVocabulary);
     return apiDataRequest(`/family-trees/${idPath(treeId)}/kinship?${query}`, kinshipSchema, {
       signal,
     });

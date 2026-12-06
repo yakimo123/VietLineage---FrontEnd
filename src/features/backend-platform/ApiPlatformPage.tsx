@@ -22,6 +22,7 @@ import {
   type AdminPlan,
   type EditablePlan,
   type AdminUser,
+  type PlatformDailyPoint,
   type StatusReason,
   type UserStatus,
 } from './model';
@@ -135,6 +136,10 @@ function Console({ me }: { me: number }) {
           <Clans />
         ) : tab === 'subscription' ? (
           <Subscription />
+        ) : tab === 'payments' ? (
+          <Payments />
+        ) : tab === 'restoration' ? (
+          <RestorationAdmin />
         ) : tab === 'themes' ? (
           <WebsiteThemeAdmin />
         ) : (
@@ -178,10 +183,32 @@ function Overview() {
         retry={() => void stats.refetch()}
       />
     );
-  const { users, content, subscription, reports } = stats.data;
+  const { users, content, subscription, reports, revenue, restorations, dailyStats } = stats.data;
   return (
     <>
       <div className="api-platform-cards">
+        <article className="api-platform-card">
+          <h2>Doanh thu</h2>
+          <p className="api-platform-number">{vnd(revenue?.totalRevenueVnd ?? 0)}</p>
+          <ul className="api-platform-breakdown">
+            <li>
+              <span>Hôm nay</span>
+              <strong>{vnd(revenue?.todayRevenueVnd ?? 0)}</strong>
+            </li>
+            <li>
+              <span>Tháng này</span>
+              <strong>{vnd(revenue?.monthRevenueVnd ?? 0)}</strong>
+            </li>
+            <li>
+              <span>Đơn đã thanh toán</span>
+              <strong>{revenue?.paidOrders ?? 0}</strong>
+            </li>
+            <li>
+              <span>Kỳ đang hiệu lực</span>
+              <strong>{subscription.activePeriods}</strong>
+            </li>
+          </ul>
+        </article>
         <article className="api-platform-card">
           <h2>Tài khoản</h2>
           <p className="api-platform-number">{users.total}</p>
@@ -243,11 +270,168 @@ function Overview() {
           <p className="api-platform-number">{reports.total}</p>
           <Breakdown values={reports.byStatus} labels={reportLabels} />
         </article>
+        <article className="api-platform-card">
+          <h2>Phục hồi ảnh AI</h2>
+          <p className="api-platform-number">{restorations?.total ?? 0}</p>
+          <ul className="api-platform-breakdown">
+            <li>
+              <span>Hoàn tất</span>
+              <strong>{restorations?.done ?? 0}</strong>
+            </li>
+            <li>
+              <span>Không thành công</span>
+              <strong>{restorations?.failed ?? 0}</strong>
+            </li>
+          </ul>
+        </article>
       </div>
+      {dailyStats && dailyStats.length > 0 && <DailyCharts points={dailyStats} />}
       {stats.data.evaluatedAt && (
         <p className="api-platform-note">Số liệu lúc {wallDateTime(stats.data.evaluatedAt)}.</p>
       )}
     </>
+  );
+}
+
+function DailyCharts({ points }: { points: PlatformDailyPoint[] }) {
+  const shortDate = (iso: string) => {
+    const [, m, d] = iso.split('-');
+    return d && m ? `${d}/${m}` : iso;
+  };
+  return (
+    <div className="api-platform-charts">
+      <BarChartCard
+        title="Doanh thu theo ngày (VNĐ)"
+        subtitle="Tổng doanh thu ghi nhận từ các đơn đã thanh toán"
+        points={points}
+        valueOf={(p) => p.dailyRevenueVnd}
+        formatValue={(v) => vnd(v)}
+        labelOf={(p) => shortDate(p.date)}
+        tone="gold"
+      />
+      <BarChartCard
+        title="Tăng trưởng tài khoản mới"
+        subtitle="Số tài khoản đăng ký mới mỗi ngày"
+        points={points}
+        valueOf={(p) => p.newUsers}
+        secondaryOf={(p) => p.newClans}
+        secondaryLabel="Dòng họ mới"
+        primaryLabel="Tài khoản mới"
+        formatValue={(v) => `${v}`}
+        labelOf={(p) => shortDate(p.date)}
+        tone="emerald"
+      />
+      <BarChartCard
+        title="Yêu cầu phục hồi ảnh AI"
+        subtitle="Số lượt gửi phục hồi ảnh mỗi ngày"
+        points={points}
+        valueOf={(p) => p.dailyRestorations}
+        formatValue={(v) => `${v} lượt`}
+        labelOf={(p) => shortDate(p.date)}
+        tone="ink"
+      />
+    </div>
+  );
+}
+
+function BarChartCard({
+  title,
+  subtitle,
+  points,
+  valueOf,
+  secondaryOf,
+  primaryLabel,
+  secondaryLabel,
+  formatValue,
+  labelOf,
+  tone,
+}: {
+  title: string;
+  subtitle: string;
+  points: PlatformDailyPoint[];
+  valueOf: (point: PlatformDailyPoint) => number;
+  secondaryOf?: (point: PlatformDailyPoint) => number;
+  primaryLabel?: string;
+  secondaryLabel?: string;
+  formatValue: (value: number) => string;
+  labelOf: (point: PlatformDailyPoint) => string;
+  tone: 'gold' | 'emerald' | 'ink';
+}) {
+  const max = Math.max(
+    1,
+    ...points.map((p) => Math.max(valueOf(p), secondaryOf ? secondaryOf(p) : 0)),
+  );
+  const width = 420;
+  const height = 140;
+  const padX = 12;
+  const padBottom = 22;
+  const chartH = height - padBottom - 10;
+  const slot = (width - padX * 2) / Math.max(1, points.length);
+  const barW = secondaryOf ? Math.max(4, Math.min(12, slot * 0.34)) : Math.max(6, Math.min(20, slot * 0.56));
+  const labelStep = points.length > 8 ? 2 : 1;
+
+  return (
+    <article className="api-platform-chart-card">
+      <div className="api-platform-chart-head">
+        <div>
+          <h3>{title}</h3>
+          <p>{subtitle}</p>
+        </div>
+        {secondaryOf && (
+          <div className="api-platform-chart-legend">
+            <span data-tone={tone}>{primaryLabel}</span>
+            <span data-tone="secondary">{secondaryLabel}</span>
+          </div>
+        )}
+      </div>
+      <svg
+        className="api-platform-chart-svg"
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label={title}
+      >
+        <line x1={padX} y1={10 + chartH} x2={width - padX} y2={10 + chartH} className="chart-axis" />
+        {points.map((point, index) => {
+          const val = valueOf(point);
+          const sec = secondaryOf ? secondaryOf(point) : 0;
+          const h1 = val > 0 ? Math.max(4, (val / max) * chartH) : 2;
+          const xCenter = padX + index * slot + slot / 2;
+          const x1 = secondaryOf ? xCenter - barW - 1 : xCenter - barW / 2;
+          const y1 = 10 + chartH - h1;
+          return (
+            <g key={point.date}>
+              <rect
+                x={x1}
+                y={y1}
+                width={barW}
+                height={h1}
+                rx={3}
+                className={`chart-bar chart-bar-${tone}`}
+              >
+                <title>{`${labelOf(point)}: ${formatValue(val)}`}</title>
+              </rect>
+              {secondaryOf && (
+                <rect
+                  x={xCenter + 1}
+                  y={10 + chartH - (sec > 0 ? Math.max(4, (sec / max) * chartH) : 2)}
+                  width={barW}
+                  height={sec > 0 ? Math.max(4, (sec / max) * chartH) : 2}
+                  rx={3}
+                  className="chart-bar chart-bar-secondary"
+                >
+                  <title>{`${labelOf(point)} (${secondaryLabel}): ${sec}`}</title>
+                </rect>
+              )}
+              {index % labelStep === 0 && (
+                <text x={xCenter} y={height - 5} textAnchor="middle" className="chart-label">
+                  {labelOf(point)}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+    </article>
   );
 }
 
@@ -646,12 +830,6 @@ function Subscription() {
   const settings = usePlatformSettings();
   const [planPage, setPlanPage] = useState(0);
   const plans = usePlatformPlans(planPage);
-  const [orderPage, setOrderPage] = useState(0);
-  const [orderState, setOrderState] = useState('');
-  const orders = usePlatformOrders(orderPage, orderState);
-  const [payPage, setPayPage] = useState(0);
-  const [payResult, setPayResult] = useState('');
-  const payments = usePlatformPayments(payPage, payResult);
   const terms = settings.data?.terms;
   const onOff = (value: boolean) => (value ? 'Đang bật' : 'Đang tắt');
   const [dialog, setDialog] = useState<'settings' | 'settings-history' | null>(null);
@@ -839,6 +1017,39 @@ function Subscription() {
           </>
         )}
       </section>
+      {dialog === 'settings' && settings.data && (
+        <SettingsEditor settings={settings.data} onClose={() => setDialog(null)} onSaved={done} />
+      )}
+      {dialog === 'settings-history' && settings.data && (
+        <HistoryDialog settings={settings.data} onClose={() => setDialog(null)} onRestored={done} />
+      )}
+      {planEdit && (
+        <PlanEditor
+          plan={planEdit === 'new' ? undefined : planEdit}
+          onClose={() => setPlanEdit(null)}
+          onSaved={done}
+        />
+      )}
+      {planHistory && (
+        <HistoryDialog
+          plan={planHistory}
+          onClose={() => setPlanHistory(null)}
+          onRestored={done}
+        />
+      )}
+    </div>
+  );
+}
+
+function Payments() {
+  const [orderPage, setOrderPage] = useState(0);
+  const [orderState, setOrderState] = useState('');
+  const orders = usePlatformOrders(orderPage, orderState);
+  const [payPage, setPayPage] = useState(0);
+  const [payResult, setPayResult] = useState('');
+  const payments = usePlatformPayments(payPage, payResult);
+  return (
+    <div className="api-platform-stack">
       <section className="api-platform-block">
         <div className="api-platform-block-head">
           <h2>Đơn mua gói</h2>
@@ -962,23 +1173,6 @@ function Subscription() {
           </>
         )}
       </section>
-      <RestorationAdmin />
-      {dialog === 'settings' && settings.data && (
-        <SettingsEditor settings={settings.data} onClose={() => setDialog(null)} onSaved={done} />
-      )}
-      {dialog === 'settings-history' && settings.data && (
-        <HistoryDialog settings={settings.data} onClose={() => setDialog(null)} onRestored={done} />
-      )}
-      {planEdit && (
-        <PlanEditor
-          plan={planEdit === 'new' ? undefined : planEdit}
-          onClose={() => setPlanEdit(null)}
-          onSaved={done}
-        />
-      )}
-      {planHistory && (
-        <HistoryDialog plan={planHistory} onClose={() => setPlanHistory(null)} onRestored={done} />
-      )}
     </div>
   );
 }

@@ -53,6 +53,7 @@ export function ApiFamilyCanvas({
   kinshipPair = null,
   branches = null,
   onBranch,
+  showAvatars = true,
 }: {
   layout: FamilyLayout;
   focusId: number | null;
@@ -80,6 +81,7 @@ export function ApiFamilyCanvas({
   /** A large tree folded from Đời 4: the Đời 3 heads, with how many people each branch holds. */
   branches?: ReadonlyMap<number, BranchState> | null;
   onBranch?: (id: number) => void;
+  showAvatars?: boolean;
 }) {
   const cardWidth = layout.cardWidth ?? CARD_WIDTH;
   const cardHeight = layout.cardHeight ?? CARD_HEIGHT;
@@ -443,7 +445,7 @@ export function ApiFamilyCanvas({
                   {isKinshipA ? '1' : '2'}
                 </span>
               )}
-              <Avatar name={node.fullName} />
+              {showAvatars && <Avatar name={node.fullName} src={node.avatarUrl ?? undefined} />}
               <span className="tree-person-copy">
                 <strong>{node.fullName}</strong>
                 <span>{lifeYears(node)}</span>
@@ -508,7 +510,9 @@ export function ApiFamilyCanvas({
               title="Đến thẻ đầy đủ trên cây"
               onClick={() => onFind(reference.node.id)}
             >
-              <Avatar name={reference.node.fullName} />
+              {showAvatars && (
+                <Avatar name={reference.node.fullName} src={reference.node.avatarUrl ?? undefined} />
+              )}
               <span className="tree-person-copy">
                 <strong>{reference.node.fullName}</strong>
                 <small>

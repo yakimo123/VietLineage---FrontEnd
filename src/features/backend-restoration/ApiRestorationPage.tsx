@@ -727,8 +727,8 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
         </ConfirmDialog>
         <ConfirmDialog
           open={retrying !== null}
-          title="Chạy lại yêu cầu phục hồi này?"
-          confirmLabel="Chạy lại · giữ 1 lượt"
+          title="Tạo lại yêu cầu phục hồi này?"
+          confirmLabel="Tạo lại (trừ 1 lượt)"
           cancelLabel="Để sau"
           pending={retry.isPending}
           error={retry.error ? asRefusal(retry.error) : undefined}
@@ -739,8 +739,8 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
           }}
         >
           <p>
-            Hệ thống dùng lại ảnh gốc đã xác minh và tạo yêu cầu mới. Chỉ yêu cầu thất bại chắc chắn
-            mới chạy lại được; một lượt sẽ được giữ, rồi hoàn nếu lần này thất bại.
+            Hệ thống sẽ dùng lại ảnh gốc để tạo yêu cầu phục hồi mới và trừ 1 lượt phục hồi
+            (được hoàn lại nếu xử lý thất bại).
           </p>
         </ConfirmDialog>
       </div>
@@ -1109,7 +1109,7 @@ function RequestRow({
               disabled={retrying}
               onClick={onRetry}
             >
-              {retrying ? 'Đang chạy lại…' : 'Chạy lại · 1 lượt'}
+              {retrying ? 'Đang tạo lại…' : 'Tạo lại'}
             </button>
           )}
         </span>
