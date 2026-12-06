@@ -1102,7 +1102,7 @@ function RequestRow({
               Hủy yêu cầu
             </button>
           )}
-          {request.status === 'FAILED' && (
+          {(request.status === 'FAILED' || request.status === 'DONE') && (
             <button
               type="button"
               className="button button-primary"
