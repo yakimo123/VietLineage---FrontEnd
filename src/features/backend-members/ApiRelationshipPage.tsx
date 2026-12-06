@@ -7,11 +7,7 @@ import { useGlide } from '@/shared/lib/glide';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { backendWorkspaceRepository } from '@/features/backend-workspace/repository';
-import type {
-  BackendGraph,
-  BackendNode,
-  KinshipVocabulary,
-} from '@/features/backend-workspace/model';
+import type { BackendGraph, BackendNode } from '@/features/backend-workspace/model';
 import { familyOf } from '@/features/backend-genealogy/family-layout';
 import { lifeYears, traceLineage } from '@/features/backend-genealogy/lineage';
 import type { TreeGenerations } from '@/features/backend-genealogy/generations';
@@ -154,18 +150,12 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
   const submitted =
     known(requestedFrom) && known(requestedTo) && fromId === requestedFrom && toId === requestedTo;
   const same = submitted && requestedFrom === requestedTo;
-  const [vocabulary, setVocabulary] = useState<KinshipVocabulary | ''>('');
   const primary = useQuery({
-    queryKey: ['api', userId, 'kinship', treeId, requestedFrom, requestedTo, 'FAMILY', vocabulary],
+    queryKey: ['api', userId, 'kinship', treeId, requestedFrom, requestedTo, 'FAMILY'],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       backendWorkspaceRepository.kinship(
         treeId,
-        {
-          fromMemberId: requestedFrom!,
-          toMemberId: requestedTo!,
-          asOf: '',
-          kinshipVocabulary: vocabulary || undefined,
-        },
+        { fromMemberId: requestedFrom!, toMemberId: requestedTo!, asOf: '' },
         signal,
       ),
     retry: false,
@@ -194,16 +184,11 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
   const between = walk.slice(1, -1);
   const callsAlong = useQueries({
     queries: between.map((person) => ({
-      queryKey: ['api', userId, 'kinship', treeId, requestedFrom, person.id, 'FAMILY', vocabulary],
+      queryKey: ['api', userId, 'kinship', treeId, requestedFrom, person.id, 'FAMILY'],
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         backendWorkspaceRepository.kinship(
           treeId,
-          {
-            fromMemberId: requestedFrom!,
-            toMemberId: person.id,
-            asOf: '',
-            kinshipVocabulary: vocabulary || undefined,
-          },
+          { fromMemberId: requestedFrom!, toMemberId: person.id, asOf: '' },
           signal,
         ),
       enabled: requestedFrom !== null,
@@ -315,19 +300,7 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
           />
         </div>
         <div className="relationship-form-actions">
-          <label className="field">
-            Từ ngữ vùng miền
-            <select
-              className="select"
-              value={vocabulary}
-              onChange={(event) => setVocabulary(event.target.value as KinshipVocabulary | '')}
-            >
-              <option value="">Mặc định của cây</option>
-              <option value="NORTHERN">Miền Bắc</option>
-              <option value="CENTRAL">Miền Trung</option>
-              <option value="SOUTHERN">Miền Nam</option>
-            </select>
-          </label>
+          <p>Tìm trên toàn bộ quan hệ gia đình được phép xem.</p>
           <div>
             <button
               className="button button-ghost"
