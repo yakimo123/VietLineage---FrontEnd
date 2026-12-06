@@ -351,6 +351,24 @@ function TreeWorkspace({
   const [viewMode, setViewMode] = useState<'diagram' | 'directory'>('diagram');
   const viewGlide = useGlide<HTMLDivElement>(viewMode);
   const [hideSpouses, setHideSpouses] = useState(false);
+  const [hideProfilePhoto, setHideProfilePhoto] = useState(() => {
+    try {
+      return localStorage.getItem('vl.tree.hideProfilePhoto') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleProfilePhoto = () => {
+    setHideProfilePhoto((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('vl.tree.hideProfilePhoto', next ? '1' : '0');
+      } catch {
+        // Ignore storage errors in restricted contexts.
+      }
+      return next;
+    });
+  };
   const [maxGeneration, setMaxGeneration] = useState<number | null>(null);
   const [kinshipOpen, setKinshipOpen] = useState(false);
   const [kinshipFrom, setKinshipFrom] = useState<number | null>(null);
@@ -1329,13 +1347,11 @@ function TreeWorkspace({
                   <div className="api-tree-quick-filters" role="group" aria-label="Lọc nhanh sơ đồ">
                     <button
                       type="button"
-                      className={`api-tree-filter-chip${hideSpouses ? ' is-active' : ''}`}
-                      aria-pressed={hideSpouses}
-                      onClick={() => setHideSpouses((value) => !value)}
+                      className={`api-tree-filter-chip${hideProfilePhoto ? ' is-active' : ''}`}
+                      aria-pressed={hideProfilePhoto}
+                      onClick={toggleProfilePhoto}
                     >
-                      {hideSpouses && filtered?.hiddenSpouses
-                        ? `Ẩn hôn phối (${filtered.hiddenSpouses})`
-                        : 'Ẩn hôn phối'}
+                      {hideProfilePhoto ? 'Hiện ảnh hồ sơ' : 'Ẩn ảnh hồ sơ'}
                     </button>
                     {numbered && numbered.count >= 2 && (
                       <label className="api-tree-gen-cap">
@@ -1544,13 +1560,15 @@ function TreeWorkspace({
                       <X size={16} aria-hidden="true" />
                     </button>
                     {/* The chosen person's portrait and name travel to their profile. */}
-                    <Shared name={sharedName.portrait(selected.id)}>
-                      <Avatar
-                        name={selected.fullName}
-                        src={selected.avatarUrl ?? undefined}
-                        size="lg"
-                      />
-                    </Shared>
+                    {!hideProfilePhoto && (
+                      <Shared name={sharedName.portrait(selected.id)}>
+                        <Avatar
+                          name={selected.fullName}
+                          src={selected.avatarUrl ?? undefined}
+                          size="lg"
+                        />
+                      </Shared>
+                    )}
                     <h2>
                       <Shared name={sharedName.person(selected.id)}>
                         <span className="vt-text">{selected.fullName}</span>
