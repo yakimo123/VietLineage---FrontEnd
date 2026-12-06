@@ -1,0 +1,80 @@
+.api-theme-fields {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.api-theme-fields small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.api-theme-colors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.api-theme-color-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.api-theme-color-input input[type='color'] {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.api-theme-color-input .input {
+  min-width: 0;
+}
+.api-theme-active {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.api-theme-preview {
+  padding: 24px;
+  border: 2px solid;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.api-theme-preview h3 {
+  margin: 10px 0;
+  font-size: 24px;
+}
+.api-theme-preview-accent {
+  display: block;
+  width: 48px;
+  height: 4px;
+  margin-top: 18px;
+}
+.api-theme-swatches {
+  display: flex;
+  gap: 5px;
+}
+.api-theme-swatches span {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+.api-theme-description {
+  max-width: 320px;
+  margin: 8px 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.api-theme-validation {
+  color: var(--danger, #a32929);
+}
+@media (max-width: 600px) {
+  .api-theme-colors {
+    grid-template-columns: 1fr;
+  }
+}

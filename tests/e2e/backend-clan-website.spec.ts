@@ -39,6 +39,38 @@ const rec = recording('owner');
 const recordedSite = (rec.reads['/clans/3/website']!.body as { data: Site }).data;
 const recordedMe = (rec.reads['/users/me']!.body as { data: Record<string, unknown> }).data;
 
+test('a clan owner can select a custom theme created by platform admin', async ({ page }) => {
+  const custom = {
+    ...websiteThemes[0]!,
+    id: 7,
+    code: 'CUSTOM_GARDEN',
+    name: 'Mẫu mới của hệ thống',
+    configuration: { ...websiteThemes[0]!.configuration, layout: 'GARDEN' },
+  };
+  const traffic = await serve(page, rec, {
+    'GET /website-themes': answer(200, paged([...websiteThemes, custom], 50)),
+    'PATCH /clans/3/website': answer(200, {
+      ...recordedSite,
+      theme: custom.code,
+      themeConfiguration: custom.configuration,
+      version: recordedSite.version + 1,
+    }),
+  });
+  await signIn(page, rec);
+  await go(page, '/website/edit');
+  await page.getByRole('button', { name: 'Xem thử giao diện', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Xem thử giao diện website' });
+  await dialog.getByText('Mẫu mới của hệ thống', { exact: true }).click();
+  await dialog.getByRole('button', { name: 'Dùng mẫu này' }).click();
+  await expect
+    .poll(() => traffic.writes.filter((call) => call.path === '/clans/3/website').length)
+    .toBe(1);
+  expect(traffic.writes.at(-1)?.body).toMatchObject({
+    theme: 'CUSTOM_GARDEN',
+    version: recordedSite.version,
+  });
+});
+
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
 });
