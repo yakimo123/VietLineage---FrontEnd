@@ -49,6 +49,7 @@ type Decision = 'confirm' | 'reject';
  */
 export function DonationDetailDialog({
   donation: listedDonation,
+  targetIssueId,
   campaign,
   owner,
   mine,
@@ -57,6 +58,7 @@ export function DonationDetailDialog({
   onPayment,
 }: {
   donation: Donation;
+  targetIssueId?: number;
   campaign?: Campaign;
   /** A clan manager, who may confirm or decline a waiting donation. */
   owner: boolean;
@@ -126,6 +128,21 @@ export function DonationDetailDialog({
       return donationApi.history(donation.id, 0, signal);
     },
     enabled: detail.isSuccess,
+    retry: false,
+  });
+  const issue = useQuery({
+    queryKey: ['api', userId, 'donation-notice-issue', donation.id, targetIssueId, epoch],
+    enabled: detail.isSuccess && targetIssueId !== undefined,
+    queryFn: async ({ signal }) => {
+      assertSession();
+      for (let page = 0; page < 100; page += 1) {
+        const result = await donationApi.issues(donation.id, page, signal);
+        const target = result.content.find((entry) => entry.id === targetIssueId);
+        if (target) return target;
+        if (result.last) break;
+      }
+      throw new Error('Không tìm thấy phản ánh từ thông báo.');
+    },
     retry: false,
   });
   const bank = useQuery({
@@ -547,6 +564,19 @@ export function DonationDetailDialog({
         </p>
       )}
 
+      {targetIssueId && (
+        <section className="donation-detail-section" aria-label="Phản ánh từ thông báo">
+          <h3>Phản ánh từ thông báo</h3>
+          {issue.isPending ? <p>Đang tải phản ánh…</p> : issue.isError ? (
+            <WorkspaceProblem error={issue.error} scope="phản ánh" />
+          ) : issue.data && (
+            <div>
+              <strong>{entryText(issue.data.kind)}</strong>
+              {issue.data.reason && <p>{issue.data.reason}</p>}
+            </div>
+          )}
+        </section>
+      )}
       <section className="donation-detail-section" aria-labelledby="donation-history-title">
         <h3 id="donation-history-title">
           <History size={17} aria-hidden="true" />

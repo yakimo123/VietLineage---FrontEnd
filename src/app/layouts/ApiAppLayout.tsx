@@ -1,6 +1,8 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Globe2, PenLine, Plus, ServerCog } from 'lucide-react';
 import { useSession } from '@/features/auth/session';
+import { useQuery } from '@tanstack/react-query';
+import { donationApi } from '@/features/backend-donations/repository';
 import { PageSkeleton } from '@/shared/ui';
 import { ApiClanProvider, useApiClan } from '@/features/backend-workspace/clan-context';
 import {
@@ -97,7 +99,15 @@ export function ApiAppLayout() {
 function ScopedLayout() {
   const { session } = useSession();
   const { pathname, search } = useLocation();
-  const { clan, state, isOwner, clanId, tree } = useApiClan();
+  const { clan, state, isOwner, clanId, tree, userId } = useApiClan();
+  const donationUnread = useQuery({
+    queryKey: ['api', userId, 'donation-notices', 'unread-count'],
+    queryFn: ({ signal }) => donationApi.unread(signal),
+    enabled: Boolean(session),
+    retry: false,
+    refetchInterval: 30000,
+    refetchOnWindowFocus: true,
+  });
   const owner = isOwner === true;
   const platformAdmin = Boolean(usePlatformAdmin().data);
   const clanRequired = clanId === null && state !== 'loading';
@@ -143,6 +153,8 @@ function ScopedLayout() {
     <>
       <StitchShell
         navigation={navigation}
+        showDonationBell
+        unreadDonationCount={donationUnread.isError ? undefined : donationUnread.data}
         title={title}
         parents={parents}
         pageIdentity={`${pageIdentity}#${clanId ?? ''}`}

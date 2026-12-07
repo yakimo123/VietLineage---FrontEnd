@@ -108,6 +108,7 @@ export function percent(part: number | undefined, whole: number | null | undefin
  * reads what happened to their contribution instead.
  */
 const noticeTexts: Record<string, string> = {
+  CAMPAIGN_OPENED: 'Dòng họ vừa công bố đợt đóng góp mới',
   CREATE_DONATION: 'Có đăng ký đóng góp mới cần đối chiếu',
   CONFIRM_RECEIPT: 'Khoản đóng góp đã được xác nhận',
   REJECT_CLAIM: 'Khoản đóng góp chưa được ghi nhận',

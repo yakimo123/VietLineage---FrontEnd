@@ -146,8 +146,9 @@ function ScopedProvider({ userId, children }: { userId: string; children: ReactN
   const navigate = useNavigate();
   const memberLink = /^\/members\/[1-9]\d*$/.test(location.pathname);
   const treeLink = location.pathname === '/tree';
+  const donationLink = location.pathname === '/donations';
   const requestedId =
-    memberLink || treeLink ? Number(new URLSearchParams(location.search).get('clanId')) : 0;
+    memberLink || treeLink || donationLink ? Number(new URLSearchParams(location.search).get('clanId')) : 0;
   const requestedClan = Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : null;
   const client = useQueryClient();
   const [clanId, setClanId] = useState<number | null>(
@@ -229,7 +230,7 @@ function ScopedProvider({ userId, children }: { userId: string; children: ReactN
   const tree = trees.find((item) => item.id === chosenTree) ?? trees[0];
   const missing = clan.error instanceof ApiError && clan.error.status === 404;
   const state: ClanState =
-    treeLink && requestedClan !== null && requestedClan !== clanId
+    (treeLink || donationLink) && requestedClan !== null && requestedClan !== clanId
       ? 'loading'
       : clanId === null
         ? 'none'
@@ -260,10 +261,12 @@ function ScopedProvider({ userId, children }: { userId: string; children: ReactN
       isOwner: owner.data,
       choose: (id) => {
         if (treeLink && requestedClan !== null && id !== clanId) void navigate('/tree');
+        if (donationLink && requestedClan !== null && id !== clanId) void navigate('/donations');
         choose(id);
       },
       forget: () => {
         if (treeLink && requestedClan !== null) void navigate('/tree', { replace: true });
+        if (donationLink && requestedClan !== null) void navigate('/donations', { replace: true });
         writeId(clanKey(userId), null);
         setClanId(null);
         setChosenTree(null);
@@ -287,6 +290,7 @@ function ScopedProvider({ userId, children }: { userId: string; children: ReactN
       navigate,
       requestedClan,
       treeLink,
+      donationLink,
       owner.data,
       state,
       tree,

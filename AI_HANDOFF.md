@@ -2850,3 +2850,7 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Browser API fixture 2/3 đạt: desktop edit/reset/search/save, lỗi409 giữ draft, quyền member đúng; bài đầu còn đỏ ở kiểm tra tràn ngang 390px. Đã thử min-width/grid cột và wrap phần thông tin dòng họ hai lần; chưa hết tràn ở header/emblem/fieldset. Dừng sửa tiếp theo quy ước AGENTS, không coi mobile đã đạt. Ảnh desktop: test-results/kinship-settings/backend-kinship-settings-o-f81b3-without-losing-other-groups-chromium/kinship-custom-1280.png.
 - Live Chromium 1280×720 với H2 cô lập 18083/FE5210: tài khoản và cây thử seed qua harness; nhập FATHER trên UI → lưu → API read-back → reload giữ đúng giá trị. Không route intercept, không truy cập production. Evidence ở BE target/kinship-live-1280.png. H2 không có catalog gói, nên tạo cây qua API trả503; harness seed cây riêng để kiểm luồng settings đã có cây.
 - Chưa commit/push/deploy. Cần hoàn tất sửa mobile và kiểm migration PostgreSQL trước nghiệm thu triển khai. Backend ruleset không đoán giới tính/nhánh/thứ bậc khi dữ kiện chưa đủ.
+
+
+## Donation notification deep links — 07/12/2026
+Branch `feat/donation-notification-deep-links`: API notices now support campaign targets plus journal refund/issue IDs; clickable notice rows resolve through BE, switch clan scope, open exact refund/issue, and show unread donation badge in API shell. Added schema regression tests. No local npm dependencies or live BE here; run all seven FE gates, API browser contracts and cross-clan checks before PR. No main push or PR.
