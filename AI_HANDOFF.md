@@ -2863,3 +2863,5 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - Separate CI prerequisite: guard the old native notices panel against nullable donationId and link campaign notices. Fixes the pre-existing TS2345 on main; no change to payment or refund permissions.
 
 - Diagnostic 47765494476: typecheck PASS; full lint FAIL (23 errors in pre-existing tmp-evidence-ui.cjs and tmp-r2-upload.cjs, untouched). Exact Prettier output applied to two test files. Standard CI gates unchanged. Targeted checks remain separate.
+
+- Diagnostic 47765858401 on f118206c contains targeted lint, unit/build/browser checks. At handoff it had started but results were not yet verified. Removed the temporary diagnostic workflow; standard CI unchanged. Do not merge until required checks and separate live Sandbox acceptance are reviewed.
