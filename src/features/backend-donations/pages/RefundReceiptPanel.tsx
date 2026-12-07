@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { downloadSignedFile, uploadSignedFile } from '@/shared/api/signed-transfer';
+import { tokenSessionEpoch } from '@/shared/api/token-session';
+import { createProofAttempt, continueProofUpload, type ProofAttempt } from '../proof-upload';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError } from '@/shared/api/client';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
@@ -7,6 +10,7 @@ import { donationApi } from '../repository';
 import { moneyLabel, type Entry } from '../model';
 import { hasControlCharacter } from '../forms';
 import {
+  disputeProofApi,
   readReceipt,
   writeReceipt,
   receiptLabels,
@@ -32,6 +36,50 @@ const actionLabels: Partial<Record<ReceiptState, string>> = {
 function TransferReceipt({ donationId, requestId, userId, onChanged, entry }: Props & { entry: Entry }) {
   const [reason, setReason] = useState('');
   const [selected, setSelected] = useState<ReceiptState | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [proofId, setProofId] = useState<number | null>(null);
+  const [proofError, setProofError] = useState('');
+  const [proofBusy, setProofBusy] = useState(false);
+  const attempt = useRef<ProofAttempt | null>(null);
+  const uploadAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => uploadAbort.current?.abort(), []);
+  async function attachProof() {
+    if (!file || proofBusy || proofId) return;
+    const abort = new AbortController();
+    uploadAbort.current = abort;
+    const epoch = tokenSessionEpoch();
+    setProofBusy(true);
+    setProofError('');
+    try {
+      if (!attempt.current) {
+        const donation = await donationApi.detail(donationId, abort.signal);
+        if (abort.signal.aborted || tokenSessionEpoch() !== epoch) return;
+        attempt.current = createProofAttempt({ donationId, kind: 'receipt', expectedVersion: donation.version, file });
+      }
+      const api = disputeProofApi(donationId, entry.id);
+      const proof = await continueProofUpload(attempt.current, abort.signal, undefined, { ...api, upload: uploadSignedFile });
+      if (!abort.signal.aborted && tokenSessionEpoch() === epoch) setProofId(proof.id);
+    } catch (error) {
+      if (!abort.signal.aborted) setProofError(error instanceof Error ? error.message : 'Không tải được ảnh.');
+    } finally {
+      if (!abort.signal.aborted) setProofBusy(false);
+    }
+  }
+  async function viewProof(id: number) {
+    const epoch = tokenSessionEpoch();
+    try {
+      const blob = await downloadSignedFile(await disputeProofApi(donationId, entry.id).download(id));
+      if (tokenSessionEpoch() !== epoch) return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'minh-chung-hoan-tien';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setProofError(error instanceof Error ? error.message : 'Không tải được minh chứng.');
+    }
+  }
   const query = useQuery({
     queryKey: ['api', userId, 'refund-receipt', donationId, entry.id],
     queryFn: ({ signal }) => readReceipt(donationId, entry.id, requestId, signal),
@@ -40,8 +88,9 @@ function TransferReceipt({ donationId, requestId, userId, onChanged, entry }: Pr
   const path = receiptPath(donationId, entry.id);
   const mutation = useMutation({
     mutationFn: async (body: ReceiptCommand) => {
+      const slot = path + '?version=' + body.expectedVersion;
       try {
-        return await financialCommand(userId, path, body, (key) =>
+        return await financialCommand(userId, slot, body, (key) =>
           writeReceipt(donationId, entry.id, requestId, body, key),
         );
       } catch (error) {
@@ -49,13 +98,17 @@ function TransferReceipt({ donationId, requestId, userId, onChanged, entry }: Pr
           error instanceof ApiError &&
           ['DONATION_VERSION_CONFLICT', 'DONATION_STATE_CONFLICT'].includes(error.errorCode ?? '')
         ) {
-          clearReconciledCommand(userId, path);
+          clearReconciledCommand(userId, slot);
         }
         throw error;
       }
     },
     onSuccess: () => {
       setReason('');
+      setProofId(null);
+      setFile(null);
+      attempt.current = null;
+      setProofError('');
       setSelected(null);
       void query.refetch();
       onChanged();
@@ -77,7 +130,7 @@ function TransferReceipt({ donationId, requestId, userId, onChanged, entry }: Pr
     selected !== null &&
     value.allowedStates.includes(selected) &&
     (selected === 'RECEIVED' || (note.length > 0 && !hasControlCharacter(note))) &&
-    !mutation.isPending;
+    !mutation.isPending && !proofBusy && (selected !== 'NOT_RECEIVED' || !file || proofId !== null);
   return (
     <section className="refund-request" aria-label={`Xác nhận giao dịch #${entry.id}`}>
       <h4>Giao dịch #{entry.id} · {moneyLabel(value.amount)}</h4>
@@ -95,7 +148,7 @@ function TransferReceipt({ donationId, requestId, userId, onChanged, entry }: Pr
                 className="button button-secondary"
                 key={state}
                 aria-pressed={selected === state}
-                disabled={mutation.isPending}
+                disabled={mutation.isPending || proofBusy}
                 onClick={() => { setSelected(state); mutation.reset(); }}
               >
                 {actionLabels[state] ?? receiptLabels[state]}
@@ -119,7 +172,17 @@ function TransferReceipt({ donationId, requestId, userId, onChanged, entry }: Pr
                 </label>
               )}
               {selected === 'NOT_RECEIVED' && (
-                <p>Đính kèm ảnh minh chứng đang hoàn thiện. Không gửi thông tin tài khoản nhạy cảm trong nội dung.</p>
+                <div>
+                  <label className="field">Ảnh minh chứng (không bắt buộc, tối đa 5 MB)
+                    <input type="file" accept="image/jpeg,image/png,image/webp" disabled={proofBusy || mutation.isPending || !!file}
+                      onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+                  </label>
+                  <p>Che thông tin tài khoản và giao dịch không liên quan trước khi gửi.</p>
+                  {file && <p>{file.name}</p>}
+                  {file && !proofId && <button type="button" className="button button-secondary" disabled={proofBusy || mutation.isPending} onClick={() => void attachProof()}>{proofBusy ? 'Đang tải…' : 'Tải ảnh minh chứng'}</button>}
+                  {proofId && <p role="status">Ảnh đã được xác minh lưu trữ.</p>}
+                  {file && <button type="button" className="button button-secondary" disabled={proofBusy || mutation.isPending} onClick={() => { setFile(null); setProofId(null); setProofError(''); attempt.current = null; }}>Bỏ ảnh</button>}
+                </div>
               )}
               <button
                 type="button"
@@ -129,6 +192,7 @@ function TransferReceipt({ donationId, requestId, userId, onChanged, entry }: Pr
                   expectedVersion: value.version,
                   state: selected,
                   ...(selected === 'RECEIVED' ? {} : { reason: note }),
+                  ...(selected === 'NOT_RECEIVED' && proofId ? { proofId } : {}),
                 } as ReceiptCommand)}
               >
                 {mutation.isPending ? 'Đang gửi…' : 'Xác nhận gửi'}
@@ -137,6 +201,7 @@ function TransferReceipt({ donationId, requestId, userId, onChanged, entry }: Pr
           )}
         </>
       )}
+      {proofError && <p role="alert">{proofError}</p>}
       {mutation.isError && (
         <p role="alert" className="api-donation-problem">
           {mutation.error instanceof Error ? mutation.error.message : 'Chưa xác định được kết quả. Hãy kiểm tra lại.'}
@@ -153,6 +218,7 @@ function TransferReceipt({ donationId, requestId, userId, onChanged, entry }: Pr
               <li key={event.id}>
                 {receiptLabels[event.state]} · {event.recordedAt} UTC
                 {event.reason && <p>{event.reason}</p>}
+                {event.proofId != null && <button type="button" className="button button-secondary" onClick={() => void viewProof(event.proofId!)}>Tải minh chứng</button>}
               </li>
             ))}
           </ul>
