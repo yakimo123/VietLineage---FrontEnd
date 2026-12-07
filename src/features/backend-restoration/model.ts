@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { pageSchema } from '@/features/backend-workspace/model';
 
 /**
- * Phục hồi ảnh AI (BE `module/restoration`, 9faa078). Only the clan owner (active, email verified)
- * uses it; the server keeps the image private and answers 503 while the AI service, the private
+ * Phục hồi ảnh AI (BE `module/restoration`). Active clan members with verified email use shared
+ * credits for their own private requests. The server answers 503 while the AI service, the private
  * store or new requests are switched off. Nothing here imitates a result.
  */
 const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
@@ -127,6 +127,7 @@ export const failureLabels: Record<string, string> = {
   PROVIDER_UNAVAILABLE: 'dịch vụ AI không nhận xử lý lúc này.',
   PROVIDER_OUTCOME_UNKNOWN: 'dịch vụ AI phản hồi chưa rõ kết quả nên hệ thống đang đối chiếu.',
   OWNER_ACCESS_CHANGED: 'quyền chủ dòng họ đã thay đổi trước khi xử lý.',
+  MEMBER_ACCESS_CHANGED: 'tài khoản hoặc quyền thành viên đã thay đổi trước khi xử lý.',
   PREPARATION_EXHAUSTED: 'hệ thống không chuẩn bị được ảnh để gửi đi.',
 };
 export function failureLabel(errorCode?: string | null) {

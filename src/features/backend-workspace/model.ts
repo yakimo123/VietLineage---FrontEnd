@@ -12,6 +12,9 @@ const qualifierSchema = z.enum(['EXACT', 'APPROXIMATE', 'BEFORE', 'AFTER', 'RANG
 const calendarSchema = z.enum(['SOLAR', 'LUNAR', 'UNSPECIFIED']);
 
 export const clanSchema = z.object({
+  canManageMemberProfiles: z.boolean().optional(),
+  canManageEvents: z.boolean().optional(),
+  canManagePosts: z.boolean().optional(),
   id: idSchema,
   name: z.string(),
   code: optionalText,

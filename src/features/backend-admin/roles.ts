@@ -4,14 +4,14 @@ const roleTexts: Record<string, string> = {
   CLAN_MEMBER: 'Thành viên dòng họ',
 };
 /**
- * What each title lets a person do in this version (round 7, P0-4). The server checks every
- * task: besides the owner, only a manager reviews reports; nothing else depends on a title.
+ * What each title lets a person do in this version. The server checks permissions.
+ * CLAN_ADMINISTRATOR is reserved for the current clan owner; the server confirms ownership.
  */
 const roleHints: Record<string, string> = {
   CLAN_ADMINISTRATOR:
-    'Ở bản này đây chỉ là danh xưng, chưa có quyền ghi riêng. Thêm, sửa hồ sơ, duyệt đề xuất và sự kiện vẫn do chủ dòng họ làm.',
+    'Chủ dòng họ duy nhất. Có quyền quản trị dòng họ, duyệt đề xuất, quản lý quan hệ gia phả, cấu hình website và tài chính. Chỉ chuyển vai trò này qua Chuyển quyền sở hữu.',
   CLAN_MANAGER:
-    'Ở bản này được xem và xử lý phản ánh của dòng họ. Thêm, sửa hồ sơ, duyệt đề xuất và sự kiện vẫn do chủ dòng họ làm.',
+    'Được thêm, sửa hồ sơ thành viên; quản lý sự kiện, bài viết; xem và xử lý phản ánh. Duyệt đề xuất, sửa quan hệ gia phả, cấu hình website và tài chính vẫn do chủ dòng họ làm.',
   CLAN_MEMBER: 'Xem gia phả và sự kiện; gửi đề xuất chỉnh sửa và phản ánh.',
 };
 

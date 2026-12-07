@@ -31,12 +31,9 @@ describe('server-connected sidebar', () => {
     expect(inGroup(false, 'Website dòng họ')).toEqual([['Trang dòng họ', '/website']]);
   });
 
-  it('shows AI photo restoration as its own sidebar tab for the owner only', () => {
+  it('shows AI photo restoration to owners and members', () => {
     expect(inGroup(true, 'Hoạt động dòng họ')).toContainEqual(['Phục hồi ảnh AI', '/restoration']);
-    expect(inGroup(false, 'Hoạt động dòng họ')).not.toContainEqual([
-      'Phục hồi ảnh AI',
-      '/restoration',
-    ]);
+    expect(inGroup(false, 'Hoạt động dòng họ')).toContainEqual(['Phục hồi ảnh AI', '/restoration']);
   });
 
   it('no longer files the website under administration or its old address', () => {

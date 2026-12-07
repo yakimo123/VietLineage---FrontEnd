@@ -109,6 +109,9 @@ export function MemberAccessDrawer({
     roleId === newManagerTitle
       ? { code: 'CLAN_MANAGER' }
       : roles.data?.find((item) => item.id === roleId);
+  const ownerRole = roles.data?.some(
+    (item) => item.id === row.roleId && item.code === 'CLAN_ADMINISTRATOR',
+  );
   const profile = link ? facts.facts?.byId.get(link.memberId) : undefined;
   const linkedIds = names.links
     .filter((item) => item.status !== 'REVOKED')
@@ -151,15 +154,17 @@ export function MemberAccessDrawer({
           <select
             className="select"
             value={roleId}
-            disabled={saveRole.isPending || roles.isPending}
+            disabled={saveRole.isPending || roles.isPending || ownerRole}
             onChange={(event) => setRoleId(Number(event.target.value))}
           >
             {!row.roleId && <option value={0}>Thành viên dòng họ (mặc định)</option>}
+            {ownerRole && (
+              <option value={row.roleId ?? undefined}>Quản trị dòng họ (chủ dòng họ)</option>
+            )}
             {roles.data
               ?.filter(
                 (item) =>
-                  (item.code !== 'CLAN_ADMINISTRATOR' || item.id === row.roleId) &&
-                  (row.roleId || item.code !== 'CLAN_MEMBER'),
+                  item.code !== 'CLAN_ADMINISTRATOR' && (row.roleId || item.code !== 'CLAN_MEMBER'),
               )
               .map((item) => (
                 <option key={item.id} value={item.id}>
@@ -169,6 +174,7 @@ export function MemberAccessDrawer({
             {!hasManager && <option value={newManagerTitle}>{roleText('CLAN_MANAGER')}</option>}
           </select>
         </label>
+        {ownerRole && <p>Chỉ có thể đổi vai trò này qua Chuyển quyền sở hữu.</p>}
         {role && <p className="api-drawer-hint">{roleHint(role.code)}</p>}
         {isMe && (
           <p className="api-drawer-hint">
@@ -181,7 +187,7 @@ export function MemberAccessDrawer({
         <button
           type="button"
           className="button button-primary api-drawer-action"
-          disabled={!roleId || roleId === row.roleId || saveRole.isPending}
+          disabled={ownerRole || !roleId || roleId === row.roleId || saveRole.isPending}
           onClick={() => saveRole.mutate()}
         >
           {saveRole.isPending ? 'Đang lưu…' : 'Lưu quyền'}
