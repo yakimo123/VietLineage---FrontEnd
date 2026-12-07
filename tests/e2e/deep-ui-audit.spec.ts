@@ -18,9 +18,7 @@ const screenHeadings: Readonly<Record<number, string>> = {
   10: 'Thêm thành viên',
   11: 'Cây gia phả',
   12: 'Nguyễn Đình Minh',
-  13: 'Đăng nhập vào VietLineage',
   14: 'Nhà cung cấp không được hỗ trợ',
-  15: 'Đăng ký vào VietLineage',
   16: 'Nhà cung cấp không được hỗ trợ',
   17: 'Gìn giữ cội nguồn.',
   18: 'Tạo tài khoản',
@@ -90,6 +88,9 @@ for (const width of [320, 768, 1024, 1440, 1920]) {
 
     for (const screen of stitchScreens) {
       await test.step(`${screen.id}: ${screen.title}`, async () => {
+        // Google sign-in now happens in one step on /login and /register, so these routes only
+        // redirect there; backend-google-link and desktop-navigation check that redirect.
+        if (/^\/(login|register)\/google$/.test(screen.path)) return;
         const onboarding = screen.id === 28 || screen.id === 33;
         if (onboarding) await registerAccount(page, `audit-${width}-${screen.id}@example.test`);
         await page.goto(screen.path);
