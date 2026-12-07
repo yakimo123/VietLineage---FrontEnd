@@ -215,6 +215,14 @@ export async function serve(
       return route.fulfill({ status: 403, json: envelope(403, null, 'ACCESS_DENIED') });
     if (method === 'GET' && /^\/clans\/\d+\/committee-terms$/.test(path))
       return route.fulfill({ status: 200, json: envelope(200, []) });
+    // The recordings predate the donation bell in the shell: nothing is unread unless a test
+    // answers it.
+    if (
+      method === 'GET' &&
+      path === '/donations/notifications/unread-count' &&
+      !reads.has(readKey(path))
+    )
+      return route.fulfill({ status: 200, json: envelope(200, 0) });
     // Unless a test answers it, the name check finds nobody else with the same name.
     const checked = nameCheck.exec(path);
     if (method === 'POST' && checked)
