@@ -2859,3 +2859,5 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 ## 2026-12-07 — SePay Sandbox payment simplification
 
 - Branch `feat/sepay-sandbox-payment-simplification`: UI uses a labelled Sandbox credit simulation, no sender input; POST sends only expectedVersion. Nullable/missing legacy sender response accepted. BE cf49ff9 required for new submissions. IPN remains authoritative; no real money. Tests updated; CI not yet verified. No PR/main changes.
+
+- Separate CI prerequisite: guard the old native notices panel against nullable donationId and link campaign notices. Fixes the pre-existing TS2345 on main; no change to payment or refund permissions.

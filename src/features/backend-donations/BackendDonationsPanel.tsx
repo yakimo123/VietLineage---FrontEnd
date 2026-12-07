@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { HandCoins, ReceiptText, ShieldCheck } from 'lucide-react';
 import { useConfirmNavigation, useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { downloadSignedFile } from '@/shared/api/signed-transfer';
@@ -1402,13 +1403,24 @@ function Notices(scope: Scope & { refresh: () => void; onSelect: (id: number) =>
                 {item.status === 'READ' ? 'Đã đọc' : 'Chưa đọc'} · {item.createdAt}
               </p>
               <div className="native-toolbar">
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  onClick={() => scope.onSelect(item.donationId)}
-                >
-                  Xem khoản #{item.donationId}
-                </button>
+                {item.kind === 'CAMPAIGN_OPENED' && item.clanId && item.campaignId ? (
+                  <Link
+                    className="button button-secondary"
+                    to={`/donations?clanId=${item.clanId}&campaignId=${item.campaignId}`}
+                  >
+                    Xem đợt đóng góp
+                  </Link>
+                ) : item.donationId != null ? (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => {
+                      if (item.donationId != null) scope.onSelect(item.donationId);
+                    }}
+                  >
+                    Xem khoản #{item.donationId}
+                  </button>
+                ) : null}
                 {item.status === 'SENT' && (
                   <button
                     type="button"

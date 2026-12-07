@@ -17,9 +17,7 @@ const stateSchema = z.object({
   environment: z.enum(['SANDBOX', 'LIVE']),
   attempt: sandboxPaymentSchema.nullable(),
 });
-const bodySchema = z
-  .object({ expectedVersion: apiVersion })
-  .strict();
+const bodySchema = z.object({ expectedVersion: apiVersion }).strict();
 export const sandboxPaymentPath = (id: number) => `/donations/${pathId(id)}/sandbox-payments`;
 export const sandboxPaymentApi = {
   state: (id: number, signal?: AbortSignal) =>

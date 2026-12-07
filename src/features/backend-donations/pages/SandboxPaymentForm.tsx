@@ -105,7 +105,9 @@ export function SandboxPaymentForm({
       <p>Tạo giao dịch thử nghiệm qua SePay. Không trừ tiền thật.</p>
       <dl className="sandbox-payment-summary">
         <dt>Số tiền thử nghiệm</dt>
-        <dd><strong>{moneyLabel(attempt?.amount ?? amount)}</strong></dd>
+        <dd>
+          <strong>{moneyLabel(attempt?.amount ?? amount)}</strong>
+        </dd>
         <dt>Loại giao dịch</dt>
         <dd className="sandbox-payment-credit">Tiền vào (Credit)</dd>
       </dl>

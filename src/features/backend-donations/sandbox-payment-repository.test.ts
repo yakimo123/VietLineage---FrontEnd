@@ -1,9 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { beginTokenSession, endTokenSession } from '@/shared/api/token-session';
-import {
-  sandboxPaymentApi,
-  sandboxPaymentSchema,
-} from './sandbox-payment-repository';
+import { sandboxPaymentApi, sandboxPaymentSchema } from './sandbox-payment-repository';
 
 beforeEach(() => {
   vi.stubEnv('VITE_API_BASE_URL', 'https://api.example.test/api/v1');
@@ -32,11 +29,7 @@ it('sends only the version and accepts a null sender', async () => {
     .mockResolvedValue(new Response(JSON.stringify({ status: 200, data: value })));
   vi.stubGlobal('fetch', fetchMock);
   expect(
-    await sandboxPaymentApi.submit(
-      55,
-      { expectedVersion: 2 },
-      'test-key',
-    ),
+    await sandboxPaymentApi.submit(55, { expectedVersion: 2 }, 'test-key'),
   ).toEqual(value);
   const [url, init] = fetchMock.mock.calls[0]!;
   expect(String(url)).toBe('https://api.example.test/api/v1/donations/55/sandbox-payments');
