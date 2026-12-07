@@ -84,8 +84,13 @@ export function RefundDialog({
       const donation = await donationApi.detail(id, signal);
       let refunds = await donationApi.refunds(id, targetRequestId ? 0 : page, signal);
       if (targetRequestId) {
-        for (let next = 1; next < 100 && !refunds.last &&
-          !refunds.content.some((request) => request.id === targetRequestId); next += 1) {
+        for (
+          let next = 1;
+          next < 100 &&
+          !refunds.last &&
+          !refunds.content.some((request) => request.id === targetRequestId);
+          next += 1
+        ) {
           refunds = await donationApi.refunds(id, next, signal);
         }
         const target = refunds.content.find((request) => request.id === targetRequestId);
@@ -478,7 +483,7 @@ export function RefundDialog({
                           {approved && !sandbox && (
                             <p>
                               Hoàn tiền tự động hiện chưa khả dụng cho kết nối ngân hàng này. Vui
-                              lòng chuyển khoản trực tiếp và ghi nhận biên nhận bên dưới.
+                              lòng chuyển khoản hoàn tiền trực tiếp cho người đóng góp.
                             </p>
                           )}
                         </>

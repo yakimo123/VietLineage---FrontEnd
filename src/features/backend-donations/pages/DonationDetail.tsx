@@ -567,13 +567,17 @@ export function DonationDetailDialog({
       {targetIssueId && (
         <section className="donation-detail-section" aria-label="Phản ánh từ thông báo">
           <h3>Phản ánh từ thông báo</h3>
-          {issue.isPending ? <p>Đang tải phản ánh…</p> : issue.isError ? (
+          {issue.isPending ? (
+            <p>Đang tải phản ánh…</p>
+          ) : issue.isError ? (
             <WorkspaceProblem error={issue.error} scope="phản ánh" />
-          ) : issue.data && (
-            <div>
-              <strong>{entryText(issue.data.kind)}</strong>
-              {issue.data.reason && <p>{issue.data.reason}</p>}
-            </div>
+          ) : (
+            issue.data && (
+              <div>
+                <strong>{entryText(issue.data.kind)}</strong>
+                {issue.data.reason && <p>{issue.data.reason}</p>}
+              </div>
+            )
           )}
         </section>
       )}

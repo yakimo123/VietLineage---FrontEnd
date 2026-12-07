@@ -3216,10 +3216,11 @@ test('the owner reads what came in, went out and is left, closes the campaign an
   await books.getByText('Danh sách đóng góp', { exact: true }).click();
   const pledges = page.getByRole('table', { name: 'Danh sách đóng góp của sự kiện' });
   await expect(pledges.getByRole('row')).toHaveCount(4);
-  // Bank and cash together; nobody is named as recorder of what SePay recorded.
+  // Bank and cash together; nobody is named as recorder of what the bank reconciliation recorded,
+  // and the method cell does not repeat "Chuyển khoản" under itself.
   const bankPledge = pledges.getByRole('row').filter({ hasText: 'Chuyển khoản' });
   await expect(bankPledge.getByRole('cell')).toHaveText([
-    'Chuyển khoảnSePay',
+    'Chuyển khoảnHệ thống tự ghi nhận',
     'Đã ghi nhận',
     '700.000 đ',
     '700.000 đ',
@@ -3345,7 +3346,7 @@ test('a member reads the summary only, and after the owner signs out the next ac
   const books = page.locator('.finance-books');
   await books.getByText('Danh sách đóng góp', { exact: true }).click();
   await expect(page.getByRole('table', { name: 'Danh sách đóng góp của sự kiện' })).toContainText(
-    'SePay',
+    'Hệ thống tự ghi nhận',
   );
   await expect(
     page.getByRole('table', { name: 'Danh sách đóng góp của sự kiện' }),

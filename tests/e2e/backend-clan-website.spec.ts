@@ -1010,8 +1010,15 @@ test('the owner picks a theme the server offers and the clan page is then drawn 
   const server = siteServer();
   const offered = [
     ...websiteThemes,
-    // A theme this app cannot draw yet is left out, not shown as another one.
-    { ...websiteThemes[1]!, id: 9, code: 'NEON', name: 'Đèn neon' },
+    // A theme whose layout this app cannot draw yet is left out, not shown as another one. (A
+    // platform theme with a layout the app knows is offered: see the CUSTOM_GARDEN test.)
+    {
+      ...websiteThemes[1]!,
+      id: 9,
+      code: 'NEON',
+      name: 'Đèn neon',
+      configuration: { ...websiteThemes[1]!.configuration, layout: 'NEON' },
+    },
   ];
   const traffic = await serve(page, rec, {
     'GET /clans/3/website': server.read,
@@ -1496,7 +1503,8 @@ test('public guest website (/families/:slug) renders saved themes (CO_TRANG, GAR
   const themed = page.locator('.api-clan-site.is-look-co-trang');
   await expect(themed).toBeVisible();
   await expect(themed).toHaveAttribute('data-theme', 'CO_TRANG');
-  await expect(themed).toHaveCSS('background-color', 'rgb(42, 10, 16)');
+  // The saved configuration's colours win over the look's own lacquer background (ec2b8da).
+  await expect(themed).toHaveCSS('background-color', 'rgb(255, 245, 221)');
   expect(
     await themed.evaluate((el) => getComputedStyle(el).getPropertyValue('--theme-primary').trim()),
   ).toBe('#8C231F');

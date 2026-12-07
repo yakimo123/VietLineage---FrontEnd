@@ -148,24 +148,30 @@ export const instructionsSchema = z
       context.addIssue({ code: 'custom', message: 'Thông tin chuyển khoản tự động chưa đầy đủ.' });
     }
   });
-export const noticeSchema = z.object({
-  id: apiId,
-  donationId: apiId.nullish(),
-  clanId: apiId.nullish(),
-  campaignId: apiId.nullish(),
-  refundRequestId: apiId.nullish(),
-  issueId: apiId.nullish(),
-  kind: z.string(),
-  title: z.string(),
-  status: z.enum(['SENT', 'READ']),
-  createdAt: z.string(),
-}).superRefine((value, context) => {
-  const valid = value.kind === 'CAMPAIGN_OPENED'
-    ? value.clanId != null && value.campaignId != null && value.donationId == null &&
-      value.refundRequestId == null && value.issueId == null
-    : value.donationId != null && value.campaignId == null;
-  if (!valid) context.addIssue({ code: 'custom', message: 'Đích thông báo không hợp lệ.' });
-});
+export const noticeSchema = z
+  .object({
+    id: apiId,
+    donationId: apiId.nullish(),
+    clanId: apiId.nullish(),
+    campaignId: apiId.nullish(),
+    refundRequestId: apiId.nullish(),
+    issueId: apiId.nullish(),
+    kind: z.string(),
+    title: z.string(),
+    status: z.enum(['SENT', 'READ']),
+    createdAt: z.string(),
+  })
+  .superRefine((value, context) => {
+    const valid =
+      value.kind === 'CAMPAIGN_OPENED'
+        ? value.clanId != null &&
+          value.campaignId != null &&
+          value.donationId == null &&
+          value.refundRequestId == null &&
+          value.issueId == null
+        : value.donationId != null && value.campaignId == null;
+    if (!valid) context.addIssue({ code: 'custom', message: 'Đích thông báo không hợp lệ.' });
+  });
 export const proofSchema = z.object({
   id: apiId,
   purpose: z.string(),

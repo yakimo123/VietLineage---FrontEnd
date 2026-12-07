@@ -194,8 +194,13 @@ describe('native donation primitives and response edge cases', () => {
   });
   it('accepts campaign notices without a receipt and rejects ambiguous targets', () => {
     const value = {
-      id: 1, clanId: 4, campaignId: 8, kind: 'CAMPAIGN_OPENED',
-      title: 'New donation campaign', status: 'SENT', createdAt: '2026-12-07T10:00:00',
+      id: 1,
+      clanId: 4,
+      campaignId: 8,
+      kind: 'CAMPAIGN_OPENED',
+      title: 'New donation campaign',
+      status: 'SENT',
+      createdAt: '2026-12-07T10:00:00',
     };
     expect(noticeSchema.parse(value).campaignId).toBe(8);
     expect(noticeSchema.safeParse({ ...value, donationId: 9 }).success).toBe(false);

@@ -370,7 +370,9 @@ function BarChartCard({
   const padBottom = 26;
   const chartH = height - padTop - padBottom;
   const slot = (width - padLeft - padRight) / Math.max(1, points.length);
-  const barW = secondaryOf ? Math.max(5, Math.min(13, slot * 0.34)) : Math.max(8, Math.min(22, slot * 0.56));
+  const barW = secondaryOf
+    ? Math.max(5, Math.min(13, slot * 0.34))
+    : Math.max(8, Math.min(22, slot * 0.56));
   const labelStep = points.length > 8 ? 2 : 1;
   const activePoint = activeIndex !== null ? points[activeIndex] : undefined;
   const compactAxis = (val: number) => {
@@ -1082,11 +1084,7 @@ function Subscription() {
         />
       )}
       {planHistory && (
-        <HistoryDialog
-          plan={planHistory}
-          onClose={() => setPlanHistory(null)}
-          onRestored={done}
-        />
+        <HistoryDialog plan={planHistory} onClose={() => setPlanHistory(null)} onRestored={done} />
       )}
     </div>
   );

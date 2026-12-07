@@ -511,7 +511,10 @@ export function ApiFamilyCanvas({
               onClick={() => onFind(reference.node.id)}
             >
               {showAvatars && (
-                <Avatar name={reference.node.fullName} src={reference.node.avatarUrl ?? undefined} />
+                <Avatar
+                  name={reference.node.fullName}
+                  src={reference.node.avatarUrl ?? undefined}
+                />
               )}
               <span className="tree-person-copy">
                 <strong>{reference.node.fullName}</strong>

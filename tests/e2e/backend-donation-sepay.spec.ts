@@ -146,7 +146,7 @@ for (const mode of ['already-confirmed', 'receipt-arrives'] as const) {
       timeout: 8000,
     });
     await expect(
-      dialog.getByText('SePay tự động xác nhận đã nhận tiền', { exact: true }),
+      dialog.getByText('Hệ thống tự động xác nhận đã nhận tiền', { exact: true }),
     ).toBeVisible();
     await expect(
       dialog.getByText('Quản trị viên đã đối chiếu sao kê', { exact: false }),

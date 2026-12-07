@@ -190,6 +190,9 @@ export async function stitchContracts(page: Page, owner = false): Promise<Stitch
     if (path === '/users/me') return reply(route, apiUser);
     // A plain user: the platform console probe is refused, as the server does.
     if (path === '/admin/me') return deny(route, 403);
+    // The donation bell in the shell: this fixture has no donation notices.
+    if (path === '/donations/notifications/unread-count' && method === 'GET')
+      return reply(route, 0);
     if (path === '/clans' && method === 'POST') {
       const created = { ...clanFixtures[0]!, ...(body as object), id: 111 };
       clans.push(created);

@@ -61,8 +61,8 @@ export const entryIncoming: Record<EntryKind, boolean> = {
   EXPENSE_RETURN: true,
 };
 export const contributionSourceLabels: Record<Contribution['source'], string> = {
-  SEPAY_SANDBOX: 'Chuyển khoản ngân hàng',
-  SEPAY: 'Chuyển khoản ngân hàng',
+  SEPAY_SANDBOX: 'Hệ thống tự ghi nhận',
+  SEPAY: 'Hệ thống tự ghi nhận',
   OWNER_ATTESTED: 'Chủ dòng họ ghi nhận',
 };
 const bankStateLabels: Partial<Record<Contribution['state'], string>> = {

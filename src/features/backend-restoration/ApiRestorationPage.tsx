@@ -739,8 +739,8 @@ function Workspace({ clanId, usage }: { clanId: number; usage: UseQueryResult<Re
           }}
         >
           <p>
-            Hệ thống sẽ dùng lại ảnh gốc để tạo yêu cầu phục hồi mới và trừ 1 lượt phục hồi
-            (được hoàn lại nếu xử lý thất bại).
+            Hệ thống sẽ dùng lại ảnh gốc để tạo yêu cầu phục hồi mới và trừ 1 lượt phục hồi (được
+            hoàn lại nếu xử lý thất bại).
           </p>
         </ConfirmDialog>
       </div>
