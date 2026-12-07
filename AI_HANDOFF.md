@@ -1,5 +1,7 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
+Cập nhật: **07/12/2026 — Codex: mở rộng tùy chỉnh xưng hô 65 quan hệ/9 nhóm; lưu thật H2 đạt. Còn lỗi tràn ngang 390px, chưa hoàn tất nghiệm thu mobile. Xem mục cuối.**
+
 ## 17/11/2026 — Pull FE và nối mua gói SePay
 
 - FE fast-forward 91ea497 → origin/main 03e3f7f trên nhánh codex/kinship-settings-20261102; giữ 19 file local bằng stash, áp lại, gộp conflict AI_HANDOFF giữ cả ghi chú upstream/local. Stash backup còn nguyên, không commit/push.
@@ -2839,3 +2841,12 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Màn Điều chỉnh dự toán cho thêm tên, số lượng và đơn giá của hạng mục mới. Có thể bỏ dòng bổ sung trước khi lưu. Web gửi `newItems` khi có dòng mới và ghi rõ hạng mục bổ sung trong lịch sử báo cáo.
 - Làm rõ ô Người đóng góp lấy tài khoản đang hoạt động của dòng họ. Hồ sơ gia phả chưa có tài khoản có thể góp qua người đại diện và ghi tên người nộp vào ghi chú.
 - Vitest 1.472/1.472, Chromium API fixture 3/3, typecheck, lint, Prettier, build API/mock và kiểm tra cách ly API đều đạt. Smoke Chromium 1280×720 với BE H2 kiểm tra bản ghi đã lưu sau tải lại, tổng dự toán, báo cáo và lịch sử.
+
+## 07/12/2026 — Mở rộng tùy chỉnh xưng hô phổ biến
+
+- Theo yêu cầu người dùng: 65 quan hệ trong 9 nhóm (cha mẹ/ông bà, vợ chồng, anh chị em, con cháu, bên nội, bên ngoại, cha mẹ/con dâu rể, anh chị em dâu rể, anh em họ/cháu). Có tìm kiếm không dấu, lọc cách gọi riêng, mặc định theo vùng, reset từng mục/nhóm và chọn chính sách thứ bậc. Giữ draft khi lỗi lưu; thành viên thường chỉ xem.
+- BE sibling mở rộng enum/validation/resolver v6 và migration tiến 5 lịch sử. Kiểm thử H2 Maven clean install 534/534 đạt; chưa kiểm migration bằng PostgreSQL native. Triển khai BE/migration trước FE, không cần env mới.
+- FE Vitest 1485/1485 đạt; typecheck, build, build:mock, check:api-build đạt. Lint file thay đổi đạt; full lint vẫn 23 lỗi ở tmp-evidence-ui.cjs và tmp-r2-upload.cjs. Full format:check báo 872 file; file thay đổi đã format. Các kết quả full gates được lấy trước thay đổi của tác nhân khác trong backend-admin/backend-platform, không ghi đè những file đó.
+- Browser API fixture 2/3 đạt: desktop edit/reset/search/save, lỗi409 giữ draft, quyền member đúng; bài đầu còn đỏ ở kiểm tra tràn ngang 390px. Đã thử min-width/grid cột và wrap phần thông tin dòng họ hai lần; chưa hết tràn ở header/emblem/fieldset. Dừng sửa tiếp theo quy ước AGENTS, không coi mobile đã đạt. Ảnh desktop: test-results/kinship-settings/backend-kinship-settings-o-f81b3-without-losing-other-groups-chromium/kinship-custom-1280.png.
+- Live Chromium 1280×720 với H2 cô lập 18083/FE5210: tài khoản và cây thử seed qua harness; nhập FATHER trên UI → lưu → API read-back → reload giữ đúng giá trị. Không route intercept, không truy cập production. Evidence ở BE target/kinship-live-1280.png. H2 không có catalog gói, nên tạo cây qua API trả503; harness seed cây riêng để kiểm luồng settings đã có cây.
+- Chưa commit/push/deploy. Cần hoàn tất sửa mobile và kiểm migration PostgreSQL trước nghiệm thu triển khai. Backend ruleset không đoán giới tính/nhánh/thứ bậc khi dữ kiện chưa đủ.

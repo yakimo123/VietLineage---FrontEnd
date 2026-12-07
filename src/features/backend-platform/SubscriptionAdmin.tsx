@@ -480,6 +480,31 @@ export function PlanEditor({
   const command = usePlatformCommand();
   const refresh = useRefreshPlatform();
   const [draft, setDraft] = useState(() => planDraft(plan));
+  const [aiPackage, setAiPackage] = useState(
+    () =>
+      Boolean(
+        plan &&
+          plan.terms.maxTrees === 0 &&
+          plan.terms.maxMembers === 0 &&
+          plan.terms.maxRetroRestorations > 0,
+      ),
+  );
+  const toggleAiPackage = (checked: boolean) => {
+    setAiPackage(checked);
+    setProblem('');
+    if (checked) {
+      setDraft((old) => ({
+        ...old,
+        maxTrees: '0',
+        maxMembers: '0',
+        durationDays: old.durationDays && Number(old.durationDays) >= 1 ? old.durationDays : '30',
+        maxRetroRestorations:
+          old.maxRetroRestorations && Number(old.maxRetroRestorations) > 0
+            ? old.maxRetroRestorations
+            : '10',
+      }));
+    }
+  };
   const [reason, setReason] = useState<ChangeReason | ''>('');
   const [note, setNote] = useState('');
   const [problem, setProblem] = useState('');
@@ -609,18 +634,29 @@ export function PlanEditor({
                 onChange={(event) => set('description', event.target.value)}
               />
             </label>
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={aiPackage}
+                onChange={(event) => toggleAiPackage(event.target.checked)}
+              />
+              <span>
+                Đây là gói mua thêm lượt phục hồi ảnh AI (chỉ cộng lượt, không giới hạn cây/hồ sơ)
+              </span>
+            </label>
             <div className="api-platform-form-grid">
               {field('price', 'Giá (đồng)', { inputMode: 'numeric' })}
-              {field('durationDays', 'Thời hạn (ngày)', { inputMode: 'numeric' })}
-              {field('maxTrees', 'Số cây tối đa', { inputMode: 'numeric' })}
-              {field('maxMembers', 'Số hồ sơ tối đa', { inputMode: 'numeric' })}
+              {!aiPackage && field('durationDays', 'Thời hạn (ngày)', { inputMode: 'numeric' })}
+              {!aiPackage && field('maxTrees', 'Số cây tối đa', { inputMode: 'numeric' })}
+              {!aiPackage && field('maxMembers', 'Số hồ sơ tối đa', { inputMode: 'numeric' })}
               {field('maxRetroRestorations', 'Lượt phục hồi ảnh AI', { inputMode: 'numeric' })}
             </div>
-            <p className="muted">
-              Gói lượt phục hồi riêng: đặt số cây và hồ sơ bằng 0, nhập số lượt lớn hơn 0. Giá do
-              quản trị viên cấu hình; lượt cộng vào kỳ gói đang dùng và hết hạn cuối kỳ đó. Thời hạn
-              chỉ áp dụng cho gói dịch vụ thông thường.
-            </p>
+            {aiPackage && (
+              <p className="muted">
+                Gói phục hồi ảnh AI tự đặt 0 cây · 0 hồ sơ; lượt được cộng vào kỳ gói hiện tại và
+                hết hạn cùng kỳ đó.
+              </p>
+            )}
             <label className="checkbox-row">
               <input
                 type="checkbox"

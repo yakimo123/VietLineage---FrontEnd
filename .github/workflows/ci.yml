@@ -81,6 +81,7 @@ jobs:
               tests/e2e/backend-proposal-parentage.spec.ts
               tests/e2e/backend-join-invitation.spec.ts
               tests/e2e/backend-role-contract.spec.ts
+              tests/e2e/backend-kinship-settings.spec.ts
               tests/e2e/backend-subscription.spec.ts
             tree-export-encoder: 'false'
           - suite: session-commerce-website

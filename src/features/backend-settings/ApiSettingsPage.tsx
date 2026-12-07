@@ -28,6 +28,7 @@ import type { BackendTree } from '@/features/backend-workspace/model';
 import { backendClanRepository } from '@/features/backend-clan/repository';
 import { genealogyRepository } from '@/features/backend-genealogy/repository';
 import { overrideProblem, type Vocabulary } from './kinship-terms';
+import { KinshipOverridesEditor } from './KinshipOverridesEditor';
 import '@/features/settings/settings.css';
 import '@/features/backend-members/api-members.css';
 import './api-settings.css';
@@ -642,6 +643,7 @@ function TransferOwnershipSection({ onHanded }: { onHanded: (to: string) => void
 }
 
 type Draft = {
+  kinshipPolicy: string;
   kinshipVocabulary: Vocabulary;
   kinshipJuniorAddress: string;
   overrides: Record<string, string>;
@@ -650,6 +652,7 @@ type Draft = {
 };
 function draftOf(tree: BackendTree): Draft {
   return {
+    kinshipPolicy: tree.kinshipPolicy ?? 'PARENT_ORDER',
     kinshipVocabulary: (tree.kinshipVocabulary as Vocabulary | null) ?? 'NORTHERN',
     kinshipJuniorAddress: tree.kinshipJuniorAddress ?? 'CHAU',
     overrides: { ...(tree.kinshipTermOverrides ?? {}) },
@@ -657,24 +660,6 @@ function draftOf(tree: BackendTree): Draft {
     anniversaryDay30Policy: tree.anniversaryDay30Policy ?? 'UNSPECIFIED',
   };
 }
-const kinshipOverrideFields: ReadonlyArray<{ key: string; label: string }> = [
-  { key: 'PATERNAL_OLDER_BROTHER', label: 'Anh trai của cha' },
-  { key: 'PATERNAL_OLDER_BROTHER_SPOUSE', label: 'Vợ của anh trai cha' },
-  { key: 'PATERNAL_YOUNGER_BROTHER', label: 'Em trai của cha' },
-  { key: 'PATERNAL_YOUNGER_BROTHER_SPOUSE', label: 'Vợ của em trai cha' },
-  { key: 'PATERNAL_OLDER_SISTER', label: 'Chị gái của cha' },
-  { key: 'PATERNAL_OLDER_SISTER_SPOUSE', label: 'Chồng của chị gái cha' },
-  { key: 'PATERNAL_YOUNGER_SISTER', label: 'Em gái của cha' },
-  { key: 'PATERNAL_YOUNGER_SISTER_SPOUSE', label: 'Chồng của em gái cha' },
-  { key: 'MATERNAL_OLDER_BROTHER', label: 'Anh trai của mẹ' },
-  { key: 'MATERNAL_OLDER_BROTHER_SPOUSE', label: 'Vợ của anh trai mẹ' },
-  { key: 'MATERNAL_YOUNGER_BROTHER', label: 'Em trai của mẹ' },
-  { key: 'MATERNAL_YOUNGER_BROTHER_SPOUSE', label: 'Vợ của em trai mẹ' },
-  { key: 'MATERNAL_OLDER_SISTER', label: 'Chị gái của mẹ' },
-  { key: 'MATERNAL_OLDER_SISTER_SPOUSE', label: 'Chồng của chị gái mẹ' },
-  { key: 'MATERNAL_YOUNGER_SISTER', label: 'Em gái của mẹ' },
-  { key: 'MATERNAL_YOUNGER_SISTER_SPOUSE', label: 'Chồng của em gái mẹ' },
-];
 
 function cleanOverrides(overrides: Record<string, string>) {
   return Object.fromEntries(
@@ -743,6 +728,7 @@ function TreeSettingsForm({
   const juniorGlide = useGlide<HTMLDivElement>(draft.kinshipJuniorAddress);
   const changes: Record<string, unknown> = {};
   for (const key of [
+    'kinshipPolicy',
     'kinshipVocabulary',
     'kinshipJuniorAddress',
     'anniversaryLeapPolicy',
@@ -854,44 +840,31 @@ function TreeSettingsForm({
               </div>
             </div>
           </div>
-          <details style={{ marginTop: '1rem' }}>
-            <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
-              Tùy chỉnh cách gọi từng vai vế (nâng cao)
-            </summary>
-            <p className="api-settings-hint" style={{ marginTop: '0.5rem' }}>
-              Để trống nếu muốn dùng từ mặc định theo vùng miền đã chọn.
-            </p>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: '0.75rem',
-                marginTop: '0.75rem',
-              }}
+          <label className="privacy-field" style={{ marginTop: 18 }}>
+            <span className="api-settings-label">Thứ bậc anh chị em họ</span>
+            <select
+              className="select"
+              value={draft.kinshipPolicy}
+              onChange={(event) => set('kinshipPolicy', event.target.value)}
             >
-              {kinshipOverrideFields.map((item) => {
-                const value = draft.overrides[item.key] ?? '';
-                const problem = overrideProblem(value);
-                return (
-                  <label key={item.key} className="privacy-field">
-                    <span className="api-settings-label">{item.label}</span>
-                    <input
-                      type="text"
-                      className="input"
-                      value={value}
-                      placeholder="Mặc định theo vùng miền"
-                      onChange={(event) => {
-                        const next = event.target.value;
-                        set('overrides', { ...draft.overrides, [item.key]: next });
-                      }}
-                    />
-                    {problem && <span className="field-error">{problem}</span>}
-                  </label>
-                );
-              })}
-            </div>
-          </details>
+              <option value="PARENT_ORDER">Theo thứ bậc nhánh trong gia phả</option>
+              <option value="AGE_ORDER">Theo tuổi của người được tra</option>
+              <option value="DESCRIPTIVE">Chỉ mô tả quan hệ</option>
+            </select>
+            <small className="api-settings-hint">
+              {draft.kinshipPolicy === 'DESCRIPTIVE'
+                ? 'Chế độ chỉ mô tả không áp dụng cách gọi riêng. Chọn một quy tắc thứ bậc để dùng các tùy chỉnh bên dưới.'
+                : 'Khi chưa đủ dữ kiện để xác định thứ bậc, hệ thống sẽ báo chưa rõ thay vì đoán.'}
+            </small>
+          </label>
         </fieldset>
+        <KinshipOverridesEditor
+          disabled={!owner || save.isPending}
+          vocabulary={draft.kinshipVocabulary}
+          junior={draft.kinshipJuniorAddress}
+          value={draft.overrides}
+          onChange={(value) => set('overrides', value)}
+        />
         {owner && (
           <footer className="api-settings-bar">
             <span role="status" aria-live="polite">

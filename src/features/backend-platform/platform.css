@@ -387,7 +387,7 @@
 
 .api-platform-charts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
   gap: 1rem;
   margin-top: 1.25rem;
 }
@@ -474,4 +474,16 @@
 .api-platform-chart-svg .chart-label {
   font-size: 10px;
   fill: var(--text-muted, #6c645a);
+}
+
+.api-platform-chart-svg .chart-grid {
+  stroke: var(--border, #e5e0d8);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.api-platform-chart-svg .chart-value {
+  font-size: 9px;
+  font-weight: 600;
+  fill: var(--text, #2c241b);
 }
