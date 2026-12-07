@@ -156,7 +156,11 @@ export function MemberAccessDrawer({
           >
             {!row.roleId && <option value={0}>Thành viên dòng họ (mặc định)</option>}
             {roles.data
-              ?.filter((item) => row.roleId || item.code !== 'CLAN_MEMBER')
+              ?.filter(
+                (item) =>
+                  (item.code !== 'CLAN_ADMINISTRATOR' || item.id === row.roleId) &&
+                  (row.roleId || item.code !== 'CLAN_MEMBER'),
+              )
               .map((item) => (
                 <option key={item.id} value={item.id}>
                   {roleText(item.code, item.name)}

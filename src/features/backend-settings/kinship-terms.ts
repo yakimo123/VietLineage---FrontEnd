@@ -4,23 +4,8 @@
  * names a relationship). `null` means the family must choose its own word.
  */
 export type Vocabulary = 'NORTHERN' | 'CENTRAL' | 'SOUTHERN';
-export type KinshipTerm =
-  | 'PATERNAL_OLDER_BROTHER'
-  | 'PATERNAL_YOUNGER_BROTHER'
-  | 'PATERNAL_OLDER_SISTER'
-  | 'PATERNAL_YOUNGER_SISTER'
-  | 'MATERNAL_OLDER_BROTHER'
-  | 'MATERNAL_YOUNGER_BROTHER'
-  | 'MATERNAL_OLDER_SISTER'
-  | 'MATERNAL_YOUNGER_SISTER'
-  | 'PATERNAL_OLDER_BROTHER_SPOUSE'
-  | 'PATERNAL_YOUNGER_BROTHER_SPOUSE'
-  | 'PATERNAL_OLDER_SISTER_SPOUSE'
-  | 'PATERNAL_YOUNGER_SISTER_SPOUSE'
-  | 'MATERNAL_OLDER_BROTHER_SPOUSE'
-  | 'MATERNAL_YOUNGER_BROTHER_SPOUSE'
-  | 'MATERNAL_OLDER_SISTER_SPOUSE'
-  | 'MATERNAL_YOUNGER_SISTER_SPOUSE';
+import { kinshipGroups, type KinshipTerm } from './kinship-catalog';
+export type { KinshipTerm } from './kinship-catalog';
 
 export const termGroups: {
   side: 'Bên nội' | 'Bên ngoại';
@@ -54,7 +39,33 @@ export const termGroups: {
   },
 ];
 
-export function defaultTerm(vocabulary: Vocabulary, term: KinshipTerm): string | null {
+export function defaultTerm(
+  vocabulary: Vocabulary,
+  term: KinshipTerm,
+  junior = 'CHAU',
+  overrides: Record<string, string> = {},
+): string | null {
+  const item = kinshipGroups
+    .flatMap((group) => [...group.terms])
+    .find((item) => item.term === term);
+  if (item?.fallback != null) {
+    if (term === 'NIECE_NEPHEW') return junior === 'CON' ? 'con' : 'cháu';
+    if (term === 'SON' || term === 'DAUGHTER') return overrides.CHILD?.trim() || 'con';
+    if (term === 'HUSBAND_FATHER' || term === 'WIFE_FATHER')
+      return `${vocabulary === 'NORTHERN' ? 'bố' : 'ba'} ${term === 'HUSBAND_FATHER' ? 'chồng' : 'vợ'}`;
+    if (term === 'HUSBAND_MOTHER' || term === 'WIFE_MOTHER')
+      return `${vocabulary === 'SOUTHERN' ? 'má' : 'mẹ'} ${term === 'HUSBAND_MOTHER' ? 'chồng' : 'vợ'}`;
+    if (vocabulary === 'SOUTHERN') {
+      const southern: Partial<Record<KinshipTerm, string>> = {
+        GREAT_GRANDFATHER: 'ông cố',
+        GREAT_GRANDMOTHER: 'bà cố',
+        GREAT_GREAT_GRANDFATHER: 'ông sơ',
+        GREAT_GREAT_GRANDMOTHER: 'bà sơ',
+      };
+      return southern[term] ?? item.fallback;
+    }
+    return item.fallback;
+  }
   if (vocabulary === 'NORTHERN') {
     switch (term) {
       case 'PATERNAL_OLDER_BROTHER':

@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { defaultTerm, overrideProblem, termGroups } from './kinship-terms';
+import { kinshipGroups } from './kinship-catalog';
 
 describe('regional address words', () => {
+  it('covers 65 unique editable roles with regional defaults and child fallback', () => {
+    const terms = kinshipGroups.flatMap((group) => [...group.terms]);
+    expect(terms).toHaveLength(65);
+    expect(new Set(terms.map((term) => term.term)).size).toBe(65);
+    for (const vocabulary of ['NORTHERN', 'CENTRAL', 'SOUTHERN'] as const)
+      for (const item of terms) expect(defaultTerm(vocabulary, item.term)).not.toBeUndefined();
+    expect(defaultTerm('SOUTHERN', 'GREAT_GRANDFATHER')).toBe('ông cố');
+    expect(defaultTerm('NORTHERN', 'HUSBAND_FATHER')).toBe('bố chồng');
+    expect(defaultTerm('SOUTHERN', 'WIFE_MOTHER')).toBe('má vợ');
+    expect(defaultTerm('NORTHERN', 'NIECE_NEPHEW', 'CON')).toBe('con');
+    expect(defaultTerm('NORTHERN', 'SON', 'CHAU', { CHILD: 'con yêu' })).toBe('con yêu');
+  });
   it('follows the northern convention', () => {
     expect(defaultTerm('NORTHERN', 'PATERNAL_OLDER_SISTER')).toBe('bác');
     expect(defaultTerm('NORTHERN', 'PATERNAL_YOUNGER_SISTER_SPOUSE')).toBe('chú');

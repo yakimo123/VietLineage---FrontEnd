@@ -357,25 +357,40 @@ function BarChartCard({
   labelOf: (point: PlatformDailyPoint) => string;
   tone: 'gold' | 'emerald' | 'ink';
 }) {
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const max = Math.max(
     1,
     ...points.map((p) => Math.max(valueOf(p), secondaryOf ? secondaryOf(p) : 0)),
   );
-  const width = 420;
-  const height = 140;
-  const padX = 12;
-  const padBottom = 22;
-  const chartH = height - padBottom - 10;
-  const slot = (width - padX * 2) / Math.max(1, points.length);
-  const barW = secondaryOf ? Math.max(4, Math.min(12, slot * 0.34)) : Math.max(6, Math.min(20, slot * 0.56));
+  const width = 480;
+  const height = 185;
+  const padLeft = 54;
+  const padRight = 14;
+  const padTop = 22;
+  const padBottom = 26;
+  const chartH = height - padTop - padBottom;
+  const slot = (width - padLeft - padRight) / Math.max(1, points.length);
+  const barW = secondaryOf ? Math.max(5, Math.min(13, slot * 0.34)) : Math.max(8, Math.min(22, slot * 0.56));
   const labelStep = points.length > 8 ? 2 : 1;
+  const activePoint = activeIndex !== null ? points[activeIndex] : undefined;
+  const compactAxis = (val: number) => {
+    if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1).replace(/\.0$/, '')}tr`;
+    if (val >= 1_000) return `${Math.round(val / 1_000)}k`;
+    return `${val}`;
+  };
 
   return (
     <article className="api-platform-chart-card">
       <div className="api-platform-chart-head">
         <div>
           <h3>{title}</h3>
-          <p>{subtitle}</p>
+          <p>
+            {activePoint
+              ? `${labelOf(activePoint)}: ${formatValue(valueOf(activePoint))}${
+                  secondaryOf ? ` · ${secondaryLabel}: ${secondaryOf(activePoint)}` : ''
+                }`
+              : subtitle}
+          </p>
         </div>
         {secondaryOf && (
           <div className="api-platform-chart-legend">
@@ -389,17 +404,46 @@ function BarChartCard({
         viewBox={`0 0 ${width} ${height}`}
         role="img"
         aria-label={title}
+        onMouseLeave={() => setActiveIndex(null)}
       >
-        <line x1={padX} y1={10 + chartH} x2={width - padX} y2={10 + chartH} className="chart-axis" />
+        {[0, 0.5, 1].map((ratio) => {
+          const y = padTop + chartH * (1 - ratio);
+          const tickVal = Math.round(max * ratio);
+          return (
+            <g key={ratio}>
+              <line
+                x1={padLeft}
+                y1={y}
+                x2={width - padRight}
+                y2={y}
+                className={ratio === 0 ? 'chart-axis' : 'chart-grid'}
+              />
+              <text x={padLeft - 6} y={y + 3} textAnchor="end" className="chart-label">
+                {compactAxis(tickVal)}
+              </text>
+            </g>
+          );
+        })}
         {points.map((point, index) => {
           const val = valueOf(point);
           const sec = secondaryOf ? secondaryOf(point) : 0;
           const h1 = val > 0 ? Math.max(4, (val / max) * chartH) : 2;
-          const xCenter = padX + index * slot + slot / 2;
+          const xCenter = padLeft + index * slot + slot / 2;
           const x1 = secondaryOf ? xCenter - barW - 1 : xCenter - barW / 2;
-          const y1 = 10 + chartH - h1;
+          const y1 = padTop + chartH - h1;
           return (
-            <g key={point.date}>
+            <g
+              key={point.date}
+              onMouseEnter={() => setActiveIndex(index)}
+              style={{ cursor: 'pointer' }}
+            >
+              <rect
+                x={padLeft + index * slot}
+                y={padTop}
+                width={slot}
+                height={chartH}
+                fill="transparent"
+              />
               <rect
                 x={x1}
                 y={y1}
@@ -407,23 +451,30 @@ function BarChartCard({
                 height={h1}
                 rx={3}
                 className={`chart-bar chart-bar-${tone}`}
+                opacity={activeIndex !== null && activeIndex !== index ? 0.55 : 1}
               >
                 <title>{`${labelOf(point)}: ${formatValue(val)}`}</title>
               </rect>
+              {val > 0 && !secondaryOf && (
+                <text x={xCenter} y={y1 - 5} textAnchor="middle" className="chart-value">
+                  {compactAxis(val)}
+                </text>
+              )}
               {secondaryOf && (
                 <rect
                   x={xCenter + 1}
-                  y={10 + chartH - (sec > 0 ? Math.max(4, (sec / max) * chartH) : 2)}
+                  y={padTop + chartH - (sec > 0 ? Math.max(4, (sec / max) * chartH) : 2)}
                   width={barW}
                   height={sec > 0 ? Math.max(4, (sec / max) * chartH) : 2}
                   rx={3}
                   className="chart-bar chart-bar-secondary"
+                  opacity={activeIndex !== null && activeIndex !== index ? 0.55 : 1}
                 >
                   <title>{`${labelOf(point)} (${secondaryLabel}): ${sec}`}</title>
                 </rect>
               )}
               {index % labelStep === 0 && (
-                <text x={xCenter} y={height - 5} textAnchor="middle" className="chart-label">
+                <text x={xCenter} y={height - 6} textAnchor="middle" className="chart-label">
                   {labelOf(point)}
                 </text>
               )}
