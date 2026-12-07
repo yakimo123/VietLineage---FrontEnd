@@ -39,7 +39,11 @@ import {
   WorkspaceSkeleton,
 } from '@/features/backend-workspace/WorkspaceStates';
 import type { BackendEdge, BackendNode } from '@/features/backend-workspace/model';
-import { nameTypeLabel, type NativeMember } from '@/features/backend-genealogy/model';
+import {
+  memberLifecycleBlockReason,
+  nameTypeLabel,
+  type NativeMember,
+} from '@/features/backend-genealogy/model';
 import { genealogyRepository } from '@/features/backend-genealogy/repository';
 import { familyOf } from '@/features/backend-genealogy/family-layout';
 import { lifeYears } from '@/features/backend-genealogy/lineage';
@@ -788,6 +792,7 @@ function OwnerTools({
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const command = member.archived ? 'restore' : 'archive';
+  const lifecycleBlockReason = memberLifecycleBlockReason(member);
   const mutation = useMutation({
     mutationFn: () => genealogyRepository.lifecycle(treeId, member.id, member.version, command),
     onSuccess: () => {
@@ -860,15 +865,19 @@ function OwnerTools({
           Quản lý hồ sơ
         </h2>
         <p>
-          {member.archived
-            ? 'Hồ sơ đang được lưu trữ: thành viên dòng họ không thấy hồ sơ này. Khôi phục để hiển thị lại.'
-            : 'Lưu trữ để ẩn hồ sơ khỏi thành viên mà không xóa dữ liệu. Có thể khôi phục bất cứ lúc nào.'}
+          {lifecycleBlockReason
+            ? lifecycleBlockReason
+            : member.archived
+              ? 'Hồ sơ đang được lưu trữ: thành viên dòng họ không thấy hồ sơ này. Khôi phục để hiển thị lại.'
+              : 'Lưu trữ để ẩn hồ sơ khỏi thành viên mà không xóa dữ liệu. Có thể khôi phục bất cứ lúc nào.'}
         </p>
         <div className="inline-actions">
-          <button type="button" className="button button-secondary" onClick={() => setOpen(true)}>
-            {member.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
-            {member.archived ? 'Khôi phục hồ sơ' : 'Lưu trữ hồ sơ'}
-          </button>
+          {!lifecycleBlockReason && (
+            <button type="button" className="button button-secondary" onClick={() => setOpen(true)}>
+              {member.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
+              {member.archived ? 'Khôi phục hồ sơ' : 'Lưu trữ hồ sơ'}
+            </button>
+          )}
           <button
             type="button"
             className="button button-secondary api-member-delete"
@@ -947,7 +956,19 @@ function OwnerTools({
             ? `${member.fullName} sẽ hiện lại trong danh sách thành viên và trên cây gia phả, cùng các quan hệ đã ghi.`
             : `${member.fullName} sẽ ẩn khỏi danh sách thành viên và cây gia phả, kèm các đường nối tới cha mẹ, vợ/chồng và con của người này. Hồ sơ và quan hệ vẫn được giữ; khôi phục thì hiện lại. Sự kiện giỗ gắn với người này (nếu có) cũng sẽ ẩn khỏi lịch của thành viên.`}
         </p>
-        {mutation.isError && <WorkspaceProblem error={mutation.error} scope="hồ sơ" compact />}
+        {mutation.isError && (
+          <WorkspaceProblem
+            error={mutation.error}
+            scope="hồ sơ"
+            compact
+            title={
+              mutation.error instanceof ApiError &&
+              mutation.error.errorCode === 'PRIVACY_REMOVAL_CANNOT_RESTORE'
+                ? 'Không thể khôi phục hồ sơ'
+                : undefined
+            }
+          />
+        )}
         <div className="inline-actions dialog-actions">
           <button
             type="button"

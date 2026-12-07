@@ -202,6 +202,16 @@ describe('shared API transport and Spring response contract', () => {
       expect(isUnavailableFeature(error)).toBe(false);
     });
   });
+
+  it('explains why an archived member cannot be restored', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json({ errorCode: 'MEMBER_MERGED', message: 'private data' }, 409))
+      .mockResolvedValueOnce(json({ errorCode: 'PRIVACY_REMOVAL_CANNOT_RESTORE' }, 409));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(apiRequest('/restore', z.unknown())).rejects.toThrow('hợp nhất');
+    await expect(apiRequest('/restore', z.unknown())).rejects.toThrow('loại định danh');
+  });
   it.each([
     () => new Response(null, { status: 204 }),
     () => json({ status: 200, message: 'Success' }),

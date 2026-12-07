@@ -25,6 +25,7 @@ import { proposalActionLabels, type NativeProposal } from '@/features/backend-ge
 import { useMemberProfile, useTreeFacts } from '@/features/backend-members/queries';
 import { PersonPortrait } from '@/features/backend-members/PersonPortrait';
 import { foldVietnamese } from '@/features/backend-members/MemberPicker';
+import { partnershipTexts } from '@/features/backend-members/labels';
 import { ApiAdminHeader, OwnerOnly } from './AdminFrame';
 import { useAccountNames, useProposalDetail } from './queries';
 import { AdminReportQueue } from '@/features/backend-reports/pages/AdminReportQueue';
@@ -482,6 +483,70 @@ function Comparison({ changes, current }: { changes: FieldChange[]; current: boo
   );
 }
 
+function RelationProposalDetails({
+  sentence,
+  facts,
+  action,
+  nameOf,
+}: {
+  sentence: string;
+  facts: Record<string, unknown>;
+  action: NativeProposal['action'];
+  nameOf: (id: number) => string;
+}) {
+  const person = (value: unknown) => {
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id > 0 ? nameOf(id) : 'Chưa xác định';
+  };
+  const relationshipType =
+    facts.relationshipType === 'PARENT_CHILD'
+      ? 'Cha/mẹ – con'
+      : facts.relationshipType === 'SPOUSE'
+        ? 'Vợ chồng'
+        : facts.relationshipType === 'PARTNER'
+          ? 'Bạn đời'
+          : 'Quan hệ khác';
+  const parentRole =
+    facts.parentRole === 'MOTHER' ? 'Mẹ' : facts.parentRole === 'FATHER' ? 'Cha' : undefined;
+  const parentageKind =
+    facts.parentageKind === 'ADOPTIVE'
+      ? 'Cha mẹ nuôi'
+      : facts.parentageKind === 'LEGAL'
+        ? 'Theo pháp lý'
+        : facts.parentageKind === 'BIOLOGICAL'
+          ? 'Ruột thịt'
+          : undefined;
+  const partnershipState = facts.partnershipState
+    ? (partnershipTexts[String(facts.partnershipState)] ?? String(facts.partnershipState))
+    : undefined;
+  const rows = [
+    ['Thao tác', action === 'CREATE_RELATIONSHIP' ? 'Thêm quan hệ' : 'Sửa quan hệ'],
+    ['Người thứ nhất', person(facts.fromMemberId)],
+    ['Người thứ hai', person(facts.toMemberId)],
+    ['Loại quan hệ', relationshipType],
+    ...(parentRole ? [['Vai trò', parentRole] as const] : []),
+    ...(parentageKind ? [['Hình thức', parentageKind] as const] : []),
+    ...(partnershipState ? [['Trạng thái', partnershipState] as const] : []),
+    ...(facts.sourceNote ? [['Nguồn', String(facts.sourceNote)] as const] : []),
+  ];
+  return (
+    <div className="api-relation-proposal" aria-label="Chi tiết thay đổi quan hệ">
+      <strong>{sentence}</strong>
+      <div className="api-relation-details">
+        <h3>Chi tiết thay đổi</h3>
+        <dl>
+          {rows.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </div>
+  );
+}
+
 function ProposalCard({
   treeId,
   proposal,
@@ -598,12 +663,12 @@ function ProposalCard({
         </div>
       )}
       {sentence && (
-        <div className="api-relation-proposal">
-          <strong>{sentence}</strong>
-          {proposal.action === 'CREATE_RELATIONSHIP' && relationFacts?.sourceNote ? (
-            <small>Nguồn: {String(relationFacts.sourceNote)}</small>
-          ) : null}
-        </div>
+        <RelationProposalDetails
+          sentence={sentence}
+          facts={relationFacts ?? {}}
+          action={proposal.action}
+          nameOf={nameOf}
+        />
       )}
       {proposal.action === 'PATCH_MEMBER' && pending && member.isError ? (
         <WorkspaceProblem

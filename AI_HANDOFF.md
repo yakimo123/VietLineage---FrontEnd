@@ -2909,3 +2909,15 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - Verify: Prettier 5 file đổi PASS, `npm run typecheck` PASS, ESLint targeted 4 file JS/TS/TSX/MJS PASS, Vitest `164/164` files (`1481/1481` tests) PASS, `npm run build` / `npm run build:mock` / `npm run check:api-build` PASS. Playwright `backend-donation-sepay.spec.ts` ca `sandbox sender submits once...` các assertion UI mới và luồng xác nhận đều PASS, nhưng kết thúc fail ở `traffic.misses` có `"/donations/notifications/unread-count"` (baseline trên `main` chưa stub endpoint mới của PR #22 trong `stitch-replay.ts`). Chưa kiểm tra trực tiếp với BE thật hoặc Mobile (`VietLineageMB`).
 
 - Đồng bộ nhánh `codex/sepay-sandbox-payment-copy-20261207` với main `93ee60f`: giữ nguyên thay đổi nhãn/mã giao dịch và test của Phong; giữ sửa assertion tiền đã nhận và fixture unread-count của main. Không force-push, không merge vào main. Main `93ee60f` CI 47769817084 PASS; GitHub compare xác nhận behind=0. CI riêng trên cây hợp nhất: run 47773981049 (7 cổng và E2E SePay/refund), chưa xác nhận kết quả cuối. Workflow tạm đã được loại bỏ; CI chuẩn không đổi.
+
+## Codex — 07/12/2026 — Thông báo khôi phục hồ sơ bị giữ do quyền riêng tư
+
+- Phản hồi thực tế của `POST /family-trees/1/members/1/restore` là 409 `PRIVACY_REMOVAL_CANNOT_RESTORE`. BE chặn khi `erasurePending` hoặc `directIdentifiersRemoved`; không phải version conflict. Luồng xóa định danh đã hoàn tất không thể phục hồi dữ liệu đã gỡ.
+- Bổ sung thông báo theo `errorCode` cho trạng thái riêng tư và hồ sơ đã hợp nhất. Màn chi tiết dùng tiêu đề “Không thể khôi phục hồ sơ” cho lỗi riêng tư, đồng thời ẩn nút lưu trữ/khôi phục nếu hồ sơ hiện có cờ riêng tư hoặc đã hợp nhất. Bảng quản lý hồ sơ dùng cùng điều kiện và nêu lý do thay cho nút thao tác.
+- Kiểm chứng: Vitest phạm vi 62/62, toàn FE 1.441/1.441 (156 tệp), typecheck, lint, Prettier, build API, check:api-build, build mock, Playwright quản lý hồ sơ 4/4 đều qua. Chưa kiểm chứng trạng thái GET của hồ sơ trên production; cần `erasurePending`, `directIdentifiersRemoved` và trạng thái privacy request để quyết định khả năng xử lý dữ liệu thật. Không sửa BE hoặc dữ liệu production.
+
+## Codex — 07/12/2026 — Chi tiết đề xuất quan hệ trong màn phê duyệt
+
+- `ApiApprovalsPage.tsx`: thẻ đề xuất `CREATE_RELATIONSHIP`/`PATCH_RELATIONSHIP` hiển thị rõ thao tác thêm/sửa, hai người liên quan, loại quan hệ, vai trò cha/mẹ, hình thức cha mẹ–con, trạng thái hôn phối và nguồn ghi nhận; vẫn giữ câu tóm tắt và liên kết mở hồ sơ/cây.
+- `api-admin.css`: thêm bố cục chi tiết hai cột, tự xếp một cột trên màn hình hẹp.
+- Kiểm chứng: proposal parentage **4/4**, typecheck và Prettier đạt. Chưa chạy lại toàn bộ suite sau thay đổi UI này.

@@ -147,6 +147,9 @@ const codeMessages: Record<string, string> = {
   SOLE_CLAN_OWNER:
     'Bạn đang là chủ quản trị duy nhất của dòng họ. Hãy chuyển quyền chủ dòng họ trước khi vô hiệu hóa tài khoản.',
   MEMBER_ARCHIVED: 'Hồ sơ liên quan đang được lưu trữ. Hãy khôi phục hồ sơ trước khi thay đổi.',
+  MEMBER_MERGED: 'Hồ sơ đã được hợp nhất vào hồ sơ khác nên không thể khôi phục riêng.',
+  PRIVACY_REMOVAL_CANNOT_RESTORE:
+    'Hồ sơ đang trong quy trình loại định danh hoặc đã được loại định danh nên không thể khôi phục. Hãy kiểm tra yêu cầu riêng tư của hồ sơ.',
   RESTORATION_UNAVAILABLE:
     'Hệ thống chưa sẵn sàng phục hồi ảnh: chưa cấu hình dịch vụ AI hoặc kho ảnh riêng, hoặc đang tạm dừng nhận yêu cầu mới.',
   RESTORATION_QUOTA_EXCEEDED:

@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useConfirmNavigation, useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { formatGenealogyDate, relationshipLabels } from '@/features/backend-workspace/model';
 import { genealogyRepository as repository } from './repository';
-import { labels, nameTypeLabel } from './model';
+import { labels, memberLifecycleBlockReason, nameTypeLabel } from './model';
 import type { NativeProposal, NativeRelationship } from './model';
 import { MemberEditor } from './MemberEditor';
 import { RelationshipEditor } from './RelationshipEditor';
@@ -253,24 +253,26 @@ export function MembersPanel(scope: GenealogyScope) {
               <details>
                 <summary>Lưu trữ hồ sơ — chỉ chủ sở hữu</summary>
                 <Notice>
-                  Lưu trữ là thao tác có thể khôi phục, không xóa vĩnh viễn. Các quan hệ có thể bị
-                  ẩn khỏi graph; xác nhận sau khi đã đối chiếu đúng mã người.
+                  {memberLifecycleBlockReason(detail.data) ??
+                    'Lưu trữ là thao tác có thể khôi phục, không xóa vĩnh viễn. Các quan hệ có thể bị ẩn khỏi graph; xác nhận sau khi đã đối chiếu đúng mã người.'}
                 </Notice>
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={lifecycle.isPending}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        `${detail.data!.archived ? 'Khôi phục' : 'Lưu trữ'} hồ sơ ${detail.data!.fullName} (#${detail.data!.id})?`,
+                {!memberLifecycleBlockReason(detail.data) && (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={lifecycle.isPending}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `${detail.data!.archived ? 'Khôi phục' : 'Lưu trữ'} hồ sơ ${detail.data!.fullName} (#${detail.data!.id})?`,
+                        )
                       )
-                    )
-                      lifecycle.mutate();
-                  }}
-                >
-                  {detail.data.archived ? 'Khôi phục hồ sơ' : 'Lưu trữ hồ sơ'}
-                </button>
+                        lifecycle.mutate();
+                    }}
+                  >
+                    {detail.data.archived ? 'Khôi phục hồ sơ' : 'Lưu trữ hồ sơ'}
+                  </button>
+                )}
                 <ResultError error={lifecycle.error} />
               </details>
             </>

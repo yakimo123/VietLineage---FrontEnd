@@ -5,6 +5,7 @@ import {
   duplicatePreviewSchema,
   idValue,
   memberPatchSchema,
+  memberLifecycleBlockReason,
   nameTypeLabel,
   nativeMemberSchema,
   relationshipInputSchema,
@@ -39,6 +40,15 @@ const member = {
   birthDate: { calendar: 'SOLAR', precision: 'YEAR', qualifier: 'EXACT', year: 1940 },
 };
 describe('native genealogy contracts and no-loss editing', () => {
+  it('blocks lifecycle controls for privacy removal and merged profiles', () => {
+    const current = { erasurePending: false, directIdentifiersRemoved: false, mergedIntoId: null };
+    expect(memberLifecycleBlockReason(current)).toBeNull();
+    expect(memberLifecycleBlockReason({ ...current, erasurePending: true })).toContain('quy trình');
+    expect(memberLifecycleBlockReason({ ...current, directIdentifiersRemoved: true })).toContain(
+      'đã được gỡ',
+    );
+    expect(memberLifecycleBlockReason({ ...current, mergedIntoId: 24 })).toContain('hợp nhất');
+  });
   it('retains aliases, precision, provenance, visibility and lifecycle state', () => {
     const parsed = nativeMemberSchema.parse(member);
     expect(parsed.birthDate).toMatchObject({ year: 1940, precision: 'YEAR' });

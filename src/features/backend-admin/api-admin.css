@@ -415,6 +415,40 @@
   color: var(--muted);
   font-size: 12px;
 }
+.api-relation-details {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+.api-relation-details h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.api-relation-details dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+.api-relation-details dl > div {
+  min-width: 0;
+}
+.api-relation-details dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.api-relation-details dd {
+  margin: 2px 0 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .api-relation-details dl {
+    grid-template-columns: 1fr;
+  }
+}
 
 .api-proposal-icon {
   display: inline-grid;

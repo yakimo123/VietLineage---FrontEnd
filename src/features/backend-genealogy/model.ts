@@ -51,6 +51,17 @@ export const nativeMemberSchema = memberDetailSchema.extend({
   lunarConversionStatus: z.string().optional(),
 });
 export type NativeMember = z.infer<typeof nativeMemberSchema>;
+export function memberLifecycleBlockReason(
+  member: Pick<NativeMember, 'erasurePending' | 'directIdentifiersRemoved' | 'mergedIntoId'>,
+): string | null {
+  if (member.directIdentifiersRemoved)
+    return 'Thông tin định danh đã được gỡ khỏi hồ sơ. Không thể khôi phục dữ liệu đã gỡ.';
+  if (member.erasurePending)
+    return 'Hồ sơ đang trong quy trình gỡ thông tin định danh. Hãy kiểm tra yêu cầu riêng tư trước khi thao tác.';
+  if (member.mergedIntoId != null)
+    return 'Hồ sơ đã hợp nhất vào hồ sơ khác nên không thể khôi phục riêng.';
+  return null;
+}
 export const relationshipSchema = z.object({
   id: serverId,
   familyTreeId: serverId,
