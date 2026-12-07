@@ -967,18 +967,36 @@
   display: grid;
   gap: 0.75rem;
 }
-.sandbox-payment-form input {
-  width: 100%;
-  min-width: 0;
-  padding: 0.8rem;
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
+.sandbox-payment-badge {
+  display: inline-block;
+  margin-bottom: 0.75rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
   background: var(--surface);
-  color: var(--ink);
-  font: inherit;
+  color: var(--gold-dark, #885b25);
+  font-size: 0.8rem;
+  font-weight: 700;
 }
-.sandbox-payment-form .button {
-  justify-self: start;
+.sandbox-payment-summary {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.sandbox-payment-summary dd {
+  margin: 0 0 0.5rem;
+}
+.sandbox-payment-summary strong {
+  color: var(--green);
+  font-size: 1.35rem;
+}
+.sandbox-payment-credit {
+  color: var(--success);
+}
+.sandbox-payment-form form .button {
+  width: 100%;
 }
 
 /* Bank transactions read like a banking app: who, how much (green in, red out), then the details. */

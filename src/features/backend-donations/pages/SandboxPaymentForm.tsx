@@ -4,21 +4,20 @@ import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { financialCommand } from '../idempotency';
-import {
-  sandboxPaymentApi,
-  sandboxPaymentPath,
-  sandboxSender,
-} from '../sandbox-payment-repository';
+import { sandboxPaymentApi, sandboxPaymentPath } from '../sandbox-payment-repository';
+import { moneyLabel } from '../model';
 
 export function SandboxPaymentForm({
   id,
   version,
+  amount,
   expired,
   onDirty,
   onBusy,
 }: {
   id: number;
   version: number;
+  amount: number;
   expired: boolean;
   onDirty: (value: boolean) => void;
   onBusy: (value: boolean) => void;
@@ -26,7 +25,6 @@ export function SandboxPaymentForm({
   const { userId, clanId } = useActiveClan();
   const client = useQueryClient();
   const [epoch] = useState(tokenSessionEpoch);
-  const [sender, setSender] = useState('');
   const [problem, setProblem] = useState('');
   const [uncertain, setUncertain] = useState(false);
   const queryKey = ['api', userId, 'donation-sandbox-payment', clanId, id, epoch];
@@ -55,9 +53,7 @@ export function SandboxPaymentForm({
         expired
       )
         throw new Error('Chưa thể gửi giao dịch lúc này. Hãy kiểm tra lại trạng thái.');
-      const parsed = sandboxSender.safeParse(sender);
-      if (!parsed.success) throw new Error(parsed.error.issues[0]?.message);
-      const body = { expectedVersion: version, senderAccountNumber: parsed.data };
+      const body = { expectedVersion: version };
       onBusy(true);
       return financialCommand(userId, sandboxPaymentPath(id), body, (key) => {
         assertSession();
@@ -71,7 +67,6 @@ export function SandboxPaymentForm({
         (old: Awaited<ReturnType<typeof sandboxPaymentApi.state>> | undefined) =>
           old ? { ...old, attempt } : old,
       );
-      setSender('');
       onDirty(false);
       setProblem('');
     },
@@ -79,11 +74,9 @@ export function SandboxPaymentForm({
       if (tokenSessionEpoch() !== epoch) return;
       setProblem(error.message);
       // A failed response cannot prove the provider did not create the transaction.
-      if (sandboxSender.safeParse(sender).success) {
-        setUncertain(true);
-        onDirty(false);
-        void state.refetch();
-      }
+      setUncertain(true);
+      onDirty(false);
+      void state.refetch();
     },
     onSettled: () => onBusy(false),
   });
@@ -99,24 +92,32 @@ export function SandboxPaymentForm({
     return (
       <WorkspaceProblem
         error={state.error}
-        scope="chuyển khoản nhanh"
+        scope="mô phỏng thanh toán"
         retry={() => void state.refetch()}
       />
     );
   if (!state.data.enabled || state.data.environment !== 'SANDBOX') return null;
   const attempt = state.data.attempt;
   return (
-    <section className="sandbox-payment-form" aria-label="Chuyển khoản nhanh bằng số tài khoản">
-      <h3>Chuyển khoản nhanh bằng số tài khoản</h3>
-      <p>Nhập số tài khoản nguồn để gửi yêu cầu chuyển khoản và đối soát tự động.</p>
+    <section className="sandbox-payment-form" aria-label="Mô phỏng thanh toán">
+      <span className="sandbox-payment-badge">SEPAY SANDBOX</span>
+      <h3>Mô phỏng thanh toán</h3>
+      <p>Tạo giao dịch thử nghiệm qua SePay. Không trừ tiền thật.</p>
+      <dl className="sandbox-payment-summary">
+        <dt>Số tiền thử nghiệm</dt>
+        <dd>
+          <strong>{moneyLabel(attempt?.amount ?? amount)}</strong>
+        </dd>
+        <dt>Loại giao dịch</dt>
+        <dd className="sandbox-payment-credit">Tiền vào (Credit)</dd>
+      </dl>
       {attempt || uncertain ? (
         <>
           <p role="status">
             {attempt?.status === 'SUBMITTED'
-              ? 'Đã gửi yêu cầu chuyển khoản. Đang chờ ngân hàng báo kết quả hoặc đối soát xác nhận.'
+              ? 'Đã gửi giao dịch thử tới SePay. Đang chờ xác nhận và đối soát.'
               : 'Chưa có kết quả chắc chắn. Đang chờ đối soát; không gửi thêm giao dịch cho khoản này.'}
           </p>
-          {attempt && <p>Tài khoản người chuyển: {attempt.senderAccountNumber}</p>}
           <button
             type="button"
             className="button button-secondary"
@@ -136,33 +137,14 @@ export function SandboxPaymentForm({
             if (!submit.isPending) submit.mutate();
           }}
         >
-          <label htmlFor={`sandbox-sender-${id}`}>Số tài khoản người chuyển</label>
-          <input
-            id={`sandbox-sender-${id}`}
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={32}
-            value={sender}
-            disabled={submit.isPending}
-            aria-describedby={`sandbox-hint-${id}`}
-            onChange={(event) => {
-              setSender(event.target.value);
-              onDirty(Boolean(event.target.value));
-              setProblem('');
-            }}
-          />
-          <p id={`sandbox-hint-${id}`}>
-            Nhập 6–32 chữ số, ví dụ 0000123456. Số tiền, tài khoản nhận và mã đóng góp giữ nguyên
-            như trên.
-          </p>
           <button
             className="button button-primary"
             type="submit"
             disabled={submit.isPending || state.isFetching}
           >
-            {submit.isPending ? 'Đang gửi giao dịch…' : 'Gửi giao dịch chuyển khoản'}
+            {submit.isPending ? 'Đang mô phỏng…' : 'Mô phỏng giao dịch'}
           </button>
+          <p>Chờ SePay xác nhận và đối soát tự động.</p>
         </form>
       )}
       {problem && (

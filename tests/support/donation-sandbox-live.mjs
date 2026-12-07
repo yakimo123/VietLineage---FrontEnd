@@ -48,12 +48,12 @@ try {
   await page.getByRole('link', { name: 'Đóng góp dòng họ', exact: true }).click();
   await page.getByRole('button', { name: 'Xem mã chuyển khoản' }).click();
   const dialog = page.getByRole('dialog', { name: 'Chuyển khoản đóng góp' });
-  await dialog.getByLabel('Tài khoản gửi giả lập', { exact: true }).fill('0000123456');
+  await expect(dialog.getByLabel('Số tài khoản người chuyển', { exact: true })).toHaveCount(0);
   await dialog
-    .getByRole('button', { name: 'Chuyển khoản thử', exact: true })
+    .getByRole('button', { name: 'Mô phỏng giao dịch', exact: true })
     .scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'E:/SEP_490/target/sandbox-payment-live-1280.png' });
-  await dialog.getByRole('button', { name: 'Chuyển khoản thử', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Mô phỏng giao dịch', exact: true }).click();
   await expect(dialog.getByText('Đã gửi giao dịch thử tới SePay.', { exact: false })).toBeVisible();
   await expect(dialog.getByRole('heading', { name: 'Đã xác nhận' })).toHaveCount(0);
   const ipn = await fetch(input.backend + '/api/v1/integrations/sepay/ipn', {
@@ -71,7 +71,7 @@ try {
     realHttpH2: true,
     normalRegisterOtpLogin: true,
     providerMocked: true,
-    sender: '0000123456',
+    senderRequired: false,
     confirmedAmount: 100000,
     onlyIpnConfirms: true,
   };
