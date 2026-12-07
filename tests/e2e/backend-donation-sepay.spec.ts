@@ -984,9 +984,7 @@ for (const mode of ['LIVE', 'DISABLED', 'UNKNOWN', 'TIMEOUT'] as const) {
       expect(posts).toBe(0);
     } else {
       if (mode === 'TIMEOUT') {
-        await dialog
-          .getByRole('button', { name: 'Mô phỏng giao dịch', exact: true })
-          .click();
+        await dialog.getByRole('button', { name: 'Mô phỏng giao dịch', exact: true }).click();
       }
       await expect(dialog.getByText('Chưa có kết quả chắc chắn.', { exact: false })).toBeVisible();
       await expect(

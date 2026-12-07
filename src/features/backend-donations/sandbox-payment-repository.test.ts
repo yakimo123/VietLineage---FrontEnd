@@ -28,9 +28,7 @@ it('sends only the version and accepts a null sender', async () => {
     .fn<typeof fetch>()
     .mockResolvedValue(new Response(JSON.stringify({ status: 200, data: value })));
   vi.stubGlobal('fetch', fetchMock);
-  expect(
-    await sandboxPaymentApi.submit(55, { expectedVersion: 2 }, 'test-key'),
-  ).toEqual(value);
+  expect(await sandboxPaymentApi.submit(55, { expectedVersion: 2 }, 'test-key')).toEqual(value);
   const [url, init] = fetchMock.mock.calls[0]!;
   expect(String(url)).toBe('https://api.example.test/api/v1/donations/55/sandbox-payments');
   expect(JSON.parse(init!.body as string)).toEqual({

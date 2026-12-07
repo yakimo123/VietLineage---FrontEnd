@@ -2861,3 +2861,5 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - Branch `feat/sepay-sandbox-payment-simplification`: UI uses a labelled Sandbox credit simulation, no sender input; POST sends only expectedVersion. Nullable/missing legacy sender response accepted. BE cf49ff9 required for new submissions. IPN remains authoritative; no real money. Tests updated; CI not yet verified. No PR/main changes.
 
 - Separate CI prerequisite: guard the old native notices panel against nullable donationId and link campaign notices. Fixes the pre-existing TS2345 on main; no change to payment or refund permissions.
+
+- Diagnostic 47765494476: typecheck PASS; full lint FAIL (23 errors in pre-existing tmp-evidence-ui.cjs and tmp-r2-upload.cjs, untouched). Exact Prettier output applied to two test files. Standard CI gates unchanged. Targeted checks remain separate.
