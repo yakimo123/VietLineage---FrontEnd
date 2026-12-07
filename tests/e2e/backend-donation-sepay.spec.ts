@@ -880,7 +880,7 @@ test('sandbox sender submits once and waits for the normal receipt; keeps its su
       attempt = {
         id: 8,
         status: 'SUBMITTED',
-        senderAccountNumber: '0000123456',
+        senderAccountNumber: null,
         amount: 500000,
         issuedAt: '2026-11-16T15:00:00',
       };
@@ -907,20 +907,15 @@ test('sandbox sender submits once and waits for the normal receipt; keeps its su
     expectedFundAccountVersion: 0,
   });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  const sender = dialog.getByLabel('Số tài khoản người chuyển', { exact: true });
-  await sender.fill('123x');
-  await dialog.getByRole('button', { name: 'Gửi giao dịch chuyển khoản', exact: true }).click();
-  await expect(dialog.getByRole('alert')).toContainText('6 đến 32');
+  await expect(dialog.getByLabel('Số tài khoản người chuyển', { exact: true })).toHaveCount(0);
   expect(simulations).toHaveLength(0);
-  await sender.fill('0000123456');
   await page.screenshot({ path: testInfo.outputPath('sandbox-sender-1280.png') });
-  await dialog.getByRole('button', { name: 'Gửi giao dịch chuyển khoản', exact: true }).click();
-  await expect(dialog.getByText('Đã gửi yêu cầu chuyển khoản.', { exact: false })).toBeVisible();
-  // A donor reads plain Vietnamese and "ngân hàng báo kết quả", not the provider's own words.
-  await expect(dialog).not.toContainText(/Sandbox|IPN/);
-  await expectPlainWords(page, 'sandbox sender');
+  await dialog.getByRole('button', { name: 'Mô phỏng giao dịch', exact: true }).click();
+  await expect(dialog.getByText('Đã gửi giao dịch thử tới SePay.', { exact: false })).toBeVisible();
+  await expect(dialog.getByText('SEPAY SANDBOX', { exact: true })).toBeVisible();
+  await expect(dialog).not.toContainText(/IPN/);
   expect(simulations).toHaveLength(1);
-  expect(simulations[0]!.body).toEqual({ expectedVersion: 0, senderAccountNumber: '0000123456' });
+  expect(simulations[0]!.body).toEqual({ expectedVersion: 0 });
   expect(simulations[0]!.headers['idempotency-key']).toBeTruthy();
   await expect(dialog.getByRole('heading', { name: 'Đã xác nhận' })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Kiểm tra trạng thái giao dịch' }).click();
@@ -945,7 +940,7 @@ for (const mode of ['LIVE', 'DISABLED', 'UNKNOWN', 'TIMEOUT'] as const) {
         ? {
             id: 9,
             status: 'UNKNOWN',
-            senderAccountNumber: '0000123456',
+            senderAccountNumber: null,
             amount: 500000,
             issuedAt: '2026-11-16T15:00:00',
           }
@@ -969,7 +964,7 @@ for (const mode of ['LIVE', 'DISABLED', 'UNKNOWN', 'TIMEOUT'] as const) {
         attempt = {
           id: 9,
           status: 'UNKNOWN',
-          senderAccountNumber: '0000123456',
+          senderAccountNumber: null,
           amount: 500000,
           issuedAt: '2026-11-16T15:00:00',
         };
@@ -984,19 +979,18 @@ for (const mode of ['LIVE', 'DISABLED', 'UNKNOWN', 'TIMEOUT'] as const) {
     await expect(dialog.getByAltText('QR chuyển khoản đóng góp')).toBeVisible();
     if (mode === 'LIVE' || mode === 'DISABLED') {
       await expect(
-        dialog.getByRole('button', { name: 'Gửi giao dịch chuyển khoản', exact: true }),
+        dialog.getByRole('button', { name: 'Mô phỏng giao dịch', exact: true }),
       ).toHaveCount(0);
       expect(posts).toBe(0);
     } else {
       if (mode === 'TIMEOUT') {
-        await dialog.getByLabel('Số tài khoản người chuyển', { exact: true }).fill('0000123456');
         await dialog
-          .getByRole('button', { name: 'Gửi giao dịch chuyển khoản', exact: true })
+          .getByRole('button', { name: 'Mô phỏng giao dịch', exact: true })
           .click();
       }
       await expect(dialog.getByText('Chưa có kết quả chắc chắn.', { exact: false })).toBeVisible();
       await expect(
-        dialog.getByRole('button', { name: 'Gửi giao dịch chuyển khoản', exact: true }),
+        dialog.getByRole('button', { name: 'Mô phỏng giao dịch', exact: true }),
       ).toHaveCount(0);
       await dialog.getByRole('button', { name: 'Kiểm tra trạng thái giao dịch' }).click();
       await dialog.getByRole('button', { name: 'Đóng cửa sổ' }).click();

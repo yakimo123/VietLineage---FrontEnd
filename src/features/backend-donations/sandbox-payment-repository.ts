@@ -2,13 +2,13 @@ import { z } from 'zod';
 import { apiDataRequest } from '@/shared/api/client';
 import { apiId, apiVersion, pathId } from './model';
 
-export const sandboxSender = z
+const legacySandboxSender = z
   .string()
   .regex(/^[0-9]{6,32}$/, 'Nhập từ 6 đến 32 chữ số cho số tài khoản người chuyển.');
 export const sandboxPaymentSchema = z.object({
   id: apiId,
   status: z.enum(['SUBMITTING', 'SUBMITTED', 'UNKNOWN']),
-  senderAccountNumber: sandboxSender,
+  senderAccountNumber: legacySandboxSender.nullish(),
   amount: z.number().int().positive().max(999999999999),
   issuedAt: z.string().min(1),
 });
@@ -18,7 +18,7 @@ const stateSchema = z.object({
   attempt: sandboxPaymentSchema.nullable(),
 });
 const bodySchema = z
-  .object({ expectedVersion: apiVersion, senderAccountNumber: sandboxSender })
+  .object({ expectedVersion: apiVersion })
   .strict();
 export const sandboxPaymentPath = (id: number) => `/donations/${pathId(id)}/sandbox-payments`;
 export const sandboxPaymentApi = {

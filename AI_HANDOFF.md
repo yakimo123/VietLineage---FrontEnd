@@ -2854,3 +2854,8 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 
 ## Donation notification deep links — 07/12/2026
 Branch `feat/donation-notification-deep-links`: API notices now support campaign targets plus journal refund/issue IDs; clickable notice rows resolve through BE, switch clan scope, open exact refund/issue, and show unread donation badge in API shell. Added schema regression tests. No local npm dependencies or live BE here; run all seven FE gates, API browser contracts and cross-clan checks before PR. No main push or PR.
+
+
+## 2026-12-07 — SePay Sandbox payment simplification
+
+- Branch `feat/sepay-sandbox-payment-simplification`: UI uses a labelled Sandbox credit simulation, no sender input; POST sends only expectedVersion. Nullable/missing legacy sender response accepted. BE cf49ff9 required for new submissions. IPN remains authoritative; no real money. Tests updated; CI not yet verified. No PR/main changes.

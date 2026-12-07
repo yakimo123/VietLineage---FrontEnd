@@ -26,7 +26,7 @@ export function PaymentDialog({ id, onClose }: { id: number; onClose: () => void
   const changes = useUnsavedChanges({
     dirty: sandboxDirty,
     pending: sandboxBusy,
-    description: 'Thông tin tài khoản chuyển khoản chưa được gửi.',
+    description: 'Giao dịch thử nghiệm chưa được gửi.',
   });
   const close = () => {
     if (!sandboxBusy) changes.confirmDiscard(onClose);
@@ -209,6 +209,7 @@ export function PaymentDialog({ id, onClose }: { id: number; onClose: () => void
             <SandboxPaymentForm
               id={id}
               version={detail.data.version}
+              amount={instruction.amount ?? detail.data.declaredAmount}
               expired={expired}
               onDirty={setSandboxDirty}
               onBusy={setSandboxBusy}

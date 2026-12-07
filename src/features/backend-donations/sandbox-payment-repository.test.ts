@@ -3,7 +3,6 @@ import { beginTokenSession, endTokenSession } from '@/shared/api/token-session';
 import {
   sandboxPaymentApi,
   sandboxPaymentSchema,
-  sandboxSender,
 } from './sandbox-payment-repository';
 
 beforeEach(() => {
@@ -20,17 +19,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
-it.each(['', '12345', '123456x', '123 456', '123456789012345678901234567890123'])(
-  'rejects invalid fake sender %s',
-  (value) => {
-    expect(sandboxSender.safeParse(value).success).toBe(false);
-  },
-);
-it('preserves leading zeros and sends no recipient, amount, code or provider credentials', async () => {
+it('sends only the version and accepts a null sender', async () => {
   const value = {
     id: 1,
     status: 'SUBMITTED',
-    senderAccountNumber: '0000123456',
+    senderAccountNumber: null,
     amount: 200000,
     issuedAt: '2026-11-16T15:00:00',
   };
@@ -41,7 +34,7 @@ it('preserves leading zeros and sends no recipient, amount, code or provider cre
   expect(
     await sandboxPaymentApi.submit(
       55,
-      { expectedVersion: 2, senderAccountNumber: '0000123456' },
+      { expectedVersion: 2 },
       'test-key',
     ),
   ).toEqual(value);
@@ -49,7 +42,6 @@ it('preserves leading zeros and sends no recipient, amount, code or provider cre
   expect(String(url)).toBe('https://api.example.test/api/v1/donations/55/sandbox-payments');
   expect(JSON.parse(init!.body as string)).toEqual({
     expectedVersion: 2,
-    senderAccountNumber: '0000123456',
   });
   expect(new Headers(init!.headers).get('Idempotency-Key')).toBe('test-key');
 });
