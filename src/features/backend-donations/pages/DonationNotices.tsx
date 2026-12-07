@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ApiError } from '@/shared/api/client';
+import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { HandHeart } from 'lucide-react';
 import { useApiClan } from '@/features/backend-workspace/clan-context';
@@ -21,10 +24,11 @@ export function DonationNotices() {
   const { userId } = useApiClan();
   const client = useQueryClient();
   const navigate = useNavigate();
-  const key = ['api', userId, 'donation-notices'];
+  const [page, setPage] = useState(0);
+  const key = ['api', userId, 'donation-notices', page];
   const notices = useQuery({
     queryKey: key,
-    queryFn: ({ signal }) => donationApi.notices(0, signal),
+    queryFn: ({ signal }) => donationApi.notices(page, signal),
     retry: false,
   });
   const read = useMutation({
@@ -34,6 +38,7 @@ export function DonationNotices() {
   const items = notices.data?.content ?? [];
   const open = useMutation({
     mutationFn: async (item: (typeof items)[number]) => {
+      const epoch = tokenSessionEpoch();
       const params = new URLSearchParams();
       if (item.kind === 'CAMPAIGN_OPENED' && item.clanId && item.campaignId) {
         await donationApi.campaign(item.clanId, item.campaignId);
@@ -45,15 +50,27 @@ export function DonationNotices() {
           throw new Error('Thông báo không khớp dòng họ.');
         params.set('clanId', String(donation.clanId));
         params.set('donationId', String(donation.id));
+        if (item.kind === 'CAMPAIGN_CANCELLED' && donation.campaignId) {
+          try {
+            await donationApi.campaign(donation.clanId, donation.campaignId);
+            params.delete('donationId');
+            params.set('campaignId', String(donation.campaignId));
+          } catch (error) {
+            // A donor may retain access to private financial history after losing campaign access.
+            if (!(error instanceof ApiError) || ![403, 404].includes(error.status)) throw error;
+          }
+        }
         if (item.refundRequestId) params.set('refundRequestId', String(item.refundRequestId));
         if (item.issueId) params.set('issueId', String(item.issueId));
       } else {
         throw new Error('Không còn đối tượng để mở.');
       }
+      if (tokenSessionEpoch() !== epoch) throw new Error('Phiên đăng nhập đã thay đổi.');
       if (item.status !== 'READ') await donationApi.markRead(item.id);
-      return params.toString();
+      return { search: params.toString(), epoch };
     },
-    onSuccess: (search) => {
+    onSuccess: ({ search, epoch }) => {
+      if (tokenSessionEpoch() !== epoch) return;
       void client.invalidateQueries({ queryKey: ['api', userId, 'donation-notices'] });
       navigate({ pathname: '/donations', search });
     },
@@ -75,32 +92,33 @@ export function DonationNotices() {
         />
       ) : items.length ? (
         <ul>
-          {items.slice(0, 6).map((item) => {
+          {items.map((item) => {
             const unread = item.status !== 'READ';
             return (
               <li key={item.id} className={unread ? 'is-unread' : undefined}>
-                <span className="api-donation-notice-icon" aria-hidden="true">
-                  <HandHeart size={16} />
-                </span>
-                <span>
-                  <button
-                    type="button"
-                    className="api-donation-notice-read"
-                    disabled={open.isPending || read.isPending}
-                    onClick={() => open.mutate(item)}
-                  >
-                    <strong>{noticeText(item.kind)}</strong> · Xem chi tiết
-                  </button>
-                  <small>
-                    <time dateTime={item.createdAt}>{shortStamp(item.createdAt)}</time>
-                    {unread ? ' · Chưa đọc' : ''}
-                  </small>
-                </span>
+                <button
+                  type="button"
+                  className="api-donation-notice-open"
+                  disabled={open.isPending || read.isPending}
+                  onClick={() => open.mutate(item)}
+                >
+                  <span className="api-donation-notice-icon" aria-hidden="true">
+                    <HandHeart size={16} />
+                  </span>
+                  <span>
+                    <strong>{noticeText(item.kind)}</strong>
+                    <small>
+                      <time dateTime={item.createdAt}>{shortStamp(item.createdAt)}</time>
+                      {unread ? ' · Chưa đọc' : ''}
+                    </small>
+                    <small>Xem chi tiết</small>
+                  </span>
+                </button>
                 {unread && (
                   <button
                     type="button"
                     className="api-donation-notice-read"
-                    disabled={read.isPending}
+                    disabled={read.isPending || open.isPending}
                     onClick={() => read.mutate(item.id)}
                   >
                     Đã đọc
@@ -114,6 +132,14 @@ export function DonationNotices() {
         <p className="api-donation-notices-empty">
           Thông báo đợt mới và cập nhật khoản đóng góp sẽ hiện ở đây.
         </p>
+      )}
+      {notices.data && (page > 0 || !notices.data.last) && (
+        <div className="api-donation-actions">
+          <button type="button" className="button button-secondary" disabled={page === 0}
+            onClick={() => setPage(page - 1)}>Trang trước</button>
+          <button type="button" className="button button-secondary" disabled={notices.data.last}
+            onClick={() => setPage(page + 1)}>Trang tiếp</button>
+        </div>
       )}
       {open.isError && <WorkspaceProblem error={open.error} scope="đối tượng thông báo" compact />}
       {read.isError && <WorkspaceProblem error={read.error} scope="thông báo này" compact />}

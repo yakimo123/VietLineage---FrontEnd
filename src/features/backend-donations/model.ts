@@ -159,6 +159,12 @@ export const noticeSchema = z.object({
   title: z.string(),
   status: z.enum(['SENT', 'READ']),
   createdAt: z.string(),
+}).superRefine((value, context) => {
+  const valid = value.kind === 'CAMPAIGN_OPENED'
+    ? value.clanId != null && value.campaignId != null && value.donationId == null &&
+      value.refundRequestId == null && value.issueId == null
+    : value.donationId != null && value.campaignId == null;
+  if (!valid) context.addIssue({ code: 'custom', message: 'Đích thông báo không hợp lệ.' });
 });
 export const proofSchema = z.object({
   id: apiId,

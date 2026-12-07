@@ -156,7 +156,9 @@ export function ApiDonationsPage() {
   const [status, setStatus] = useState<StatusFilter>('all');
   const [campaignFilter, setCampaignFilter] = useState('all');
   const now = vietnamWallClock(new Date());
-  const selected = list.find((campaign) => campaign.id === (selectedId ?? targetCampaign)) ?? preferred(list, now);
+  const selected = targetCampaign && selectedId === null
+    ? linkedCampaign.data
+    : list.find((campaign) => campaign.id === selectedId) ?? preferred(list, now);
   const fundList = funds.data?.items ?? [];
 
   const myHere = (mine.data?.items ?? []).filter((item) => item.clanId === clanId);
@@ -776,6 +778,12 @@ export function ApiDonationsPage() {
         </div>
       )}
 
+      {targetCampaign && linkedCampaign.isPending && (
+        <WorkspaceSkeleton rows={2} label="Đang mở đợt đóng góp…" />
+      )}
+      {targetDonation && linkedDonation.isPending && (
+        <WorkspaceSkeleton rows={2} label="Đang mở khoản đóng góp…" />
+      )}
       {targetCampaign && linkedCampaign.isError && (
         <WorkspaceProblem error={linkedCampaign.error} scope="đợt đóng góp từ thông báo" />
       )}

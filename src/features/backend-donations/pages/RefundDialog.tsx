@@ -275,7 +275,7 @@ export function RefundDialog({
                 <strong>{moneyLabel(query.data.donation.reservedRefundAmount)}</strong>
               </span>
             </div>
-            {donor && available > 0 && !currentPending && (
+            {!targetRequestId && donor && available > 0 && !currentPending && (
               <form
                 className="donation-form refund-request-form"
                 noValidate

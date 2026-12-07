@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Bell,
   ChevronDown,
   ChevronRight,
   HelpCircle,
@@ -19,6 +20,7 @@ import { MOTION_EASE, motionAllowed } from '@/shared/lib/motion';
 import { preloadScreen } from '@/shared/lib/screen-preload';
 import { intentProps } from '@/shared/lib/intent';
 import { ScreenTransition } from '@/shared/lib/shared-transition';
+import './donation-unread.css';
 
 export type ShellNavItem = {
   to: string;
@@ -99,6 +101,8 @@ export function StitchShell({
   supportText,
   beforeMain,
   outletKey,
+  showDonationBell = false,
+  unreadDonationCount,
   children,
 }: {
   navigation: ShellNavItem[];
@@ -113,6 +117,8 @@ export function StitchShell({
   beforeMain?: ReactNode;
   /** Remounts the routed page when its data scope changes (account, clan). */
   outletKey?: string;
+  showDonationBell?: boolean;
+  unreadDonationCount?: number;
   /** Replaces the routed page, e.g. while a server scope is still being chosen. */
   children?: ReactNode;
 }) {
@@ -234,6 +240,9 @@ export function StitchShell({
                   <Icon size={18} />
                   <span>{label}</span>
                   {note && <small className="nav-item-note">{note}</small>}
+                  {to === '/notifications' && (unreadDonationCount ?? 0) > 0 && (
+                    <span className="donation-unread-dot" title={`${unreadDonationCount} thông báo đóng góp chưa đọc`} />
+                  )}
                 </>
               );
               if (disabled) {
@@ -377,6 +386,12 @@ export function StitchShell({
       <div className="workspace">
         <header className="app-topbar">
           <Brand />
+          {showDonationBell && (
+            <Link to="/notifications" className="icon-button donation-bell" aria-label="Thông báo đóng góp">
+              <Bell size={22} />
+              {(unreadDonationCount ?? 0) > 0 && <span className="donation-unread-dot" />}
+            </Link>
+          )}
           <button
             className="icon-button"
             aria-label="Mở menu"

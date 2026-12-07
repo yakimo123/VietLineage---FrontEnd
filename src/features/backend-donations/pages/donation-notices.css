@@ -70,3 +70,30 @@
     animation: none;
   }
 }
+
+.api-donation-notice-open {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.api-donation-notice-open > span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.api-donation-notice-open:hover strong {
+  text-decoration: underline;
+}
+.api-donation-notice-open:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
