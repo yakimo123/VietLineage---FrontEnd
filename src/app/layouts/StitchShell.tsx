@@ -241,7 +241,10 @@ export function StitchShell({
                   <span>{label}</span>
                   {note && <small className="nav-item-note">{note}</small>}
                   {to === '/notifications' && (unreadDonationCount ?? 0) > 0 && (
-                    <span className="donation-unread-dot" title={`${unreadDonationCount} thông báo đóng góp chưa đọc`} />
+                    <span
+                      className="donation-unread-dot"
+                      title={`${unreadDonationCount} thông báo đóng góp chưa đọc`}
+                    />
                   )}
                 </>
               );
@@ -387,7 +390,11 @@ export function StitchShell({
         <header className="app-topbar">
           <Brand />
           {showDonationBell && (
-            <Link to="/notifications" className="icon-button donation-bell" aria-label="Thông báo đóng góp">
+            <Link
+              to="/notifications"
+              className="icon-button donation-bell"
+              aria-label="Thông báo đóng góp"
+            >
               <Bell size={22} />
               {(unreadDonationCount ?? 0) > 0 && <span className="donation-unread-dot" />}
             </Link>

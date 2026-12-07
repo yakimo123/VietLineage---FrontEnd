@@ -129,20 +129,23 @@ export function ApiDonationsPage() {
   const queryClient = useQueryClient();
   const campaigns = useCampaigns(clanId);
   const listed = campaigns.data?.items ?? [];
-  const list = linkedCampaign.data && !listed.some((item) => item.id === linkedCampaign.data?.id)
-    ? [linkedCampaign.data, ...listed]
-    : listed;
+  const list =
+    linkedCampaign.data && !listed.some((item) => item.id === linkedCampaign.data?.id)
+      ? [linkedCampaign.data, ...listed]
+      : listed;
   const summaries = useSummaries(clanId, list);
   const funds = useFunds(clanId, owner);
   const ledger = useClanLedger(clanId, owner);
   const mine = useMyDonations();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [localDialog, setDialog] = useState<Dialog | null>(null);
-  const dialog: Dialog | null = localDialog ?? (linkedDonation.data && isOwner !== undefined
-    ? targetRefund
-      ? { kind: 'refund', donationId: linkedDonation.data.id, refundRequestId: targetRefund }
-      : { kind: 'detail', donation: linkedDonation.data, issueId: targetIssue ?? undefined }
-    : null);
+  const dialog: Dialog | null =
+    localDialog ??
+    (linkedDonation.data && isOwner !== undefined
+      ? targetRefund
+        ? { kind: 'refund', donationId: linkedDonation.data.id, refundRequestId: targetRefund }
+        : { kind: 'detail', donation: linkedDonation.data, issueId: targetIssue ?? undefined }
+      : null);
   const closeDialog = () => {
     setDialog(null);
     if (targetDonation) {
@@ -156,9 +159,10 @@ export function ApiDonationsPage() {
   const [status, setStatus] = useState<StatusFilter>('all');
   const [campaignFilter, setCampaignFilter] = useState('all');
   const now = vietnamWallClock(new Date());
-  const selected = targetCampaign && selectedId === null
-    ? linkedCampaign.data
-    : list.find((campaign) => campaign.id === selectedId) ?? preferred(list, now);
+  const selected =
+    targetCampaign && selectedId === null
+      ? linkedCampaign.data
+      : (list.find((campaign) => campaign.id === selectedId) ?? preferred(list, now));
   const fundList = funds.data?.items ?? [];
 
   const myHere = (mine.data?.items ?? []).filter((item) => item.clanId === clanId);
@@ -832,11 +836,7 @@ export function ApiDonationsPage() {
           onSaved={(saved, text) => finish(text, saved.id)}
         />
       ) : dialog?.kind === 'fund' ? (
-        <FundDialog
-          fund={dialog.fund}
-          onClose={closeDialog}
-          onSaved={(text) => finish(text)}
-        />
+        <FundDialog fund={dialog.fund} onClose={closeDialog} onSaved={(text) => finish(text)} />
       ) : dialog?.kind === 'detail' ? (
         <DonationDetailDialog
           key={`${userId}:${clanId}:${dialog.donation.id}`}

@@ -148,7 +148,9 @@ function ScopedProvider({ userId, children }: { userId: string; children: ReactN
   const treeLink = location.pathname === '/tree';
   const donationLink = location.pathname === '/donations';
   const requestedId =
-    memberLink || treeLink || donationLink ? Number(new URLSearchParams(location.search).get('clanId')) : 0;
+    memberLink || treeLink || donationLink
+      ? Number(new URLSearchParams(location.search).get('clanId'))
+      : 0;
   const requestedClan = Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : null;
   const client = useQueryClient();
   const [clanId, setClanId] = useState<number | null>(

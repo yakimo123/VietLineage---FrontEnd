@@ -480,14 +480,13 @@ export function PlanEditor({
   const command = usePlatformCommand();
   const refresh = useRefreshPlatform();
   const [draft, setDraft] = useState(() => planDraft(plan));
-  const [aiPackage, setAiPackage] = useState(
-    () =>
-      Boolean(
-        plan &&
-          plan.terms.maxTrees === 0 &&
-          plan.terms.maxMembers === 0 &&
-          plan.terms.maxRetroRestorations > 0,
-      ),
+  const [aiPackage, setAiPackage] = useState(() =>
+    Boolean(
+      plan &&
+      plan.terms.maxTrees === 0 &&
+      plan.terms.maxMembers === 0 &&
+      plan.terms.maxRetroRestorations > 0,
+    ),
   );
   const toggleAiPackage = (checked: boolean) => {
     setAiPackage(checked);

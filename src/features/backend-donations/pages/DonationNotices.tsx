@@ -135,10 +135,22 @@ export function DonationNotices() {
       )}
       {notices.data && (page > 0 || !notices.data.last) && (
         <div className="api-donation-actions">
-          <button type="button" className="button button-secondary" disabled={page === 0}
-            onClick={() => setPage(page - 1)}>Trang trước</button>
-          <button type="button" className="button button-secondary" disabled={notices.data.last}
-            onClick={() => setPage(page + 1)}>Trang tiếp</button>
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={page === 0}
+            onClick={() => setPage(page - 1)}
+          >
+            Trang trước
+          </button>
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={notices.data.last}
+            onClick={() => setPage(page + 1)}
+          >
+            Trang tiếp
+          </button>
         </div>
       )}
       {open.isError && <WorkspaceProblem error={open.error} scope="đối tượng thông báo" compact />}
