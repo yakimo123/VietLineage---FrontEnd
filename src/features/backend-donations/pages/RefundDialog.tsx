@@ -49,12 +49,14 @@ type Action = {
 
 export function RefundDialog({
   id,
+  targetRequestId,
   owner,
   donor,
   onClose,
   onChanged,
 }: {
   id: number;
+  targetRequestId?: number;
   owner: boolean;
   donor: boolean;
   onClose: () => void;
@@ -77,12 +79,19 @@ export function RefundDialog({
   const [lastSimulationId, setLastSimulationId] = useState<number | null>(null);
   const [openedAt] = useState(() => Date.now());
   const query = useQuery({
-    queryKey: ['api', userId, 'donation-refunds', id, page],
+    queryKey: ['api', userId, 'donation-refunds', id, page, targetRequestId],
     queryFn: async ({ signal }) => {
-      const [donation, refunds] = await Promise.all([
-        donationApi.detail(id, signal),
-        donationApi.refunds(id, page, signal),
-      ]);
+      const donation = await donationApi.detail(id, signal);
+      let refunds = await donationApi.refunds(id, targetRequestId ? 0 : page, signal);
+      if (targetRequestId) {
+        for (let next = 1; next < 100 && !refunds.last &&
+          !refunds.content.some((request) => request.id === targetRequestId); next += 1) {
+          refunds = await donationApi.refunds(id, next, signal);
+        }
+        const target = refunds.content.find((request) => request.id === targetRequestId);
+        if (!target) throw new Error('Không tìm thấy yêu cầu hoàn tiền từ thông báo.');
+        refunds = { ...refunds, content: [target], last: true };
+      }
       if (donation.clanId !== clanId) throw new Error('Khoản đóng góp thuộc dòng họ khác.');
       const transfers = await Promise.all(
         refunds.content.map(async (request) => ({

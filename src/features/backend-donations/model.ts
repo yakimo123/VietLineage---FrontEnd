@@ -150,7 +150,11 @@ export const instructionsSchema = z
   });
 export const noticeSchema = z.object({
   id: apiId,
-  donationId: apiId,
+  donationId: apiId.nullish(),
+  clanId: apiId.nullish(),
+  campaignId: apiId.nullish(),
+  refundRequestId: apiId.nullish(),
+  issueId: apiId.nullish(),
   kind: z.string(),
   title: z.string(),
   status: z.enum(['SENT', 'READ']),

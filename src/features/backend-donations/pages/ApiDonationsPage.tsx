@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { donationApi } from '../repository';
 import {
   ArrowRight,
   BookOpen,
@@ -49,13 +50,13 @@ import '@/features/donations/donations.css';
 import './api-donations.css';
 
 type Dialog =
-  | { kind: 'refund'; donationId: number }
+  | { kind: 'refund'; donationId: number; refundRequestId?: number }
   | { kind: 'payment'; donationId: number }
   | { kind: 'donate'; campaign: Campaign }
   | { kind: 'campaign'; campaign: Campaign | null }
   | { kind: 'fund'; fund: FundAccount | null }
   | { kind: 'state'; campaign: Campaign; action: 'open' | 'close' | 'cancel'; gaps: string[] }
-  | { kind: 'detail'; donation: Donation };
+  | { kind: 'detail'; donation: Donation; issueId?: number };
 type StatusFilter = 'all' | NonNullable<Donation['status']>;
 
 const artIcons = { heritage: Landmark, education: BookOpen, gathering: Users };
@@ -92,6 +93,31 @@ export function ApiDonationsPage() {
   const { clanId, clan, isOwner, userId } = useActiveClan();
   const owner = isOwner === true;
   const [searchParams, setSearchParams] = useSearchParams();
+  const linkId = (key: string) => {
+    const raw = searchParams.get(key);
+    const id = Number(raw);
+    return raw && Number.isSafeInteger(id) && id > 0 ? id : null;
+  };
+  const targetCampaign = linkId('campaignId');
+  const targetDonation = linkId('donationId');
+  const targetRefund = linkId('refundRequestId');
+  const targetIssue = linkId('issueId');
+  const linkedCampaign = useQuery({
+    queryKey: ['api', userId, 'donation-notice-campaign', clanId, targetCampaign],
+    queryFn: ({ signal }) => donationApi.campaign(clanId, targetCampaign!, signal),
+    enabled: targetCampaign !== null,
+    retry: false,
+  });
+  const linkedDonation = useQuery({
+    queryKey: ['api', userId, 'donation-notice-detail', clanId, targetDonation],
+    queryFn: async ({ signal }) => {
+      const value = await donationApi.detail(targetDonation!, signal);
+      if (value.clanId !== clanId) throw new Error('Khoản đóng góp thuộc dòng họ khác.');
+      return value;
+    },
+    enabled: targetDonation !== null,
+    retry: false,
+  });
   const activeTab: 'campaigns' | 'banking' =
     owner && searchParams.get('tab') === 'banking' ? 'banking' : 'campaigns';
   const openTab = (next: 'campaigns' | 'banking') => {
@@ -102,19 +128,35 @@ export function ApiDonationsPage() {
   };
   const queryClient = useQueryClient();
   const campaigns = useCampaigns(clanId);
-  const list = campaigns.data?.items ?? [];
+  const listed = campaigns.data?.items ?? [];
+  const list = linkedCampaign.data && !listed.some((item) => item.id === linkedCampaign.data?.id)
+    ? [linkedCampaign.data, ...listed]
+    : listed;
   const summaries = useSummaries(clanId, list);
   const funds = useFunds(clanId, owner);
   const ledger = useClanLedger(clanId, owner);
   const mine = useMyDonations();
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [localDialog, setDialog] = useState<Dialog | null>(null);
+  const dialog: Dialog | null = localDialog ?? (linkedDonation.data && isOwner !== undefined
+    ? targetRefund
+      ? { kind: 'refund', donationId: linkedDonation.data.id, refundRequestId: targetRefund }
+      : { kind: 'detail', donation: linkedDonation.data, issueId: targetIssue ?? undefined }
+    : null);
+  const closeDialog = () => {
+    setDialog(null);
+    if (targetDonation) {
+      const next = new URLSearchParams(searchParams);
+      ['donationId', 'refundRequestId', 'issueId'].forEach((key) => next.delete(key));
+      setSearchParams(next, { replace: true });
+    }
+  };
   const [notice, setNotice] = useState('');
   const [pledgeClosed, setPledgeClosed] = useState(false);
   const [status, setStatus] = useState<StatusFilter>('all');
   const [campaignFilter, setCampaignFilter] = useState('all');
   const now = vietnamWallClock(new Date());
-  const selected = list.find((campaign) => campaign.id === selectedId) ?? preferred(list, now);
+  const selected = list.find((campaign) => campaign.id === (selectedId ?? targetCampaign)) ?? preferred(list, now);
   const fundList = funds.data?.items ?? [];
 
   const myHere = (mine.data?.items ?? []).filter((item) => item.clanId === clanId);
@@ -143,7 +185,7 @@ export function ApiDonationsPage() {
   );
 
   const finish = (text: string, select?: number) => {
-    setDialog(null);
+    closeDialog();
     setNotice(text);
     if (select) setSelectedId(select);
     void queryClient.invalidateQueries({
@@ -734,13 +776,20 @@ export function ApiDonationsPage() {
         </div>
       )}
 
+      {targetCampaign && linkedCampaign.isError && (
+        <WorkspaceProblem error={linkedCampaign.error} scope="đợt đóng góp từ thông báo" />
+      )}
+      {targetDonation && linkedDonation.isError && (
+        <WorkspaceProblem error={linkedDonation.error} scope="khoản đóng góp từ thông báo" />
+      )}
       {dialog?.kind === 'refund' ? (
         <RefundDialog
           key={`${userId}:${clanId}:${dialog.donationId}`}
           id={dialog.donationId}
+          targetRequestId={dialog.refundRequestId}
           owner={owner}
           donor={myHere.some((d) => d.id === dialog.donationId)}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onChanged={() =>
             void queryClient.invalidateQueries({
               predicate: (q) =>
@@ -754,13 +803,13 @@ export function ApiDonationsPage() {
         <PaymentDialog
           key={`${userId}:${clanId}:${dialog.donationId}`}
           id={dialog.donationId}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
         />
       ) : dialog?.kind === 'donate' ? (
         <DonateDialog
           campaign={dialog.campaign}
           knownUnavailable={pledgeClosed}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onDone={(text, donationId) => {
             finish(text);
             setDialog({ kind: 'payment', donationId });
@@ -771,23 +820,24 @@ export function ApiDonationsPage() {
         <CampaignDialog
           campaign={dialog.campaign}
           funds={fundList}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onSaved={(saved, text) => finish(text, saved.id)}
         />
       ) : dialog?.kind === 'fund' ? (
         <FundDialog
           fund={dialog.fund}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onSaved={(text) => finish(text)}
         />
       ) : dialog?.kind === 'detail' ? (
         <DonationDetailDialog
           key={`${userId}:${clanId}:${dialog.donation.id}`}
           donation={dialog.donation}
+          targetIssueId={dialog.issueId}
           campaign={list.find((item) => item.id === dialog.donation.campaignId)}
           owner={owner}
           mine={!owner || myHere.some((own) => own.id === dialog.donation.id)}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onChanged={(text) => finish(text)}
           onPayment={() => setDialog({ kind: 'payment', donationId: dialog.donation.id })}
         />
@@ -796,7 +846,7 @@ export function ApiDonationsPage() {
           campaign={dialog.campaign}
           action={dialog.action}
           gaps={dialog.gaps}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
           onDone={(text) => finish(text)}
         />
       ) : null}
