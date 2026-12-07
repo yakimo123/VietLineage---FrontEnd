@@ -1,6 +1,6 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
-Cập nhật: **07/12/2026 — Codex: mở rộng tùy chỉnh xưng hô 65 quan hệ/9 nhóm; lưu thật H2 đạt. Còn lỗi tràn ngang 390px, chưa hoàn tất nghiệm thu mobile. Xem mục cuối.**
+Cập nhật: **07/12/2026 — Claude: soát push `482d000`/`ed5aa5e` của AI khác, sửa chữ tài chính và các bài E2E theo chữ mới; kéo main lên `b3672db` (PR #22) rồi làm xanh lint, format, typecheck: xóa 2 tệp `tmp-*.cjs`, format 13 tệp, sửa `tsc` do PR #22 (build đang hỏng), thêm đường giả `unread-count` cho E2E, cập nhật bài kiểm 36 màn sau khi bỏ trang Google riêng. Rồi sửa 5 bài E2E đỏ sẵn theo giao diện mới. Duy cho push: ghép lên `a9882c4` (PR #23 của Phong), đẩy thẳng main 7 commit từ `97285df`. Xem mục cuối.**
 
 ## 17/11/2026 — Pull FE và nối mua gói SePay
 
@@ -2851,10 +2851,9 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Live Chromium 1280×720 với H2 cô lập 18083/FE5210: tài khoản và cây thử seed qua harness; nhập FATHER trên UI → lưu → API read-back → reload giữ đúng giá trị. Không route intercept, không truy cập production. Evidence ở BE target/kinship-live-1280.png. H2 không có catalog gói, nên tạo cây qua API trả503; harness seed cây riêng để kiểm luồng settings đã có cây.
 - Chưa commit/push/deploy. Cần hoàn tất sửa mobile và kiểm migration PostgreSQL trước nghiệm thu triển khai. Backend ruleset không đoán giới tính/nhánh/thứ bậc khi dữ kiện chưa đủ.
 
-
 ## Donation notification deep links — 07/12/2026
-Branch `feat/donation-notification-deep-links`: API notices now support campaign targets plus journal refund/issue IDs; clickable notice rows resolve through BE, switch clan scope, open exact refund/issue, and show unread donation badge in API shell. Added schema regression tests. No local npm dependencies or live BE here; run all seven FE gates, API browser contracts and cross-clan checks before PR. No main push or PR.
 
+Branch `feat/donation-notification-deep-links`: API notices now support campaign targets plus journal refund/issue IDs; clickable notice rows resolve through BE, switch clan scope, open exact refund/issue, and show unread donation badge in API shell. Added schema regression tests. No local npm dependencies or live BE here; run all seven FE gates, API browser contracts and cross-clan checks before PR. No main push or PR.
 
 ## 2026-12-07 — SePay Sandbox payment simplification
 
@@ -2865,3 +2864,41 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - Diagnostic 47765494476: typecheck PASS; full lint FAIL (23 errors in pre-existing tmp-evidence-ui.cjs and tmp-r2-upload.cjs, untouched). Exact Prettier output applied to two test files. Standard CI gates unchanged. Targeted checks remain separate.
 
 - Diagnostic 47765858401 on f118206c contains targeted lint, unit/build/browser checks. At handoff it had started but results were not yet verified. Removed the temporary diagnostic workflow; standard CI unchanged. Do not merge until required checks and separate live Sandbox acceptance are reviewed.
+
+## Claude — 07/12/2026: sửa chữ tài chính sau soát push, làm xanh CI main sau PR #22
+
+- Duy yêu cầu: soát 3 commit AI khác push thẳng main (FE `482d000`, `ed5aa5e`; MB `97709d9`), rồi "Sửa 1–5"; sau đó "Sửa luôn" lỗi lint/format có sẵn trên main; rồi "Sửa luôn" 5 bài E2E đỏ sẵn theo giao diện mới (giao diện của Hùng là cố ý). Commit/push: Duy bảo "push"; ghép lên `a9882c4` rồi đẩy thẳng main `97285df`, `a91f7b5`, `4c0e03d`, `5b61266`, `81ff3fc`, `e90fc6c` và commit bàn giao này.
+- Đã kéo main local từ `ed5aa5e` lên `b3672db` (PR #22, liên kết thông báo đóng góp), rồi trước khi push lên `a9882c4` (PR #23 của Phong, giao dịch thử SePay). Lần sau chỉ xung đột `AI_HANDOFF.md` (giữ cả hai mục) và `BackendDonationsPanel.tsx`.
+- Đã đổi:
+  - `src/features/backend-event-finance/finance-text.ts`: nhãn nguồn `SEPAY`/`SEPAY_SANDBOX` thành "Hệ thống tự ghi nhận". Ô "Cách đóng" của danh sách đóng góp hết lặp "Chuyển khoản / Chuyển khoản ngân hàng".
+  - `src/features/backend-donations/pages/RefundDialog.tsx`: khi đã duyệt mà không có hoàn tiền tự động, câu không còn bảo "ghi nhận biên nhận bên dưới" (không có ô đó). Nay bảo chuyển khoản hoàn trực tiếp cho người đóng góp.
+  - `tests/e2e/backend-donation-sepay.spec.ts`, `tests/e2e/backend-event-finance.spec.ts`: 4 bài đỏ vì `482d000` đổi chữ, nay chờ chữ mới.
+  - Xóa `tmp-evidence-ui.cjs` và `tmp-r2-upload.cjs`: script thử của OpenCode, commit nhầm ở `ec2b8da`, đọc tệp Temp của máy khác, không chứa khóa. Hết 23 lỗi lint.
+  - Prettier cho 12 tệp code và `AI_HANDOFF.md`; `prettier --debug-check` xác nhận cây mã không đổi.
+  - `src/features/backend-donations/BackendDonationsPanel.tsx`: PR #22 cho `donationId` của thông báo được rỗng, làm `tsc` đỏ nên `npm run build` (và deploy Vercel) hỏng. PR #23 của Phong đã sửa đủ hơn (thông báo mở đợt có nút "Xem đợt đóng góp"), nên lấy bản của Phong, bỏ bản sửa của Claude.
+  - `tests/support/stitch-replay.ts`, `tests/support/stitch-api-fixture.ts`: PR #22 cho thanh trên cùng gọi `GET /donations/notifications/unread-count` ở mọi trang. Dữ liệu giả chưa có đường này nên các bài kiểm "không đọc lạ" đỏ hàng loạt. Nay mặc định trả 0; bài nào cần thì tự trả lời.
+  - `tests/e2e/deep-ui-audit.spec.ts`: `ed5aa5e` cho `/login/google` và `/register/google` chuyển thẳng về `/login`, `/register`. Bài kiểm 36 màn bỏ qua hai màn này (màn 13 và 15); `backend-google-link` và `desktop-navigation` đã kiểm việc chuyển hướng.
+  - `tests/e2e/backend-clan-website.spec.ts`, theo `ec2b8da`:
+    - Mẫu do quản trị hệ thống tạo được hiện nếu bố cục (`configuration.layout`) vẽ được. Mẫu giả "Đèn neon" chép bố cục HERITAGE nên thành radio thứ 7. Nay nó có bố cục lạ `NEON`, bài vẫn kiểm "mẫu không vẽ được thì không hiện" (6 radio).
+    - Màu nền đã lưu thắng nền sơn son của mẫu (unit test `theme-presentation.test.ts`). Bài trang khách Cổ trang nay chờ nền kem đã lưu `rgb(255, 245, 221)`.
+  - `tests/e2e/backend-platform.spec.ts`, theo `167f257` (tách tab):
+    - Đơn mua gói và kết quả thanh toán nằm ở tab "Thanh toán", yêu cầu phục hồi ảnh ở tab "Phục hồi ảnh AI". Bài mở đúng tab và tìm khối theo tiêu đề (hàm `block`), không theo thứ tự. Bài lỗi máy chủ còn kiểm nút "Thử lại" và khối thanh toán bên cạnh vẫn hiện.
+    - Ô "Lượt phục hồi ảnh AI" lấy theo nhãn chính xác: ô chọn "gói mua thêm lượt phục hồi ảnh AI" mới cũng chứa chữ này. Dữ liệu gửi đi không đổi.
+- Kiểm tra:
+  - 7 cổng: typecheck, lint, prettier `--end-of-line auto` sạch; vitest 1486/1486; build, build:mock, check:api-build đạt.
+  - 58 tệp API như CI (ci-like 5174, 4 worker): 451 qua, 8 bỏ qua, 6 đỏ.
+    - 5 bài đỏ sẵn trên `b3672db` gốc (đã chạy đối chiếu), nay đã sửa test: `backend-clan-website.spec.ts:1006`, `:1432` (mẫu giao diện: 7 mẫu thay vì 6, nền Cổ trang khác) và `backend-platform.spec.ts:595`, `:641`, `:777` (trang quản trị đã tách tab, nhãn "Lượt phục hồi ảnh AI" khớp 2 ô).
+    - `backend-relationship-edit.spec.ts:349` chập chờn khi máy tải nặng: chạy lại 3/3, cả tệp 10/10.
+  - Mock desktop (4273): 316 qua, 492 bỏ qua, 0 đỏ. Trước khi sửa `deep-ui-audit` có 5 đỏ.
+  - Sau khi sửa 5 bài: chạy lại `backend-clan-website` và `backend-platform` như CI: 43/43 qua. Typecheck, lint, prettier sạch. Mock không chạy lại: hai tệp này bỏ qua ở mock.
+  - Rồi chạy đủ 58 tệp API như CI (52 tệp encoder tắt + 6 tệp cây encoder bật, 4 worker): 456 qua, 8 bỏ qua, 1 đỏ. Bài đỏ là `backend-relationship-edit.spec.ts:349`, hết giờ khi máy tải nặng (ô chọn người bị vẽ lại liên tục); chạy riêng cả tệp 10/10, bài đó 3/3.
+  - Trên cây cuối sau khi ghép `a9882c4`: lint, prettier, typecheck sạch; vitest 1481/1481 (PR #23 bỏ 5 ca kiểm số tài khoản người chuyển); build, build:mock, check:api-build đạt; 58 tệp API như CI 457 qua, 8 bỏ qua, 0 đỏ; mock 316 qua, 492 bỏ qua, 0 đỏ.
+- Mobile: nhánh local `fix/mobile-copy-review-2026-12-07` bỏ ô "Môi trường" khi tạo kế hoạch và sửa chữ bảng hoàn tiền. Chi tiết ở `memory.md` của repo MB.
+- Còn dở / rủi ro:
+  - www.giaphaviet.site vẫn chạy bản cũ: Vercel chặn deploy commit của Duy, Hùng phải tự deploy.
+  - Phong làm tiếp nhánh PR #22 thì kéo main mới trước, vì các tệp của PR #22 đã được format.
+  - `environmentLabels` trong `finance-text.ts` không còn nơi dùng, để nguyên.
+  - Theo ghi chú của Phong, PR #23 cần BE `cf49ff9` cho giao dịch thử SePay. Docker demo chạy BE `44effb8`, chưa có commit đó. Chưa kiểm thật: đừng demo giao dịch thử SePay trên Docker bằng FE mới khi chưa thử.
+- Bước tiếp theo:
+  1. Hùng deploy bản main mới lên Vercel (Vercel chặn deploy commit của Duy).
+  2. Xem CI của lần push này trên GitHub Actions; repo từng hết phút Actions.
