@@ -229,7 +229,7 @@ export function ApiMemberDetailPage() {
 }
 
 function MemberProfile({ member, treeId }: { member: NativeMember; treeId: number }) {
-  const { clan, tree, isOwner, refresh } = useActiveClan();
+  const { clan, tree, isOwner, canManageMemberProfiles, refresh } = useActiveClan();
   const owner = isOwner === true;
   const warm = useMemberIntent();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -500,7 +500,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                 </Link>
                 <Link className="button button-secondary" to={`/members/${member.id}/edit`}>
                   <Pencil size={16} aria-hidden="true" />
-                  {owner ? 'Chỉnh sửa' : 'Đề xuất chỉnh sửa'}
+                  {canManageMemberProfiles ? 'Chỉnh sửa' : 'Đề xuất chỉnh sửa'}
                 </Link>
               </>
             )}
@@ -694,7 +694,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                 </p>
                 {!member.archived && (
                   <Link className="members-table-action" to={`/members/${member.id}/edit`}>
-                    {owner ? 'Bổ sung câu chuyện' : 'Đề xuất bổ sung câu chuyện'}
+                    {canManageMemberProfiles ? 'Bổ sung câu chuyện' : 'Đề xuất bổ sung câu chuyện'}
                     <ArrowRight size={15} />
                   </Link>
                 )}

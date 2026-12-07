@@ -384,14 +384,15 @@ function friendlySaveError(error: unknown) {
 }
 
 export function ApiMemberCreatePage() {
-  const { tree, isOwner } = useActiveClan();
+  const { tree, canManageMemberProfiles } = useActiveClan();
   if (!tree) return <TreeMissing title="Thêm thành viên" />;
-  if (isOwner === undefined) return <WorkspaceSkeleton rows={4} label="Đang kiểm tra quyền…" />;
-  if (!isOwner)
+  if (canManageMemberProfiles === undefined)
+    return <WorkspaceSkeleton rows={4} label="Đang kiểm tra quyền…" />;
+  if (!canManageMemberProfiles)
     return (
       <EmptyState
         icon={<LockKeyhole size={30} aria-hidden="true" />}
-        title="Chỉ quản trị viên dòng họ được thêm hồ sơ"
+        title="Chủ dòng họ hoặc quản lý được thêm hồ sơ"
         description="Bạn có thể gửi đề xuất chỉnh sửa trên hồ sơ có sẵn hoặc gửi phản ánh để quản trị viên bổ sung người còn thiếu."
         action={
           <Link className="button button-primary" to="/members">
@@ -406,7 +407,7 @@ export function ApiMemberCreatePage() {
 export function ApiMemberEditPage() {
   const { memberId: raw } = useParams();
   const memberId = /^[1-9]\d{0,15}$/.test(raw ?? '') ? Number(raw) : null;
-  const { tree, isOwner, userId } = useActiveClan();
+  const { tree, canManageMemberProfiles, userId } = useActiveClan();
   const profile = useQuery({
     ...memberProfileQuery(userId, memberId),
     enabled: memberId !== null,
@@ -425,7 +426,7 @@ export function ApiMemberEditPage() {
         }
       />
     );
-  if (profile.isPending || isOwner === undefined)
+  if (profile.isPending || canManageMemberProfiles === undefined)
     return <WorkspaceSkeleton rows={5} label="Đang tải hồ sơ…" />;
   // Keep a draft through a temporary read failure, but never retain private fields or a save
   // action after the server explicitly refuses this profile. Unmounting also discards its draft.
@@ -467,7 +468,7 @@ export function ApiMemberEditPage() {
   return (
     <MemberForm
       key={profile.data.id}
-      mode={isOwner ? 'edit' : 'propose'}
+      mode={canManageMemberProfiles ? 'edit' : 'propose'}
       treeId={tree.id}
       member={profile.data}
       onStale={() => void profile.refetch()}
@@ -489,10 +490,10 @@ function MemberForm({
 }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { refresh, userId } = useActiveClan();
+  const { refresh, userId, isOwner } = useActiveClan();
   const shortcut = useMemo(
-    () => (mode === 'create' ? memberShortcut(params, treeId) : null),
-    [mode, params, treeId],
+    () => (mode === 'create' && isOwner ? memberShortcut(params, treeId) : null),
+    [mode, params, treeId, isOwner],
   );
   const shortcutProfile = useQuery({
     queryKey: ['api', userId, 'member-shortcut', treeId, shortcut?.memberId],
@@ -1274,7 +1275,7 @@ function MemberForm({
                   )}
                 </label>
                 {/* Under the name and gender, so the name field never moves while typing. */}
-                {mode === 'create' && !draft.unknownName && (
+                {isOwner && mode === 'create' && !draft.unknownName && (
                   <DuplicateNameWarning
                     className="member-form-duplicate"
                     treeId={treeId}
@@ -1491,180 +1492,182 @@ function MemberForm({
               </label>
             </div>
           </section>
-          <section>
-            <h2 ref={relationHeading} tabIndex={-1} style={{ scrollMarginTop: 24 }}>
-              <GitFork size={21} />
-              Quan hệ gia đình
-            </h2>
-            {current &&
-              (current.parents.length > 0 ||
-                current.partners.length > 0 ||
-                current.children.length > 0) && (
-                <>
-                  <p className="muted member-form-helper">Quan hệ đã ghi nhận trong cây:</p>
-                  <ul className="api-relation-current">
-                    {[...current.parents, ...current.partners, ...current.children].map(
-                      ({ node, edge }) => (
-                        <li key={edge.id}>
-                          <PersonPortrait name={node.fullName} size="sm" />
-                          <span>
-                            <strong>{node.fullName}</strong>
-                            <small>
-                              {edge.type === 'PARENT_CHILD'
-                                ? edge.toMemberId === member!.id
-                                  ? edge.role === 'MOTHER' || node.gender === 'FEMALE'
-                                    ? 'Mẹ'
-                                    : 'Cha'
-                                  : 'Con'
-                                : partnerWord(node.gender, edge.type)}
-                            </small>
-                          </span>
-                        </li>
-                      ),
-                    )}
-                  </ul>
-                </>
-              )}
-            <div className="members-notice">
-              <Info size={18} />
-              <p>
-                {mode === 'propose'
-                  ? 'Quan hệ thêm mới được gửi kèm đề xuất để quản trị viên xét duyệt.'
-                  : 'VietLineage kiểm tra vòng lặp, trùng lặp và ngày tháng trước khi nối quan hệ.'}{' '}
-                {member && (
-                  <Link to={`/family-records?member=${member.id}`}>
-                    Sửa hoặc gỡ quan hệ hiện có
-                  </Link>
+          {(isOwner || mode === 'propose') && (
+            <section>
+              <h2 ref={relationHeading} tabIndex={-1} style={{ scrollMarginTop: 24 }}>
+                <GitFork size={21} />
+                Quan hệ gia đình
+              </h2>
+              {current &&
+                (current.parents.length > 0 ||
+                  current.partners.length > 0 ||
+                  current.children.length > 0) && (
+                  <>
+                    <p className="muted member-form-helper">Quan hệ đã ghi nhận trong cây:</p>
+                    <ul className="api-relation-current">
+                      {[...current.parents, ...current.partners, ...current.children].map(
+                        ({ node, edge }) => (
+                          <li key={edge.id}>
+                            <PersonPortrait name={node.fullName} size="sm" />
+                            <span>
+                              <strong>{node.fullName}</strong>
+                              <small>
+                                {edge.type === 'PARENT_CHILD'
+                                  ? edge.toMemberId === member!.id
+                                    ? edge.role === 'MOTHER' || node.gender === 'FEMALE'
+                                      ? 'Mẹ'
+                                      : 'Cha'
+                                    : 'Con'
+                                  : partnerWord(node.gender, edge.type)}
+                              </small>
+                            </span>
+                          </li>
+                        ),
+                      )}
+                    </ul>
+                  </>
                 )}
-              </p>
-            </div>
-            {tree.isPending ? (
-              <WorkspaceSkeleton rows={2} label="Đang tải cây gia phả…" />
-            ) : tree.isError ? (
-              <WorkspaceProblem
-                error={tree.error}
-                scope="cây gia phả"
-                compact
-                retry={() => void tree.refetch()}
-              />
-            ) : (
-              <div className="form-grid">
-                {!hasFather && (
-                  <MemberPicker
-                    label="Cha"
-                    value={draft.fatherId}
-                    onChange={(id) => {
-                      patch({ fatherId: id, ...(id ? {} : { unnamedOtherParent: false }) });
-                      if (isRelationError(error)) setError('');
-                    }}
-                    people={fatherPeople}
-                    generations={generations}
-                    exclude={[...exclude, ...(draft.motherId ? [draft.motherId] : [])]}
-                    prefer={(node) => node.gender === 'MALE'}
-                    helper="Để trống khi chưa có thông tin."
-                    error={fatherGenderErr || undefined}
-                    suggestions={
-                      draft.motherId === shortcutPerson?.id
-                        ? partnerChoices.filter((choice) =>
-                            isAllowedParentGender(byId.get(choice.id)?.gender, 'FATHER'),
-                          )
-                        : []
-                    }
-                  />
-                )}
-                {!hasMother && (
-                  <MemberPicker
-                    label="Mẹ"
-                    value={draft.motherId}
-                    onChange={(id) => {
-                      patch({ motherId: id, ...(id ? {} : { unnamedOtherParent: false }) });
-                      if (isRelationError(error)) setError('');
-                    }}
-                    people={motherPeople}
-                    generations={generations}
-                    exclude={[...exclude, ...(draft.fatherId ? [draft.fatherId] : [])]}
-                    prefer={(node) => node.gender === 'FEMALE'}
-                    helper="Để trống khi chưa có thông tin."
-                    error={motherGenderErr || undefined}
-                    suggestions={
-                      draft.fatherId === shortcutPerson?.id
-                        ? partnerChoices.filter((choice) =>
-                            isAllowedParentGender(byId.get(choice.id)?.gender, 'MOTHER'),
-                          )
-                        : []
-                    }
-                  />
-                )}
-                {canUseUnnamedOtherParent && unnamedOtherRole && (
-                  <label className="api-inline-check member-field-wide">
-                    <input
-                      type="checkbox"
-                      checked={draft.unnamedOtherParent}
-                      onChange={(event) => {
-                        set('unnamedOtherParent', event.target.checked);
+              <div className="members-notice">
+                <Info size={18} />
+                <p>
+                  {mode === 'propose'
+                    ? 'Quan hệ thêm mới được gửi kèm đề xuất để quản trị viên xét duyệt.'
+                    : 'VietLineage kiểm tra vòng lặp, trùng lặp và ngày tháng trước khi nối quan hệ.'}{' '}
+                  {member && (
+                    <Link to={`/family-records?member=${member.id}`}>
+                      Sửa hoặc gỡ quan hệ hiện có
+                    </Link>
+                  )}
+                </p>
+              </div>
+              {tree.isPending ? (
+                <WorkspaceSkeleton rows={2} label="Đang tải cây gia phả…" />
+              ) : tree.isError ? (
+                <WorkspaceProblem
+                  error={tree.error}
+                  scope="cây gia phả"
+                  compact
+                  retry={() => void tree.refetch()}
+                />
+              ) : (
+                <div className="form-grid">
+                  {!hasFather && (
+                    <MemberPicker
+                      label="Cha"
+                      value={draft.fatherId}
+                      onChange={(id) => {
+                        patch({ fatherId: id, ...(id ? {} : { unnamedOtherParent: false }) });
                         if (isRelationError(error)) setError('');
                       }}
+                      people={fatherPeople}
+                      generations={generations}
+                      exclude={[...exclude, ...(draft.motherId ? [draft.motherId] : [])]}
+                      prefer={(node) => node.gender === 'MALE'}
+                      helper="Để trống khi chưa có thông tin."
+                      error={fatherGenderErr || undefined}
+                      suggestions={
+                        draft.motherId === shortcutPerson?.id
+                          ? partnerChoices.filter((choice) =>
+                              isAllowedParentGender(byId.get(choice.id)?.gender, 'FATHER'),
+                            )
+                          : []
+                      }
                     />
-                    {unnamedOtherRole === 'MOTHER'
-                      ? 'Mẹ chưa rõ tên (tự tạo hồ sơ tạm “Mẹ chưa rõ tên” để nối quan hệ)'
-                      : 'Cha chưa rõ tên (tự tạo hồ sơ tạm “Cha chưa rõ tên” để nối quan hệ)'}
-                  </label>
-                )}
-                {(draft.fatherId || draft.motherId) && (
-                  <ParentTermsFields value={draft} onChange={patch} />
-                )}
-                {(draft.fatherId || draft.motherId) &&
-                  draft.parentKind === 'BIOLOGICAL' &&
-                  !useUnnamedOtherParent && (
-                    <p className="muted member-form-helper member-field-wide">
-                      Con ruột cần đủ cả cha và mẹ đã là vợ chồng trên cây. Nếu chỉ biết một bên,
-                      đánh dấu ô “Chưa rõ tên” ở ngay trên để hệ thống tạo hồ sơ tạm.
+                  )}
+                  {!hasMother && (
+                    <MemberPicker
+                      label="Mẹ"
+                      value={draft.motherId}
+                      onChange={(id) => {
+                        patch({ motherId: id, ...(id ? {} : { unnamedOtherParent: false }) });
+                        if (isRelationError(error)) setError('');
+                      }}
+                      people={motherPeople}
+                      generations={generations}
+                      exclude={[...exclude, ...(draft.fatherId ? [draft.fatherId] : [])]}
+                      prefer={(node) => node.gender === 'FEMALE'}
+                      helper="Để trống khi chưa có thông tin."
+                      error={motherGenderErr || undefined}
+                      suggestions={
+                        draft.fatherId === shortcutPerson?.id
+                          ? partnerChoices.filter((choice) =>
+                              isAllowedParentGender(byId.get(choice.id)?.gender, 'MOTHER'),
+                            )
+                          : []
+                      }
+                    />
+                  )}
+                  {canUseUnnamedOtherParent && unnamedOtherRole && (
+                    <label className="api-inline-check member-field-wide">
+                      <input
+                        type="checkbox"
+                        checked={draft.unnamedOtherParent}
+                        onChange={(event) => {
+                          set('unnamedOtherParent', event.target.checked);
+                          if (isRelationError(error)) setError('');
+                        }}
+                      />
+                      {unnamedOtherRole === 'MOTHER'
+                        ? 'Mẹ chưa rõ tên (tự tạo hồ sơ tạm “Mẹ chưa rõ tên” để nối quan hệ)'
+                        : 'Cha chưa rõ tên (tự tạo hồ sơ tạm “Cha chưa rõ tên” để nối quan hệ)'}
+                    </label>
+                  )}
+                  {(draft.fatherId || draft.motherId) && (
+                    <ParentTermsFields value={draft} onChange={patch} />
+                  )}
+                  {(draft.fatherId || draft.motherId) &&
+                    draft.parentKind === 'BIOLOGICAL' &&
+                    !useUnnamedOtherParent && (
+                      <p className="muted member-form-helper member-field-wide">
+                        Con ruột cần đủ cả cha và mẹ đã là vợ chồng trên cây. Nếu chỉ biết một bên,
+                        đánh dấu ô “Chưa rõ tên” ở ngay trên để hệ thống tạo hồ sơ tạm.
+                      </p>
+                    )}
+                  {error && isRelationError(error) && (
+                    <p className="field-error member-field-wide" role="alert">
+                      {error}
                     </p>
                   )}
-                {error && isRelationError(error) && (
-                  <p className="field-error member-field-wide" role="alert">
-                    {error}
-                  </p>
-                )}
-                <div className="member-field-wide">
-                  <MemberPicker
-                    label={current?.partners.length ? 'Thêm vợ/chồng' : 'Vợ/chồng'}
-                    value={draft.spouseId}
-                    onChange={(id) => {
-                      set('spouseId', id);
-                      if (isRelationError(error)) setError('');
-                    }}
-                    people={people}
-                    generations={generations}
-                    exclude={spouseExclude}
-                    prefer={(node) => node.gender !== draft.gender}
-                    helper="Người đã có trong cây gia phả."
-                  />
-                </div>
-                {draft.spouseId && (
-                  <SpouseTermsFields
-                    value={draft}
-                    onChange={patch}
-                    partnerName={byId.get(draft.spouseId)?.fullName ?? 'người đã chọn'}
-                  />
-                )}
-                {(draft.fatherId || draft.motherId || draft.spouseId) && (
-                  <label className="field">
-                    Nguồn thông tin quan hệ *
-                    <input
-                      className="input"
-                      maxLength={2000}
-                      value={draft.relationSource}
-                      onChange={(event) => set('relationSource', event.target.value)}
+                  <div className="member-field-wide">
+                    <MemberPicker
+                      label={current?.partners.length ? 'Thêm vợ/chồng' : 'Vợ/chồng'}
+                      value={draft.spouseId}
+                      onChange={(id) => {
+                        set('spouseId', id);
+                        if (isRelationError(error)) setError('');
+                      }}
+                      people={people}
+                      generations={generations}
+                      exclude={spouseExclude}
+                      prefer={(node) => node.gender !== draft.gender}
+                      helper="Người đã có trong cây gia phả."
                     />
-                    <small className="muted">
-                      Ví dụ: Gia phả bản 1990, lời kể của ông Lê Đình Hòa.
-                    </small>
-                  </label>
-                )}
-              </div>
-            )}
-          </section>
+                  </div>
+                  {draft.spouseId && (
+                    <SpouseTermsFields
+                      value={draft}
+                      onChange={patch}
+                      partnerName={byId.get(draft.spouseId)?.fullName ?? 'người đã chọn'}
+                    />
+                  )}
+                  {(draft.fatherId || draft.motherId || draft.spouseId) && (
+                    <label className="field">
+                      Nguồn thông tin quan hệ *
+                      <input
+                        className="input"
+                        maxLength={2000}
+                        value={draft.relationSource}
+                        onChange={(event) => set('relationSource', event.target.value)}
+                      />
+                      <small className="muted">
+                        Ví dụ: Gia phả bản 1990, lời kể của ông Lê Đình Hòa.
+                      </small>
+                    </label>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
           <section>
             <h2>
               <BookOpen size={21} />

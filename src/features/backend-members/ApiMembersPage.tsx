@@ -42,7 +42,15 @@ export function ApiMembersPage() {
 }
 
 function MembersDirectory({ treeId }: { treeId: number }) {
-  const { clan, trees, tree: activeTree, setTreeId, isOwner, userId } = useActiveClan();
+  const {
+    clan,
+    trees,
+    tree: activeTree,
+    setTreeId,
+    isOwner,
+    canManageMemberProfiles,
+    userId,
+  } = useActiveClan();
   // A profile deleted from its page lands here with a one-line confirmation.
   const notice = (useLocation().state as { notice?: string } | null)?.notice;
   const warm = useMemberIntent();
@@ -186,7 +194,7 @@ function MembersDirectory({ treeId }: { treeId: number }) {
                 </select>
               </label>
             )}
-            {owner && (
+            {canManageMemberProfiles && (
               <>
                 <PlanLimit kind="members" />
                 <Link className="button button-primary" to="/members/new">
@@ -369,7 +377,7 @@ function MembersDirectory({ treeId }: { treeId: number }) {
             title="Gia phả chưa có thành viên"
             description="Bổ sung hồ sơ đầu tiên để bắt đầu kết nối các thế hệ."
             action={
-              owner ? (
+              canManageMemberProfiles ? (
                 <Link className="button button-primary" to="/members/new">
                   <Plus size={17} />
                   Thêm thành viên

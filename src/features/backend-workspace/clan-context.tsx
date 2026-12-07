@@ -36,6 +36,9 @@ type ApiClanContextValue = {
   setTreeId: (treeId: number) => void;
   /** `undefined` while the server has not answered yet. */
   isOwner: boolean | undefined;
+  canManageMemberProfiles: boolean | undefined;
+  canManageEvents: boolean | undefined;
+  canManagePosts: boolean | undefined;
   choose: (clanId: number) => void;
   forget: () => void;
   chooserOpen: boolean;
@@ -261,6 +264,9 @@ function ScopedProvider({ userId, children }: { userId: string; children: ReactN
         setChosenTree(treeId);
       },
       isOwner: owner.data,
+      canManageMemberProfiles: clan.data?.canManageMemberProfiles ?? owner.data,
+      canManageEvents: clan.data?.canManageEvents ?? owner.data,
+      canManagePosts: clan.data?.canManagePosts ?? owner.data,
       choose: (id) => {
         if (treeLink && requestedClan !== null && id !== clanId) void navigate('/tree');
         if (donationLink && requestedClan !== null && id !== clanId) void navigate('/donations');
