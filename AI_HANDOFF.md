@@ -2902,3 +2902,10 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - Bước tiếp theo:
   1. Hùng deploy bản main mới lên Vercel (Vercel chặn deploy commit của Duy).
   2. Xem CI của lần push này trên GitHub Actions; repo từng hết phút Actions.
+
+## 07/12/2026 — Chỉnh nhãn Sandbox payment và hiển thị mã giao dịch
+
+- `SandboxPaymentForm.tsx`, `PaymentDialog.tsx`, `api-donations.css`: đổi tiêu đề/nhãn từ `Mô phỏng thanh toán` → `Thanh toán`, `Số tiền thử nghiệm` → `Số tiền`, nút `Mô phỏng giao dịch` → `Giao dịch` (`Đang gửi giao dịch…`), mô tả thành `Tạo giao dịch qua SePay Sandbox.` (bỏ `Không trừ tiền thật.`), và hiển thị `Mã giao dịch` (`instruction.paymentCode`) trong `.sandbox-payment-summary`. Cập nhật selector/assertion trong `tests/e2e/backend-donation-sepay.spec.ts` và `tests/support/donation-sandbox-live.mjs`.
+- Verify: Prettier 5 file đổi PASS, `npm run typecheck` PASS, ESLint targeted 4 file JS/TS/TSX/MJS PASS, Vitest `164/164` files (`1481/1481` tests) PASS, `npm run build` / `npm run build:mock` / `npm run check:api-build` PASS. Playwright `backend-donation-sepay.spec.ts` ca `sandbox sender submits once...` các assertion UI mới và luồng xác nhận đều PASS, nhưng kết thúc fail ở `traffic.misses` có `"/donations/notifications/unread-count"` (baseline trên `main` chưa stub endpoint mới của PR #22 trong `stitch-replay.ts`). Chưa kiểm tra trực tiếp với BE thật hoặc Mobile (`VietLineageMB`).
+
+- Đồng bộ nhánh `codex/sepay-sandbox-payment-copy-20261207` với main `93ee60f`: giữ nguyên thay đổi nhãn/mã giao dịch và test của Phong; giữ sửa assertion tiền đã nhận và fixture unread-count của main. Không force-push, không merge vào main. Main `93ee60f` CI 47769817084 PASS; GitHub compare xác nhận behind=0. CI riêng trên cây hợp nhất: run 47773981049 (7 cổng và E2E SePay/refund), chưa xác nhận kết quả cuối. Workflow tạm đã được loại bỏ; CI chuẩn không đổi.

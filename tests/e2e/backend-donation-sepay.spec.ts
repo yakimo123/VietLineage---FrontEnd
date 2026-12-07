@@ -908,9 +908,15 @@ test('sandbox sender submits once and waits for the normal receipt; keeps its su
   });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(dialog.getByLabel('Số tài khoản người chuyển', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText('Không trừ tiền thật', { exact: false })).toHaveCount(0);
+  await expect(dialog.getByRole('heading', { name: 'Thanh toán', exact: true })).toBeVisible();
+  await expect(dialog.getByText('Tạo giao dịch qua SePay Sandbox.', { exact: true })).toBeVisible();
+  await expect(dialog.locator('.sandbox-payment-summary')).toContainText('Số tiền');
+  await expect(dialog.locator('.sandbox-payment-summary')).toContainText('Mã giao dịch');
+  await expect(dialog.locator('.sandbox-payment-summary')).toContainText('VL0123456789ABCDEF');
   expect(simulations).toHaveLength(0);
   await page.screenshot({ path: testInfo.outputPath('sandbox-sender-1280.png') });
-  await dialog.getByRole('button', { name: 'Mô phỏng giao dịch', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Giao dịch', exact: true }).click();
   await expect(dialog.getByText('Đã gửi giao dịch thử tới SePay.', { exact: false })).toBeVisible();
   await expect(dialog.getByText('SEPAY SANDBOX', { exact: true })).toBeVisible();
   await expect(dialog).not.toContainText(/IPN/);
@@ -978,18 +984,14 @@ for (const mode of ['LIVE', 'DISABLED', 'UNKNOWN', 'TIMEOUT'] as const) {
     const dialog = page.getByRole('dialog', { name: 'Chuyển khoản đóng góp' });
     await expect(dialog.getByAltText('QR chuyển khoản đóng góp')).toBeVisible();
     if (mode === 'LIVE' || mode === 'DISABLED') {
-      await expect(
-        dialog.getByRole('button', { name: 'Mô phỏng giao dịch', exact: true }),
-      ).toHaveCount(0);
+      await expect(dialog.getByRole('button', { name: 'Giao dịch', exact: true })).toHaveCount(0);
       expect(posts).toBe(0);
     } else {
       if (mode === 'TIMEOUT') {
-        await dialog.getByRole('button', { name: 'Mô phỏng giao dịch', exact: true }).click();
+        await dialog.getByRole('button', { name: 'Giao dịch', exact: true }).click();
       }
       await expect(dialog.getByText('Chưa có kết quả chắc chắn.', { exact: false })).toBeVisible();
-      await expect(
-        dialog.getByRole('button', { name: 'Mô phỏng giao dịch', exact: true }),
-      ).toHaveCount(0);
+      await expect(dialog.getByRole('button', { name: 'Giao dịch', exact: true })).toHaveCount(0);
       await dialog.getByRole('button', { name: 'Kiểm tra trạng thái giao dịch' }).click();
       await dialog.getByRole('button', { name: 'Đóng cửa sổ' }).click();
       await page.getByRole('button', { name: 'Xem mã chuyển khoản' }).click();
