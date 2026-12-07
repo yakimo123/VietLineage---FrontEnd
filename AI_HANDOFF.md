@@ -2926,3 +2926,8 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 ## Refund recipient confirmation — 2026-12-07
 
 - Draft branch feat/refund-recipient-confirmation. BE bd3bd0e; RefundDialog adds per-journal-transfer receipt controls, typed API schema and notice labels; no proof image upload yet. No tests/build/browser/live verification in connector-only session. Do not merge before shared BE contract and privacy gates pass.
+
+## Refund recipient confirmation verification — 2026-12-08
+
+- Branch feat/refund-recipient-confirmation (BE d90e542, Web c096804, MB 9317676). No Web source changes in this verification pass; confirmed `RefundReceiptPanel`/`refund-receipt.ts` match BE receipt and dispute-proof contract.
+- Verify: `npm run typecheck`, `npm run lint`, Vitest 164 files/1483 tests, `npm run build`, `npm run build:mock`, `npm run check:api-build` PASS. `npm run format:check` fails 931 files due to `core.autocrlf=true` checkout (baseline, not branch). No live browser E2E with two accounts/screenshots because a seeded refund transfer and proof storage were not available. No merge/deploy/PR.
