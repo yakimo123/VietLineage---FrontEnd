@@ -1,5 +1,7 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
+Cập nhật bổ sung: **07/12/2026 — Codex: mở UI Manager theo capabilities BE; phục hồi ảnh AI cho mọi thành viên ACTIVE, yêu cầu riêng từng người và quota chung clan. Chi tiết kiểm chứng và các ca còn lỗi ở mục cuối “Manager và phục hồi ảnh cho thành viên”. Chưa commit/push/deploy.**
+
 Cập nhật: **07/12/2026 — Claude: soát push `482d000`/`ed5aa5e` của AI khác, sửa chữ tài chính và các bài E2E theo chữ mới; kéo main lên `b3672db` (PR #22) rồi làm xanh lint, format, typecheck: xóa 2 tệp `tmp-*.cjs`, format 13 tệp, sửa `tsc` do PR #22 (build đang hỏng), thêm đường giả `unread-count` cho E2E, cập nhật bài kiểm 36 màn sau khi bỏ trang Google riêng. Rồi sửa 5 bài E2E đỏ sẵn theo giao diện mới. Duy cho push: ghép lên `a9882c4` (PR #23 của Phong), đẩy thẳng main 7 commit từ `97285df`. Xem mục cuối.**
 
 ## 17/11/2026 — Pull FE và nối mua gói SePay
@@ -2922,6 +2924,25 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - `api-admin.css`: thêm bố cục chi tiết hai cột, tự xếp một cột trên màn hình hẹp.
 - Kiểm chứng: proposal parentage **4/4**, typecheck và Prettier đạt. Chưa chạy lại toàn bộ suite sau thay đổi UI này.
 
+## 07/12/2026 — Manager và phục hồi ảnh cho thành viên
+
+- Tiếp tục yêu cầu mở FE Manager; BE checkout `G:/fpt/ky 9/VietLineage` trên df755de, FE trên 9acdb4f. Thay đổi local, không commit/push/deploy.
+- Clan detail nhận ba capabilities mới từ BE; FE dùng đúng từng quyền cho tạo/sửa hồ sơ, sự kiện, bài viết. Không giả Manager thành owner. Quan hệ cây, quản trị, địa điểm, tài chính sự kiện và cấu hình website vẫn theo owner. Sidebar thêm thành viên của Manager trên cây chuyển sang form hồ sơ, không mở quick-add quan hệ owner-only. Manager có trang quản lý bài viết riêng; ảnh/tệp website vẫn do owner tải lên, preview media owner-only có thể không tải cho Manager.
+- Phục hồi ảnh hiển thị với mọi thành viên clan; BE kiểm tra owner hoặc membership ACTIVE, user ACTIVE và email verified. List/detail/download/cancel/retry chỉ trả yêu cầu của chính người dùng; quota dùng chung cả clan. FE giải thích rõ quota chung và yêu cầu riêng, hiển thị cả lượt AI mua riêng không cần subscription. Link mua lượt ở trang phục hồi dành cho owner, thành viên hết lượt được nhắc liên hệ owner.
+- BE worker sửa quyền dispatch sang membership và bật scheduling độc lập khi RESTORATION_WORKER_ENABLED=true. Không cần env mới cho quyền; giữ storage/provider/allowlist hiện có. Deploy đồng thời BE + FE; chỉ deploy FE với BE cũ thì member vẫn bị 403.
+- Kiểm tra FE: typecheck, lint, 1.483/1.483 unit, build, build:mock, check:api-build PASS. format:check toàn repo còn 861 file; toàn bộ TS/TSX sửa trong phiên đã prettier --check PASS. Chỉnh cuối nút sidebar Manager có thêm typecheck/lint/unit navigation và browser regression riêng.
+- Browser API contracts toàn CI: 444 PASS, 14 SKIP, 7 FAIL/465; 3 ca restoration được collect theo kỳ vọng owner-only cũ trong khi code đang đổi. Chạy lại bản mới: 8/8 restoration + 2/2 Manager PASS; Manager thêm kiểm tra trang bài viết và nút thêm hồ sơ trên cây cũng 2/2 PASS. Ca dark tree theme PASS khi chạy lại. Còn 3 ca khác tái hiện: backend-events:723 gom request Google GSI vào danh sách storage; backend-kinship-settings:18 bị ngang sau lưu; reports-contract:101 locator text khớp cả reason và blockquote. Chưa sửa ngoài phạm vi; không tuyên bố full CI xanh. Đã thêm backend-manager-access.spec.ts vào danh sách CI.
+- BE clean install scoped: 38/38 (clan capabilities, authorization, website, restoration); sau sửa scheduler 15/15 (worker + restoration), tổng 39 ca khác nhau. Trước sửa đã tái hiện member upload 403 và worker không đăng ký lịch khi đứng độc lập.
+- Live write check trên H2 riêng 18083/FE 5210, Chromium 1280x720: Manager sửa hồ sơ qua UI rồi GET xác nhận, GET quản trị members vẫn 403. Member thường đăng nhập UI, upload ảnh, finalize, tạo yêu cầu, worker DONE, reload giữ dữ liệu, lượt 3→2, tải kết quả 200, GET members 403. Storage/provider dùng adapter cục bộ phục vụ kiểm thử, không phải AI/cloud thật. Screenshot đã xem: BE target/restoration-member-live-1280.png.
+- Log/evidence nằm BE target/member-final.log, restoration-worker.log, member-test.log, member-browser.log, member-final-browser.log và FE test-results/manager-api-contracts.log. Các harness ở BE target là file ignored, không đưa vào source.
+
+## 07/12/2026 — CLAN_ADMINISTRATOR là chủ dòng họ
+
+- Làm rõ cùng người dùng: không thêm role `CLAN_OWNER`; role hiện có `CLAN_ADMINISTRATOR` chính là role của chủ dòng họ và chỉ có một chủ hiện tại.
+- FE quyền thành viên ẩn Administrator khỏi danh sách cấp role; nếu đang mở quyền của chủ thì dropdown và nút lưu bị khóa, có chỉ dẫn dùng Chuyển quyền sở hữu. Mô tả role ghi rõ quyền này chỉ thuộc chủ hiện tại.
+- Kiểm chứng FE: typecheck, lint, Prettier, `roles.test.ts` **3/3 PASS**, production build PASS.
+- BE tạo/gán role Administrator bị từ chối; chuyển chủ cấp role này cho chủ mới và hạ chủ cũ xuống `CLAN_MEMBER`. Forward migration ở cả 5 lineage chuyển các quản trị viên cũ không phải owner thành member.
+- BE `mvn clean install` focused **143/143 PASS**, gồm Flyway strategy. Migration SQL chạy regression H2; chưa chạy trên PostgreSQL native. Người dùng yêu cầu pull/push hai branch; không deploy trong lượt này.
 
 ## Refund recipient confirmation — 2026-12-07
 
@@ -2931,3 +2952,5 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 
 - Branch feat/refund-recipient-confirmation (BE d90e542, Web c096804, MB 9317676). No Web source changes in this verification pass; confirmed `RefundReceiptPanel`/`refund-receipt.ts` match BE receipt and dispute-proof contract.
 - Verify: `npm run typecheck`, `npm run lint`, Vitest 164 files/1483 tests, `npm run build`, `npm run build:mock`, `npm run check:api-build` PASS. `npm run format:check` fails 931 files due to `core.autocrlf=true` checkout (baseline, not branch). No live browser E2E with two accounts/screenshots because a seeded refund transfer and proof storage were not available. No merge/deploy/PR.
+
+- Integration note: the initial no-proof statement above refers to the first draft only; the current branch includes dispute proof upload/download. Local verification is reported above; live E2E and real proof storage remain unverified.

@@ -65,11 +65,11 @@ type EventTab = (typeof eventTabs)[number]['key'];
 export function ApiEventDetailPage() {
   const { eventId: raw } = useParams();
   const eventId = /^[1-9]\d{0,15}$/.test(raw ?? '') ? Number(raw) : null;
-  const { clan, clanId, isOwner, tree, refresh } = useActiveClan();
+  const { clan, clanId, isOwner, canManageEvents, tree, refresh } = useActiveClan();
   // The timeline on the information tab reads the plan itself (shared with the finance tabs):
   // opened straight from a link, nothing has loaded it yet, and an unread plan is not "chờ mở thu".
   const plan = useEventPlan(clanId, eventId ?? 0, eventId !== null && isOwner !== undefined);
-  const owner = isOwner === true;
+  const owner = canManageEvents === true;
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const detail = useEventDetail(clanId, eventId);

@@ -142,9 +142,9 @@ export function ApiEventsPage() {
 }
 
 function EventsDirectory() {
-  const { clan, clanId, isOwner, tree } = useActiveClan();
+  const { clan, clanId, isOwner, canManageEvents, tree } = useActiveClan();
   const warm = useEventIntent(clanId);
-  const owner = isOwner === true;
+  const owner = canManageEvents === true;
   const [params, setParams] = useSearchParams();
   const { year, month } = parseMonth(params.get('month'));
   const view = params.get('view') === 'list' ? 'list' : 'calendar';
@@ -296,6 +296,7 @@ function EventsDirectory() {
               <button
                 type="button"
                 className="button button-secondary"
+                disabled={!isOwner}
                 onClick={() => setPlacesOpen(true)}
               >
                 <MapPin size={17} aria-hidden="true" />
@@ -309,7 +310,7 @@ function EventsDirectory() {
           )}
         </div>
       </header>
-      {placesOpen && owner && <PlacesSheet onClose={() => setPlacesOpen(false)} />}
+      {placesOpen && isOwner && <PlacesSheet onClose={() => setPlacesOpen(false)} />}
       <div className="api-event-kpi-strip" aria-label="Thống kê sự kiện">
         <button
           type="button"

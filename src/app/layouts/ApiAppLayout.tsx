@@ -42,17 +42,28 @@ const groupOf: Record<string, string> = {
  * The clan website is a main flow (leader, 14/11): its own group right after the tree, as a
  * page to read for everyone and, for the owner, the page that edits it.
  */
-function websiteItems(isOwner: boolean): ShellNavItem[] {
+function websiteItems(isOwner: boolean, canManagePosts: boolean): ShellNavItem[] {
   return [
     { to: '/website', label: 'Trang dòng họ', icon: Globe2 },
-    ...(isOwner ? [{ to: '/website/edit', label: 'Tùy chỉnh trang', icon: PenLine }] : []),
+    ...(isOwner || canManagePosts
+      ? [
+          {
+            to: '/website/edit',
+            label: isOwner ? 'Tùy chỉnh trang' : 'Quản lý bài viết',
+            icon: PenLine,
+          },
+        ]
+      : []),
   ];
 }
 
-export function apiNavigation(isOwner: boolean, platformAdmin = false): ShellNavItem[] {
+export function apiNavigation(
+  isOwner: boolean,
+  platformAdmin = false,
+  canManagePosts = false,
+): ShellNavItem[] {
   const listed = stitchNavigation
     .filter((item) => item.to !== '/administration' || isOwner)
-    .filter((item) => item.to !== '/restoration' || isOwner)
     .filter((item) => item.to !== '/administration/public-page')
     .map((item) =>
       item.to === '/members/an'
@@ -67,7 +78,7 @@ export function apiNavigation(isOwner: boolean, platformAdmin = false): ShellNav
   const afterTree = listed.findIndex((item) => item.to === '/family-records') + 1;
   const items = [
     ...listed.slice(0, afterTree),
-    ...websiteItems(isOwner),
+    ...websiteItems(isOwner, canManagePosts),
     ...listed.slice(afterTree),
   ].map((item) => ({
     ...item,
@@ -99,7 +110,8 @@ export function ApiAppLayout() {
 function ScopedLayout() {
   const { session } = useSession();
   const { pathname, search } = useLocation();
-  const { clan, state, isOwner, clanId, tree, userId } = useApiClan();
+  const { clan, state, isOwner, canManagePosts, canManageMemberProfiles, clanId, tree, userId } =
+    useApiClan();
   const donationUnread = useQuery({
     queryKey: ['api', userId, 'donation-notices', 'unread-count'],
     queryFn: ({ signal }) => donationApi.unread(signal),
@@ -112,7 +124,7 @@ function ScopedLayout() {
   const platformAdmin = Boolean(usePlatformAdmin().data);
   const clanRequired = clanId === null && state !== 'loading';
   // The page to read sits above its editor in the URL: only the editor is lit while editing.
-  const navigation = apiNavigation(owner, platformAdmin).map((item) => {
+  const navigation = apiNavigation(owner, platformAdmin, canManagePosts === true).map((item) => {
     const isPersonalItem = personalPaths.some(
       (path) => item.to === path || item.to.startsWith(`${path}/`),
     );
@@ -137,7 +149,7 @@ function ScopedLayout() {
         ? 'Trung tâm xử lý'
         : resolved.title;
   const pageIdentity = pathname === '/relationships' ? `${pathname}:${title}` : pathname;
-  const addOnTree = pathname === '/tree' && state === 'ready' && Boolean(tree);
+  const addOnTree = owner && pathname === '/tree' && state === 'ready' && Boolean(tree);
   const addParams = new URLSearchParams(search);
   addParams.set('addMember', '1');
   const personal = personalPaths.some(
@@ -164,7 +176,7 @@ function ScopedLayout() {
         }
         sidebarLead={<ClanSwitcher />}
         sidebarAction={(close) =>
-          owner && (
+          canManageMemberProfiles && (
             <Link
               className="button button-primary full-width sidebar-add"
               to={addOnTree ? { pathname, search: addParams.toString() } : '/members/new'}
