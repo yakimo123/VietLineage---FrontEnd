@@ -2943,3 +2943,14 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - Kiểm chứng FE: typecheck, lint, Prettier, `roles.test.ts` **3/3 PASS**, production build PASS.
 - BE tạo/gán role Administrator bị từ chối; chuyển chủ cấp role này cho chủ mới và hạ chủ cũ xuống `CLAN_MEMBER`. Forward migration ở cả 5 lineage chuyển các quản trị viên cũ không phải owner thành member.
 - BE `mvn clean install` focused **143/143 PASS**, gồm Flyway strategy. Migration SQL chạy regression H2; chưa chạy trên PostgreSQL native. Người dùng yêu cầu pull/push hai branch; không deploy trong lượt này.
+
+## Refund recipient confirmation — 2026-12-07
+
+- Draft branch feat/refund-recipient-confirmation. BE bd3bd0e; RefundDialog adds per-journal-transfer receipt controls, typed API schema and notice labels; no proof image upload yet. No tests/build/browser/live verification in connector-only session. Do not merge before shared BE contract and privacy gates pass.
+
+## Refund recipient confirmation verification — 2026-12-08
+
+- Branch feat/refund-recipient-confirmation (BE d90e542, Web c096804, MB 9317676). No Web source changes in this verification pass; confirmed `RefundReceiptPanel`/`refund-receipt.ts` match BE receipt and dispute-proof contract.
+- Verify: `npm run typecheck`, `npm run lint`, Vitest 164 files/1483 tests, `npm run build`, `npm run build:mock`, `npm run check:api-build` PASS. `npm run format:check` fails 931 files due to `core.autocrlf=true` checkout (baseline, not branch). No live browser E2E with two accounts/screenshots because a seeded refund transfer and proof storage were not available. No merge/deploy/PR.
+
+- Integration note: the initial no-proof statement above refers to the first draft only; the current branch includes dispute proof upload/download. Local verification is reported above; live E2E and real proof storage remain unverified.
