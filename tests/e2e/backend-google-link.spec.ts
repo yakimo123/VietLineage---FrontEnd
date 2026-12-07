@@ -75,12 +75,11 @@ test('asks for explicit confirmation and signs into the existing VietLineage acc
     return route.fulfill({ status: 401, json: { status: 401 } });
   });
 
+  // Legacy /login/google redirects straight to /login so Google Sign-In happens in one step.
   await page.goto('/login/google?returnTo=%2Flegal%2Fprivacy');
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Flegal%2Fprivacy$/);
   await page.getByRole('button', { name: 'Chọn Google thử nghiệm' }).click();
   await expect(page.getByText(/Email này đã có tài khoản VietLineage/)).toBeVisible();
-  await expect(
-    page.getByRole('link', { name: 'Đăng nhập bằng email và mật khẩu' }),
-  ).toHaveAttribute('href', '/login?returnTo=%2Flegal%2Fprivacy');
   expect(linkRequests).toHaveLength(0);
   const password = page.getByLabel('Mật khẩu VietLineage');
   const confirm = page.getByRole('button', { name: 'Liên kết Google và đăng nhập' });
@@ -117,9 +116,13 @@ test('clears an expired credential and waits for another Google selection', asyn
   });
 
   await page.goto('/register/google');
+  await expect(page).toHaveURL(/\/register$/);
   const google = page.getByRole('button', { name: 'Chọn Google thử nghiệm' });
   const password = page.getByLabel('Mật khẩu VietLineage');
   await google.click();
+  await expect(
+    page.getByRole('link', { name: 'Đăng nhập bằng email và mật khẩu' }),
+  ).toHaveAttribute('href', '/login');
   await page.getByRole('button', { name: 'Chọn tài khoản Google khác' }).click();
   await expect(password).toHaveCount(0);
   await google.click();

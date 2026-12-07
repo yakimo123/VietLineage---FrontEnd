@@ -529,13 +529,25 @@ test('a name already on the tree is flagged under the name field, which stays wh
   const box = page.getByRole('dialog', { name: 'Thêm con' });
   await expect(box).toBeVisible();
   const name = box.getByLabel('Họ và tên *');
+  const photo = box.locator('.tree-quick-add-photo');
+  const birth = box.getByRole('group', { name: 'Ngày sinh' });
+  const death = box.getByRole('group', { name: 'Ngày mất' });
   const before = (await name.boundingBox())!.y;
+  const photoBefore = (await photo.boundingBox())!;
   await name.fill('Lê Đình Hòa');
   const warning = box.getByLabel('Cảnh báo trùng tên');
   await expect(warning).toBeVisible();
-  // The warning opens below the field being typed in; the field itself never jumps.
+  // The warning opens below the field being typed in; the field, photo, and dates never jump or collide.
   expect((await name.boundingBox())!.y).toBe(before);
-  expect((await warning.boundingBox())!.y).toBeGreaterThan(before);
+  const warningBox = (await warning.boundingBox())!;
+  const photoAfter = (await photo.boundingBox())!;
+  const birthBox = (await birth.boundingBox())!;
+  const deathBox = (await death.boundingBox())!;
+  expect(warningBox.y).toBeGreaterThan(before);
+  expect(Math.abs(photoAfter.height - photoBefore.height)).toBeLessThanOrEqual(1);
+  expect(birthBox.x).toBeGreaterThanOrEqual(photoAfter.x + photoAfter.width - 1);
+  expect(birthBox.y).toBeGreaterThanOrEqual(warningBox.y + warningBox.height - 1);
+  expect(birthBox.x + birthBox.width).toBeLessThanOrEqual(deathBox.x + 1);
   // A short list: three look-alikes, the rest counted.
   await expect(warning.getByRole('listitem')).toHaveCount(3);
   await expect(warning).toContainText('Có 5 hồ sơ có tên trùng hoặc gần giống');

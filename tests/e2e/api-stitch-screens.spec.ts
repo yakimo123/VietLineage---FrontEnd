@@ -1101,23 +1101,18 @@ test('sign-in screens hide unavailable options and keep home notes plain', async
   await expect(page.getByRole('checkbox', { name: /Ghi nhớ đăng nhập/ })).toHaveCount(0);
   await expect(page.locator('.login-options')).not.toContainText('Đang hoàn thiện');
   await expect(page.getByRole('link', { name: /Facebook/i })).toHaveCount(0);
-  // Google is offered only when its client ID is configured; otherwise it leads nowhere.
+  // Google is offered inline on /login and /register only when its client ID is configured.
   const googleConfigured = await page.evaluate(async () => {
     const modulePath = '/src/shared/config/env.ts';
     return Boolean((await import(modulePath)).appConfig.googleOAuthClientId);
   });
-  await expect(page.getByRole('link', { name: 'Google', exact: true })).toHaveCount(
-    googleConfigured ? 1 : 0,
-  );
+  await expect(page.locator('.google-signin-slot')).toHaveCount(googleConfigured ? 1 : 0);
   await expectPlainWords(page, 'login');
   await page.goto('/register');
-  await expect(page.getByRole('link', { name: 'Google', exact: true })).toHaveCount(
-    googleConfigured ? 1 : 0,
-  );
+  await expect(page.locator('.google-signin-slot')).toHaveCount(googleConfigured ? 1 : 0);
   await page.goto('/login/google');
-  await expect(page.getByRole('status')).toContainText('đang được hoàn thiện');
-  await expect(page.getByRole('button', { name: /Tiếp tục với/ })).toBeDisabled();
-  await expectPlainWords(page, 'login/google');
+  await expect(page).toHaveURL(/\/login$/);
+  await expectPlainWords(page, 'login/google redirect');
   await page.goto('/login/facebook');
   await expect(page.getByRole('heading', { name: 'Nhà cung cấp không được hỗ trợ' })).toBeVisible();
   await page.goto('/');

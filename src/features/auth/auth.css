@@ -202,6 +202,45 @@
   background: transparent;
   min-height: 48px;
 }
+.google-auth-inline {
+  display: grid;
+  gap: 12px;
+}
+.google-signin-wrap {
+  display: grid;
+  gap: 8px;
+}
+.google-signin-slot {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+}
+.google-signin-slot[hidden] {
+  display: none;
+}
+.google-signin-status {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.login-form-panel .google-link-panel {
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--gold-border);
+  border-radius: 12px;
+  background: #fbf8f1;
+}
+.google-link-panel > p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.google-link-panel .text-link {
+  justify-self: center;
+  font-size: 13px;
+}
 .login-register {
   text-align: center;
   margin: 24px 0 14px;

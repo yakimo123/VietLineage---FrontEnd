@@ -185,16 +185,28 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
-/* Photo on the left; name, gender and the two dates beside it, two by two. */
+/* Photo on the left; name, gender, duplicate warning, and the two dates stacked cleanly beside it. */
 .tree-quick-add-identity {
   display: grid;
-  grid-template-columns: 96px repeat(2, minmax(0, 1fr));
+  grid-template-columns: 96px minmax(0, 1fr);
   align-items: start;
   gap: 12px 16px;
 }
-/* The look-alike warning sits under the name and gender, across both columns. */
-.tree-quick-add-identity > .tree-quick-add-duplicate {
-  grid-column: 2 / -1;
+.tree-quick-add-identity-fields {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.tree-quick-add-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(278px, 100%), 1fr));
+  align-items: start;
+  gap: 12px 16px;
+  min-width: 0;
+}
+/* The look-alike warning sits under the name and gender without stretching the photo or shifting dates. */
+.tree-quick-add-duplicate {
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--gold-border);
@@ -202,19 +214,30 @@
   background: var(--surface);
   font-size: 13px;
   line-height: 1.5;
+  min-width: 0;
+}
+.tree-quick-add-duplicate > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
 }
 .tree-quick-add-duplicate ul {
-  margin: 4px 0;
+  margin: 0;
   padding-left: 18px;
+  display: grid;
+  gap: 4px;
 }
 .tree-quick-add-duplicate p {
   margin: 0;
 }
+.tree-quick-add-duplicate .button {
+  justify-self: start;
+  margin-top: 2px;
+}
 .tree-quick-add-photo-column {
-  grid-row: 1 / span 2;
-  align-self: stretch;
+  align-self: start;
   display: grid;
-  grid-template-rows: minmax(112px, 1fr) auto;
+  grid-template-rows: 146px auto;
   justify-items: center;
   gap: 6px;
 }
@@ -223,7 +246,7 @@
   display: grid;
   place-items: center;
   width: 96px;
-  height: 100%;
+  height: 146px;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -283,7 +306,8 @@
 .tree-quick-add-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 14px;
+  gap: 12px 16px;
+  min-width: 0;
 }
 /* “Đã mất” sits at the right of the death date's label; the date stays greyed out until ticked. */
 .tree-quick-add-death {
@@ -390,11 +414,10 @@
   .tree-quick-add-identity {
     grid-template-columns: 1fr;
   }
-  .tree-quick-add-identity > .tree-quick-add-duplicate {
-    grid-column: auto;
-  }
   .tree-quick-add-photo-column {
-    grid-row: auto;
     grid-template-rows: 112px auto;
+  }
+  .tree-quick-add-photo {
+    height: 112px;
   }
 }

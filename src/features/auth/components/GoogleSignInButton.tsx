@@ -11,8 +11,11 @@ type GoogleIdentity = {
     options: {
       theme: 'outline';
       size: 'large';
-      text: 'continue_with';
+      text: 'signin_with' | 'signup_with' | 'continue_with';
+      shape: 'rectangular';
+      logo_alignment: 'center';
       locale: 'vi';
+      width?: number;
       click_listener: () => void;
     },
   ) => void;
@@ -59,11 +62,13 @@ function loadGoogleIdentity() {
 
 export function GoogleSignInButton({
   clientId,
+  intent = 'login',
   pending,
   onStart,
   onCredential,
 }: {
   clientId: string;
+  intent?: 'login' | 'register';
   pending: boolean;
   onStart: () => void;
   onCredential: (credential: string) => void;
@@ -80,6 +85,8 @@ export function GoogleSignInButton({
     void loadGoogleIdentity()
       .then((id) => {
         if (!target || !active) return;
+        const measured = Math.floor(target.getBoundingClientRect().width);
+        const width = measured > 0 ? Math.min(400, Math.max(240, measured)) : 360;
         id.initialize({
           client_id: clientId,
           ux_mode: 'popup',
@@ -90,8 +97,11 @@ export function GoogleSignInButton({
         id.renderButton(target, {
           theme: 'outline',
           size: 'large',
-          text: 'continue_with',
+          text: intent === 'register' ? 'signup_with' : 'signin_with',
+          shape: 'rectangular',
+          logo_alignment: 'center',
           locale: 'vi',
+          width,
           click_listener: () => callbacks.current.onStart(),
         });
         setStatus('ready');
@@ -103,18 +113,20 @@ export function GoogleSignInButton({
       active = false;
       target?.replaceChildren();
     };
-  }, [clientId]);
+  }, [clientId, intent]);
   return (
-    <>
-      <div ref={container} hidden={pending} />
+    <div className="google-signin-wrap">
+      <div className="google-signin-slot" ref={container} hidden={pending || status === 'error'} />
       {(pending || status === 'loading') && (
-        <p role="status">{pending ? 'Đang xác thực với Google…' : 'Đang tải đăng nhập Google…'}</p>
+        <p className="google-signin-status" role="status">
+          {pending ? 'Đang xác thực với Google…' : 'Đang tải đăng nhập Google…'}
+        </p>
       )}
       {status === 'error' && (
-        <p role="alert" className="field-error">
+        <p role="alert" className="field-error auth-feedback">
           Chưa kết nối được với Google. Hãy tải lại trang hoặc dùng email.
         </p>
       )}
-    </>
+    </div>
   );
 }

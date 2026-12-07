@@ -150,7 +150,7 @@ test('credential and provider screens keep local branding, complete imagery and 
       expect(await page.evaluate(() => document.fonts.check('400 16px "Be Vietnam Pro"'))).toBe(
         true,
       );
-      if (route !== '/login') {
+      if (route === '/register' || route === '/register/google') {
         expect(
           await page.locator('.sr-only').evaluateAll(
             (hints) =>
@@ -163,9 +163,10 @@ test('credential and provider screens keep local branding, complete imagery and 
         ).toBe(true);
       }
       if (route.includes('google')) {
-        await expect(page.locator('.oauth-handoff').getByRole('button')).toBeDisabled();
-        await expect(page.locator('.oauth-unavailable')).toBeVisible();
+        await expect(page).toHaveURL(route === '/login/google' ? /\/login$/ : /\/register$/);
       }
+      await expect(page.getByRole('button', { name: 'Google', exact: true })).toBeDisabled();
+      await expect(page.locator('.oauth-unavailable')).toBeVisible();
     }
     await page.screenshot({
       path: testInfo.outputPath(`google-register-${width}.png`),

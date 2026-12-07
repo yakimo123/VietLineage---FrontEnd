@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
 import { ArrowLeft, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Brand } from '@/shared/ui';
 import { isMockMode } from '@/shared/config/env';
 import '../auth.css';
 import { getOAuthConfigurationIssue } from '../api/oauth-config';
 import { authenticationPath } from '../schemas';
+import { GoogleAuthControl } from './GoogleAuthControl';
 
 export function AuthPanel({
   children,
@@ -128,23 +129,28 @@ export function GoogleMark() {
 
 export function ProviderLinks({ intent }: { intent: 'login' | 'register' }) {
   const [params] = useSearchParams();
+  const location = useLocation();
   const returnTo = params.get('returnTo');
-  // A provider that cannot sign anyone in is not offered; its direct link still explains why.
+  // A provider that cannot sign anyone in is not offered.
   if (!isMockMode && getOAuthConfigurationIssue('google')) return null;
   return (
     <>
       <div className="login-divider">
         <span>Hoặc {intent === 'login' ? 'đăng nhập' : 'đăng ký'} bằng</span>
       </div>
-      <div className="login-providers login-providers-single">
-        <Link
-          className="button button-secondary"
-          to={authenticationPath(`/${intent}/google`, returnTo)}
-        >
-          <GoogleMark />
-          Google
-        </Link>
-      </div>
+      {isMockMode ? (
+        <div className="login-providers login-providers-single">
+          <button type="button" className="button button-secondary" disabled>
+            <GoogleMark />
+            Google
+          </button>
+          <p className="login-demo-note oauth-unavailable" role="status">
+            {getOAuthConfigurationIssue('google')}
+          </p>
+        </div>
+      ) : (
+        <GoogleAuthControl key={location.key} intent={intent} returnTo={returnTo} />
+      )}
     </>
   );
 }

@@ -696,76 +696,84 @@ export function TreeQuickAddDialog({
                   </button>
                 )}
               </div>
-              <label className="field">
-                Họ và tên *
-                <input
-                  className="input"
-                  autoComplete="off"
-                  maxLength={255}
-                  ref={nameField}
-                  aria-invalid={error === 'Hãy nhập họ và tên.'}
-                  placeholder={(() => {
-                    const surname = (child?.person.fullName ?? spouse?.person.fullName ?? '')
-                      .trim()
-                      .split(/\s+/)[0];
-                    return surname ? `Ví dụ: ${surname} Văn Bình` : 'Nhập họ và tên đầy đủ';
-                  })()}
-                  value={draft.fullName}
-                  onChange={(event) => {
-                    patch({ fullName: event.target.value });
-                    if (error === 'Hãy nhập họ và tên.') setError('');
-                  }}
+              <div className="tree-quick-add-identity-fields">
+                <div className="tree-quick-add-pair">
+                  <label className="field">
+                    Họ và tên *
+                    <input
+                      className="input"
+                      autoComplete="off"
+                      maxLength={255}
+                      ref={nameField}
+                      aria-invalid={error === 'Hãy nhập họ và tên.'}
+                      placeholder={(() => {
+                        const surname = (child?.person.fullName ?? spouse?.person.fullName ?? '')
+                          .trim()
+                          .split(/\s+/)[0];
+                        return surname ? `Ví dụ: ${surname} Văn Bình` : 'Nhập họ và tên đầy đủ';
+                      })()}
+                      value={draft.fullName}
+                      onChange={(event) => {
+                        patch({ fullName: event.target.value });
+                        if (error === 'Hãy nhập họ và tên.') setError('');
+                      }}
+                    />
+                    {error === 'Hãy nhập họ và tên.' && (
+                      <span className="field-error" role="alert">
+                        {error}
+                      </span>
+                    )}
+                  </label>
+                  <label className="field">
+                    Giới tính *
+                    <select
+                      className="select"
+                      value={draft.gender}
+                      onChange={(event) => patch({ gender: event.target.value as Gender })}
+                    >
+                      <option value="MALE">Nam</option>
+                      <option value="FEMALE">Nữ</option>
+                      <option value="OTHER">Khác</option>
+                      <option value="UNKNOWN">Chưa rõ</option>
+                    </select>
+                  </label>
+                </div>
+                {/* Right under the name, so the field being typed in never moves and dates below never collide. */}
+                <DuplicateNameWarning
+                  className="tree-quick-add-duplicate"
+                  treeId={treeId}
+                  name={draft.fullName}
+                  year={draft.birth.year}
+                  fatherId={child?.person.id ?? null}
+                  motherId={
+                    child && typeof draft.otherParent === 'number' ? draft.otherParent : null
+                  }
                 />
-                {error === 'Hãy nhập họ và tên.' && (
-                  <span className="field-error" role="alert">
-                    {error}
-                  </span>
-                )}
-              </label>
-              <label className="field">
-                Giới tính *
-                <select
-                  className="select"
-                  value={draft.gender}
-                  onChange={(event) => patch({ gender: event.target.value as Gender })}
-                >
-                  <option value="MALE">Nam</option>
-                  <option value="FEMALE">Nữ</option>
-                  <option value="OTHER">Khác</option>
-                  <option value="UNKNOWN">Chưa rõ</option>
-                </select>
-              </label>
-              {/* Right under the name, so the field being typed in never moves. */}
-              <DuplicateNameWarning
-                className="tree-quick-add-duplicate"
-                treeId={treeId}
-                name={draft.fullName}
-                year={draft.birth.year}
-                fatherId={child?.person.id ?? null}
-                motherId={child && typeof draft.otherParent === 'number' ? draft.otherParent : null}
-              />
-              <GenealogyDateField
-                compact
-                label="Ngày sinh"
-                value={draft.birth}
-                onChange={(birth) => patch({ birth })}
-              />
-              <div className="tree-quick-add-death">
-                <label className="api-inline-check tree-quick-add-deceased">
-                  <input
-                    type="checkbox"
-                    checked={draft.deceased}
-                    onChange={(event) => patch({ deceased: event.target.checked })}
+                <div className="tree-quick-add-dates">
+                  <GenealogyDateField
+                    compact
+                    label="Ngày sinh"
+                    value={draft.birth}
+                    onChange={(birth) => patch({ birth })}
                   />
-                  Đã mất
-                </label>
-                <GenealogyDateField
-                  compact
-                  label="Ngày mất"
-                  disabled={!draft.deceased}
-                  value={draft.death}
-                  onChange={(death) => patch({ death })}
-                />
+                  <div className="tree-quick-add-death">
+                    <label className="api-inline-check tree-quick-add-deceased">
+                      <input
+                        type="checkbox"
+                        checked={draft.deceased}
+                        onChange={(event) => patch({ deceased: event.target.checked })}
+                      />
+                      Đã mất
+                    </label>
+                    <GenealogyDateField
+                      compact
+                      label="Ngày mất"
+                      disabled={!draft.deceased}
+                      value={draft.death}
+                      onChange={(death) => patch({ death })}
+                    />
+                  </div>
+                </div>
               </div>
             </div>
             {photo.message && (

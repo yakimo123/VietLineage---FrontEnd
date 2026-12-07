@@ -70,7 +70,7 @@ export function DuplicateNameWarning({
   if (query.isError)
     return (
       <p role="status" className={className}>
-        Chưa kiểm tra được tên trùng. Bạn vẫn có thể lưu hồ sơ.
+        Chưa kiểm tra được tên trùng. Bạn vẫn có thể lưu hồ sơ.{' '}
         <button type="button" className="text-link" onClick={() => void query.refetch()}>
           Thử lại
         </button>

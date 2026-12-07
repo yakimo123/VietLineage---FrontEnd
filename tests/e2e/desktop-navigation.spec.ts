@@ -39,23 +39,13 @@ test('desktop authentication switches and OAuth cancellation retain the intended
   await expect(page).toHaveURL(new RegExp('/login\\?returnTo='));
   await expect(page.getByRole('link', { name: 'Facebook', exact: true })).toHaveCount(0);
   {
-    const provider = 'Google';
-    await page.getByRole('link', { name: provider, exact: true }).click();
-    await expect(page).toHaveURL((url) => url.searchParams.get('returnTo') === destination);
-    await expect(page).toHaveTitle(`Đăng nhập bằng ${provider} · VietLineage`);
-    await page.getByRole('link', { name: 'Hủy', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Google', exact: true })).toBeDisabled();
+    await page.goto(`/login/google?returnTo=${encodeURIComponent(destination)}`);
     await expect(page).toHaveURL(login);
     await page.getByRole('link', { name: 'Tạo tài khoản', exact: true }).click();
     await expect(page).toHaveURL(register);
-    // The sign-in screen can stay on display while the sign-up screen loads: wait for its link.
-    const signUp = page.getByRole('link', { name: provider, exact: true });
-    await expect(signUp).toHaveAttribute(
-      'href',
-      new RegExp(`^/register/${provider.toLowerCase()}`),
-    );
-    await signUp.click();
-    await expect(page).toHaveTitle(`Đăng ký bằng ${provider} · VietLineage`);
-    await page.getByRole('link', { name: 'Quay lại đăng ký', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Google', exact: true })).toBeDisabled();
+    await page.goto(`/register/google?returnTo=${encodeURIComponent(destination)}`);
     await expect(page).toHaveURL(register);
     await page.getByRole('link', { name: 'Đăng nhập', exact: true }).click();
     await expect(page).toHaveURL(login);

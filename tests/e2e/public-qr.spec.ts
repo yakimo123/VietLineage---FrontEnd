@@ -31,12 +31,13 @@ test('mã QR dùng URL công khai và quản lý trạng thái cục bộ', asyn
   await expect(image).toBeVisible();
 });
 
-test('OAuth chỉ chuyển tiếp tới nhà cung cấp, không giả màn chọn tài khoản', async ({ page }) => {
-  for (const route of ['/login/google', '/register/google']) {
-    await page.goto(route);
-    await expect(page.locator('h1')).toBeVisible();
-    await expect(page.locator('input[type="password"]')).toHaveCount(0);
-    await expect(page.locator('input[type="email"]')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /Tiếp tục với Google/ })).toBeDisabled();
-  }
+test('OAuth đăng nhập trực tiếp trên màn login/register, không tạo màn chọn tài khoản giả', async ({
+  page,
+}) => {
+  await page.goto('/login/google');
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('button', { name: 'Google', exact: true })).toBeDisabled();
+  await page.goto('/register/google');
+  await expect(page).toHaveURL(/\/register$/);
+  await expect(page.getByRole('button', { name: 'Google', exact: true })).toBeDisabled();
 });
