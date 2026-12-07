@@ -534,6 +534,12 @@ async function openConsole(page: Page, extra: Record<string, Handler> = {}) {
   return { state, traffic, errors };
 }
 
+/** A console section, found by its heading rather than by its place on the tab. */
+const block = (page: Page, heading: string) =>
+  page
+    .locator('.api-platform-block')
+    .filter({ has: page.getByRole('heading', { name: heading, exact: true }) });
+
 test('a confirmed administrator reads the figures and locks an account with a recorded reason', async ({
   page,
 }, testInfo) => {
@@ -617,8 +623,11 @@ test('clans show their plan, the catalogue and the log are worded plainly', asyn
   await expect(page.locator('.api-platform-block').nth(1)).toContainText(
     '200 cây · 200000 hồ sơ · 5 lượt phục hồi ảnh',
   );
-  await expect(page.locator('.api-platform-block').nth(3)).toContainText('Đã ghi nhận');
-  await expect(page.locator('.api-platform-block').nth(4)).toContainText(
+  // Orders and payment results have their own tab, and so do AI photo restorations (167f257).
+  await page.getByRole('tab', { name: 'Thanh toán' }).click();
+  await expect(block(page, 'Kết quả thanh toán')).toContainText('Đã ghi nhận');
+  await page.getByRole('tab', { name: 'Phục hồi ảnh AI' }).click();
+  await expect(block(page, 'Yêu cầu phục hồi ảnh AI')).toContainText(
     '#31Dòng họ số 3Phục hồiĐã xongĐã dùng 1 lượt',
   );
 
@@ -652,9 +661,13 @@ test('server failures in a section stay in that section with a retry', async ({ 
   await page.getByRole('tab', { name: 'Gói dịch vụ' }).click();
   // The terms and plans still show when only the order list fails.
   await expect(page.locator('.api-platform-block').first()).toContainText('Nhận đơn mớiĐang bật');
-  await expect(page.locator('.api-platform-block').nth(2).getByRole('alert')).toContainText(
-    'Chưa tải được danh sách đơn',
-  );
+  // The order list has its own tab now (167f257): its failure stays in its block, with a retry,
+  // and the payment results beside it still show.
+  await page.getByRole('tab', { name: 'Thanh toán' }).click();
+  const orders = block(page, 'Đơn mua gói');
+  await expect(orders.getByRole('alert')).toContainText('Chưa tải được danh sách đơn');
+  await expect(orders.getByRole('alert').getByRole('button', { name: 'Thử lại' })).toBeVisible();
+  await expect(block(page, 'Kết quả thanh toán')).toContainText('Đã ghi nhận');
   expect(errors).toEqual([]);
 });
 
@@ -785,7 +798,8 @@ test('a plan is created with a checked code and changed through a preview', asyn
   await create.getByLabel('Thời hạn (ngày)').fill('365');
   await create.getByLabel('Số cây tối đa').fill('5');
   await create.getByLabel('Số hồ sơ tối đa').fill('2000');
-  await create.getByLabel('Lượt phục hồi ảnh AI').fill('20');
+  // Exact: the "gói mua thêm lượt phục hồi ảnh AI" checkbox carries these words too.
+  await create.getByLabel('Lượt phục hồi ảnh AI', { exact: true }).fill('20');
   await create.getByRole('checkbox', { name: /Đang bán/ }).check();
   await create.getByLabel('Lý do thay đổi').selectOption('SERVICE_LAUNCH');
   await create.getByRole('button', { name: 'Tạo gói' }).click();
