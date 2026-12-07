@@ -57,10 +57,37 @@ import './api-website.css';
 import { FormProblems } from '@/shared/ui/FormSaveBar';
 
 export function ApiWebsiteEditorPage() {
+  const { isOwner, canManagePosts } = useActiveClan();
+  if (isOwner !== true && canManagePosts === true) return <ManagerPosts />;
   return (
     <OwnerOnly>
       <Editor />
     </OwnerOnly>
+  );
+}
+
+function ManagerPosts() {
+  const { clanId } = useActiveClan();
+  const site = useManagedWebsite(clanId);
+  const [message, setMessage] = useState('');
+  if (site.isPending) return <WorkspaceSkeleton rows={4} label="Đang tải bài viết…" />;
+  if (!site.data)
+    return (
+      <WorkspaceProblem
+        error={site.error}
+        scope="trang dòng họ"
+        retry={() => void site.refetch()}
+      />
+    );
+  return (
+    <div className="api-website-editor">
+      <PageHeading
+        title="Quản lý bài viết"
+        description="Soạn, cập nhật và công bố bài viết của dòng họ."
+      />
+      {message && <p role="status">{message}</p>}
+      <WebsitePosts site={site.data} onChanged={setMessage} />
+    </div>
   );
 }
 

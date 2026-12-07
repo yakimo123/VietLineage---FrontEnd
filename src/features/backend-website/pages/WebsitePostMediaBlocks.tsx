@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import {
   ArrowDown,
   ArrowUp,
@@ -188,6 +189,8 @@ export function CoverImageField({
   resolveOwnerMedia: PostMediaDownloadResolver;
   disabled?: boolean;
 }) {
+  const { isOwner } = useActiveClan();
+  disabled = disabled || isOwner !== true;
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -208,6 +211,7 @@ export function CoverImageField({
 
   return (
     <div className="api-composer-cover">
+      {!isOwner && <p className="muted">Chủ dòng họ quản lý ảnh và tệp đính kèm của bài viết.</p>}
       <div className="api-field-head">
         <span>Ảnh bìa bài viết (không bắt buộc)</span>
         <span className="api-char-count">JPEG, PNG, WebP · tối đa 10 MB</span>
@@ -301,6 +305,7 @@ export function ComposerBlocksEditor({
   tried: boolean;
   blockProblem?: string;
 }) {
+  const { isOwner } = useActiveClan();
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -538,6 +543,7 @@ export function ComposerBlocksEditor({
           type="button"
           className="button button-secondary button-small"
           disabled={
+            !isOwner ||
             disabled ||
             uploadingKind !== null ||
             blocks.length >= MAX_POST_BLOCKS ||
@@ -552,6 +558,7 @@ export function ComposerBlocksEditor({
           type="button"
           className="button button-secondary button-small"
           disabled={
+            !isOwner ||
             disabled ||
             uploadingKind !== null ||
             blocks.length >= MAX_POST_BLOCKS ||
@@ -566,6 +573,7 @@ export function ComposerBlocksEditor({
           type="button"
           className="button button-secondary button-small"
           disabled={
+            !isOwner ||
             disabled ||
             uploadingKind !== null ||
             blocks.length >= MAX_POST_BLOCKS ||

@@ -57,7 +57,7 @@ import {
 } from './queries';
 import './restoration.css';
 
-/** Phục hồi ảnh AI: the clan owner sends one old picture at a time; the server keeps both copies. */
+/** Clan members restore their own photos using the clan's shared credits. */
 export function ApiRestorationPage() {
   const { userId, clanId } = useActiveClan();
   return <Restoration key={`${userId}:${clanId}`} />;
@@ -65,12 +65,8 @@ export function ApiRestorationPage() {
 
 function Restoration() {
   const { clan, clanId, isOwner } = useActiveClan();
-  // Only the clan owner may use it, and the server also asks for an active, verified account. A
-  // member already known not to own the clan is told so without asking the server for the clan's
-  // usage (which it would refuse); while ownership is unknown the server still decides.
-  const usage = useRestorationUsage(clanId, isOwner !== false);
-  const denied =
-    isOwner === false || (usage.error instanceof ApiError && usage.error.status === 403);
+  const usage = useRestorationUsage(clanId, true);
+  const denied = usage.error instanceof ApiError && usage.error.status === 403;
   return (
     <div className="api-restoration-page">
       <PageHeading
@@ -83,7 +79,7 @@ function Restoration() {
               <ArrowLeft size={16} aria-hidden="true" />
               Thư viện di sản
             </Link>
-            {!denied && (
+            {!denied && isOwner && (
               <Link className="button button-secondary" to="/subscription">
                 <CreditCard size={16} aria-hidden="true" />
                 Gói dịch vụ
@@ -96,11 +92,10 @@ function Restoration() {
         <section className="card api-restoration-locked">
           <LockKeyhole size={22} aria-hidden="true" />
           <div>
-            <h2>Chỉ chủ dòng họ dùng được phục hồi ảnh AI</h2>
+            <h2>Chưa có quyền dùng phục hồi ảnh AI</h2>
             <p>
-              Lượt phục hồi thuộc gói của cả dòng họ và ảnh được giữ riêng tư, nên hệ thống chỉ cho
-              chủ dòng họ (tài khoản đang hoạt động, đã xác minh email) gửi và xem yêu cầu. Bạn vẫn
-              xem và góp ảnh ở Thư viện di sản.
+              Bạn cần là thành viên đang hoạt động trong dòng họ, có tài khoản đang hoạt động và đã
+              xác minh email. Nếu đã đủ điều kiện, hãy nhờ chủ dòng họ kiểm tra quyền thành viên.
             </p>
             <div className="inline-actions">
               <Link className="button button-secondary" to="/heritage">
@@ -772,6 +767,7 @@ function SubmitProblem({ failure }: { failure: Failure }) {
 }
 
 function UsageCard({ usage }: { usage: UseQueryResult<RestorationUsage> }) {
+  const { isOwner } = useActiveClan();
   const counts = usage.data;
   if (!counts) return null;
   const used = Math.min(counts.limit, counts.consumed + counts.reserved);
@@ -780,8 +776,13 @@ function UsageCard({ usage }: { usage: UseQueryResult<RestorationUsage> }) {
     <section className="card api-restoration-usage" aria-labelledby="restoration-usage-title">
       <div>
         <h2 id="restoration-usage-title">Lượt phục hồi</h2>
+        <p>Lượt dùng chung cho cả dòng họ. Bạn chỉ xem và quản lý yêu cầu của mình.</p>
         {counts.periodId == null ? (
-          <p>Dòng họ chưa có kỳ gói trả phí nên chưa có lượt phục hồi ảnh.</p>
+          <p>
+            {counts.limit > 0
+              ? 'Lượt phục hồi mua riêng của dòng họ.'
+              : 'Dòng họ chưa có lượt phục hồi ảnh.'}
+          </p>
         ) : (
           <p>
             Kỳ gói {periodDay(counts.startsAt)} – {periodDay(counts.endsAt)}
@@ -804,16 +805,19 @@ function UsageCard({ usage }: { usage: UseQueryResult<RestorationUsage> }) {
           <span style={{ width: `${percent}%` }} />
         </div>
       )}
-      {counts.periodId != null && (
+      {counts.limit > 0 && (
         <p className="api-restoration-fine-print">
           Đã dùng {counts.consumed} lượt · Đang giữ {counts.reserved} lượt cho yêu cầu chưa xong
         </p>
       )}
-      {counts.remaining < 1 && (
-        <Link className="text-link" to="/subscription">
-          Xem gói dịch vụ
-        </Link>
-      )}
+      {counts.remaining < 1 &&
+        (isOwner ? (
+          <Link className="text-link" to="/subscription">
+            Xem gói dịch vụ
+          </Link>
+        ) : (
+          <p>Hãy nhờ chủ dòng họ mua thêm lượt phục hồi.</p>
+        ))}
     </section>
   );
 }

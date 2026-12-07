@@ -512,7 +512,7 @@ test('a clan without a paid period has no slots and is pointed to the plans', as
   const { traffic, errors } = await open(page, 'owner', { free: true });
   await go(page, '/restoration');
   await expect(page.locator('.api-restoration-usage')).toContainText(
-    'Dòng họ chưa có kỳ gói trả phí nên chưa có lượt phục hồi ảnh.',
+    'Dòng họ chưa có lượt phục hồi ảnh.',
   );
   await expect(
     page.locator('.api-restoration-usage').getByRole('link', { name: 'Xem gói dịch vụ' }),
@@ -528,28 +528,34 @@ test('a clan without a paid period has no slots and is pointed to the plans', as
   expect(errors).toEqual([]);
 });
 
-test('a member does not see the owner-only sidebar tab, and opening /restoration directly shows the notice without calling the server', async ({
+test('an active member opens restoration and submits a private request using shared credits', async ({
   page,
 }) => {
-  const errors = watchConsole(page);
-  const rec = recording('member');
-  const traffic = await serve(page, rec, {
-    'GET /clans/3/restoration-usage': answer(403, null, 'RESTORATION_ACCESS_DENIED'),
-  });
-  await signIn(page, rec);
+  const { traffic, errors } = await open(page, 'member');
   await expect(
     page
       .locator('aside.desktop-sidebar')
       .getByRole('link', { name: 'Phục hồi ảnh AI', exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await go(page, '/restoration');
   await expect(page).toHaveURL(/\/restoration$/);
+  await expect(page.locator('.api-restoration-usage')).toContainText(
+    'Lượt dùng chung cho cả dòng họ',
+  );
   await expect(
-    page.getByRole('heading', { name: 'Chỉ chủ dòng họ dùng được phục hồi ảnh AI' }),
-  ).toBeVisible();
-  await expect(page.locator('input[type="file"]')).toHaveCount(0);
-  // Known not to own the clan, a member never asks for the clan's usage the server would refuse.
-  expect(traffic.calls.filter((call) => call.path.includes('/restoration'))).toEqual([]);
+    page.locator('.api-restoration-page').getByRole('link', { name: 'Gói dịch vụ', exact: true }),
+  ).toHaveCount(0);
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles({ name: 'anh-cu.jpg', mimeType: 'image/jpeg', buffer: photo });
+  await expect(page.getByRole('img', { name: 'Ảnh đã chọn: anh-cu.jpg' })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Tôi có quyền dùng ảnh này cho dòng họ.' }).check();
+  await page
+    .getByRole('checkbox', { name: /Tôi đồng ý để hệ thống gửi ảnh tới dịch vụ AI/ })
+    .check();
+  await page.getByRole('button', { name: 'Gửi phục hồi (1 lượt)' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Đã gửi yêu cầu #31' })).toBeVisible();
+  expect(restorationWrites(traffic.writes)).toHaveLength(3);
   await expectPlainWords(page, 'restoration member');
   // Legacy /heritage/restore redirects cleanly to /restoration.
   await go(page, '/heritage/restore');
@@ -568,7 +574,7 @@ test('an owner the server still refuses (e.g. email not verified) is told the sa
   await signIn(page, rec);
   await go(page, '/restoration');
   await expect(
-    page.getByRole('heading', { name: 'Chỉ chủ dòng họ dùng được phục hồi ảnh AI' }),
+    page.getByRole('heading', { name: 'Chưa có quyền dùng phục hồi ảnh AI' }),
   ).toBeVisible();
   await expect(page.locator('input[type="file"]')).toHaveCount(0);
   expect(

@@ -86,20 +86,21 @@ function publishError(error: unknown) {
 }
 
 export function ApiEventCreatePage() {
-  const { isOwner } = useActiveClan();
-  if (isOwner === undefined) return <WorkspaceSkeleton rows={4} label="Đang kiểm tra quyền…" />;
-  if (!isOwner) return <OwnerOnly />;
+  const { canManageEvents } = useActiveClan();
+  if (canManageEvents === undefined)
+    return <WorkspaceSkeleton rows={4} label="Đang kiểm tra quyền…" />;
+  if (!canManageEvents) return <OwnerOnly />;
   return <EventForm />;
 }
 
 export function ApiEventEditPage() {
   const { eventId: raw } = useParams();
   const eventId = /^[1-9]\d{0,15}$/.test(raw ?? '') ? Number(raw) : null;
-  const { clanId, isOwner } = useActiveClan();
+  const { clanId, canManageEvents } = useActiveClan();
   const detail = useEventDetail(clanId, eventId);
-  if (isOwner === undefined || (eventId !== null && detail.isPending))
+  if (canManageEvents === undefined || (eventId !== null && detail.isPending))
     return <WorkspaceSkeleton rows={4} label="Đang tải sự kiện…" />;
-  if (!isOwner) return <OwnerOnly />;
+  if (!canManageEvents) return <OwnerOnly />;
   // Once loaded, a failed or newer re-read never replaces the form: the draft stays on screen.
   if (eventId === null || !detail.data)
     return detail.error ? (
@@ -132,7 +133,7 @@ function OwnerOnly() {
   return (
     <EmptyState
       icon={<LockKeyhole size={30} aria-hidden="true" />}
-      title="Chỉ quản trị viên dòng họ được tạo và sửa sự kiện"
+      title="Chủ dòng họ hoặc quản lý được tạo và sửa sự kiện"
       description="Bạn vẫn xem được lịch sự kiện và nhận lời nhắc trong mục Thông báo."
       action={
         <Link className="button button-primary" to="/events">
@@ -146,7 +147,7 @@ function OwnerOnly() {
 function EventForm({ event }: { event?: ServerEvent }) {
   const navigate = useNavigate();
   const client = useQueryClient();
-  const { clan, clanId, userId, tree, refresh } = useActiveClan();
+  const { clan, clanId, userId, tree, refresh, isOwner } = useActiveClan();
   const locations = useLocations(clanId);
   const people = useTreeFacts(tree?.id);
   /** The server copy the owner started from; saves carry its version. */
@@ -528,6 +529,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
                       <button
                         type="button"
                         className="text-link api-places-open"
+                        disabled={!isOwner}
                         onClick={() => setPlacesOpen(true)}
                       >
                         <Settings2 size={14} aria-hidden="true" />
@@ -562,7 +564,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
                             Địa điểm không còn trong danh sách
                           </option>
                         )}
-                      <option value="new">+ Thêm địa điểm mới…</option>
+                      {isOwner && <option value="new">+ Thêm địa điểm mới…</option>}
                     </select>
                   </div>
                 </div>
@@ -700,7 +702,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
           </FormSaveBar>
         </fieldset>
       </form>
-      {placesOpen && <PlacesSheet onClose={() => setPlacesOpen(false)} />}
+      {placesOpen && isOwner && <PlacesSheet onClose={() => setPlacesOpen(false)} />}
     </div>
   );
 }
