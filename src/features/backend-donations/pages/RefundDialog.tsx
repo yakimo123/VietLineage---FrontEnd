@@ -7,6 +7,7 @@ import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useDialogExit } from '@/shared/lib/dialog-exit';
 import { ApiError } from '@/shared/api/client';
 import { DonationDialog } from './DonationDialogs';
+import { RefundReceiptPanel } from './RefundReceiptPanel';
 import { donationApi } from '../repository';
 import { sepayApi } from '../sepay-repository';
 import { financialCommand, clearReconciledCommand } from '../idempotency';
@@ -17,8 +18,8 @@ import { refundableAmount, refundRequestBody } from '../refund-forms';
 const labels: Record<string, string> = {
   REQUESTED: 'Chờ duyệt',
   APPROVED: 'Chờ hoàn tiền',
-  PARTIALLY_COMPLETED: 'Đã hoàn một phần',
-  COMPLETED: 'Đã hoàn đủ',
+  PARTIALLY_COMPLETED: 'Đã ghi nhận hoàn một phần',
+  COMPLETED: 'Đã ghi nhận đủ tiền hoàn',
   REJECTED: 'Đã từ chối',
   WITHDRAWN: 'Đã rút yêu cầu',
   RELEASED: 'Đã dừng hoàn',
@@ -246,7 +247,7 @@ export function RefundDialog({
           query.data?.transfers.some((r) =>
             r.attempts.some((a) => a.id === lastSimulationId && a.status === 'CONFIRMED'),
           )
-            ? 'Đã đối soát hoàn tiền thành công. Số liệu đã được cập nhật.'
+            ? 'Đã đối soát tiền hoàn. Chờ người nhận xác nhận.'
             : notice}
         </p>
       )}
@@ -379,6 +380,14 @@ export function RefundDialog({
                       Được duyệt: {moneyLabel(request.approvedAmount)} · Đã hoàn:{' '}
                       {moneyLabel(request.completedAmount)}
                     </p>
+                    {request.completedAmount > 0 && (
+                      <RefundReceiptPanel
+                        donationId={id}
+                        requestId={request.id}
+                        userId={userId}
+                        onChanged={onChanged}
+                      />
+                    )}
                     {request.destinationAccountNumber ? (
                       <p className="refund-destination">
                         {request.destinationBankCode} · {request.destinationAccountNumber}

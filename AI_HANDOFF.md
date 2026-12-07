@@ -2921,3 +2921,8 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - `ApiApprovalsPage.tsx`: thẻ đề xuất `CREATE_RELATIONSHIP`/`PATCH_RELATIONSHIP` hiển thị rõ thao tác thêm/sửa, hai người liên quan, loại quan hệ, vai trò cha/mẹ, hình thức cha mẹ–con, trạng thái hôn phối và nguồn ghi nhận; vẫn giữ câu tóm tắt và liên kết mở hồ sơ/cây.
 - `api-admin.css`: thêm bố cục chi tiết hai cột, tự xếp một cột trên màn hình hẹp.
 - Kiểm chứng: proposal parentage **4/4**, typecheck và Prettier đạt. Chưa chạy lại toàn bộ suite sau thay đổi UI này.
+
+
+## Refund recipient confirmation — 2026-12-07
+
+- Draft branch feat/refund-recipient-confirmation. BE bd3bd0e; RefundDialog adds per-journal-transfer receipt controls, typed API schema and notice labels; no proof image upload yet. No tests/build/browser/live verification in connector-only session. Do not merge before shared BE contract and privacy gates pass.
