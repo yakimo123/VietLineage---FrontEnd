@@ -2851,10 +2851,9 @@ Duy yêu cầu push FE sau khi làm với Claude. Đã fetch origin: main vẫn 
 - Live Chromium 1280×720 với H2 cô lập 18083/FE5210: tài khoản và cây thử seed qua harness; nhập FATHER trên UI → lưu → API read-back → reload giữ đúng giá trị. Không route intercept, không truy cập production. Evidence ở BE target/kinship-live-1280.png. H2 không có catalog gói, nên tạo cây qua API trả503; harness seed cây riêng để kiểm luồng settings đã có cây.
 - Chưa commit/push/deploy. Cần hoàn tất sửa mobile và kiểm migration PostgreSQL trước nghiệm thu triển khai. Backend ruleset không đoán giới tính/nhánh/thứ bậc khi dữ kiện chưa đủ.
 
-
 ## Donation notification deep links — 07/12/2026
-Branch `feat/donation-notification-deep-links`: API notices now support campaign targets plus journal refund/issue IDs; clickable notice rows resolve through BE, switch clan scope, open exact refund/issue, and show unread donation badge in API shell. Added schema regression tests. No local npm dependencies or live BE here; run all seven FE gates, API browser contracts and cross-clan checks before PR. No main push or PR.
 
+Branch `feat/donation-notification-deep-links`: API notices now support campaign targets plus journal refund/issue IDs; clickable notice rows resolve through BE, switch clan scope, open exact refund/issue, and show unread donation badge in API shell. Added schema regression tests. No local npm dependencies or live BE here; run all seven FE gates, API browser contracts and cross-clan checks before PR. No main push or PR.
 
 ## 2026-12-07 — SePay Sandbox payment simplification
 
@@ -2865,3 +2864,8 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - Diagnostic 47765494476: typecheck PASS; full lint FAIL (23 errors in pre-existing tmp-evidence-ui.cjs and tmp-r2-upload.cjs, untouched). Exact Prettier output applied to two test files. Standard CI gates unchanged. Targeted checks remain separate.
 
 - Diagnostic 47765858401 on f118206c contains targeted lint, unit/build/browser checks. At handoff it had started but results were not yet verified. Removed the temporary diagnostic workflow; standard CI unchanged. Do not merge until required checks and separate live Sandbox acceptance are reviewed.
+
+## 07/12/2026 — Chỉnh nhãn Sandbox payment và hiển thị mã giao dịch
+
+- `SandboxPaymentForm.tsx`, `PaymentDialog.tsx`, `api-donations.css`: đổi tiêu đề/nhãn từ `Mô phỏng thanh toán` → `Thanh toán`, `Số tiền thử nghiệm` → `Số tiền`, nút `Mô phỏng giao dịch` → `Giao dịch` (`Đang gửi giao dịch…`), mô tả thành `Tạo giao dịch qua SePay Sandbox.` (bỏ `Không trừ tiền thật.`), và hiển thị `Mã giao dịch` (`instruction.paymentCode`) trong `.sandbox-payment-summary`. Cập nhật selector/assertion trong `tests/e2e/backend-donation-sepay.spec.ts` và `tests/support/donation-sandbox-live.mjs`.
+- Verify: Prettier 5 file đổi PASS, `npm run typecheck` PASS, ESLint targeted 4 file JS/TS/TSX/MJS PASS, Vitest `164/164` files (`1481/1481` tests) PASS, `npm run build` / `npm run build:mock` / `npm run check:api-build` PASS. Playwright `backend-donation-sepay.spec.ts` ca `sandbox sender submits once...` các assertion UI mới và luồng xác nhận đều PASS, nhưng kết thúc fail ở `traffic.misses` có `"/donations/notifications/unread-count"` (baseline trên `main` chưa stub endpoint mới của PR #22 trong `stitch-replay.ts`). Chưa kiểm tra trực tiếp với BE thật hoặc Mobile (`VietLineageMB`).

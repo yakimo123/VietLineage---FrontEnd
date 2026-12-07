@@ -992,6 +992,14 @@
   color: var(--green);
   font-size: 1.35rem;
 }
+.sandbox-payment-code {
+  font-family: var(--font-figures);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
 .sandbox-payment-credit {
   color: var(--success);
 }

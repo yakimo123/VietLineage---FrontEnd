@@ -210,6 +210,7 @@ export function PaymentDialog({ id, onClose }: { id: number; onClose: () => void
               id={id}
               version={detail.data.version}
               amount={instruction.amount ?? detail.data.declaredAmount}
+              paymentCode={instruction.paymentCode}
               expired={expired}
               onDirty={setSandboxDirty}
               onBusy={setSandboxBusy}

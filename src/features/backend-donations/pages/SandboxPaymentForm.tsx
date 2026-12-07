@@ -11,6 +11,7 @@ export function SandboxPaymentForm({
   id,
   version,
   amount,
+  paymentCode,
   expired,
   onDirty,
   onBusy,
@@ -18,6 +19,7 @@ export function SandboxPaymentForm({
   id: number;
   version: number;
   amount: number;
+  paymentCode?: string | null;
   expired: boolean;
   onDirty: (value: boolean) => void;
   onBusy: (value: boolean) => void;
@@ -90,24 +92,26 @@ export function SandboxPaymentForm({
   if (state.isPending) return <p role="status">Đang kiểm tra cổng chuyển khoản…</p>;
   if (state.isError)
     return (
-      <WorkspaceProblem
-        error={state.error}
-        scope="mô phỏng thanh toán"
-        retry={() => void state.refetch()}
-      />
+      <WorkspaceProblem error={state.error} scope="thanh toán" retry={() => void state.refetch()} />
     );
   if (!state.data.enabled || state.data.environment !== 'SANDBOX') return null;
   const attempt = state.data.attempt;
   return (
-    <section className="sandbox-payment-form" aria-label="Mô phỏng thanh toán">
+    <section className="sandbox-payment-form" aria-label="Thanh toán">
       <span className="sandbox-payment-badge">SEPAY SANDBOX</span>
-      <h3>Mô phỏng thanh toán</h3>
-      <p>Tạo giao dịch thử nghiệm qua SePay. Không trừ tiền thật.</p>
+      <h3>Thanh toán</h3>
+      <p>Tạo giao dịch qua SePay Sandbox.</p>
       <dl className="sandbox-payment-summary">
-        <dt>Số tiền thử nghiệm</dt>
+        <dt>Số tiền</dt>
         <dd>
           <strong>{moneyLabel(attempt?.amount ?? amount)}</strong>
         </dd>
+        {paymentCode && (
+          <>
+            <dt>Mã giao dịch</dt>
+            <dd className="sandbox-payment-code">{paymentCode}</dd>
+          </>
+        )}
         <dt>Loại giao dịch</dt>
         <dd className="sandbox-payment-credit">Tiền vào (Credit)</dd>
       </dl>
@@ -142,7 +146,7 @@ export function SandboxPaymentForm({
             type="submit"
             disabled={submit.isPending || state.isFetching}
           >
-            {submit.isPending ? 'Đang mô phỏng…' : 'Mô phỏng giao dịch'}
+            {submit.isPending ? 'Đang gửi giao dịch…' : 'Giao dịch'}
           </button>
           <p>Chờ SePay xác nhận và đối soát tự động.</p>
         </form>
