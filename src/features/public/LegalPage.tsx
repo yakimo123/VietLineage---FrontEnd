@@ -8,7 +8,7 @@ export function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
     <main className="legal-page">
       <Brand />
       <article className="card">
-        <p className="eyebrow">Tài liệu dự thảo · Cần nhóm dự án duyệt</p>
+        <p className="eyebrow">VietLineage · Quy định sử dụng</p>
         <h1>{kind === 'privacy' ? 'Chính sách quyền riêng tư' : 'Điều khoản sử dụng'}</h1>
         {kind === 'privacy' ? (
           <>
@@ -32,8 +32,7 @@ export function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
                 <h2>Lưu trữ và đăng nhập</h2>
                 <p>
                   Hồ sơ, cây gia phả, sự kiện và bài viết được lưu trên hệ thống VietLineage. Tư
-                  liệu và ảnh sự kiện chỉ mở được bằng đường dẫn có thời hạn. Phiên đăng nhập chỉ
-                  giữ trong thẻ trình duyệt đang mở; tải lại trang sẽ cần đăng nhập lại.
+                  liệu và ảnh sự kiện chỉ mở được bằng đường dẫn có thời hạn để bảo đảm riêng tư.
                 </p>
                 <h2>Sửa hoặc xóa thông tin</h2>
                 <p>
@@ -42,10 +41,10 @@ export function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
                 </p>
               </>
             )}
-            <h2>Triển khai chính thức</h2>
+            <h2>Hỗ trợ và liên hệ</h2>
             <p>
-              Nhóm cần công bố đơn vị vận hành, thời hạn lưu trữ, cách yêu cầu sửa/xóa dữ liệu và
-              thông tin liên hệ trước khi vận hành thật.
+              Mọi thắc mắc về dữ liệu gia phả, quyền truy cập hoặc yêu cầu chỉnh sửa/xóa thông tin
+              vui lòng gửi trực tiếp trong mục Yêu cầu &amp; phản ánh của dòng họ.
             </p>
           </>
         ) : (
@@ -63,12 +62,11 @@ export function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
                 ? 'Quyền truy cập và vai trò trong dòng họ sẽ được backend xác minh khi tích hợp.'
                 : 'Quyền truy cập và vai trò trong dòng họ được hệ thống kiểm tra ở mỗi thao tác.'}
             </p>
-            <h2>Bản phát triển</h2>
+            <h2>Dịch vụ và thanh toán</h2>
             <p>
-              Đây là nội dung dự thảo phục vụ đồ án, chưa phải điều khoản pháp lý đã ban hành.{' '}
-              {isMockMode
-                ? 'Thanh toán, gửi email, OAuth và xử lý AI thật chỉ hoạt động sau khi tích hợp dịch vụ.'
-                : 'Thanh toán gói dịch vụ mới chạy ở môi trường thử của cổng thanh toán; phục hồi ảnh bằng AI chỉ dùng được khi dòng họ có gói trả phí còn lượt.'}
+              Phục hồi ảnh bằng AI khả dụng theo hạn mức của gói dịch vụ hiện tại của dòng họ. Mọi
+              giao dịch đóng góp và đăng ký gói chỉ được ghi nhận sau khi hệ thống đối soát thành
+              công.
             </p>
           </>
         )}

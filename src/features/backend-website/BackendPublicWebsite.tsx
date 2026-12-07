@@ -108,8 +108,7 @@ function PublicContent({ websiteSlug }: { websiteSlug: string }) {
           </button>
         </form>
         <p className="bc-help">
-          Mã và quyền truy cập chỉ giữ trong RAM, không đặt trong đường dẫn / localStorage. Tải lại
-          trang cần nhập lại mã. Không có xác thực website được giả lập trên FE.
+          Mã và quyền truy cập chỉ giữ trong phiên hiện tại; tải lại trang sẽ cần nhập lại mã.
         </p>
         <ActionFeedback action={action} />
         <button

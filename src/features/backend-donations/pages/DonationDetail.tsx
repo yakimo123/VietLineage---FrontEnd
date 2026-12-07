@@ -35,7 +35,7 @@ import { DateTimeField } from '@/features/backend-common/DateTimeField';
 
 const stateTexts: Record<NonNullable<Donation['status']>, string> = {
   PENDING:
-    'Đang chờ xác nhận giao dịch. Giao dịch SePay đúng mã và số tiền được ghi nhận tự động; khoản chưa khớp cần được kiểm tra. Mở mã QR hay bấm chuyển khoản chưa có nghĩa là tiền đã được ghi nhận.',
+    'Đang chờ xác nhận giao dịch. Giao dịch đúng mã và số tiền sẽ được ghi nhận tự động; khoản chưa khớp cần được kiểm tra. Mở mã QR hay bấm chuyển khoản chưa có nghĩa là tiền đã được ghi nhận.',
   SUCCESS: 'Khoản đóng góp đã được xác nhận nhận tiền.',
   FAILED: 'Quản trị viên không ghi nhận khoản này. Lý do có trong lịch sử bên dưới.',
   REFUNDED: 'Khoản này đã được hoàn tiền.',
@@ -321,7 +321,7 @@ export function DonationDetailDialog({
               {donation.origin === 'LEGACY_UNRECONCILED'
                 ? 'Khoản ghi từ dữ liệu cũ, chưa được đối chiếu.'
                 : donation.status === 'SUCCESS' && sepayReceipt
-                  ? 'Hệ thống đã tự động đối chiếu giao dịch qua SePay và ghi nhận khoản đóng góp.'
+                  ? 'Hệ thống đã tự động đối chiếu giao dịch ngân hàng và ghi nhận khoản đóng góp.'
                   : donation.status
                     ? stateTexts[donation.status]
                     : ''}
@@ -334,7 +334,7 @@ export function DonationDetailDialog({
         <section className="donation-detail-section" aria-labelledby="donation-receipt-title">
           <h3 id="donation-receipt-title">
             <ReceiptText size={17} aria-hidden="true" />
-            {sepayTransfer ? 'Theo dõi chuyển khoản SePay' : 'Chuyển khoản và gửi biên nhận'}
+            {sepayTransfer ? 'Theo dõi chuyển khoản ngân hàng' : 'Chuyển khoản và gửi biên nhận'}
           </h3>
           {bank.data ? (
             <p className="donation-bank-line">

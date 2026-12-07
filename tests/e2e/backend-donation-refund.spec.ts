@@ -97,7 +97,7 @@ test('member supplies a private destination, retains leading zeros and requests 
   expect(writes).toHaveLength(1);
   expect(writes[0]!.headers['idempotency-key']).toBeTruthy();
   expect(writes[0]!.body).toMatchObject({ ...destination, amount: 30000, expectedVersion: 1 });
-  await expect(dialog.getByRole('button', { name: 'Xác nhận hoàn tiền qua SePay' })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Xác nhận hoàn tiền' })).toHaveCount(0);
   await expect(dialog.getByRole('heading', { name: /^Đã hoàn/ })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('refund-member-1280.png') });
@@ -161,13 +161,13 @@ test('owner approves first, simulates once and waits for the server to confirm t
   await page.getByRole('button', { name: 'Quản lý hoàn tiền', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Hoàn tiền đóng góp' });
   await expect(dialog.getByText('MB · 00987654321')).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Xác nhận hoàn tiền qua SePay' })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Xác nhận hoàn tiền' })).toHaveCount(0);
   await dialog.getByLabel('Lý do duyệt hoặc từ chối').fill('Đồng ý hoàn một phần');
   await dialog.getByRole('button', { name: 'Duyệt hoàn tiền', exact: true }).click();
   await expect(dialog.getByRole('heading', { name: /^Chờ hoàn tiền/ })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Xác nhận hoàn tiền qua SePay' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Xác nhận hoàn tiền' })).toBeDisabled();
   await dialog.getByRole('checkbox').check();
-  await dialog.getByRole('button', { name: 'Xác nhận hoàn tiền qua SePay' }).dblclick();
+  await dialog.getByRole('button', { name: 'Xác nhận hoàn tiền' }).dblclick();
   await expect(dialog.getByText(/Đang chờ đối soát hoàn tiền/)).toBeVisible();
   await expect(dialog.getByRole('heading', { name: /^Đã hoàn đủ/ })).toHaveCount(0);
   expect(writes.filter((c) => c.path.endsWith('sandbox-transfers'))).toHaveLength(1);

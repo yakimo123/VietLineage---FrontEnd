@@ -24,7 +24,7 @@ export const workStateLabels: Record<WorkState, string> = {
 };
 export const environmentLabels: Record<Environment, string> = {
   LIVE: 'Chính thức',
-  SANDBOX: 'Kiểm thử',
+  SANDBOX: 'Tự động',
 };
 
 export const cashStateLabels: Record<CashState, string> = {
@@ -61,8 +61,8 @@ export const entryIncoming: Record<EntryKind, boolean> = {
   EXPENSE_RETURN: true,
 };
 export const contributionSourceLabels: Record<Contribution['source'], string> = {
-  SEPAY_SANDBOX: 'SePay',
-  SEPAY: 'SePay',
+  SEPAY_SANDBOX: 'Chuyển khoản ngân hàng',
+  SEPAY: 'Chuyển khoản ngân hàng',
   OWNER_ATTESTED: 'Chủ dòng họ ghi nhận',
 };
 const bankStateLabels: Partial<Record<Contribution['state'], string>> = {

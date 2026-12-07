@@ -4,7 +4,7 @@ import { apiId, apiVersion, pathId } from './model';
 
 export const sandboxSender = z
   .string()
-  .regex(/^[0-9]{6,32}$/, 'Nhập từ 6 đến 32 chữ số cho tài khoản gửi giả lập.');
+  .regex(/^[0-9]{6,32}$/, 'Nhập từ 6 đến 32 chữ số cho số tài khoản người chuyển.');
 export const sandboxPaymentSchema = z.object({
   id: apiId,
   status: z.enum(['SUBMITTING', 'SUBMITTED', 'UNKNOWN']),

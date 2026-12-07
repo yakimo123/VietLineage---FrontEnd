@@ -191,7 +191,7 @@ export function RefundDialog({
       setAcknowledged({});
       setNotice(
         action.kind === 'simulate'
-          ? 'Đã gửi lệnh hoàn tiền. Chờ đối soát giao dịch SePay; chưa xác nhận đã hoàn tiền.'
+          ? 'Đã gửi lệnh hoàn tiền. Chờ hệ thống ngân hàng đối soát; chưa xác nhận đã hoàn tiền.'
           : action.kind === 'request'
             ? 'Đã gửi yêu cầu hoàn tiền, đang chờ quản trị viên duyệt.'
             : 'Đã cập nhật yêu cầu hoàn tiền.',
@@ -375,7 +375,7 @@ export function RefundDialog({
                       <p>Yêu cầu cũ chưa có tài khoản nhận hoàn.</p>
                     )}
                     {transfers.length > 0 && (
-                      <p>Các lần hoàn dưới đây được đối soát qua cổng thanh toán SePay.</p>
+                      <p>Các lần hoàn dưới đây được đối soát tự động qua hệ thống ngân hàng.</p>
                     )}
                     {transfers.map((t) => (
                       <p role="status" key={t.id}>
@@ -454,7 +454,7 @@ export function RefundDialog({
                                     })
                                   }
                                 />
-                                Tôi xác nhận thực hiện lệnh hoàn tiền qua cổng SePay.
+                                Tôi xác nhận thực hiện lệnh hoàn tiền.
                               </label>
                               <button
                                 type="button"
@@ -462,14 +462,14 @@ export function RefundDialog({
                                 disabled={!acknowledged[request.id]}
                                 onClick={() => send({ kind: 'simulate', request })}
                               >
-                                Xác nhận hoàn tiền qua SePay
+                                Xác nhận hoàn tiền
                               </button>
                             </>
                           )}
                           {approved && !sandbox && (
                             <p>
-                              Tự động hoàn tiền chỉ khả dụng khi kết nối SePay của dòng họ đang hoạt
-                              động ở chế độ kiểm thử.
+                              Hoàn tiền tự động hiện chưa khả dụng cho kết nối ngân hàng này. Vui
+                              lòng chuyển khoản trực tiếp và ghi nhận biên nhận bên dưới.
                             </p>
                           )}
                         </>

@@ -94,29 +94,26 @@ export function SandboxPaymentForm({
     },
     [onDirty, onBusy],
   );
-  if (state.isPending) return <p role="status">Đang kiểm tra cổng thanh toán SePay…</p>;
+  if (state.isPending) return <p role="status">Đang kiểm tra cổng chuyển khoản…</p>;
   if (state.isError)
     return (
       <WorkspaceProblem
         error={state.error}
-        scope="chuyển khoản qua SePay"
+        scope="chuyển khoản nhanh"
         retry={() => void state.refetch()}
       />
     );
   if (!state.data.enabled || state.data.environment !== 'SANDBOX') return null;
   const attempt = state.data.attempt;
   return (
-    <section className="sandbox-payment-form" aria-label="Chuyển khoản nhanh qua SePay">
-      <h3>Chuyển khoản nhanh qua SePay (chế độ kiểm thử)</h3>
-      <p>
-        Cổng SePay đang bật chế độ kiểm thử: nhập số tài khoản nguồn để gửi lệnh đối soát tự động mà
-        không phát sinh giao dịch ngân hàng.
-      </p>
+    <section className="sandbox-payment-form" aria-label="Chuyển khoản nhanh bằng số tài khoản">
+      <h3>Chuyển khoản nhanh bằng số tài khoản</h3>
+      <p>Nhập số tài khoản nguồn để gửi yêu cầu chuyển khoản và đối soát tự động.</p>
       {attempt || uncertain ? (
         <>
           <p role="status">
             {attempt?.status === 'SUBMITTED'
-              ? 'Đã gửi giao dịch tới SePay. Đang chờ ngân hàng báo kết quả hoặc đối soát xác nhận.'
+              ? 'Đã gửi yêu cầu chuyển khoản. Đang chờ ngân hàng báo kết quả hoặc đối soát xác nhận.'
               : 'Chưa có kết quả chắc chắn. Đang chờ đối soát; không gửi thêm giao dịch cho khoản này.'}
           </p>
           {attempt && <p>Tài khoản người chuyển: {attempt.senderAccountNumber}</p>}

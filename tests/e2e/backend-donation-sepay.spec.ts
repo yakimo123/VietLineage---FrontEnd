@@ -915,7 +915,7 @@ test('sandbox sender submits once and waits for the normal receipt; keeps its su
   await sender.fill('0000123456');
   await page.screenshot({ path: testInfo.outputPath('sandbox-sender-1280.png') });
   await dialog.getByRole('button', { name: 'Gửi giao dịch chuyển khoản', exact: true }).click();
-  await expect(dialog.getByText('Đã gửi giao dịch tới SePay.', { exact: false })).toBeVisible();
+  await expect(dialog.getByText('Đã gửi yêu cầu chuyển khoản.', { exact: false })).toBeVisible();
   // A donor reads plain Vietnamese and "ngân hàng báo kết quả", not the provider's own words.
   await expect(dialog).not.toContainText(/Sandbox|IPN/);
   await expectPlainWords(page, 'sandbox sender');

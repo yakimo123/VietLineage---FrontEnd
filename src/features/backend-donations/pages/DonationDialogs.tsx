@@ -863,7 +863,7 @@ export function CampaignStateDialog({
               error={run.error}
               compact
               title="Chưa mở được đợt đóng góp"
-              description="Sự kiện cần dự toán đã duyệt và đang mở thu trước khi mở quyên góp. Hãy xem kế hoạch của sự kiện: dự toán đã được duyệt, cùng chế độ ghi nhận (chính thức hoặc kiểm thử) và mục tiêu của đợt không vượt tổng dự toán."
+              description="Sự kiện cần dự toán đã duyệt và đang mở thu trước khi mở quyên góp. Hãy xem kế hoạch của sự kiện: dự toán đã được duyệt, cấu hình nhận đóng góp khớp với ngân hàng của dòng họ và mục tiêu của đợt không vượt tổng dự toán."
             />
             {campaign.eventId != null && (
               <Link
