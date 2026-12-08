@@ -83,6 +83,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (startingVersion !== version.current)
         throw new Error(
           'Phiên tài khoản đã thay đổi. Kết quả kiểm tra phiên trước không được áp dụng.',
+          { cause: error },
         );
       if (!isSessionRejection(error)) throw error;
       updateSession(null);
@@ -160,7 +161,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     updateSession(null);
   }, [queryClient, updateSession]);
   return (
-    <Context.Provider value={{ session, isLoading, restoreError, retryRestore, signIn, signOut, refreshSession }}>
+    <Context.Provider
+      value={{ session, isLoading, restoreError, retryRestore, signIn, signOut, refreshSession }}
+    >
       {children}
     </Context.Provider>
   );

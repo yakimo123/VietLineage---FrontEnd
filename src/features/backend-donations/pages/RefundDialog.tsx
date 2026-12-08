@@ -1,6 +1,6 @@
 import { TransactionStatusButton } from './TransactionStatusButton';
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MoneyInput } from '@/shared/ui';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
@@ -66,6 +66,15 @@ export function RefundDialog({
 }) {
   const { userId, clanId } = useActiveClan();
   const client = useQueryClient();
+  const receiptQueries = {
+    type: 'active' as const,
+    predicate: ({ queryKey }: { queryKey: readonly unknown[] }) =>
+      queryKey[0] === 'api' &&
+      queryKey[1] === userId &&
+      queryKey[3] === id &&
+      (queryKey[2] === 'refund-receipt-entries' || queryKey[2] === 'refund-receipt'),
+  };
+  const receiptsFetching = useIsFetching(receiptQueries) > 0;
   const exit = useDialogExit(onClose);
   const [page, setPage] = useState(0);
   const [amount, setAmount] = useState('');
@@ -539,19 +548,13 @@ export function RefundDialog({
                 Trang tiếp
               </button>
               <TransactionStatusButton
-                busy={query.isFetching}
+                label="Kiểm tra trạng thái hoàn tiền"
+                busy={query.isFetching || receiptsFetching}
                 disabled={mutation.isPending}
                 updatedAt={query.dataUpdatedAt}
                 onCheck={() => {
-                  void query.refetch();
-                  void client.refetchQueries({
-                    queryKey: ['api', userId, 'refund-receipt-entries', id],
-                    type: 'active',
-                  });
-                  void client.refetchQueries({
-                    queryKey: ['api', userId, 'refund-receipt', id],
-                    type: 'active',
-                  });
+                  void query.refetch({ cancelRefetch: false });
+                  void client.refetchQueries(receiptQueries, { cancelRefetch: false });
                   onChanged();
                 }}
               />

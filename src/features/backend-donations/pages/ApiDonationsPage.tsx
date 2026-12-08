@@ -622,7 +622,9 @@ export function ApiDonationsPage() {
                               )}
                             </td>
                             <td>
-                              <span>{formatServerDateTime(item.createdAt, 'utc') ?? 'Chưa rõ'}</span>
+                              <span>
+                                {formatServerDateTime(item.createdAt, 'utc') ?? 'Chưa rõ'}
+                              </span>
                             </td>
                             <td>
                               <strong className="donation-table-money">

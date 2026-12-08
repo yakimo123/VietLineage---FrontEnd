@@ -139,10 +139,7 @@ async function restoreCookieIdentity(account: string, startingEpoch: number) {
       throw new ApiError('Phiên tài khoản đã thay đổi. Hãy đăng nhập lại.', 401);
     return user;
   } catch (error) {
-    if (
-      isSessionRejection(error) &&
-      tokenSessionEpoch() === (restoredEpoch ?? startingEpoch)
-    ) {
+    if (isSessionRejection(error) && tokenSessionEpoch() === (restoredEpoch ?? startingEpoch)) {
       if (sessionAccountHint() === account) setSessionAccountHint(null);
       if (restoredEpoch !== undefined) endTokenSession(restoredEpoch);
     }

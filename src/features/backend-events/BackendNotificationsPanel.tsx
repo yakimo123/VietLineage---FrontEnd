@@ -87,7 +87,8 @@ function Notifications({ identity }: { identity: string }) {
                   <div>
                     <h4>{item.title}</h4>
                     <p>
-                      {formatVietnamDateTime(item.createdAt, 'utc') ?? 'Chưa rõ'} · Sự kiện #{item.eventId}
+                      {formatVietnamDateTime(item.createdAt, 'utc') ?? 'Chưa rõ'} · Sự kiện #
+                      {item.eventId}
                     </p>
                     <span className="bke-note">
                       {

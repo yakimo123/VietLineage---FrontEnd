@@ -52,9 +52,7 @@ export function formatVietnamDateTime(value?: string | null, source: ServerClock
   if (!value) return null;
   const date = datePattern.exec(value);
   if (date)
-    return validDay(date[1]!, date[2]!, date[3]!)
-      ? `${date[3]}/${date[2]}/${date[1]}`
-      : null;
+    return validDay(date[1]!, date[2]!, date[3]!) ? `${date[3]}/${date[2]}/${date[1]}` : null;
   const epoch = parseServerTime(value, source);
   if (!Number.isFinite(epoch)) return null;
   const p = vietnamParts(new Date(epoch));

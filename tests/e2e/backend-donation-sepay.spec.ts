@@ -251,7 +251,7 @@ test('create once, retry instructions independently, show exact QR content and w
   await page.getByRole('button', { name: 'Gửi đăng ký', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Chuyển khoản đóng góp' });
   await expect(dialog.getByText(/chưa sẵn sàng/i)).toBeVisible();
-  await dialog.getByRole('button', { name: 'Kiểm tra lại', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Kiểm tra trạng thái giao dịch', exact: true }).click();
   await expect(dialog.getByAltText('QR chuyển khoản đóng góp')).toBeVisible();
   await expect(dialog.getByText('SEVQR VL0123456789ABCDEF', { exact: true })).toBeVisible();
   await expect(dialog.getByText('VA123ABC', { exact: true })).toBeVisible();
@@ -302,7 +302,10 @@ test('resume a pending donation, hide expired instructions and stop automatic re
   await page.waitForTimeout(4500);
   expect(details).toBe(before);
   expect(traffic.writes).toEqual([]);
-  await page.getByRole('button', { name: 'Đóng cửa sổ' }).click();
+  await page
+    .getByRole('dialog', { name: 'Chuyển khoản đóng góp' })
+    .getByRole('button', { name: 'Đóng', exact: true })
+    .click();
 });
 
 test('owner creates a hosted link, refreshes verified accounts, and unlinks with the newest version', async ({
@@ -993,7 +996,7 @@ for (const mode of ['LIVE', 'DISABLED', 'UNKNOWN', 'TIMEOUT'] as const) {
       await expect(dialog.getByText('Chưa có kết quả chắc chắn.', { exact: false })).toBeVisible();
       await expect(dialog.getByRole('button', { name: 'Giao dịch', exact: true })).toHaveCount(0);
       await dialog.getByRole('button', { name: 'Kiểm tra trạng thái giao dịch' }).click();
-      await dialog.getByRole('button', { name: 'Đóng cửa sổ' }).click();
+      await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
       await page.getByRole('button', { name: 'Xem mã chuyển khoản' }).click();
       await expect(dialog.getByText('Chưa có kết quả chắc chắn.', { exact: false })).toBeVisible();
       expect(posts).toBe(mode === 'TIMEOUT' ? 1 : 0);
