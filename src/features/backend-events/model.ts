@@ -241,24 +241,7 @@ export const mediaChangeSchema = z.object({ eventVersion: serverVersion, media: 
 export function fromDateTimeInput(value: string) {
   return value ? localDateTime.parse(value.length === 16 ? `${value}:00` : value) : null;
 }
-/** An instant expressed as the server's Asia/Ho_Chi_Minh wall clock (no offset, no Z). */
-export function vietnamWallClock(instant: Date) {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Ho_Chi_Minh',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hourCycle: 'h23',
-    })
-      .formatToParts(instant)
-      .map((part) => [part.type, part.value]),
-  );
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
-}
+export { vietnamWallClock } from '@/shared/lib/vietnam-time';
 /** Calendar date parts of a server wall-clock time, without converting time zones. */
 export function eventDateParts(value?: string | null) {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value ?? '');

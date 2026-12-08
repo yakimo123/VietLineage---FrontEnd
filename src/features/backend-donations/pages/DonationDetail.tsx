@@ -311,7 +311,7 @@ export function DonationDetailDialog({
         </div>
         <div>
           <dt>Ngày đăng ký</dt>
-          <dd>{formatServerDateTime(donation.createdAt) ?? 'Chưa rõ'}</dd>
+          <dd>{formatServerDateTime(donation.createdAt, 'utc') ?? 'Chưa rõ'}</dd>
         </div>
         <div>
           <dt>Số tiền đăng ký</dt>
@@ -605,7 +605,7 @@ export function DonationDetailDialog({
                 </strong>
                 <span>
                   {[
-                    formatServerDateTime(entry.recordedAt),
+                    formatServerDateTime(entry.recordedAt, 'utc'),
                     entry.amount != null ? moneyLabel(entry.amount) : null,
                   ]
                     .filter(Boolean)

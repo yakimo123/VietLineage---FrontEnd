@@ -182,13 +182,27 @@ function PlatformGate() {
 }
 
 function SessionGate() {
-  const { session, isLoading } = useSession();
-  const { pathname, search } = useLocation();
+  const { session, isLoading, restoreError, retryRestore } = useSession();
+  const { pathname, search, hash } = useLocation();
   if (isLoading) return <PageLoading />;
+  if (restoreError)
+    return (
+      <main className="main-content">
+        <EmptyState
+          title="Chưa thể khôi phục phiên đăng nhập"
+          description="Kết nối có thể đang gián đoạn. Hãy kiểm tra mạng và thử lại; trang hiện tại vẫn được giữ."
+          action={
+            <button type="button" className="button button-primary" onClick={retryRestore}>
+              Thử lại
+            </button>
+          }
+        />
+      </main>
+    );
   return session ? (
     <Outlet />
   ) : (
-    <Navigate to={`/login?returnTo=${encodeURIComponent(pathname + search)}`} replace />
+    <Navigate to={`/login?returnTo=${encodeURIComponent(pathname + search + hash)}`} replace />
   );
 }
 

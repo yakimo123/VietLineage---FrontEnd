@@ -1,13 +1,14 @@
-import { appConfig } from '@/shared/config/env';
+import { currentApiBaseUrl } from '@/shared/config/api-base';
 
 const hintKey = 'vietlineage.api.session-account';
 /** Tabs watch this key: another tab signing out (or switching account) clears or changes it. */
 export const SESSION_ACCOUNT_HINT_KEY = hintKey;
 
 export function usesSameOriginAuth() {
-  if (typeof window === 'undefined' || !appConfig.apiBaseUrl) return false;
+  const base = currentApiBaseUrl();
+  if (typeof window === 'undefined' || !base) return false;
   try {
-    return new URL(appConfig.apiBaseUrl, window.location.origin).origin === window.location.origin;
+    return new URL(base, window.location.origin).origin === window.location.origin;
   } catch {
     return false;
   }

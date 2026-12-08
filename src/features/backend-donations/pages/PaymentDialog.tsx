@@ -1,3 +1,4 @@
+import { parseServerTime } from '@/shared/lib/vietnam-time';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
@@ -12,7 +13,7 @@ import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { SandboxPaymentForm } from './SandboxPaymentForm';
 
 /** Bank Hub returns business-local dates, unlike its hosted-link UTC expirations. */
-export const paymentDeadline = (value: string) => Date.parse(`${value}+07:00`);
+export const paymentDeadline = (value: string) => parseServerTime(value, 'vietnam');
 
 export function PaymentDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const { clanId, userId } = useActiveClan();
@@ -87,7 +88,7 @@ export function PaymentDialog({ id, onClose }: { id: number; onClose: () => void
   }, [client, detail.data?.status, userId]);
   const instruction = bank.data;
   const expires = instruction?.expiresAt ? paymentDeadline(instruction.expiresAt) : null;
-  const expired = expires != null && now >= expires;
+  const expired = expires != null && (!Number.isFinite(expires) || now >= expires);
   const amountMismatch =
     instruction?.amount != null && instruction.amount !== detail.data?.declaredAmount;
   async function copy(label: string, value: string) {

@@ -264,7 +264,7 @@ export function BankTransactionsPanel({
                     .map((item) => (
                       <option key={item.id} value={item.id}>
                         Khoản #{item.id} · {moneyLabel(item.declaredAmount)} ·{' '}
-                        {formatServerDateTime(item.createdAt)}
+                        {formatServerDateTime(item.createdAt, 'utc')}
                       </option>
                     ))}
                 </select>

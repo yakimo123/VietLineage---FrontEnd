@@ -1,3 +1,4 @@
+import { formatVietnamDateTime } from '@/shared/lib/vietnam-time';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '@/shared/api/client';
@@ -10,10 +11,9 @@ import { donationApi } from '../repository';
 import { noticeText } from './donation-text';
 import './donation-notices.css';
 
-/** “21/10 · 18:41” from the server clock, without converting time zones. */
+/** Audit timestamp is UTC; keep the compact day/month display in Vietnam time. */
 function shortStamp(value: string) {
-  const match = /^\d{4}-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
-  return match ? `${match[2]}/${match[1]} · ${match[3]}:${match[4]}` : '';
+  return formatVietnamDateTime(value, 'utc')?.replace(/^(\d{2}\/\d{2})\/\d{4}/, '$1') ?? '';
 }
 
 /**

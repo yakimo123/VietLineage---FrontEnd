@@ -1,3 +1,4 @@
+import { formatVietnamDateTime } from '@/shared/lib/vietnam-time';
 import { useEffect, useRef, useState } from 'react';
 import { downloadSignedFile, uploadSignedFile } from '@/shared/api/signed-transfer';
 import { tokenSessionEpoch } from '@/shared/api/token-session';
@@ -216,7 +217,7 @@ function TransferReceipt({ donationId, requestId, userId, onChanged, entry }: Pr
           <ul>
             {value.history.map((event) => (
               <li key={event.id}>
-                {receiptLabels[event.state]} · {event.recordedAt} UTC
+                {receiptLabels[event.state]} · {formatVietnamDateTime(event.recordedAt, 'utc') ?? 'Chưa rõ'}
                 {event.reason && <p>{event.reason}</p>}
                 {event.proofId != null && <button type="button" className="button button-secondary" onClick={() => void viewProof(event.proofId!)}>Tải minh chứng</button>}
               </li>
