@@ -1,3 +1,4 @@
+import { TransactionStatusButton } from './TransactionStatusButton';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight } from 'lucide-react';
@@ -103,17 +104,16 @@ export function BankTransactionsPanel({
           </p>
         </div>
         {!compactEmpty && (
-          <button
-            type="button"
-            className="button button-secondary"
-            disabled={transactions.isFetching || review.isPending}
-            onClick={() => {
+          <TransactionStatusButton
+            label="Tải lại giao dịch"
+            busy={transactions.isFetching}
+            disabled={review.isPending}
+            updatedAt={transactions.dataUpdatedAt}
+            onCheck={() => {
               setSelected(null);
               void transactions.refetch();
             }}
-          >
-            Tải lại giao dịch
-          </button>
+          />
         )}
       </div>
       {compactEmpty ? null : transactions.isPending ? (

@@ -1,5 +1,6 @@
+import { TransactionStatusButton } from './TransactionStatusButton';
 import { useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MoneyInput } from '@/shared/ui';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
@@ -64,6 +65,7 @@ export function RefundDialog({
   onChanged: () => void;
 }) {
   const { userId, clanId } = useActiveClan();
+  const client = useQueryClient();
   const exit = useDialogExit(onClose);
   const [page, setPage] = useState(0);
   const [amount, setAmount] = useState('');
@@ -108,7 +110,14 @@ export function RefundDialog({
       return { donation, refunds, transfers };
     },
     retry: false,
-    refetchInterval: Date.now() - openedAt < 10 * 60_000 ? 3000 : false,
+    refetchInterval: (query) =>
+      !query.state.error &&
+      Date.now() - openedAt < 10 * 60_000 &&
+      query.state.data?.refunds.content.some((request) =>
+        ['REQUESTED', 'APPROVED', 'PARTIALLY_COMPLETED'].includes(request.status),
+      )
+        ? 3000
+        : false,
   });
   const connection = useQuery({
     queryKey: ['api', userId, 'refund-bank-environment', clanId],
@@ -383,6 +392,7 @@ export function RefundDialog({
                     {request.completedAmount > 0 && (
                       <RefundReceiptPanel
                         donationId={id}
+                        donationVersion={query.data.donation.version}
                         requestId={request.id}
                         userId={userId}
                         onChanged={onChanged}
@@ -528,14 +538,23 @@ export function RefundDialog({
               >
                 Trang tiếp
               </button>
-              <button
-                type="button"
-                className="button button-secondary"
+              <TransactionStatusButton
+                busy={query.isFetching}
                 disabled={mutation.isPending}
-                onClick={() => void query.refetch()}
-              >
-                Kiểm tra kết quả
-              </button>
+                updatedAt={query.dataUpdatedAt}
+                onCheck={() => {
+                  void query.refetch();
+                  void client.refetchQueries({
+                    queryKey: ['api', userId, 'refund-receipt-entries', id],
+                    type: 'active',
+                  });
+                  void client.refetchQueries({
+                    queryKey: ['api', userId, 'refund-receipt', id],
+                    type: 'active',
+                  });
+                  onChanged();
+                }}
+              />
             </div>
           </>
         )

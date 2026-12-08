@@ -1,0 +1,30 @@
+.transaction-status-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
+.transaction-status-button svg {
+  flex: 0 0 auto;
+}
+
+.transaction-status-button .is-checking {
+  animation: transaction-status-spin 0.9s linear infinite;
+}
+
+@keyframes transaction-status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transaction-status-button .is-checking {
+    animation: none;
+  }
+}

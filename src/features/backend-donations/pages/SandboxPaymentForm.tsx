@@ -71,6 +71,10 @@ export function SandboxPaymentForm({
       );
       onDirty(false);
       setProblem('');
+      void client.invalidateQueries({
+        queryKey: ['api', userId, 'donations', 'payment', clanId, id],
+        exact: true,
+      });
     },
     onError: (error) => {
       if (tokenSessionEpoch() !== epoch) return;
@@ -122,14 +126,7 @@ export function SandboxPaymentForm({
               ? 'Đã gửi giao dịch thử tới SePay. Đang chờ xác nhận và đối soát.'
               : 'Chưa có kết quả chắc chắn. Đang chờ đối soát; không gửi thêm giao dịch cho khoản này.'}
           </p>
-          <button
-            type="button"
-            className="button button-secondary"
-            disabled={state.isFetching || submit.isPending}
-            onClick={() => void state.refetch()}
-          >
-            Kiểm tra trạng thái giao dịch
-          </button>
+          <p>Chọn nút kiểm tra trạng thái bên dưới để cập nhật cả giao dịch và sổ đóng góp.</p>
         </>
       ) : expired ? (
         <p>Mã đã hết hạn, không thể gửi giao dịch.</p>

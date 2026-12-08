@@ -1,3 +1,4 @@
+import { TransactionStatusButton } from './TransactionStatusButton';
 import { formatVietnamDateTime } from '@/shared/lib/vietnam-time';
 import { useEffect, useRef, useState } from 'react';
 import { downloadSignedFile, uploadSignedFile } from '@/shared/api/signed-transfer';
@@ -22,6 +23,7 @@ import {
 
 type Props = {
   donationId: number;
+  donationVersion: number;
   requestId: number;
   userId: string;
   onChanged: () => void;
@@ -36,6 +38,7 @@ const actionLabels: Partial<Record<ReceiptState, string>> = {
 
 function TransferReceipt({ donationId, requestId, userId, onChanged, entry }: Props & { entry: Entry }) {
   const [reason, setReason] = useState('');
+  const [openedAt] = useState(Date.now);
   const [selected, setSelected] = useState<ReceiptState | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [proofId, setProofId] = useState<number | null>(null);
@@ -85,6 +88,13 @@ function TransferReceipt({ donationId, requestId, userId, onChanged, entry }: Pr
     queryKey: ['api', userId, 'refund-receipt', donationId, entry.id],
     queryFn: ({ signal }) => readReceipt(donationId, entry.id, requestId, signal),
     retry: false,
+    refetchInterval: (query) =>
+      !selected &&
+      !query.state.error &&
+      query.state.data?.state !== 'RECEIVED' &&
+      Date.now() - openedAt < 10 * 60_000
+        ? 5000
+        : false,
   });
   const path = receiptPath(donationId, entry.id);
   const mutation = useMutation({
@@ -208,9 +218,12 @@ function TransferReceipt({ donationId, requestId, userId, onChanged, entry }: Pr
           {mutation.error instanceof Error ? mutation.error.message : 'Chưa xác định được kết quả. Hãy kiểm tra lại.'}
         </p>
       )}
-      <button type="button" className="button button-secondary" onClick={() => void query.refetch()} disabled={query.isFetching || mutation.isPending}>
-        Kiểm tra lại trạng thái
-      </button>
+      <TransactionStatusButton
+        busy={query.isFetching}
+        disabled={mutation.isPending || proofBusy}
+        updatedAt={query.dataUpdatedAt}
+        onCheck={() => void query.refetch()}
+      />
       {value.history.length > 0 && (
         <details>
           <summary>Lịch sử xác nhận (tối đa 50 cập nhật mới nhất)</summary>
@@ -231,7 +244,7 @@ function TransferReceipt({ donationId, requestId, userId, onChanged, entry }: Pr
 
 export function RefundReceiptPanel(props: Props) {
   const query = useQuery({
-    queryKey: ['api', props.userId, 'refund-receipt-entries', props.donationId],
+    queryKey: ['api', props.userId, 'refund-receipt-entries', props.donationId, props.donationVersion],
     queryFn: async ({ signal }) => {
       const entries: Entry[] = [];
       for (let page = 0; page < 100; page += 1) {
@@ -251,6 +264,16 @@ export function RefundReceiptPanel(props: Props) {
       <WorkspaceProblem error={query.error} scope="lịch sử hoàn tiền" retry={() => void query.refetch()} />
     );
   const entries = query.data.filter((entry) => entry.refundRequestId === props.requestId);
-  if (!entries.length) return <p>Chưa tải được giao dịch đã ghi nhận. <button type="button" onClick={() => void query.refetch()}>Kiểm tra lại</button></p>;
+  if (!entries.length)
+    return (
+      <div>
+        <p>Chưa tải được giao dịch đã ghi nhận.</p>
+        <TransactionStatusButton
+          busy={query.isFetching}
+          updatedAt={query.dataUpdatedAt}
+          onCheck={() => void query.refetch()}
+        />
+      </div>
+    );
   return <>{entries.map((entry) => <TransferReceipt key={entry.id} {...props} entry={entry} />)}</>;
 }

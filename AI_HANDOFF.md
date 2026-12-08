@@ -2954,3 +2954,10 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - Verify: `npm run typecheck`, `npm run lint`, Vitest 164 files/1483 tests, `npm run build`, `npm run build:mock`, `npm run check:api-build` PASS. `npm run format:check` fails 931 files due to `core.autocrlf=true` checkout (baseline, not branch). No live browser E2E with two accounts/screenshots because a seeded refund transfer and proof storage were not available. No merge/deploy/PR.
 
 - Integration note: the initial no-proof statement above refers to the first draft only; the current branch includes dispute proof upload/download. Local verification is reported above; live E2E and real proof storage remain unverified.
+
+## 08/12/2026 — Web session, Vietnam time, transaction status
+
+- Branch fix/web-session-time-transaction-status from a6a698a; production hosts giaphaviet.site/www use existing /api/v1 rewrite for known API origin. RAM tokens and HttpOnly cookie unchanged; retryable bootstrap failures stay on current route. No new token persistence, no Vercel changes.
+- Shared vietnam-time.ts distinguishes UTC audit timestamps, business-local Vietnam date/time and explicitly offset timestamps. Donation audit/history/notice and recipient statement times use UTC; QR deadline accepts offset or local and fails closed on invalid date. Existing date-only and Event form contracts preserved. Audit rows created under an unknown historic server timezone require verification; no DB rewrite.
+- Shared status check button with busy state and last successful query timestamp tooltip; QR checks sandbox + donation reads, refund checks scoped receipt queries, receipt entries refresh on donation version, bounded polling. No POST retry or change to ledger/permission/state machine.
+- Added unit regression files for time, API origin and session rejection. Connector-only source changes: no full npm build, browser regression or production cookie check run. Run all FE gates, browser auth/finance tests and verify deployment cookie/proxy; no merge/deploy. Check Mobile and BE separately.
