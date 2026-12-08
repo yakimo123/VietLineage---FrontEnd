@@ -166,7 +166,7 @@ function ContributionBook({ clanId, eventId }: { clanId: number; eventId: number
                 </td>
                 <td className="finance-book-person">{row.recordedByName?.trim() || '—'}</td>
                 <td className="finance-cash-date">
-                  <DayAndTime value={row.recordedAt} />
+                  <DayAndTime value={row.recordedAt} source="utc" />
                 </td>
               </tr>
             ))}
@@ -298,7 +298,7 @@ function EntryDetail({
         </div>
         <div>
           <dt>Ghi sổ lúc</dt>
-          <dd>{formatServerDateTime(entry.recordedAt) ?? 'Chưa rõ'}</dd>
+          <dd>{formatServerDateTime(entry.recordedAt, 'utc') ?? 'Chưa rõ'}</dd>
         </div>
         {entry.reason && (
           <div className="finance-cash-wide">
@@ -352,7 +352,7 @@ function HistoryBook({ clanId, eventId }: { clanId: number; eventId: number }) {
             {rows.map((row) => (
               <tr key={row.id}>
                 <td className="finance-cash-date">
-                  <DayAndTime value={row.recordedAt} />
+                  <DayAndTime value={row.recordedAt} source="utc" />
                 </td>
                 <th scope="row">
                   {operationLabel(row.operation)}

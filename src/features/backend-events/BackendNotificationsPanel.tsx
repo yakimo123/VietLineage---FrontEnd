@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, CheckCheck } from 'lucide-react';
 import { backendEventsRepository as repository } from './repository';
-import { formatEventTime, typeLabels } from './model';
+import { typeLabels } from './model';
+import { formatVietnamDateTime } from '@/shared/lib/vietnam-time';
 import type { EventType } from './model';
 import { EventError, EventLoading, EventPagination } from './ui';
 import './events.css';
@@ -86,7 +87,7 @@ function Notifications({ identity }: { identity: string }) {
                   <div>
                     <h4>{item.title}</h4>
                     <p>
-                      {formatEventTime(item.createdAt)} · Sự kiện #{item.eventId}
+                      {formatVietnamDateTime(item.createdAt, 'utc') ?? 'Chưa rõ'} · Sự kiện #{item.eventId}
                     </p>
                     <span className="bke-note">
                       {
