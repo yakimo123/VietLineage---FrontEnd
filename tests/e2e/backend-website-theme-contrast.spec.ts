@@ -139,8 +139,9 @@ async function serveGuestSite(page: Page, theme: (typeof themes)[number]) {
 }
 
 /**
- * Text whose WCAG contrast against the solid colour behind it is too low (4.5:1, or 3:1 for
- * large text). Text over an image or gradient is skipped: its contrast cannot be computed here.
+ * Text whose WCAG contrast against the colour behind it is too low (4.5:1, or 3:1 for large
+ * text). Over a colour-only gradient every stop is measured and the worst one counts; text over
+ * a picture, or over two gradients, is skipped: its contrast cannot be computed here.
  */
 const unreadableText = (page: Page) =>
   page.evaluate(() => {
@@ -195,13 +196,30 @@ const unreadableText = (page: Page) =>
       if (style.backgroundClip === 'text') continue;
       const ink = parse(style.webkitTextFillColor || style.color);
       if (!ink) continue;
+      // Fills nearest the text first; a gradient paints above its own element's fill.
       const layers: Rgba[] = [];
+      let stops: Rgba[] | null = null;
+      let stopsAt = 0;
       let painted = false;
       for (let node: Element | null = element; node; node = node.parentElement) {
         const own = getComputedStyle(node);
         if (own.backgroundImage !== 'none') {
-          painted = true;
-          break;
+          const colours = [
+            ...own.backgroundImage.matchAll(/rgba?\([^)]*\)|color\(srgb [^)]*\)/g),
+          ].map((match) => parse(match[0]));
+          if (
+            stops ||
+            own.backgroundImage.includes('url(') ||
+            !colours.length ||
+            colours.includes(null)
+          ) {
+            painted = true;
+            break;
+          }
+          stops = colours as Rgba[];
+          stopsAt = layers.length;
+          // An opaque gradient hides whatever is painted under it.
+          if (stops.every((stop) => stop[3] >= 1)) break;
         }
         const fill = parse(own.backgroundColor);
         if (fill && fill[3] > 0) {
@@ -210,12 +228,20 @@ const unreadableText = (page: Page) =>
         }
       }
       if (painted) continue;
-      const background = layers
-        .reverse()
-        .reduce<Rgba>((under, fill) => over(fill, under), [255, 255, 255, 1]);
-      const front = ink[3] < 1 ? over(ink, background) : ink;
-      const [light, dark] = [luminance(front), luminance(background)].sort((a, b) => b - a);
-      const ratio = (light! + 0.05) / (dark! + 0.05);
+      const stack = (fills: Rgba[], base: Rgba) =>
+        [...fills].reverse().reduce<Rgba>((under, fill) => over(fill, under), base);
+      const below = stack(layers.slice(stopsAt), [255, 255, 255, 1]);
+      const backgrounds = (stops ?? [null]).map((stop) =>
+        stack(layers.slice(0, stopsAt), stop ? over(stop, below) : below),
+      );
+      const measured = backgrounds.map((background) => {
+        const front = ink[3] < 1 ? over(ink, background) : ink;
+        const [light, dark] = [luminance(front), luminance(background)].sort((a, b) => b - a);
+        return { ratio: (light! + 0.05) / (dark! + 0.05), background };
+      });
+      const { ratio, background } = measured.reduce((worst, next) =>
+        next.ratio < worst.ratio ? next : worst,
+      );
       const size = parseFloat(style.fontSize);
       const large = size >= 24 || (Number(style.fontWeight) >= 700 && size >= 18.66);
       if (ratio < (large ? 3 : 4.5))
