@@ -2,7 +2,7 @@
 
 Cập nhật bổ sung: **07/12/2026 — Codex: mở UI Manager theo capabilities BE; phục hồi ảnh AI cho mọi thành viên ACTIVE, yêu cầu riêng từng người và quota chung clan. Chi tiết kiểm chứng và các ca còn lỗi ở mục cuối “Manager và phục hồi ảnh cho thành viên”. Chưa commit/push/deploy.**
 
-Cập nhật: **07/12/2026 — Claude: soát push `482d000`/`ed5aa5e` của AI khác, sửa chữ tài chính và các bài E2E theo chữ mới; kéo main lên `b3672db` (PR #22) rồi làm xanh lint, format, typecheck: xóa 2 tệp `tmp-*.cjs`, format 13 tệp, sửa `tsc` do PR #22 (build đang hỏng), thêm đường giả `unread-count` cho E2E, cập nhật bài kiểm 36 màn sau khi bỏ trang Google riêng. Rồi sửa 5 bài E2E đỏ sẵn theo giao diện mới. Duy cho push: ghép lên `a9882c4` (PR #23 của Phong), đẩy thẳng main 7 commit từ `97285df`. Xem mục cuối.**
+Cập nhật: **08–09/12/2026 — Claude: sửa chữ khó đọc ở các mẫu trang dòng họ (Cổ trang: chữ sáng trên nền kem đã lưu, nút, đầu trang thu gọn bị mái đình che tên, menu rớt dòng; chữ vàng 10px trên thẻ cây ở 4 mẫu sáng), thêm bài kiểm tương phản 12 bài cho 6 mẫu vào CI. 09/12 đã kéo main lên `91f9413` (PR #30) và chạy lại: 7 cổng đạt, API 473 đạt và 1 bài chập chờn đã biết, mock 316 đạt. Duy cho push 09/12: 3 commit nối sau `91f9413` trên main; chờ Hùng deploy. Xem mục cuối.**
 
 ## 17/11/2026 — Pull FE và nối mua gói SePay
 
@@ -2969,3 +2969,32 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - Chromium qua Vite proxy với PostgreSQL 16 riêng. Đăng nhập mật khẩu, F5 hai lần mỗi màn Dashboard/Donation/Event/chi tiết sự kiện, đóng/mở tab, hai tab refresh đồng thời, logout rồi reload đều đạt ở UTC, Asia/Ho_Chi_Minh và America/New_York. Đã kiểm tra cookie HttpOnly, SameSite=Lax, Secure, path `/api/v1/auth`, access token hết hạn, refresh token xoay vòng và browser storage không chứa JWT.
 - Fixture Playwright xác nhận kiểm tra lại QR/hoàn tiền không phát sinh POST giao dịch, QR hết hạn dừng polling, Sandbox xử lý đúng các phản hồi LIVE, DISABLED, UNKNOWN và timeout. Các ca báo timeout ban đầu được chạy lại với máy đã khởi động xong. Google đã được kiểm tra qua giả lập, còn thiếu phiên OAuth thật và webhook SePay Sandbox thật trên staging.
 - Vitest đạt 1.497/1.497. Có 80 ca Playwright khác nhau đã đạt qua lượt chạy chính và các lượt chạy lại, gồm ca xác nhận nhận hoàn qua fixture và ba ca phục hồi phiên sau lỗi tạm thời. Hai ca Goong phụ thuộc cấu hình Maptiles. Fixture Google bổ sung kiểm tra callback, gửi đúng ID token thử và khôi phục cookie sau F5.
+
+## Claude — 08–09/12/2026: sửa chữ khó đọc ở các mẫu trang dòng họ
+
+- Duy yêu cầu: "fix lỗi ui của mấy mẫu luôn nhen" (kèm ảnh mẫu Cổ trang: chữ "Lời nói đầu" gần như không thấy). Commit/push: 09/12 Duy bảo ghép lên main mới (đã kéo main lên `91f9413`, PR #30), rồi cho push: 3 commit nối sau `91f9413`, đẩy thẳng main (CSS, test + CI, bàn giao này).
+- Nguyên nhân: từ `ec2b8da`, màu đã lưu của mẫu (BE seed: nền kem `#FFF5DD`, chữ `#172D24`) thay nền sơn mài tối của Cổ trang, nhưng CSS Cổ trang vẫn tô chữ sáng cho phần nằm thẳng trên nền trang.
+- Đã đổi:
+  - `src/features/backend-website/pages/api-website.css`:
+    - Cổ trang: đoạn "Lời nói đầu", tiêu đề Phả đồ, tên cây, đầu hồ sơ thành viên dùng `var(--cs-text)` (màu chữ đã lưu; mẫu không có cấu hình thì vẫn chữ kem trên nền tối). Khung tối (thẻ sự kiện, bài viết, cây) giữ chữ sáng.
+    - Cổ trang: nút "Quay lại phả đồ" và nút phụ ở hồ sơ dùng kiểu nút sơn mài tối (trước là chữ vàng trên nút sáng).
+    - Cổ trang: đầu trang thu gọn ở tab con bỏ ảnh mái đình (ảnh nằm giữa, che tên dòng họ).
+    - Cổ trang: menu 5 nút giữ một dòng khi trang hẹp hơn 1100px (mây hai bên thu nhỏ), dưới 860px thì ẩn mây. Trước đó ở 1280×720 có thanh bên, menu rớt dòng.
+    - Chữ 10px "Đời thứ…", "Đang sống" trên thẻ cây: Mặc định, Truyền thống, Rồng phượng đổi `--gold-text` sang `#885b25` (bằng token chung của app); khối gốc (Rồng mây) trộn vàng đậm hơn. Trước đó 4,09–4,48:1, nay ≥ 5,4:1.
+  - `tests/e2e/backend-website-theme-contrast.spec.ts` (mới): 12 bài = 6 mẫu (5 mẫu trong `website-themes.ts` + Cổ trang) × (khách, thành viên).
+    - Đo tương phản WCAG mọi chữ trên nền màu đặc (4,5:1; chữ lớn 3:1) ở trang chủ, phả đồ, hồ sơ, sự kiện, album, bài viết.
+    - Kiểm menu một dòng ở 1280×720, và đầu trang thu gọn không có `mai-dinh`. Lưu ảnh toàn trang mỗi màn.
+    - Bỏ qua khi `PLAYWRIGHT_AUTH_API_AUDIT` khác `true`, như các bài API khác.
+  - `.github/workflows/ci.yml`: thêm tệp test mới vào nhóm API `session-commerce-website`.
+- Phần hoàn tiền đã bỏ khi ghép: 08/12 tui có format 3 tệp của PR #28 và sửa bài E2E hoàn tiền đỏ sẵn. PR #30 làm đúng 2 việc đó, nên lấy bản của main. PR #30 cố ý giữ câu "Sandbox — giao dịch thử nghiệm…" trong bảng xác nhận và có bài kiểm câu này, nên tui cũng giữ (trước khi ghép tui đã bỏ chữ "Sandbox"). Bản vá cũ để ở scratchpad, không cần dùng lại.
+- Kiểm tra:
+  - Trước khi ghép (trên `a6a698a`): bài mới trước khi sửa 10/12 đỏ (chỉ Vườn qua), sau sửa 12/12; 10 tệp API có đụng trang dòng họ 105/105; đã xem ảnh Cổ trang 1280×720 (khách 8 màn, thành viên 5 màn).
+  - Sau khi ghép (trên `91f9413`): 7 cổng đạt: typecheck, lint, prettier cả repo, unit 1.497/1.497, build, build:mock, check:api-build.
+    - Đủ bộ như CI (60 tệp API lấy từ `ci.yml`, 4 worker): encoder tắt, 54 tệp: 433 đạt, 8 bỏ qua, 1 đỏ. Bài đỏ là `backend-relationship-edit.spec.ts:349`, hết giờ khi máy chạy nặng; chạy riêng 2/2 đạt. Đây là bài chập chờn đã biết, không liên quan đợt này.
+    - Encoder bật, 6 tệp cây: 40/40. Mock desktop: 316 đạt, 509 bỏ qua.
+- Còn dở / rủi ro:
+  - Khung xem trước giao diện trong trang sửa website (`WebsiteAppearancePreview`) không dùng màu đã lưu. Cổ trang ở đó vẫn nền tối, còn trang thật nền kem.
+  - Muốn Cổ trang nền sơn mài tối thật thì admin nền tảng đổi màu nền và màu chữ của mẫu trong quản trị giao diện (dữ liệu BE), không cần sửa FE.
+  - Chữ tiếng Anh "Sandbox" trong bảng xác nhận hoàn tiền và thông báo `SANDBOX_REFUND` ("Sandbox: đã đối soát hoàn tiền — chờ xác nhận") lệch quy ước dọn chữ của `482d000`, nhưng PR #30 cố ý giữ. Duy cần chốt với Phong.
+  - Chưa xem trên www.giaphaviet.site: chờ Hùng deploy (Vercel chặn deploy commit của Duy).
+- Bước tiếp theo: sau khi Hùng deploy, mở www.giaphaviet.site xem mẫu Cổ trang (trang khách và trang thành viên, 1280×720). Duy chốt với Phong chữ "Sandbox" trong phần hoàn tiền.
