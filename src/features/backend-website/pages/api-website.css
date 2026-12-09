@@ -1072,7 +1072,8 @@
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 60%),
     0 6px 16px rgb(150 94 12 / 26%);
-  color: var(--cs-red-dark);
+  /* Deeper than --cs-red-dark (3.9:1 on the pill's darker gold): 5.1:1 on every stop. */
+  color: #6d0710;
   text-shadow: none;
 }
 .api-clan-site-menu a:focus-visible,
@@ -6084,4 +6085,21 @@ html:has(.api-site-stage.is-full) {
 }
 .api-clan-site.is-look-co-trang .api-clan-tree-section .tree-person--focus > .avatar {
   background: #2a0a10;
+}
+/* The shared tree paints departed members on light paper; on the lacquer tree that hid their
+   gold names, so they keep a dark card, only a little greyer than the living. */
+.api-clan-site.is-look-co-trang
+  .api-clan-tree-section
+  .tree-person.is-deceased:not(.tree-person--focus) {
+  background: color-mix(in srgb, var(--tree-card) 84%, #8a7a6a);
+}
+.api-clan-site.is-look-co-trang
+  .api-clan-tree-section
+  .tree-person.is-deceased:not(.tree-person--focus):hover {
+  background: var(--tree-card-hover);
+}
+.api-clan-site.is-look-co-trang .api-clan-tree-section .api-tree-dir-spouse.is-deceased {
+  border-color: var(--tree-card-border);
+  background: color-mix(in srgb, var(--tree-card) 84%, #8a7a6a);
+  color: var(--tree-card-muted);
 }
