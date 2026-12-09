@@ -4034,8 +4034,10 @@ html:has(.api-site-stage.is-full) {
     inset 0 -1.5px 0 #f2c46d;
   color: #fff0c2;
 }
+/* The introduction sits on the page itself: it takes the page's text colour, which is the saved
+   theme colour when the server has one (dark on its cream page) and lacquer cream otherwise. */
 .api-clan-site.is-look-co-trang .api-clan-site-intro-text > p {
-  color: #f4e3c3;
+  color: var(--cs-text);
 }
 .api-clan-site.is-look-co-trang .api-clan-site-intro-text .button-primary {
   border-color: #f2c46d;
@@ -4134,6 +4136,26 @@ html:has(.api-site-stage.is-full) {
 }
 
 /* Ensure mobile miniature dragon alignment & clean editorial menu sizing after theme overrides. */
+/* CO_TRANG keeps its five menu pills on one line beside the app sidebar: the side clouds shrink,
+   then step aside on narrower pages (phones are handled below). */
+@container (max-width: 1100px) {
+  .api-clan-site.is-look-co-trang .api-clan-site-menu {
+    padding-inline: calc(10cqw + 10px);
+  }
+  .api-clan-site.is-look-co-trang .api-clan-site-menu::before,
+  .api-clan-site.is-look-co-trang .api-clan-site-menu::after {
+    width: 9cqw;
+  }
+}
+@container (max-width: 860px) {
+  .api-clan-site.is-look-co-trang .api-clan-site-menu {
+    padding-inline: 12px;
+  }
+  .api-clan-site.is-look-co-trang .api-clan-site-menu::before,
+  .api-clan-site.is-look-co-trang .api-clan-site-menu::after {
+    display: none;
+  }
+}
 @container (max-width: 620px) {
   .api-clan-site.is-look-rong-phuong .api-clan-site-banner {
     padding: 54px 14px 18px;
@@ -4877,6 +4899,10 @@ html:has(.api-site-stage.is-full) {
 .api-clan-site.is-subtab-screen .api-clan-site-caption::after {
   display: none !important;
 }
+/* The slim strip has no room for the CO_TRANG palace roof: centred, it covered the clan name. */
+.api-clan-site.is-look-co-trang.is-subtab-screen .api-clan-site-banner.is-compact {
+  background: radial-gradient(ellipse at 50% 58%, rgb(74 17 25 / 92%), rgb(42 10 16 / 96%) 72%);
+}
 /* Keep member names on the embedded Website Phả đồ >= 11px visually even when zoomed out (P1-12). */
 .api-clan-tree-scroll .api-tree-person strong {
   font-size: clamp(13px, calc(11.5px / var(--website-tree-zoom, 1)), 20px);
@@ -4950,6 +4976,18 @@ html:has(.api-site-stage.is-full) {
 .api-clan-sub-btn:hover {
   border-color: var(--cs-gold, #c6922e);
   background: #fff;
+}
+/* CO_TRANG's red-dark token is lacquer gold, unreadable on the light button: use its dark buttons. */
+.api-clan-site.is-look-co-trang .api-clan-back-btn,
+.api-clan-site.is-look-co-trang .api-clan-sub-btn {
+  border-color: #b8893b;
+  background: rgb(26 6 10 / 82%);
+  color: #fff0c2;
+}
+.api-clan-site.is-look-co-trang .api-clan-back-btn:hover,
+.api-clan-site.is-look-co-trang .api-clan-sub-btn:hover {
+  border-color: #f2c46d;
+  background: rgb(58 20 26 / 94%);
 }
 .api-clan-member-grid {
   display: grid;
@@ -5163,14 +5201,17 @@ html:has(.api-site-stage.is-full) {
   color: #5b665f;
   font-size: 12.5px;
 }
-/* Dark lacquer CO_TRANG harmonization for embedded Phả đồ & Member Detail */
+/* CO_TRANG Phả đồ & Member Detail: headings that sit on the page itself follow the page's text
+   colour (the saved theme colour when there is one), not the gold drawn for the dark panels. */
 .api-clan-site.is-look-co-trang .api-clan-tree-heading,
+.api-clan-site.is-look-co-trang .api-clan-tree-section > h3,
 .api-clan-site.is-look-co-trang .api-clan-member-head h2,
 .api-clan-site.is-look-co-trang .api-clan-tree-picker {
-  color: #fff0c2;
+  color: var(--cs-text);
 }
+.api-clan-site.is-look-co-trang .api-clan-tree-section > p,
 .api-clan-site.is-look-co-trang .api-clan-member-head p {
-  color: #e6d1aa;
+  color: color-mix(in srgb, var(--cs-text) 78%, transparent);
 }
 .api-clan-site.is-look-co-trang .api-clan-tree-stats-box {
   border-color: rgb(242 196 109 / 45%);
@@ -5683,7 +5724,8 @@ html:has(.api-site-stage.is-full) {
   /* Tokens the shared tree styles read. */
   --green: var(--tree-focus-bg);
   --gold-accent: var(--cs-gold, #b07d14);
-  --gold-text: var(--cs-gold-dark, #9b6f1c);
+  /* Card captions (“Đời thứ 3”, “Đang sống”) are 10px: a darker gold keeps them at 4.5:1. */
+  --gold-text: color-mix(in srgb, var(--cs-gold-dark, #9b6f1c) 80%, #000);
   --gold-light: var(--cs-gold-light, #ffe680);
   --gold-border: var(--tree-card-border);
 }
@@ -5902,7 +5944,7 @@ html:has(.api-site-stage.is-full) {
   --tree-marriage: #9b6f1c;
   --green: #0f4c3a;
   --gold-accent: #c6922e;
-  --gold-text: #9b6f1c;
+  --gold-text: #885b25;
   --gold-light: #f4e1b0;
   --gold-border: #e6ece8;
 }
@@ -5930,7 +5972,7 @@ html:has(.api-site-stage.is-full) {
   --tree-marriage: #9b6f1c;
   --green: #174538;
   --gold-accent: #c6922e;
-  --gold-text: #9b6f1c;
+  --gold-text: #885b25;
   --gold-light: #f4e1b0;
   --gold-border: #d8cebc;
 }
@@ -5986,7 +6028,7 @@ html:has(.api-site-stage.is-full) {
   --tree-marriage: #9c7224;
   --green: #8c1d18;
   --gold-accent: #dfba64;
-  --gold-text: #9c7224;
+  --gold-text: #885b25;
   --gold-light: #f6e09e;
   --gold-border: #e2c78e;
 }
