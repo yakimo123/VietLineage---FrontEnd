@@ -24,6 +24,7 @@ import {
 } from '@/features/backend-workspace/WorkspaceStates';
 import { backendWebsiteRepository as repository } from '../repository';
 import { codesEndedAt, rememberCodesEnded } from '../code-reset';
+import { postsWithStatus, republishPosts } from '../republish-posts';
 import { revokeCode } from '../revoke-code';
 import {
   GRANT_MINUTES,
@@ -191,30 +192,43 @@ function ChangeAudienceDialog({
   const { clanId, userId } = useActiveClan();
   const client = useQueryClient();
   const [acknowledged, setAcknowledged] = useState(false);
+  // The server hides every published post when the readers change; by default they go back on
+  // show for the new readers, which this dialog names.
+  const [shareAgain, setShareAgain] = useState(true);
   // Codes exist only on a page shared by code; once the page changes they all end.
   const endsCodes = () =>
     site.visibility === 'PROTECTED' ? rememberCodesEnded(userId, clanId) : Promise.resolve();
+  const changeReaders = async () => {
+    const input = { title: site.title, description: site.description, visibility: target };
+    if (!site.isPublished) {
+      const updated = await repository.update(clanId, site.version, input);
+      await endsCodes();
+      return updated;
+    }
+    // A published page cannot be edited: take it down, change the readers, put it back.
+    const hidden = await repository.unpublish(clanId, site.version);
+    await endsCodes();
+    let updated: BackendWebsite;
+    try {
+      updated = await repository.update(clanId, hidden.version, input);
+    } catch (error) {
+      await repository.publish(clanId, hidden.version, true).catch(() => undefined);
+      throw error;
+    }
+    return repository.publish(clanId, updated.version, true);
+  };
   const change = useMutation({
     mutationFn: async () => {
-      const input = { title: site.title, description: site.description, visibility: target };
-      if (!site.isPublished) {
-        const updated = await repository.update(clanId, site.version, input);
-        await endsCodes();
-        return updated;
-      }
-      // A published page cannot be edited: take it down, change the readers, put it back.
-      const hidden = await repository.unpublish(clanId, site.version);
-      await endsCodes();
-      let updated: BackendWebsite;
-      try {
-        updated = await repository.update(clanId, hidden.version, input);
-      } catch (error) {
-        await repository.publish(clanId, hidden.version, true).catch(() => undefined);
-        throw error;
-      }
-      return repository.publish(clanId, updated.version, true);
+      const republish = shareAgain && publishedCount > 0;
+      // Which posts are on show now, read before the change hides them.
+      const showing = republish
+        ? (await postsWithStatus(clanId, 'PUBLISHED')).map((post) => post.id)
+        : [];
+      const next = await changeReaders();
+      const again = republish ? await republishPosts(clanId, showing) : undefined;
+      return { next, again };
     },
-    onSuccess: (next) =>
+    onSuccess: ({ next, again }) =>
       onDone(
         next,
         [
@@ -225,15 +239,24 @@ function ChangeAudienceDialog({
                 ? 'Đã đổi người xem: thành viên và người có mã truy cập. Tạo mã ở mục “Địa chỉ trang” để mời khách.'
                 : 'Đã đổi người xem: thành viên và người có mã truy cập.'
               : 'Đã đổi người xem: công khai.',
-          publishedCount ? 'Các bài đã đăng đã chuyển sang ẩn; hãy đăng lại bài muốn chia sẻ.' : '',
+          !publishedCount
+            ? ''
+            : !again
+              ? 'Các bài đã đăng đã chuyển sang ẩn; hãy đăng lại bài muốn chia sẻ.'
+              : again.left
+                ? `Đã đăng lại ${again.shared}/${again.shared + again.left} bài; bài còn lại vẫn ẩn, hãy đăng lại ở mục “Bài viết”.`
+                : again.shared
+                  ? `Đã đăng lại ${again.shared} bài cho người xem mới.`
+                  : '',
         ]
           .filter(Boolean)
           .join(' '),
       ),
-    // Whatever happened on the way, show the page as the server now holds it.
+    // Whatever happened on the way, show the page and its posts as the server now holds them.
     onError: () => {
       void client.invalidateQueries({ queryKey: ['api', userId, 'website', clanId] });
       void client.invalidateQueries({ queryKey: ['api', userId, 'website-codes', clanId] });
+      void client.invalidateQueries({ queryKey: ['api', userId, 'website-posts', clanId] });
     },
   });
   const publicRefused = target === 'PUBLIC' && isUnavailableFeature(change.error);
@@ -255,7 +278,10 @@ function ChangeAudienceDialog({
         {target === 'PRIVATE' && <li>Khách bên ngoài sẽ không mở được trang nữa.</li>}
         {publishedCount > 0 && (
           <li>
-            {publishedCount} bài đã đăng sẽ chuyển sang ẩn. Hãy đăng lại những bài muốn chia sẻ.
+            {publishedCount} bài đã đăng sẽ chuyển sang ẩn
+            {shareAgain
+              ? ', rồi được đăng lại cho người xem mới.'
+              : '. Hãy đăng lại những bài muốn chia sẻ.'}
           </li>
         )}
         {site.visibility === 'PROTECTED' && <li>Các mã truy cập đã cấp sẽ hết hiệu lực.</li>}
@@ -270,6 +296,17 @@ function ChangeAudienceDialog({
           </li>
         )}
       </ul>
+      {publishedCount > 0 && (
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={shareAgain}
+            disabled={change.isPending}
+            onChange={(event) => setShareAgain(event.target.checked)}
+          />
+          <span>Đăng lại {publishedCount} bài ngay sau khi đổi, cho người xem mới.</span>
+        </label>
+      )}
       {site.isPublished && (
         <label className="checkbox-row">
           <input
