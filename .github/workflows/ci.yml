@@ -144,6 +144,8 @@ jobs:
               tests/e2e/backend-heritage.spec.ts
               tests/e2e/backend-restoration.spec.ts
               tests/e2e/backend-manager-access.spec.ts
+              tests/e2e/backend-succession.spec.ts
+              tests/e2e/backend-branches.spec.ts
             tree-export-encoder: 'false'
           - suite: platform
             files: >-

@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Globe2, PenLine, Plus, ServerCog } from 'lucide-react';
+import { Globe2, KeyRound, PenLine, Plus, ServerCog } from 'lucide-react';
 import { useSession } from '@/features/auth/session';
 import { useQuery } from '@tanstack/react-query';
 import { donationApi } from '@/features/backend-donations/repository';
@@ -35,6 +35,7 @@ const groupOf: Record<string, string> = {
   '/requests': 'Hộp thư',
   '/administration': 'Quản lý',
   '/subscription': 'Quản lý',
+  '/succession': 'Quản lý',
   '/settings/privacy': 'Quản lý',
   '/account': 'Tài khoản',
 };
@@ -76,16 +77,29 @@ export function apiNavigation(
             : item,
     );
   const afterTree = listed.findIndex((item) => item.to === '/family-records') + 1;
-  const items = [
+  const withWebsite = [
     ...listed.slice(0, afterTree),
     ...websiteItems(isOwner, canManagePosts),
     ...listed.slice(afterTree),
-  ].map((item) => ({
+  ];
+  const beforeSettings = withWebsite.findIndex((item) => item.to === '/settings/privacy');
+  const withSuccession =
+    beforeSettings >= 0
+      ? [
+          ...withWebsite.slice(0, beforeSettings),
+          { to: '/succession', label: 'Kế nhiệm dòng họ', icon: KeyRound },
+          ...withWebsite.slice(beforeSettings),
+        ]
+      : [...withWebsite, { to: '/succession', label: 'Kế nhiệm dòng họ', icon: KeyRound }];
+  const items = withSuccession.map((item) => ({
     ...item,
     group:
       item.to === '/dashboard'
         ? undefined
-        : !isOwner && (item.to === '/subscription' || item.to === '/settings/privacy')
+        : !isOwner &&
+            (item.to === '/subscription' ||
+              item.to === '/succession' ||
+              item.to === '/settings/privacy')
           ? 'Thông tin dòng họ'
           : (groupOf[item.to] ?? 'Gia phả'),
   }));

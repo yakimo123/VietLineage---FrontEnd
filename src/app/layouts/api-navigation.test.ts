@@ -36,6 +36,11 @@ describe('server-connected sidebar', () => {
     expect(inGroup(false, 'Hoạt động dòng họ')).toContainEqual(['Phục hồi ảnh AI', '/restoration']);
   });
 
+  it('exposes clan succession to both owners and active clan members', () => {
+    expect(inGroup(true, 'Quản lý')).toContainEqual(['Kế nhiệm dòng họ', '/succession']);
+    expect(inGroup(false, 'Thông tin dòng họ')).toContainEqual(['Kế nhiệm dòng họ', '/succession']);
+  });
+
   it('no longer files the website under administration or its old address', () => {
     for (const owner of [true, false]) {
       const items = apiNavigation(owner);

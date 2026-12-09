@@ -1,0 +1,561 @@
+/* Kế nhiệm & chuyển giao dự phòng — Stitch cream / forest-green / heritage-gold palette */
+
+.api-succession-page {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.api-succession-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.api-succession-header h1 {
+  margin: 4px 0 6px;
+  font-size: clamp(1.5rem, 2.2vw, 1.9rem);
+  line-height: 1.25;
+  color: var(--text-primary, #172d24);
+}
+
+.api-succession-header p {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--text-secondary, #475a52);
+  line-height: 1.55;
+}
+
+.api-succession-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-text, #885b25);
+}
+
+.api-succession-policy-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.api-succession-metric {
+  padding: 16px 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.api-succession-metric span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--text-secondary, #475a52);
+}
+
+.api-succession-metric strong {
+  font-size: 1.25rem;
+  color: var(--text-primary, #172d24);
+}
+
+.api-succession-metric small {
+  font-size: 0.8rem;
+  color: var(--text-secondary, #475a52);
+  line-height: 1.45;
+}
+
+.api-succession-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(136, 91, 37, 0.28);
+  background: #fdf6e7;
+  color: #3a2a14;
+}
+
+.api-succession-banner-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 74ch;
+  line-height: 1.5;
+}
+
+.api-succession-banner-body svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #885b25;
+}
+
+.api-succession-banner.is-success {
+  border-color: rgba(1, 45, 29, 0.24);
+  background: #eef6f1;
+  color: #103526;
+}
+
+.api-succession-banner.is-success .api-succession-banner-body svg {
+  color: #0b5d3b;
+}
+
+.api-succession-banner.is-danger {
+  border-color: rgba(166, 44, 44, 0.28);
+  background: #fdf1f1;
+  color: #5c1a1a;
+}
+
+.api-succession-banner.is-danger .api-succession-banner-body svg {
+  color: #a62c2c;
+}
+
+.api-succession-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.api-succession-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.api-succession-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.api-succession-split {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.95fr) minmax(360px, 1.35fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.api-succession-list {
+  display: grid;
+  gap: 12px;
+}
+
+.api-succession-request-card {
+  width: 100%;
+  text-align: left;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle, rgba(23, 45, 36, 0.12));
+  background: var(--surface, #fffdf8);
+  cursor: pointer;
+  display: grid;
+  gap: 10px;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+.api-succession-request-card:hover {
+  border-color: rgba(1, 45, 29, 0.35);
+}
+
+.api-succession-request-card.is-selected {
+  border-color: #012d1d;
+  background: #f6faf7;
+  box-shadow: 0 0 0 1px #012d1d;
+}
+
+.api-succession-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.api-succession-scope-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #012d1d;
+}
+
+.api-succession-request-card h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--text-primary, #172d24);
+}
+
+.api-succession-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  font-size: 0.83rem;
+  color: var(--text-secondary, #475a52);
+}
+
+.api-succession-meta-grid strong {
+  color: var(--text-primary, #172d24);
+}
+
+.api-succession-detail {
+  padding: 20px 22px;
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.api-succession-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle, rgba(23, 45, 36, 0.1));
+}
+
+.api-succession-detail-head h2 {
+  margin: 6px 0 4px;
+  font-size: 1.22rem;
+}
+
+.api-succession-detail-head p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-secondary, #475a52);
+}
+
+.api-succession-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.api-succession-step {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(23, 45, 36, 0.12);
+  background: #faf6eb;
+  display: grid;
+  gap: 4px;
+}
+
+.api-succession-step.is-done {
+  border-color: rgba(11, 93, 59, 0.32);
+  background: #eef6f1;
+}
+
+.api-succession-step span {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #885b25;
+}
+
+.api-succession-step.is-done span {
+  color: #0b5d3b;
+}
+
+.api-succession-step strong {
+  font-size: 0.88rem;
+  color: #172d24;
+}
+
+.api-succession-step small {
+  font-size: 0.78rem;
+  color: #475a52;
+}
+
+.api-succession-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #faf6eb;
+}
+
+.api-succession-facts dt {
+  font-size: 0.78rem;
+  color: #5a6b63;
+  margin-bottom: 2px;
+}
+
+.api-succession-facts dd {
+  margin: 0;
+  font-weight: 600;
+  color: #172d24;
+  word-break: break-word;
+}
+
+.api-succession-box {
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(23, 45, 36, 0.12);
+  background: #fffdf8;
+  display: grid;
+  gap: 12px;
+}
+
+.api-succession-box h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: #172d24;
+}
+
+.api-succession-description {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.6;
+  color: #172d24;
+}
+
+.api-succession-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.api-succession-evidence-list,
+.api-succession-statements,
+.api-succession-notice-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.api-succession-evidence-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(23, 45, 36, 0.1);
+  background: #faf6eb;
+}
+
+.api-succession-evidence-info {
+  display: grid;
+  gap: 2px;
+}
+
+.api-succession-evidence-info strong {
+  font-size: 0.9rem;
+}
+
+.api-succession-evidence-info small {
+  font-size: 0.8rem;
+  color: #475a52;
+}
+
+.api-succession-statement-row {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border-left: 3px solid #012d1d;
+  background: #faf6eb;
+  display: grid;
+  gap: 4px;
+}
+
+.api-succession-statement-row.is-warning {
+  border-left-color: #885b25;
+  background: #fdf6e7;
+}
+
+.api-succession-statement-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.84rem;
+}
+
+.api-succession-statement-row p {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.9rem;
+  color: #172d24;
+}
+
+.api-succession-designation-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.api-succession-surface {
+  padding: 20px 22px;
+  display: grid;
+  gap: 16px;
+}
+
+.api-succession-surface h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.api-succession-nominee-cards {
+  display: grid;
+  gap: 12px;
+}
+
+.api-succession-nominee {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(23, 45, 36, 0.12);
+  background: #faf6eb;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.api-succession-nominee div {
+  display: grid;
+  gap: 2px;
+}
+
+.api-succession-branches-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 16px;
+}
+
+.api-succession-branch-card {
+  padding: 18px 20px;
+  display: grid;
+  gap: 12px;
+}
+
+.api-succession-branch-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.api-succession-form {
+  display: grid;
+  gap: 14px;
+}
+
+.api-succession-account-field {
+  display: grid;
+  gap: 8px;
+}
+
+.api-succession-account-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.api-succession-mode-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #012d1d;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.api-succession-email-lookup {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.api-succession-email-lookup .input {
+  flex: 1;
+}
+
+.api-succession-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #faf6eb;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.api-succession-check input {
+  margin-top: 3px;
+}
+
+.api-succession-notice-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(23, 45, 36, 0.12);
+  background: #fffdf8;
+}
+
+.api-succession-notice-item.is-unread {
+  border-color: rgba(1, 45, 29, 0.35);
+  background: #f4f9f5;
+}
+
+.api-succession-notice-main {
+  display: grid;
+  gap: 4px;
+}
+
+.api-succession-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+@media (max-width: 1024px) {
+  .api-succession-split,
+  .api-succession-designation-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .api-succession-meta-grid {
+    grid-template-columns: 1fr;
+  }
+}

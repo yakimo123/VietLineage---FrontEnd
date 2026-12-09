@@ -102,7 +102,8 @@ const codeMessages: Record<string, string> = {
   WEBSITE_SLUG_CONFLICT: 'Đường dẫn website đã được dùng. Hãy chọn đường dẫn khác.',
   POST_SLUG_CONFLICT: 'Đường dẫn bài viết đã được dùng. Hãy chọn đường dẫn khác.',
   PROPOSAL_NOT_PENDING: 'Đề xuất này đã được xử lý trước đó. Hãy tải lại danh sách.',
-  TREE_IN_USE: 'Cây gia phả còn dữ liệu liên quan nên chưa thể xóa. Dữ liệu được giữ nguyên.',
+  TREE_IN_USE:
+    'Cây gia phả còn dữ liệu liên quan nên chưa thể xóa (bao gồm cả trường hợp cây còn bản ghi chi đang hoạt động hoặc đã lưu trữ). Dữ liệu được giữ nguyên.',
   MEMBER_IN_USE: 'Hồ sơ đang được dùng trong quan hệ hoặc tư liệu khác nên chưa thể xóa.',
   LINK_EXISTS: 'Hồ sơ hoặc tài khoản này đã được liên kết trước đó.',
   PRIVACY_REQUEST_EXISTS: 'Đã có một yêu cầu riêng tư đang mở cho hồ sơ này.',
@@ -171,6 +172,51 @@ const codeMessages: Record<string, string> = {
   RESTORATION_VERSION:
     'Yêu cầu vừa đổi trạng thái. Danh sách đã được tải lại; hãy xem rồi thử lại.',
   RESTORATION_RESULT_NOT_READY: 'Bản phục hồi chưa sẵn sàng.',
+  BRANCH_HEAD_REQUIRED:
+    'Chi này chưa có người giữ chức danh đứng đầu. Chủ dòng họ cần bổ nhiệm chức danh cho chi trước khi thiết lập người kế nhiệm.',
+  SUCCESSION_PLAN_STALE:
+    'Bản chỉ định kế nhiệm này không còn hiệu lực hoặc người giữ quyền đã thay đổi. Hãy tải lại dữ liệu mới nhất.',
+  SUCCESSION_REQUEST_ALREADY_OPEN:
+    'Phạm vi này đang có một hồ sơ chuyển giao chưa kết thúc. Mỗi phạm vi chỉ mở một hồ sơ tại một thời điểm.',
+  SUCCESSOR_HAS_NOT_ACCEPTED:
+    'Người được chỉ định chưa xác nhận chấp nhận bản chỉ định hiện hành nên chưa thể mở hồ sơ theo chỉ định này.',
+  SUCCESSION_DESIGNATION_REQUIRED:
+    'Phạm vi này đang có bản chỉ định kế nhiệm đã được chấp nhận. Hồ sơ chuyển giao bắt buộc dẫn chiếu bản chỉ định đó.',
+  SUCCESSION_TERMINAL:
+    'Hồ sơ chuyển giao đã kết thúc nên không thể chỉnh sửa hoặc thực hiện thao tác này.',
+  SUCCESSION_AUTHORITY_CHANGED:
+    'Người đang giữ quyền hoặc bản chỉ định gốc đã thay đổi nên hồ sơ này không còn tiếp tục chuyển giao được.',
+  SUCCESSION_OBJECTION_WINDOW_ENDED:
+    'Thời hạn phản đối 14 ngày đã kết thúc nên không thể gửi phản đối mới.',
+  SUCCESSION_NOT_DISPUTED: 'Hồ sơ hiện không ở trạng thái tranh chấp.',
+  SUCCESSION_EVIDENCE_REQUIRED:
+    'Cần có ít nhất một tệp minh chứng đã hoàn tất tải lên trước khi thành viên hội đồng xác nhận hồ sơ.',
+  SUCCESSION_WAITING_PERIOD:
+    'Chưa hết đủ 14 × 24 giờ chờ phản đối nên chưa thể thực hiện bước nhận chuyển giao cuối cùng.',
+  SUCCESSION_CONFIRMATIONS_STALE:
+    'Thành phần hội đồng, liên kết tài khoản hoặc lượt tiếp nhận đã thay đổi. Hồ sơ cần được xác nhận lại và chờ đủ 14 ngày mới.',
+  SUCCESSION_EVIDENCE_LIMIT:
+    'Hồ sơ đã đạt tối đa 10 tệp minh chứng hoặc lượt tải đang chờ. Nếu có lượt tải dở dang, hãy chờ quá 10 phút rồi thử lại.',
+  SUCCESSION_UPLOAD_STALE:
+    'Lượt tải minh chứng đã quá 10 phút hoặc hồ sơ vừa sang lượt thẩm tra khác. Hãy chọn tệp và tải lại.',
+  BRANCH_CYCLE:
+    'Chi không được tự làm chi cha hoặc tạo vòng lặp phân cấp với chi con. Hãy chọn lại chi cha.',
+  BRANCH_ROOT_ALREADY_USED:
+    'Hồ sơ người gốc này đã neo một chi khác trong cây (kể cả chi đã lưu trữ). Hãy chọn người gốc khác hoặc bỏ điểm neo.',
+  BRANCH_ROOT_NOT_DESCENDANT:
+    'Người gốc của chi con chưa có đường quan hệ cha mẹ – con đã xác nhận nối từ người gốc của chi cha. Hãy kiểm tra lại dữ kiện hoặc bỏ chọn chi cha.',
+  BRANCH_PARENT_ARCHIVED:
+    'Cần lưu trữ các chi con đang hoạt động trước khi lưu trữ chi cha, và khôi phục chi cha trước khi khôi phục chi con.',
+  BRANCH_NOT_EXPANDABLE:
+    'Chi này hiện đã lưu trữ hoặc chưa có điểm neo khả dụng nên không mở rộng được trên sơ đồ.',
+  BRANCH_LIMIT_REACHED:
+    'Cây gia phả đã đạt giới hạn tối đa 1.000 bản ghi chi (tính cả chi đã lưu trữ và chi chưa neo).',
+  BRANCH_GRAPH_LIMIT_REACHED:
+    'Dữ liệu cây vượt giới hạn kiểm tra cấu trúc phân cấp chi của hệ thống nên thao tác chưa thể lưu.',
+  BRANCH_ROOT_IN_USE:
+    'Một trong hai hồ sơ đang làm điểm neo cho một chi trên phả đồ. Chủ dòng họ cần đổi hoặc gỡ điểm neo chi trước khi gộp hồ sơ.',
+  HERITAGE_FOUNDER_IN_USE:
+    'Hồ sơ này đang được tham chiếu làm thủy tổ trong hồ sơ dòng họ. Chủ dòng họ cần cập nhật tham chiếu thủy tổ trước khi gộp.',
 };
 const fieldLabels: Record<string, string> = {
   name: 'Tên',
