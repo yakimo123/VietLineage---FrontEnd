@@ -4866,6 +4866,11 @@ html:has(.api-site-stage.is-full) {
   background-image: radial-gradient(rgb(1 45 29 / 11%) 1px, transparent 1px);
   background-size: 20px 20px;
 }
+/* A tree narrower than the frame sits in its middle; a wider one still scrolls from its edge. */
+.api-clan-tree-scroll > .api-tree-canvas {
+  flex-shrink: 0;
+  margin-inline: auto;
+}
 .api-clan-tree-stage .api-tree-directory {
   max-height: clamp(420px, calc(100vh - 235px), 680px);
 }

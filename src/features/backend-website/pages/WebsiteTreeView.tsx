@@ -15,7 +15,7 @@ import { useGlide } from '@/shared/lib/glide';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { useSiblingOrders, useTreeGraph } from '@/features/backend-genealogy/queries';
-import { layoutFamily } from '@/features/backend-genealogy/family-layout';
+import { drawingWidth, layoutFamily } from '@/features/backend-genealogy/family-layout';
 import { treeGenerations } from '@/features/backend-genealogy/generations';
 import { bloodlineToFounder } from '@/features/backend-genealogy/bloodline';
 import { lifeYears } from '@/features/backend-genealogy/lineage';
@@ -76,10 +76,12 @@ export function WebsiteTreeView({
   );
   const activeGraph = filtered?.graph ?? graph.data;
 
-  const layout = useMemo(
-    () => (activeGraph ? layoutFamily(activeGraph, siblingOrders.data ?? []) : null),
-    [activeGraph, siblingOrders.data],
-  );
+  // Trimmed to the drawing so a small tree can sit in the middle of the frame.
+  const layout = useMemo(() => {
+    if (!activeGraph) return null;
+    const drawn = layoutFamily(activeGraph, siblingOrders.data ?? []);
+    return { ...drawn, width: drawingWidth(drawn) };
+  }, [activeGraph, siblingOrders.data]);
 
   const activeFocusId = focusId ?? numbered?.founder?.id ?? layout?.people[0]?.node.id ?? null;
 

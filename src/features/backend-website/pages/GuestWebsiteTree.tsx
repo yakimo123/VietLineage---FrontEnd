@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { GitFork, Minus, Plus } from 'lucide-react';
 import { ApiFamilyCanvas } from '@/features/backend-genealogy/ApiFamilyCanvas';
-import { familyOf, layoutFamily } from '@/features/backend-genealogy/family-layout';
+import { drawingWidth, familyOf, layoutFamily } from '@/features/backend-genealogy/family-layout';
 import { labels } from '@/features/backend-genealogy/model';
 import { treeGenerations } from '@/features/backend-genealogy/generations';
 import { formatGenealogyDate, lifeStatusLabels } from '@/features/backend-workspace/model';
@@ -43,7 +43,12 @@ export function GuestWebsiteTree({
     enabled: Boolean(selected && memberId),
     retry: false,
   });
-  const layout = useMemo(() => (graph.data ? layoutFamily(graph.data) : null), [graph.data]);
+  // Trimmed to the drawing so a small tree can sit in the middle of the frame.
+  const layout = useMemo(() => {
+    if (!graph.data) return null;
+    const drawn = layoutFamily(graph.data);
+    return { ...drawn, width: drawingWidth(drawn) };
+  }, [graph.data]);
   const generations = useMemo(
     () => (graph.data ? treeGenerations(graph.data) : null),
     [graph.data],
@@ -52,6 +57,24 @@ export function GuestWebsiteTree({
   useEffect(() => {
     if (memberId !== null) detailRef.current?.scrollIntoView({ block: 'start' });
   }, [memberId]);
+  // Open each tree fitted to the frame width with the member view's readable floor (P1-12),
+  // scrolled to its middle, instead of its top-left corner at a fixed 85%.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const fittedRef = useRef<string | null>(null);
+  const selectedId = selected?.id;
+  useEffect(() => {
+    const box = scrollRef.current;
+    if (!layout || !box || box.clientWidth <= 0) return;
+    const key = `${selectedId}:${layout.width}`;
+    if (fittedRef.current === key) return;
+    fittedRef.current = key;
+    const fit = Math.max(0.68, Math.min(1, (box.clientWidth - 40) / layout.width));
+    setZoom(Math.floor(fit * 100) / 100);
+    const frame = requestAnimationFrame(() =>
+      box.scrollTo({ left: (box.scrollWidth - box.clientWidth) / 2, top: 0 }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [layout, selectedId]);
 
   if (trees.isPending) return <WorkspaceSkeleton rows={3} label="Đang tải cây gia phả…" />;
   if (trees.isError)
@@ -133,6 +156,7 @@ export function GuestWebsiteTree({
               </div>
               <div className="api-clan-tree-stage">
                 <div
+                  ref={scrollRef}
                   className="genealogy-scroll api-clan-tree-scroll"
                   role="region"
                   tabIndex={0}
