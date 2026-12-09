@@ -514,7 +514,8 @@ test('a member reads the clan page laid out like a clan home page, with the next
   await expect(
     footer.getByRole('navigation', { name: 'Liên kết cuối trang dòng họ' }).getByRole('link'),
   ).toHaveText(['Phả đồ', 'Lịch sự kiện', 'Tin tức dòng họ', 'Lên đầu trang']);
-  // The theme artwork and font are local files and all arrive.
+  // The theme artwork and font are local files and all arrive, the red dragon on clouds that
+  // opens the home page in the theme picker's preview included.
   await expect
     .poll(() => Object.fromEntries(artwork))
     .toEqual({
@@ -522,6 +523,7 @@ test('a member reads the clan page laid out like a clan home page, with the next
       '/assets/website-themes/rong-phuong/hoi-van.svg': 200,
       '/assets/website-themes/rong-may/cuon-thu-do.svg': 200,
       '/assets/website-themes/rong-may/rong-xanh.webp': 200,
+      '/assets/website-themes/rong-may/rong-do.webp': 200,
       '/assets/website-themes/rong-may/rong-tron.webp': 200,
       '/assets/website-themes/shared/banyan-engraving.png': 200,
     });
@@ -1506,11 +1508,11 @@ test('public guest website (/families/:slug) renders saved themes (CO_TRANG, GAR
   const themed = page.locator('.api-clan-site.is-look-co-trang');
   await expect(themed).toBeVisible();
   await expect(themed).toHaveAttribute('data-theme', 'CO_TRANG');
-  // The saved configuration's colours win over the look's own lacquer background (ec2b8da).
-  await expect(themed).toHaveCSS('background-color', 'rgb(255, 245, 221)');
-  expect(
-    await themed.evaluate((el) => getComputedStyle(el).getPropertyValue('--theme-primary').trim()),
-  ).toBe('#8C231F');
+  // Still on its seeded colours, the theme keeps the look's own lacquer, as the theme picker
+  // previews it; colours a platform administrator changed replace it
+  // (backend-website-theme-contrast.spec.ts).
+  await expect(themed).toHaveCSS('background-color', 'rgb(42, 10, 16)');
+  await expect(themed).not.toHaveAttribute('style');
   await expect(themed.getByRole('heading', { level: 1 })).toHaveText(
     'Dòng họ Lê — Uống nước nhớ nguồn',
   );

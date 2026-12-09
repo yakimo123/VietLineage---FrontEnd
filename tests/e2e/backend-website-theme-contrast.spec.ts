@@ -1,12 +1,14 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { answer, envelope, go, paged, recording, serve, signIn } from '../support/stitch-replay';
 import { websiteThemes } from '../support/website-themes';
 
 /**
- * Every theme the server offers must keep the clan page readable with its saved colours.
- * The saved background replaces a look's own painted background (ec2b8da), so text that a look
- * coloured for its dark lacquer must not end up light-on-cream. Contract fixture for intercepted
- * tests: the colours are BE V28 / dev seed values, not live backend evidence.
+ * Every theme the server offers must keep the clan page readable, and look on the page like its
+ * preview in the theme picker. A theme still on its catalogue colours keeps its look's own
+ * painting; colours a platform administrator changed replace the painted background (ec2b8da), so
+ * text that a look coloured for its dark lacquer must not end up light-on-cream either. Contract
+ * fixture for intercepted tests: the colours are BE V28 / dev seed values, not live backend
+ * evidence.
  */
 test.skip(
   process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true',
@@ -29,6 +31,12 @@ const themes = [
     },
   },
 ];
+/** Cổ trang after a platform administrator changed one colour: the whole saved palette applies. */
+const recoloured = {
+  code: 'CO_TRANG',
+  name: 'Cổ trang sơn son đã đổi màu',
+  configuration: { ...themes[5]!.configuration, primaryColor: '#7A1E1A' },
+};
 
 const slug = 'ho-le';
 const base = `/api/v1/public/clan-websites/${slug}`;
@@ -285,7 +293,7 @@ async function expectMenuOnOneLine(page: Page) {
   expect(new Set(tops).size).toBe(1);
 }
 
-for (const theme of themes) {
+for (const theme of [...themes, recoloured]) {
   test(`the ${theme.name} theme keeps every clan page text readable with its saved colours`, async ({
     page,
   }, testInfo) => {
@@ -398,3 +406,101 @@ for (const theme of themes) {
     expect(found).toEqual({});
   });
 }
+
+type LookFacts = { pictures: string[]; menuFont: string; darkPage: boolean };
+/**
+ * What a drawn page shows: every theme picture it paints (backgrounds, border images, ::before and
+ * ::after, <img>), the lettering of its menu, and whether it is a dark page (light lettering).
+ */
+const lookFacts = (root: Locator, page: string, menu: string): Promise<LookFacts> =>
+  root.evaluate(
+    (top, [pageSelector, menuSelector]) => {
+      const pictures = new Set<string>();
+      const add = (value: string) => {
+        for (const [, url] of value.matchAll(/url\("([^"]+)"\)/g)) {
+          const path = new URL(url!, location.href).pathname;
+          if (path.startsWith('/assets/website-themes/')) pictures.add(path);
+        }
+      };
+      for (const element of [top, ...top.querySelectorAll('*')]) {
+        if (!element.checkVisibility()) continue;
+        const own = getComputedStyle(element);
+        add(own.backgroundImage);
+        add(own.borderImageSource);
+        for (const pseudo of ['::before', '::after']) {
+          const drawn = getComputedStyle(element, pseudo);
+          if (['none', 'normal'].includes(drawn.content) || drawn.display === 'none') continue;
+          add(drawn.backgroundImage);
+          add(drawn.borderImageSource);
+        }
+        if (element instanceof HTMLImageElement) add(`url("${element.currentSrc}")`);
+      }
+      const sheet = top.matches(pageSelector!) ? top : top.querySelector(pageSelector!)!;
+      const [r = 0, g = 0, b = 0] = getComputedStyle(sheet)
+        .color.match(/[\d.]+/g)!
+        .map(Number);
+      return {
+        pictures: [...pictures].sort(),
+        menuFont: getComputedStyle(top.querySelector(menuSelector!)!)
+          .fontFamily.split(',')[0]!
+          .replace(/["']/g, '')
+          .trim(),
+        darkPage: 0.2126 * r + 0.7152 * g + 0.0722 * b > 128,
+      };
+    },
+    [page, menu],
+  );
+
+test('every theme looks on the clan page like its preview in the theme picker', async ({
+  page,
+}) => {
+  const owner = recording('owner');
+  const ownSite = (owner.reads['/clans/3/website']!.body as { data: unknown }).data;
+  await serve(page, owner, {
+    'GET /clans/3/website': answer(200, ownSite),
+    'GET /website-themes': answer(200, paged(websiteThemes, 50)),
+  });
+  await signIn(page, owner);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await go(page, '/website/edit');
+  await page.getByRole('button', { name: 'Xem thử giao diện', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Xem thử giao diện website' });
+  const picker = dialog.getByRole('group', { name: 'Mẫu giao diện' });
+  const preview = dialog.locator('.api-site-appearance-layout .api-site-appearance-canvas');
+  const previews = new Map<string, LookFacts>();
+  for (const theme of themes) {
+    await picker.getByText(theme.name, { exact: true }).click();
+    const look = theme.code.toLowerCase().replace('_', '-');
+    await expect(preview).toHaveClass(new RegExp(`\\bis-${look}\\b`));
+    previews.set(
+      theme.code,
+      await lookFacts(preview, '.api-site-preview', '.api-site-preview-menu > span'),
+    );
+  }
+
+  // The clan page a guest opens once the theme is applied, with the catalogue colours it carries.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.evaluate(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  for (const theme of themes) {
+    await serveGuestSite(page, theme);
+    await page.goto(`/families/${slug}`);
+    const site = page.locator(`.api-clan-site[data-theme="${theme.code}"]`);
+    await expect(site.getByRole('heading', { name: 'Lời nói đầu' })).toBeVisible();
+    await expect(site.getByRole('link', { name: postTitle }).first()).toBeVisible();
+    const live = await lookFacts(site, '.api-clan-site', '.api-clan-site-menu a');
+    const shown = previews.get(theme.code)!;
+    expect
+      .soft(
+        shown.pictures.filter((picture) => !live.pictures.includes(picture)),
+        `${theme.name}: pictures of the preview that the clan page does not draw`,
+      )
+      .toEqual([]);
+    expect.soft(live.menuFont, `${theme.name}: menu lettering`).toBe(shown.menuFont);
+    expect.soft(live.darkPage, `${theme.name}: dark page`).toBe(shown.darkPage);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  }
+});
