@@ -192,30 +192,58 @@ export function GuestWebsiteTree({
                   {member.data.avatarUrl && (
                     <img src={member.data.avatarUrl} alt="" loading="lazy" />
                   )}
-                  {member.data.otherNames.length > 0 && (
-                    <p>Tên khác: {member.data.otherNames.join(', ')}</p>
+                  {/* The same label | value table as the member profile, not loose lines. */}
+                  <dl className="api-clan-member-dl">
+                    {member.data.otherNames.length > 0 && (
+                      <div>
+                        <dt>Tên khác</dt>
+                        <dd>{member.data.otherNames.join(', ')}</dd>
+                      </div>
+                    )}
+                    <div>
+                      <dt>Giới tính</dt>
+                      <dd>{labels.gender[member.data.gender ?? 'UNKNOWN']}</dd>
+                    </div>
+                    <div>
+                      <dt>Tình trạng</dt>
+                      <dd>{lifeStatusLabels[member.data.lifeStatus]}</dd>
+                    </div>
+                    {member.data.generationLevel != null && (
+                      <div>
+                        <dt>Đời thứ</dt>
+                        <dd>Đời thứ {member.data.generationLevel}</dd>
+                      </div>
+                    )}
+                    <div>
+                      <dt>Ngày sinh</dt>
+                      <dd>{formatGenealogyDate(member.data.birthDate, member.data.dateOfBirth)}</dd>
+                    </div>
+                    {(member.data.lifeStatus === 'DECEASED' ||
+                      member.data.deathDate ||
+                      member.data.dateOfDeath) && (
+                      <div>
+                        <dt>Ngày mất</dt>
+                        <dd>
+                          {formatGenealogyDate(member.data.deathDate, member.data.dateOfDeath)}
+                        </dd>
+                      </div>
+                    )}
+                    {member.data.deathAnniversary && (
+                      <div>
+                        <dt>Ngày giỗ</dt>
+                        <dd>{formatGenealogyDate(member.data.deathAnniversary)}</dd>
+                      </div>
+                    )}
+                    {member.data.hometown && (
+                      <div>
+                        <dt>Quê quán</dt>
+                        <dd>{member.data.hometown}</dd>
+                      </div>
+                    )}
+                  </dl>
+                  {member.data.biography && (
+                    <p className="api-guest-tree-bio">{member.data.biography}</p>
                   )}
-                  <p>Giới tính: {labels.gender[member.data.gender ?? 'UNKNOWN']}</p>
-                  <p>Tình trạng: {lifeStatusLabels[member.data.lifeStatus]}</p>
-                  {member.data.generationLevel != null && (
-                    <p>Đời thứ {member.data.generationLevel}</p>
-                  )}
-                  <p>
-                    Ngày sinh: {formatGenealogyDate(member.data.birthDate, member.data.dateOfBirth)}
-                  </p>
-                  {(member.data.lifeStatus === 'DECEASED' ||
-                    member.data.deathDate ||
-                    member.data.dateOfDeath) && (
-                    <p>
-                      Ngày mất:{' '}
-                      {formatGenealogyDate(member.data.deathDate, member.data.dateOfDeath)}
-                    </p>
-                  )}
-                  {member.data.deathAnniversary && (
-                    <p>Ngày giỗ: {formatGenealogyDate(member.data.deathAnniversary)}</p>
-                  )}
-                  {member.data.hometown && <p>Quê quán: {member.data.hometown}</p>}
-                  {member.data.biography && <p>{member.data.biography}</p>}
                   {family &&
                     (
                       [

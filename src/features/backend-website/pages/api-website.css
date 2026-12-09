@@ -5580,6 +5580,11 @@ html:has(.api-site-stage.is-full) {
   margin: 0.35rem 0;
 }
 
+.api-guest-tree-member .api-guest-tree-bio {
+  margin-top: 0.9rem;
+  line-height: 1.6;
+}
+
 .api-guest-tree-member h4 {
   margin: 1.1rem 0 0.5rem;
 }
@@ -5922,6 +5927,15 @@ html:has(.api-site-stage.is-full) {
 }
 .api-clan-tree-section .api-guest-tree-member p {
   color: var(--tree-card-muted);
+}
+.api-clan-tree-section .api-guest-tree-member .api-clan-member-dl > div {
+  border-bottom-color: color-mix(in srgb, var(--tree-card-ink) 14%, transparent);
+}
+.api-clan-tree-section .api-guest-tree-member .api-clan-member-dl dt {
+  color: var(--tree-card-muted);
+}
+.api-clan-tree-section .api-guest-tree-member .api-clan-member-dl dd {
+  color: var(--tree-card-ink);
 }
 
 /* Light themes: match the cards and chips the clan page already draws in that look. */
