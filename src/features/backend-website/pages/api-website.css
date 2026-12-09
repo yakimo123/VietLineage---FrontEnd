@@ -6141,3 +6141,22 @@ html:has(.api-site-stage.is-full) {
   background: url('/assets/website-themes/rong-may/rong-do.webp') center / contain no-repeat;
   filter: drop-shadow(0 3px 4px rgb(120 30 10 / 25%));
 }
+
+/* Rồng phượng: old warm paper with darker edges. */
+.api-clan-site.is-look-rong-phuong {
+  background-color: #f3e2bd;
+  background-image:
+    radial-gradient(ellipse at 18% 22%, rgb(255 251 238 / 75%), transparent 52%),
+    radial-gradient(ellipse at 82% 68%, rgb(255 248 228 / 55%), transparent 50%),
+    radial-gradient(ellipse at 70% 12%, rgb(176 124 52 / 14%), transparent 38%),
+    radial-gradient(ellipse at 28% 88%, rgb(166 112 44 / 16%), transparent 42%),
+    repeating-linear-gradient(97deg, rgb(150 104 40 / 4%) 0 1px, transparent 1px 5px),
+    linear-gradient(#f6e9cb, #eedaa9);
+  box-shadow:
+    inset 0 0 36px rgb(132 84 26 / 22%),
+    0 18px 40px rgb(120 70 10 / 12%);
+}
+/* The notes sit straight on that paper: a deeper brown keeps them at 4.5:1 on its darkest spot. */
+.api-clan-site.is-look-rong-phuong .api-clan-site-note {
+  color: #6b4a2b;
+}
