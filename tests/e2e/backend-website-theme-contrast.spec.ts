@@ -1,0 +1,351 @@
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { answer, envelope, go, paged, recording, serve, signIn } from '../support/stitch-replay';
+import { websiteThemes } from '../support/website-themes';
+
+/**
+ * Every theme the server offers must keep the clan page readable with its saved colours.
+ * The saved background replaces a look's own painted background (ec2b8da), so text that a look
+ * coloured for its dark lacquer must not end up light-on-cream. Contract fixture for intercepted
+ * tests: the colours are BE V28 / dev seed values, not live backend evidence.
+ */
+test.skip(
+  process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true',
+  'Intercepted contract tests require API mode; not live BE evidence.',
+);
+
+const themes = [
+  ...websiteThemes.map(({ code, name, configuration }) => ({ code, name, configuration })),
+  {
+    code: 'CO_TRANG',
+    name: 'Cổ trang sơn son',
+    configuration: {
+      layout: 'CO_TRANG',
+      font: 'BE_VIETNAM_PRO',
+      primaryColor: '#8C231F',
+      backgroundColor: '#FFF5DD',
+      textColor: '#172D24',
+      accentColor: '#C5973D',
+      backgroundImageUrl: null,
+    },
+  },
+];
+
+const slug = 'ho-le';
+const base = `/api/v1/public/clan-websites/${slug}`;
+const postTitle = 'Thư mời dự lễ giỗ cụ tổ năm 2026';
+
+async function serveGuestSite(page: Page, theme: (typeof themes)[number]) {
+  await page.route('**/api/v1/**', (route) => {
+    const { pathname } = new URL(route.request().url());
+    const json = (data: unknown) => route.fulfill({ json: envelope(200, data) });
+    if (pathname === base)
+      return json({
+        slug,
+        title: 'Dòng họ Lê',
+        description: 'Nơi lưu giữ nguồn cội, hoạt động và những câu chuyện của Dòng họ Lê.',
+        theme: theme.code,
+        themeConfiguration: theme.configuration,
+      });
+    if (pathname === `${base}/posts`)
+      return json(
+        paged(
+          [
+            {
+              slug: 'le-gio-to-2026',
+              title: postTitle,
+              excerpt: 'Kính mời bà con con cháu về nhà thờ họ dâng hương tưởng niệm.',
+              publishedAt: '2026-11-20T08:00:00Z',
+            },
+          ],
+          10,
+        ),
+      );
+    if (pathname === `${base}/posts/le-gio-to-2026`)
+      return json({
+        slug: 'le-gio-to-2026',
+        title: postTitle,
+        excerpt: 'Kính mời bà con con cháu về nhà thờ họ dâng hương tưởng niệm.',
+        content: 'Kính gửi toàn thể con cháu nội ngoại dòng họ Lê.',
+        publishedAt: '2026-11-20T08:00:00Z',
+      });
+    if (pathname === `${base}/events`)
+      return json([
+        {
+          id: 4,
+          name: 'Ngày họp họ',
+          description: 'Họp tại nhà thờ',
+          type: 'CLAN_MEETING',
+          startTime: '2026-12-20T09:00:00',
+          endTime: null,
+          timeZone: 'Asia/Ho_Chi_Minh',
+        },
+      ]);
+    if (pathname === `${base}/albums`)
+      return json([{ id: 7, name: 'Lễ giỗ tổ 2025', description: 'Ảnh lễ giỗ năm trước' }]);
+    if (pathname === `${base}/albums/7`)
+      return json({
+        id: 7,
+        name: 'Lễ giỗ tổ 2025',
+        description: 'Ảnh lễ giỗ năm trước',
+        images: { content: [], last: true },
+      });
+    if (pathname === `${base}/trees`) return json([{ id: 3, name: 'Gia phả họ Lê' }]);
+    if (pathname === `${base}/trees/3/members/9`)
+      return json({
+        id: 9,
+        fullName: 'Lê Văn A',
+        gender: 'MALE',
+        lifeStatus: 'ALIVE',
+        birthDate: null,
+        deathDate: null,
+        deathAnniversary: null,
+        dateOfBirth: '1950-03-02',
+        dateOfDeath: null,
+        biography: 'Trưởng chi thứ hai, giữ gia phả của họ.',
+        hometown: 'Thanh Hóa',
+        avatarUrl: null,
+        generationLevel: 1,
+        otherNames: [],
+      });
+    if (pathname === `${base}/trees/3/graph`)
+      return json({
+        treeId: 3,
+        version: 1,
+        focusMemberId: null,
+        direction: 'FAMILY',
+        depth: 0,
+        nodes: [
+          {
+            id: 9,
+            fullName: 'Lê Văn A',
+            gender: 'MALE',
+            lifeStatus: 'ALIVE',
+            birthYear: 1950,
+            earliestBirth: null,
+            latestBirth: null,
+            earliestDeath: null,
+            latestDeath: null,
+            archived: false,
+            mergedIntoId: null,
+          },
+        ],
+        edges: [],
+        limitReached: false,
+        hasMore: false,
+        completeness: 'SCOPE_COMPLETE',
+      });
+    return route.fulfill({ status: 404, json: envelope(404, null, 'UNEXPECTED_TEST_REQUEST') });
+  });
+}
+
+/**
+ * Text whose WCAG contrast against the solid colour behind it is too low (4.5:1, or 3:1 for
+ * large text). Text over an image or gradient is skipped: its contrast cannot be computed here.
+ */
+const unreadableText = (page: Page) =>
+  page.evaluate(() => {
+    type Rgba = [number, number, number, number];
+    const parse = (value: string): Rgba | null => {
+      const rgb = /^rgba?\(([^)]+)\)$/.exec(value);
+      if (rgb) {
+        const [r = 0, g = 0, b = 0, a = 1] = rgb[1]!
+          .split(/[\s,/]+/)
+          .filter(Boolean)
+          .map(Number);
+        return [r, g, b, a];
+      }
+      const srgb = /^color\(srgb ([^)]+)\)$/.exec(value);
+      if (srgb) {
+        const [r = 0, g = 0, b = 0, a = 1] = srgb[1]!
+          .split(/[\s/]+/)
+          .filter(Boolean)
+          .map(Number);
+        return [r * 255, g * 255, b * 255, a];
+      }
+      return null;
+    };
+    const over = (top: Rgba, bottom: Rgba): Rgba => [
+      top[0] * top[3] + bottom[0] * (1 - top[3]),
+      top[1] * top[3] + bottom[1] * (1 - top[3]),
+      top[2] * top[3] + bottom[2] * (1 - top[3]),
+      1,
+    ];
+    const luminance = ([r, g, b]: Rgba) => {
+      const linear = (c: number) => {
+        const s = c / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+    };
+    const root = document.querySelector('.api-clan-site');
+    if (!root) return [{ text: 'no clan page', ratio: 0 }];
+    const problems: Array<{ text: string; ratio: number; color?: string; background?: string }> =
+      [];
+    const checked = new Set<Element>();
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const element = walker.currentNode.parentElement;
+      const text = walker.currentNode.textContent?.trim();
+      if (!element || !text || checked.has(element)) continue;
+      checked.add(element);
+      if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const box = element.getBoundingClientRect();
+      if (box.width < 1 || box.height < 1) continue;
+      const style = getComputedStyle(element);
+      if (style.backgroundClip === 'text') continue;
+      const ink = parse(style.webkitTextFillColor || style.color);
+      if (!ink) continue;
+      const layers: Rgba[] = [];
+      let painted = false;
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        const own = getComputedStyle(node);
+        if (own.backgroundImage !== 'none') {
+          painted = true;
+          break;
+        }
+        const fill = parse(own.backgroundColor);
+        if (fill && fill[3] > 0) {
+          layers.push(fill);
+          if (fill[3] >= 1) break;
+        }
+      }
+      if (painted) continue;
+      const background = layers
+        .reverse()
+        .reduce<Rgba>((under, fill) => over(fill, under), [255, 255, 255, 1]);
+      const front = ink[3] < 1 ? over(ink, background) : ink;
+      const [light, dark] = [luminance(front), luminance(background)].sort((a, b) => b - a);
+      const ratio = (light! + 0.05) / (dark! + 0.05);
+      const size = parseFloat(style.fontSize);
+      const large = size >= 24 || (Number(style.fontWeight) >= 700 && size >= 18.66);
+      if (ratio < (large ? 3 : 4.5))
+        problems.push({
+          text: text.slice(0, 60),
+          ratio: Math.round(ratio * 100) / 100,
+          color: style.color,
+          background: `rgb(${background.slice(0, 3).map(Math.round).join(', ')})`,
+        });
+    }
+    return problems;
+  });
+
+/** Checks the clan page as it stands, keeping a full-page picture of it as evidence. */
+function readingChecks(page: Page, testInfo: TestInfo, code: string) {
+  const found: Record<string, Awaited<ReturnType<typeof unreadableText>>> = {};
+  const record = async (view: string) => {
+    await page.waitForTimeout(250);
+    const problems = await unreadableText(page);
+    if (problems.length) found[view] = problems;
+    await page.screenshot({ path: testInfo.outputPath(`${code}-${view}.png`), fullPage: true });
+  };
+  const openTab = async (label: string) => {
+    const menu = page.getByRole('navigation', { name: 'Mục trang dòng họ' });
+    await menu.getByRole('link', { name: label, exact: true }).click();
+    await expect(menu.getByRole('link', { name: label, exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  };
+  return { found, record, openTab };
+}
+
+/** At 1280×720 the five menu pills sit on one line, also beside the app sidebar. */
+async function expectMenuOnOneLine(page: Page) {
+  const tops = await page
+    .getByRole('navigation', { name: 'Mục trang dòng họ' })
+    .getByRole('link')
+    .evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().top)));
+  expect(tops).toHaveLength(5);
+  expect(new Set(tops).size).toBe(1);
+}
+
+for (const theme of themes) {
+  test(`the ${theme.name} theme keeps every clan page text readable with its saved colours`, async ({
+    page,
+  }, testInfo) => {
+    await serveGuestSite(page, theme);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(`/families/${slug}`);
+    const site = page.locator(`.api-clan-site[data-theme="${theme.code}"]`);
+    await expect(site).toBeVisible();
+    await expect(site.getByRole('heading', { name: 'Lời nói đầu' })).toBeVisible();
+    const { found, record, openTab } = readingChecks(page, testInfo, `guest-${theme.code}`);
+
+    await record('home');
+    await expectMenuOnOneLine(page);
+    await openTab('Phả đồ');
+    await expect(site.getByRole('heading', { name: 'Gia phả họ Lê' })).toBeVisible();
+    await record('tree');
+    await site
+      .getByRole('button', { name: /Lê Văn A/ })
+      .first()
+      .click();
+    await expect(site.locator('.api-guest-tree-member h3')).toHaveText('Lê Văn A');
+    await record('tree-member');
+    await openTab('Sự kiện');
+    await record('events');
+    await openTab('Album');
+    await record('albums');
+    await site.getByRole('button', { name: /Lễ giỗ tổ 2025/ }).click();
+    await expect(site.getByText('Album chưa có ảnh có thể chia sẻ.')).toBeVisible();
+    await record('album');
+    await openTab('Bài viết');
+    await record('posts');
+    await site.getByRole('link', { name: postTitle }).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: postTitle })).toBeVisible();
+    await record('article');
+
+    expect(found).toEqual({});
+  });
+
+  test(`a member reads the ${theme.name} clan page with its saved colours too`, async ({
+    page,
+  }, testInfo) => {
+    const member = recording('member');
+    const upcoming = Object.entries(member.reads).find(([key]) =>
+      key.startsWith('/clans/3/events?page=0&size=3&status=PUBLISHED'),
+    )![1].body;
+    await serve(page, member, {
+      'GET /clans/3/website/content': answer(200, {
+        slug,
+        title: 'Dòng họ Lê',
+        description: 'Nơi lưu giữ nguồn cội, hoạt động và những câu chuyện của Dòng họ Lê.',
+        theme: theme.code,
+        themeConfiguration: theme.configuration,
+      }),
+      'GET /clans/3/website/content/posts': answer(
+        200,
+        paged([{ slug: 'le-gio-to-2026', title: postTitle, publishedAt: '2026-11-20T08:00:00Z' }]),
+      ),
+      'GET /clans/3/events': (route) => route.fulfill({ json: upcoming }),
+    });
+    await signIn(page, member);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await go(page, '/website');
+    const site = page.locator(`.api-clan-site[data-theme="${theme.code}"]`);
+    await expect(site.getByRole('heading', { name: 'Lời nói đầu' })).toBeVisible();
+    const { found, record, openTab } = readingChecks(page, testInfo, `member-${theme.code}`);
+
+    await record('home');
+    await expectMenuOnOneLine(page);
+    await openTab('Phả đồ');
+    const person = site.locator('.api-clan-tree-section .api-tree-person').first();
+    await expect(person).toBeVisible();
+    // The slim header of a sub-tab has no room for the palace roof: it covered the clan name.
+    const slimHeader = site.locator('.api-clan-site-banner.is-compact');
+    await expect(slimHeader).toBeVisible();
+    await expect(slimHeader).not.toHaveCSS('background-image', /mai-dinh/);
+    await record('tree');
+    await person.click();
+    await expect(site.locator('.api-clan-member-head h2')).toBeVisible();
+    await record('tree-member');
+    await openTab('Sự kiện');
+    await record('events');
+    await openTab('Bài viết');
+    await record('posts');
+
+    expect(found).toEqual({});
+  });
+}

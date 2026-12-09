@@ -90,6 +90,7 @@ jobs:
               tests/e2e/backend-donation-refund.spec.ts
               tests/e2e/backend-clan-website.spec.ts
               tests/e2e/backend-website-artwork.spec.ts
+              tests/e2e/backend-website-theme-contrast.spec.ts
               tests/e2e/backend-events.spec.ts
               tests/e2e/backend-event-finance.spec.ts
               tests/e2e/backend-guest.spec.ts
