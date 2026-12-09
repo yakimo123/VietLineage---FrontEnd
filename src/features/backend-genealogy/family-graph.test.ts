@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BackendEdge, BackendGraph, BackendNode } from '@/features/backend-workspace/model';
-import { CARD_WIDTH, familyOf, layoutFamily } from './family-layout';
+import { CARD_WIDTH, drawingWidth, familyOf, layoutFamily } from './family-layout';
 import { generationTotal, treeGenerations } from './generations';
 import { lifeYears, traceLineage } from './lineage';
 
@@ -183,5 +183,13 @@ describe('lineage', () => {
     expect(lifeYears(person(1, 'MALE', 1900))).toBe('Sinh năm 1900');
     expect(lifeYears({ ...person(2, 'MALE'), lifeStatus: 'DECEASED' })).toBe('? – ?');
     expect(lifeYears(person(3, 'MALE'))).toBe('Chưa rõ năm sinh');
+  });
+  it('measures a small drawing without the 640px floor, with equal margins', () => {
+    const lone = layoutFamily({ ...family(), nodes: [person(1, 'MALE', 1950)], edges: [] });
+    expect(lone.width).toBe(640);
+    const [only] = lone.people;
+    expect(drawingWidth(lone)).toBe(only!.x * 2 + CARD_WIDTH);
+    const whole = layoutFamily(family());
+    expect(drawingWidth(whole)).toBe(whole.width);
   });
 });

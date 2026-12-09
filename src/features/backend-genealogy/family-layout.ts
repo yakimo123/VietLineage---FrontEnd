@@ -169,6 +169,19 @@ type Item = {
 type Group = { items: Item[]; start: number; positions: number[] };
 type Box = { contour: Contour; groups: Group[] };
 
+/**
+ * Width of the drawing itself, with the same margin on both sides. A layout's `width` keeps a
+ * 640px floor and leaves that spare room on the right, so a small tree looks pushed to the left.
+ */
+export function drawingWidth(layout: Pick<FamilyLayout, 'people' | 'references'>): number {
+  const right = Math.max(
+    PADDING + CARD_WIDTH,
+    ...layout.people.map((person) => person.x + CARD_WIDTH),
+    ...layout.references.map((ref) => ref.x + CARD_WIDTH),
+  );
+  return right + PADDING;
+}
+
 export function layoutFamily(
   graph: Pick<BackendGraph, 'nodes' | 'edges'>,
   siblingOrders: readonly SiblingOrder[] = [],
@@ -838,18 +851,13 @@ export function layoutFamily(
     });
   }
 
-  const right = Math.max(
-    PADDING + CARD_WIDTH,
-    ...people.map((person) => person.x + CARD_WIDTH),
-    ...placedReferences.map((ref) => ref.x + CARD_WIDTH),
-  );
   return {
     people,
     references: placedReferences,
     partners,
     coParents,
     families,
-    width: Math.max(right + PADDING, 640),
+    width: Math.max(drawingWidth({ people, references: placedReferences }), 640),
     height: PADDING * 2 + (maxDepth + 1) * CARD_HEIGHT + maxDepth * ROW_GAP,
     generations: graph.nodes.length ? generationCount(graph) : 0,
     otherRelations: graph.edges.length - partnerEdges.length - parentEdges.length,
