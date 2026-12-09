@@ -302,12 +302,25 @@ for (const theme of themes) {
     await expectMenuOnOneLine(page);
     await openTab('Phả đồ');
     await expect(site.getByRole('heading', { name: 'Gia phả họ Lê' })).toBeVisible();
+    // A small tree opens in the middle of its frame, not near its top-left corner.
+    const frame = site.getByRole('region', { name: 'Sơ đồ gia phả công khai' });
+    const card = site.getByRole('button', { name: /Lê Văn A/ }).first();
+    await expect(card).toBeVisible();
+    await page.waitForTimeout(250);
+    const [frameBox, cardBox] = [await frame.boundingBox(), await card.boundingBox()];
+    expect(
+      Math.abs(frameBox!.x + frameBox!.width / 2 - (cardBox!.x + cardBox!.width / 2)),
+    ).toBeLessThan(24);
     await record('tree');
-    await site
-      .getByRole('button', { name: /Lê Văn A/ })
-      .first()
-      .click();
+    await card.click();
     await expect(site.locator('.api-guest-tree-member h3')).toHaveText('Lê Văn A');
+    // The guest profile is a label | value table, like the member profile.
+    await expect(
+      site
+        .locator('.api-guest-tree-member dl > div')
+        .filter({ hasText: 'Ngày sinh' })
+        .locator('dd'),
+    ).toHaveText('02/03/1950');
     await record('tree-member');
     await openTab('Sự kiện');
     await record('events');
@@ -363,9 +376,19 @@ for (const theme of themes) {
     const slimHeader = site.locator('.api-clan-site-banner.is-compact');
     await expect(slimHeader).toBeVisible();
     await expect(slimHeader).not.toHaveCSS('background-image', /mai-dinh/);
+    // Departed members are on the canvas, so the reading check below covers their cards.
+    await expect(
+      site.locator('.api-clan-tree-section .tree-person.is-deceased').first(),
+    ).toBeVisible();
     await record('tree');
     await person.click();
     await expect(site.locator('.api-clan-member-head h2')).toBeVisible();
+    // The facts repeat the header's years, not “Chưa rõ”, and skip an unrecorded death day.
+    await expect(site.locator('.api-clan-member-head p')).toHaveText('1918 – 1989');
+    const facts = site.locator('.api-clan-member-dl > div');
+    await expect(facts.filter({ hasText: 'Ngày sinh' }).locator('dd')).toHaveText('Năm 1918');
+    await expect(facts.filter({ hasText: 'Ngày mất' }).locator('dd')).toHaveText('Năm 1989');
+    await expect(facts.filter({ hasText: 'Ngày giỗ' })).toHaveCount(0);
     await record('tree-member');
     await openTab('Sự kiện');
     await record('events');

@@ -1432,7 +1432,10 @@ test('owner can choose a guest tree and guests can open the shared phả đồ',
   );
   await page.getByRole('button', { name: /Lê Văn A/ }).click();
   await expect(page.getByText('Chuyện đời của ông A')).toBeVisible();
-  await expect(page.getByText('Ngày sinh: 01/01/1950')).toBeVisible();
+  // The guest profile is a label | value table like the member profile, not loose lines.
+  const facts = page.locator('.api-guest-tree-member dl > div');
+  await expect(facts.filter({ hasText: 'Ngày sinh' }).locator('dd')).toHaveText('01/01/1950');
+  await expect(facts.filter({ hasText: 'Giới tính' }).locator('dd')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('guest-tree-1280.png') });
 });
 
