@@ -6114,3 +6114,30 @@ html:has(.api-site-stage.is-full) {
   font-size: 20px;
   letter-spacing: 0;
 }
+
+/* Rồng mây (the base look, no look class): a cream brocade with a fine gold lattice, a red fret
+   band between the banner and the menu, and the red dragon on clouds opening the home page. */
+.api-clan-site:not([class*='is-look-']) {
+  background-color: #fff6df;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgb(255 255 255 / 85%), transparent 65%),
+    repeating-linear-gradient(45deg, rgb(206 150 40 / 10%) 0 1px, transparent 1px 13px),
+    repeating-linear-gradient(-45deg, rgb(206 150 40 / 10%) 0 1px, transparent 1px 13px),
+    linear-gradient(#fff9ea, #fdeecb);
+}
+.api-clan-site:not([class*='is-look-']) .api-clan-site-menu {
+  padding-top: 28px;
+  background:
+    url('/assets/website-themes/rong-phuong/hoi-van.svg') left top / auto 14px repeat-x,
+    linear-gradient(var(--cs-red), var(--cs-red)) left top / 100% 14px no-repeat;
+}
+.api-clan-site:not([class*='is-look-']).is-subtab-screen .api-clan-site-menu {
+  padding-top: 22px;
+}
+.api-clan-site:not([class*='is-look-']) .api-guest-tab-stage:has(> .api-clan-site-intro)::before {
+  content: '';
+  height: clamp(64px, 9cqw, 104px);
+  margin-top: 6px;
+  background: url('/assets/website-themes/rong-may/rong-do.webp') center / contain no-repeat;
+  filter: drop-shadow(0 3px 4px rgb(120 30 10 / 25%));
+}
