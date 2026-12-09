@@ -54,19 +54,25 @@ export function traceLineage(
   return { people: chain.reverse(), cyclic };
 }
 
+const boundYear = (from?: string | null, to?: string | null) =>
+  from && from.slice(0, 4) === to?.slice(0, 4) ? from.slice(0, 4) : null;
+
+/** The birth year the graph knows, or null when its bounds span more than one year. */
+export function knownBirthYear(node: BackendNode): string | null {
+  return node.birthYear != null
+    ? String(node.birthYear)
+    : boundYear(node.earliestBirth, node.latestBirth);
+}
+
+/** The death year the graph knows, or null when its bounds span more than one year. */
+export function knownDeathYear(node: BackendNode): string | null {
+  return boundYear(node.earliestDeath, node.latestDeath);
+}
+
 /** “1918 – 1989”, “Sinh năm 1972”, “Chưa rõ năm sinh” — from graph facts only. */
 export function lifeYears(node: BackendNode): string {
-  const year = (value?: string | null) => (value ? value.slice(0, 4) : null);
-  const birth =
-    node.birthYear != null
-      ? String(node.birthYear)
-      : year(node.earliestBirth) && year(node.earliestBirth) === year(node.latestBirth)
-        ? year(node.earliestBirth)
-        : null;
-  const death =
-    year(node.earliestDeath) && year(node.earliestDeath) === year(node.latestDeath)
-      ? year(node.earliestDeath)
-      : null;
+  const birth = knownBirthYear(node);
+  const death = knownDeathYear(node);
   if (node.lifeStatus === 'DECEASED') return `${birth ?? '?'} – ${death ?? '?'}`;
   return birth ? `Sinh năm ${birth}` : 'Chưa rõ năm sinh';
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BackendEdge, BackendGraph, BackendNode } from '@/features/backend-workspace/model';
 import { CARD_WIDTH, drawingWidth, familyOf, layoutFamily } from './family-layout';
 import { generationTotal, treeGenerations } from './generations';
-import { lifeYears, traceLineage } from './lineage';
+import { knownBirthYear, knownDeathYear, lifeYears, traceLineage } from './lineage';
 
 function person(id: number, gender: BackendNode['gender'], birthYear?: number): BackendNode {
   return { id, fullName: `Người ${id}`, gender, lifeStatus: 'ALIVE', birthYear, archived: false };
@@ -191,5 +191,22 @@ describe('lineage', () => {
     expect(drawingWidth(lone)).toBe(only!.x * 2 + CARD_WIDTH);
     const whole = layoutFamily(family());
     expect(drawingWidth(whole)).toBe(whole.width);
+  });
+  it('gives a birth or death year only when the graph bounds agree on it', () => {
+    const departed: BackendNode = {
+      ...person(4, 'MALE'),
+      lifeStatus: 'DECEASED',
+      earliestBirth: '1918-01-01',
+      latestBirth: '1918-12-31',
+      earliestDeath: '1989-01-01',
+      latestDeath: '1989-12-31',
+    };
+    expect(knownBirthYear(departed)).toBe('1918');
+    expect(knownDeathYear(departed)).toBe('1989');
+    expect(lifeYears(departed)).toBe('1918 – 1989');
+    expect(knownBirthYear({ ...departed, birthYear: 1917 })).toBe('1917');
+    expect(knownDeathYear({ ...departed, latestDeath: '1990-06-30' })).toBeNull();
+    expect(knownBirthYear(person(5, 'FEMALE'))).toBeNull();
+    expect(knownDeathYear(person(5, 'FEMALE'))).toBeNull();
   });
 });

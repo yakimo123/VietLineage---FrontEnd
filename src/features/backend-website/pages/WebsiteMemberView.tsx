@@ -10,10 +10,11 @@ import {
   formatGenealogyDate,
   lifeStatusLabels,
   type BackendGraph,
+  type GenealogyDate,
 } from '@/features/backend-workspace/model';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { familyOf } from '@/features/backend-genealogy/family-layout';
-import { lifeYears } from '@/features/backend-genealogy/lineage';
+import { knownBirthYear, knownDeathYear, lifeYears } from '@/features/backend-genealogy/lineage';
 import { labels } from '@/features/backend-genealogy/model';
 import type { TreeGenerations } from '@/features/backend-genealogy/generations';
 
@@ -56,15 +57,18 @@ export function WebsiteMemberView({
   const generation = generations?.of.get(memberId) ?? person?.generationLevel ?? null;
   const family = familyOf(graph, memberId);
 
+  // formatGenealogyDate says “Chưa rõ” for a missing date, so only ask it about recorded ones;
+  // otherwise fall back to the years the header shows from the graph.
+  const recorded = (date?: GenealogyDate | null, legacy?: string | null) =>
+    date || legacy ? formatGenealogyDate(date, legacy) : null;
+  const birthYear = node ? knownBirthYear(node) : null;
+  const deathYear = node ? knownDeathYear(node) : null;
   const birthText =
-    formatGenealogyDate(person?.birthDate) ||
-    person?.dateOfBirth ||
-    (node?.birthYear ? `Năm ${node.birthYear}` : 'Chưa ghi nhận');
+    recorded(person?.birthDate, person?.dateOfBirth) ??
+    (birthYear ? `Năm ${birthYear}` : 'Chưa ghi nhận');
   const deathText =
-    formatGenealogyDate(person?.deathDate) ||
-    person?.dateOfDeath ||
-    (node?.earliestDeath ? `Năm ${node.earliestDeath.slice(0, 4)}` : null);
-  const anniversaryText = formatGenealogyDate(person?.deathAnniversary);
+    recorded(person?.deathDate, person?.dateOfDeath) ?? (deathYear ? `Năm ${deathYear}` : null);
+  const anniversaryText = recorded(person?.deathAnniversary);
   const genderKey = person?.gender ?? node?.gender ?? 'UNKNOWN';
   const genderText = labels.gender[genderKey] ?? 'Chưa rõ';
 
