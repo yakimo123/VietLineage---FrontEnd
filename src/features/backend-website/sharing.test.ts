@@ -5,7 +5,7 @@ import { codeFrom, codeState, type AccessCode } from './model';
 const { codes, revoke } = vi.hoisted(() => ({ codes: vi.fn(), revoke: vi.fn() }));
 vi.mock('./repository', () => ({ backendWebsiteRepository: { codes, revokeCode: revoke } }));
 const { codesEndedAt, rememberCodesEnded } = await import('./code-reset');
-const { sharingFromRefusal } = await import('./queries');
+const { codesRefreshMs, sharingFromRefusal } = await import('./queries');
 const { revokeCode } = await import('./revoke-code');
 
 const CODE = 'Ab3_dE-fGh1JkLmNoPqRsTuVwXyZ0123456789abcd'.padEnd(43, 'x').slice(0, 43);
@@ -48,6 +48,16 @@ describe('guest access codes', () => {
     expect(codeState(code(), now, '2026-10-23T03:00:00.000000Z')).toBe('ended');
     expect(codeState(code(), now, '2026-10-23T02:59:59Z')).toBe('active');
     expect(codeState(code({ isActive: false }), now, '2026-10-23T04:00:00Z')).toBe('revoked');
+  });
+
+  it('are read again every few seconds only while a guest can still use one', () => {
+    expect(codesRefreshMs([code({ id: 8, isActive: false }), code()], null, now)).toBe(5_000);
+    expect(
+      codesRefreshMs([code({ isActive: false }), code({ id: 8, usedCount: 20 })], null, now),
+    ).toBe(30_000);
+    expect(codesRefreshMs([], null, now)).toBe(30_000);
+    // Codes the server ended when the page was taken down cannot be used either.
+    expect(codesRefreshMs([code()], '2026-10-23T03:00:00.000000Z', now)).toBe(30_000);
   });
 });
 

@@ -3,7 +3,8 @@ import { ApiError, isUnavailableFeature } from '@/shared/api/client';
 import { useApiClan } from '@/features/backend-workspace/clan-context';
 import { preloadScreen } from '@/shared/lib/screen-preload';
 import { useSettled } from '@/shared/lib/use-settled';
-import { slugAlternatives, slugSchema } from './model';
+import { codesEndedAt } from './code-reset';
+import { codeState, slugAlternatives, slugSchema, type AccessCode } from './model';
 import { backendWebsiteRepository as repository } from './repository';
 
 /** A missing website answers 404; that is “not created yet”, not a failure. */
@@ -203,8 +204,23 @@ export function useSharingOpen(slug: string) {
 }
 
 /**
+ * How often the owner's list of codes is read again: every few seconds while a guest can still
+ * use one of them (the list's own reading of each code, ended ones included), else every half
+ * minute.
+ */
+export function codesRefreshMs(
+  codes: readonly AccessCode[],
+  endedAt: string | null,
+  now = Date.now(),
+) {
+  return codes.some((code) => codeState(code, now, endedAt) === 'active') ? 5_000 : 30_000;
+}
+
+/**
  * Owner list of guest access codes (metadata only: a code itself is shown once, at creation).
- * Guests use codes while the owner watches, so the counts are read again every half minute.
+ * Guests use codes while the owner watches, so a guest's entry shows in the count without a
+ * reload: the list is read again on returning to this tab and at the pace of `codesRefreshMs`.
+ * Reading pauses while the tab is hidden.
  */
 export function useAccessCodes(clanId: number, enabled: boolean) {
   const { userId } = useApiClan();
@@ -216,6 +232,11 @@ export function useAccessCodes(clanId: number, enabled: boolean) {
     enabled,
     retry: false,
     staleTime: 10_000,
-    refetchInterval: 30_000,
+    refetchOnWindowFocus: 'always',
+    refetchInterval: (query) =>
+      codesRefreshMs(
+        query.state.data?.pages.flatMap((page) => page.content) ?? [],
+        codesEndedAt(userId, clanId),
+      ),
   });
 }
