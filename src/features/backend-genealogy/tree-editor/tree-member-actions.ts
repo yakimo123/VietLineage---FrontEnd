@@ -19,12 +19,15 @@ export type TreeMemberAction = {
     | 'child'
     | 'spouse'
     | 'parents'
+    | 'branch'
     | 'edit'
     | 'archive';
   href?: string;
   scope?: 'ANCESTORS' | 'DESCENDANTS';
   /** Opens the quick box over the tree; `href` stays as the full form for other callers. */
   quick?: QuickAdd;
+  /** Opens the branch creation form anchored at this member (`owner` only). */
+  createBranchFor?: number;
   /** A short note under the label, read as the item's description. */
   hint?: string;
 };
@@ -144,6 +147,15 @@ export function treeMemberActions({
       icon: 'edit',
       href: `${profile}/edit?from=tree`,
     });
+    if (owner) {
+      actions.push({
+        id: 'create-branch',
+        label: 'Tạo chi tại người này',
+        group: 'Quản lý',
+        icon: 'branch',
+        createBranchFor: member.id,
+      });
+    }
   }
   if (owner)
     actions.push({

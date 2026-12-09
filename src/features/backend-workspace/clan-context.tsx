@@ -150,8 +150,9 @@ function ScopedProvider({ userId, children }: { userId: string; children: ReactN
   const memberLink = /^\/members\/[1-9]\d*$/.test(location.pathname);
   const treeLink = location.pathname === '/tree';
   const donationLink = location.pathname === '/donations';
+  const successionLink = location.pathname === '/succession';
   const requestedId =
-    memberLink || treeLink || donationLink
+    memberLink || treeLink || donationLink || successionLink
       ? Number(new URLSearchParams(location.search).get('clanId'))
       : 0;
   const requestedClan = Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : null;
@@ -235,7 +236,9 @@ function ScopedProvider({ userId, children }: { userId: string; children: ReactN
   const tree = trees.find((item) => item.id === chosenTree) ?? trees[0];
   const missing = clan.error instanceof ApiError && clan.error.status === 404;
   const state: ClanState =
-    (treeLink || donationLink) && requestedClan !== null && requestedClan !== clanId
+    (treeLink || donationLink || successionLink) &&
+    requestedClan !== null &&
+    requestedClan !== clanId
       ? 'loading'
       : clanId === null
         ? 'none'

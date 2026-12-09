@@ -111,6 +111,13 @@ describe('tree member action authority', () => {
       label: 'Quản lý khôi phục hồ sơ…',
       href: '/members/42?tab=overview#member-management',
     });
+    expect(owner.some((item) => item.id === 'create-branch')).toBe(false);
+    const activeOwner = treeMemberActions({ member: person, treeId: 7, owner: true });
+    expect(activeOwner.find((item) => item.id === 'create-branch')).toMatchObject({
+      label: 'Tạo chi tại người này',
+      group: 'Quản lý',
+      createBranchFor: 42,
+    });
     const reader = treeMemberActions({
       member: { ...person, archived: true },
       treeId: 7,

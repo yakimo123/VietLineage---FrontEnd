@@ -17,6 +17,7 @@ import { useApiClan, useClanDirectory } from '@/features/backend-workspace/clan-
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { foldVietnamese } from '@/features/backend-members/MemberPicker';
 import { DonationNotices } from '@/features/backend-donations/pages/DonationNotices';
+import { SuccessionNoticesCard } from '@/features/backend-succession/SuccessionNoticesCard';
 import { backendEventsRepository as repository } from '../repository';
 import { formatEventLong, vietnamWallClock, type EventType, type ServerEvent } from '../model';
 import { GENERIC_REMINDER_TITLE } from '../reminders';
@@ -662,6 +663,7 @@ function NotificationInbox() {
             </button>
           </section>
           <DonationNotices />
+          <SuccessionNoticesCard />
           <Preferences />
         </aside>
       </div>

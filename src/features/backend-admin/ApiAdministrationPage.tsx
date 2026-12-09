@@ -8,6 +8,7 @@ import {
   Eye,
   FileClock,
   History,
+  KeyRound,
   LayoutTemplate,
   Settings,
   ShieldCheck,
@@ -183,6 +184,7 @@ function Overview() {
               label: 'Thành viên & phân quyền',
               icon: ShieldCheck,
             },
+            { path: '/succession', label: 'Kế nhiệm & dự phòng', icon: KeyRound },
             { path: '/administration/activity', label: 'Lịch sử hoạt động', icon: History },
             { path: '/website/edit', label: 'Tùy chỉnh trang dòng họ', icon: LayoutTemplate },
           ].map(({ path, label, icon: Icon }) => (

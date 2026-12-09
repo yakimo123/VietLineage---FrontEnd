@@ -117,6 +117,10 @@ const ApiSubscriptionPage = page(
   () => import('@/features/backend-subscription/ApiSubscriptionPage'),
   'ApiSubscriptionPage',
 );
+const ApiSuccessionPage = page(
+  () => import('@/features/backend-succession/ApiSuccessionPage'),
+  'ApiSuccessionPage',
+);
 const ApiJoinPage = page(() => import('@/features/backend-onboarding/ApiJoinPage'), 'ApiJoinPage');
 
 /** Screens inside the app frame, in route order (static paths before parameters). */
@@ -142,6 +146,7 @@ const framedScreens: ReadonlyArray<readonly [string, Screen]> = [
   ['/requests', ApiRequestsPage],
   ['/donations', ApiDonationsPage],
   ['/subscription', ApiSubscriptionPage],
+  ['/succession', ApiSuccessionPage],
   ['/administration', ApiAdministrationPage],
   ['/administration/permissions', ApiPermissionsPage],
   ['/administration/approvals', ApiApprovalsPage],

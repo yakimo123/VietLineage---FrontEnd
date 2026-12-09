@@ -6,6 +6,7 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   BookOpen,
+  GitBranch,
   GitFork,
   Heart,
   LoaderCircle,
@@ -37,6 +38,7 @@ const icons = {
   child: Plus,
   spouse: Heart,
   parents: Users,
+  branch: GitBranch,
   edit: Pencil,
   archive: Archive,
 };
@@ -56,6 +58,8 @@ export type TreeMemberMenuProps = {
   onScope: (direction: 'ANCESTORS' | 'DESCENDANTS') => void;
   /** Adding a child or spouse opens a box over the tree instead of the full form. */
   onQuickAdd?: (quick: QuickAdd) => void;
+  /** Creating a family branch anchored at this person (`owner` only). */
+  onCreateBranch?: (memberId: number) => void;
   onClose: () => void;
 };
 
@@ -72,14 +76,15 @@ export function TreeMemberMenu({
   onRetry,
   onScope,
   onQuickAdd,
+  onCreateBranch,
   onClose,
 }: TreeMemberMenuProps) {
   const labelId = useId();
   const menu = useRef<HTMLDivElement>(null);
   const shell = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: -1000, top: -1000 });
-  const callbacks = useRef({ onClose, onScope, onRetry, onQuickAdd });
-  callbacks.current = { onClose, onScope, onRetry, onQuickAdd };
+  const callbacks = useRef({ onClose, onScope, onRetry, onQuickAdd, onCreateBranch });
+  callbacks.current = { onClose, onScope, onRetry, onQuickAdd, onCreateBranch };
   // Viewing and exploring need nothing beyond the card already on screen, so they show at once;
   // adding and editing wait for the fresh profile read. A failed read hides every action.
   const actions = problem
@@ -187,6 +192,10 @@ export function TreeMemberMenu({
       const quick = action.quick;
       close(false);
       callbacks.current.onQuickAdd(quick);
+    } else if (action.createBranchFor && callbacks.current.onCreateBranch) {
+      const targetId = action.createBranchFor;
+      close(false);
+      callbacks.current.onCreateBranch(targetId);
     } else close(false);
   };
 

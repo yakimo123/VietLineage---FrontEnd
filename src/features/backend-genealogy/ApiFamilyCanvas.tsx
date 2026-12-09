@@ -7,8 +7,9 @@ import {
   type CSSProperties,
   type PointerEvent,
 } from 'react';
-import { CornerDownRight, Grip, Heart, HeartCrack, MoreHorizontal } from 'lucide-react';
+import { CornerDownRight, Grip, Heart, HeartCrack, Info, MoreHorizontal } from 'lucide-react';
 import { Avatar } from '@/shared/ui';
+import type { ProjectedBranchMarker } from '@/features/backend-branches/branch-graph-state';
 import { bloodlineInk, type Bloodline } from './bloodline';
 import { kinOf } from './kin';
 import { CARD_HEIGHT, CARD_WIDTH, PADDING, ROW_GAP, type FamilyLayout } from './family-layout';
@@ -53,6 +54,10 @@ export function ApiFamilyCanvas({
   kinshipPair = null,
   branches = null,
   onBranch,
+  branchMarkers = null,
+  expandingBranchIds = null,
+  onToggleBranchMarker,
+  onInspectBranchMarker,
   showAvatars = true,
 }: {
   layout: FamilyLayout;
@@ -81,6 +86,11 @@ export function ApiFamilyCanvas({
   /** A large tree folded from Đời 4: the Đời 3 heads, with how many people each branch holds. */
   branches?: ReadonlyMap<number, BranchState> | null;
   onBranch?: (id: number) => void;
+  /** Server-projected family branches (`/branch-graph` & `/branches/{id}/graph`), keyed by `rootMemberId`. */
+  branchMarkers?: ReadonlyMap<number, ProjectedBranchMarker> | null;
+  expandingBranchIds?: ReadonlySet<number> | null;
+  onToggleBranchMarker?: (branchId: number) => void;
+  onInspectBranchMarker?: (branchId: number) => void;
   showAvatars?: boolean;
 }) {
   const cardWidth = layout.cardWidth ?? CARD_WIDTH;
@@ -404,6 +414,10 @@ export function ApiFamilyCanvas({
         const dot = statusDotClass(node.lifeStatus);
         const lineOrder = ink?.order.get(node.id);
         const branch = arranging ? undefined : branches?.get(node.id);
+        const branchMarker = arranging ? undefined : branchMarkers?.get(node.id);
+        const markerExpanding = Boolean(
+          branchMarker && expandingBranchIds?.has(branchMarker.branchId),
+        );
         return (
           <Fragment key={node.id}>
             <button
@@ -479,6 +493,51 @@ export function ApiFamilyCanvas({
               >
                 {branch.open ? '▾ Thu gọn' : `▸ ${branch.count} người`}
               </button>
+            )}
+            {!branch && branchMarker && (
+              <div
+                data-motion-key={`bm:${branchMarker.branchId}`}
+                className={`api-tree-branch-marker${branchMarker.isOpen ? ' is-open' : ''}`}
+                style={{
+                  left: x + cardWidth / 2,
+                  top: y + cardHeight,
+                  ...(growing ? vars({ row: depth }) : {}),
+                }}
+              >
+                {branchMarker.canCollapse || branchMarker.canExpand ? (
+                  <button
+                    type="button"
+                    className="api-tree-branch-toggle"
+                    disabled={markerExpanding}
+                    aria-expanded={branchMarker.isOpen}
+                    aria-label={
+                      branchMarker.isOpen
+                        ? `Thu gọn ${branchMarker.name}`
+                        : `Mở ${branchMarker.name}`
+                    }
+                    onClick={() => onToggleBranchMarker?.(branchMarker.branchId)}
+                  >
+                    {markerExpanding
+                      ? `Đang mở ${branchMarker.name}…`
+                      : branchMarker.isOpen
+                        ? `▾ Thu gọn · ${branchMarker.name}`
+                        : `▸ Mở ${branchMarker.name}`}
+                  </button>
+                ) : (
+                  <span className="api-tree-branch-static">{branchMarker.name}</span>
+                )}
+                {onInspectBranchMarker && (
+                  <button
+                    type="button"
+                    className="api-tree-branch-info"
+                    aria-label={`Chi tiết ${branchMarker.name}`}
+                    title={`Xem chi tiết ${branchMarker.name}`}
+                    onClick={() => onInspectBranchMarker(branchMarker.branchId)}
+                  >
+                    <Info size={12} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             )}
           </Fragment>
         );
