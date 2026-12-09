@@ -335,6 +335,8 @@ button[aria-busy='true'] {
   margin: 16px 0;
 }
 .checkbox-row input {
+  /* A two-line label must not squeeze the box into a sliver. */
+  flex: none;
   accent-color: var(--green);
   margin-top: 5px;
 }
