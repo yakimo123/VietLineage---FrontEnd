@@ -2,7 +2,7 @@
 
 Cập nhật bổ sung: **07/12/2026 — Codex: mở UI Manager theo capabilities BE; phục hồi ảnh AI cho mọi thành viên ACTIVE, yêu cầu riêng từng người và quota chung clan. Chi tiết kiểm chứng và các ca còn lỗi ở mục cuối “Manager và phục hồi ảnh cho thành viên”. Chưa commit/push/deploy.**
 
-Cập nhật: **08–09/12/2026 — Claude: sửa chữ khó đọc ở các mẫu trang dòng họ (Cổ trang: chữ sáng trên nền kem đã lưu, nút, đầu trang thu gọn bị mái đình che tên, menu rớt dòng; chữ vàng 10px trên thẻ cây ở 4 mẫu sáng), thêm bài kiểm tương phản 12 bài cho 6 mẫu vào CI. 09/12 đã kéo main lên `91f9413` (PR #30) và chạy lại: 7 cổng đạt, API 473 đạt và 1 bài chập chờn đã biết, mock 316 đạt. Duy cho push 09/12: 3 commit nối sau `91f9413` trên main; chờ Hùng deploy. Xem mục cuối.**
+Cập nhật: **09/12/2026 tối — Claude: mẫu trang dòng họ vẽ giống khung "Xem thử giao diện"; đổi người xem thì bài đã đăng tự được đăng lại (ô bật sẵn); số lượt dùng mã tự cập nhật, không cần tải lại. 7 cổng đạt (unit 1.505), bộ như CI đạt, live chia sẻ trên H2 riêng 1/1. Duy cho push 20 commit thẳng main; chờ Hùng deploy.**
 
 ## 17/11/2026 — Pull FE và nối mua gói SePay
 
@@ -2998,3 +2998,105 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
   - Chữ tiếng Anh "Sandbox" trong bảng xác nhận hoàn tiền và thông báo `SANDBOX_REFUND` ("Sandbox: đã đối soát hoàn tiền — chờ xác nhận") lệch quy ước dọn chữ của `482d000`, nhưng PR #30 cố ý giữ. Duy cần chốt với Phong.
   - Chưa xem trên www.giaphaviet.site: chờ Hùng deploy (Vercel chặn deploy commit của Duy).
 - Bước tiếp theo: sau khi Hùng deploy, mở www.giaphaviet.site xem mẫu Cổ trang (trang khách và trang thành viên, 1280×720). Duy chốt với Phong chữ "Sandbox" trong phần hoàn tiền.
+
+## Claude — 09/12/2026 (chiều): sửa thêm lỗi giao diện trang dòng họ (phả đồ, hồ sơ)
+
+- Duy yêu cầu: "tập chung phần web dòng họ giúp tui, nó bị kì kì xấu xấu nó quá là có vấn đề". Commit/push: Duy cho push 09/12 tối, cùng 20 commit với hai mục sau (trên `ec2649e`, đẩy thẳng main).
+- Cách soát: 78 ảnh toàn trang (6 mẫu × khách/thành viên × trang chủ, phả đồ, hồ sơ, sự kiện, album, bài viết; 1280×720) từ `backend-website-theme-contrast.spec.ts`. Trang thật trên www.giaphaviet.site cần mã truy cập nên chưa xem.
+- Đã đổi:
+  - `src/features/backend-website/pages/api-website.css`:
+    - Cổ trang: thẻ người đã mất trên phả đồ (và ô phu thê đã mất ở chế độ Thư mục) giữ nền tối của mẫu. Trước đó CSS chung của cây (`.api-tree-person.is-deceased`) tô nền giấy sáng, chữ vàng nhạt gần như không thấy.
+    - Nút menu đang chọn (Rồng mây dùng khối gốc): chữ `#6d0710` thay `#8e0b12` (3,92:1 trên chỗ vàng đậm của nút, nay khoảng 5,1:1).
+    - Hồ sơ khách dưới phả đồ: bảng nhãn | giá trị theo màu thẻ của mẫu. Khung cây hẹp hơn khung nhìn thì nằm giữa (`margin-inline: auto`).
+  - `WebsiteMemberView.tsx`: bảng hồ sơ thành viên ghi "Năm 1918", "Năm 1989" như tiêu đề, thay cho "Chưa rõ"; người còn sống không còn dòng "Ngày mất: Chưa rõ"; chưa ghi ngày giỗ thì không hiện dòng đó. Nguyên nhân: `formatGenealogyDate` trả chữ "Chưa rõ" cho ngày trống nên code không bao giờ dùng năm dự phòng.
+  - `src/features/backend-genealogy/lineage.ts`: tách `knownBirthYear`/`knownDeathYear` ra khỏi `lifeYears` để bảng và tiêu đề lấy năm cùng một cách.
+  - `src/features/backend-genealogy/family-layout.ts`: thêm `drawingWidth` (bề rộng phần cây thật, hai lề bằng nhau); `layoutFamily` dùng nó và vẫn giữ sàn 640px, trang cây của app không đổi.
+  - `GuestWebsiteTree.tsx`: phả đồ khách mở vừa khung (sàn 68% như trang thành viên) và cuộn vào giữa, thay cho 85% ở góc trái; bỏ sàn 640px; hồ sơ khách thành bảng `dl` như hồ sơ thành viên.
+  - `WebsiteTreeView.tsx`: phả đồ thành viên cũng bỏ sàn 640px, để cây nhỏ nằm giữa.
+  - Test:
+    - `tests/e2e/backend-website-theme-contrast.spec.ts`: bài đo tương phản đo cả nền chuyển màu chỉ có màu (lấy điểm màu tệ nhất, dừng ở lớp chuyển màu che kín). Thêm kiểm: cây khách nằm giữa khung (lệch dưới 24px), bảng hồ sơ khách, năm sinh/mất trong hồ sơ thành viên, có thẻ người đã mất trên cây.
+    - `tests/e2e/backend-clan-website.spec.ts`: câu kiểm "Ngày sinh" theo bảng mới.
+    - `family-graph.test.ts`: 2 unit test (năm biết chắc từ khoảng ngày; `drawingWidth`).
+- Kiểm tra:
+  - Trước khi sửa: 12/12 bài mới đỏ (cây khách lệch 151px; hồ sơ ghi "Chưa rõ" thay vì "Năm 1918"). Chỉ bỏ phần CSS Cổ trang thì bài đo báo 6 dòng chữ trên 2 thẻ người đã mất.
+  - Sau khi sửa: 12/12; unit genealogy 13/13; đã xem ảnh Cổ trang (cây, hồ sơ khách).
+  - Trước khi báo xong: 7 cổng đạt (typecheck, lint, prettier cả repo, unit 1.499/1.499, build, build:mock, check:api-build).
+    - Đủ bộ như CI (60 tệp API lấy từ `ci.yml`, 4 worker): encoder tắt 434 đạt, 8 bỏ qua, 0 đỏ; encoder bật 40/40; mock desktop 316 đạt, 509 bỏ qua.
+- Còn dở / rủi ro:
+  - Cổ trang: hoa đào rơi là lớp trang trí phủ lên cả trang (z-index 3), có lúc bay qua chữ. Đây là thiết kế có chủ ý nên chưa đổi; Duy quyết.
+  - Phả đồ thành viên mở ở sàn 68% (P1-12), nên cây rộng bị cắt hai bên; người xem dùng nút "Vừa khung" hoặc kéo nền.
+  - Khung xem trước trong trang sửa website vẫn chưa dùng màu đã lưu (đã ghi ở mục trước).
+  - Chưa xem trên www.giaphaviet.site.
+- Bước tiếp theo: Duy xem lại; khi Duy nói "push" thì commit (tiếng Anh, tên Duy), đẩy thẳng main, nhắc Hùng deploy.
+
+## Claude — 09/12/2026 (tối): trang dòng họ vẽ giống khung "Xem thử giao diện"
+
+- Duy yêu cầu: "cái mẫu cho sẵn mà khi áp dô vô web ra xem thì nó khác không giống cái mẫu đang minh họa á, xấu và cẩu thả chấp vá". Commit/push: Duy cho push 09/12 tối, cùng 20 commit với mục trước và mục sau (trên `ec2649e`, đẩy thẳng main).
+- Nguyên nhân (so khung xem thử `SitePreview` với trang thật ở 1280×720):
+  - Từ `ec2b8da`, trang thật áp 4 màu đã lưu của mẫu đè lên nét vẽ riêng của mẫu; khung xem thử thì không dùng màu đã lưu. Màu gốc trong BE gần như chung cho mọi mẫu (DEFAULT = HERITAGE; trên H2, CO_TRANG = RONG_PHUONG), nên Cổ trang thành nền kem thay vì sơn son.
+  - Trang thật thiếu chi tiết mà khung xem thử có: chữ menu viết tay; Rồng mây có nền gấm, dải hồi văn đỏ, rồng đỏ trên mây; Rồng phượng có nền giấy cũ; Cổ trang có góc chạm vàng, huy hiệu long phụng, rồng đôi, rồng vàng, tiêu đề chữ vàng giữa hai vạch.
+- Đã đổi:
+  - `model.ts`: `themePresentation` không áp màu khi cấu hình còn đúng màu gốc của mã mẫu (bảng `catalogueColours`, chép từ seed BE V28 và `db/dev/website_themes.sql`). Điều kiện: layout = mã, font `BE_VIETNAM_PRO`, không ảnh nền, 4 màu trùng. Admin nền tảng đổi bất kỳ giá trị nào thì áp cả cấu hình như `ec2b8da`. Khi nền đã lưu thay nền của mẫu, trang có thêm lớp `has-saved-background`.
+  - `api-website.css` (khối cuối "The clan page drawn like its preview in the theme picker"):
+    - Menu dùng Dancing Script 20px ở Rồng mây, Rồng phượng, Cổ trang (trả lại kiểu mà `f8f73b9` đã bỏ ngày 02/12). Mặc định, Truyền thống, Xanh giữ chữ thường.
+    - Rồng mây: nền gấm, dải hồi văn trên menu, rồng đỏ đầu trang chủ.
+    - Rồng phượng: nền giấy cũ; chữ ghi chú `#6b4a2b` để đủ 4,5:1 trên chỗ giấy đậm nhất.
+    - Cổ trang: huy hiệu long phụng mờ sau tên, góc chạm trên khung tiêu đề, rồng đôi dưới menu, rồng vàng cuối trang chủ, tiêu đề chữ vàng giữa hai vạch. Khi có `has-saved-background` thì tiêu đề giữ dải nền cũ cho dễ đọc.
+    - Điện thoại (≤ 620px): ẩn rồng giữa các mục.
+  - `ApiGuestWebsitePage.tsx`, `ApiWebsitePage.tsx`: thêm `span.api-clan-site-corners` (aria-hidden) trong 4 khung tiêu đề để góc chạm nằm đúng khung.
+  - Test:
+    - `theme-presentation.test.ts`: mẫu còn màu gốc thì không có style; đổi màu thì có style và `has-saved-background`.
+    - `backend-website-theme-contrast.spec.ts`: thêm biến thể "Cổ trang sơn son đã đổi màu"; bài mới so từng mẫu trên trang khách với khung xem thử (ảnh mẫu, kiểu chữ menu, trang tối hay sáng).
+    - `backend-clan-website.spec.ts`: trang chủ thành viên có thêm `rong-do.webp`; trang khách Cổ trang màu gốc trở lại nền sơn son `rgb(42, 10, 16)` (như trước `e90fc6c`) và không có style.
+- Kiểm tra:
+  - Trước khi sửa: bài so khớp đỏ đúng các chỗ thiếu (Rồng phượng: chữ menu; Rồng mây: `rong-do.webp`, chữ menu; Cổ trang: 6 ảnh, chữ menu, trang tối). Unit mới đỏ 1/5.
+  - Sau khi sửa: unit 5/5; 4 tệp trang dòng họ 70 đạt, 1 bỏ qua. Đã xem ảnh khách và thành viên ở 1280×720 (Rồng mây, Rồng phượng, Cổ trang) và Cổ trang ở 390px.
+  - Trước khi báo xong (chạy chung với việc ở mục sau):
+    - 7 cổng đạt: typecheck, lint, prettier cả repo, unit 1.505/1.505, build, build:mock, check:api-build.
+    - Đủ bộ như CI (60 tệp API, 4 worker): encoder tắt 439 đạt, 8 bỏ qua, 0 đỏ; encoder bật 40/40.
+    - Mock desktop: 315 đạt, 514 bỏ qua, 1 đỏ chập chờn (`desktop-join-draft` lúc máy tải nặng; chạy riêng 33/33 đạt).
+- Còn dở / rủi ro:
+  - Màu gốc ở FE chép tay từ seed BE: BE đổi seed thì phải sửa `catalogueColours`.
+  - Trang quản lý mẫu của admin nền tảng ghi màu nền `#FFF5DD` cho Cổ trang, nhưng trang thật vẫn sơn son cho tới khi admin đổi màu. Admin đổi một màu thì cả trang Cổ trang thành nền kem (đúng `ec2b8da`).
+  - Nút "Công cụ" trên trang Phả đồ chữ 11px (`api-tree.css:799`), dưới sàn 12px của P1-12. Bài P1-12 trong `api-stitch-screens` đỏ 1 lần khi chạy 4 worker, chạy riêng 2/2 xanh. Chưa sửa vì ngoài phạm vi.
+  - Chưa xem trên www.giaphaviet.site.
+- Bước tiếp theo: Hùng deploy bản mới (Vercel chặn deploy commit của Duy), rồi Duy xem trang dòng họ trên www.giaphaviet.site.
+
+## Claude — 09/12/2026 (tối, tiếp): đổi người xem không còn bắt đăng lại từng bài; số lượt dùng mã tự cập nhật
+
+- Duy yêu cầu: "mỗi lần tui chuyển là nó tự rest ẩn bài đăng rất mất công phải mò vô bật lại. Với cái đếm số mỗi lần dùng mã … khỏi cần load lại trang được không". Commit/push: Duy cho push 09/12 tối, cùng 20 commit với hai mục trước (trên `ec2649e`, đẩy thẳng main).
+- Nguyên nhân:
+  - BE (`WebsiteServiceImpl.update`, 44effb8) cố ý chuyển mọi bài PUBLISHED sang HIDDEN khi đổi người xem. FE trước giờ không đăng lại giúp, nên chủ trang phải bấm "Đăng lại" từng bài. Giữ nguyên hành vi BE.
+  - Danh sách mã chỉ đọc lại mỗi 30 giây và không đọc lại khi quay lại tab (`refetchOnWindowFocus: false` dùng chung).
+- Đã đổi:
+  - `republish-posts.ts` (mới):
+    - `postsWithStatus` đọc hết các trang bài theo trạng thái.
+    - `republishPosts` đăng lại đúng các bài được chỉ định, theo phiên bản đọc từ danh sách HIDDEN sau khi đổi, có gửi xác nhận người xem.
+    - Bài bị từ chối được đếm vào "còn lại"; hàm không ném lỗi.
+  - `WebsiteSharing.tsx` (`ChangeAudienceDialog`):
+    - Khi có bài đã đăng, hộp hiện ô "Đăng lại N bài ngay sau khi đổi, cho người xem mới.", bật sẵn.
+    - Đọc danh sách bài đang đăng trước khi đổi, đổi xong thì đăng lại đúng các bài đó. Bài đã ẩn từ trước giữ nguyên.
+    - Thông báo "Đã đăng lại N bài cho người xem mới.", hoặc "Đã đăng lại x/y bài; bài còn lại vẫn ẩn…" khi có bài bị từ chối.
+    - Bỏ tích thì chạy như cũ. Khi lỗi, đọc lại cả danh sách bài.
+  - `queries.ts`: `useAccessCodes` đọc lại khi quay lại tab, và theo `codesRefreshMs`: mỗi 5 giây khi còn mã khách dùng được (tính như danh sách hiển thị, kể cả mã hết hiệu lực do gỡ trang), mỗi 30 giây khi không còn; dừng khi tab ẩn.
+  - `global.css`: thêm `.checkbox-row input { flex: none }`.
+    - Lý do: nhãn hai dòng bóp ô tích còn 7,66px.
+    - Thấy ở ô xác nhận của hộp đổi người xem. Lỗi có từ trước, ở lớp dùng chung toàn app.
+  - Test:
+    - `republish-posts.test.ts`: 4 unit. `sharing.test.ts`: 1 unit cho `codesRefreshMs`.
+    - `backend-website-sharing.spec.ts`:
+      - Máy chủ giả có thêm `POST …/posts/{id}/publish`.
+      - Bài cũ bỏ tích để vẫn kiểm luồng "chờ đăng lại".
+      - Bài mới: để tích thì bài được đăng lại, bài ẩn từ trước giữ nguyên, ô tích đủ rộng, hộp vừa màn 1280×720.
+      - Bài mới: khách dùng mã thì số lượt đổi trong 10 giây, không tải lại trang.
+      - Bài thu hồi mã khi khách vừa dùng: lượt dùng rơi đúng lúc lệnh thu hồi tới máy chủ, không phụ thuộc lúc danh sách đọc lại.
+    - `backend-website-sharing-live.spec.ts`: theo hộp thoại mới; thêm kiểm số lượt tự cập nhật với BE thật.
+- Kiểm tra:
+  - Trước khi sửa: 3 bài e2e mới đỏ (chưa có ô đăng lại; số lượt vẫn 0/20 sau 10 giây). Câu kiểm độ rộng ô tích đỏ trên CSS cũ (7,66px). Unit `codesRefreshMs` đỏ khi chưa có hàm.
+  - Sau khi sửa: tệp chia sẻ 16/16 (chạy 2 lượt, 4 worker), unit trang web 59/59, 7 cổng đạt (unit 1.505/1.505).
+  - Live trên H2 riêng (jar BE 44effb8, bật chia sẻ và công khai, tài khoản giả): `backend-website-sharing-live.spec.ts` 1/1. Đổi sang mã thì bài tự đăng lại, khách đọc được; khách dùng mã thì số lượt bên chủ trang đổi trong 10 giây, không tải lại.
+  - Bộ như CI ở mục trên chạy trước sửa nhỏ cuối (`codesRefreshMs`; bài thu hồi mã không còn phụ thuộc lúc danh sách đọc lại). Sau sửa đó đã chạy lại tệp chia sẻ và 7 cổng.
+- Còn dở / rủi ro:
+  - Ô đăng lại bật sẵn. Với trang đã xuất bản vẫn phải tích ô "Tôi hiểu…". Với trang chưa xuất bản, ô đăng lại chính là sự đồng ý.
+  - Chủ trang để tab mở khi còn mã dùng được: mỗi 5 giây đọc lại danh sách mã (mọi trang đã tải).
+- Bước tiếp theo: Hùng deploy bản mới (Vercel chặn deploy commit của Duy), rồi Duy xem trang dòng họ trên www.giaphaviet.site.
