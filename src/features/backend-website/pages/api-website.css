@@ -6103,3 +6103,14 @@ html:has(.api-site-stage.is-full) {
   background: color-mix(in srgb, var(--tree-card) 84%, #8a7a6a);
   color: var(--tree-card-muted);
 }
+
+/* ---------- The clan page drawn like its preview in the theme picker ---------- */
+/* What the picker shows is what the page shows: each look below takes the pieces its preview
+   (SitePreview, ".api-site-appearance-canvas.is-*" above) draws and the page lacked. */
+
+/* The decorated looks letter their menu in Dancing Script, as their preview does. */
+.api-clan-site:not(.is-look-default, .is-look-heritage, .is-look-garden) .api-clan-site-menu a {
+  font-family: var(--cs-script);
+  font-size: 20px;
+  letter-spacing: 0;
+}
