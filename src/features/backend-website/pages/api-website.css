@@ -3904,10 +3904,14 @@ html:has(.api-site-stage.is-full) {
   padding: calc(11.5cqw + 16px) calc(var(--cs-dragon) + 3.5cqw) 28px;
   border: 1px solid #f2c46d;
   border-radius: 12px;
+  /* The palace roof on top; the dragon-phoenix crest shows faintly through the lacquer behind the
+     title, as in the theme picker's preview. */
   background:
     url('/assets/website-themes/co-trang/mai-dinh.webp') center 6px / clamp(180px, 32cqw, 336px)
       auto no-repeat,
-    radial-gradient(ellipse at 50% 58%, rgb(74 17 25 / 92%), rgb(42 10 16 / 96%) 72%);
+    radial-gradient(ellipse at 50% 58%, rgb(74 17 25 / 80%), rgb(42 10 16 / 96%) 72%),
+    url('/assets/website-themes/co-trang/long-phung.webp') center calc(50% + 3cqw) /
+      clamp(150px, 21cqw, 230px) auto no-repeat;
   box-shadow:
     inset 0 0 0 3px rgb(12 3 5 / 80%),
     inset 0 0 0 4px #b8893b,
@@ -6187,4 +6191,56 @@ html:has(.api-site-stage.is-full) {
 .api-clan-site.is-look-co-trang .api-clan-site-corners::after {
   right: -3px;
   scale: -1 1;
+}
+.api-clan-site.is-look-co-trang .api-guest-tab-stage:has(> .api-clan-site-intro)::before,
+.api-clan-site.is-look-co-trang .api-guest-tab-stage:has(> .api-clan-site-intro)::after {
+  content: '';
+  background: center / contain no-repeat;
+  filter: drop-shadow(0 4px 5px rgb(0 0 0 / 55%));
+}
+.api-clan-site.is-look-co-trang .api-guest-tab-stage:has(> .api-clan-site-intro)::before {
+  height: clamp(56px, 8cqw, 96px);
+  margin-top: 4px;
+  background-image: url('/assets/website-themes/co-trang/luong-long.webp');
+  animation: co-trang-float 7.2s ease-in-out -2.4s infinite;
+}
+.api-clan-site.is-look-co-trang .api-guest-tab-stage:has(> .api-clan-site-intro)::after {
+  height: clamp(52px, 7.5cqw, 88px);
+  margin-top: 18px;
+  background-image: url('/assets/website-themes/co-trang/kim-long.webp');
+  animation: co-trang-float 6.4s ease-in-out -1.7s infinite;
+}
+/* On a background an administrator saved, the titles keep their lacquer ribbon to stay legible. */
+.api-clan-site.is-look-co-trang:not(.has-saved-background)
+  :is(.api-clan-site-ribbon, .api-clan-site-brush) {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-self: stretch;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: #f2c46d;
+  text-shadow: 0 2px 6px rgb(0 0 0 / 60%);
+  clip-path: none;
+}
+.api-clan-site.is-look-co-trang:not(.has-saved-background)
+  :is(.api-clan-site-ribbon, .api-clan-site-brush)::before,
+.api-clan-site.is-look-co-trang:not(.has-saved-background)
+  :is(.api-clan-site-ribbon, .api-clan-site-brush)::after {
+  content: '';
+  flex: 1;
+  min-width: 24px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #f2c46d, transparent);
+}
+
+/* Phones: the dragons between the sections give way to the content, as the side dragons do. */
+@container (max-width: 620px) {
+  .api-clan-site:is(:not([class*='is-look-']), .is-look-co-trang)
+    .api-guest-tab-stage:has(> .api-clan-site-intro)::before,
+  .api-clan-site:is(:not([class*='is-look-']), .is-look-co-trang)
+    .api-guest-tab-stage:has(> .api-clan-site-intro)::after {
+    display: none;
+  }
 }
