@@ -123,9 +123,43 @@ export const themeLabel = (code: string | null | undefined) =>
 export const ownLayoutThemes = new Set(['RONG_MAY']);
 
 /**
+ * The configuration BE seeds for each catalogue theme: primary, background, text and accent
+ * colours, with the theme's own layout and Be Vietnam Pro (V28__website_themes.sql; Cổ trang is
+ * seeded only for in-memory H2, db/dev/website_themes.sql). These four colours only roughly
+ * describe each look's painting, so a theme still on them is drawn exactly like its preview in
+ * the theme picker.
+ */
+const catalogueColours: Record<string, readonly [string, string, string, string]> = {
+  DEFAULT: ['#174538', '#FFF9EE', '#172D24', '#B58A42'],
+  HERITAGE: ['#174538', '#FFF9EE', '#172D24', '#B58A42'],
+  GARDEN: ['#456D52', '#F1F5E9', '#172D24', '#A98B4B'],
+  RONG_PHUONG: ['#8C231F', '#FFF5DD', '#172D24', '#C5973D'],
+  RONG_MAY: ['#B02C26', '#FFF8E8', '#172D24', '#D0A343'],
+  CO_TRANG: ['#8C231F', '#FFF5DD', '#172D24', '#C5973D'],
+};
+/** True when a platform administrator has not changed the theme's seeded configuration. */
+function isCatalogueConfiguration(code: string, configuration: ThemeConfiguration) {
+  const colours = catalogueColours[code];
+  return (
+    !!colours &&
+    configuration.layout.trim() === code &&
+    configuration.font === 'BE_VIETNAM_PRO' &&
+    !configuration.backgroundImageUrl &&
+    [
+      configuration.primaryColor,
+      configuration.backgroundColor,
+      configuration.textColor,
+      configuration.accentColor,
+    ].every((value, index) => value.toUpperCase() === colours[index])
+  );
+}
+
+/**
  * Class, `data-theme`, and inline CSS custom properties for rendering a clan page (both member
  * `/website` and public/shared guest `/families/:slug`). The saved configuration controls the
- * layout; the theme code is its immutable catalogue identity.
+ * layout; the theme code is its immutable catalogue identity. Saved colours, font and background
+ * apply once a platform administrator changed them; a theme still on its seeded configuration
+ * keeps its look's own painting, as the theme picker previews it.
  */
 export function themePresentation(
   theme: string | null | undefined,
@@ -135,6 +169,8 @@ export function themePresentation(
   const layout = configuration?.layout?.trim() || code;
   const look = ownLayoutThemes.has(layout) ? null : (themeLook(layout) ?? themeLook(code));
   const className = `api-clan-site${look ? ` is-look-${look}` : ''}`;
+  if (configuration && isCatalogueConfiguration(code, configuration))
+    return { code, look, className, style: undefined };
   const style: Record<string, string> = {};
   const color = (value?: string) => !!value && /^#[0-9a-f]{6}$/i.test(value);
   if (color(configuration?.primaryColor)) {
@@ -182,7 +218,12 @@ export function themePresentation(
   return {
     code,
     look,
-    className,
+    // Marks a page whose painted background gave way to a saved one, for the looks that letter
+    // on their own painting (Cổ trang's gold titles on lacquer).
+    className:
+      style.backgroundColor || style.backgroundImage
+        ? `${className} has-saved-background`
+        : className,
     style: Object.keys(style).length ? style : undefined,
   };
 }
