@@ -351,6 +351,7 @@ export function ApiGuestWebsitePage() {
         >
           <header className="api-clan-site-head is-article-head">
             <div className="api-clan-site-banner is-compact">
+              <span className="api-clan-site-corners" aria-hidden="true" />
               <p className="api-clan-site-caption">TRANG DÒNG HỌ</p>
               <p className="api-clan-site-plaque">{site.data.title}</p>
             </div>
@@ -441,6 +442,7 @@ export function ApiGuestWebsitePage() {
               />
             )}
             <div className="api-clan-site-banner">
+              <span className="api-clan-site-corners" aria-hidden="true" />
               <p className="api-clan-site-caption">TRANG DÒNG HỌ</p>
               <h1 className="api-clan-site-plaque">{site.data.title}</h1>
             </div>

@@ -6160,3 +6160,31 @@ html:has(.api-site-stage.is-full) {
 .api-clan-site.is-look-rong-phuong .api-clan-site-note {
   color: #6b4a2b;
 }
+
+/* Cổ trang: carved gold corners on the banner frame, the twin-dragon frieze under the menu, the
+   golden dragon closing the home page, and gold script titles between thin gold lines. */
+.api-clan-site-corners {
+  display: none;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-corners {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-corners::before,
+.api-clan-site.is-look-co-trang .api-clan-site-corners::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  width: clamp(32px, 5cqw, 56px);
+  aspect-ratio: 200 / 196;
+  background: url('/assets/website-themes/co-trang/goc-cham.webp') center / contain no-repeat;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-corners::before {
+  left: -3px;
+}
+.api-clan-site.is-look-co-trang .api-clan-site-corners::after {
+  right: -3px;
+  scale: -1 1;
+}

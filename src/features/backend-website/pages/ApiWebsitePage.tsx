@@ -230,6 +230,7 @@ export function ApiWebsitePage() {
           >
             <header className="api-clan-site-head is-article-head">
               <div className="api-clan-site-banner is-compact">
+                <span className="api-clan-site-corners" aria-hidden="true" />
                 <p className="api-clan-site-caption">
                   TRANG DÒNG HỌ · {clan.name.toLocaleUpperCase('vi')}
                 </p>
@@ -288,6 +289,7 @@ export function ApiWebsitePage() {
               />
             )}
             <div className={`api-clan-site-banner${isSubtab ? ' is-compact' : ''}`}>
+              <span className="api-clan-site-corners" aria-hidden="true" />
               <p className="api-clan-site-caption">
                 TRANG DÒNG HỌ · {clan.name.toLocaleUpperCase('vi')}
               </p>
