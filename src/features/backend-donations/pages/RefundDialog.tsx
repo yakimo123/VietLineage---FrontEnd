@@ -1,5 +1,6 @@
+import { TransactionStatusButton } from './TransactionStatusButton';
 import { useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useIsFetching, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MoneyInput } from '@/shared/ui';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
@@ -64,6 +65,16 @@ export function RefundDialog({
   onChanged: () => void;
 }) {
   const { userId, clanId } = useActiveClan();
+  const client = useQueryClient();
+  const receiptQueries = {
+    type: 'active' as const,
+    predicate: ({ queryKey }: { queryKey: readonly unknown[] }) =>
+      queryKey[0] === 'api' &&
+      queryKey[1] === userId &&
+      queryKey[3] === id &&
+      (queryKey[2] === 'refund-receipt-entries' || queryKey[2] === 'refund-receipt'),
+  };
+  const receiptsFetching = useIsFetching(receiptQueries) > 0;
   const exit = useDialogExit(onClose);
   const [page, setPage] = useState(0);
   const [amount, setAmount] = useState('');
@@ -108,7 +119,14 @@ export function RefundDialog({
       return { donation, refunds, transfers };
     },
     retry: false,
-    refetchInterval: Date.now() - openedAt < 10 * 60_000 ? 3000 : false,
+    refetchInterval: (query) =>
+      !query.state.error &&
+      Date.now() - openedAt < 10 * 60_000 &&
+      query.state.data?.refunds.content.some((request) =>
+        ['REQUESTED', 'APPROVED', 'PARTIALLY_COMPLETED'].includes(request.status),
+      )
+        ? 3000
+        : false,
   });
   const connection = useQuery({
     queryKey: ['api', userId, 'refund-bank-environment', clanId],
@@ -383,6 +401,7 @@ export function RefundDialog({
                     {request.completedAmount > 0 && (
                       <RefundReceiptPanel
                         donationId={id}
+                        donationVersion={query.data.donation.version}
                         requestId={request.id}
                         userId={userId}
                         onChanged={onChanged}
@@ -528,14 +547,17 @@ export function RefundDialog({
               >
                 Trang tiếp
               </button>
-              <button
-                type="button"
-                className="button button-secondary"
+              <TransactionStatusButton
+                label="Kiểm tra trạng thái hoàn tiền"
+                busy={query.isFetching || receiptsFetching}
                 disabled={mutation.isPending}
-                onClick={() => void query.refetch()}
-              >
-                Kiểm tra kết quả
-              </button>
+                updatedAt={query.dataUpdatedAt}
+                onCheck={() => {
+                  void query.refetch({ cancelRefetch: false });
+                  void client.refetchQueries(receiptQueries, { cancelRefetch: false });
+                  onChanged();
+                }}
+              />
             </div>
           </>
         )

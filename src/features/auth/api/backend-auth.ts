@@ -1,3 +1,4 @@
+import { isSessionRejection } from './session-rejection';
 import { z } from 'zod';
 import { apiDataRequest, apiVoidRequest, ApiError } from '@/shared/api/client';
 import {
@@ -138,13 +139,8 @@ async function restoreCookieIdentity(account: string, startingEpoch: number) {
       throw new ApiError('Phiên tài khoản đã thay đổi. Hãy đăng nhập lại.', 401);
     return user;
   } catch (error) {
-    if (tokenSessionEpoch() === (restoredEpoch ?? startingEpoch)) {
-      if (
-        sessionAccountHint() === account &&
-        error instanceof ApiError &&
-        [400, 401, 403].includes(error.status)
-      )
-        setSessionAccountHint(null);
+    if (isSessionRejection(error) && tokenSessionEpoch() === (restoredEpoch ?? startingEpoch)) {
+      if (sessionAccountHint() === account) setSessionAccountHint(null);
       if (restoredEpoch !== undefined) endTokenSession(restoredEpoch);
     }
     throw error;

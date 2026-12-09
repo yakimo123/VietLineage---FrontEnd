@@ -260,8 +260,14 @@ function NotCollecting({
 }
 
 /** The day on one line and the time under it, so the names keep the room. */
-export function DayAndTime({ value }: { value: string }) {
-  const [day, time] = (formatServerDateTime(value) ?? 'Chưa rõ').split(' · ');
+export function DayAndTime({
+  value,
+  source = 'vietnam',
+}: {
+  value: string;
+  source?: 'utc' | 'vietnam';
+}) {
+  const [day, time] = (formatServerDateTime(value, source) ?? 'Chưa rõ').split(' · ');
   return (
     <>
       {day}

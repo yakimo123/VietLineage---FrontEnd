@@ -622,7 +622,9 @@ export function ApiDonationsPage() {
                               )}
                             </td>
                             <td>
-                              <span>{formatServerDateTime(item.createdAt) ?? 'Chưa rõ'}</span>
+                              <span>
+                                {formatServerDateTime(item.createdAt, 'utc') ?? 'Chưa rõ'}
+                              </span>
                             </td>
                             <td>
                               <strong className="donation-table-money">
@@ -669,7 +671,7 @@ export function ApiDonationsPage() {
                               <button
                                 type="button"
                                 className="button button-secondary donation-detail-open"
-                                aria-label={`Chi tiết khoản ${moneyLabel(item.declaredAmount)} ngày ${formatServerDateTime(item.createdAt) ?? 'chưa rõ'}`}
+                                aria-label={`Chi tiết khoản ${moneyLabel(item.declaredAmount)} ngày ${formatServerDateTime(item.createdAt, 'utc') ?? 'chưa rõ'}`}
                                 onClick={() => {
                                   setNotice('');
                                   setDialog({ kind: 'detail', donation: item });

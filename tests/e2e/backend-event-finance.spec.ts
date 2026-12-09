@@ -3225,7 +3225,7 @@ test('the owner reads what came in, went out and is left, closes the campaign an
     '700.000 đ',
     '700.000 đ',
     '—',
-    '21/10/202607:00',
+    '21/10/202614:00',
   ]);
   await expect(pledges.getByRole('row').filter({ hasText: 'Đã từ chối' })).toContainText(
     '150.000 đ0 đ',

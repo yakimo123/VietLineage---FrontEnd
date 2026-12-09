@@ -1,3 +1,4 @@
+import { currentApiBaseUrl } from '@/shared/config/api-base';
 import { z } from 'zod';
 import {
   endTokenSession,
@@ -233,7 +234,7 @@ const envelope = <T>(schema: z.ZodType<T>) => z.object({ status: z.number().int(
 let refreshTask: { epoch: number; promise: Promise<void> } | undefined;
 
 function endpoint(path: string) {
-  const base = import.meta.env.VITE_API_BASE_URL?.trim();
+  const base = currentApiBaseUrl();
   if (!base) throw new ApiError('Chưa cấu hình địa chỉ API.', 0);
   if (
     !path.startsWith('/') ||

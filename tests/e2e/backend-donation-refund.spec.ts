@@ -111,6 +111,7 @@ test('owner approves first, simulates once and waits for the server to confirm t
   let approved = false;
   let submitted = false;
   let completed = false;
+  let memberConfirmed = false;
   const writes: Call[] = [];
   const currentDonation = () => ({
     ...paid,
@@ -144,6 +145,42 @@ test('owner approves first, simulates once and waits for the server to confirm t
       r.fulfill({ json: envelope(200, paged([currentRequest()])) }),
     'GET /donations/55/refund-requests/7/sandbox-transfers': (r) =>
       r.fulfill({ json: envelope(200, submitted ? [transfer()] : []) }),
+    'GET /donations/55/history': (r) =>
+      r.fulfill({
+        json: envelope(
+          200,
+          paged(
+            completed
+              ? [
+                  {
+                    id: 9,
+                    kind: 'SANDBOX_REFUND',
+                    resultVersion: 4,
+                    selfReviewed: false,
+                    refundRequestId: 7,
+                    amount: 30000,
+                    recordedAt: '2026-12-08T20:30:00',
+                  },
+                ]
+              : [],
+          ),
+        ),
+      }),
+    'GET /donations/55/refund-transfers/9/receipt': (r) =>
+      r.fulfill({
+        json: envelope(200, {
+          transferEntryId: 9,
+          refundRequestId: 7,
+          amount: 30000,
+          source: 'SEPAY_SANDBOX',
+          version: memberConfirmed ? 1 : 0,
+          state: memberConfirmed ? 'RECEIVED' : 'AWAITING_CONFIRMATION',
+          allowedStates: [],
+          history: memberConfirmed
+            ? [{ id: 12, actorId: 4, state: 'RECEIVED', recordedAt: '2026-12-08T20:30:00' }]
+            : [],
+        }),
+      }),
     'POST /donations/55/refund-requests/7/review': (r, call) => {
       writes.push(call);
       approved = true;
@@ -169,15 +206,29 @@ test('owner approves first, simulates once and waits for the server to confirm t
   await dialog.getByRole('checkbox').check();
   await dialog.getByRole('button', { name: 'Xác nhận hoàn tiền' }).dblclick();
   await expect(dialog.getByText(/Đang chờ đối soát hoàn tiền/)).toBeVisible();
-  await expect(dialog.getByRole('heading', { name: /^Đã hoàn đủ/ })).toHaveCount(0);
+  const completedHeading = dialog.getByRole('heading', { name: /^Đã ghi nhận đủ tiền hoàn/ });
+  await expect(completedHeading).toHaveCount(0);
   expect(writes.filter((c) => c.path.endsWith('sandbox-transfers'))).toHaveLength(1);
   completed = true;
-  await dialog.getByRole('button', { name: 'Kiểm tra kết quả' }).click();
-  await expect(dialog.getByRole('heading', { name: /^Đã hoàn đủ/ })).toBeVisible();
+  const checkStatus = dialog.getByRole('button', {
+    name: 'Kiểm tra trạng thái hoàn tiền',
+    exact: true,
+  });
+  await checkStatus.click();
+  await expect(completedHeading).toBeVisible();
   await expect(dialog.getByText(/chưa xác nhận đã hoàn tiền/)).toHaveCount(0);
   await expect(dialog.getByText(/30\.000 đ — Đã đối soát hoàn tiền/)).toBeVisible();
-  await expect(dialog).not.toContainText(/Sandbox/);
+  const receipt = dialog.getByRole('region', { name: 'Xác nhận giao dịch #9' });
+  await expect(receipt.getByRole('status')).toHaveText('Chờ người nhận xác nhận');
+  await expect(receipt).toContainText('Sandbox — giao dịch thử nghiệm');
+  memberConfirmed = true;
+  await checkStatus.click();
+  await expect(receipt.getByRole('status')).toHaveText('Thành viên đã xác nhận nhận tiền');
+  await receipt.getByText('Lịch sử xác nhận (tối đa 50 cập nhật mới nhất)').click();
+  await expect(receipt.getByText(/09\/12\/2026 · 03:30/)).toBeVisible();
+  expect(writes).toHaveLength(2);
   await expectPlainWords(page, 'refund dialog');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await checkStatus.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('refund-owner-1280.png') });
 });

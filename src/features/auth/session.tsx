@@ -1,3 +1,4 @@
+import { isSessionRejection } from './api/session-rejection';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -21,6 +22,8 @@ type Session = { name: string; mode: 'local' | 'api'; user: AuthUser };
 type SessionContext = {
   session: Session | null;
   isLoading: boolean;
+  restoreError: boolean;
+  retryRestore: () => void;
   signOut: () => Promise<void>;
   refreshSession: () => Promise<void>;
   signIn: (user: AuthUser, remember?: boolean) => void;
@@ -37,6 +40,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const identity = useRef(session?.user);
   const version = useRef(0);
   const [isLoading, setIsLoading] = useState(!isMockMode);
+  const [restoreError, setRestoreError] = useState(false);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const retryRestore = useCallback(() => {
+    setRestoreError(false);
+    setIsLoading(true);
+    setRestoreAttempt((attempt) => attempt + 1);
+  }, []);
   const updateSession = useCallback(
     (user: AuthUser | null) => {
       const previous = identity.current;
@@ -49,6 +59,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         queryClient.clear();
       identity.current = user ?? undefined;
       version.current += 1;
+      setRestoreError(false);
       setSession(sessionFor(user));
     },
     [queryClient],
@@ -68,11 +79,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     let user: AuthUser;
     try {
       user = await authApi.me();
-    } catch {
+    } catch (error) {
       if (startingVersion !== version.current)
         throw new Error(
           'Phiên tài khoản đã thay đổi. Kết quả kiểm tra phiên trước không được áp dụng.',
+          { cause: error },
         );
+      if (!isSessionRejection(error)) throw error;
       updateSession(null);
       return;
     }
@@ -106,8 +119,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       .then((user) => {
         if (!cancelled && startingVersion === version.current) updateSession(user);
       })
-      .catch(() => {
-        if (!cancelled && startingVersion === version.current) updateSession(null);
+      .catch((error: unknown) => {
+        if (cancelled || startingVersion !== version.current) return;
+        if (isSessionRejection(error)) updateSession(null);
+        else setRestoreError(true);
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -115,7 +130,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [updateSession]);
+  }, [restoreAttempt, updateSession]);
   useEffect(() => {
     if (!isMockMode) return;
     const check = () => updateSession(getActiveLocalUser());
@@ -146,7 +161,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     updateSession(null);
   }, [queryClient, updateSession]);
   return (
-    <Context.Provider value={{ session, isLoading, signIn, signOut, refreshSession }}>
+    <Context.Provider
+      value={{ session, isLoading, restoreError, retryRestore, signIn, signOut, refreshSession }}
+    >
       {children}
     </Context.Provider>
   );

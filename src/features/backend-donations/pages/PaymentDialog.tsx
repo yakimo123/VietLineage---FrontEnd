@@ -1,5 +1,7 @@
+import { TransactionStatusButton } from './TransactionStatusButton';
+import { parseServerTime } from '@/shared/lib/vietnam-time';
 import { useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import { formatServerDateTime } from '@/features/backend-clan/model';
@@ -12,7 +14,7 @@ import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { SandboxPaymentForm } from './SandboxPaymentForm';
 
 /** Bank Hub returns business-local dates, unlike its hosted-link UTC expirations. */
-export const paymentDeadline = (value: string) => Date.parse(`${value}+07:00`);
+export const paymentDeadline = (value: string) => parseServerTime(value, 'vietnam');
 
 export function PaymentDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const { clanId, userId } = useActiveClan();
@@ -23,6 +25,8 @@ export function PaymentDialog({ id, onClose }: { id: number; onClose: () => void
   const [epoch] = useState(tokenSessionEpoch);
   const [sandboxDirty, setSandboxDirty] = useState(false);
   const [sandboxBusy, setSandboxBusy] = useState(false);
+  const sandboxKey = ['api', userId, 'donation-sandbox-payment', clanId, id, epoch];
+  const sandboxFetching = useIsFetching({ queryKey: sandboxKey, exact: true }) > 0;
   const changes = useUnsavedChanges({
     dirty: sandboxDirty,
     pending: sandboxBusy,
@@ -87,7 +91,7 @@ export function PaymentDialog({ id, onClose }: { id: number; onClose: () => void
   }, [client, detail.data?.status, userId]);
   const instruction = bank.data;
   const expires = instruction?.expiresAt ? paymentDeadline(instruction.expiresAt) : null;
-  const expired = expires != null && now >= expires;
+  const expired = expires != null && (!Number.isFinite(expires) || now >= expires);
   const amountMismatch =
     instruction?.amount != null && instruction.amount !== detail.data?.declaredAmount;
   async function copy(label: string, value: string) {
@@ -232,19 +236,17 @@ export function PaymentDialog({ id, onClose }: { id: number; onClose: () => void
       ) : null}
       {copyState && <p role="status">{copyState}</p>}
       <div className="donation-dialog-actions">
-        <button
-          className="button button-secondary"
-          type="button"
-          onClick={() => {
+        <TransactionStatusButton
+          label="Kiểm tra trạng thái giao dịch"
+          busy={detail.isFetching || bank.isFetching || sandboxFetching}
+          disabled={sandboxBusy || tokenSessionEpoch() !== epoch}
+          updatedAt={detail.dataUpdatedAt}
+          onCheck={() => {
             void detail.refetch();
+            void client.refetchQueries({ queryKey: sandboxKey, exact: true, type: 'active' });
             if (detail.data?.status === 'PENDING' && bank.isError) void bank.refetch();
           }}
-          disabled={
-            sandboxBusy || detail.isFetching || bank.isFetching || tokenSessionEpoch() !== epoch
-          }
-        >
-          Kiểm tra lại
-        </button>
+        />
         <button
           className="button button-primary"
           type="button"

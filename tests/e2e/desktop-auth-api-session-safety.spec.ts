@@ -182,6 +182,54 @@ test('cookie HttpOnly giữ phiên qua F5 và bị xóa khi đăng xuất', asyn
   expect(refreshCount).toBe(1);
 });
 
+for (const failure of ['503', 'offline', 'timeout'] as const) {
+  test(`khôi phục phiên tại đường dẫn hiện tại sau lỗi ${failure}`, async ({ page, context }) => {
+    const destination = '/dashboard?source=session-test#resume';
+    const claim = Buffer.from(JSON.stringify({ sub: String(previousUser.id) })).toString(
+      'base64url',
+    );
+    const accessToken = `e30.${claim}.recovered`;
+    let attempts = 0;
+    await context.addInitScript((account) => {
+      localStorage.setItem('vietlineage.api.session-account', account);
+    }, String(previousUser.id));
+    await page.route('**/api/v1/auth/refresh', async (route) => {
+      attempts++;
+      if (attempts === 1) {
+        if (failure === '503') return route.fulfill({ status: 503 });
+        return route.abort(failure === 'timeout' ? 'timedout' : 'internetdisconnected');
+      }
+      return route.fulfill({ json: envelope({ ...tokenPair(previousUser), accessToken }) });
+    });
+    await page.route('**/api/v1/users/me', (route) =>
+      route.fulfill({ json: envelope(previousUser) }),
+    );
+    await page.route('**/api/v1/clans?*', (route) =>
+      route.fulfill({
+        json: envelope({
+          content: [],
+          pageNumber: 0,
+          pageSize: 100,
+          totalElements: 0,
+          totalPages: 0,
+          last: true,
+        }),
+      }),
+    );
+
+    await page.goto(destination);
+    await expect(
+      page.getByRole('heading', { name: 'Chưa thể khôi phục phiên đăng nhập' }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(destination);
+    await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
+    await expect(page.getByRole('group', { name: 'Tài khoản đang đăng nhập' })).toContainText(
+      previousUser.fullName,
+    );
+    expect(attempts).toBe(2);
+  });
+}
+
 test('đăng xuất ở một tab thì tab khác dùng chung phiên cookie cũng thoát', async ({ page }) => {
   const claim = Buffer.from(JSON.stringify({ sub: String(previousUser.id) })).toString('base64url');
   const access = `e30.${claim}.shared`;

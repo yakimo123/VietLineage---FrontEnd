@@ -77,9 +77,17 @@ export function disputeProofApi(donation: number, transfer: number) {
   const path = receiptPath(donation, transfer);
   return {
     reserve: (_id: number, _kind: 'receipt' | 'proof', body: Record<string, unknown>) =>
-      apiDataRequest(`${path}/proof-uploads`, proofTicketSchema, { method: 'POST', body: JSON.stringify(body) }),
+      apiDataRequest(`${path}/proof-uploads`, proofTicketSchema, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
     finalize: (_id: number, _kind: 'receipt' | 'proof', ticket: number, expectedVersion: number) =>
-      apiDataRequest(`${path}/proof-uploads/${pathId(ticket)}/finalize`, proofSchema.extend({ purpose: z.literal('REFUND_DISPUTE') }), { method: 'POST', body: JSON.stringify({ expectedVersion }) }),
-    download: (id: number) => apiDataRequest(`${path}/proofs/${pathId(id)}/download`, proofTicketSchema),
+      apiDataRequest(
+        `${path}/proof-uploads/${pathId(ticket)}/finalize`,
+        proofSchema.extend({ purpose: z.literal('REFUND_DISPUTE') }),
+        { method: 'POST', body: JSON.stringify({ expectedVersion }) },
+      ),
+    download: (id: number) =>
+      apiDataRequest(`${path}/proofs/${pathId(id)}/download`, proofTicketSchema),
   };
 }

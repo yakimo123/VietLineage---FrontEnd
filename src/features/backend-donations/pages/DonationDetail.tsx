@@ -1,3 +1,4 @@
+import { TransactionStatusButton } from './TransactionStatusButton';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -311,7 +312,7 @@ export function DonationDetailDialog({
         </div>
         <div>
           <dt>Ngày đăng ký</dt>
-          <dd>{formatServerDateTime(donation.createdAt) ?? 'Chưa rõ'}</dd>
+          <dd>{formatServerDateTime(donation.createdAt, 'utc') ?? 'Chưa rõ'}</dd>
         </div>
         <div>
           <dt>Số tiền đăng ký</dt>
@@ -373,14 +374,14 @@ export function DonationDetailDialog({
                 khi hệ thống ghi nhận tiền.
               </p>
               <div className="donation-dialog-actions">
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  onClick={() => void detail.refetch()}
-                  disabled={detail.isFetching}
-                >
-                  Kiểm tra lại
-                </button>
+                <TransactionStatusButton
+                  busy={detail.isFetching || history.isFetching}
+                  updatedAt={detail.dataUpdatedAt}
+                  onCheck={() => {
+                    void detail.refetch();
+                    void history.refetch();
+                  }}
+                />
                 <button
                   type="button"
                   className="button button-primary"
@@ -605,7 +606,7 @@ export function DonationDetailDialog({
                 </strong>
                 <span>
                   {[
-                    formatServerDateTime(entry.recordedAt),
+                    formatServerDateTime(entry.recordedAt, 'utc'),
                     entry.amount != null ? moneyLabel(entry.amount) : null,
                   ]
                     .filter(Boolean)

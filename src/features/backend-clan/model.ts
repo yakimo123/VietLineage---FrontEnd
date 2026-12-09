@@ -122,31 +122,5 @@ export const invitationLabels: Record<BackendInvitation['status'], string> = {
   EXPIRED: 'Đã hết hạn',
   CANCELLED: 'Đã hủy',
 };
-const vietnamClock = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Ho_Chi_Minh',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-/**
- * Server time → dd/MM/yyyy · HH:mm in Vietnam time. LocalDateTime strings are already the
- * Vietnam wall clock and are only re-formatted; instants (ending in Z or an offset) are converted.
- */
-export function formatServerDateTime(value?: string | null) {
-  if (!value) return null;
-  if (/T.*(?:Z|[+-]\d{2}:?\d{2})$/.test(value)) {
-    const instant = new Date(value);
-    if (Number.isNaN(instant.getTime())) return null;
-    const parts = Object.fromEntries(
-      vietnamClock.formatToParts(instant).map((part) => [part.type, part.value]),
-    );
-    return `${parts.day}/${parts.month}/${parts.year} · ${parts.hour}:${parts.minute}`;
-  }
-  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(value);
-  if (!match) return null;
-  const date = `${match[3]}/${match[2]}/${match[1]}`;
-  return match[4] ? `${date} · ${match[4]}:${match[5]}` : date;
-}
+// Existing callers use business-local time unless their API field is explicitly UTC.
+export { formatVietnamDateTime as formatServerDateTime } from '@/shared/lib/vietnam-time';
