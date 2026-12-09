@@ -98,6 +98,27 @@ function pageServer(
       Object.assign(code, { isActive: false, version: code.version + 1 });
       return ok(route, code);
     };
+  // Like the server: a post goes back on show at its current version, once the owner
+  // acknowledged who will read it.
+  const sharePost: Record<string, Handler> = {};
+  for (const id of [1, 2, 3])
+    sharePost[`POST /clans/3/website/posts/${id}/publish`] = (route, call) => {
+      log(call);
+      const post = state.posts.find((item) => item.id === id);
+      const body = call.body as { version: number; acknowledgeAudienceDisclosure?: boolean };
+      if (!post) return refuse(route, 404, 'RESOURCE_NOT_FOUND');
+      if (body.acknowledgeAudienceDisclosure !== true)
+        return refuse(route, 400, 'VALIDATION_ERROR');
+      if (body.version !== post.version) return refuse(route, 409, 'WEBSITE_VERSION_CONFLICT');
+      Object.assign(post, { status: 'PUBLISHED', version: post.version + 1, publishedAt: NOW });
+      return ok(route, {
+        ...post,
+        websiteId: state.site.id,
+        authorId: 1,
+        content: post.title,
+        excerpt: null,
+      });
+    };
   const handlers: Record<string, Handler> = {
     [`GET /public/clan-websites/${recordedSite.slug}`]: sharing
       ? answer(404, null, 'RESOURCE_NOT_FOUND')
@@ -163,6 +184,7 @@ function pageServer(
       return ok(route, { metadata: code, code: SECRETS[id - 5] });
     },
     ...revoke,
+    ...sharePost,
   };
   return { state, handlers };
 }
@@ -190,6 +212,9 @@ test('the owner shares a published page by code after a clear warning; posts wai
   await expect(dialog).toContainText('Nội bộ dòng họ → Bằng mã truy cập');
   await expect(dialog).toContainText('1 bài đã đăng sẽ chuyển sang ẩn');
   await expect(dialog).toContainText('Trang được gỡ trong giây lát rồi xuất bản lại');
+  // Here the owner keeps the posts to share again later, one by one.
+  await dialog.getByRole('checkbox', { name: /Đăng lại 1 bài ngay sau khi đổi/ }).uncheck();
+  await expect(dialog).toContainText('Hãy đăng lại những bài muốn chia sẻ.');
   // Nothing is sent before the owner confirms who will read the page.
   const confirm = dialog.getByRole('button', { name: 'Đổi người xem' });
   await expect(confirm).toBeDisabled();
@@ -238,6 +263,68 @@ test('the owner shares a published page by code after a clear warning; posts wai
   expect(writes(server)).toHaveLength(3);
   await expectPlainWords(page, 'page shared by code');
   await expectNoSideScroll(page);
+  expect(traffic.misses).toEqual([]);
+  expect(traffic.unauthorized).toEqual([]);
+});
+
+test('changing who reads the page shares the posts that were on show again, while the owner keeps that ticked', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const server = pageServer({ isPublished: true });
+  // A post the owner hid earlier must stay hidden.
+  server.state.posts.push({
+    id: 3,
+    slug: 'bai-da-an-tu-truoc',
+    title: 'Bài đã ẩn từ trước',
+    status: 'HIDDEN',
+    version: 4,
+    publishedAt: '2026-10-01T02:00:00Z',
+  });
+  const v = server.state.site.version;
+  const traffic = await openEditor(page, server);
+  await page.getByRole('radio', { name: /Bằng mã truy cập/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Đổi người xem trang?' });
+  await expect(
+    dialog.getByRole('checkbox', { name: 'Đăng lại 1 bài ngay sau khi đổi, cho người xem mới.' }),
+  ).toBeChecked();
+  await expect(dialog).toContainText(
+    '1 bài đã đăng sẽ chuyển sang ẩn, rồi được đăng lại cho người xem mới.',
+  );
+  await dialog.getByRole('checkbox', { name: /cả người ngoài có mã truy cập/ }).check();
+  // A two-line label leaves its box whole, and at 1280×720 the whole choice, its button
+  // included, fits on screen.
+  for (const box of await dialog.getByRole('checkbox').all())
+    expect((await box.boundingBox())!.width).toBeGreaterThanOrEqual(12);
+  const confirm = dialog.getByRole('button', { name: 'Đổi người xem' });
+  await expect(confirm).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath('change-readers-1280.png') });
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Đã đổi người xem: thành viên và người có mã' }),
+  ).toContainText('Đã đăng lại 1 bài cho người xem mới.');
+  expect(writes(server)).toEqual([
+    'POST /clans/3/website/unpublish',
+    'PATCH /clans/3/website',
+    'POST /clans/3/website/publish',
+    'POST /clans/3/website/posts/1/publish',
+  ]);
+  expect(server.state.site.version).toBe(v + 3);
+  // The change hid the letter at version 2; it goes back on show at that version, acknowledged.
+  expect(server.state.writes.at(-1)!.body).toEqual({
+    version: 2,
+    acknowledgeAudienceDisclosure: true,
+  });
+  const row = page.locator('.api-post-list > li').filter({ hasText: letter });
+  await expect(row).toContainText('Đã đăng');
+  await expect(row.getByRole('button', { name: 'Ẩn bài' })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Đăng lại' })).toHaveCount(0);
+  expect(server.state.posts.find((post) => post.id === 3)).toMatchObject({
+    status: 'HIDDEN',
+    version: 4,
+  });
+  await expectPlainWords(page, 'posts shared again');
   expect(traffic.misses).toEqual([]);
   expect(traffic.unauthorized).toEqual([]);
 });
@@ -325,11 +412,18 @@ test('a code a guest used while the owner was looking is still revoked in one go
       ],
     },
   );
+  // A guest enters the code just before the owner's revocation reaches the server, so the code
+  // has moved on to its next version since the list (read again every few seconds) last saw it.
+  const revokeCall = 'POST /clans/3/website/access-codes/4/revoke';
+  const revokeHere = server.handlers[revokeCall]!;
+  server.handlers[revokeCall] = (route, call) => {
+    if (server.state.codes[0]!.usedCount === 0)
+      Object.assign(server.state.codes[0]!, { usedCount: 1, version: 1 });
+    return revokeHere(route, call);
+  };
   const traffic = await openEditor(page, server);
   const row = page.locator('.api-code-list > li').filter({ hasText: 'Mã #4' });
   await expect(row).toContainText('Đã dùng 0/20 lượt');
-  // A guest enters the code meanwhile: on the server the code moves on to its next version.
-  Object.assign(server.state.codes[0]!, { usedCount: 1, version: 1 });
   await row.getByRole('button', { name: 'Thu hồi' }).click();
   const ask = page.getByRole('dialog', { name: 'Thu hồi mã #4?' });
   await ask.getByRole('button', { name: 'Thu hồi mã' }).click();
@@ -340,6 +434,41 @@ test('a code a guest used while the owner was looking is still revoked in one go
     { call: 'POST /clans/3/website/access-codes/4/revoke', body: { version: 0 } },
     { call: 'POST /clans/3/website/access-codes/4/revoke', body: { version: 1 } },
   ]);
+  expect(traffic.misses).toEqual([]);
+  expect(traffic.unauthorized).toEqual([]);
+});
+
+test('a guest entering a code shows in its count within seconds, without reloading the page', async ({
+  page,
+}) => {
+  const server = pageServer(
+    { isPublished: true, visibility: 'PROTECTED' },
+    {
+      codes: [
+        {
+          id: 4,
+          version: 0,
+          trustedIssuance: true,
+          isActive: true,
+          maxUses: 20,
+          usedCount: 0,
+          issuedAt: NOW,
+          expiresAt: '2026-10-29T02:00:00.000000Z',
+        },
+      ],
+    },
+  );
+  const traffic = await openEditor(page, server);
+  const codes = page.locator('.api-codes');
+  const row = codes.locator('.api-code-list > li').filter({ hasText: 'Mã #4' });
+  await expect(row).toContainText('Đã dùng 0/20 lượt');
+  // Something only this open page holds, which a reload would lose.
+  await codes.getByLabel('Số lượt dùng').fill('7');
+  // A guest enters the code on another device.
+  Object.assign(server.state.codes[0]!, { usedCount: 1, version: 1 });
+  await expect(row).toContainText('Đã dùng 1/20 lượt', { timeout: 10_000 });
+  await expect(codes.getByLabel('Số lượt dùng')).toHaveValue('7');
+  expect(writes(server)).toEqual([]);
   expect(traffic.misses).toEqual([]);
   expect(traffic.unauthorized).toEqual([]);
 });

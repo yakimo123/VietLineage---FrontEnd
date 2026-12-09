@@ -125,7 +125,8 @@ test('the owner shares the page by code; a guest reads it until the code is revo
     200,
   );
 
-  // Owner: readers become “by code” after the warning; the post is published again for them.
+  // Owner: readers become “by code” after the warning; with the box left ticked, the post that
+  // the change hides goes back on show for them in the same step.
   await uiLogin(page, ownerEmail, password, clan.name);
   await go(page, '/administration/public-page');
   const byCode = page.getByRole('radio', { name: /Bằng mã truy cập/ });
@@ -133,18 +134,19 @@ test('the owner shares the page by code; a guest reads it until the code is revo
   await byCode.click();
   const change = page.getByRole('dialog', { name: 'Đổi người xem trang?' });
   await expect(change).toContainText('1 bài đã đăng sẽ chuyển sang ẩn');
-  await change.getByRole('checkbox').check();
+  await expect(
+    change.getByRole('checkbox', { name: 'Đăng lại 1 bài ngay sau khi đổi, cho người xem mới.' }),
+  ).toBeChecked();
+  await change.getByRole('checkbox', { name: /cả người ngoài có mã truy cập/ }).check();
   await change.getByRole('button', { name: 'Đổi người xem' }).click();
   await expect(change).toHaveCount(0);
   await expect(page.locator('.api-website-status dd').last()).toHaveText('Người có mã truy cập');
   const row = page
     .locator('.api-post-list > li')
     .filter({ has: page.getByRole('heading', { name: 'Ngày giỗ tổ thử riêng' }) });
-  await row.getByRole('button', { name: 'Đăng lại' }).click();
-  const publishPost = page.getByRole('dialog', { name: 'Đăng bài lên trang dòng họ' });
-  await publishPost.getByRole('checkbox').check();
-  await publishPost.getByRole('button', { name: 'Đăng bài' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Đã đăng lại 1 bài' })).toBeVisible();
   await expect(row.getByRole('button', { name: 'Ẩn bài' })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Đăng lại' })).toHaveCount(0);
   const first = await issueCode(page, 2);
   await expect(codeRow(page, first.id)).toContainText('Đang dùng');
 
@@ -157,8 +159,9 @@ test('the owner shares the page by code; a guest reads it until the code is revo
   await expect(guest.getByText('Nội dung bài viết cho khách đọc thử.')).toBeVisible();
   await expectNoSideScroll(guest);
 
-  // Owner, still on the list read before the guest came: revoking works in one go (the use
-  // changed the code on the server), then the list shows the use and the revocation.
+  // Owner: the guest's use shows in the count without reloading the page; revoking then works
+  // in one go, and the list shows the use and the revocation.
+  await expect(codeRow(page, first.id)).toContainText('Đã dùng 1/2 lượt', { timeout: 10_000 });
   await codeRow(page, first.id).getByRole('button', { name: 'Thu hồi' }).click();
   const revoke = page.getByRole('dialog', { name: `Thu hồi mã #${first.id}?` });
   await revoke.getByRole('button', { name: 'Thu hồi mã' }).click();
@@ -190,7 +193,7 @@ test('the owner shares the page by code; a guest reads it until the code is revo
     // Public: anyone with the address reads the page, no code needed.
     await page.getByRole('radio', { name: /Công khai/ }).click();
     const toPublic = page.getByRole('dialog', { name: 'Đổi người xem trang?' });
-    await toPublic.getByRole('checkbox').check();
+    await toPublic.getByRole('checkbox', { name: /bất kỳ ai có địa chỉ trang/ }).check();
     await toPublic.getByRole('button', { name: 'Đổi người xem' }).click();
     await expect(toPublic).toHaveCount(0);
     await expect(page.locator('.api-website-status dd').last()).toHaveText('Công khai');
