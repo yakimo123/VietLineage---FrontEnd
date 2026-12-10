@@ -161,6 +161,40 @@
   font-size: 0.8rem;
 }
 
+.api-branch-navigation {
+  display: flex;
+  flex: 0 1 100%;
+  min-width: 0;
+  overflow-x: auto;
+  gap: 8px;
+  padding: 3px;
+}
+
+.api-branch-navigation .button {
+  flex: none;
+  max-width: min(260px, 75%);
+  min-height: 40px;
+  text-align: start;
+}
+
+.api-branch-navigation .button span {
+  display: grid;
+  min-width: 0;
+}
+
+.api-branch-navigation .button strong,
+.api-branch-navigation .button small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.api-branch-navigation .button[aria-pressed='true'] {
+  border-color: var(--green);
+  background: var(--green);
+  color: white;
+}
+
 .api-branch-drawer {
   display: grid;
   gap: 16px;
