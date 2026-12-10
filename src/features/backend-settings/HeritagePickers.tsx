@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { backendEventsRepository } from '@/features/backend-events/repository';
+import { locationLabels, type ServerLocation } from '@/features/backend-events/model';
 import { genealogyRepository } from '@/features/backend-genealogy/repository';
+import { heritageLocationLimit } from '@/features/backend-clan/heritage';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 
 export type Founder = { id: number; name: string };
+export type HeritagePlaces = { temples: ServerLocation[]; tombs: ServerLocation[] };
 
 function PickerPagination({
   page,
@@ -159,6 +163,115 @@ export function HeritageFounderPicker({
               />
             </>
           )}
+        </>
+      )}
+    </fieldset>
+  );
+}
+
+const placeGroups = { temples: 'Nhà thờ tổ', tombs: 'Mộ tổ' } as const;
+const placeKeys = ['temples', 'tombs'] as const;
+
+export function HeritageLocationPicker({
+  value,
+  onChange,
+}: {
+  value: HeritagePlaces;
+  onChange: (places: HeritagePlaces) => void;
+}) {
+  const { userId, clanId } = useActiveClan();
+  const [open, setOpen] = useState(false);
+  const [page, setPage] = useState(0);
+  const locations = useQuery({
+    queryKey: ['api', userId, clanId, 'heritage-location-picker', page],
+    queryFn: ({ signal }) => backendEventsRepository.locations(clanId, page, signal),
+    enabled: open,
+  });
+
+  return (
+    <fieldset className="heritage-picker">
+      <legend>Địa điểm tổ tiên</legend>
+      {placeKeys.map((key) => (
+        <div key={key}>
+          <strong>{placeGroups[key]}</strong>
+          {value[key].length === 0 && <p className="muted">Chưa chọn địa điểm.</p>}
+          {value[key].map((place) => (
+            <div className="heritage-picker-actions" key={place.id}>
+              <span>{place.name}</span>
+              <button
+                type="button"
+                className="button button-ghost"
+                aria-label={`Bỏ ${place.name} khỏi ${placeGroups[key].toLowerCase()}`}
+                onClick={() =>
+                  onChange({ ...value, [key]: value[key].filter((item) => item.id !== place.id) })
+                }
+              >
+                Bỏ chọn
+              </button>
+            </div>
+          ))}
+          {value[key].length === heritageLocationLimit && (
+            <p className="muted">Đã chọn tối đa {heritageLocationLimit} địa điểm.</p>
+          )}
+        </div>
+      ))}
+      <button
+        type="button"
+        className="button button-secondary"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {open ? 'Ẩn danh sách địa điểm' : 'Chọn địa điểm của dòng họ'}
+      </button>
+      {open && locations.isPending && <WorkspaceSkeleton rows={1} label="Đang tải địa điểm…" />}
+      {open && locations.isError && (
+        <WorkspaceProblem
+          compact
+          scope="địa điểm của dòng họ"
+          error={locations.error}
+          retry={() => void locations.refetch()}
+        />
+      )}
+      {open && locations.isSuccess && (
+        <>
+          {locations.data.content.length === 0 && (
+            <p className="muted">
+              Chưa có địa điểm. Hãy tạo địa điểm trong mục Địa điểm trước khi liên kết.
+            </p>
+          )}
+          {locations.data.content.map((place) => (
+            <div className="heritage-place" key={place.id}>
+              <strong>{place.name}</strong>
+              <small className="muted">
+                {[locationLabels[place.locationType], place.address].filter(Boolean).join(' · ')}
+              </small>
+              <div className="heritage-picker-actions">
+                {placeKeys.map((key) => {
+                  const selected = value[key].some((item) => item.id === place.id);
+                  return (
+                    <label className="api-inline-check" key={key}>
+                      <input
+                        type="checkbox"
+                        aria-label={`${placeGroups[key]} – ${place.name}`}
+                        checked={selected}
+                        disabled={!selected && value[key].length >= heritageLocationLimit}
+                        onChange={() =>
+                          onChange({
+                            ...value,
+                            [key]: selected
+                              ? value[key].filter((item) => item.id !== place.id)
+                              : [...value[key], place],
+                          })
+                        }
+                      />
+                      {placeGroups[key]}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+          <PickerPagination page={page} hasNext={!locations.data.last} setPage={setPage} />
         </>
       )}
     </fieldset>
