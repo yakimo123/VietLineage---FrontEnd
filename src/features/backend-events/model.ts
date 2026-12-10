@@ -184,6 +184,25 @@ export const anniversarySchema = z.object({
   ),
 });
 export type Anniversary = z.infer<typeof anniversarySchema>;
+export const anniversaryDirectoryItemSchema = z.object({
+  memberId: serverId,
+  treeId: serverId,
+  fullName: z.string(),
+  avatarUrl: z.string().nullish(),
+  calendar: z.enum(['LUNAR', 'SOLAR']),
+  originalMonth: z.number().int().min(1).max(12),
+  originalDay: z.number().int().min(1).max(31),
+  originalLeapMonth: z.boolean().nullish(),
+  occurrenceYear: z.number().int().min(1900).max(2098),
+  solarDate: z.iso.date(),
+  leapMonth: z.boolean(),
+  dayAdjusted: z.boolean(),
+  creationStatus: z.enum(['CREATED', 'NOT_VISIBLE_OR_NOT_CREATED']),
+  eventId: serverId.nullish(),
+  eventStatus: eventStatus.nullish(),
+}).refine((item) => item.creationStatus === 'CREATED' ? item.eventId != null && item.eventStatus != null : item.eventId == null && item.eventStatus == null);
+export type AnniversaryDirectoryItem = z.infer<typeof anniversaryDirectoryItemSchema>;
+
 export const ruleSchema = z.object({
   id: serverId,
   eventId: serverId,
