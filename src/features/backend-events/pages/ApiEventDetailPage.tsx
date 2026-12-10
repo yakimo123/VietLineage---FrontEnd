@@ -49,6 +49,7 @@ import {
 import { useEventDetail, useLocations } from './queries';
 import { EventGallery, MemberReminderNote, ReminderCard } from './EventSections';
 import { EventLocationMap } from './EventLocationMap';
+import { EventInvitationDialog } from './EventInvitationDialog';
 import '@/features/events/events.css';
 import './api-events.css';
 
@@ -75,13 +76,14 @@ export function ApiEventDetailPage() {
   const detail = useEventDetail(clanId, eventId);
   const locations = useLocations(clanId);
   const people = useTreeFacts(tree?.id);
-  // Before publishing, the linked profile is read: a hidden one keeps the event from members.
-  const draft = owner && detail.data?.status === 'DRAFT' ? detail.data : undefined;
+  // Check linked profile visibility before publication or manual invitation sharing.
+  const draft = owner && detail.data?.status !== 'CANCELLED' ? detail.data : undefined;
   const linked = useMemberProfile(
     draft?.relatedTreeId ?? undefined,
     draft?.relatedMemberId ?? undefined,
   );
   const { session } = useSession();
+  const [invitationOpen, setInvitationOpen] = useState(false);
   const [confirm, setConfirm] = useState<'publish' | 'cancel' | 'delete' | null>(null);
   // Money comes in only while the plan collects or after it closes; settled books are final.
   const holdsMoney = plan.data?.state === 'FUNDRAISING' || plan.data?.state === 'CLOSED';
@@ -182,6 +184,14 @@ export function ApiEventDetailPage() {
     ? `${latitude},${longitude}`
     : [location?.name.trim(), locationAddress].filter(Boolean).join(', ');
   const intro = event.description?.split(/\n+/)[0]?.trim();
+  const invitationAllowed =
+    owner &&
+    event.status === 'PUBLISHED' &&
+    (!event.relatedMemberId ||
+      (linked.data?.id === event.relatedMemberId &&
+        linked.data.visibility === 'MEMBERS_ONLY' &&
+        !linked.data.archived)) &&
+    (!event.locationId || (location != null && location.visibility !== 'PRIVATE'));
   const compactHeader = tab !== 'info';
   return (
     <div className="event-detail-page">
@@ -252,6 +262,21 @@ export function ApiEventDetailPage() {
                   </button>
                 )}
                 {/* Cancelling or deleting stays one step away, still asked through ConfirmDialog. */}
+                {event.status === 'PUBLISHED' && (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={!invitationAllowed}
+                    title={
+                      invitationAllowed
+                        ? undefined
+                        : 'Chưa xác minh được thông tin sự kiện có thể chia sẻ.'
+                    }
+                    onClick={() => setInvitationOpen(true)}
+                  >
+                    Tạo thư mời
+                  </button>
+                )}
                 {(event.status === 'PUBLISHED' || event.status === 'DRAFT') && (
                   <MoreActions>
                     {event.status === 'PUBLISHED' ? (
@@ -616,6 +641,24 @@ export function ApiEventDetailPage() {
           </div>
         )}
       </div>
+      {invitationOpen && invitationAllowed && (
+        <EventInvitationDialog
+          key={`${clanId}:${event.id}:${event.version}`}
+          initial={{
+            clan: clan.name,
+            event: event.name,
+            recipient: 'Quý thành viên và khách mời',
+            time: event.startTime
+              ? `${formatEventLong(event.startTime).split(' · ')[0]} · ${timeRangeLabel(event)}`
+              : 'Chưa ấn định',
+            location:
+              [location?.name, locationAddress].filter(Boolean).join(' · ') || 'Chưa cập nhật',
+            organizer: event.responsibleName || 'Ban tổ chức dòng họ',
+            message: 'Trân trọng kính mời quý vị đến tham dự sự kiện cùng dòng họ.',
+          }}
+          onClose={() => setInvitationOpen(false)}
+        />
+      )}
       <ConfirmDialog
         open={confirm !== null}
         title={

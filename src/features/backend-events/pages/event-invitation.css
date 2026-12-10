@@ -1,0 +1,46 @@
+.event-invitation-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.event-invitation-fields,
+.event-invitation-preview {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.event-invitation-grid label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.event-invitation-grid input,
+.event-invitation-grid select,
+.event-invitation-grid textarea {
+  width: 100%;
+  min-width: 0;
+  font-weight: 400;
+}
+
+.event-invitation-preview canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #d8cebc;
+  border-radius: 8px;
+}
+
+.event-invitation-preview h3 {
+  margin: 0;
+  color: #012d1d;
+}
+
+@media (max-width: 720px) {
+  .event-invitation-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,46 @@
+.recurrence-panel {
+  display: grid;
+  gap: 20px;
+}
+.recurrence-panel fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #d8cebc;
+  border-radius: 12px;
+}
+.recurrence-panel label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.recurrence-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.recurrence-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid #d8cebc;
+}
+.recurrence-row p {
+  margin: 4px 0;
+}
+.recurrence-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px 12px;
+  max-height: 180px;
+  overflow: auto;
+}
+@media (max-width: 640px) {
+  .recurrence-grid {
+    grid-template-columns: 1fr;
+  }
+}

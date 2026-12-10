@@ -3152,3 +3152,35 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
   - Playwright Chromium (`1280×720`): `backend-branches.spec.ts` **5/5 PASS**, `backend-tree-phase4.spec.ts` **5/5 PASS**, `backend-tree-editor-large.spec.ts` **4/4 PASS**, `backend-workspace.spec.ts` **11/11 PASS**, `backend-succession.spec.ts` **3/3 PASS**.
 - Còn lại / chưa kiểm:
   - Trước khi mở trên runtime BE thật cần triển khai BE đợt 10/12 và áp đúng lineage migration (`V44`/`V45`/`V47` hoặc `V40`/`V41`/`V43` hoặc `V41`/`V42`/`V44`); đã pull `origin/main` (`819108d`), commit và push lên nhánh riêng `codex/branches-continuation-ui-20261210` để Duy tạo PR.
+
+## 10/12/2026 — Thư mời và danh sách ngày giỗ (feat/event-recurrence-anniversaries)
+
+- BE sibling và FE cùng nhánh tên trên, xuất phát ba96f60/819108d. FE thêm thư mời UI-only trong chi tiết sự kiện PUBLISHED cho owner/Manager: 3 mẫu, chỉnh nội dung, canvas preview/PNG, clipboard/Web Share và fallback. Không tự gửi hoặc tạo URL khách giả. Chưa nối link khách đã xác minh.
+- Thêm danh sách ngày giỗ từ lịch sự kiện qua AnniversaryDirectoryDialog, typed repository và schema; năm dương/tháng/tên/phân trang, tổng còn lại trong năm và cả năm, đọc trạng thái sự kiện nhìn thấy, mở hồ sơ/sự kiện, preview + generate bản nháp qua API giỗ sẵn có. BE contract docs/event-anniversary-directory-api.md. Dùng occurrenceYear trong response để tạo kỳ giỗ âm lịch đúng năm; không tự công bố.
+- Đã thêm test source invitation-image.test.ts và repository.test.ts. Chưa chạy typecheck/lint/format/unit/build/build:mock/check:api-build/Playwright/H2; không clone được repo trong phiên connector. Chưa nghiệm thu 1280x720. Cần AI local chạy đủ gates, kiểm font, chữ dài, clipboard/share fallback, ảnh PNG, quyền Owner/Manager/member, stale preview/409, các tháng nhuận và tải lớn. Không sửa CI.
+- Chưa triển khai recurrence chung, nhập/xuất Excel; không sửa Mobile, main, tài chính hoặc deploy, chưa tạo PR. Không coi đây là hoàn thành toàn bộ yêu cầu.
+
+## 10/12/2026 — Đồng bộ main vào nhánh Event/Excel
+
+- Giữ toàn bộ thay đổi main 544963d về quản lý chi và kế nhiệm; giữ các file Event/Anniversary/Invitation tại a22ee47. Hai lịch sử được giữ qua merge commit. Không sửa main, không deploy, không tạo PR.
+- Chưa chạy typecheck/lint/format/unit/build/E2E do môi trường connector không chạy được checkout. Cần kiểm thử trước khi tiếp tục mở rộng nghiệp vụ.
+
+## 10/12/2026 — Event recurrence basic API UI
+
+- BE 243c9a5; added clan-scoped typed recurrence repository, manager-only dialog on Events page with preview, create drafts, list, extend, stop, per-event links and query invalidation. No mock fallback. No template references or future series edit yet; no Excel implementation in this slice.
+- Adapter tests added (not run). No browser/typecheck/lint/format/build gates executed in connector session. Keep on existing branch; do not merge/deploy before verification.
+
+## 10/12/2026 — Excel v1 UI
+
+- BE 9cd3b8c; owner-only Excel dialog in tree header, including empty tree; authenticated export/template download, multipart preview/confirm with version, hash and retry key. Refresh account queries after successful import. No cross-clan import changes.
+- Adapter tests added; not run. Typecheck/lint/format/build/browser checks pending. Scope excludes attachments, cross-tree relations, branches, account links and legacy unsupported data. Do not merge/deploy before test.
+
+## 10/12/2026 — Edit future recurrence drafts
+
+- BE 4c64c03: typed edit-future API + manager-only form for title/description/time/duration. Preserves changed/published/referenced/finance-bearing occurrences. Changing anchor/pattern/interval in place remains unsupported. Added adapter test; no runtime gates executed. Excel panel styles are feature-local.
+
+## 10/12/2026 — QA: isolate repository test API environment
+
+- User QA at Web 40ebfef: typecheck/lint/build PASS, Vitest 1527/1530 in clean shell and 1530/1530 with VITE_API_BASE_URL=/api/v1, Playwright 79 PASS/2 Goong skips. Real API recurrence/anniversary/invitation smoke passed; Excel preview blocked by BE dependency mismatch (BE fix 18c0e81).
+- Stub VITE_API_BASE_URL only in the branch and succession HTTP repository test suites, restore after each test; keep mocked fetch and existing assertions. No changes to production URL resolution, Vite build mode or permissions.
+- Runtime checks and actual Prettier formatting remain pending: connector environment has no installed Prettier and npm registry DNS failed. Need the 17-file format log or formatter output from the matching checkout. Do not disable format check or merge/deploy.
