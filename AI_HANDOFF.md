@@ -3128,3 +3128,10 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - Còn lại / chưa kiểm:
   - BE đang chạy cần áp đủ migration chi (`V44` / `V40` / `V41`) và kế nhiệm/chức danh trưởng chi (`V45` / `V41` / `V42`) trước khi kiểm live DB; hiện probe FE có fallback an toàn nếu BE cũ trả `404` chưa có endpoint `/branches`.
   - Đã pull và fast-forward cả `main` lẫn nhánh `codex/clan-succession-ui-20261209` từ `ec2649e` lên `origin/main` (`405976d`, thêm 20 commit website của Claude); chưa commit và chưa push nhánh `codex/clan-succession-ui-20261209` (chờ Duy xác nhận).
+
+## 10/12/2026 — Thư mời và danh sách ngày giỗ (feat/event-recurrence-anniversaries)
+
+- BE sibling và FE cùng nhánh tên trên, xuất phát ba96f60/819108d. FE thêm thư mời UI-only trong chi tiết sự kiện PUBLISHED cho owner/Manager: 3 mẫu, chỉnh nội dung, canvas preview/PNG, clipboard/Web Share và fallback. Không tự gửi hoặc tạo URL khách giả. Chưa nối link khách đã xác minh.
+- Thêm danh sách ngày giỗ từ lịch sự kiện qua AnniversaryDirectoryDialog, typed repository và schema; năm dương/tháng/tên/phân trang, tổng còn lại trong năm và cả năm, đọc trạng thái sự kiện nhìn thấy, mở hồ sơ/sự kiện, preview + generate bản nháp qua API giỗ sẵn có. BE contract docs/event-anniversary-directory-api.md. Dùng occurrenceYear trong response để tạo kỳ giỗ âm lịch đúng năm; không tự công bố.
+- Đã thêm test source invitation-image.test.ts và repository.test.ts. Chưa chạy typecheck/lint/format/unit/build/build:mock/check:api-build/Playwright/H2; không clone được repo trong phiên connector. Chưa nghiệm thu 1280x720. Cần AI local chạy đủ gates, kiểm font, chữ dài, clipboard/share fallback, ảnh PNG, quyền Owner/Manager/member, stale preview/409, các tháng nhuận và tải lớn. Không sửa CI.
+- Chưa triển khai recurrence chung, nhập/xuất Excel; không sửa Mobile, main, tài chính hoặc deploy, chưa tạo PR. Không coi đây là hoàn thành toàn bộ yêu cầu.
