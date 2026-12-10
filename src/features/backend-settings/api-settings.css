@@ -122,6 +122,21 @@
   justify-content: flex-end;
   align-items: center;
 }
+.heritage-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 14px 20px;
+  margin: 0;
+}
+.heritage-summary dt {
+  color: var(--green);
+  font-weight: 700;
+}
+.heritage-summary dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 .api-settings-saved {
   display: inline-flex;
   align-items: center;
