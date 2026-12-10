@@ -36,14 +36,16 @@ export function SuccessionAccountField({
   const inputId = useId();
   const excluded = new Set(excludeUserIds);
   const [discovered, setDiscovered] = useState<KnownClanAccount[]>([]);
-  const merged = [
+  const baseMerged = [
     ...options,
     ...discovered.filter((d) => !options.some((o) => o.userId === d.userId)),
   ].filter((item) => !excluded.has(item.userId));
 
-  const valueInOptions = value === null || merged.some((item) => item.userId === value);
-  const [manualMode, setManualMode] = useState(() => !valueInOptions || merged.length === 0);
-  const [manualText, setManualText] = useState(() => (value ? String(value) : ''));
+  const merged =
+    value !== null && !excluded.has(value) && !baseMerged.some((item) => item.userId === value)
+      ? [...baseMerged, { userId: value, name: `Thành viên dòng họ (#${value})` }]
+      : baseMerged;
+
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState('');
 
@@ -73,8 +75,6 @@ export function SuccessionAccountField({
               },
             ],
       );
-      setManualMode(false);
-      setManualText(String(candidate.userId));
       onChange(candidate.userId);
     },
     onError: (err) => {
@@ -88,81 +88,36 @@ export function SuccessionAccountField({
     },
   });
 
-  const handleManualChange = (raw: string) => {
-    const digits = raw.replace(/[^\d]/g, '');
-    setManualText(digits);
-    if (!digits) {
-      onChange(null);
-      return;
-    }
-    const parsed = Number(digits);
-    if (Number.isSafeInteger(parsed) && parsed > 0 && !excluded.has(parsed)) {
-      onChange(parsed);
-    } else {
-      onChange(null);
-    }
-  };
-
   return (
     <div className="api-succession-account-field">
-      <div className="api-succession-account-mode">
-        <label htmlFor={inputId} className="field-label">
-          {label}
-        </label>
-        {merged.length > 0 && (
-          <button
-            type="button"
-            className="api-succession-mode-link"
-            disabled={disabled}
-            onClick={() => {
-              const nextManual = !manualMode;
-              setManualMode(nextManual);
-              if (nextManual) {
-                setManualText(value ? String(value) : '');
-              }
-            }}
-          >
-            {manualMode ? 'Chọn từ danh sách thành viên đã biết' : 'Nhập mã tài khoản thành viên'}
-          </button>
-        )}
-      </div>
+      <label htmlFor={inputId} className="field-label">
+        {label}
+      </label>
 
-      {manualMode ? (
-        <input
-          id={inputId}
-          type="text"
-          inputMode="numeric"
-          className="input"
-          disabled={disabled}
-          value={manualText}
-          placeholder={
-            optional
-              ? 'Để trống hoặc nhập mã tài khoản (ví dụ: 12)'
-              : 'Nhập mã tài khoản thành viên (ví dụ: 12)'
-          }
-          onChange={(event) => handleManualChange(event.target.value)}
-        />
-      ) : (
-        <select
-          id={inputId}
-          className="select"
-          disabled={disabled}
-          value={value ?? ''}
-          onChange={(event) => {
-            const next = event.target.value ? Number(event.target.value) : null;
-            setManualText(next ? String(next) : '');
-            onChange(next);
-          }}
-        >
-          <option value="">{optional ? emptyLabel : '— Chọn thành viên đang hoạt động —'}</option>
-          {merged.map((account) => (
-            <option key={account.userId} value={account.userId}>
-              {account.name}
-              {account.note ? ` · ${account.note}` : ''} (#{account.userId})
-            </option>
-          ))}
-        </select>
-      )}
+      <select
+        id={inputId}
+        className="select"
+        disabled={disabled}
+        value={value ?? ''}
+        onChange={(event) => {
+          const next = event.target.value ? Number(event.target.value) : null;
+          onChange(next);
+        }}
+      >
+        <option value="">
+          {optional
+            ? emptyLabel
+            : merged.length === 0
+              ? '— Chưa có thành viên khác đang hoạt động trong dòng họ —'
+              : '— Chọn thành viên đang hoạt động —'}
+        </option>
+        {merged.map((account) => (
+          <option key={account.userId} value={account.userId}>
+            {account.name}
+            {account.note ? ` · ${account.note}` : ''}
+          </option>
+        ))}
+      </select>
 
       {canSearchByEmail && (
         <div className="api-succession-email-lookup">
@@ -201,11 +156,6 @@ export function SuccessionAccountField({
       {emailError && (
         <small className="field-error" role="alert">
           {emailError}
-        </small>
-      )}
-      {manualMode && manualText && excluded.has(Number(manualText)) && (
-        <small className="field-error" role="alert">
-          Tài khoản này không được trùng với người đang giữ quyền hoặc vị trí đã chọn.
         </small>
       )}
       {hint && <small className="muted">{hint}</small>}

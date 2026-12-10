@@ -8,6 +8,10 @@ export const branchStatuses = ['ACTIVE', 'ARCHIVED'] as const;
 export type BranchStatus = (typeof branchStatuses)[number];
 export const branchStatusSchema = z.enum(branchStatuses);
 
+export const memberExpansionKinds = ['CHILDREN', 'PARTNERS'] as const;
+export type MemberExpansionKind = (typeof memberExpansionKinds)[number];
+export const memberExpansionKindSchema = z.enum(memberExpansionKinds);
+
 export const familyBranchSchema = z.object({
   id: positiveIdSchema,
   treeId: positiveIdSchema,
@@ -39,19 +43,58 @@ export const branchMarkerSchema = z.object({
 });
 export type BranchMarker = z.infer<typeof branchMarkerSchema>;
 
+/**
+ * Per-member relationship cursors (`0` is a valid cursor — never check with truthiness).
+ * `null` means no unloaded relationships of that kind in the response's scope/permissions.
+ */
+export const branchGraphContinuationSchema = z.object({
+  memberId: positiveIdSchema,
+  childrenAfterRelationshipId: nonNegativeVersionSchema
+    .nullish()
+    .transform((value) => (value === undefined ? null : value)),
+  partnersAfterRelationshipId: nonNegativeVersionSchema
+    .nullish()
+    .transform((value) => (value === undefined ? null : value)),
+});
+export type BranchGraphContinuation = z.infer<typeof branchGraphContinuationSchema>;
+
+export const branchGraphExpansionMetaSchema = z.object({
+  memberId: positiveIdSchema,
+  kind: memberExpansionKindSchema,
+  afterRelationshipId: nonNegativeVersionSchema,
+  nextAfterRelationshipId: nonNegativeVersionSchema
+    .nullish()
+    .transform((value) => (value === undefined ? null : value)),
+});
+export type BranchGraphExpansionMeta = z.infer<typeof branchGraphExpansionMetaSchema>;
+
 export const branchGraphResponseSchema = z.object({
   branchId: positiveIdSchema.nullish().transform((value) => value ?? null),
   branchVersion: nonNegativeVersionSchema.nullish().transform((value) => value ?? null),
   graph: graphSchema,
   branches: z.array(branchMarkerSchema),
+  continuations: z.array(branchGraphContinuationSchema).optional().default([]),
+  nextRootAfterId: nonNegativeVersionSchema
+    .nullish()
+    .transform((value) => (value === undefined ? null : value)),
+  expansion: branchGraphExpansionMetaSchema
+    .nullish()
+    .transform((value) => (value === undefined ? null : value)),
 });
 export type BranchGraphResponse = z.infer<typeof branchGraphResponseSchema>;
 
-/** Overview defaults to depth 5 (root depth 0 -> 6 generations shown) for large 6-10 generation trees. */
-export const DEFAULT_BRANCH_OVERVIEW_DEPTH = 5;
-export const DEFAULT_BRANCH_EXPAND_DEPTH = 4;
-export const DEFAULT_BRANCH_MAX_NODES = 500;
-export const DEFAULT_BRANCH_MAX_EDGES = 1000;
+/**
+ * Recommended starting budgets (10/12/2026 spec §5.2):
+ * Desktop sends `depth=2&maxNodes=200&maxEdges=400`; mobile lowers node/edge budget.
+ * `depth=2` means the root person plus 2 descendant levels below them (not generation #2 of the clan).
+ */
+export const DEFAULT_BRANCH_OVERVIEW_DEPTH = 2;
+export const DEFAULT_BRANCH_EXPAND_DEPTH = 2;
+export const DEFAULT_BRANCH_MAX_NODES = 200;
+export const DEFAULT_BRANCH_MAX_EDGES = 400;
+export const MOBILE_BRANCH_MAX_NODES = 100;
+export const MOBILE_BRANCH_MAX_EDGES = 200;
+export const DEFAULT_MEMBER_EXPAND_LIMIT = 100;
 
 export const BRANCH_NAME_MAX = 255;
 export const BRANCH_DESCRIPTION_MAX = 2000;
@@ -186,6 +229,13 @@ export function buildPatchBranchPayload(
   return { payload, hasChanges };
 }
 
+export function validateNonNegativeInt(value: number, label: string): number {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new Error(`${label} không hợp lệ.`);
+  }
+  return value;
+}
+
 export function validateGraphBounds(options: {
   depth?: number;
   maxNodes?: number;
@@ -195,7 +245,7 @@ export function validateGraphBounds(options: {
   const maxNodes = options.maxNodes ?? DEFAULT_BRANCH_MAX_NODES;
   const maxEdges = options.maxEdges ?? DEFAULT_BRANCH_MAX_EDGES;
   if (!Number.isSafeInteger(depth) || depth < 0 || depth > 20) {
-    throw new Error('Độ sâu hiển thị phải từ 0 đến 20 đời.');
+    throw new Error('Độ sâu hiển thị phải từ 0 đến 20 thế hệ.');
   }
   if (!Number.isSafeInteger(maxNodes) || maxNodes < 1 || maxNodes > 1000) {
     throw new Error('Giới hạn hồ sơ tải mỗi lượt phải từ 1 đến 1.000.');
@@ -204,6 +254,28 @@ export function validateGraphBounds(options: {
     throw new Error('Giới hạn quan hệ tải mỗi lượt phải từ 1 đến 4.000.');
   }
   return { depth, maxNodes, maxEdges };
+}
+
+export function validateMemberExpandParams(options: {
+  kind?: MemberExpansionKind;
+  expectedVersion: number;
+  afterRelationshipId?: number;
+  limit?: number;
+}) {
+  const kind: MemberExpansionKind = options.kind ?? 'CHILDREN';
+  if (kind !== 'CHILDREN' && kind !== 'PARTNERS') {
+    throw new Error('Loại quan hệ tải tiếp không hợp lệ.');
+  }
+  const expectedVersion = validateNonNegativeInt(options.expectedVersion, 'Phiên bản cây gia phả');
+  const afterRelationshipId = validateNonNegativeInt(
+    options.afterRelationshipId ?? 0,
+    'Vị trí tải tiếp quan hệ',
+  );
+  const limit = options.limit ?? DEFAULT_MEMBER_EXPAND_LIMIT;
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
+    throw new Error('Giới hạn quan hệ tải tiếp phải từ 1 đến 500.');
+  }
+  return { kind, expectedVersion, afterRelationshipId, limit };
 }
 
 export type ProjectedBranchGraph = BackendGraph;

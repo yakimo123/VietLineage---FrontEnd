@@ -41,6 +41,15 @@ describe('server-connected sidebar', () => {
     expect(inGroup(false, 'Thông tin dòng họ')).toContainEqual(['Kế nhiệm dòng họ', '/succession']);
   });
 
+  it('places branch management in the genealogy sidebar group right after family trees', () => {
+    for (const owner of [true, false]) {
+      expect(inGroup(owner, 'Gia phả').slice(0, 2)).toEqual([
+        ['Cây gia phả', '/trees'],
+        ['Quản lý chi', '/branches'],
+      ]);
+    }
+  });
+
   it('no longer files the website under administration or its old address', () => {
     for (const owner of [true, false]) {
       const items = apiNavigation(owner);

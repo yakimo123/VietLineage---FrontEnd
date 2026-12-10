@@ -3,6 +3,8 @@ import { beginTokenSession, endTokenSession } from '@/shared/api/token-session';
 import type { BackendEdge, BackendNode } from '@/features/backend-workspace/model';
 import {
   applyExpandedBranchSlice,
+  applyMemberExpansionSlice,
+  applyRootPageSlice,
   collapseBranchSlice,
   createBranchCanvasState,
   projectBranchCanvas,
@@ -141,6 +143,9 @@ describe('branch-graph slice state machine', () => {
         expandable: true,
       },
     ],
+    continuations: [],
+    nextRootAfterId: null,
+    expansion: null,
   };
 
   const slice14: BranchGraphResponse = {
@@ -151,7 +156,7 @@ describe('branch-graph slice state machine', () => {
       version: 25,
       focusMemberId: 120,
       direction: 'DESCENDANTS',
-      depth: 4,
+      depth: 2,
       nodes: [person(120, 'Ông A'), person(130, 'Con ông A')],
       edges: [parentEdge(902, 120, 130)],
       limitReached: false,
@@ -179,6 +184,9 @@ describe('branch-graph slice state machine', () => {
         expandable: true,
       },
     ],
+    continuations: [],
+    nextRootAfterId: null,
+    expansion: null,
   };
 
   const slice15: BranchGraphResponse = {
@@ -189,7 +197,7 @@ describe('branch-graph slice state machine', () => {
       version: 25,
       focusMemberId: 130,
       direction: 'DESCENDANTS',
-      depth: 4,
+      depth: 2,
       nodes: [person(130, 'Con ông A'), person(140, 'Cháu ông A')],
       edges: [parentEdge(903, 130, 140)],
       limitReached: false,
@@ -207,6 +215,9 @@ describe('branch-graph slice state machine', () => {
         expandable: false,
       },
     ],
+    continuations: [],
+    nextRootAfterId: null,
+    expansion: null,
   };
 
   it('merges nested slices by ID, keeps canCollapse=true when expandable=false, and cascades collapse via openedFrom', () => {
@@ -266,6 +277,313 @@ describe('branch-graph slice state machine', () => {
     expect(applyExpandedBranchSlice(state, 15, 14, slice15)).toEqual({
       kind: 'parent-closed',
     });
+  });
+
+  it('supports cursor 0, multi-page member continuation without losing edges or resurrecting exhausted cursors, missing second-parent edges, and root cursor pagination', () => {
+    const spouseEdge = (id: number, fromMemberId: number, toMemberId: number): BackendEdge => ({
+      id,
+      version: 0,
+      fromMemberId,
+      toMemberId,
+      type: 'SPOUSE',
+      kind: null,
+      role: null,
+      partnershipState: 'ACTIVE',
+      episode: null,
+      assertedGenerations: null,
+      validFrom: null,
+      validUntil: null,
+    });
+
+    const baseOverview: BranchGraphResponse = {
+      ...overview,
+      continuations: [
+        // Cursor 0 is valid and must NEVER be treated as falsy!
+        {
+          memberId: 100,
+          childrenAfterRelationshipId: 0,
+          partnersAfterRelationshipId: 0,
+        },
+        {
+          memberId: 120,
+          childrenAfterRelationshipId: null,
+          partnersAfterRelationshipId: 50,
+        },
+      ],
+      nextRootAfterId: 250,
+    };
+
+    let state = createBranchCanvasState(7, baseOverview);
+    let projected = projectBranchCanvas(state);
+    expect(projected.continuationsByMember.get(100)).toMatchObject({
+      childrenAfterRelationshipId: 0,
+      partnersAfterRelationshipId: 0,
+    });
+    expect(projected.nextRootAfterId).toBe(250);
+
+    // Page 1 of member 100 CHILDREN starting at cursor 0 -> advances to 915
+    const page1Children: BranchGraphResponse = {
+      branchId: null,
+      branchVersion: null,
+      graph: {
+        treeId: 7,
+        version: 25,
+        focusMemberId: 100,
+        direction: 'DESCENDANTS',
+        depth: 1,
+        nodes: [person(100, 'Cụ Tổ'), person(201, 'Con Thứ Ba')],
+        edges: [parentEdge(915, 100, 201)],
+        limitReached: false,
+        hasMore: true,
+        completeness: 'SCOPE_COMPLETE',
+      },
+      branches: [],
+      continuations: [
+        { memberId: 100, childrenAfterRelationshipId: 915, partnersAfterRelationshipId: 0 },
+        { memberId: 201, childrenAfterRelationshipId: 950, partnersAfterRelationshipId: null },
+      ],
+      nextRootAfterId: null,
+      expansion: {
+        memberId: 100,
+        kind: 'CHILDREN',
+        afterRelationshipId: 0,
+        nextAfterRelationshipId: 915,
+      },
+    };
+    const r1 = applyMemberExpansionSlice(state, 100, 'CHILDREN', 0, null, page1Children);
+    expect(r1.kind).toBe('applied');
+    if (r1.kind !== 'applied') return;
+    state = r1.state;
+
+    projected = projectBranchCanvas(state);
+    expect(projected.continuationsByMember.get(100)?.childrenAfterRelationshipId).toBe(915);
+    expect(projected.continuationsByMember.get(100)?.partnersAfterRelationshipId).toBe(0);
+    expect(projected.continuationsByMember.get(201)?.childrenAfterRelationshipId).toBe(950);
+
+    // Page 2 of member 100 CHILDREN starting at cursor 915 -> finishes with null (old overview cursor 0 must NOT come back!)
+    const page2Children: BranchGraphResponse = {
+      branchId: null,
+      branchVersion: null,
+      graph: {
+        treeId: 7,
+        version: 25,
+        focusMemberId: 100,
+        direction: 'DESCENDANTS',
+        depth: 1,
+        nodes: [person(100, 'Cụ Tổ'), person(202, 'Con Thứ Tư')],
+        edges: [parentEdge(916, 100, 202)],
+        limitReached: false,
+        hasMore: false,
+        completeness: 'SCOPE_COMPLETE',
+      },
+      branches: [],
+      continuations: [],
+      nextRootAfterId: null,
+      expansion: {
+        memberId: 100,
+        kind: 'CHILDREN',
+        afterRelationshipId: 915,
+        nextAfterRelationshipId: null,
+      },
+    };
+    const r2 = applyMemberExpansionSlice(state, 100, 'CHILDREN', 915, null, page2Children);
+    expect(r2.kind).toBe('applied');
+    if (r2.kind !== 'applied') return;
+    state = r2.state;
+
+    projected = projectBranchCanvas(state);
+    // Both page 1 (edge 915 -> node 201) and page 2 (edge 916 -> node 202) are retained without duplicating node 100!
+    expect(projected.graph.nodes.filter((n) => n.id === 100)).toHaveLength(1);
+    expect(projected.graph.edges.map((e) => e.id)).toEqual(
+      expect.arrayContaining([901, 910, 915, 916]),
+    );
+    // CHILDREN cursor for 100 is now exhausted (null), while PARTNERS (0) and child 201's CHILDREN (950) remain intact!
+    expect(projected.continuationsByMember.get(100)?.childrenAfterRelationshipId).toBeNull();
+    expect(projected.continuationsByMember.get(100)?.partnersAfterRelationshipId).toBe(0);
+    expect(projected.continuationsByMember.get(201)?.childrenAfterRelationshipId).toBe(950);
+
+    // Expand PARTNERS of 100 (cursor 0) bringing Cụ Bà (101), then CHILDREN of 101 bringing missing mother->120 edge (999)
+    const partnersOf100: BranchGraphResponse = {
+      branchId: null,
+      branchVersion: null,
+      graph: {
+        treeId: 7,
+        version: 25,
+        focusMemberId: 100,
+        direction: 'DESCENDANTS',
+        depth: 1,
+        nodes: [person(100, 'Cụ Tổ'), person(101, 'Cụ Bà')],
+        edges: [spouseEdge(920, 100, 101)],
+        limitReached: false,
+        hasMore: true,
+        completeness: 'SCOPE_COMPLETE',
+      },
+      branches: [],
+      continuations: [
+        { memberId: 101, childrenAfterRelationshipId: 0, partnersAfterRelationshipId: null },
+      ],
+      nextRootAfterId: null,
+      expansion: {
+        memberId: 100,
+        kind: 'PARTNERS',
+        afterRelationshipId: 0,
+        nextAfterRelationshipId: null,
+      },
+    };
+    const r3 = applyMemberExpansionSlice(state, 100, 'PARTNERS', 0, null, partnersOf100);
+    expect(r3.kind).toBe('applied');
+    if (r3.kind !== 'applied') return;
+    state = r3.state;
+
+    const childrenOf101: BranchGraphResponse = {
+      branchId: null,
+      branchVersion: null,
+      graph: {
+        treeId: 7,
+        version: 25,
+        focusMemberId: 101,
+        direction: 'DESCENDANTS',
+        depth: 1,
+        nodes: [person(101, 'Cụ Bà'), person(120, 'Ông A')],
+        edges: [{ ...parentEdge(999, 101, 120), role: 'MOTHER' }],
+        limitReached: false,
+        hasMore: false,
+        completeness: 'SCOPE_COMPLETE',
+      },
+      branches: [],
+      continuations: [],
+      nextRootAfterId: null,
+      expansion: {
+        memberId: 101,
+        kind: 'CHILDREN',
+        afterRelationshipId: 0,
+        nextAfterRelationshipId: null,
+      },
+    };
+    const r4 = applyMemberExpansionSlice(state, 101, 'CHILDREN', 0, null, childrenOf101);
+    expect(r4.kind).toBe('applied');
+    if (r4.kind !== 'applied') return;
+    state = r4.state;
+
+    // Disconnected root page via afterRootId=250
+    const rootPage2: BranchGraphResponse = {
+      branchId: null,
+      branchVersion: null,
+      graph: {
+        treeId: 7,
+        version: 25,
+        focusMemberId: null,
+        direction: 'DESCENDANTS',
+        depth: 2,
+        nodes: [person(300, 'Gốc Nhánh Rời')],
+        edges: [],
+        limitReached: false,
+        hasMore: false,
+        completeness: 'SCOPE_COMPLETE',
+      },
+      branches: [],
+      continuations: [],
+      nextRootAfterId: null,
+      expansion: null,
+    };
+    const r5 = applyRootPageSlice(state, 250, rootPage2);
+    expect(r5.kind).toBe('applied');
+    if (r5.kind !== 'applied') return;
+    state = r5.state;
+
+    projected = projectBranchCanvas(state);
+    expect(projected.graph.nodes.filter((n) => n.id === 120)).toHaveLength(1);
+    expect(projected.graph.edges.map((e) => e.id)).toEqual(expect.arrayContaining([901, 920, 999]));
+    expect(projected.graph.nodes.some((n) => n.id === 300)).toBe(true);
+    expect(projected.nextRootAfterId).toBeNull();
+
+    // Expand PARTNERS at branch root 120 does NOT mark branch 14 open, whereas CHILDREN at 120 with collapsed=false DOES mark branch 14 open & collapsible!
+    const partnersAtBranchRoot: BranchGraphResponse = {
+      branchId: null,
+      branchVersion: null,
+      graph: {
+        treeId: 7,
+        version: 25,
+        focusMemberId: 120,
+        direction: 'DESCENDANTS',
+        depth: 1,
+        nodes: [person(120, 'Ông A'), person(121, 'Bà A')],
+        edges: [spouseEdge(930, 120, 121)],
+        limitReached: false,
+        hasMore: true,
+        completeness: 'SCOPE_COMPLETE',
+      },
+      branches: [
+        {
+          branchId: 14,
+          version: 3,
+          name: 'Chi cả',
+          rootMemberId: 120,
+          parentBranchId: null,
+          collapsed: true,
+          expandable: true,
+        },
+      ],
+      continuations: [],
+      nextRootAfterId: null,
+      expansion: {
+        memberId: 120,
+        kind: 'PARTNERS',
+        afterRelationshipId: 50,
+        nextAfterRelationshipId: null,
+      },
+    };
+    const r6 = applyMemberExpansionSlice(state, 120, 'PARTNERS', 50, null, partnersAtBranchRoot);
+    expect(r6.kind).toBe('applied');
+    if (r6.kind !== 'applied') return;
+    state = r6.state;
+    expect(projectBranchCanvas(state).markersByBranch.get(14)?.isOpen).toBe(false);
+
+    const childrenAtBranchRoot: BranchGraphResponse = {
+      branchId: null,
+      branchVersion: null,
+      graph: {
+        treeId: 7,
+        version: 25,
+        focusMemberId: 120,
+        direction: 'DESCENDANTS',
+        depth: 1,
+        nodes: [person(120, 'Ông A'), person(130, 'Con ông A')],
+        edges: [parentEdge(902, 120, 130)],
+        limitReached: false,
+        hasMore: false,
+        completeness: 'SCOPE_COMPLETE',
+      },
+      branches: [
+        {
+          branchId: 14,
+          version: 3,
+          name: 'Chi cả',
+          rootMemberId: 120,
+          parentBranchId: null,
+          collapsed: false,
+          expandable: false,
+        },
+      ],
+      continuations: [],
+      nextRootAfterId: null,
+      expansion: {
+        memberId: 120,
+        kind: 'CHILDREN',
+        afterRelationshipId: 0,
+        nextAfterRelationshipId: null,
+      },
+    };
+    const r7 = applyMemberExpansionSlice(state, 120, 'CHILDREN', 0, null, childrenAtBranchRoot);
+    expect(r7.kind).toBe('applied');
+    if (r7.kind !== 'applied') return;
+    state = r7.state;
+    expect(projectBranchCanvas(state).markersByBranch.get(14)).toMatchObject({
+      isOpen: true,
+      canCollapse: true,
+    });
+    const collapsed14 = collapseBranchSlice(state, 14);
+    expect(projectBranchCanvas(collapsed14.state).markersByBranch.get(14)?.isOpen).toBe(false);
   });
 });
 
@@ -328,6 +646,69 @@ describe('branchesRepository HTTP 201 envelope & query allowlists', () => {
         );
       }
 
+      if (url.includes('/family-trees/7/branch-graph/members/130/expand?')) {
+        return new Response(
+          JSON.stringify({
+            status: 200,
+            data: {
+              branchId: null,
+              branchVersion: null,
+              graph: {
+                treeId: 7,
+                version: 25,
+                focusMemberId: 130,
+                direction: 'DESCENDANTS',
+                depth: 1,
+                nodes: [person(130, 'Con ông A')],
+                edges: [],
+                limitReached: false,
+                hasMore: false,
+                completeness: 'SCOPE_COMPLETE',
+              },
+              branches: [],
+              continuations: [],
+              nextRootAfterId: null,
+              expansion: {
+                memberId: 130,
+                kind: 'CHILDREN',
+                afterRelationshipId: 0,
+                nextAfterRelationshipId: null,
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+
+      if (url.includes('/family-trees/7/branch-graph?')) {
+        return new Response(
+          JSON.stringify({
+            status: 200,
+            data: {
+              branchId: null,
+              branchVersion: null,
+              graph: {
+                treeId: 7,
+                version: 25,
+                focusMemberId: null,
+                direction: 'DESCENDANTS',
+                depth: 2,
+                nodes: [],
+                edges: [],
+                limitReached: false,
+                hasMore: false,
+                completeness: 'SCOPE_COMPLETE',
+              },
+              branches: [],
+              continuations: [],
+              nextRootAfterId: null,
+              expansion: null,
+            },
+          }),
+          { status: 200 },
+        );
+      }
+
       throw new Error(`Unexpected fetch ${url}`);
     });
 
@@ -344,5 +725,32 @@ describe('branchesRepository HTTP 201 envelope & query allowlists', () => {
     expect(requestedUrls[1]).not.toContain('sort');
 
     await expect(branchesRepository.list(7, { size: 101 })).rejects.toThrow(/1 đến 100/);
+
+    await branchesRepository.expandMemberGraph(7, 130, {
+      kind: 'CHILDREN',
+      expectedVersion: 25,
+      afterRelationshipId: 0,
+      limit: 100,
+    });
+    expect(requestedUrls[2]).toMatch(
+      /\/family-trees\/7\/branch-graph\/members\/130\/expand\?kind=CHILDREN&expectedVersion=25&afterRelationshipId=0&limit=100$/,
+    );
+    expect(requestedUrls[2]).not.toMatch(/depth|maxNodes|maxEdges|page|size/);
+
+    await expect(
+      branchesRepository.overviewGraph(7, {
+        focusMemberId: 100,
+        afterRootId: 200,
+        expectedVersion: 25,
+      }),
+    ).rejects.toThrow(/nhánh gốc rời nhau/);
+    await expect(branchesRepository.overviewGraph(7, { afterRootId: 200 })).rejects.toThrow(
+      /phiên bản cây/,
+    );
+
+    await branchesRepository.overviewGraph(7, { afterRootId: 200, expectedVersion: 25 });
+    expect(requestedUrls[3]).toMatch(
+      /\/family-trees\/7\/branch-graph\?depth=2&maxNodes=200&maxEdges=400&expectedVersion=25&afterRootId=200$/,
+    );
   });
 });
