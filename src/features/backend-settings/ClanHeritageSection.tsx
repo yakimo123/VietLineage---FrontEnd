@@ -16,6 +16,7 @@ import {
   WorkspaceSkeleton,
 } from '@/features/backend-workspace/WorkspaceStates';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
+import { HeritageFounderPicker } from './HeritagePickers';
 
 const textFields = {
   ancestralHomeland: 'Bản quán',
@@ -31,6 +32,12 @@ function toDraft(profile: ClanHeritage) {
     originHistory: profile.originHistory ?? '',
     founderNote: profile.founderNote ?? '',
     sourceNote: profile.sourceNote ?? '',
+    founder: profile.founderMemberId
+      ? {
+          id: profile.founderMemberId,
+          name: profile.founderName ?? `Thành viên #${profile.founderMemberId}`,
+        }
+      : null,
     anniversary: dateToDraft(profile.ancestralAnniversary, 'LUNAR'),
   };
 }
@@ -164,6 +171,8 @@ function HeritageEditor({
     for (const key of textKeys) {
       if (draft[key].trim() !== initial[key].trim()) patch[key] = draft[key].trim() || null;
     }
+    if (draft.founder?.id !== initial.founder?.id)
+      patch.founderMemberId = draft.founder?.id ?? null;
     try {
       if (JSON.stringify(draft.anniversary) !== JSON.stringify(initial.anniversary))
         patch.ancestralAnniversary = draftToDate(draft.anniversary, 'Ngày giỗ tổ');
@@ -209,6 +218,10 @@ function HeritageEditor({
             )}
           </label>
         ))}
+        <HeritageFounderPicker
+          value={draft.founder}
+          onChange={(founder) => setDraft({ ...draft, founder })}
+        />
         <label className="privacy-field">
           <span>{textFields.founderNote}</span>
           <textarea
