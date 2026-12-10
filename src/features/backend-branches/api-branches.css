@@ -72,6 +72,44 @@
   background: rgba(136, 91, 37, 0.22);
 }
 
+.api-tree-continuation-bar {
+  position: absolute;
+  transform: translate(-50%, 6px);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 248px;
+  background: #fdf9ef;
+  border: 1px dashed rgba(136, 91, 37, 0.48);
+  border-radius: 999px;
+  padding: 2px 4px;
+  box-shadow: 0 2px 8px rgba(23, 45, 36, 0.08);
+}
+
+.api-tree-continuation-btn {
+  border: none;
+  background: transparent;
+  color: #6e471a;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.api-tree-continuation-btn:hover:not(:disabled) {
+  background: rgba(136, 91, 37, 0.14);
+}
+
+.api-tree-continuation-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 .api-branch-scope-bar {
   display: flex;
   flex-wrap: wrap;
@@ -253,4 +291,120 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+/* Trang Quản lý chi (/branches) */
+
+.api-branches-page {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.api-branches-toolbar {
+  padding: 16px 18px;
+  display: grid;
+  gap: 12px;
+}
+
+.api-branches-toolbar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.api-branches-toolbar-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  font-size: 0.86rem;
+}
+
+.api-branches-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 16px;
+}
+
+.api-branch-card {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-width: 0;
+}
+
+.api-branch-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.api-branch-tree-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #5a6b63;
+}
+
+.api-branch-card h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.3;
+  color: #172d24;
+  word-break: break-word;
+}
+
+.api-branch-card-desc {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #475a52;
+  line-height: 1.5;
+}
+
+.api-branch-card-meta {
+  margin: 2px 0 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #faf6eb;
+  display: grid;
+  gap: 6px;
+  font-size: 0.83rem;
+}
+
+.api-branch-card-meta > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.api-branch-card-meta dt {
+  color: #5a6b63;
+}
+
+.api-branch-card-meta dd {
+  margin: 0;
+  font-weight: 600;
+  color: #172d24;
+  text-align: right;
+  word-break: break-word;
+}
+
+.api-branch-card-actions {
+  margin-top: auto;
+  padding-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }

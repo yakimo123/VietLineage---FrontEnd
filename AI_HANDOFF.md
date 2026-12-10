@@ -2,7 +2,7 @@
 
 Cập nhật bổ sung: **07/12/2026 — Codex: mở UI Manager theo capabilities BE; phục hồi ảnh AI cho mọi thành viên ACTIVE, yêu cầu riêng từng người và quota chung clan. Chi tiết kiểm chứng và các ca còn lỗi ở mục cuối “Manager và phục hồi ảnh cho thành viên”. Chưa commit/push/deploy.**
 
-Cập nhật: **09–10/12/2026 — Claude (`405976d` trên `main`): mẫu trang dòng họ vẽ giống khung "Xem thử giao diện", đổi người xem tự đăng lại bài, số lượt dùng mã tự cập nhật (20 commit đã trên `main`). Antigravity/Codex (nhánh `codex/clan-succession-ui-20261209`, đã fast-forward lên `origin/main` `405976d`): hoàn thiện UI chuyển giao quyền dự phòng (`/succession`) và UI quản lý chi + thu gọn/mở rộng chi 6–10 đời trên cây gia phả (`/tree`, `/trees`, `/succession`); 7/7 cổng FE và E2E 1280×720 đạt, chưa commit/push. Xem các mục cuối.**
+Cập nhật: **10/12/2026 — Antigravity/Codex (nhánh `codex/branches-continuation-ui-20261210`, tách từ `origin/main` `819108d` sau PR #31): tách trang riêng `Quản lý chi` (`/branches`, menu nhóm `Gia phả`), gỡ nút `Chi gia phả` ở `/trees`, gọn đầu trang `/succession` + bỏ `Nhập mã tài khoản thành viên`; tích hợp đầy đủ hợp đồng BE chi 10/12 (`/branch-graph/members/{memberId}/expand`, `continuations` cursor `0`, `afterRootId` / `nextRootAfterId`, `expectedVersion`, ngân sách `depth=2&maxNodes=200&maxEdges=400`, tắt tải snapshot `/graph` toàn cây khi xem theo chi). 7/7 cổng FE (1.520/1.520 unit test) và E2E Chromium đạt; đã commit/push nhánh `codex/branches-continuation-ui-20261210`. Xem mục cuối.**
 
 ## 17/11/2026 — Pull FE và nối mua gói SePay
 
@@ -3129,9 +3129,38 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
   - BE đang chạy cần áp đủ migration chi (`V44` / `V40` / `V41`) và kế nhiệm/chức danh trưởng chi (`V45` / `V41` / `V42`) trước khi kiểm live DB; hiện probe FE có fallback an toàn nếu BE cũ trả `404` chưa có endpoint `/branches`.
   - Đã pull và fast-forward cả `main` lẫn nhánh `codex/clan-succession-ui-20261209` từ `ec2649e` lên `origin/main` (`405976d`, thêm 20 commit website của Claude); chưa commit và chưa push nhánh `codex/clan-succession-ui-20261209` (chờ Duy xác nhận).
 
+## 10/12/2026 — Trang riêng Quản lý chi (`/branches`), bỏ nút Chi gia phả ở Danh sách cây và gọn đầu trang Kế nhiệm
+
+- Theo yêu cầu của Duy trên nhánh `codex/clan-succession-ui-20261209` (sau commit `27db43c`):
+  - **Menu riêng `Quản lý chi` (`/branches`, nhóm `Gia phả` ngay dưới `Cây gia phả`):** thêm `src/features/backend-branches/ApiBranchesPage.tsx` và gắn vào `ApiAppLayout.tsx`, `api-routes.tsx`, `navigation-context.ts`, `clan-context.tsx` (hỗ trợ deep-link `?clanId=&treeId=&branchId=`). Cho phép chọn từng cây gia phả, lọc trạng thái (`Tất cả trạng thái` / `Đang hoạt động` / `Đã lưu trữ`) và lọc theo chi cha; chủ dòng họ tạo mới, sửa, lưu trữ/khôi phục chi trực tiếp trên thẻ và bổ nhiệm trưởng chi qua ngăn chi tiết (`BranchDetailDrawer`); thành viên xem chỉ đọc và mở nhanh `Xem trên sơ đồ` (`/tree?clanId=...&treeId=...&view=branches&branchId=...`).
+  - **Danh sách cây gia phả (`/trees`):** gỡ nút `Chi gia phả` khỏi từng thẻ cây trong `ApiTreeListPage.tsx`.
+  - **Đầu trang Kế nhiệm dòng họ (`/succession`) & chọn thành viên:** bỏ 2 ô thông số `Thời hạn phản đối bắt buộc` (`14 × 24 giờ`) và `Chi đang hoạt động` cùng khung cảnh báo vàng `Hội đồng đương nhiệm chưa đủ 2 thành viên liên kết tài khoản...` (giữ lại 2 ô đầu); gỡ luôn nút/ô nhập số thô `Nhập mã tài khoản thành viên` trong `SuccessionAccountField.tsx` ở cả tab `Chỉ định kế nhiệm`, hộp thoại `Mở hồ sơ chuyển giao quyền dự phòng` và bổ nhiệm trưởng chi (chỉ chọn từ danh sách thành viên hoạt động kết hợp tìm theo email).
+- Kiểm chứng:
+  - 7/7 cổng FE đạt: `typecheck` PASS, `lint` PASS, `prettier --check --end-of-line auto .` PASS, Vitest **1.519/1.519** (170 tệp) PASS, `build` PASS, `build:mock` PASS, `check:api-build` PASS.
+  - Playwright Chromium (`1280×720` + hồi quy menu/cây/kế nhiệm): **64/64 PASS** (`backend-branches` 4/4, `backend-succession` 3/3, `backend-tree-list` 11/11, `backend-sidebar-phase4` 7/7, `backend-workspace` 15/15, `api-stitch-screens` 24/24 kể cả `/branches` cho cả owner và member).
+- Còn lại / chưa kiểm:
+  - Chưa chạy live trên DB vận hành thật (cần BE đã áp migration chi/kế nhiệm); chưa commit/push thay đổi mới này lên nhánh `codex/clan-succession-ui-20261209` (chờ Duy duyệt).
+
+## 10/12/2026 (chiều) — Tích hợp hợp đồng BE chi 10/12 (continuation theo người, cursor gốc rời và ngân sách truy vấn phạm vi)
+
+- Đối chiếu tài liệu BE `Tích hợp FE — Chi trên cây gia phả` ngày 10/12/2026 và nâng cấp `src/features/backend-branches/` (`model.ts`, `repository.ts`, `branch-graph-state.ts`, `queries.ts`, `api-branches.css`) cùng `ApiTreePage.tsx`, `ApiFamilyCanvas.tsx`:
+  - **DTO & endpoint tải tiếp từng người (`GET /branch-graph/members/{memberId}/expand`):** đọc `continuations`, `nextRootAfterId`, `expansion`; bảo toàn cursor `0` là cursor hợp lệ (kiểm `!== null`, không kiểm truthiness); gửi đúng allowlist `kind`, `expectedVersion`, `afterRelationshipId`, `limit` (không gửi `depth`/`maxNodes`/`maxEdges`/`page`/`size`); giữ đủ cạnh qua nhiều trang mà không nhân đôi node, không để continuation tổng quan cũ ghi đè cursor đã tiến hoặc đã hết (`null`), và khi mở `CHILDREN` ngay tại gốc chi `ACTIVE` có `collapsed=false` vẫn cho phép thu gọn lại chi đó.
+  - **Phân trang nhánh gốc rời & kiểm phiên bản cây (`afterRootId`, `expectedVersion`):** gửi ngân sách mặc định desktop `depth=2&maxNodes=200&maxEdges=400` (mobile giảm `maxNodes=100&maxEdges=200`), truyền `expectedVersion=<graph.version>` khi mở `/branches/{branchId}/graph` và khi gọi `/branch-graph?afterRootId=...` (chặn gửi `afterRootId > 0` cùng `focusMemberId`); hiển thị nút `+ Tải tiếp con` / `+ Phối ngẫu` dưới thẻ thành viên và nút `Tải thêm nhánh gốc khác` trên thanh phạm vi.
+  - **Không tải snapshot toàn cây & xử lý 403/404/409:** khi ở chế độ `Theo chi (thu gọn)`, tắt hẳn việc tải snapshot `/graph` và `/sibling-orders` toàn cây; khi gặp `409 VERSION_CONFLICT` hoặc lệch `graph.version` trên cursor cũ, hủy toàn bộ slice/cursor cũ và tải lại tổng quan từ đầu; khi gặp `403`/`404`, xóa cache chi/graph của cây để không khôi phục dữ liệu bị ẩn từ cache.
+- Kiểm chứng:
+  - 7/7 cổng FE đạt: `typecheck` PASS, `lint` PASS, `prettier --check --end-of-line auto .` PASS, Vitest **1.520/1.520** (170 tệp) PASS, `build` PASS, `build:mock` PASS, `check:api-build` PASS.
+  - Playwright Chromium (`1280×720`): `backend-branches.spec.ts` **5/5 PASS**, `backend-tree-phase4.spec.ts` **5/5 PASS**, `backend-tree-editor-large.spec.ts` **4/4 PASS**, `backend-workspace.spec.ts` **11/11 PASS**, `backend-succession.spec.ts` **3/3 PASS**.
+- Còn lại / chưa kiểm:
+  - Trước khi mở trên runtime BE thật cần triển khai BE đợt 10/12 và áp đúng lineage migration (`V44`/`V45`/`V47` hoặc `V40`/`V41`/`V43` hoặc `V41`/`V42`/`V44`); đã pull `origin/main` (`819108d`), commit và push lên nhánh riêng `codex/branches-continuation-ui-20261210` để Duy tạo PR.
+
 ## 10/12/2026 — Thư mời và danh sách ngày giỗ (feat/event-recurrence-anniversaries)
 
 - BE sibling và FE cùng nhánh tên trên, xuất phát ba96f60/819108d. FE thêm thư mời UI-only trong chi tiết sự kiện PUBLISHED cho owner/Manager: 3 mẫu, chỉnh nội dung, canvas preview/PNG, clipboard/Web Share và fallback. Không tự gửi hoặc tạo URL khách giả. Chưa nối link khách đã xác minh.
 - Thêm danh sách ngày giỗ từ lịch sự kiện qua AnniversaryDirectoryDialog, typed repository và schema; năm dương/tháng/tên/phân trang, tổng còn lại trong năm và cả năm, đọc trạng thái sự kiện nhìn thấy, mở hồ sơ/sự kiện, preview + generate bản nháp qua API giỗ sẵn có. BE contract docs/event-anniversary-directory-api.md. Dùng occurrenceYear trong response để tạo kỳ giỗ âm lịch đúng năm; không tự công bố.
 - Đã thêm test source invitation-image.test.ts và repository.test.ts. Chưa chạy typecheck/lint/format/unit/build/build:mock/check:api-build/Playwright/H2; không clone được repo trong phiên connector. Chưa nghiệm thu 1280x720. Cần AI local chạy đủ gates, kiểm font, chữ dài, clipboard/share fallback, ảnh PNG, quyền Owner/Manager/member, stale preview/409, các tháng nhuận và tải lớn. Không sửa CI.
 - Chưa triển khai recurrence chung, nhập/xuất Excel; không sửa Mobile, main, tài chính hoặc deploy, chưa tạo PR. Không coi đây là hoàn thành toàn bộ yêu cầu.
+
+## 10/12/2026 — Đồng bộ main vào nhánh Event/Excel
+
+- Giữ toàn bộ thay đổi main 544963d về quản lý chi và kế nhiệm; giữ các file Event/Anniversary/Invitation tại a22ee47. Hai lịch sử được giữ qua merge commit. Không sửa main, không deploy, không tạo PR.
+- Chưa chạy typecheck/lint/format/unit/build/E2E do môi trường connector không chạy được checkout. Cần kiểm thử trước khi tiếp tục mở rộng nghiệp vụ.

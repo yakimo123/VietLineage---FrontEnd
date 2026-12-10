@@ -47,6 +47,7 @@ describe('application page navigation', () => {
     ['/events/gio-to-2026/participants', 'Quản lý người tham dự'],
     ['/settings/privacy', 'Cài đặt riêng tư'],
     ['/succession', 'Kế nhiệm dòng họ'],
+    ['/branches', 'Quản lý chi'],
   ])('uses the actual page title for %s', (path, title) => {
     expect(resolveAppNavigation(path, '', '/members/an', true).title).toBe(title);
   });

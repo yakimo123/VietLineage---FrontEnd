@@ -10,10 +10,13 @@ import {
   DEFAULT_BRANCH_OVERVIEW_DEPTH,
   familyBranchSchema,
   validateGraphBounds,
+  validateMemberExpandParams,
+  validateNonNegativeInt,
   type BranchGraphResponse,
   type BranchStatus,
   type CreateBranchDraft,
   type FamilyBranch,
+  type MemberExpansionKind,
   type PatchBranchPayload,
 } from './model';
 
@@ -43,12 +46,25 @@ export type OverviewBranchGraphParams = {
   depth?: number;
   maxNodes?: number;
   maxEdges?: number;
+  /** Tree version (`graph.version`). Required whenever `afterRootId > 0`. */
+  expectedVersion?: number | null;
+  /** Root cursor (`> 0`) to fetch subsequent disconnected roots; cannot be combined with `focusMemberId`. */
+  afterRootId?: number | null;
 };
 
 export type ExpandBranchGraphParams = {
   depth?: number;
   maxNodes?: number;
   maxEdges?: number;
+  /** Tree version (`graph.version`), never `branch.version`. */
+  expectedVersion?: number | null;
+};
+
+export type ExpandMemberGraphParams = {
+  kind?: MemberExpansionKind;
+  expectedVersion: number;
+  afterRelationshipId?: number;
+  limit?: number;
 };
 
 export const branchesRepository = {
@@ -172,15 +188,40 @@ export const branchesRepository = {
       maxNodes: params.maxNodes ?? DEFAULT_BRANCH_MAX_NODES,
       maxEdges: params.maxEdges ?? DEFAULT_BRANCH_MAX_EDGES,
     });
-    // Strict parameter allowlist: focusMemberId, depth, maxNodes, maxEdges only.
+    const hasFocus = params.focusMemberId !== undefined && params.focusMemberId !== null;
+    const afterRootId =
+      params.afterRootId !== undefined && params.afterRootId !== null
+        ? validateNonNegativeInt(params.afterRootId, 'Vị trí tải tiếp nhánh gốc')
+        : 0;
+    if (afterRootId > 0 && hasFocus) {
+      throw new Error('Không thể tải tiếp các nhánh gốc rời nhau khi đang chọn một người bắt đầu.');
+    }
+    if (
+      afterRootId > 0 &&
+      (params.expectedVersion === undefined || params.expectedVersion === null)
+    ) {
+      throw new Error('Cần phiên bản cây hiện tại khi tải tiếp các nhánh gốc rời nhau.');
+    }
+
+    // Strict parameter allowlist: focusMemberId, depth, maxNodes, maxEdges, expectedVersion, afterRootId only.
     const query = new URLSearchParams({
       depth: String(bounds.depth),
       maxNodes: String(bounds.maxNodes),
       maxEdges: String(bounds.maxEdges),
     });
-    if (params.focusMemberId !== undefined && params.focusMemberId !== null) {
-      query.set('focusMemberId', resourceId(params.focusMemberId));
+    if (hasFocus) {
+      query.set('focusMemberId', resourceId(params.focusMemberId!));
     }
+    if (params.expectedVersion !== undefined && params.expectedVersion !== null) {
+      query.set(
+        'expectedVersion',
+        String(validateNonNegativeInt(params.expectedVersion, 'Phiên bản cây gia phả')),
+      );
+    }
+    if (afterRootId > 0) {
+      query.set('afterRootId', String(afterRootId));
+    }
+
     const response = await apiDataRequest(
       `/family-trees/${resourceId(treeId)}/branch-graph?${query}`,
       branchGraphResponseSchema,
@@ -203,12 +244,18 @@ export const branchesRepository = {
       maxNodes: params.maxNodes ?? DEFAULT_BRANCH_MAX_NODES,
       maxEdges: params.maxEdges ?? DEFAULT_BRANCH_MAX_EDGES,
     });
-    // Strict parameter allowlist: depth, maxNodes, maxEdges only (no focusMemberId).
+    // Strict parameter allowlist: depth, maxNodes, maxEdges, expectedVersion only (never focusMemberId / afterRootId).
     const query = new URLSearchParams({
       depth: String(bounds.depth),
       maxNodes: String(bounds.maxNodes),
       maxEdges: String(bounds.maxEdges),
     });
+    if (params.expectedVersion !== undefined && params.expectedVersion !== null) {
+      query.set(
+        'expectedVersion',
+        String(validateNonNegativeInt(params.expectedVersion, 'Phiên bản cây gia phả')),
+      );
+    }
     const response = await apiDataRequest(
       `/family-trees/${resourceId(treeId)}/branches/${resourceId(branchId)}/graph?${query}`,
       branchGraphResponseSchema,
@@ -216,6 +263,39 @@ export const branchesRepository = {
     );
     if (response.branchId !== branchId) {
       throw new Error('Dữ liệu mở chi không khớp chi vừa chọn.');
+    }
+    return ensureGraphTree(treeId, response);
+  },
+
+  /**
+   * Cursor-based relationship continuation for a single member (`GET /branch-graph/members/{memberId}/expand`).
+   * Strict parameter allowlist: `kind`, `expectedVersion`, `afterRelationshipId`, `limit` ONLY
+   * (never `depth`, `maxNodes`, `maxEdges`, `page`, or `size`). `0` is a valid cursor.
+   */
+  async expandMemberGraph(
+    treeId: number,
+    memberId: number,
+    params: ExpandMemberGraphParams,
+    signal?: AbortSignal,
+  ): Promise<BranchGraphResponse> {
+    const targetMemberPath = resourceId(memberId);
+    const validated = validateMemberExpandParams(params);
+    const query = new URLSearchParams({
+      kind: validated.kind,
+      expectedVersion: String(validated.expectedVersion),
+      afterRelationshipId: String(validated.afterRelationshipId),
+      limit: String(validated.limit),
+    });
+    const response = await apiDataRequest(
+      `/family-trees/${resourceId(treeId)}/branch-graph/members/${targetMemberPath}/expand?${query}`,
+      branchGraphResponseSchema,
+      { signal },
+    );
+    if (
+      response.expansion &&
+      (response.expansion.memberId !== memberId || response.expansion.kind !== validated.kind)
+    ) {
+      throw new Error('Kết quả tải tiếp quan hệ không khớp thành viên vừa chọn.');
     }
     return ensureGraphTree(treeId, response);
   },

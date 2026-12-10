@@ -9,7 +9,12 @@ import {
 } from 'react';
 import { CornerDownRight, Grip, Heart, HeartCrack, Info, MoreHorizontal } from 'lucide-react';
 import { Avatar } from '@/shared/ui';
-import type { ProjectedBranchMarker } from '@/features/backend-branches/branch-graph-state';
+import {
+  memberCursorKey,
+  type ProjectedBranchMarker,
+  type ProjectedMemberContinuation,
+} from '@/features/backend-branches/branch-graph-state';
+import type { MemberExpansionKind } from '@/features/backend-branches/model';
 import { bloodlineInk, type Bloodline } from './bloodline';
 import { kinOf } from './kin';
 import { CARD_HEIGHT, CARD_WIDTH, PADDING, ROW_GAP, type FamilyLayout } from './family-layout';
@@ -58,6 +63,9 @@ export function ApiFamilyCanvas({
   expandingBranchIds = null,
   onToggleBranchMarker,
   onInspectBranchMarker,
+  memberContinuations = null,
+  expandingMemberKeys = null,
+  onExpandMemberContinuation,
   showAvatars = true,
 }: {
   layout: FamilyLayout;
@@ -91,6 +99,10 @@ export function ApiFamilyCanvas({
   expandingBranchIds?: ReadonlySet<number> | null;
   onToggleBranchMarker?: (branchId: number) => void;
   onInspectBranchMarker?: (branchId: number) => void;
+  /** Per-member relationship continuations (`0` is a valid cursor; `null` = none). */
+  memberContinuations?: ReadonlyMap<number, ProjectedMemberContinuation> | null;
+  expandingMemberKeys?: ReadonlySet<string> | null;
+  onExpandMemberContinuation?: (memberId: number, kind: MemberExpansionKind) => void;
   showAvatars?: boolean;
 }) {
   const cardWidth = layout.cardWidth ?? CARD_WIDTH;
@@ -418,6 +430,21 @@ export function ApiFamilyCanvas({
         const markerExpanding = Boolean(
           branchMarker && expandingBranchIds?.has(branchMarker.branchId),
         );
+        const continuation = arranging ? undefined : memberContinuations?.get(node.id);
+        const showChildrenContinuation = Boolean(
+          continuation &&
+          continuation.childrenAfterRelationshipId !== null &&
+          !(branchMarker && !branchMarker.isOpen && branchMarker.canExpand),
+        );
+        const showPartnersContinuation = Boolean(
+          continuation && continuation.partnersAfterRelationshipId !== null,
+        );
+        const childrenExpanding = Boolean(
+          expandingMemberKeys?.has(memberCursorKey(node.id, 'CHILDREN')),
+        );
+        const partnersExpanding = Boolean(
+          expandingMemberKeys?.has(memberCursorKey(node.id, 'PARTNERS')),
+        );
         return (
           <Fragment key={node.id}>
             <button
@@ -535,6 +562,40 @@ export function ApiFamilyCanvas({
                     onClick={() => onInspectBranchMarker(branchMarker.branchId)}
                   >
                     <Info size={12} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            )}
+            {!branch && (showChildrenContinuation || showPartnersContinuation) && (
+              <div
+                data-motion-key={`mc:${node.id}`}
+                className="api-tree-continuation-bar"
+                style={{
+                  left: x + cardWidth / 2,
+                  top: y + cardHeight + (branchMarker ? 30 : 0),
+                  ...(growing ? vars({ row: depth }) : {}),
+                }}
+              >
+                {showChildrenContinuation && (
+                  <button
+                    type="button"
+                    className="api-tree-continuation-btn"
+                    disabled={childrenExpanding}
+                    aria-label={`Tải tiếp con của ${node.fullName}`}
+                    onClick={() => onExpandMemberContinuation?.(node.id, 'CHILDREN')}
+                  >
+                    {childrenExpanding ? 'Đang tải con…' : '+ Tải tiếp con'}
+                  </button>
+                )}
+                {showPartnersContinuation && (
+                  <button
+                    type="button"
+                    className="api-tree-continuation-btn"
+                    disabled={partnersExpanding}
+                    aria-label={`Tải tiếp phối ngẫu của ${node.fullName}`}
+                    onClick={() => onExpandMemberContinuation?.(node.id, 'PARTNERS')}
+                  >
+                    {partnersExpanding ? 'Đang tải…' : '+ Phối ngẫu'}
                   </button>
                 )}
               </div>

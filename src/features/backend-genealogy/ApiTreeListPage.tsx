@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, GitBranch, GitFork, Plus, Trash2 } from 'lucide-react';
+import { ArrowRight, GitFork, Plus, Trash2 } from 'lucide-react';
 import { Badge, EmptyState, PageHeading } from '@/shared/ui';
 import { apiKeys, useActiveClan } from '@/features/backend-workspace/clan-context';
 import { backendWorkspaceRepository } from '@/features/backend-workspace/repository';
@@ -140,18 +140,6 @@ export function ApiTreeListPage() {
                       >
                         Mở cây gia phả
                         <ArrowRight size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        className="button button-secondary"
-                        aria-label={`Chi gia phả của ${item.name}`}
-                        onClick={() => {
-                          setTreeId(item.id);
-                          void navigate(`${treePath(clan.id, item.id)}&panel=branches`);
-                        }}
-                      >
-                        <GitBranch size={16} />
-                        Chi gia phả
                       </button>
                       {owner && (
                         <button
