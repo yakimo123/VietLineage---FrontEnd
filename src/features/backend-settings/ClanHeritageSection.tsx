@@ -7,7 +7,8 @@ import {
   type ClanHeritage,
   type ClanHeritagePatch,
 } from '@/features/backend-clan/heritage';
-import { describeDate } from '@/features/backend-members/date-draft';
+import { dateToDraft, describeDate, draftToDate } from '@/features/backend-members/date-draft';
+import { GenealogyDateField } from '@/features/backend-members/GenealogyDateField';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import {
   problemKind,
@@ -30,6 +31,7 @@ function toDraft(profile: ClanHeritage) {
     originHistory: profile.originHistory ?? '',
     founderNote: profile.founderNote ?? '',
     sourceNote: profile.sourceNote ?? '',
+    anniversary: dateToDraft(profile.ancestralAnniversary, 'LUNAR'),
   };
 }
 
@@ -147,6 +149,7 @@ function HeritageEditor({
 }) {
   const [initial] = useState(() => toDraft(baseline));
   const [draft, setDraft] = useState(initial);
+  const [dateError, setDateError] = useState('');
   const mutation = useMutation({ mutationFn: save, onSuccess: onSaved });
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const { confirmDiscard } = useUnsavedChanges({
@@ -160,6 +163,14 @@ function HeritageEditor({
     const patch: ClanHeritagePatch = { expectedVersion: baseline.version };
     for (const key of textKeys) {
       if (draft[key].trim() !== initial[key].trim()) patch[key] = draft[key].trim() || null;
+    }
+    try {
+      if (JSON.stringify(draft.anniversary) !== JSON.stringify(initial.anniversary))
+        patch.ancestralAnniversary = draftToDate(draft.anniversary, 'Ngày giỗ tổ');
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+      setDateError(error.message);
+      return;
     }
     if (Object.keys(patch).length === 1) {
       close();
@@ -208,6 +219,20 @@ function HeritageEditor({
             onChange={(event) => setDraft({ ...draft, founderNote: event.target.value })}
           />
         </label>
+        <GenealogyDateField
+          label="Ngày giỗ tổ"
+          kind={
+            initial.anniversary.year || initial.anniversary.qualifier !== 'EXACT'
+              ? 'date'
+              : 'anniversary'
+          }
+          value={draft.anniversary}
+          error={dateError}
+          onChange={(anniversary) => {
+            setDraft({ ...draft, anniversary });
+            setDateError('');
+          }}
+        />
         <label className="privacy-field">
           <span>{textFields.sourceNote}</span>
           <textarea
