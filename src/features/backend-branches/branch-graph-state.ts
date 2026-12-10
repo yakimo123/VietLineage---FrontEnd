@@ -445,6 +445,30 @@ export function projectBranchCanvas(state: BranchCanvasState): ProjectedBranchCa
     }
   }
 
+  // A co-parent can be a separate traversal root in the server overview. Use
+  // the returned parent-child edges to keep closed branches folded on the canvas.
+  const childrenByParent = new Map<number, number[]>();
+  for (const edge of validEdges) {
+    if (edge.type !== 'PARENT_CHILD') continue;
+    const children = childrenByParent.get(edge.fromMemberId) ?? [];
+    children.push(edge.toMemberId);
+    childrenByParent.set(edge.fromMemberId, children);
+  }
+  const openRoots = new Set<number>();
+  const pendingHidden: number[] = [];
+  for (const { marker } of rawByBranch.values()) {
+    if (openBranchSet.has(marker.branchId)) openRoots.add(marker.rootMemberId);
+    else pendingHidden.push(...(childrenByParent.get(marker.rootMemberId) ?? []));
+  }
+  const hidden = new Set<number>();
+  for (let index = 0; index < pendingHidden.length; index++) {
+    const memberId = pendingHidden[index]!;
+    if (hidden.has(memberId) || openRoots.has(memberId)) continue;
+    hidden.add(memberId);
+    pendingHidden.push(...(childrenByParent.get(memberId) ?? []));
+  }
+  for (const memberId of hidden) nodesById.delete(memberId);
+
   const markersByBranch = new Map<number, ProjectedBranchMarker>();
   const markersByRoot = new Map<number, ProjectedBranchMarker>();
 
@@ -458,7 +482,7 @@ export function projectBranchCanvas(state: BranchCanvasState): ProjectedBranchCa
       rootMemberId: marker.rootMemberId,
       parentBranchId: marker.parentBranchId,
       isOpen,
-      canExpand: !isOpen && marker.expandable,
+      canExpand: !isOpen && (marker.expandable || childrenByParent.has(marker.rootMemberId)),
       canCollapse: isOpen,
       sourceSliceId,
     };
@@ -572,7 +596,9 @@ export function projectBranchCanvas(state: BranchCanvasState): ProjectedBranchCa
     direction: 'DESCENDANTS',
     depth: state.overview.graph.depth,
     nodes: [...nodesById.values()],
-    edges: validEdges,
+    edges: validEdges.filter(
+      (edge) => !hidden.has(edge.fromMemberId) && !hidden.has(edge.toMemberId),
+    ),
     limitReached,
     hasMore,
     completeness,

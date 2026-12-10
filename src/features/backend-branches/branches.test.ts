@@ -189,6 +189,27 @@ describe('branch-graph slice state machine', () => {
     expansion: null,
   };
 
+  it('hides descendants reached through a co-parent until their named branch opens', () => {
+    const graph = {
+      ...overview.graph,
+      nodes: [...overview.graph.nodes, person(130, 'Con ông A'), person(201, 'Con ông B')],
+      edges: [...overview.graph.edges, parentEdge(902, 120, 130), parentEdge(911, 200, 201)],
+    };
+    const state = createBranchCanvasState(7, {
+      ...overview,
+      graph,
+      branches: overview.branches.map((marker) => ({ ...marker, expandable: false })),
+    });
+    const closed = projectBranchCanvas(state);
+    expect(closed.graph.nodes.map((node) => node.id)).toEqual([100, 120, 200]);
+    expect(closed.markersByBranch.get(14)?.canExpand).toBe(true);
+    const result = applyExpandedBranchSlice(state, 14, null, slice14);
+    if (result.kind !== 'applied') throw new Error(result.kind);
+    const opened = projectBranchCanvas(result.state);
+    expect(opened.graph.nodes.map((node) => node.id)).toEqual([100, 120, 200, 130]);
+    expect(opened.graph.edges.some((edge) => edge.toMemberId === 201)).toBe(false);
+  });
+
   const slice15: BranchGraphResponse = {
     branchId: 15,
     branchVersion: 0,
