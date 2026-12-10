@@ -5,18 +5,24 @@ import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { useApiClan } from '@/features/backend-workspace/clan-context';
 import {
   applyExpandedBranchSlice,
+  applyMemberExpansionSlice,
+  applyRootPageSlice,
   collapseAllBranchSlices,
   collapseBranchSlice,
   createBranchCanvasState,
+  memberCursorKey,
   projectBranchCanvas,
   type BranchCanvasState,
+  type ProjectedBranchCanvas,
 } from './branch-graph-state';
 import {
   DEFAULT_BRANCH_EXPAND_DEPTH,
   DEFAULT_BRANCH_MAX_EDGES,
   DEFAULT_BRANCH_MAX_NODES,
   DEFAULT_BRANCH_OVERVIEW_DEPTH,
+  DEFAULT_MEMBER_EXPAND_LIMIT,
   type BranchStatus,
+  type MemberExpansionKind,
 } from './model';
 import { branchesRepository } from './repository';
 
@@ -175,11 +181,14 @@ export type UseBranchGraphControllerOptions = {
   expandDepth?: number;
   maxNodes?: number;
   maxEdges?: number;
+  memberExpandLimit?: number;
 };
 
 /**
- * Manages `/branch-graph` overview + interactive `/branches/{branchId}/graph` slice expansion/collapse
- * with strict session/scope isolation, `AbortController` cancellation, and `graph.version` consistency.
+ * Manages `/branch-graph` overview, root cursor pagination (`afterRootId`), interactive
+ * `/branches/{branchId}/graph` slice expansion/collapse, and per-member relationship continuation
+ * (`/branch-graph/members/{memberId}/expand`) with strict session/scope isolation,
+ * `AbortController` cancellation, `403`/`404` cache purge, and `graph.version` consistency.
  */
 export function useBranchGraphController({
   treeId,
@@ -189,8 +198,9 @@ export function useBranchGraphController({
   expandDepth = DEFAULT_BRANCH_EXPAND_DEPTH,
   maxNodes = DEFAULT_BRANCH_MAX_NODES,
   maxEdges = DEFAULT_BRANCH_MAX_EDGES,
+  memberExpandLimit = DEFAULT_MEMBER_EXPAND_LIMIT,
 }: UseBranchGraphControllerOptions) {
-  const { userId } = useApiClan();
+  const { userId, refresh } = useApiClan();
   const client = useQueryClient();
   const scopeSignature = `${userId}:${treeId}:${focusMemberId ?? 'roots'}:${overviewDepth}:${expandDepth}:${maxNodes}:${maxEdges}`;
 
@@ -219,27 +229,46 @@ export function useBranchGraphController({
     state: BranchCanvasState;
   } | null>(null);
   const [expandingIds, setExpandingIds] = useState<ReadonlySet<number>>(() => new Set());
+  const [expandingMemberKeys, setExpandingMemberKeys] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [loadingMoreRoots, setLoadingMoreRoots] = useState(false);
   const [sliceNotice, setSliceNotice] = useState<string | null>(null);
   const [sliceError, setSliceError] = useState<unknown>(null);
 
   const generationRef = useRef(0);
-  const inflightRef = useRef<Map<number, AbortController>>(new Map());
-  const pendingReopenRef = useRef<number | null>(null);
+  const inflightBranchesRef = useRef<Map<number, AbortController>>(new Map());
+  const inflightMembersRef = useRef<
+    Map<string, { controller: AbortController; openedFrom: number | null }>
+  >(new Map());
+  const inflightRootsRef = useRef<AbortController | null>(null);
   const stateRef = useRef<BranchCanvasState | null>(null);
+  const projectedRef = useRef<ProjectedBranchCanvas | null>(null);
 
   const abortAllInflight = useCallback(() => {
-    for (const controller of inflightRef.current.values()) {
+    for (const controller of inflightBranchesRef.current.values()) {
       controller.abort();
     }
-    inflightRef.current.clear();
+    inflightBranchesRef.current.clear();
     setExpandingIds(new Set());
+
+    for (const entry of inflightMembersRef.current.values()) {
+      entry.controller.abort();
+    }
+    inflightMembersRef.current.clear();
+    setExpandingMemberKeys(new Set());
+
+    if (inflightRootsRef.current) {
+      inflightRootsRef.current.abort();
+      inflightRootsRef.current = null;
+    }
+    setLoadingMoreRoots(false);
   }, []);
 
-  // Reset slices & cancel in-flight slice requests whenever scope or enabled flag changes.
+  // Reset slices & cancel in-flight requests whenever scope or enabled flag changes.
   useEffect(() => {
     generationRef.current += 1;
     abortAllInflight();
-    pendingReopenRef.current = null;
     setSliceError(null);
     setSliceNotice(null);
     setCanvasState(null);
@@ -288,14 +317,90 @@ export function useBranchGraphController({
     () => (effectiveState ? projectBranchCanvas(effectiveState) : null),
     [effectiveState],
   );
+  projectedRef.current = projected;
+
+  /**
+   * Discards all slices and stale cursors and reloads fresh `/branch-graph` overview.
+   * Never reuses old relationship or root cursors on the new tree version (spec §8 & §9).
+   */
+  const resyncFreshOverview = useCallback(
+    async (startGen: number, startEpoch: number, noticeMessage: string) => {
+      abortAllInflight();
+      setSliceNotice('Dữ liệu cây gia phả vừa có cập nhật mới; đang đồng bộ lại tổng quan…');
+      const refreshed = await overviewQuery.refetch();
+      if (
+        generationRef.current !== startGen ||
+        tokenSessionEpoch() !== startEpoch ||
+        !refreshed.data
+      ) {
+        return null;
+      }
+      const freshBase = createBranchCanvasState(treeId, refreshed.data);
+      setCanvasState({ scope: scopeSignature, state: freshBase });
+      stateRef.current = freshBase;
+      setSliceNotice(noticeMessage);
+      return { refreshed: refreshed.data, freshBase };
+    },
+    [abortAllInflight, overviewQuery, scopeSignature, treeId],
+  );
+
+  /**
+   * Purges cached branch/graph data when access is revoked (`403`) or a resource is no longer
+   * readable (`404`) so hidden data is never restored from cache (spec §8 & §9).
+   */
+  const purgeRevokedOrMissingCache = useCallback(
+    async (error: ApiError) => {
+      abortAllInflight();
+      setCanvasState(null);
+      const overviewKey = branchKeys.overviewGraph(
+        userId,
+        treeId,
+        focusMemberId,
+        overviewDepth,
+        maxNodes,
+        maxEdges,
+      );
+      client.removeQueries({
+        predicate: (query) => {
+          const key = query.queryKey;
+          const isTreeBranchCache =
+            key[0] === 'api' &&
+            key[1] === userId &&
+            key[2] === 'family-branches' &&
+            key[3] === treeId;
+          if (!isTreeBranchCache) return false;
+          // Keep the active overview query observer mounted so `overviewQuery.refetch()` updates screen.
+          return JSON.stringify(key) !== JSON.stringify(overviewKey);
+        },
+      });
+      if (error.status === 403) {
+        refresh();
+      }
+      void overviewQuery.refetch();
+    },
+    [
+      abortAllInflight,
+      client,
+      focusMemberId,
+      maxEdges,
+      maxNodes,
+      overviewDepth,
+      overviewQuery,
+      refresh,
+      treeId,
+      userId,
+    ],
+  );
 
   const expandBranch = useCallback(
     async (branchId: number, openedFrom: number | null) => {
-      if (!enabled || inflightRef.current.has(branchId)) return;
+      if (!enabled || inflightBranchesRef.current.has(branchId)) return;
+      const initial = stateRef.current;
+      if (!initial) return;
       const startGen = generationRef.current;
       const startEpoch = tokenSessionEpoch();
       const controller = new AbortController();
-      inflightRef.current.set(branchId, controller);
+      inflightBranchesRef.current.set(branchId, controller);
       setExpandingIds((prev) => new Set([...prev, branchId]));
       setSliceError(null);
 
@@ -303,7 +408,12 @@ export function useBranchGraphController({
         const slice = await branchesRepository.expandBranchGraph(
           treeId,
           branchId,
-          { depth: expandDepth, maxNodes, maxEdges },
+          {
+            depth: expandDepth,
+            maxNodes,
+            maxEdges,
+            expectedVersion: initial.overview.graph.version,
+          },
           controller.signal,
         );
         if (
@@ -321,54 +431,91 @@ export function useBranchGraphController({
           setCanvasState({ scope: scopeSignature, state: outcome.state });
           setSliceNotice(null);
         } else if (outcome.kind === 'version-mismatch') {
-          // Tree version changed: discard old slices, reload overview, then re-open if still valid.
-          abortAllInflight();
-          pendingReopenRef.current = branchId;
-          setSliceNotice(
-            'Dữ liệu cây gia phả vừa có cập nhật mới; đang đồng bộ lại tổng quan các chi…',
+          const resynced = await resyncFreshOverview(
+            startGen,
+            startEpoch,
+            'Đã đồng bộ sơ đồ theo dữ liệu cây mới nhất.',
           );
-          const refreshed = await overviewQuery.refetch();
-          if (
-            generationRef.current !== startGen ||
-            tokenSessionEpoch() !== startEpoch ||
-            !refreshed.data
-          ) {
-            return;
-          }
-          const freshBase = createBranchCanvasState(treeId, refreshed.data);
-          setCanvasState({ scope: scopeSignature, state: freshBase });
-          stateRef.current = freshBase;
-          const markerInFresh = refreshed.data.branches.find((m) => m.branchId === branchId);
+          if (!resynced) return;
+          const markerInFresh = resynced.refreshed.branches.find((m) => m.branchId === branchId);
           if (markerInFresh && markerInFresh.expandable) {
             const retrySlice = await branchesRepository.expandBranchGraph(treeId, branchId, {
               depth: expandDepth,
               maxNodes,
               maxEdges,
+              expectedVersion: resynced.refreshed.graph.version,
             });
             if (
               generationRef.current === startGen &&
               tokenSessionEpoch() === startEpoch &&
-              retrySlice.graph.version === refreshed.data.graph.version
+              retrySlice.graph.version === resynced.refreshed.graph.version
             ) {
-              const retried = applyExpandedBranchSlice(freshBase, branchId, null, retrySlice);
+              const retried = applyExpandedBranchSlice(
+                resynced.freshBase,
+                branchId,
+                null,
+                retrySlice,
+              );
               if (retried.kind === 'applied') {
                 setCanvasState({ scope: scopeSignature, state: retried.state });
               }
             }
           }
-          setSliceNotice('Đã đồng bộ sơ đồ theo dữ liệu cây mới nhất.');
         }
       } catch (error) {
         if (controller.signal.aborted || generationRef.current !== startGen) return;
+        if (
+          error instanceof ApiError &&
+          error.status === 409 &&
+          error.errorCode === 'VERSION_CONFLICT'
+        ) {
+          const resynced = await resyncFreshOverview(
+            startGen,
+            startEpoch,
+            'Đã đồng bộ sơ đồ theo dữ liệu cây mới nhất.',
+          );
+          if (resynced) {
+            const markerInFresh = resynced.refreshed.branches.find((m) => m.branchId === branchId);
+            if (markerInFresh && markerInFresh.expandable) {
+              try {
+                const retrySlice = await branchesRepository.expandBranchGraph(treeId, branchId, {
+                  depth: expandDepth,
+                  maxNodes,
+                  maxEdges,
+                  expectedVersion: resynced.refreshed.graph.version,
+                });
+                if (
+                  generationRef.current === startGen &&
+                  tokenSessionEpoch() === startEpoch &&
+                  retrySlice.graph.version === resynced.refreshed.graph.version
+                ) {
+                  const retried = applyExpandedBranchSlice(
+                    resynced.freshBase,
+                    branchId,
+                    null,
+                    retrySlice,
+                  );
+                  if (retried.kind === 'applied') {
+                    setCanvasState({ scope: scopeSignature, state: retried.state });
+                  }
+                }
+              } catch (retryErr) {
+                setSliceError(retryErr);
+              }
+            }
+          }
+          return;
+        }
         setSliceError(error);
-        if (error instanceof ApiError && [403, 404, 409].includes(error.status)) {
-          // Remove stale cached state on permission loss, missing branch, or non-expandable branch.
+        if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
+          await purgeRevokedOrMissingCache(error);
+        } else if (error instanceof ApiError && error.status === 409) {
           await client.invalidateQueries({ queryKey: branchKeys.treeRoot(userId, treeId) });
           void overviewQuery.refetch();
         }
       } finally {
-        if (inflightRef.current.get(branchId) === controller) {
-          inflightRef.current.delete(branchId);
+        if (inflightBranchesRef.current.get(branchId) === controller) {
+          inflightBranchesRef.current.delete(branchId);
         }
         setExpandingIds((prev) => {
           if (!prev.has(branchId)) return prev;
@@ -379,29 +526,219 @@ export function useBranchGraphController({
       }
     },
     [
-      abortAllInflight,
       client,
       enabled,
       expandDepth,
       maxEdges,
       maxNodes,
       overviewQuery,
+      purgeRevokedOrMissingCache,
+      resyncFreshOverview,
       scopeSignature,
       treeId,
       userId,
     ],
   );
 
+  const expandMemberContinuation = useCallback(
+    async (memberId: number, kind: MemberExpansionKind) => {
+      const key = memberCursorKey(memberId, kind);
+      if (!enabled || inflightMembersRef.current.has(key)) return;
+      const current = stateRef.current;
+      const currentProjected = projectedRef.current;
+      if (!current || !currentProjected) return;
+
+      const cont = currentProjected.continuationsByMember.get(memberId);
+      const cursor =
+        kind === 'CHILDREN'
+          ? (cont?.childrenAfterRelationshipId ?? null)
+          : (cont?.partnersAfterRelationshipId ?? null);
+      // Note: `0` is a valid cursor — only `null` means there is nothing to expand!
+      if (cursor === null) return;
+
+      const openedFrom = cont?.sourceSliceId ?? null;
+      const startGen = generationRef.current;
+      const startEpoch = tokenSessionEpoch();
+      const controller = new AbortController();
+      inflightMembersRef.current.set(key, { controller, openedFrom });
+      setExpandingMemberKeys((prev) => new Set([...prev, key]));
+      setSliceError(null);
+
+      try {
+        const slice = await branchesRepository.expandMemberGraph(
+          treeId,
+          memberId,
+          {
+            kind,
+            expectedVersion: current.overview.graph.version,
+            afterRelationshipId: cursor,
+            limit: memberExpandLimit,
+          },
+          controller.signal,
+        );
+        if (
+          controller.signal.aborted ||
+          generationRef.current !== startGen ||
+          tokenSessionEpoch() !== startEpoch
+        ) {
+          return;
+        }
+        const latest = stateRef.current;
+        if (!latest) return;
+
+        const outcome = applyMemberExpansionSlice(
+          latest,
+          memberId,
+          kind,
+          cursor,
+          openedFrom,
+          slice,
+        );
+        if (outcome.kind === 'applied') {
+          setCanvasState({ scope: scopeSignature, state: outcome.state });
+          setSliceNotice(null);
+        } else if (outcome.kind === 'version-mismatch') {
+          await resyncFreshOverview(
+            startGen,
+            startEpoch,
+            'Dữ liệu cây gia phả vừa thay đổi; đã bỏ vị trí tải cũ và làm mới tổng quan từ đầu.',
+          );
+        }
+      } catch (error) {
+        if (controller.signal.aborted || generationRef.current !== startGen) return;
+        if (error instanceof ApiError && error.status === 409) {
+          await resyncFreshOverview(
+            startGen,
+            startEpoch,
+            'Dữ liệu cây gia phả vừa thay đổi; đã bỏ vị trí tải cũ và làm mới tổng quan từ đầu.',
+          );
+          return;
+        }
+        setSliceError(error);
+        if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
+          await purgeRevokedOrMissingCache(error);
+        }
+      } finally {
+        if (inflightMembersRef.current.get(key)?.controller === controller) {
+          inflightMembersRef.current.delete(key);
+        }
+        setExpandingMemberKeys((prev) => {
+          if (!prev.has(key)) return prev;
+          const next = new Set(prev);
+          next.delete(key);
+          return next;
+        });
+      }
+    },
+    [
+      enabled,
+      memberExpandLimit,
+      purgeRevokedOrMissingCache,
+      resyncFreshOverview,
+      scopeSignature,
+      treeId,
+    ],
+  );
+
+  const loadMoreRoots = useCallback(async () => {
+    if (!enabled || inflightRootsRef.current !== null || focusMemberId !== null) return;
+    const current = stateRef.current;
+    const currentProjected = projectedRef.current;
+    if (!current || !currentProjected) return;
+    const afterRootId = currentProjected.nextRootAfterId;
+    if (afterRootId === null || afterRootId <= 0) return;
+
+    const startGen = generationRef.current;
+    const startEpoch = tokenSessionEpoch();
+    const controller = new AbortController();
+    inflightRootsRef.current = controller;
+    setLoadingMoreRoots(true);
+    setSliceError(null);
+
+    try {
+      const pageSlice = await branchesRepository.overviewGraph(
+        treeId,
+        {
+          depth: overviewDepth,
+          maxNodes,
+          maxEdges,
+          expectedVersion: current.overview.graph.version,
+          afterRootId,
+        },
+        controller.signal,
+      );
+      if (
+        controller.signal.aborted ||
+        generationRef.current !== startGen ||
+        tokenSessionEpoch() !== startEpoch
+      ) {
+        return;
+      }
+      const latest = stateRef.current;
+      if (!latest) return;
+
+      const outcome = applyRootPageSlice(latest, afterRootId, pageSlice);
+      if (outcome.kind === 'applied') {
+        setCanvasState({ scope: scopeSignature, state: outcome.state });
+        setSliceNotice(null);
+      } else if (outcome.kind === 'version-mismatch') {
+        await resyncFreshOverview(
+          startGen,
+          startEpoch,
+          'Dữ liệu cây gia phả vừa thay đổi; đã làm mới lại danh sách các nhánh gốc.',
+        );
+      }
+    } catch (error) {
+      if (controller.signal.aborted || generationRef.current !== startGen) return;
+      if (error instanceof ApiError && error.status === 409) {
+        await resyncFreshOverview(
+          startGen,
+          startEpoch,
+          'Dữ liệu cây gia phả vừa thay đổi; đã làm mới lại danh sách các nhánh gốc.',
+        );
+        return;
+      }
+      setSliceError(error);
+      if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
+        await purgeRevokedOrMissingCache(error);
+      }
+    } finally {
+      if (inflightRootsRef.current === controller) {
+        inflightRootsRef.current = null;
+      }
+      setLoadingMoreRoots(false);
+    }
+  }, [
+    enabled,
+    focusMemberId,
+    maxEdges,
+    maxNodes,
+    overviewDepth,
+    purgeRevokedOrMissingCache,
+    resyncFreshOverview,
+    scopeSignature,
+    treeId,
+  ]);
+
   const collapseBranch = useCallback(
     (branchId: number) => {
       const current = stateRef.current;
       if (!current) return;
       const { state: nextState, removedBranchIds } = collapseBranchSlice(current, branchId);
+      const removedSet = new Set(removedBranchIds);
       for (const id of removedBranchIds) {
-        const ctrl = inflightRef.current.get(id);
+        const ctrl = inflightBranchesRef.current.get(id);
         if (ctrl) {
           ctrl.abort();
-          inflightRef.current.delete(id);
+          inflightBranchesRef.current.delete(id);
+        }
+      }
+      const abortedMemberKeys: string[] = [];
+      for (const [mKey, entry] of inflightMembersRef.current) {
+        if (entry.openedFrom !== null && removedSet.has(entry.openedFrom)) {
+          entry.controller.abort();
+          inflightMembersRef.current.delete(mKey);
+          abortedMemberKeys.push(mKey);
         }
       }
       if (removedBranchIds.length > 0) {
@@ -410,6 +747,13 @@ export function useBranchGraphController({
           for (const id of removedBranchIds) next.delete(id);
           return next;
         });
+        if (abortedMemberKeys.length > 0) {
+          setExpandingMemberKeys((prev) => {
+            const next = new Set(prev);
+            for (const mKey of abortedMemberKeys) next.delete(mKey);
+            return next;
+          });
+        }
         setCanvasState({ scope: scopeSignature, state: nextState });
       }
     },
@@ -440,10 +784,14 @@ export function useBranchGraphController({
     overviewQuery,
     projected,
     expandingIds,
+    expandingMemberKeys,
+    loadingMoreRoots,
     sliceNotice,
     sliceError,
     clearSliceError: () => setSliceError(null),
     expandBranch,
+    expandMemberContinuation,
+    loadMoreRoots,
     collapseBranch,
     collapseAll,
     toggleBranchMarker,

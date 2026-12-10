@@ -141,7 +141,9 @@ test('owner creates branch from card, expands/collapses nested slices, reconcile
     },
     'GET /family-trees/3/branch-graph': async (route, call) => {
       expect([...call.query.keys()].sort()).toEqual(['depth', 'maxEdges', 'maxNodes']);
-      expect(call.query.get('depth')).toBe('5');
+      expect(call.query.get('depth')).toBe('2');
+      expect(call.query.get('maxNodes')).toBe('200');
+      expect(call.query.get('maxEdges')).toBe('400');
       await route.fulfill({
         status: 200,
         json: envelope(200, {
@@ -152,7 +154,7 @@ test('owner creates branch from card, expands/collapses nested slices, reconcile
             version: 25,
             focusMemberId: null,
             direction: 'DESCENDANTS',
-            depth: 5,
+            depth: 2,
             nodes: [node(1, 'Cụ Thủy Tổ', 1910), node(9, 'Ông Trưởng Chi', 1940)],
             edges: [edge(501, 1, 9)],
             limitReached: false,
@@ -174,7 +176,14 @@ test('owner creates branch from card, expands/collapses nested slices, reconcile
       });
     },
     'GET /family-trees/3/branches/14/graph': async (route, call) => {
-      expect([...call.query.keys()].sort()).toEqual(['depth', 'maxEdges', 'maxNodes']);
+      expect([...call.query.keys()].sort()).toEqual([
+        'depth',
+        'expectedVersion',
+        'maxEdges',
+        'maxNodes',
+      ]);
+      expect(call.query.get('depth')).toBe('2');
+      expect(call.query.get('expectedVersion')).toBe('25');
       const mainBranch = branches.find((b) => b.id === 14)!;
       await route.fulfill({
         status: 200,
@@ -434,8 +443,8 @@ test('tree with anchored active branch auto-opens in 6-generation branch view an
   await signIn(page, rec);
   await go(page, '/tree');
 
-  // Auto-switched to Theo chi (thu gọn) showing 6 generations (depth=5)
-  await expect(page.getByText(/Xem theo chi: tổng quan tối đa 6 đời/)).toBeVisible();
+  // Auto-switched to Theo chi (thu gọn) showing root + 2 descendant levels (depth=2)
+  await expect(page.getByText(/Xem theo chi: người gốc và tối đa 2 thế hệ dưới/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mở Chi cả' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('branch-canvas-1280x720.png') });
 
@@ -590,7 +599,7 @@ test('manager and branch head remain read-only for branch management, unanchored
 
   // Unanchored branch 19 has NO marker on canvas; SCOPE_COMPLETE + hasMore=true shows honest partial note
   await expect(
-    page.getByText(/Còn chi đang thu gọn hoặc nhánh vượt độ sâu hiện tại/),
+    page.getByText(/Còn chi đang thu gọn, nhánh gốc khác hoặc quan hệ vượt độ sâu hiện tại/),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: /Chi chưa gắn gốc/ })).toHaveCount(0);
 
@@ -612,5 +621,464 @@ test('manager and branch head remain read-only for branch management, unanchored
   await expect(page.getByText('Con Ông Trưởng Chi')).toBeVisible();
   expect(overviewCalls).toBe(2);
   await expect(page.getByText(/Đang chạm giới hạn tải:/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('dedicated sidebar tab /branches manages branches across trees, archives/restores, and opens branch on tree canvas', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const errors = watchConsole(page);
+  const rec = recording('owner');
+
+  type StoredBranch = {
+    id: number;
+    treeId: number;
+    version: number;
+    name: string;
+    description: string | null;
+    rootMemberId: number | null;
+    parentBranchId: number | null;
+    status: 'ACTIVE' | 'ARCHIVED';
+    headUserId: number | null;
+    leadershipVersion: number;
+  };
+  const branches: StoredBranch[] = [
+    {
+      id: 14,
+      treeId: 3,
+      version: 1,
+      name: 'Chi cả',
+      description: 'Nhánh trưởng tại quê gốc',
+      rootMemberId: 9,
+      parentBranchId: null,
+      status: 'ACTIVE',
+      headUserId: null,
+      leadershipVersion: 0,
+    },
+  ];
+  const patchCalls: unknown[] = [];
+
+  await serve(page, rec, {
+    'GET /family-trees/3/branches': async (route) => {
+      const url = new URL(route.request().url());
+      const status = url.searchParams.get('status');
+      const filtered = branches.filter((item) => !status || item.status === status);
+      await route.fulfill({ status: 200, json: envelope(200, paged(filtered)) });
+    },
+    'POST /family-trees/3/branches': async (route, call) => {
+      const body = call.body as {
+        name: string;
+        description?: string;
+        rootMemberId?: number;
+        parentBranchId?: number;
+      };
+      const created: StoredBranch = {
+        id: 22,
+        treeId: 3,
+        version: 0,
+        name: body.name,
+        description: body.description ?? null,
+        rootMemberId: body.rootMemberId ?? null,
+        parentBranchId: body.parentBranchId ?? null,
+        status: 'ACTIVE',
+        headUserId: null,
+        leadershipVersion: 0,
+      };
+      branches.push(created);
+      await route.fulfill({ status: 201, json: envelope(200, created) });
+    },
+    'PATCH /family-trees/3/branches/22': async (route, call) => {
+      patchCalls.push(call.body);
+      const body = call.body as { expectedVersion: number; status?: 'ACTIVE' | 'ARCHIVED' };
+      const target = branches.find((item) => item.id === 22)!;
+      if (body.status) target.status = body.status;
+      target.version = body.expectedVersion + 1;
+      await route.fulfill({ status: 200, json: envelope(200, target) });
+    },
+    'GET /family-trees/3/branch-graph': answer(200, {
+      branchId: null,
+      branchVersion: null,
+      graph: {
+        treeId: 3,
+        version: 10,
+        focusMemberId: null,
+        direction: 'DESCENDANTS',
+        depth: 5,
+        nodes: [node(1, 'Cụ Tổ', 1910), node(9, 'Ông Trưởng Chi', 1940)],
+        edges: [edge(501, 1, 9)],
+        limitReached: false,
+        hasMore: true,
+        completeness: 'SCOPE_COMPLETE',
+      },
+      branches: [
+        {
+          branchId: 14,
+          version: 1,
+          name: 'Chi cả',
+          rootMemberId: 9,
+          parentBranchId: null,
+          collapsed: true,
+          expandable: true,
+        },
+      ],
+    }),
+  });
+
+  await signIn(page, rec);
+  const sidebar = page.locator('aside.desktop-sidebar');
+  await sidebar.getByRole('link', { name: 'Quản lý chi', exact: true }).click();
+  await expect(page).toHaveURL(/\/branches$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Quản lý chi gia phả' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Chi cả' })).toBeVisible();
+
+  // Create a sub-branch directly from the dedicated /branches page
+  await page.getByRole('button', { name: 'Tạo chi mới' }).click();
+  const createDialog = page.getByRole('dialog', { name: /Tạo chi mới/ });
+  await createDialog.getByLabel(/Tên chi/).fill('Chi thứ hai');
+  await createDialog.getByLabel(/Chi cha trong cùng cây/).selectOption('14');
+  await createDialog.getByRole('button', { name: 'Tạo chi' }).click();
+  await expect(page.getByText(/Đã tạo chi “Chi thứ hai”/)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Chi thứ hai' })).toBeVisible();
+
+  // Archive and verify badge updates immediately without leaving /branches
+  await page.getByRole('button', { name: 'Lưu trữ Chi thứ hai' }).click();
+  const confirmArchive = page.getByRole('dialog', { name: /Lưu trữ chi “Chi thứ hai”/ });
+  await confirmArchive.getByRole('button', { name: 'Lưu trữ chi' }).click();
+  expect(patchCalls).toEqual([{ expectedVersion: 0, status: 'ARCHIVED' }]);
+  await expect(page.getByText(/Đã lưu trữ chi “Chi thứ hai”/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Khôi phục Chi thứ hai' })).toBeVisible();
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  const visibleCopy = await page.locator('main').innerText();
+  expect(visibleCopy).not.toMatch(technicalWords);
+  expect(visibleCopy).not.toMatch(technicalCodes);
+
+  // Jump straight to the tree canvas focused on Chi cả
+  await page.getByRole('button', { name: 'Xem trên sơ đồ' }).first().click();
+  await expect(page).toHaveURL(/\/tree\?.*view=branches.*branchId=14/);
+  expect(errors).toEqual([]);
+});
+
+test('10/12 continuation & root cursor: avoids full-tree snapshot, paginates cursor 0 -> next -> null, loads disconnected roots, and discards stale cursors on 409', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const errors = watchConsole(page);
+  const rec = recording('member');
+  let fullGraphCalls = 0;
+  let siblingOrderCalls = 0;
+  let treeVersion = 25;
+  const expandQueries: string[] = [];
+  const rootQueries: string[] = [];
+
+  await serve(page, rec, {
+    'GET /family-trees/3/graph': async (route) => {
+      fullGraphCalls += 1;
+      await route.fulfill({
+        status: 200,
+        json: envelope(200, {
+          treeId: 3,
+          version: treeVersion,
+          focusMemberId: null,
+          direction: 'FAMILY',
+          depth: 0,
+          nodes: [],
+          edges: [],
+          limitReached: false,
+          hasMore: false,
+          completeness: 'SCOPE_COMPLETE',
+        }),
+      });
+    },
+    'GET /family-trees/3/sibling-orders': async (route) => {
+      siblingOrderCalls += 1;
+      await route.fulfill({ status: 200, json: envelope(200, paged([])) });
+    },
+    'GET /family-trees/3/branches': answer(
+      200,
+      paged([
+        {
+          id: 14,
+          treeId: 3,
+          version: 1,
+          name: 'Chi cả',
+          description: null,
+          rootMemberId: 9,
+          parentBranchId: null,
+          status: 'ACTIVE',
+          headUserId: null,
+          leadershipVersion: 0,
+        },
+      ]),
+    ),
+    'GET /family-trees/3/branch-graph': async (route, call) => {
+      rootQueries.push(call.query.toString());
+      const afterRootId = Number(call.query.get('afterRootId') ?? '0');
+      if (afterRootId === 50) {
+        expect(call.query.get('expectedVersion')).toBe('25');
+        await route.fulfill({
+          status: 200,
+          json: envelope(200, {
+            branchId: null,
+            branchVersion: null,
+            graph: {
+              treeId: 3,
+              version: treeVersion,
+              focusMemberId: null,
+              direction: 'DESCENDANTS',
+              depth: 2,
+              nodes: [node(80, 'Cụ Nhánh Rời Thứ Hai', 1915)],
+              edges: [],
+              limitReached: false,
+              hasMore: false,
+              completeness: 'SCOPE_COMPLETE',
+            },
+            branches: [],
+            continuations: [
+              {
+                memberId: 80,
+                childrenAfterRelationshipId: 10,
+                partnersAfterRelationshipId: null,
+              },
+            ],
+            nextRootAfterId: null,
+            expansion: null,
+          }),
+        });
+        return;
+      }
+
+      await route.fulfill({
+        status: 200,
+        json: envelope(200, {
+          branchId: null,
+          branchVersion: null,
+          graph: {
+            treeId: 3,
+            version: treeVersion,
+            focusMemberId: null,
+            direction: 'DESCENDANTS',
+            depth: 2,
+            nodes: [
+              node(1, 'Cụ Tổ Gốc Đầu', 1910),
+              node(9, 'Ông Trưởng Chi', 1940),
+              node(20, 'Ông Chưa Gắn Chi', 1945),
+            ],
+            edges: [edge(501, 1, 9), edge(502, 1, 20)],
+            limitReached: false,
+            hasMore: true,
+            completeness: 'SCOPE_COMPLETE',
+          },
+          branches: [
+            {
+              branchId: 14,
+              version: 1,
+              name: 'Chi cả',
+              rootMemberId: 9,
+              parentBranchId: null,
+              collapsed: true,
+              expandable: true,
+            },
+          ],
+          continuations:
+            treeVersion === 25
+              ? [
+                  // Cursor 0 is valid!
+                  {
+                    memberId: 20,
+                    childrenAfterRelationshipId: 0,
+                    partnersAfterRelationshipId: 0,
+                  },
+                ]
+              : [],
+          nextRootAfterId: treeVersion === 25 ? 50 : null,
+          expansion: null,
+        }),
+      });
+    },
+    'GET /family-trees/3/branch-graph/members/20/expand': async (route, call) => {
+      expandQueries.push(call.query.toString());
+      expect([...call.query.keys()].sort()).toEqual([
+        'afterRelationshipId',
+        'expectedVersion',
+        'kind',
+        'limit',
+      ]);
+      const kind = call.query.get('kind');
+      const cursor = Number(call.query.get('afterRelationshipId'));
+
+      if (kind === 'PARTNERS') {
+        await route.fulfill({
+          status: 200,
+          json: envelope(200, {
+            branchId: null,
+            branchVersion: null,
+            graph: {
+              treeId: 3,
+              version: 25,
+              focusMemberId: 20,
+              direction: 'DESCENDANTS',
+              depth: 1,
+              nodes: [node(20, 'Ông Chưa Gắn Chi', 1945), node(21, 'Bà Phối Ngẫu', 1948)],
+              edges: [
+                {
+                  ...edge(610, 20, 21),
+                  type: 'SPOUSE',
+                  kind: null,
+                  role: null,
+                  partnershipState: 'ACTIVE',
+                },
+              ],
+              limitReached: false,
+              hasMore: false,
+              completeness: 'SCOPE_COMPLETE',
+            },
+            branches: [],
+            continuations: [],
+            nextRootAfterId: null,
+            expansion: {
+              memberId: 20,
+              kind: 'PARTNERS',
+              afterRelationshipId: 0,
+              nextAfterRelationshipId: null,
+            },
+          }),
+        });
+        return;
+      }
+
+      if (cursor === 0) {
+        await route.fulfill({
+          status: 200,
+          json: envelope(200, {
+            branchId: null,
+            branchVersion: null,
+            graph: {
+              treeId: 3,
+              version: 25,
+              focusMemberId: 20,
+              direction: 'DESCENDANTS',
+              depth: 1,
+              nodes: [node(20, 'Ông Chưa Gắn Chi', 1945), node(22, 'Con Đầu Của Ông 20', 1972)],
+              edges: [edge(601, 20, 22)],
+              limitReached: false,
+              hasMore: true,
+              completeness: 'SCOPE_COMPLETE',
+            },
+            branches: [],
+            continuations: [
+              { memberId: 20, childrenAfterRelationshipId: 601, partnersAfterRelationshipId: 0 },
+            ],
+            nextRootAfterId: null,
+            expansion: {
+              memberId: 20,
+              kind: 'CHILDREN',
+              afterRelationshipId: 0,
+              nextAfterRelationshipId: 601,
+            },
+          }),
+        });
+        return;
+      }
+
+      // Page 2 (cursor 601) -> finishes with null
+      await route.fulfill({
+        status: 200,
+        json: envelope(200, {
+          branchId: null,
+          branchVersion: null,
+          graph: {
+            treeId: 3,
+            version: 25,
+            focusMemberId: 20,
+            direction: 'DESCENDANTS',
+            depth: 1,
+            nodes: [node(20, 'Ông Chưa Gắn Chi', 1945), node(23, 'Con Thứ Của Ông 20', 1975)],
+            edges: [edge(602, 20, 23)],
+            limitReached: false,
+            hasMore: false,
+            completeness: 'SCOPE_COMPLETE',
+          },
+          branches: [],
+          continuations: [],
+          nextRootAfterId: null,
+          expansion: {
+            memberId: 20,
+            kind: 'CHILDREN',
+            afterRelationshipId: 601,
+            nextAfterRelationshipId: null,
+          },
+        }),
+      });
+    },
+    'GET /family-trees/3/branch-graph/members/80/expand': async (route) => {
+      // Simulate concurrent tree modification -> 409 VERSION_CONFLICT on stale cursor!
+      treeVersion = 26;
+      await route.fulfill({
+        status: 409,
+        json: envelope(409, null, 'VERSION_CONFLICT'),
+      });
+    },
+  });
+
+  await signIn(page, rec);
+  // Reset counters after /dashboard initial load so we measure requests triggered by /tree itself
+  fullGraphCalls = 0;
+  siblingOrderCalls = 0;
+  await go(page, '/tree');
+
+  // Must NOT load the full 10,000-node /graph snapshot or full /sibling-orders when branch-graph opens!
+  expect(fullGraphCalls).toBe(0);
+  expect(siblingOrderCalls).toBe(0);
+
+  // Cursor 0 renders both + Tải tiếp con and + Phối ngẫu on Ông Chưa Gắn Chi
+  const loadChildrenBtn = page.getByRole('button', { name: 'Tải tiếp con của Ông Chưa Gắn Chi' });
+  const loadPartnersBtn = page.getByRole('button', {
+    name: 'Tải tiếp phối ngẫu của Ông Chưa Gắn Chi',
+  });
+  await expect(loadChildrenBtn).toBeVisible();
+  await expect(loadPartnersBtn).toBeVisible();
+
+  // Page 1 (cursor=0) -> loads Con Đầu Của Ông 20, advances cursor to 601
+  await loadChildrenBtn.click();
+  await expect(page.getByText('Con Đầu Của Ông 20')).toBeVisible();
+  await expect(loadChildrenBtn).toBeVisible();
+
+  // Page 2 (cursor=601) -> loads Con Thứ Của Ông 20, keeps Con Đầu, and hides CHILDREN button (exhausted null)!
+  await loadChildrenBtn.click();
+  await expect(page.getByText('Con Thứ Của Ông 20')).toBeVisible();
+  await expect(page.getByText('Con Đầu Của Ông 20')).toBeVisible();
+  await expect(loadChildrenBtn).toHaveCount(0);
+
+  // Partner cursor (0) is still active independently -> loads Bà Phối Ngẫu, then hides!
+  await loadPartnersBtn.click();
+  await expect(page.getByText('Bà Phối Ngẫu')).toBeVisible();
+  await expect(loadPartnersBtn).toHaveCount(0);
+
+  expect(expandQueries).toEqual([
+    'kind=CHILDREN&expectedVersion=25&afterRelationshipId=0&limit=100',
+    'kind=CHILDREN&expectedVersion=25&afterRelationshipId=601&limit=100',
+    'kind=PARTNERS&expectedVersion=25&afterRelationshipId=0&limit=100',
+  ]);
+
+  // Disconnected root pagination via nextRootAfterId=50
+  const loadRootsBtn = page.getByRole('button', { name: 'Tải thêm nhánh gốc khác' });
+  await expect(loadRootsBtn).toBeVisible();
+  await loadRootsBtn.click();
+  await expect(page.getByText('Cụ Nhánh Rời Thứ Hai')).toBeVisible();
+  await expect(loadRootsBtn).toHaveCount(0);
+
+  // Triggering 409 VERSION_CONFLICT on Cụ Nhánh Rời Thứ Hai discards all old slices/cursors and reloads v26 overview!
+  await page.getByRole('button', { name: 'Tải tiếp con của Cụ Nhánh Rời Thứ Hai' }).click();
+  await expect(page.getByText(/đã bỏ vị trí tải cũ và làm mới tổng quan từ đầu/)).toBeVisible();
+  await expect(page.getByText('Con Đầu Của Ông 20')).toHaveCount(0);
+  await expect(page.getByText('Cụ Nhánh Rời Thứ Hai')).toHaveCount(0);
+
+  expect(fullGraphCalls).toBe(0);
+  expect(siblingOrderCalls).toBe(0);
   expect(errors).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Globe2, KeyRound, PenLine, Plus, ServerCog } from 'lucide-react';
+import { GitBranch, Globe2, KeyRound, PenLine, Plus, ServerCog } from 'lucide-react';
 import { useSession } from '@/features/auth/session';
 import { useQuery } from '@tanstack/react-query';
 import { donationApi } from '@/features/backend-donations/repository';
@@ -22,6 +22,7 @@ const developingPaths = new Set<string>();
 /** Sidebar groups by what people come to do. Only labels and grouping; routes and access stay. */
 const groupOf: Record<string, string> = {
   '/trees': 'Gia phả',
+  '/branches': 'Gia phả',
   '/members': 'Gia phả',
   '/relationships': 'Gia phả',
   '/family-records': 'Gia phả',
@@ -76,11 +77,20 @@ export function apiNavigation(
             ? { ...item, note: 'Đang hoàn thiện' }
             : item,
     );
-  const afterTree = listed.findIndex((item) => item.to === '/family-records') + 1;
+  const afterTreesItem = listed.findIndex((item) => item.to === '/trees') + 1;
+  const withBranches =
+    afterTreesItem > 0
+      ? [
+          ...listed.slice(0, afterTreesItem),
+          { to: '/branches', label: 'Quản lý chi', icon: GitBranch },
+          ...listed.slice(afterTreesItem),
+        ]
+      : [...listed, { to: '/branches', label: 'Quản lý chi', icon: GitBranch }];
+  const afterTree = withBranches.findIndex((item) => item.to === '/family-records') + 1;
   const withWebsite = [
-    ...listed.slice(0, afterTree),
+    ...withBranches.slice(0, afterTree),
     ...websiteItems(isOwner, canManagePosts),
-    ...listed.slice(afterTree),
+    ...withBranches.slice(afterTree),
   ];
   const beforeSettings = withWebsite.findIndex((item) => item.to === '/settings/privacy');
   const withSuccession =

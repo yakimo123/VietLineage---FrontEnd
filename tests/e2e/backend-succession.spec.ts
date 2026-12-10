@@ -142,8 +142,23 @@ test('owner configures primary & backup designation and appoints initial branch 
   await expect(
     page.getByRole('heading', { level: 1, name: 'Kế nhiệm & chuyển giao dự phòng' }),
   ).toBeVisible();
+  await expect(page.getByText('Hội đồng nhiệm kỳ đương nhiệm')).toBeVisible();
+  await expect(page.getByText('Điều kiện mở thời hạn chờ')).toBeVisible();
+  await expect(page.getByText('Thời hạn phản đối bắt buộc')).toHaveCount(0);
+  await expect(page.getByText('Chi đang hoạt động')).toHaveCount(0);
+  await expect(
+    page.getByText(/Hội đồng đương nhiệm chưa đủ 2 thành viên liên kết tài khoản/),
+  ).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Chỉ định kế nhiệm' }).click();
+  await expect(page.getByText('Nhập mã tài khoản thành viên')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Mở hồ sơ chuyển giao' }).first().click();
+  const createDialog = page.getByRole('dialog', {
+    name: 'Mở hồ sơ chuyển giao quyền dự phòng',
+  });
+  await expect(createDialog.getByText('Nhập mã tài khoản thành viên')).toHaveCount(0);
+  await createDialog.getByRole('button', { name: 'Đóng hộp thoại' }).click();
+
   await page.getByLabel('Người kế nhiệm chính (bắt buộc)').selectOption('11');
   await page.getByLabel('Người kế nhiệm dự phòng (không bắt buộc)').selectOption('12');
   await page.getByRole('button', { name: 'Lưu chỉ định kế nhiệm' }).click();
@@ -156,8 +171,8 @@ test('owner configures primary & backup designation and appoints initial branch 
     },
   ]);
   await expect(page.getByText('Đã lưu chỉ định kế nhiệm (đợt #1).')).toBeVisible();
-  await expect(page.getByText('Nguyễn Đình Khôi', { exact: true })).toBeVisible();
-  await expect(page.getByText('Nguyễn Đình Bảo', { exact: true })).toBeVisible();
+  await expect(page.locator('strong', { hasText: 'Nguyễn Đình Khôi' })).toBeVisible();
+  await expect(page.locator('strong', { hasText: 'Nguyễn Đình Bảo' })).toBeVisible();
 
   await page.getByRole('tab', { name: /Chức danh các chi/ }).click();
   await expect(page.getByRole('heading', { name: 'Chi cả' })).toBeVisible();

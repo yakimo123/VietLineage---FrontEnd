@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   Bell,
   CheckCircle2,
-  Clock3,
   GitBranch,
   KeyRound,
   Plus,
@@ -258,45 +257,7 @@ export function ApiSuccessionPage() {
           <strong>2 xác nhận độc lập</strong>
           <small>Ứng viên tiếp nhận + minh chứng đã kiểm tra + không tự xét duyệt</small>
         </article>
-        <article className="card api-succession-metric">
-          <span>
-            Thời hạn phản đối bắt buộc
-            <Clock3 size={18} aria-hidden="true" />
-          </span>
-          <strong>14 × 24 giờ</strong>
-          <small>Thông báo tới thành viên đang hoạt động; chỉ ứng viên bấm bước cuối</small>
-        </article>
-        <article className="card api-succession-metric">
-          <span>
-            Chi đang hoạt động
-            <GitBranch size={18} aria-hidden="true" />
-          </span>
-          <strong>{branchesQuery.isPending ? '…' : branchesQuery.branches.length}</strong>
-          <small>Chuyển chức danh chi không thay đổi chủ dòng họ hay quyền tài khoản</small>
-        </article>
       </section>
-
-      {!council.isPending && !council.isError && council.members.length < 2 && (
-        <div className="api-succession-banner" role="status">
-          <div className="api-succession-banner-body">
-            <AlertTriangle size={18} aria-hidden="true" />
-            <div>
-              <strong>Hội đồng đương nhiệm chưa đủ 2 thành viên liên kết tài khoản.</strong> Hệ
-              thống vẫn tiếp nhận hồ sơ chuyển giao và minh chứng, nhưng chưa mở thời hạn phản đối
-              14 ngày và chưa thể chuyển giao cho đến khi nhiệm kỳ đương nhiệm có đủ tối thiểu 2
-              thành viên độc lập đã xác nhận liên kết hồ sơ gia phả.
-            </div>
-          </div>
-          {owner && (
-            <Link
-              className="button button-secondary"
-              to="/administration/permissions?tab=committee"
-            >
-              Hoàn thiện hội đồng
-            </Link>
-          )}
-        </div>
-      )}
 
       <div
         ref={tabGlide.ref}
@@ -1132,6 +1093,12 @@ function BranchesSection({
           <EmptyState
             title="Dòng họ chưa có chi đang hoạt động"
             description="Khi gia phả có thiết lập các chi đang hoạt động, chủ dòng họ có thể bổ nhiệm chức danh đứng đầu chi ban đầu và quản lý kế nhiệm riêng cho từng chi tại đây."
+            action={
+              <Link className="button button-secondary" to="/branches">
+                <GitBranch size={16} aria-hidden="true" />
+                Mở Quản lý chi
+              </Link>
+            }
           />
         </section>
       ) : (
@@ -1411,6 +1378,17 @@ function OpenSuccessionRequestDialog({
         ? [selectedBranch.headUserId]
         : [];
 
+  const candidateOptions = useMemo(() => {
+    const extra: KnownClanAccount[] = [];
+    if (livePlan?.primaryUserId && !options.some((o) => o.userId === livePlan.primaryUserId)) {
+      extra.push(labelOf(livePlan.primaryUserId));
+    }
+    if (livePlan?.backupUserId && !options.some((o) => o.userId === livePlan.backupUserId)) {
+      extra.push(labelOf(livePlan.backupUserId));
+    }
+    return extra.length ? [...options, ...extra] : options;
+  }, [livePlan, options, labelOf]);
+
   const createMutation = useMutation({
     mutationFn: () =>
       successionRepository.createRequest(clanId, {
@@ -1514,7 +1492,7 @@ function OpenSuccessionRequestDialog({
                 setUsePlanMode(false);
                 setCandidateUserId(next);
               }}
-              options={options}
+              options={candidateOptions}
               excludeUserIds={holderToExclude}
               canSearchByEmail={isOwner}
               disabled={createMutation.isPending}

@@ -30,6 +30,7 @@ const sharedScreens = [
   '/dashboard',
   '/trees',
   '/tree',
+  '/branches',
   '/members',
   '/members/9',
   '/relationships',

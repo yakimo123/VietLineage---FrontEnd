@@ -102,6 +102,7 @@ test('the sidebar opens the list of the clan’s trees and a tree opens from its
   await expect(page.getByRole('button', { name: 'Tạo cây gia phả' })).toBeVisible();
   // One bold button on the screen (V2): the owner's “Tạo cây gia phả”; opening a tree is secondary.
   await expect(page.locator('main .button-primary')).toHaveCount(1);
+  await expect(card.getByRole('button', { name: /Chi gia phả/ })).toHaveCount(0);
   await expect(card).not.toContainText('gọi Cháu');
   await page.screenshot({ path: testInfo.outputPath('tree-list.png') });
   await expectPlainWords(page, 'tree list');

@@ -1,5 +1,5 @@
 import type { BackendEdge, BackendGraph, BackendNode } from '@/features/backend-workspace/model';
-import type { BranchGraphResponse, BranchMarker } from './model';
+import type { BranchGraphResponse, BranchMarker, MemberExpansionKind } from './model';
 
 export type BranchSliceEntry = {
   branchId: number;
@@ -12,10 +12,39 @@ export type BranchSliceEntry = {
   response: BranchGraphResponse;
 };
 
+export type MemberExpansionSliceEntry = {
+  key: string;
+  memberId: number;
+  kind: MemberExpansionKind;
+  afterRelationshipId: number;
+  /**
+   * Which open branch slice surfaced this member (or the branch ID itself if `kind === 'CHILDREN'`
+   * was expanded directly at an ACTIVE branch's `rootMemberId`), so collapsing that branch removes
+   * its descendant continuation pages too.
+   */
+  openedFrom: number | null;
+  response: BranchGraphResponse;
+};
+
+export type CursorProgressEntry = {
+  cursor: number | null;
+  openedFrom: number | null;
+};
+
 export type BranchCanvasState = {
   treeId: number;
   overview: BranchGraphResponse;
+  /** Subsequent root pages from `GET /branch-graph?afterRootId=...&expectedVersion=...`. */
+  rootPages: readonly BranchGraphResponse[];
+  /** Expanded branch slices from `GET /branches/{branchId}/graph`. */
   slices: ReadonlyMap<number, BranchSliceEntry>;
+  /** Paginated member relationship pages from `GET /branch-graph/members/{memberId}/expand`. */
+  memberSlices: readonly MemberExpansionSliceEntry[];
+  /**
+   * Per `(memberId, kind)` pagination cursor overrides for `(treeId, overview.graph.version)`.
+   * Prevents older overview/branch continuations from overwriting advanced or exhausted (`null`) cursors.
+   */
+  cursorProgress: ReadonlyMap<string, CursorProgressEntry>;
 };
 
 export type ProjectedBranchMarker = {
@@ -24,7 +53,7 @@ export type ProjectedBranchMarker = {
   name: string;
   rootMemberId: number;
   parentBranchId: number | null;
-  /** True when FE currently holds an expanded slice for this branch. */
+  /** True when FE currently holds an expanded branch slice (or CHILDREN expansion at this branch's root). */
   isOpen: boolean;
   /** True when the branch is currently closed and the server marked `expandable: true`. */
   canExpand: boolean;
@@ -34,17 +63,33 @@ export type ProjectedBranchMarker = {
   sourceSliceId: number | null;
 };
 
+export type ProjectedMemberContinuation = {
+  memberId: number;
+  /** Non-null (including `0`!) when more direct children can be fetched via `/expand?kind=CHILDREN`. */
+  childrenAfterRelationshipId: number | null;
+  /** Non-null (including `0`!) when more spouses/partners can be fetched via `/expand?kind=PARTNERS`. */
+  partnersAfterRelationshipId: number | null;
+  /** Branch slice context that surfaced this member, so collapsing that branch cleans up its pages. */
+  sourceSliceId: number | null;
+};
+
 export type ProjectedBranchCanvas = {
   treeId: number;
   treeVersion: number;
   graph: BackendGraph;
   markersByRoot: ReadonlyMap<number, ProjectedBranchMarker>;
   markersByBranch: ReadonlyMap<number, ProjectedBranchMarker>;
+  continuationsByMember: ReadonlyMap<number, ProjectedMemberContinuation>;
+  nextRootAfterId: number | null;
   openBranchIds: readonly number[];
   limitReached: boolean;
   hasMore: boolean;
   completeness: 'SCOPE_COMPLETE' | 'LIMIT_REACHED';
 };
+
+export function memberCursorKey(memberId: number, kind: MemberExpansionKind): string {
+  return `${memberId}:${kind}`;
+}
 
 export function createBranchCanvasState(
   treeId: number,
@@ -56,7 +101,10 @@ export function createBranchCanvasState(
   return {
     treeId,
     overview,
+    rootPages: [],
     slices: new Map(),
+    memberSlices: [],
+    cursorProgress: new Map(),
   };
 }
 
@@ -65,6 +113,13 @@ export type ApplySliceResult =
   | { kind: 'version-mismatch'; expectedVersion: number; receivedVersion: number }
   | { kind: 'tree-mismatch' }
   | { kind: 'parent-closed' };
+
+function isBranchCurrentlyOpen(state: BranchCanvasState, branchId: number): boolean {
+  if (state.slices.has(branchId)) return true;
+  return state.memberSlices.some(
+    (entry) => entry.kind === 'CHILDREN' && entry.openedFrom === branchId,
+  );
+}
 
 /**
  * Merges a newly fetched `/branches/{branchId}/graph` slice only when `treeId` and `graph.version`
@@ -86,7 +141,7 @@ export function applyExpandedBranchSlice(
       receivedVersion: response.graph.version,
     };
   }
-  if (openedFrom !== null && !state.slices.has(openedFrom)) {
+  if (openedFrom !== null && !isBranchCurrentlyOpen(state, openedFrom)) {
     return { kind: 'parent-closed' };
   }
   const nextSlices = new Map(state.slices);
@@ -105,16 +160,140 @@ export function applyExpandedBranchSlice(
 }
 
 /**
- * Collapses `branchId` together with every nested slice opened transitively from it (`openedFrom`),
- * leaving overview nodes and nodes still referenced by other open slices intact.
+ * Appends a disconnected-roots page from `GET /branch-graph?afterRootId=<cursor>&expectedVersion=<v>`.
+ */
+export function applyRootPageSlice(
+  state: BranchCanvasState,
+  afterRootId: number,
+  response: BranchGraphResponse,
+): ApplySliceResult {
+  if (
+    response.graph.treeId !== state.treeId ||
+    response.branchId !== null ||
+    (state.overview.graph.focusMemberId ?? null) !== null ||
+    afterRootId <= 0
+  ) {
+    return { kind: 'tree-mismatch' };
+  }
+  if (response.graph.version !== state.overview.graph.version) {
+    return {
+      kind: 'version-mismatch',
+      expectedVersion: state.overview.graph.version,
+      receivedVersion: response.graph.version,
+    };
+  }
+  return {
+    kind: 'applied',
+    state: {
+      ...state,
+      rootPages: [...state.rootPages, response],
+    },
+  };
+}
+
+/**
+ * Merges a member continuation page from `GET /branch-graph/members/{memberId}/expand`.
+ * Keeps all previously fetched pages for `(memberId, kind)` so edges across pages are never lost,
+ * and records `nextAfterRelationshipId` (`0` valid, `null` = finished) in `cursorProgress` so older
+ * overview/branch slices cannot overwrite pagination progress.
+ */
+export function applyMemberExpansionSlice(
+  state: BranchCanvasState,
+  memberId: number,
+  kind: MemberExpansionKind,
+  afterRelationshipId: number,
+  openedFrom: number | null,
+  response: BranchGraphResponse,
+): ApplySliceResult {
+  if (response.graph.treeId !== state.treeId) {
+    return { kind: 'tree-mismatch' };
+  }
+  if (
+    response.expansion &&
+    (response.expansion.memberId !== memberId || response.expansion.kind !== kind)
+  ) {
+    return { kind: 'tree-mismatch' };
+  }
+  if (response.graph.version !== state.overview.graph.version) {
+    return {
+      kind: 'version-mismatch',
+      expectedVersion: state.overview.graph.version,
+      receivedVersion: response.graph.version,
+    };
+  }
+
+  // If `CHILDREN` is expanded directly at an ACTIVE branch's rootMemberId, BE returns that branch's
+  // marker with `collapsed: false` (spec §5.4). Associate the slice with that branchId so the user
+  // can collapse that branch cleanly later; `PARTNERS` never marks descendants of the branch open.
+  const openedBranchMarker =
+    kind === 'CHILDREN'
+      ? response.branches.find((m) => m.rootMemberId === memberId && m.collapsed === false)
+      : undefined;
+
+  if (
+    openedFrom !== null &&
+    openedFrom !== openedBranchMarker?.branchId &&
+    !isBranchCurrentlyOpen(state, openedFrom)
+  ) {
+    return { kind: 'parent-closed' };
+  }
+
+  const effectiveOpenedFrom = openedBranchMarker ? openedBranchMarker.branchId : openedFrom;
+  const sliceKey = `${memberId}:${kind}:${afterRelationshipId}`;
+  const existingIdx = state.memberSlices.findIndex((item) => item.key === sliceKey);
+  const entry: MemberExpansionSliceEntry = {
+    key: sliceKey,
+    memberId,
+    kind,
+    afterRelationshipId,
+    openedFrom: effectiveOpenedFrom,
+    response,
+  };
+  const nextMemberSlices =
+    existingIdx >= 0
+      ? state.memberSlices.map((item, index) => (index === existingIdx ? entry : item))
+      : [...state.memberSlices, entry];
+
+  const contForMember = response.continuations.find((c) => c.memberId === memberId);
+  const nextCursor = response.expansion
+    ? response.expansion.nextAfterRelationshipId
+    : contForMember
+      ? kind === 'CHILDREN'
+        ? contForMember.childrenAfterRelationshipId
+        : contForMember.partnersAfterRelationshipId
+      : null;
+
+  const nextProgress = new Map(state.cursorProgress);
+  nextProgress.set(memberCursorKey(memberId, kind), {
+    cursor: nextCursor,
+    openedFrom: effectiveOpenedFrom,
+  });
+
+  return {
+    kind: 'applied',
+    state: {
+      ...state,
+      memberSlices: nextMemberSlices,
+      cursorProgress: nextProgress,
+    },
+  };
+}
+
+/**
+ * Collapses `branchId` together with every nested branch slice and member-continuation page opened
+ * transitively from it (`openedFrom`), leaving overview nodes and nodes still referenced by other
+ * open slices intact.
  */
 export function collapseBranchSlice(
   state: BranchCanvasState,
   branchId: number,
 ): { state: BranchCanvasState; removedBranchIds: number[] } {
-  if (!state.slices.has(branchId)) {
+  const hasDirectBranch = state.slices.has(branchId);
+  const hasDirectMemberChildren = state.memberSlices.some((entry) => entry.openedFrom === branchId);
+  if (!hasDirectBranch && !hasDirectMemberChildren) {
     return { state, removedBranchIds: [] };
   }
+
   const toRemove = new Set<number>([branchId]);
   let added = true;
   while (added) {
@@ -125,48 +304,96 @@ export function collapseBranchSlice(
         added = true;
       }
     }
+    for (const mSlice of state.memberSlices) {
+      if (mSlice.openedFrom !== null && toRemove.has(mSlice.openedFrom)) {
+        for (const marker of mSlice.response.branches) {
+          if (
+            !toRemove.has(marker.branchId) &&
+            (state.slices.has(marker.branchId) ||
+              state.memberSlices.some((s) => s.openedFrom === marker.branchId))
+          ) {
+            toRemove.add(marker.branchId);
+            added = true;
+          }
+        }
+      }
+    }
   }
+
   const nextSlices = new Map(state.slices);
   for (const id of toRemove) {
     nextSlices.delete(id);
   }
+  const nextMemberSlices = state.memberSlices.filter(
+    (entry) => entry.openedFrom === null || !toRemove.has(entry.openedFrom),
+  );
+  const nextProgress = new Map(state.cursorProgress);
+  for (const [key, progress] of nextProgress) {
+    if (progress.openedFrom !== null && toRemove.has(progress.openedFrom)) {
+      nextProgress.delete(key);
+    }
+  }
+
   return {
     state: {
       ...state,
       slices: nextSlices,
+      memberSlices: nextMemberSlices,
+      cursorProgress: nextProgress,
     },
     removedBranchIds: [...toRemove],
   };
 }
 
 export function collapseAllBranchSlices(state: BranchCanvasState): BranchCanvasState {
-  if (state.slices.size === 0) return state;
+  if (
+    state.slices.size === 0 &&
+    state.memberSlices.length === 0 &&
+    state.rootPages.length === 0 &&
+    state.cursorProgress.size === 0
+  ) {
+    return state;
+  }
   return {
     ...state,
+    rootPages: [],
     slices: new Map(),
+    memberSlices: [],
+    cursorProgress: new Map(),
   };
 }
 
 /**
- * Projects `overview` + active `slices` into a deduplicated `BackendGraph` (`node.id`, `edge.id`)
- * and resolves effective UI marker states without synthesizing any relationship edges from `parentBranchId`.
+ * Projects `overview` + `rootPages` + active `slices` + `memberSlices` into a deduplicated
+ * `BackendGraph` (`node.id`, `edge.id`), active member continuations, root cursor, and marker states
+ * without synthesizing any relationship edges from `parentBranchId`.
  */
 export function projectBranchCanvas(state: BranchCanvasState): ProjectedBranchCanvas {
   const nodesById = new Map<number, BackendNode>();
   const edgesById = new Map<number, BackendEdge>();
+  const memberSourceSlice = new Map<number, number | null>();
 
-  const addGraph = (graph: BackendGraph) => {
+  const addGraph = (graph: BackendGraph, sourceSliceId: number | null) => {
     for (const node of graph.nodes) {
       nodesById.set(node.id, node);
+      if (!memberSourceSlice.has(node.id)) {
+        memberSourceSlice.set(node.id, sourceSliceId);
+      }
     }
     for (const edge of graph.edges) {
       edgesById.set(edge.id, edge);
     }
   };
 
-  addGraph(state.overview.graph);
+  addGraph(state.overview.graph, null);
+  for (const rootPage of state.rootPages) {
+    addGraph(rootPage.graph, null);
+  }
   for (const entry of state.slices.values()) {
-    addGraph(entry.response.graph);
+    addGraph(entry.response.graph, entry.branchId);
+  }
+  for (const entry of state.memberSlices) {
+    addGraph(entry.response.graph, entry.openedFrom);
   }
 
   const validEdges: BackendEdge[] = [];
@@ -182,19 +409,39 @@ export function projectBranchCanvas(state: BranchCanvasState): ProjectedBranchCa
   };
   const rawByBranch = new Map<number, RawMarkerRecord>();
 
-  for (const marker of state.overview.branches) {
-    rawByBranch.set(marker.branchId, { marker, sourceSliceId: null });
+  const recordMarkers = (
+    markers: readonly BranchMarker[],
+    sliceBranchId: number | null,
+    openedFrom: number | null,
+  ) => {
+    for (const marker of markers) {
+      const existing = rawByBranch.get(marker.branchId);
+      const sourceSliceId =
+        sliceBranchId !== null && marker.branchId === sliceBranchId
+          ? (existing?.sourceSliceId ?? openedFrom)
+          : (existing?.sourceSliceId ?? sliceBranchId);
+      rawByBranch.set(marker.branchId, { marker, sourceSliceId });
+    }
+  };
+
+  recordMarkers(state.overview.branches, null, null);
+  for (const rootPage of state.rootPages) {
+    recordMarkers(rootPage.branches, null, null);
   }
   for (const entry of state.slices.values()) {
-    for (const marker of entry.response.branches) {
-      const existing = rawByBranch.get(marker.branchId);
-      // Keep the original `sourceSliceId` that introduced this branch as an expansion stop,
-      // while refreshing its version/name/expandable metadata when the branch's own slice is open.
-      const sourceSliceId =
-        marker.branchId === entry.branchId
-          ? (existing?.sourceSliceId ?? entry.openedFrom)
-          : (existing?.sourceSliceId ?? entry.branchId);
-      rawByBranch.set(marker.branchId, { marker, sourceSliceId });
+    recordMarkers(entry.response.branches, entry.branchId, entry.openedFrom);
+  }
+  for (const entry of state.memberSlices) {
+    recordMarkers(entry.response.branches, entry.openedFrom, null);
+  }
+
+  const openBranchSet = new Set<number>(state.slices.keys());
+  for (const entry of state.memberSlices) {
+    if (entry.kind === 'CHILDREN' && entry.openedFrom !== null) {
+      const marker = rawByBranch.get(entry.openedFrom)?.marker;
+      if (marker && marker.rootMemberId === entry.memberId) {
+        openBranchSet.add(marker.branchId);
+      }
     }
   }
 
@@ -203,7 +450,7 @@ export function projectBranchCanvas(state: BranchCanvasState): ProjectedBranchCa
 
   for (const { marker, sourceSliceId } of rawByBranch.values()) {
     if (!nodesById.has(marker.rootMemberId)) continue;
-    const isOpen = state.slices.has(marker.branchId);
+    const isOpen = openBranchSet.has(marker.branchId);
     const projected: ProjectedBranchMarker = {
       branchId: marker.branchId,
       version: marker.version,
@@ -219,14 +466,101 @@ export function projectBranchCanvas(state: BranchCanvasState): ProjectedBranchCa
     markersByRoot.set(marker.rootMemberId, projected);
   }
 
+  // Aggregate initial continuations from all active slices, then overlay explicit `cursorProgress`
+  // so old overview/branch responses never resurrect an advanced or exhausted (`null`) cursor.
+  const baseChildrenCursors = new Map<number, number | null>();
+  const basePartnersCursors = new Map<number, number | null>();
+
+  const collectBaseContinuations = (response: BranchGraphResponse) => {
+    const pagedMember = response.expansion?.memberId;
+    const pagedKind = response.expansion?.kind;
+    for (const item of response.continuations) {
+      if (!(pagedMember === item.memberId && pagedKind === 'CHILDREN')) {
+        if (item.childrenAfterRelationshipId !== null) {
+          baseChildrenCursors.set(item.memberId, item.childrenAfterRelationshipId);
+        } else if (!baseChildrenCursors.has(item.memberId)) {
+          baseChildrenCursors.set(item.memberId, null);
+        }
+      }
+      if (!(pagedMember === item.memberId && pagedKind === 'PARTNERS')) {
+        if (item.partnersAfterRelationshipId !== null) {
+          basePartnersCursors.set(item.memberId, item.partnersAfterRelationshipId);
+        } else if (!basePartnersCursors.has(item.memberId)) {
+          basePartnersCursors.set(item.memberId, null);
+        }
+      }
+    }
+  };
+
+  collectBaseContinuations(state.overview);
+  for (const rootPage of state.rootPages) {
+    collectBaseContinuations(rootPage);
+  }
+  for (const entry of state.slices.values()) {
+    collectBaseContinuations(entry.response);
+  }
+  for (const entry of state.memberSlices) {
+    collectBaseContinuations(entry.response);
+  }
+
+  const candidateMembers = new Set<number>([
+    ...baseChildrenCursors.keys(),
+    ...basePartnersCursors.keys(),
+  ]);
+  for (const key of state.cursorProgress.keys()) {
+    const id = Number(key.split(':')[0]);
+    if (Number.isSafeInteger(id) && id > 0) candidateMembers.add(id);
+  }
+
+  const continuationsByMember = new Map<number, ProjectedMemberContinuation>();
+  for (const memberId of candidateMembers) {
+    if (!nodesById.has(memberId)) continue;
+    const childOverride = state.cursorProgress.get(memberCursorKey(memberId, 'CHILDREN'));
+    const partnerOverride = state.cursorProgress.get(memberCursorKey(memberId, 'PARTNERS'));
+
+    const childrenCursor =
+      childOverride !== undefined
+        ? childOverride.cursor
+        : (baseChildrenCursors.get(memberId) ?? null);
+    const partnersCursor =
+      partnerOverride !== undefined
+        ? partnerOverride.cursor
+        : (basePartnersCursors.get(memberId) ?? null);
+
+    if (childrenCursor !== null || partnersCursor !== null) {
+      const markerAtNode = markersByRoot.get(memberId);
+      const sourceSliceId =
+        markerAtNode && markerAtNode.isOpen
+          ? markerAtNode.branchId
+          : (memberSourceSlice.get(memberId) ?? null);
+      continuationsByMember.set(memberId, {
+        memberId,
+        childrenAfterRelationshipId: childrenCursor,
+        partnersAfterRelationshipId: partnersCursor,
+        sourceSliceId,
+      });
+    }
+  }
+
+  const hasFocus = (state.overview.graph.focusMemberId ?? null) !== null;
+  const lastRootResponse =
+    state.rootPages.length > 0 ? state.rootPages[state.rootPages.length - 1]! : state.overview;
+  const nextRootAfterId = hasFocus ? null : lastRootResponse.nextRootAfterId;
+
   const allResponses = [
     state.overview,
+    ...state.rootPages,
     ...[...state.slices.values()].map((entry) => entry.response),
+    ...state.memberSlices.map((entry) => entry.response),
   ];
   const limitReached = allResponses.some((item) => item.graph.limitReached);
   const anyCollapsedExpandable = [...markersByBranch.values()].some((item) => item.canExpand);
   const hasMore =
-    limitReached || anyCollapsedExpandable || allResponses.some((item) => item.graph.hasMore);
+    limitReached ||
+    anyCollapsedExpandable ||
+    nextRootAfterId !== null ||
+    continuationsByMember.size > 0 ||
+    allResponses.some((item) => item.graph.hasMore);
   const completeness: 'SCOPE_COMPLETE' | 'LIMIT_REACHED' = limitReached
     ? 'LIMIT_REACHED'
     : 'SCOPE_COMPLETE';
@@ -250,7 +584,9 @@ export function projectBranchCanvas(state: BranchCanvasState): ProjectedBranchCa
     graph: mergedGraph,
     markersByRoot,
     markersByBranch,
-    openBranchIds: [...state.slices.keys()],
+    continuationsByMember,
+    nextRootAfterId,
+    openBranchIds: [...openBranchSet],
     limitReached,
     hasMore,
     completeness,
