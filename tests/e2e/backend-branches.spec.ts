@@ -286,10 +286,15 @@ test('owner creates branch from card, expands/collapses nested slices, reconcile
 
   // Tree switched to branch mode and displays collapsed Chi cả marker
   await expect(page.getByRole('button', { name: 'Mở Chi cả' })).toBeVisible();
-  await page.getByRole('button', { name: 'Mở Chi cả' }).click();
+  const branchShortcut = page
+    .getByRole('group', { name: 'Các chi trong sơ đồ' })
+    .getByRole('button', { name: /Chi cả/ });
+  await expect(branchShortcut).toHaveAttribute('aria-pressed', 'false');
+  await branchShortcut.click();
 
   // Nested Chi con Đông Tộc appears; Chi cả still shows Thu gọn despite expandable=false!
   await expect(page.getByRole('button', { name: 'Thu gọn Chi cả' })).toBeVisible();
+  await expect(branchShortcut).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Mở Chi con Đông Tộc' })).toBeVisible();
   await page.getByRole('button', { name: 'Mở Chi con Đông Tộc' }).click();
   await expect(page.getByText('Cháu Đời Thứ Tư')).toBeVisible();
@@ -299,6 +304,7 @@ test('owner creates branch from card, expands/collapses nested slices, reconcile
   await expect(page.getByText('Cháu Đời Thứ Tư')).toHaveCount(0);
   await expect(page.getByText('Ông Đời Thứ Ba')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Mở Chi cả' })).toBeVisible();
+  await expect(branchShortcut).toHaveAttribute('aria-pressed', 'false');
 
   // Open detail drawer from marker info button -> edit -> test 409 conflict draft preservation
   await page.getByRole('button', { name: 'Chi tiết Chi cả' }).click();
