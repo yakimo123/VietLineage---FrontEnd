@@ -23,6 +23,24 @@ const unconfiguredHeritage = {
   ancestralTemples: [],
   ancestralTombs: [],
 };
+test('heritage version conflicts keep the unsaved draft', async ({ page }) => {
+  const rec = recording('owner');
+  const traffic = await serve(page, rec, {
+    [`GET ${heritagePath}`]: answer(200, unconfiguredHeritage),
+    [`PATCH ${heritagePath}`]: answer(409, null, 'VERSION_CONFLICT'),
+  });
+  await signIn(page, rec);
+  await go(page, '/settings/privacy');
+  const heritage = page.getByRole('region', { name: 'Thông tin di sản dòng họ' });
+  await heritage.getByRole('button', { name: 'Chỉnh sửa thông tin di sản' }).click();
+  const input = heritage.getByLabel('Bản quán', { exact: true });
+  await input.fill('Nghệ An');
+  await heritage.getByRole('button', { name: 'Lưu thông tin di sản' }).click();
+  await expect(heritage.getByRole('alert')).toContainText('Hồ sơ di sản đã thay đổi');
+  await expect(input).toHaveValue('Nghệ An');
+  expect(traffic.writes).toHaveLength(1);
+});
+
 test('a clan member sees heritage from the server without edit controls', async ({ page }) => {
   const rec = recording('member');
   const traffic = await serve(page, rec, {
