@@ -3174,3 +3174,7 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 
 - BE 9cd3b8c; owner-only Excel dialog in tree header, including empty tree; authenticated export/template download, multipart preview/confirm with version, hash and retry key. Refresh account queries after successful import. No cross-clan import changes.
 - Adapter tests added; not run. Typecheck/lint/format/build/browser checks pending. Scope excludes attachments, cross-tree relations, branches, account links and legacy unsupported data. Do not merge/deploy before test.
+
+## 10/12/2026 — Edit future recurrence drafts
+
+- BE 4c64c03: typed edit-future API + manager-only form for title/description/time/duration. Preserves changed/published/referenced/finance-bearing occurrences. Changing anchor/pattern/interval in place remains unsupported. Added adapter test; no runtime gates executed. Excel panel styles are feature-local.

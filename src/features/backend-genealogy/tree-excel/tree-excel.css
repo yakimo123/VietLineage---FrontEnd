@@ -1,0 +1,6 @@
+.tree-excel-panel { display: grid; gap: 18px; }
+.tree-excel-panel section { display: grid; gap: 12px; }
+.tree-excel-panel section + section { border-top: 1px solid #d8cebc; padding-top: 16px; }
+.tree-excel-panel label { display: grid; gap: 5px; }
+.tree-excel-panel label:has(input[type="checkbox"]) { display: flex; align-items: flex-start; gap: 8px; }
+.tree-excel-panel .notice { display: grid; gap: 8px; }

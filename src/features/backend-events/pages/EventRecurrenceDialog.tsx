@@ -39,6 +39,11 @@ export function EventRecurrenceDialog({ onClose }: { onClose: () => void }) {
   const [page, setPage] = useState(0);
   const [extendThrough, setExtendThrough] = useState(defaultThrough);
   const [stopTarget, setStopTarget] = useState<number | null>(null);
+  const [editTarget, setEditTarget] = useState<RecurrenceSeries | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editTime, setEditTime] = useState('08:00');
+  const [editDuration, setEditDuration] = useState('');
   const [createdIds, setCreatedIds] = useState<number[]>([]);
   const [message, setMessage] = useState('');
   const [previewed, setPreviewed] = useState('');
@@ -100,7 +105,22 @@ export function EventRecurrenceDialog({ onClose }: { onClose: () => void }) {
       await refresh();
     },
   });
-  const busy = preview.isPending || create.isPending || manage.isPending;
+  const edit = useMutation({
+    mutationFn: () => {
+      if (!editTarget) throw new Error('Hãy chọn chuỗi cần sửa.');
+      return repository.editFuture(clanId, editTarget, {
+        name: editName, description: editDescription || null, time: editTime + ':00',
+        durationMinutes: editDuration ? Number(editDuration) : null,
+      });
+    },
+    onSuccess: async (result) => {
+      setMessage('Đã cập nhật ' + result.updatedDrafts + ' bản nháp tương lai; giữ nguyên ' + result.preservedOccurrences + ' kỳ cần bảo toàn.');
+      setCreatedIds([]);
+      setEditTarget(null);
+      await refresh();
+    },
+  });
+  const busy = preview.isPending || create.isPending || manage.isPending || edit.isPending;
   if (canManageEvents !== true) return null;
 
   return (
@@ -156,11 +176,30 @@ export function EventRecurrenceDialog({ onClose }: { onClose: () => void }) {
           </section>
         )}
         {create.isError && <><WorkspaceProblem error={create.error} scope="tạo chuỗi" compact /><p>Kiểm tra danh sách chuỗi trước khi gửi lại để tránh tạo một chuỗi thứ hai.</p><button type="button" className="button button-secondary" onClick={() => void list.refetch()}>Tải lại chuỗi</button></>}
+        {edit.isError && <WorkspaceProblem error={edit.error} scope="sửa chuỗi tương lai" retry={() => void list.refetch()} compact />}
         {manage.isError && <WorkspaceProblem error={manage.error} scope="quản lý chuỗi" retry={() => void list.refetch()} compact />}
         {message && <p role="status" className="notice">{message}</p>}
         {createdIds.length > 0 && <div className="recurrence-dates">{createdIds.map((id) => <Link key={id} className="text-link" to={'/events/' + id} onClick={onClose}>Bản nháp #{id}</Link>)}</div>}
         <section>
           <h3>Chuỗi đã tạo</h3>
+          {editTarget && (
+            <form className="recurrence-edit" onSubmit={(event) => { event.preventDefault(); edit.mutate(); }}>
+              <fieldset disabled={busy}>
+                <legend>Sửa các kỳ tương lai — {editTarget.name}</legend>
+                <label>Tên<input className="input" value={editName} required maxLength={255} onChange={(event) => setEditName(event.target.value)} /></label>
+                <label>Mô tả<textarea className="input" value={editDescription} maxLength={5000} onChange={(event) => setEditDescription(event.target.value)} /></label>
+                <div className="recurrence-grid">
+                  <label>Giờ tổ chức<input className="input" type="time" value={editTime} required onChange={(event) => setEditTime(event.target.value)} /></label>
+                  <label>Thời lượng (phút, không bắt buộc)<input className="input" type="number" min={1} max={43200} value={editDuration} onChange={(event) => setEditDuration(event.target.value)} /></label>
+                </div>
+                <p>Chỉ cập nhật bản nháp tương lai chưa chỉnh sửa, chưa gắn hồ sơ, địa điểm, người phụ trách, thu chi hoặc lời nhắc. Giữ nguyên lịch lặp và các kỳ đã công bố.</p>
+                <div className="inline-actions">
+                  <button className="button button-primary" type="submit" disabled={busy || !editName.trim() || !editTime}>Xác nhận cập nhật</button>
+                  <button className="button button-ghost" type="button" disabled={busy} onClick={() => setEditTarget(null)}>Hủy</button>
+                </div>
+              </fieldset>
+            </form>
+          )}
           <label>Sinh thêm đến ngày<input className="input" type="date" min={today} max="2098-12-31" value={extendThrough} disabled={busy} onChange={(event) => setExtendThrough(event.target.value)} /></label>
           {list.isPending ? <WorkspaceSkeleton rows={2} label="Đang tải chuỗi…" /> : list.isError ? <WorkspaceProblem error={list.error} scope="chuỗi sự kiện" retry={() => void list.refetch()} /> : <>
             {!list.data.content.length && <p>Chưa có chuỗi sự kiện.</p>}
@@ -168,6 +207,12 @@ export function EventRecurrenceDialog({ onClose }: { onClose: () => void }) {
               <div><strong>{series.name}</strong><p>{labels[series.pattern]} · {series.generatedCount} kỳ · {series.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã dừng'}</p></div>
               {series.status === 'ACTIVE' && <div className="inline-actions">
                 <button type="button" className="button button-secondary" disabled={busy || extendThrough < series.startDate || extendThrough > '2098-12-31'} onClick={() => manage.mutate({ series, stop: false })}>Sinh thêm kỳ</button>
+                <button type="button" className="button button-secondary" disabled={busy}
+                  onClick={() => {
+                    setEditTarget(series); setEditName(series.name); setEditDescription(series.description ?? '');
+                    setEditTime(series.startTime.slice(0, 5)); setEditDuration(series.durationMinutes == null ? '' : String(series.durationMinutes));
+                    edit.reset();
+                  }}>Sửa kỳ tương lai</button>
                 {stopTarget === series.id ? <>
                   <button type="button" className="button button-secondary" disabled={busy} onClick={() => manage.mutate({ series, stop: true })}>Xác nhận dừng</button>
                   <button type="button" className="button button-ghost" disabled={busy} onClick={() => setStopTarget(null)}>Hủy</button>

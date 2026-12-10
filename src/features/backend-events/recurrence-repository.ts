@@ -21,6 +21,8 @@ const seriesSchema = z.object({
   clanId: serverId,
   version: serverVersion,
   name: z.string(),
+  description: z.string().nullish(),
+  durationMinutes: z.number().int().min(1).max(43200).nullish(),
   pattern: recurrencePattern,
   interval: z.number().int().min(1).max(52),
   startDate: z.iso.date(),
@@ -71,6 +73,25 @@ export const recurrenceRepository = {
     const result = await apiDataRequest(
       base(clanId) + '/' + serverId.parse(series.id) + '/generate', generationSchema,
       json({ expectedVersion: serverVersion.parse(series.version), through: z.iso.date().parse(through) }),
+    );
+    scope(result.series, clanId, series.id);
+    return result;
+  },
+  async editFuture(clanId: number, series: RecurrenceSeries, input: {
+    name: string; description: string | null; time: string; durationMinutes: number | null;
+  }) {
+    scope(series, clanId);
+    const body = z.object({
+      expectedVersion: serverVersion,
+      name: eventInputSchema.shape.name,
+      description: eventInputSchema.shape.description,
+      time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/),
+      durationMinutes: z.number().int().min(1).max(43200).nullable(),
+    }).parse({ expectedVersion: series.version, ...input });
+    const result = await apiDataRequest(
+      base(clanId) + '/' + serverId.parse(series.id) + '/edit-future',
+      z.object({ series: seriesSchema, updatedDrafts: z.number().int().nonnegative(), preservedOccurrences: z.number().int().nonnegative() }),
+      json(body),
     );
     scope(result.series, clanId, series.id);
     return result;

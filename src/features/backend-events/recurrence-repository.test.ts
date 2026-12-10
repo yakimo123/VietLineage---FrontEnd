@@ -38,6 +38,14 @@ describe('recurrence API boundaries', () => {
     expect(apiDataRequest.mock.calls[1][0]).toBe('/clans/2/event-recurrences/10/stop');
     expect(JSON.parse(apiDataRequest.mock.calls[1][2].body)).toEqual({ expectedVersion: 4 });
   });
+  it('edits future drafts using series version, never a client-defined list of events', async () => {
+    apiDataRequest.mockResolvedValueOnce({ series, updatedDrafts: 2, preservedOccurrences: 1 });
+    await repository.editFuture(2, series, { name: 'Tên mới', description: null, time: '09:00:00', durationMinutes: 60 });
+    expect(apiDataRequest.mock.calls[0][0]).toBe('/clans/2/event-recurrences/10/edit-future');
+    expect(JSON.parse(apiDataRequest.mock.calls[0][2].body)).toEqual({
+      expectedVersion: 4, name: 'Tên mới', description: null, time: '09:00:00', durationMinutes: 60,
+    });
+  });
   it('rejects wrong clan and does not silently retry writes', async () => {
     await expect(repository.stop(3, series)).rejects.toThrow('sai phạm vi');
     expect(apiDataRequest).not.toHaveBeenCalled();

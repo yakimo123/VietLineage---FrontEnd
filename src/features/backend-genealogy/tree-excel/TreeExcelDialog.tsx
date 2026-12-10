@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { PanelDialog } from '@/features/backend-workspace/PanelDialog';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import { excelRepository as repository, type ExcelPreview } from './excel-repository';
+import './tree-excel.css';
 
 export function TreeExcelDialog({ treeId, treeName, onClose, onImported }: {
   treeId: number; treeName: string; onClose: () => void; onImported: () => void;
@@ -48,7 +49,7 @@ export function TreeExcelDialog({ treeId, treeName, onClose, onImported }: {
   const busy = download.isPending || preview.isPending || confirm.isPending;
   return (
     <PanelDialog title="Nhập / xuất Excel" subtitle={treeName} wide busy={busy} onClose={onClose}>
-      <div className="recurrence-panel">
+      <div className="tree-excel-panel">
         <section>
           <h3>Xuất dữ liệu hoặc tải mẫu</h3>
           <p>Xuất hồ sơ đang hoạt động và quan hệ nội bộ của cây, kể cả khi sơ đồ đang lọc. Không kèm tài khoản, tệp đính kèm, ảnh hoặc quan hệ liên cây.</p>
