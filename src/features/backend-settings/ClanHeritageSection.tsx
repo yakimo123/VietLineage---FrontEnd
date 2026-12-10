@@ -16,7 +16,7 @@ import {
   WorkspaceSkeleton,
 } from '@/features/backend-workspace/WorkspaceStates';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
-import { HeritageFounderPicker } from './HeritagePickers';
+import { HeritageFounderPicker, HeritageLocationPicker } from './HeritagePickers';
 
 const textFields = {
   ancestralHomeland: 'Bản quán',
@@ -39,6 +39,7 @@ function toDraft(profile: ClanHeritage) {
         }
       : null,
     anniversary: dateToDraft(profile.ancestralAnniversary, 'LUNAR'),
+    places: { temples: profile.ancestralTemples, tombs: profile.ancestralTombs },
   };
 }
 
@@ -173,6 +174,10 @@ function HeritageEditor({
     }
     if (draft.founder?.id !== initial.founder?.id)
       patch.founderMemberId = draft.founder?.id ?? null;
+    if (draft.places.temples !== initial.places.temples)
+      patch.templeLocationIds = draft.places.temples.map((item) => item.id);
+    if (draft.places.tombs !== initial.places.tombs)
+      patch.tombLocationIds = draft.places.tombs.map((item) => item.id);
     try {
       if (JSON.stringify(draft.anniversary) !== JSON.stringify(initial.anniversary))
         patch.ancestralAnniversary = draftToDate(draft.anniversary, 'Ngày giỗ tổ');
@@ -245,6 +250,10 @@ function HeritageEditor({
             setDraft({ ...draft, anniversary });
             setDateError('');
           }}
+        />
+        <HeritageLocationPicker
+          value={draft.places}
+          onChange={(places) => setDraft({ ...draft, places })}
         />
         <label className="privacy-field">
           <span>{textFields.sourceNote}</span>
