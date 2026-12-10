@@ -23,6 +23,128 @@ const unconfiguredHeritage = {
   ancestralTemples: [],
   ancestralTombs: [],
 };
+const ancestryLocations = [
+  {
+    id: 21,
+    clanId: 3,
+    name: 'Nhà thờ họ Nguyễn',
+    locationType: 'CLAN_TEMPLE',
+    visibility: 'PUBLIC',
+  },
+  {
+    id: 22,
+    clanId: 3,
+    name: 'Mộ cụ Nguyễn Văn An',
+    locationType: 'CEMETERY',
+    visibility: 'MEMBERS_ONLY',
+  },
+];
+
+test('owner links clan heritage data and sees the saved profile after reload', async ({ page }) => {
+  const rec = recording('owner');
+  let profile: unknown = unconfiguredHeritage;
+  let version = 0;
+  const traffic = await serve(page, rec, {
+    [`GET ${heritagePath}`]: (route) => route.fulfill({ json: envelope(200, profile) }),
+    'GET /family-trees/3/members/search': answer(200, {
+      content: [{ id: 41, fullName: 'Nguyễn Văn An', lifeStatus: 'DECEASED', archived: false }],
+      pageNumber: 0,
+      pageSize: 20,
+      last: true,
+      scopedTotalElements: 1,
+      completeness: 'SCOPE_COMPLETE',
+      generationDistances: {},
+    }),
+    'GET /clans/3/locations': answer(200, {
+      content: ancestryLocations,
+      pageNumber: 0,
+      pageSize: 100,
+      totalElements: 2,
+      totalPages: 1,
+      last: true,
+    }),
+    [`PATCH ${heritagePath}`]: (route, call) => {
+      const body = call.body as Record<string, unknown>;
+      expect(body.expectedVersion).toBe(version);
+      if (version === 0) {
+        expect(body).toEqual({
+          expectedVersion: 0,
+          ancestralHomeland: 'Hà Tĩnh',
+          originHistory: 'Dòng họ lập nghiệp tại làng An Hòa.',
+          founderMemberId: 41,
+          ancestralAnniversary: {
+            calendar: 'LUNAR',
+            precision: 'DAY',
+            qualifier: 'EXACT',
+            year: null,
+            month: 7,
+            day: 15,
+            leapMonth: false,
+            rawText: null,
+          },
+          templeLocationIds: [21],
+          tombLocationIds: [22],
+        });
+        profile = {
+          ...unconfiguredHeritage,
+          configured: true,
+          version: 1,
+          ancestralHomeland: body.ancestralHomeland,
+          originHistory: body.originHistory,
+          founderMemberId: 41,
+          founderName: 'Nguyễn Văn An',
+          ancestralAnniversary: body.ancestralAnniversary,
+          ancestralTemples: [ancestryLocations[0]],
+          ancestralTombs: [ancestryLocations[1]],
+        };
+      } else {
+        expect(body).toEqual({ expectedVersion: 1, tombLocationIds: [] });
+        profile = { ...(profile as object), version: 2, ancestralTombs: [] };
+      }
+      version++;
+      return route.fulfill({ json: envelope(200, profile) });
+    },
+  });
+  await signIn(page, rec);
+  await go(page, '/settings/privacy');
+  const heritage = page.getByRole('region', { name: 'Thông tin di sản dòng họ' });
+  const edit = heritage.getByRole('button', { name: 'Chỉnh sửa thông tin di sản' });
+  const save = heritage.getByRole('button', { name: 'Lưu thông tin di sản' });
+  await expect(heritage).toContainText('Dòng họ chưa bổ sung hồ sơ di sản');
+  await edit.click();
+  await heritage.getByLabel('Bản quán', { exact: true }).fill('Hà Tĩnh');
+  await heritage.getByLabel('Nguồn gốc dòng họ').fill('Dòng họ lập nghiệp tại làng An Hòa.');
+  await heritage.getByLabel('Tên thành viên').fill('Nguyễn Văn An');
+  await heritage.getByRole('button', { name: 'Tìm thủy tổ' }).click();
+  await heritage.getByRole('button', { name: 'Nguyễn Văn An', exact: true }).click();
+  await heritage.getByLabel('Ngày giỗ tổ: ngày').fill('31');
+  await heritage.getByLabel('Ngày giỗ tổ: tháng').fill('7');
+  await save.click();
+  await expect(heritage.getByRole('alert')).toContainText('không hợp lệ');
+  expect(traffic.writes).toHaveLength(0);
+  await heritage.getByLabel('Ngày giỗ tổ: ngày').fill('15');
+  await heritage.getByRole('button', { name: 'Chọn địa điểm của dòng họ' }).click();
+  await heritage.getByRole('checkbox', { name: 'Nhà thờ tổ – Nhà thờ họ Nguyễn' }).check();
+  await heritage.getByRole('checkbox', { name: 'Mộ tổ – Mộ cụ Nguyễn Văn An' }).check();
+  await expectNoSideScroll(page);
+  await save.click();
+  await expect(heritage.getByRole('status')).toContainText('Đã lưu');
+  await page.reload();
+  await signIn(page, rec);
+  await go(page, '/settings/privacy');
+  await expect(heritage).toContainText('Hà Tĩnh');
+  await expect(heritage).toContainText('Nguyễn Văn An');
+  await expect(heritage).toContainText('Nhà thờ họ Nguyễn');
+  await expect(heritage).toContainText('Mộ cụ Nguyễn Văn An');
+  await expect(heritage).toContainText(/15\/0?7/);
+  await edit.click();
+  await heritage.getByRole('button', { name: 'Bỏ Mộ cụ Nguyễn Văn An khỏi mộ tổ' }).click();
+  await save.click();
+  await expect(heritage).not.toContainText('Mộ cụ Nguyễn Văn An');
+  await expect(heritage).toContainText('Nhà thờ họ Nguyễn');
+  expect(traffic.writes).toHaveLength(2);
+});
+
 test('heritage version conflicts keep the unsaved draft', async ({ page }) => {
   const rec = recording('owner');
   const traffic = await serve(page, rec, {
