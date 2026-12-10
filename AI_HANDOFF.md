@@ -3202,3 +3202,11 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - Thanh các chi hiển thị tên chi và tên người gốc. Thanh và nút trên sơ đồ dùng cùng trạng thái mở. Sau khi mở hoặc thu gọn, sơ đồ đưa người gốc vào khung nhìn.
 - Tổng quan theo chi tiếp tục dùng API giới hạn. Sơ đồ lọc hậu duệ của chi đang đóng ngay cả khi BE trả các quan hệ qua phía phối ngẫu. Giữ chức năng phân trang và vào thẳng chi đã chọn.
 - Kiểm chứng 7 cổng FE, Vitest 1.521/1.521, Playwright 5/5 ở 1280×720 và 1/1 trên BE Docker `dc75955` với hai chi mẫu. Xác nhận lần đầu không gọi API toàn cây và mỗi nút chỉ gọi API của chi tương ứng. Chưa commit hoặc push.
+
+## 11/12/2026 — Sửa Frontend checks cho PR #34
+
+- Workflow chỉ thử lưu artifact khi job trình duyệt gặp lỗi. Lỗi lưu artifact do hết dung lượng không quyết định trạng thái job. Check `desktop-browser` tiếp tục yêu cầu mọi shard mock và suite API phải đạt.
+- Thu gọn hàng thao tác của cây trên màn hình desktop thấp và giữ vùng sơ đồ trong chiều cao còn lại. Tạo lại vùng xem trước website khi đổi mẫu để tránh dùng lại lớp minh họa từ mẫu cũ.
+- Test thông báo đăng nhập lại ngay tại đích chuyển hướng sau khi phiên hết hạn. Ca bấm đúp khi tạo sự kiện chờ giao diện bỏ nút lưu sau khi chuyển trang, vẫn kiểm tra đúng số yêu cầu ghi.
+- Vitest đạt 1.531/1.531. Playwright Edge đạt 41 ca API dùng phản hồi kiểm thử và 10 ca thông báo trên bản mock, gồm cả 5 ca CI từng fail. Hai ca Goong bỏ qua vì môi trường không có khóa kiểm thử.
+- Vercel yêu cầu tài khoản tác giả commit có quyền vào project của nhóm. Xem kết quả CI từ lần chạy mới trên PR #34 sau khi cập nhật nhánh.

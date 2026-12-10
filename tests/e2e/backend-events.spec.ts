@@ -500,7 +500,7 @@ test('a double click on “Tạo và công bố” creates one event; the button
     'POST /clans/3/events',
     'POST /clans/3/events/22/publish',
   ]);
-  expect(await labels()).toEqual(['Tạo và công bố', 'Đang lưu…', 'không còn']);
+  await expect.poll(labels).toEqual(['Tạo và công bố', 'Đang lưu…', 'không còn']);
 });
 
 test('an edit refused as stale keeps the typed text, shows what changed and saves only after a choice', async ({
