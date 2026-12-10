@@ -296,7 +296,7 @@ export function WebsiteAppearancePreview({
         )}
       </div>
       <div className="api-site-appearance-layout is-preview-first">
-        <div className={`api-site-appearance-canvas is-${look}`}>
+        <div key={look} className={`api-site-appearance-canvas is-${look}`}>
           <SitePreview
             clanName={clanName}
             title={title}

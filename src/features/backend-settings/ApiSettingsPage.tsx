@@ -29,6 +29,7 @@ import { backendClanRepository } from '@/features/backend-clan/repository';
 import { genealogyRepository } from '@/features/backend-genealogy/repository';
 import { overrideProblem, type Vocabulary } from './kinship-terms';
 import { KinshipOverridesEditor } from './KinshipOverridesEditor';
+import { ClanHeritageSection } from './ClanHeritageSection';
 import '@/features/settings/settings.css';
 import '@/features/backend-members/api-members.css';
 import './api-settings.css';
@@ -40,7 +41,7 @@ const vocabularies: { value: Vocabulary; label: string }[] = [
 ];
 
 export function ApiSettingsPage() {
-  const { clan, clanId, tree, trees, setTreeId, isOwner } = useActiveClan();
+  const { clan, clanId, tree, trees, setTreeId, isOwner, userId } = useActiveClan();
   const owner = isOwner === true;
   // The handover section leaves the page with the right to use it, so its answer is kept up here.
   const [handover, setHandover] = useState<{ clanId: number; to: string } | null>(null);
@@ -87,6 +88,7 @@ export function ApiSettingsPage() {
       <div className="privacy-layout">
         <div className="privacy-main">
           <ClanSection owner={owner} />
+          <ClanHeritageSection key={`${userId}:${clanId}:${owner}`} owner={owner} />
           {tree ? (
             <TreeSettings
               key={tree.id}

@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signInAccount } from './auth-helpers';
+import { signInAccount, submitLoginForm } from './auth-helpers';
 
 test.use({ viewport: { width: 1440, height: 1000 } });
 test.beforeEach(async ({ page }, info) => {
   test.skip(info.project.name !== 'chromium', 'Desktop-first notification reliability');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await signInAccount(page);
-  await page.goto('/notifications');
+  await page.getByRole('link', { name: 'Thông báo', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Cài đặt thông báo', exact: true })).toBeVisible();
 });
 
@@ -284,7 +284,8 @@ test('expired account never resumes another identity read-state write or feedbac
   context,
 }) => {
   const readKey = await accountStorageKey(page, 'notifications.read');
-  await page.goto('/events/gio-to-2026');
+  await page.getByRole('link', { name: 'Sự kiện dòng họ', exact: true }).click();
+  await page.locator('a[href="/events/gio-to-2026"]').first().click();
   await expect(
     page.getByRole('heading', { name: 'Lễ giỗ Tổ Nguyễn Đình', exact: true }),
   ).toBeVisible();
@@ -306,7 +307,11 @@ test('expired account never resumes another identity read-state write or feedbac
   } finally {
     await context.setOffline(false);
   }
-  await signInAccount(page, 'member@example.test');
+  await submitLoginForm(page, 'member@example.test');
+  await expect(page).toHaveURL(/\/events\/gio-to-2026$/);
+  await expect(
+    page.getByRole('heading', { name: 'Lễ giỗ Tổ Nguyễn Đình', exact: true }),
+  ).toBeVisible();
   await expect(page.locator('.notification-read-feedback')).toHaveCount(0);
   expect(await page.evaluate((key) => localStorage.getItem(key), readKey)).toBeNull();
   await page.goto('/notifications');

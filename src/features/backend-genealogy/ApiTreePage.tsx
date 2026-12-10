@@ -121,6 +121,7 @@ import {
 import { BranchManagerDrawer } from '@/features/backend-branches/BranchManagerDrawer';
 import { BranchDetailDrawer } from '@/features/backend-branches/BranchDetailDrawer';
 import { BranchFormDialog } from '@/features/backend-branches/BranchFormDialog';
+import { BranchNavigation } from '@/features/backend-branches/BranchNavigation';
 import '@/features/backend-branches/api-branches.css';
 import '@/features/backend-members/api-members.css';
 import './tree-editor/tree-editor.css';
@@ -404,6 +405,14 @@ function TreeWorkspace({
     maxNodes: branchMaxNodes,
     maxEdges: branchMaxEdges,
   });
+  const branchCenterIntent = useRef<{ id: number; open: boolean } | null>(null);
+  const toggleCanvasBranch = (branchId: number) => {
+    const marker = branchCanvas.projected?.markersByBranch.get(branchId);
+    if (!marker || branchCanvas.expandingIds.has(branchId)) return;
+    if (!marker.canExpand && !marker.canCollapse) return;
+    branchCenterIntent.current = { id: branchId, open: !marker.isOpen };
+    branchCanvas.toggleBranchMarker(branchId);
+  };
   useEffect(() => {
     if (!inBranchMode || pendingExpandBranchId === null || !branchCanvas.projected) return;
     const target = pendingExpandBranchId;
@@ -801,6 +810,22 @@ function TreeWorkspace({
   useEffect(() => {
     centerSelected(canvas.current, focusId);
   }, [focusId, hasLayout]);
+  useEffect(() => {
+    if (!inBranchMode) {
+      branchCenterIntent.current = null;
+      return;
+    }
+    const intent = branchCenterIntent.current;
+    if (!intent || viewMode !== 'diagram' || !layout) return;
+    const marker = branchCanvas.projected?.markersByBranch.get(intent.id);
+    if (!marker || marker.isOpen !== intent.open) return;
+    const frame = requestAnimationFrame(() => {
+      if (branchCenterIntent.current !== intent) return;
+      branchCenterIntent.current = null;
+      centerSelected(canvas.current, marker.rootMemberId);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [branchCanvas.projected, inBranchMode, layout, viewMode]);
   // Back from adding or editing someone via the card menu: show that person's card in full,
   // even when it sits in the last row, below the fold of a laptop or projector screen.
   const savedFrom = searchParams.get('saved');
@@ -1456,6 +1481,11 @@ function TreeWorkspace({
                   </span>
                 ) : null}
               </div>
+              <BranchNavigation
+                view={branchCanvas.projected}
+                expanding={branchCanvas.expandingIds}
+                onToggle={toggleCanvasBranch}
+              />
               <div className="api-branch-scope-controls">
                 <label>
                   <span>Độ sâu tổng quan</span>
@@ -1932,7 +1962,7 @@ function TreeWorkspace({
                             inBranchMode ? (branchCanvas.projected?.markersByRoot ?? null) : null
                           }
                           expandingBranchIds={inBranchMode ? branchCanvas.expandingIds : null}
-                          onToggleBranchMarker={branchCanvas.toggleBranchMarker}
+                          onToggleBranchMarker={toggleCanvasBranch}
                           onInspectBranchMarker={(branchId) =>
                             setBranchDrawer({ detailId: branchId, fromList: false })
                           }
