@@ -118,6 +118,19 @@ export async function serve(
     if (method !== 'GET' && !nameCheck.test(path)) traffic.writes.push(call);
     const handler = handlers[`${method} ${path}${url.search}`] ?? handlers[`${method} ${path}`];
     if (handler) return handler(route, call);
+    // The older recordings predate clan heritage profiles.
+    const heritage = /^\/clans\/(\d+)\/heritage-profile$/.exec(path);
+    if (method === 'GET' && heritage && reads.has(`/clans/${heritage[1]}`))
+      return route.fulfill({
+        status: 200,
+        json: envelope(200, {
+          clanId: Number(heritage[1]),
+          version: 0,
+          configured: false,
+          ancestralTemples: [],
+          ancestralTombs: [],
+        }),
+      });
     // Historic website recordings predate owner-selected content.
     if (method === 'GET' && /^\/clans\/\d+\/website\/(content\/)?selection$/.test(path))
       return route.fulfill({
