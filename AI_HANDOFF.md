@@ -3184,3 +3184,21 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - User QA at Web 40ebfef: typecheck/lint/build PASS, Vitest 1527/1530 in clean shell and 1530/1530 with VITE_API_BASE_URL=/api/v1, Playwright 79 PASS/2 Goong skips. Real API recurrence/anniversary/invitation smoke passed; Excel preview blocked by BE dependency mismatch (BE fix 18c0e81).
 - Stub VITE_API_BASE_URL only in the branch and succession HTTP repository test suites, restore after each test; keep mocked fetch and existing assertions. No changes to production URL resolution, Vite build mode or permissions.
 - Runtime checks and actual Prettier formatting remain pending: connector environment has no installed Prettier and npm registry DNS failed. Need the 17-file format log or formatter output from the matching checkout. Do not disable format check or merge/deploy.
+
+## 10/12/2026 — Hồ sơ di sản trong Cài đặt dòng họ
+
+- FE làm trên `544963d`, đối chiếu BE `dc75955`. Trang `/settings/privacy` đọc hồ sơ di sản bằng `GET /clans/{clanId}/heritage-profile`. Chủ dòng họ đã được xác thực dùng `PATCH` kèm `expectedVersion`. Thành viên xem dữ liệu theo phạm vi BE trả về.
+- Bổ sung nguồn gốc, bản quán, thủy tổ từ danh sách thành viên của cây, nhà thờ tổ và mộ tổ từ danh sách địa điểm, ngày giỗ tổ âm hoặc dương lịch, ghi chú và nguồn tư liệu. Xung đột phiên bản giữ bản nháp cho đến khi người dùng chọn bỏ bản nháp và tải lại.
+- Kiểm chứng FE đạt 7 cổng. Vitest 1.520/1.520 với `VITE_API_BASE_URL=/api/v1`. Playwright Edge 10/10 với API được chặn để kiểm thử, gồm 6 ca Cài đặt ở 1280×720 và 4 ca hồi quy Stitch/bàn giao. Đã kiểm tra đọc lại dữ liệu sau khi tải trang và đăng nhập lại.
+- Chưa kiểm thử ghi trên H2 riêng vì không có tiến trình tại cổng 18081 và Docker daemon không chạy. Thay đổi nằm trong workspace FE, chưa commit hoặc push. Mobile, slide và Report 7 chờ lượt sau.
+
+## 10/12/2026 (tối) — Kiểm thử hồ sơ di sản qua H2 riêng
+
+- Chạy BE `dc75955` từ bản sao kiểm thử và H2 in-memory trên loopback. Ba nhóm kiểm thử hợp đồng hồ sơ di sản, chi và phân trang cây đạt 31/31.
+- Playwright Edge 1280×720 chạy 1/1 với BE thật. Đọc đủ dữ liệu di sản, đổi bản quán trên trang Cài đặt, nhận HTTP 200 và kiểm tra dữ liệu sau khi tải lại và đăng nhập. Thực hiện trên cây hai chi và tài khoản hư cấu; repo BE giữ nguyên.
+
+## 10/12/2026 (tối) — Mở và thu gọn chi ngay trên sơ đồ Web
+
+- Thanh các chi hiển thị tên chi và tên người gốc. Thanh và nút trên sơ đồ dùng cùng trạng thái mở. Sau khi mở hoặc thu gọn, sơ đồ đưa người gốc vào khung nhìn.
+- Tổng quan theo chi tiếp tục dùng API giới hạn. Sơ đồ lọc hậu duệ của chi đang đóng ngay cả khi BE trả các quan hệ qua phía phối ngẫu. Giữ chức năng phân trang và vào thẳng chi đã chọn.
+- Kiểm chứng 7 cổng FE, Vitest 1.521/1.521, Playwright 5/5 ở 1280×720 và 1/1 trên BE Docker `dc75955` với hai chi mẫu. Xác nhận lần đầu không gọi API toàn cây và mỗi nút chỉ gọi API của chi tương ứng. Chưa commit hoặc push.
