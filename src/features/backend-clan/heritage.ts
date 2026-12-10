@@ -22,6 +22,34 @@ const heritageProfile = z.object({
 });
 
 export type ClanHeritage = z.infer<typeof heritageProfile>;
+export const heritageTextLimits = {
+  originHistory: 20_000,
+  ancestralHomeland: 500,
+  founderNote: 2_000,
+  sourceNote: 2_000,
+} as const;
+export const heritageLocationLimit = 50;
+
+const optionalText = (max: number) => z.string().trim().max(max).nullable().optional();
+const locationIds = z
+  .array(serverId)
+  .max(heritageLocationLimit)
+  .refine((ids) => new Set(ids).size === ids.length)
+  .optional();
+const heritagePatch = z.strictObject({
+  expectedVersion: version,
+  originHistory: optionalText(heritageTextLimits.originHistory),
+  ancestralHomeland: optionalText(heritageTextLimits.ancestralHomeland),
+  founderMemberId: serverId.nullable().optional(),
+  founderNote: optionalText(heritageTextLimits.founderNote),
+  ancestralAnniversary: genealogyDateSchema.nullable().optional(),
+  sourceNote: optionalText(heritageTextLimits.sourceNote),
+  templeLocationIds: locationIds,
+  tombLocationIds: locationIds,
+});
+
+export type ClanHeritagePatch = z.infer<typeof heritagePatch>;
+
 const path = (clanId: number) => `/clans/${resourceId(clanId)}/heritage-profile`;
 function scoped(profile: ClanHeritage, clanId: number) {
   if (
@@ -37,5 +65,12 @@ function scoped(profile: ClanHeritage, clanId: number) {
 export const clanHeritageRepository = {
   async get(clanId: number, signal?: AbortSignal) {
     return scoped(await apiDataRequest(path(clanId), heritageProfile, { signal }), clanId);
+  },
+  async update(clanId: number, patch: ClanHeritagePatch) {
+    const body = JSON.stringify(heritagePatch.parse(patch));
+    return scoped(
+      await apiDataRequest(path(clanId), heritageProfile, { method: 'PATCH', body }),
+      clanId,
+    );
   },
 };
