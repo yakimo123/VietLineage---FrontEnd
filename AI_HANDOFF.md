@@ -3169,3 +3169,8 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 
 - BE 243c9a5; added clan-scoped typed recurrence repository, manager-only dialog on Events page with preview, create drafts, list, extend, stop, per-event links and query invalidation. No mock fallback. No template references or future series edit yet; no Excel implementation in this slice.
 - Adapter tests added (not run). No browser/typecheck/lint/format/build gates executed in connector session. Keep on existing branch; do not merge/deploy before verification.
+
+## 10/12/2026 — Excel v1 UI
+
+- BE 9cd3b8c; owner-only Excel dialog in tree header, including empty tree; authenticated export/template download, multipart preview/confirm with version, hash and retry key. Refresh account queries after successful import. No cross-clan import changes.
+- Adapter tests added; not run. Typecheck/lint/format/build/browser checks pending. Scope excludes attachments, cross-tree relations, branches, account links and legacy unsupported data. Do not merge/deploy before test.

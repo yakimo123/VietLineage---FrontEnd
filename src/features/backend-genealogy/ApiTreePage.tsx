@@ -87,6 +87,7 @@ import {
 } from './tree-editor/tree-appearance';
 import { TreeAppearancePanel } from './tree-editor/TreeAppearancePanel';
 import { TreeExportDialog } from './tree-export/TreeExportDialog';
+import { TreeExcelDialog } from './tree-excel/TreeExcelDialog';
 import { PlanLimit } from '@/features/backend-subscription/PlanLimit';
 import { subscriptionKeys } from '@/features/backend-subscription/queries';
 
@@ -317,6 +318,7 @@ function TreeWorkspace({
   owner: boolean;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [excelOpen, setExcelOpen] = useState(false);
   const addingMember = searchParams.get('addMember') === '1';
   const showMemberDialog = (open: boolean) =>
     setSearchParams(
@@ -1198,6 +1200,9 @@ function TreeWorkspace({
           {owner && (
             <>
               <PlanLimit kind="members" />
+              <button type="button" className="button button-secondary" onClick={() => setExcelOpen(true)}>
+                <Download size={16} aria-hidden="true" /> Nhập / xuất Excel
+              </button>
               <button
                 type="button"
                 className="button button-primary"
@@ -2388,6 +2393,9 @@ function TreeWorkspace({
             validateAccess={validateExportAccess}
           />
         )}
+      {owner && excelOpen && (
+        <TreeExcelDialog key={treeId} treeId={treeId} treeName={treeName} onClose={() => setExcelOpen(false)} onImported={refresh} />
+      )}
       {branchDrawer === 'list' && (
         <BranchManagerDrawer
           treeId={treeId}
