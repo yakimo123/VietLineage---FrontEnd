@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { beginTokenSession, endTokenSession } from '@/shared/api/token-session';
 import type { BackendEdge, BackendNode } from '@/features/backend-workspace/model';
 import {
@@ -588,9 +588,14 @@ describe('branch-graph slice state machine', () => {
 });
 
 describe('branchesRepository HTTP 201 envelope & query allowlists', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_BASE_URL', '/api/v1');
+  });
+
   afterEach(() => {
     endTokenSession();
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it('accepts HTTP 201 with envelope status=200 on create and sends only allowlisted query parameters', async () => {

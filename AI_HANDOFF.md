@@ -3178,3 +3178,9 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 ## 10/12/2026 — Edit future recurrence drafts
 
 - BE 4c64c03: typed edit-future API + manager-only form for title/description/time/duration. Preserves changed/published/referenced/finance-bearing occurrences. Changing anchor/pattern/interval in place remains unsupported. Added adapter test; no runtime gates executed. Excel panel styles are feature-local.
+
+## 10/12/2026 — QA: isolate repository test API environment
+
+- User QA at Web 40ebfef: typecheck/lint/build PASS, Vitest 1527/1530 in clean shell and 1530/1530 with VITE_API_BASE_URL=/api/v1, Playwright 79 PASS/2 Goong skips. Real API recurrence/anniversary/invitation smoke passed; Excel preview blocked by BE dependency mismatch (BE fix 18c0e81).
+- Stub VITE_API_BASE_URL only in the branch and succession HTTP repository test suites, restore after each test; keep mocked fetch and existing assertions. No changes to production URL resolution, Vite build mode or permissions.
+- Runtime checks and actual Prettier formatting remain pending: connector environment has no installed Prettier and npm registry DNS failed. Need the 17-file format log or formatter output from the matching checkout. Do not disable format check or merge/deploy.

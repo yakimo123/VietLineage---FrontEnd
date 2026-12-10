@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { beginTokenSession, endTokenSession } from '@/shared/api/token-session';
 import {
   canExecuteSuccessionWindow,
@@ -95,9 +95,14 @@ describe('succession policy & validation helpers', () => {
 });
 
 describe('successionRepository strict BE allowlist contracts', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_BASE_URL', '/api/v1');
+  });
+
   afterEach(() => {
     endTokenSession();
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it('sends allowlisted integer JSON payloads for designation, confirmation, and branch head appointment', async () => {
