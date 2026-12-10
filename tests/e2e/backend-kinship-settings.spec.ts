@@ -15,6 +15,31 @@ test.skip(
 );
 test.use({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
 
+const heritagePath = '/clans/3/heritage-profile';
+const unconfiguredHeritage = {
+  clanId: 3,
+  version: 0,
+  configured: false,
+  ancestralTemples: [],
+  ancestralTombs: [],
+};
+test('a clan member sees heritage from the server without edit controls', async ({ page }) => {
+  const rec = recording('member');
+  const traffic = await serve(page, rec, {
+    [`GET ${heritagePath}`]: answer(200, {
+      ...unconfiguredHeritage,
+      configured: true,
+      ancestralHomeland: 'Nam Định',
+    }),
+  });
+  await signIn(page, rec);
+  await go(page, '/settings/privacy');
+  const heritage = page.getByRole('region', { name: 'Thông tin di sản dòng họ' });
+  await expect(heritage).toContainText('Nam Định');
+  await expect(heritage.getByRole('button', { name: 'Chỉnh sửa thông tin di sản' })).toHaveCount(0);
+  expect(traffic.writes).toHaveLength(0);
+});
+
 test('owner finds, edits and clears grouped kinship terms without losing other groups', async ({
   page,
 }, info) => {
