@@ -1,0 +1,66 @@
+.anniversary-directory-summary,
+.anniversary-directory-filters {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.anniversary-directory-summary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.anniversary-directory-summary > div {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  background: #fbf8f1;
+  border: 1px solid #d8cebc;
+  border-radius: 12px;
+  color: #012d1d;
+}
+.anniversary-directory-summary strong {
+  font-size: 1.6rem;
+  color: #885b25;
+}
+.anniversary-directory-filters {
+  grid-template-columns: minmax(100px, 1fr) minmax(100px, 1fr) minmax(160px, 2fr) auto;
+  align-items: end;
+}
+.anniversary-directory-filters label,
+.anniversary-directory-form label {
+  display: grid;
+  gap: 6px;
+}
+.anniversary-directory-filters input,
+.anniversary-directory-filters select {
+  width: 100%;
+  min-width: 0;
+}
+.anniversary-directory-rows,
+.anniversary-directory-form {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.anniversary-directory-rows article {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #d8cebc;
+  border-radius: 12px;
+}
+.anniversary-directory-rows p {
+  margin: 6px 0;
+}
+.anniversary-directory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+@media (max-width: 720px) {
+  .anniversary-directory-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
