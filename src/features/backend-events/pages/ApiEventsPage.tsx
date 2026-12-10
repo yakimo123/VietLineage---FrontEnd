@@ -49,6 +49,7 @@ import {
   useUpcomingEvents,
 } from './queries';
 import { PlacesSheet } from './PlacesSheet';
+import { AnniversaryDirectoryDialog } from './AnniversaryDirectoryDialog';
 import '@/features/events/events.css';
 import './api-events.css';
 
@@ -153,6 +154,7 @@ function EventsDirectory() {
   const status = (params.get('status') ?? 'all') as StatusFilter;
   const [search, setSearch] = useState('');
   const [placesOpen, setPlacesOpen] = useState(false);
+  const [anniversariesOpen, setAnniversariesOpen] = useState(false);
   const [daySelection, setDaySelection] = useState<{ month: string; key: string } | null>(null);
   const monthKey = `${String(year).padStart(4, '0')}-${pad(month)}`;
   const selectedDay =
@@ -291,6 +293,14 @@ function EventsDirectory() {
             <Users size={14} aria-hidden="true" />
             {clan.name}
           </span>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => setAnniversariesOpen(true)}
+          >
+            <Flame size={17} aria-hidden="true" />
+            Danh sách ngày giỗ
+          </button>
           {owner && (
             <div className="events-header-buttons">
               <button
@@ -311,6 +321,7 @@ function EventsDirectory() {
         </div>
       </header>
       {placesOpen && isOwner && <PlacesSheet onClose={() => setPlacesOpen(false)} />}
+      {anniversariesOpen && <AnniversaryDirectoryDialog onClose={() => setAnniversariesOpen(false)} />}
       <div className="api-event-kpi-strip" aria-label="Thống kê sự kiện">
         <button
           type="button"
