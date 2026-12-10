@@ -103,6 +103,18 @@ describe('BE event/notification adapter boundaries', () => {
     apiDataRequest.mockResolvedValueOnce({ content: [{ id: 4, familyTreeId: 9 }] });
     await expect(repository.members(8, 0)).rejects.toThrow('sai cây');
   });
+  it('reads anniversary directory using real clan-scoped filters and abort signal', async () => {
+    const signal = new AbortController().signal;
+    apiDataRequest.mockResolvedValueOnce({ content: [], totalElements: 0 });
+    await repository.anniversaryDirectory(2, {
+      year: 2026, month: 12, page: 1, size: 10, search: 'Nguyễn',
+    }, signal);
+    expect(apiDataRequest.mock.calls[0][0]).toBe('/clans/2/anniversaries?year=2026&page=1&size=10&month=12&search=Nguy%E1%BB%85n');
+    expect(apiDataRequest.mock.calls[0][2]).toEqual({ signal });
+    apiDataRequest.mockClear();
+    await expect(repository.anniversaryDirectory(2, { year: 2026, month: 13 })).rejects.toThrow();
+    expect(apiDataRequest).not.toHaveBeenCalled();
+  });
   it('generates anniversary with tree/member versions from preview', async () => {
     apiDataRequest.mockResolvedValueOnce([data]);
     await repository.generateAnniversary(
