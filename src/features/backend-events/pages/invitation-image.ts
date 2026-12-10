@@ -76,12 +76,18 @@ export function drawInvitation(
   ].map((block) => {
     const font = `${block.weight} ${block.size}px "Be Vietnam Pro", Arial, sans-serif`;
     context.font = font;
-    const lines = wrapInvitationText(block.value, width - 200, (text) => context.measureText(text).width);
+    const lines = wrapInvitationText(
+      block.value,
+      width - 200,
+      (text) => context.measureText(text).width,
+    );
     return { ...block, font, lines, lineHeight: block.size * 1.5 };
   });
   const height = Math.max(
     1080,
-    Math.ceil(200 + blocks.reduce((sum, block) => sum + block.lines.length * block.lineHeight + 28, 0)),
+    Math.ceil(
+      200 + blocks.reduce((sum, block) => sum + block.lines.length * block.lineHeight + 28, 0),
+    ),
   );
   canvas.width = width;
   canvas.height = height;

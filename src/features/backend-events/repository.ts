@@ -209,19 +209,40 @@ export const backendEventsRepository = {
   },
   async anniversaryDirectory(
     clanId: number,
-    filters: { year: number; month?: number; search?: string; from?: string; to?: string; page?: number; size?: number },
+    filters: {
+      year: number;
+      month?: number;
+      search?: string;
+      from?: string;
+      to?: string;
+      page?: number;
+      size?: number;
+    },
     signal?: AbortSignal,
   ) {
     const query = new URLSearchParams({
       year: String(z.number().int().min(1900).max(2098).parse(filters.year)),
       page: String(page(filters.page ?? 0)),
-      size: String(z.number().int().min(1).max(100).parse(filters.size ?? 20)),
+      size: String(
+        z
+          .number()
+          .int()
+          .min(1)
+          .max(100)
+          .parse(filters.size ?? 20),
+      ),
     });
-    if (filters.month !== undefined) query.set('month', String(z.number().int().min(1).max(12).parse(filters.month)));
-    if (filters.search?.trim()) query.set('search', z.string().trim().max(120).parse(filters.search));
+    if (filters.month !== undefined)
+      query.set('month', String(z.number().int().min(1).max(12).parse(filters.month)));
+    if (filters.search?.trim())
+      query.set('search', z.string().trim().max(120).parse(filters.search));
     if (filters.from) query.set('from', z.iso.date().parse(filters.from));
     if (filters.to) query.set('to', z.iso.date().parse(filters.to));
-    return apiDataRequest(`${base(clanId)}/anniversaries?${query}`, serverPage(anniversaryDirectoryItemSchema), { signal });
+    return apiDataRequest(
+      `${base(clanId)}/anniversaries?${query}`,
+      serverPage(anniversaryDirectoryItemSchema),
+      { signal },
+    );
   },
   async anniversary(clanId: number, memberId: number, year: number) {
     z.number().int().min(1900).max(2098).parse(year);

@@ -32,8 +32,11 @@ export function EventInvitationDialog({
   initial: InvitationContent;
   onClose: () => void;
 }) {
-  const [content, setContent] = useState<InvitationContent>(() =>
-    Object.fromEntries(fields.map(({ key, limit }) => [key, initial[key].slice(0, limit)])) as InvitationContent,
+  const [content, setContent] = useState<InvitationContent>(
+    () =>
+      Object.fromEntries(
+        fields.map(({ key, limit }) => [key, initial[key].slice(0, limit)]),
+      ) as InvitationContent,
   );
   const [template, setTemplate] = useState<InvitationTemplate>('traditional');
   const [notice, setNotice] = useState('');
@@ -129,41 +132,83 @@ export function EventInvitationDialog({
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="button button-secondary" disabled={!valid || busy} onClick={() => void copy()}>
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={!valid || busy}
+            onClick={() => void copy()}
+          >
             Sao chép nội dung
           </button>
           {typeof navigator.share === 'function' && (
-            <button type="button" className="button button-secondary" disabled={!valid || busy} onClick={() => void share()}>
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={!valid || busy}
+              onClick={() => void share()}
+            >
               Chia sẻ
             </button>
           )}
-          <button type="button" className="button button-primary" disabled={!valid || busy} onClick={() => void download()}>
+          <button
+            type="button"
+            className="button button-primary"
+            disabled={!valid || busy}
+            onClick={() => void download()}
+          >
             {busy ? 'Đang tạo ảnh…' : 'Tải PNG'}
           </button>
         </>
       }
     >
       <p className="notice">
-        Kiểm tra quyền chia sẻ thông tin dòng họ trước khi gửi ra ngoài. Thư mời không cấp quyền truy cập sự kiện và không tự gửi email hay tin nhắn.
+        Kiểm tra quyền chia sẻ thông tin dòng họ trước khi gửi ra ngoài. Thư mời không cấp quyền
+        truy cập sự kiện và không tự gửi email hay tin nhắn.
       </p>
       <div className="event-invitation-grid">
         <div className="event-invitation-fields">
           <label>
             Mẫu thư mời
-            <select className="select" value={template} disabled={busy} onChange={(event) => {
-              const next = templates.find((item) => item.value === event.target.value);
-              if (next) setTemplate(next.value);
-            }}>
-              {templates.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            <select
+              className="select"
+              value={template}
+              disabled={busy}
+              onChange={(event) => {
+                const next = templates.find((item) => item.value === event.target.value);
+                if (next) setTemplate(next.value);
+              }}
+            >
+              {templates.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
             </select>
           </label>
           {fields.map(({ key, label, limit }) => (
             <label key={key}>
               {label}
               {key === 'message' ? (
-                <textarea className="input" rows={4} value={content[key]} maxLength={limit} disabled={busy} onChange={(event) => setContent((previous) => ({ ...previous, [key]: event.target.value }))} />
+                <textarea
+                  className="input"
+                  rows={4}
+                  value={content[key]}
+                  maxLength={limit}
+                  disabled={busy}
+                  onChange={(event) =>
+                    setContent((previous) => ({ ...previous, [key]: event.target.value }))
+                  }
+                />
               ) : (
-                <input className="input" value={content[key]} maxLength={limit} disabled={busy} onChange={(event) => setContent((previous) => ({ ...previous, [key]: event.target.value }))} />
+                <input
+                  className="input"
+                  value={content[key]}
+                  maxLength={limit}
+                  disabled={busy}
+                  onChange={(event) =>
+                    setContent((previous) => ({ ...previous, [key]: event.target.value }))
+                  }
+                />
               )}
             </label>
           ))}
@@ -173,13 +218,27 @@ export function EventInvitationDialog({
           <canvas ref={canvas} role="img" aria-label="Bản xem trước thư mời" />
           <label>
             Nội dung để sao chép thủ công
-            <textarea ref={copyField} className="input" rows={4} readOnly value={invitationText(content)} />
+            <textarea
+              ref={copyField}
+              className="input"
+              rows={4}
+              readOnly
+              value={invitationText(content)}
+            />
           </label>
         </div>
       </div>
       {!valid && <p role="status">Vui lòng điền đầy đủ nội dung thư mời.</p>}
-      {notice && <p className="notice" role="status">{notice}</p>}
-      {error && <p className="notice" role="alert">{error}</p>}
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
+      )}
     </PanelDialog>
   );
 }

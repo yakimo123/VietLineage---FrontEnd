@@ -267,7 +267,11 @@ export function ApiEventDetailPage() {
                     type="button"
                     className="button button-secondary"
                     disabled={!invitationAllowed}
-                    title={invitationAllowed ? undefined : 'Chưa xác minh được thông tin sự kiện có thể chia sẻ.'}
+                    title={
+                      invitationAllowed
+                        ? undefined
+                        : 'Chưa xác minh được thông tin sự kiện có thể chia sẻ.'
+                    }
                     onClick={() => setInvitationOpen(true)}
                   >
                     Tạo thư mời
@@ -647,7 +651,8 @@ export function ApiEventDetailPage() {
             time: event.startTime
               ? `${formatEventLong(event.startTime).split(' · ')[0]} · ${timeRangeLabel(event)}`
               : 'Chưa ấn định',
-            location: [location?.name, locationAddress].filter(Boolean).join(' · ') || 'Chưa cập nhật',
+            location:
+              [location?.name, locationAddress].filter(Boolean).join(' · ') || 'Chưa cập nhật',
             organizer: event.responsibleName || 'Ban tổ chức dòng họ',
             message: 'Trân trọng kính mời quý vị đến tham dự sự kiện cùng dòng họ.',
           }}

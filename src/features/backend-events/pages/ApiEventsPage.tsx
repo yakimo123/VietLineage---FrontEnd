@@ -305,7 +305,11 @@ function EventsDirectory() {
           </button>
           {owner && (
             <div className="events-header-buttons">
-              <button type="button" className="button button-secondary" onClick={() => setRecurrenceOpen(true)}>
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => setRecurrenceOpen(true)}
+              >
                 <CalendarCheck2 size={17} aria-hidden="true" />
                 Sự kiện định kỳ
               </button>
@@ -327,8 +331,12 @@ function EventsDirectory() {
         </div>
       </header>
       {placesOpen && isOwner && <PlacesSheet onClose={() => setPlacesOpen(false)} />}
-      {anniversariesOpen && <AnniversaryDirectoryDialog onClose={() => setAnniversariesOpen(false)} />}
-      {recurrenceOpen && owner && <EventRecurrenceDialog onClose={() => setRecurrenceOpen(false)} />}
+      {anniversariesOpen && (
+        <AnniversaryDirectoryDialog onClose={() => setAnniversariesOpen(false)} />
+      )}
+      {recurrenceOpen && owner && (
+        <EventRecurrenceDialog onClose={() => setRecurrenceOpen(false)} />
+      )}
       <div className="api-event-kpi-strip" aria-label="Thống kê sự kiện">
         <button
           type="button"
