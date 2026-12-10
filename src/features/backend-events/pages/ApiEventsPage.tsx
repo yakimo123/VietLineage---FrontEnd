@@ -50,6 +50,7 @@ import {
 } from './queries';
 import { PlacesSheet } from './PlacesSheet';
 import { AnniversaryDirectoryDialog } from './AnniversaryDirectoryDialog';
+import { EventRecurrenceDialog } from './EventRecurrenceDialog';
 import '@/features/events/events.css';
 import './api-events.css';
 
@@ -155,6 +156,7 @@ function EventsDirectory() {
   const [search, setSearch] = useState('');
   const [placesOpen, setPlacesOpen] = useState(false);
   const [anniversariesOpen, setAnniversariesOpen] = useState(false);
+  const [recurrenceOpen, setRecurrenceOpen] = useState(false);
   const [daySelection, setDaySelection] = useState<{ month: string; key: string } | null>(null);
   const monthKey = `${String(year).padStart(4, '0')}-${pad(month)}`;
   const selectedDay =
@@ -303,6 +305,10 @@ function EventsDirectory() {
           </button>
           {owner && (
             <div className="events-header-buttons">
+              <button type="button" className="button button-secondary" onClick={() => setRecurrenceOpen(true)}>
+                <CalendarCheck2 size={17} aria-hidden="true" />
+                Sự kiện định kỳ
+              </button>
               <button
                 type="button"
                 className="button button-secondary"
@@ -322,6 +328,7 @@ function EventsDirectory() {
       </header>
       {placesOpen && isOwner && <PlacesSheet onClose={() => setPlacesOpen(false)} />}
       {anniversariesOpen && <AnniversaryDirectoryDialog onClose={() => setAnniversariesOpen(false)} />}
+      {recurrenceOpen && owner && <EventRecurrenceDialog onClose={() => setRecurrenceOpen(false)} />}
       <div className="api-event-kpi-strip" aria-label="Thống kê sự kiện">
         <button
           type="button"

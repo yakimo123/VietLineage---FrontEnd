@@ -3164,3 +3164,8 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 
 - Giữ toàn bộ thay đổi main 544963d về quản lý chi và kế nhiệm; giữ các file Event/Anniversary/Invitation tại a22ee47. Hai lịch sử được giữ qua merge commit. Không sửa main, không deploy, không tạo PR.
 - Chưa chạy typecheck/lint/format/unit/build/E2E do môi trường connector không chạy được checkout. Cần kiểm thử trước khi tiếp tục mở rộng nghiệp vụ.
+
+## 10/12/2026 — Event recurrence basic API UI
+
+- BE 243c9a5; added clan-scoped typed recurrence repository, manager-only dialog on Events page with preview, create drafts, list, extend, stop, per-event links and query invalidation. No mock fallback. No template references or future series edit yet; no Excel implementation in this slice.
+- Adapter tests added (not run). No browser/typecheck/lint/format/build gates executed in connector session. Keep on existing branch; do not merge/deploy before verification.
