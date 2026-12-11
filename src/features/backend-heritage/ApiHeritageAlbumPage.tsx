@@ -12,6 +12,7 @@ import {
 } from '@/features/backend-workspace/WorkspaceStates';
 import { AlbumDialog, AssetViewer, MediaTile, UploadDialog, asRefusal } from './HeritageDialogs';
 import { pageParam } from './ApiHeritagePage';
+import { AlbumBranchDialog, AlbumBranchLabel } from './AlbumBranchField';
 import { wallDate } from './model';
 import { heritageRepository as repository } from './repository';
 import { useAlbum, useRefreshHeritage } from './queries';
@@ -52,7 +53,7 @@ function AlbumView({ albumId }: { albumId: number }) {
   const page = pageParam(params.get('page'));
   const album = useAlbum(clanId, albumId, page);
   const refresh = useRefreshHeritage(clanId);
-  const [dialog, setDialog] = useState<'upload' | 'edit' | 'delete' | null>(null);
+  const [dialog, setDialog] = useState<'upload' | 'edit' | 'delete' | 'branch' | null>(null);
   const [viewing, setViewing] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
   const remove = useNativeCommand();
@@ -128,15 +129,27 @@ function AlbumView({ albumId }: { albumId: number }) {
           </>
         }
       />
+      <div className="api-heritage-album-meta">
+        <AlbumBranchLabel album={data} />
+        {owner && (
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => setDialog('branch')}
+          >
+            Đổi chi
+          </button>
+        )}
+      </div>
       <p className="api-heritage-album-meta">
-        {data.assetCount} tư liệu
+        {data.assetCount} tư liệu được xem
         {data.createdAt ? ` · Tạo ngày ${wallDate(data.createdAt)}` : ''}
       </p>
       {notice && <NativeNotice success>{notice}</NativeNotice>}
       {assets.length === 0 ? (
         <EmptyState
-          title="Album chưa có tư liệu"
-          description="Tải ảnh lên để cả dòng họ cùng xem. Ai trong dòng họ cũng góp ảnh được."
+          title="Chưa có tư liệu hiển thị"
+          description="Tư liệu hiển thị theo quyền xem hiện tại. Bạn có thể góp thêm ảnh vào album."
           action={uploadButton}
         />
       ) : (
@@ -154,6 +167,18 @@ function AlbumView({ albumId }: { albumId: number }) {
           last={data.assets.last}
           busy={album.isPlaceholderData}
           onChange={setPage}
+        />
+      )}
+      {dialog === 'branch' && (
+        <AlbumBranchDialog
+          album={data}
+          clanId={clanId}
+          onClose={() => setDialog(null)}
+          onSaved={() => {
+            setDialog(null);
+            setNotice('Đã lưu chi của album.');
+            void refresh();
+          }}
         />
       )}
       {dialog === 'upload' && (
@@ -184,7 +209,9 @@ function AlbumView({ albumId }: { albumId: number }) {
       <ConfirmDialog
         open={dialog === 'delete'}
         title="Xóa album này?"
-        confirmLabel={data.assetCount ? `Xóa album và ${data.assetCount} tư liệu` : 'Xóa album'}
+        confirmLabel={
+          data.assetCount ? `Xóa album và ${data.assetCount} tư liệu được xem` : 'Xóa album'
+        }
         cancelLabel="Giữ lại"
         danger
         pending={remove.pending}
@@ -203,12 +230,15 @@ function AlbumView({ albumId }: { albumId: number }) {
       >
         {data.assetCount > 0 ? (
           <p>
-            Album “{data.name}” đang có {data.assetCount} tư liệu. Xóa album sẽ xóa luôn các tư liệu
-            này khỏi thư viện. Tư liệu đang gắn với hồ sơ thành viên hoặc sự kiện cần được gỡ ra
-            trước.
+            Album “{data.name}” đang có {data.assetCount} tư liệu được xem. Xóa album sẽ xóa luôn
+            các tư liệu này khỏi thư viện. Tư liệu đang gắn với hồ sơ thành viên hoặc sự kiện cần
+            được gỡ ra trước.
           </p>
         ) : (
-          <p>Album “{data.name}” đang trống. Xóa album không ảnh hưởng tới tư liệu nào khác.</p>
+          <p>
+            Album “{data.name}” chưa có tư liệu bạn được xem. Nếu còn tư liệu bị hạn chế, yêu cầu
+            xóa có thể bị từ chối.
+          </p>
         )}
       </ConfirmDialog>
       {viewing !== null && assets[viewing] && (

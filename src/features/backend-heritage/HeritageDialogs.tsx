@@ -36,7 +36,8 @@ import {
   type MediaAsset,
 } from './model';
 import { heritageRepository as repository } from './repository';
-import { useAlbumChoices } from './queries';
+import { useAlbumChoices, useReadableAsset, useRefreshHeritage } from './queries';
+import { AlbumBranchField } from './AlbumBranchField';
 
 /**
  * A refusal the person can act on (file in use, album not empty, name taken) reads as "not done"
@@ -79,6 +80,7 @@ export function AlbumDialog({
   onClose: () => void;
   onSaved: (album: MediaAlbum) => void;
 }) {
+  const [branch, setBranch] = useState('');
   const [name, setName] = useState(album?.name ?? '');
   const [description, setDescription] = useState(album?.description ?? '');
   const [problem, setProblem] = useState('');
@@ -100,7 +102,10 @@ export function AlbumDialog({
       () =>
         album
           ? repository.updateAlbum(clanId, album.id, parsed.data)
-          : repository.createAlbum(clanId, parsed.data),
+          : repository.createAlbum(clanId, {
+              ...parsed.data,
+              branchId: branch ? Number(branch) : null,
+            }),
       onSaved,
     );
   }
@@ -138,6 +143,9 @@ export function AlbumDialog({
             onChange={(event) => setDescription(event.target.value)}
           />
         </label>
+        {!album && (
+          <AlbumBranchField value={branch} onChange={setBranch} disabled={command.pending} />
+        )}
         {problem && (
           <p className="field-error" role="alert">
             {problem}
@@ -480,8 +488,32 @@ export function AssetViewer({
   onClose: () => void;
   onDone: (result: Done, message: string) => void;
 }) {
-  const asset = assets[index]!;
+  const selected = assets[index]!;
+  const readable = useReadableAsset(clanId, selected.id);
   const command = useNativeCommand();
+  const denied =
+    command.error instanceof ApiError && [401, 403, 404].includes(command.error.status);
+  const refresh = useRefreshHeritage(clanId, false);
+  const deniedRead =
+    readable.error instanceof ApiError && [401, 403, 404].includes(readable.error.status);
+  useEffect(() => {
+    if (deniedRead || denied) void refresh();
+  }, [deniedRead, denied, refresh]);
+  if (readable.isPending || readable.isError || !readable.data || denied)
+    return (
+      <PanelDialog title="Tư liệu trong album" onClose={onClose}>
+        {readable.isPending ? (
+          <p role="status">Đang tải tư liệu…</p>
+        ) : (
+          <WorkspaceProblem
+            error={denied ? command.error : readable.error}
+            scope="tư liệu này"
+            retry={denied ? undefined : () => void readable.refetch()}
+          />
+        )}
+      </PanelDialog>
+    );
+  const asset = readable.data;
   const show = (next: number) => {
     command.clear();
     onIndex(next);
