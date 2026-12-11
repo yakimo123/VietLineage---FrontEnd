@@ -202,7 +202,7 @@ type RearrangeProps = {
   /** False while the first-open growth plays: cards are already animating in. */
   animate: boolean;
   viewport: RefObject<HTMLDivElement | null>;
-  /** Re-centres on the chosen person, before the new positions are measured. */
+  /** Positions the viewport before the new card positions are measured. */
   onPlaced: () => void;
   children: ReactNode;
 };
@@ -351,6 +351,8 @@ function TreeWorkspace({
   const [branchStartMemberId, setBranchStartMemberId] = useState<number | null>(null);
   const [branchOverviewDepth, setBranchOverviewDepth] = useState(DEFAULT_BRANCH_OVERVIEW_DEPTH);
   const [branchExpandDepth, setBranchExpandDepth] = useState(DEFAULT_BRANCH_EXPAND_DEPTH);
+  // The two depth lists stay folded away until asked for: the summary already says the depth.
+  const [branchDepthShown, setBranchDepthShown] = useState(false);
   const [branchMaxNodes, setBranchMaxNodes] = useState(() =>
     isNarrowScreen() ? MOBILE_BRANCH_MAX_NODES : DEFAULT_BRANCH_MAX_NODES,
   );
@@ -737,9 +739,14 @@ function TreeWorkspace({
   // Folding the branch that holds the chosen person moves the choice up to its head first; the
   // branch folds once the new choice is in the address (else it would reopen for the old one).
   const foldAfterChoice = useRef<number | null>(null);
+  // Keep the branch head in view even when folding also moves the selection.
+  const foldAnchor = useRef<{ id: number; open: boolean; left: number; top: number } | null>(null);
   const toggleBranch = (id: number) => {
     const branch = foldView?.branches.get(id);
     if (!folding || !branch) return;
+    const card = document.getElementById(memberDomId(id));
+    const rect = card?.getBoundingClientRect();
+    foldAnchor.current = rect ? { id, open: !branch.open, left: rect.left, top: rect.top } : null;
     const next = new Set(openBranches);
     if (branch.open) {
       next.delete(id);
@@ -757,6 +764,51 @@ function TreeWorkspace({
     foldAfterChoice.current = null;
     setOpenBranches((current) => new Set([...current].filter((item) => item !== head)));
   }, [focusId]);
+  const placeTree = () => {
+    if (foldAfterChoice.current !== null) return;
+    const viewport = canvas.current;
+    const anchor = foldAnchor.current;
+    if (anchor) {
+      const branch = foldView?.branches.get(anchor.id);
+      if (branch && branch.open !== anchor.open) return;
+      foldAnchor.current = null;
+      const rect = document.getElementById(memberDomId(anchor.id))?.getBoundingClientRect();
+      if (viewport && branch && rect) {
+        viewport.scrollBy({
+          left: rect.left - anchor.left,
+          top: rect.top - anchor.top,
+          behavior: 'instant',
+        });
+        return;
+      }
+    }
+    // “Theo chi”: an opened or closed branch is centred on its root here, while the new drawing is
+    // in place and before the cards glide; read during the glide, the root is still where it was.
+    const intent = branchCenterIntent.current;
+    const marker = intent && branchCanvas.projected?.markersByBranch.get(intent.id);
+    if (
+      intent &&
+      inBranchMode &&
+      marker &&
+      marker.isOpen === intent.open &&
+      document.getElementById(memberDomId(marker.rootMemberId))
+    ) {
+      branchCenterIntent.current = null;
+      centerSelected(viewport, marker.rootMemberId, 'instant');
+      return;
+    }
+    if (!arranging) centerSelected(viewport, focusId, 'instant');
+  };
+  const changeGenerationLimit = (limit: number | null) => {
+    setMaxGeneration(limit);
+    if (inBranchMode) return;
+    if (limit === null) {
+      setOpenBranches(new Set());
+      setFold('unknown');
+    } else if (limit >= FOLD_FROM_GENERATION) {
+      setFold('all');
+    }
+  };
   const me = shown(link.data?.memberId);
   // The branch(es) that hold the reader's own profile (their own, when they head one).
   const myBranches = useMemo(
@@ -784,10 +836,11 @@ function TreeWorkspace({
         run: () => setFold('all'),
       };
     }
-    if (fold === 'all' && worthFolding && foldNumbers && (large || fitTooWide))
+    const limited = maxGeneration !== null && maxGeneration >= FOLD_FROM_GENERATION;
+    if (fold === 'all' && foldNumbers && (limited || (worthFolding && (large || fitTooWide))))
       return {
         text: `Đang hiện đủ ${Math.min(foldNumbers.count, maxGeneration ?? Infinity)} đời`,
-        action: `Thu gọn về ${FOLD_FROM_GENERATION - 1} đời đầu`,
+        action: worthFolding ? `Thu gọn về ${FOLD_FROM_GENERATION - 1} đời đầu` : null,
         run: () => {
           setOpenBranches(new Set());
           setFold('on');
@@ -809,7 +862,7 @@ function TreeWorkspace({
   // A new person glides into the middle; a new drawing re-centres at once (see Rearrange).
   const hasLayout = Boolean(layout);
   useEffect(() => {
-    centerSelected(canvas.current, focusId);
+    if (!foldAnchor.current) centerSelected(canvas.current, focusId);
   }, [focusId, hasLayout]);
   useEffect(() => {
     if (!inBranchMode) {
@@ -1130,7 +1183,7 @@ function TreeWorkspace({
   return (
     <div className="genealogy-page api-tree-page">
       <header className="genealogy-page-heading">
-        <div>
+        <div className="api-tree-heading-info">
           <h1>Cây gia phả</h1>
           <p>
             Dòng họ {clanShortName(clanName)} · {treeName} ·{' '}
@@ -1142,6 +1195,7 @@ function TreeWorkspace({
                     scopeMode === 'all' && numbered ? numbered.count : (layout?.generations ?? 0)
                   } đời`}
           </p>
+          {owner && <PlanLimit kind="members" />}
         </div>
         <div className="inline-actions">
           {graph.data && graph.data.nodes.length > 0 && (
@@ -1212,6 +1266,7 @@ function TreeWorkspace({
               <span className="sr-only">Chọn cây gia phả</span>
               <select
                 className="select"
+                title={treeName}
                 value={treeId}
                 onChange={(event) => onTree(Number(event.target.value))}
               >
@@ -1224,18 +1279,14 @@ function TreeWorkspace({
             </label>
           )}
           {owner && (
-            <>
-              <PlanLimit kind="members" />
-              {/* “Nhập / xuất Excel” is under “Công cụ”, so this row stays one line at 1280×720. */}
-              <button
-                type="button"
-                className="button button-primary"
-                onClick={() => showMemberDialog(true)}
-              >
-                <Plus size={17} />
-                Thêm thành viên
-              </button>
-            </>
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => showMemberDialog(true)}
+            >
+              <Plus size={17} />
+              Thêm thành viên
+            </button>
           )}
         </div>
       </header>
@@ -1480,7 +1531,7 @@ function TreeWorkspace({
                   dưới
                   {branchStartMemberId !== null
                     ? ` từ ${nodes?.find((n) => n.id === branchStartMemberId)?.fullName ?? `#${branchStartMemberId}`}`
-                    : ' từ các gốc hiện có'}
+                    : ''}
                   {branchCanvas.projected.openBranchIds.length > 0
                     ? ` · Đang mở ${branchCanvas.projected.openBranchIds.length} chi`
                     : ''}
@@ -1493,48 +1544,86 @@ function TreeWorkspace({
                     thể, tải tiếp tại từng người hoặc tăng giới hạn tải.
                   </span>
                 ) : branchCanvas.projected.hasMore ? (
-                  <span className="muted">
-                    Còn chi đang thu gọn, nhánh gốc khác hoặc quan hệ vượt độ sâu hiện tại — sơ đồ
-                    này chưa phải toàn bộ cây.
-                  </span>
+                  <span className="muted">Chưa phải toàn bộ cây: còn chi đang thu gọn.</span>
                 ) : null}
               </div>
-              <BranchNavigation
-                view={branchCanvas.projected}
-                expanding={branchCanvas.expandingIds}
-                onToggle={toggleCanvasBranch}
-              />
+              {/* The shortcuts and the moves between branches share one row, so the bar stays two
+                  lines high at 1280×720. */}
+              <div className="api-branch-scope-row">
+                <BranchNavigation
+                  view={branchCanvas.projected}
+                  expanding={branchCanvas.expandingIds}
+                  onToggle={toggleCanvasBranch}
+                />
+                <span className="api-branch-scope-actions">
+                  {selected && branchStartMemberId !== selected.id && (
+                    <button
+                      type="button"
+                      className="text-link"
+                      onClick={() => setBranchStartMemberId(selected.id)}
+                    >
+                      Xem tiếp từ {selected.fullName}
+                    </button>
+                  )}
+                  {branchStartMemberId !== null && (
+                    <button
+                      type="button"
+                      className="text-link"
+                      onClick={() => setBranchStartMemberId(null)}
+                    >
+                      Về gốc toàn cây
+                    </button>
+                  )}
+                  {branchCanvas.projected.openBranchIds.length > 0 && (
+                    <button type="button" className="text-link" onClick={branchCanvas.collapseAll}>
+                      Thu gọn tất cả chi
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="text-link"
+                    aria-expanded={branchDepthShown}
+                    onClick={() => setBranchDepthShown((shown) => !shown)}
+                  >
+                    {branchDepthShown ? 'Ẩn độ sâu' : 'Đổi độ sâu'}
+                  </button>
+                </span>
+              </div>
               <div className="api-branch-scope-controls">
-                <label>
-                  <span>Độ sâu tổng quan</span>
-                  <select
-                    className="select"
-                    aria-label="Độ sâu tổng quan theo chi"
-                    value={branchOverviewDepth}
-                    onChange={(event) => setBranchOverviewDepth(Number(event.target.value))}
-                  >
-                    {[2, 3, 5, 8, 12, 20].map((val) => (
-                      <option key={val} value={val}>
-                        Gốc + {val} thế hệ (sâu {val})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  <span>Mở mỗi chi</span>
-                  <select
-                    className="select"
-                    aria-label="Độ sâu mỗi lần mở chi"
-                    value={branchExpandDepth}
-                    onChange={(event) => setBranchExpandDepth(Number(event.target.value))}
-                  >
-                    {[2, 4, 6, 10].map((val) => (
-                      <option key={val} value={val}>
-                        Sâu {val} thế hệ
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                {branchDepthShown && (
+                  <>
+                    <label>
+                      <span>Độ sâu tổng quan</span>
+                      <select
+                        className="select"
+                        aria-label="Độ sâu tổng quan theo chi"
+                        value={branchOverviewDepth}
+                        onChange={(event) => setBranchOverviewDepth(Number(event.target.value))}
+                      >
+                        {[2, 3, 5, 8, 12, 20].map((val) => (
+                          <option key={val} value={val}>
+                            Gốc + {val} thế hệ (sâu {val})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>Mở mỗi chi</span>
+                      <select
+                        className="select"
+                        aria-label="Độ sâu mỗi lần mở chi"
+                        value={branchExpandDepth}
+                        onChange={(event) => setBranchExpandDepth(Number(event.target.value))}
+                      >
+                        {[2, 4, 6, 10].map((val) => (
+                          <option key={val} value={val}>
+                            Sâu {val} thế hệ
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </>
+                )}
                 {branchStartMemberId === null &&
                   branchCanvas.projected.nextRootAfterId !== null && (
                     <button
@@ -1603,29 +1692,6 @@ function TreeWorkspace({
                     Tăng giới hạn tải (1.000 người)
                   </button>
                 )}
-                {selected && branchStartMemberId !== selected.id && (
-                  <button
-                    type="button"
-                    className="text-link"
-                    onClick={() => setBranchStartMemberId(selected.id)}
-                  >
-                    Xem tiếp từ {selected.fullName}
-                  </button>
-                )}
-                {branchStartMemberId !== null && (
-                  <button
-                    type="button"
-                    className="text-link"
-                    onClick={() => setBranchStartMemberId(null)}
-                  >
-                    Về gốc toàn cây
-                  </button>
-                )}
-                {branchCanvas.projected.openBranchIds.length > 0 && (
-                  <button type="button" className="text-link" onClick={branchCanvas.collapseAll}>
-                    Thu gọn tất cả chi
-                  </button>
-                )}
               </div>
             </div>
           )}
@@ -1646,19 +1712,21 @@ function TreeWorkspace({
           {foldNote && viewMode === 'diagram' && (
             <div className="api-tree-fold-note">
               <p role="status">{foldNote.text}</p>
-              <span aria-hidden="true">·</span>
-              <button type="button" className="text-link" onClick={foldNote.run}>
-                {foldNote.action}
-              </button>
+              {foldNote.action && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <button type="button" className="text-link" onClick={foldNote.run}>
+                    {foldNote.action}
+                  </button>
+                </>
+              )}
             </div>
           )}
           {fitTooWide && Math.round(zoom * 100) === MIN_FIT_ZOOM * 100 && (
             <p className="api-tree-fit-note" role="status">
-              Đang ở mức thu nhỏ nhất {MIN_FIT_ZOOM * 100}% mà cây vẫn lớn hơn khung nên chưa thấy
-              hết. Kéo cây, dùng phím mũi tên hoặc bấm vào bản đồ nhỏ ở góc dưới để xem tiếp
-              {worthFolding && fold === 'all'
-                ? `, hoặc bấm “Thu gọn về ${FOLD_FROM_GENERATION - 1} đời đầu” ở dòng trên.`
-                : ', hoặc chọn “Đến Đời …” ở ô số đời để chỉ hiện vài đời đầu.'}
+              {foldNote?.action && viewMode === 'diagram'
+                ? `Ở mức thu nhỏ nhất ${MIN_FIT_ZOOM * 100}% cây vẫn lớn hơn khung. Kéo cây hoặc dùng bản đồ nhỏ ở góc dưới.`
+                : `Đang ở mức thu nhỏ nhất ${MIN_FIT_ZOOM * 100}% mà cây vẫn lớn hơn khung. Kéo cây, dùng phím mũi tên, bấm vào bản đồ nhỏ ở góc dưới hoặc chọn “Đến Đời …” để chỉ hiện vài đời đầu.`}
             </p>
           )}
           {/* The scope list already names the scope and the side panel the chosen person; a screen
@@ -1820,7 +1888,9 @@ function TreeWorkspace({
                           aria-label="Giới hạn số đời"
                           value={maxGeneration ?? ''}
                           onChange={(event) =>
-                            setMaxGeneration(event.target.value ? Number(event.target.value) : null)
+                            changeGenerationLimit(
+                              event.target.value ? Number(event.target.value) : null,
+                            )
                           }
                         >
                           <option value="">Tất cả đời</option>
@@ -1841,7 +1911,7 @@ function TreeWorkspace({
                         className="api-tree-filter-clear"
                         onClick={() => {
                           setHideSpouses(false);
-                          setMaxGeneration(null);
+                          changeGenerationLimit(null);
                         }}
                       >
                         Xóa lọc
@@ -1952,9 +2022,7 @@ function TreeWorkspace({
                         zoom={zoom}
                         animate={!growing && !arranging && !cardDragging}
                         viewport={canvas}
-                        onPlaced={() => {
-                          if (!arranging) centerSelected(canvas.current, focusId, 'instant');
-                        }}
+                        onPlaced={placeTree}
                       >
                         <ApiFamilyCanvas
                           layout={layout}

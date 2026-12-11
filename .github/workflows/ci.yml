@@ -128,6 +128,8 @@ jobs:
               tests/e2e/backend-tree-phase4.spec.ts
               tests/e2e/backend-tree-complex-phase4.spec.ts
               tests/e2e/backend-tree-excel.spec.ts
+              tests/e2e/backend-tree-fold.spec.ts
+              tests/e2e/backend-tree-branch-view.spec.ts
               tests/e2e/backend-dialog-phase4.spec.ts
               tests/e2e/backend-donation-review.spec.ts
               tests/e2e/backend-public-phase4.spec.ts

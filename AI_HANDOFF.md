@@ -1,5 +1,7 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
+Cập nhật **12/12/2026**. L5 (cây thu gọn, chế độ theo chi) đã kiểm lại trên máy Duy và đẩy lên `main`. Việc tiếp: dữ liệu mẫu 6–10 đời, rà soát xưng hô, màn nhập cây/nhập chi. Xem mục cuối.
+
 Cập nhật **11/12/2026**. Gói L1–L4 và giao diện website đã được rà trên máy. Xem mục cuối để biết kết quả và bốn lỗi giao diện cây còn ở L5.
 
 Cập nhật **11/12/2026**. Đã hoàn thành L3 Sự kiện định kỳ trên nhánh `feat/event-ui-polish-20261210`, gốc `71339e7`. L1–L3 còn ở máy. Mục cuối ghi kết quả kiểm tra và phần tiếp theo.
@@ -3364,3 +3366,70 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - H2 `44b5c34` riêng đạt smoke 26/26 và hai ca FE thật. Sửa chuỗi xung đột 409 rồi gửi version mới thành công. Excel nhập cây trống đúng số hồ sơ và từ chối tệp trùng. Ca cây 500 hồ sơ chạy riêng trên máy Duy qua trong 56,6 giây.
 - Sửa lỗi cũ trên mock khi phiên hết hạn lúc offline. Trang đăng nhập được nạp cùng app để đích chuyển hướng sẵn sàng sau khi mất mạng.
 - Bảy cổng FE đạt, gồm 1.534 unit test. Playwright theo CI đạt 520 ca hợp đồng API và 316 ca mock desktop. Riêng bộ định kỳ và Excel cùng hai spec sự kiện còn lại đạt 30/30. Log và ảnh kiểm tra nằm tại `../VietLineage-Plan-2026-12-10/kiem-2026-12-11/truoc-push/`. Gói chuẩn bị cho nhánh `codex/event-excel-20261211`, dựa trên `origin/main` `2a58b08` sau khi gộp ghi chú bàn giao của PR album theo chi.
+
+## 12/12/2026 — Claude: L5 xong — soát và hoàn tất phần Codex sửa dở (cây thu gọn/mở rộng)
+
+- Codex hết lượt khi đang chạy kiểm tra. Phần sửa chưa commit gồm `ApiTreePage.tsx`, `api-tree.css` và test mới `tests/e2e/backend-tree-fold.spec.ts`. Claude soát diff, chạy lại và sửa test; code giữ nguyên bản Codex.
+- Bốn mục trong `antigravity/L5-cay.md` đã có:
+  1. Bấm nút nhánh (mở hay thu) thì thẻ trưởng nhánh đứng yên chỗ cũ (`foldAnchor`, `placeTree`). Các trường hợp khác vẫn đưa người đang chọn vào giữa như cũ.
+     - Ngoại lệ: khung đã cuộn tới đáy mà thu nhánh làm cây ngắn đi thì trình duyệt chỉ cuộn được tới đáy mới. Thẻ có thể thấp xuống nhưng vẫn ở trong khung.
+  2. Cây đang thu gọn mà chọn "Đến Đời 4–6" thì hiện đủ số đời đã chọn. Chọn "Tất cả đời" hoặc bấm "Xóa lọc" thì trang tự quyết lại việc thu gọn như lúc mới mở.
+  3. Hạn mức gói nằm dưới dòng phụ. Ô chọn cây rộng tối đa 260 px, có `title`. Hàng nút ở 1280×720 vẫn một dòng khi dòng họ có 2 cây.
+  4. Lời nhắc ở mức 30% chỉ còn một dòng khi dòng thu gọn đã có nút.
+- Sửa test (ca thứ 2):
+  - Bỏ đoạn ghi log gỡ lỗi Codex để lại.
+  - Ca này đòi thẻ đứng yên trong 4 px, nhưng khung đang ở đáy nên không thể làm được. Nay ca này kiểm: nút "Mở nhánh" nằm trọn trong khung, không lệch ngang, không nhảy lên.
+- Kiểm:
+  - `backend-tree-fold.spec.ts` đạt 5/5 khi chạy 2 lần; cả 5 ca đều đỏ trên `e85d089`.
+  - 24 tệp Playwright API có trang cây: 208 qua, 3 bỏ qua, 2 trượt.
+    - Hai ca trượt khi chạy song song nhưng qua khi chạy riêng 2 lần: `api-stitch-screens:1032` và `backend-tree-explore:178`. Lượt L4 cũng vậy.
+  - Nhóm xuất ảnh: 6/6.
+  - 7 cổng đạt (1.537/1.537 unit).
+  - Ảnh 1280×720 và 390 px: đầu trang gọn, không cuộn ngang. Thử bằng họ Trần 6 đời: mở nhánh của Trần Văn Hòa, nút lệch 1 px.
+- Còn lại:
+  - `ci.yml`: thêm `tests/e2e/backend-tree-fold.spec.ts` vào suite `phase4`.
+  - Ca 500 hồ sơ (`backend-tree-editor-large:22`) không chạy được ở cloud vì hết RAM, cần chạy trên máy Duy.
+  - Chế độ "Theo chi (thu gọn)" mới qua `backend-branches.spec.ts`, chưa ai xem tận mắt với dữ liệu chi thật.
+
+## 12/12/2026 — Claude: chế độ “Theo chi (thu gọn)” gọn hơn ở 1280×720, mở chi thì thấy ngay gốc chi
+
+- Soát trên BE thật (H2 riêng, jar `44b5c34`, tài khoản giả):
+  - Nạp một họ Trần hư cấu 7 đời bằng Excel: 198 người, 324 quan hệ. Tạo 3 chi và 2 nhánh con qua API.
+  - Hai lỗi ở 1280×720:
+    1. Thanh "Xem theo chi" cao 175–203 px, nên vùng vẽ chỉ còn 234–255 px (chế độ toàn cây là 413 px).
+    2. Bấm "▸ Mở Chi Giáp" trên sơ đồ thì gốc chi nằm dưới mép màn hình (y = 738 trên 720). Nguyên nhân: khung căn giữa gốc chi trong lúc các thẻ còn đang trượt, nên đọc ra vị trí cũ.
+- Sửa:
+  - `ApiTreePage.tsx`:
+    - `placeTree` căn giữa gốc chi vừa mở hoặc thu ngay khi bố cục mới vào trang, trước lúc thẻ trượt. Hiệu ứng cũ vẫn giữ làm đường dự phòng.
+    - Thanh chi còn 2 hàng: hàng tóm tắt (câu ngắn hơn), rồi hàng nút tắt các chi chung với "Xem tiếp từ…", "Về gốc toàn cây", "Thu gọn tất cả chi", "Đổi độ sâu". Hai ô độ sâu chỉ hiện khi bấm "Đổi độ sâu".
+  - `api-branches.css`:
+    - Nút tắt chi ghi tên chi và người gốc trên một dòng.
+    - Khi nhiều chi không vừa thì hàng nút tắt cuộn ngang, nút cuối mờ dần ở mép.
+    - Hàng điều khiển trống thì ẩn.
+  - `backend-branches.spec.ts`: đổi câu chờ cho khớp câu mới "Chưa phải toàn bộ cây: còn chi đang thu gọn."
+- Test mới `tests/e2e/backend-tree-branch-view.spec.ts`, 3 ca, cả 3 đỏ trên bản trước:
+  1. Vùng vẽ ≥ 300 px.
+  2. Gốc chi nằm trong vùng vẽ sau khi thẻ trượt xong.
+  3. Thanh chi ≤ 96 px và "Thu gọn tất cả chi" thu hết.
+- Kiểm:
+  - H2: vùng vẽ 324 px khi mở và khi đã mở chi; thanh chi 83 px; gốc Chi Giáp ở y = 476.
+  - 25 tệp Playwright API: 211 qua, 3 bỏ qua, 2 trượt khi chạy song song và qua khi chạy riêng 2 lần (`backend-member-relation-terms:92`, `backend-tree-explore:178`).
+  - `backend-branches.spec.ts` 5/5.
+  - Ca 500 hồ sơ qua khi chạy một mình (cần tắt BE để đủ RAM).
+  - 7 cổng đạt (1.537/1.537).
+- Còn lại: `ci.yml` cần thêm `tests/e2e/backend-tree-fold.spec.ts` và `tests/e2e/backend-tree-branch-view.spec.ts` vào suite `phase4`.
+
+## 12/12/2026 — Claude (máy Duy): kiểm lại L5 cây thu gọn trước push, thêm 2 spec vào CI
+
+- Duy yêu cầu: "push lên main nhe" (ở chat cloud), rồi quay lại phiên Claude Code trên máy. Commit/push: Duy cho push thẳng `main`, theo `_claude_sync/push-l5-20261212.ps1` (9 commit rỗng, rồi 1 commit code, không ép đè).
+- Đã đổi: `.github/workflows/ci.yml` thêm `tests/e2e/backend-tree-fold.spec.ts` và `tests/e2e/backend-tree-branch-view.spec.ts` vào suite `phase4`. Đây là việc mục trước còn để lại. Code L5 giữ nguyên bản đã soát.
+- Kiểm trên máy Duy:
+  - 7 cổng đạt: typecheck, lint, format (`--end-of-line auto`), unit 1.537/1.537 (173 tệp), build, build:mock, check:api-build.
+  - Playwright API như CI (cấu hình `ci-like`, 4 worker, chromium):
+    - 62 tệp encoder=false: 491 qua, 8 bỏ qua, 0 đỏ (9,1 phút).
+    - 6 tệp encoder=true: 40 qua, 0 đỏ (1,4 phút).
+- Dữ liệu mẫu 6–10 đời: chat cloud đã tạo 3 tệp Excel hư cấu và hướng dẫn nạp ở `CAP/du-lieu-mau-2026-12-12/` (ngoài repo).
+- Bước tiếp theo:
+  1. Nạp thử 3 tệp mẫu trên H2 riêng (`VietLineage-Plan-2026-12-10/h2`, jar `44b5c34`).
+  2. Rà soát xưng hô bằng một gia đình hư cấu trên H2.
+  3. Làm màn nhập cây/nhập chi cho API `/genealogy-imports` (BE PR #44, tài liệu `docs/genealogy-imports-api.md` của BE).

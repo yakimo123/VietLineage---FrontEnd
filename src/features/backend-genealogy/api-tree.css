@@ -67,6 +67,17 @@
   font-size: clamp(20px, 2vw, 24px);
   margin: 0 0 2px;
 }
+.api-tree-heading-info {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.api-tree-heading-info .plan-limit {
+  margin-top: 4px;
+}
+.api-tree-fold-note + .api-tree-fit-note {
+  padding-block: 4px;
+}
 .api-tree-page .genealogy-toolbar {
   flex-wrap: wrap;
   gap: 6px 10px;
@@ -550,11 +561,14 @@
   color: var(--gold-text);
 }
 .api-tree-switch .select {
+  min-width: 0;
+  max-width: 260px;
   min-height: 40px;
   border: 0;
   background-color: transparent;
   color: var(--green);
   font-weight: 600;
+  text-overflow: ellipsis;
 }
 .api-tree-scope .select {
   width: auto;

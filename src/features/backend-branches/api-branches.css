@@ -133,9 +133,34 @@
 
 .api-branch-scope-summary {
   display: flex;
+  flex: 1 1 100%;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
+}
+
+/* Branch shortcuts scroll sideways; the moves between branches stay at the end of the row. */
+.api-branch-scope-row {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  min-width: 0;
+}
+
+.api-branch-scope-row .api-branch-navigation {
+  flex: 1 1 0;
+  min-width: 240px;
+  /* More shortcuts than fit: the last one fades at the edge, a hint to scroll sideways. */
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+}
+
+.api-branch-scope-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-left: auto;
 }
 
 .api-branch-scope-controls {
@@ -143,6 +168,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+/* Nothing to show (depth lists folded, no more roots to load): no empty row. */
+.api-branch-scope-controls:empty {
+  display: none;
 }
 
 .api-branch-scope-controls label {
@@ -172,14 +202,23 @@
 
 .api-branch-navigation .button {
   flex: none;
-  max-width: min(260px, 75%);
-  min-height: 40px;
+  max-width: min(300px, 75%);
+  min-height: 34px;
+  padding-block: 4px;
   text-align: start;
 }
 
+/* Branch name and root on one line keep the shortcuts to a single short row. */
 .api-branch-navigation .button span {
-  display: grid;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   min-width: 0;
+}
+
+.api-branch-navigation .button small {
+  font-weight: 500;
+  opacity: 0.8;
 }
 
 .api-branch-navigation .button strong,

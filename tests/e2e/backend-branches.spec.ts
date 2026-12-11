@@ -604,9 +604,7 @@ test('manager and branch head remain read-only for branch management, unanchored
   await go(page, '/tree');
 
   // Unanchored branch 19 has NO marker on canvas; SCOPE_COMPLETE + hasMore=true shows honest partial note
-  await expect(
-    page.getByText(/Còn chi đang thu gọn, nhánh gốc khác hoặc quan hệ vượt độ sâu hiện tại/),
-  ).toBeVisible();
+  await expect(page.getByText(/Chưa phải toàn bộ cây: còn chi đang thu gọn/)).toBeVisible();
   await expect(page.getByRole('button', { name: /Chi chưa gắn gốc/ })).toHaveCount(0);
 
   // Open Branch Manager drawer -> no create button for non-owner manager; unanchored branch says "Chưa có điểm neo khả dụng"
