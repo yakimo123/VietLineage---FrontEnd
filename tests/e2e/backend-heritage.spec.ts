@@ -28,6 +28,8 @@ type Asset = Record<string, unknown> & { id: number; albumId: number; uploaderId
 type Album = {
   id: number;
   clanId: number;
+  branchId?: number | null;
+  treeId?: number | null;
   name: string;
   description: string | null;
   coverUrl: string | null;
@@ -80,11 +82,29 @@ function library(seed: { albums?: boolean } = {}) {
     ...album,
     assetCount: state.assets.filter((item) => item.albumId === album.id).length,
   });
+  const branch = {
+    id: 14,
+    treeId: 3,
+    version: 0,
+    name: 'Chi cả',
+    rootMemberId: 9,
+    parentBranchId: null,
+    status: 'ACTIVE',
+    headUserId: null,
+    leadershipVersion: 0,
+  };
   const handlers: Record<string, Handler> = {
+    'GET /family-trees/3/branches': answer(200, paged([branch], 100)),
+    'GET /family-trees/3/branches/14': answer(200, branch),
     'GET /me/subscription-orders': answer(200, paged([])),
     'GET /clans/3/media-albums': (route, call) => {
       const word = call.query.get('keyword')?.toLowerCase() ?? '';
-      const found = state.albums.filter((item) => item.name.toLowerCase().includes(word));
+      const found = state.albums.filter(
+        (item) =>
+          item.name.toLowerCase().includes(word) &&
+          (!call.query.has('branchId') || item.branchId === Number(call.query.get('branchId'))) &&
+          (call.query.get('unassigned') !== 'true' || item.branchId == null),
+      );
       return route.fulfill({ status: 200, json: envelope(200, paged(found.map(counted), 12)) });
     },
     'POST /clans/3/media-albums': (route, call) => {
@@ -94,7 +114,7 @@ function library(seed: { albums?: boolean } = {}) {
           status: 409,
           json: envelope(409, null, 'DUPLICATE_ALBUM_NAME'),
         });
-      const created = { id: 72, clanId: 3, ...body, createdAt: stamp, updatedAt: stamp };
+      const created = { id: 72, clanId: 3, treeId: 3, ...body, createdAt: stamp, updatedAt: stamp };
       state.albums.unshift(created);
       return route.fulfill({ status: 201, json: envelope(201, counted(created)) });
     },
@@ -129,6 +149,12 @@ function library(seed: { albums?: boolean } = {}) {
       }),
   };
   for (const id of [71, 72]) {
+    handlers[`PUT /clans/3/media-albums/${id}/branch`] = (route, call) => {
+      Object.assign(albumOf(id)!, call.body, {
+        treeId: (call.body as { branchId: number | null }).branchId ? 3 : null,
+      });
+      return route.fulfill({ status: 200, json: envelope(200, counted(albumOf(id)!)) });
+    };
     handlers[`GET /clans/3/media-albums/${id}`] = (route) => {
       const album = albumOf(id);
       if (!album)
@@ -145,6 +171,14 @@ function library(seed: { albums?: boolean } = {}) {
     };
   }
   for (const id of [81, 82, 90]) {
+    handlers[`GET /clans/3/media-assets/${id}`] = (route) =>
+      route.fulfill({
+        status: 200,
+        json: envelope(
+          200,
+          state.assets.find((item) => item.id === id),
+        ),
+      });
     handlers[`PATCH /clans/3/media-assets/${id}`] = (route, call) => {
       const file = state.assets.find((item) => item.id === id)!;
       Object.assign(file, call.body as object);
@@ -268,7 +302,7 @@ test('the owner edits a picture, sets the cover, links a person and reads refusa
   const { state, traffic, errors } = await open(page, 'owner');
   await go(page, '/heritage/albums/71');
   await expect(page.getByRole('heading', { name: 'Giỗ tổ năm 2026', exact: true })).toBeVisible();
-  await expect(page.getByText('2 tư liệu · Tạo ngày 29/10/2026')).toBeVisible();
+  await expect(page.getByText('2 tư liệu được xem · Tạo ngày 29/10/2026')).toBeVisible();
   await page.getByRole('button', { name: 'Xem Dâng hương ban thờ tổ' }).click();
   const viewer = page.getByRole('dialog', { name: 'Dâng hương ban thờ tổ' });
   await expect(viewer.locator('.api-heritage-stage img')).toBeVisible();
@@ -399,4 +433,116 @@ test('missing albums, searches without results and the 1280 px layout read plain
   );
   await expectPlainWords(page, 'missing album');
   expect(errors).toEqual([]);
+});
+
+test('owner creates, filters, changes and clears album branch at desktop size', async ({
+  page,
+}) => {
+  const { traffic } = await open(page, 'owner');
+  await go(page, '/heritage');
+  await page.getByRole('button', { name: 'Tạo album', exact: true }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Tên album', { exact: true }).fill('Tư liệu chi cả');
+  await dialog.getByRole('combobox', { name: 'Cây gia phả', exact: true }).selectOption('3');
+  await dialog.getByRole('combobox', { name: 'Chi của album', exact: true }).selectOption('14');
+  await dialog.getByRole('button', { name: 'Tạo album', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Tư liệu chi cả', exact: true })).toBeVisible();
+  await expect(page.getByText('Chi cả', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Đổi chi', exact: true }).click();
+  await dialog.getByRole('combobox', { name: 'Chi của album', exact: true }).selectOption('');
+  await dialog.getByRole('button', { name: 'Lưu chi', exact: true }).click();
+  await expect(page.getByText('Đã lưu chi của album.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Chưa phân chi', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Thư viện di sản', exact: true }).last().click();
+  await page.getByText('Phân loại theo chi', { exact: true }).click();
+  await page.getByRole('combobox', { name: 'Cây gia phả', exact: true }).selectOption('3');
+  await page.getByRole('combobox', { name: 'Lọc album theo chi', exact: true }).selectOption('14');
+  await expect(page.getByText('Chưa có album trong nhóm này', { exact: true })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Lọc album theo chi', exact: true }).selectOption('');
+  await expect(page.getByRole('link', { name: /Tư liệu chi cả/ })).toBeVisible();
+  expect(
+    traffic.writes.find((call) => call.method === 'POST' && call.path.endsWith('/media-albums'))
+      ?.body,
+  ).toMatchObject({ branchId: 14 });
+  expect(traffic.writes.find((call) => call.path.endsWith('/branch'))?.body).toEqual({
+    branchId: null,
+  });
+  expect(traffic.misses).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: 'test-results/album-branch-1280.png' });
+});
+
+test('member sees no branch management and denied media never opens a stale image', async ({
+  page,
+}) => {
+  await open(page, 'member');
+  await go(page, '/heritage/albums/71');
+  await expect(page.getByRole('button', { name: 'Đổi chi', exact: true })).toHaveCount(0);
+  await page.route('**/api/v1/clans/3/media-assets/81', (route) =>
+    route.fulfill({ status: 404, json: envelope(404, null, 'RESOURCE_NOT_FOUND') }),
+  );
+  await page.getByRole('button', { name: /Dâng hương ban thờ tổ/ }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(
+    dialog.getByRole('heading', { name: 'Tư liệu trong album', exact: true }),
+  ).toBeVisible();
+  await expect(dialog.locator('img,video,audio')).toHaveCount(0);
+  await expect(dialog.getByRole('link', { name: 'Mở tệp' })).toHaveCount(0);
+});
+
+test('branch picker loads further pages without using the tree canvas and keeps an unsaved album on refusal', async ({
+  page,
+}) => {
+  const { traffic } = await open(page, 'owner');
+  const reads: number[] = [];
+  await page.route('**/api/v1/family-trees/3/branches?*', (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    expect(query.get('status')).toBe('ACTIVE');
+    const pageNumber = Number(query.get('page'));
+    reads.push(pageNumber);
+    const branch = {
+      id: pageNumber ? 15 : 14,
+      treeId: 3,
+      name: pageNumber ? 'Chi thứ hai' : 'Chi cả',
+      version: 0,
+      status: 'ACTIVE',
+      rootMemberId: 9,
+      parentBranchId: null,
+      headUserId: null,
+      leadershipVersion: 0,
+    };
+    return route.fulfill({
+      status: 200,
+      json: envelope(200, {
+        ...paged([branch], 100),
+        pageNumber,
+        totalPages: 2,
+        totalElements: 101,
+        last: pageNumber === 1,
+      }),
+    });
+  });
+  await page.route('**/api/v1/clans/3/media-albums', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 403, json: envelope(403, null, 'ACCESS_DENIED') })
+      : route.fallback(),
+  );
+  await go(page, '/heritage');
+  const initialCalls = traffic.calls.length;
+  await page.getByRole('button', { name: 'Tạo album', exact: true }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Tên album', { exact: true }).fill('Bản nháp còn giữ');
+  await dialog.getByRole('combobox', { name: 'Cây gia phả', exact: true }).selectOption('3');
+  await dialog.getByRole('button', { name: 'Tải thêm chi', exact: true }).click();
+  await dialog.getByRole('combobox', { name: 'Chi của album', exact: true }).selectOption('15');
+  await dialog.getByRole('button', { name: 'Tạo album', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(dialog.getByLabel('Tên album', { exact: true })).toHaveValue('Bản nháp còn giữ');
+  await expect(dialog.getByRole('combobox', { name: 'Chi của album', exact: true })).toHaveValue(
+    '15',
+  );
+  expect(reads).toEqual([0, 1]);
+  expect(traffic.calls.slice(initialCalls).some((call) => call.path.endsWith('/graph'))).toBe(
+    false,
+  );
 });

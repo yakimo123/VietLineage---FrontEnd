@@ -16,7 +16,7 @@ import {
 } from './model';
 
 const id = (value: number) => String(mediaId.parse(value));
-const pageIndex = (value: number) => String(z.number().int().min(0).max(100000).parse(value));
+const pageIndex = (value: number) => String(z.number().int().min(0).max(10000).parse(value));
 const albums = (clanId: number) => `/clans/${id(clanId)}/media-albums`;
 const assets = (clanId: number) => `/clans/${id(clanId)}/media-assets`;
 const json = (body: unknown, method = 'POST') => ({ method, body: JSON.stringify(body) });
@@ -37,7 +37,13 @@ export const MEMBER_MEDIA_PAGE = 12;
 export const heritageRepository = {
   async albums(
     clanId: number,
-    options: { page: number; keyword?: string; size?: number },
+    options: {
+      page: number;
+      keyword?: string;
+      size?: number;
+      branchId?: number;
+      unassigned?: boolean;
+    },
     signal?: AbortSignal,
   ) {
     const query = new URLSearchParams({
@@ -51,6 +57,10 @@ export const heritageRepository = {
           .parse(options.size ?? ALBUM_PAGE),
       ),
     });
+    if (options.branchId != null && options.unassigned)
+      throw new Error('Chọn chi hoặc album chưa phân chi.');
+    if (options.branchId != null) query.set('branchId', id(options.branchId));
+    if (options.unassigned) query.set('unassigned', 'true');
     const keyword = options.keyword?.trim();
     if (keyword) query.set('keyword', keyword.slice(0, 100));
     const result = await apiDataRequest(`${albums(clanId)}?${query}`, albumPageSchema, { signal });
@@ -69,8 +79,11 @@ export const heritageRepository = {
       throw new Error('Danh sách tư liệu không thuộc album vừa mở.');
     return result;
   },
-  async createAlbum(clanId: number, input: AlbumInput) {
-    const body = albumInputSchema.parse(input);
+  async createAlbum(clanId: number, input: AlbumInput & { branchId?: number | null }) {
+    const body = {
+      ...albumInputSchema.parse(input),
+      ...(input.branchId == null ? {} : { branchId: mediaId.parse(input.branchId) }),
+    };
     return inClan(await apiDataRequest(albums(clanId), albumSchema, json(body)), clanId);
   },
   /** PUT replaces name, description and cover together, so callers send the whole album. */
@@ -82,6 +95,25 @@ export const heritageRepository = {
     );
     if (result.id !== albumId) throw new Error('Phản hồi không đúng album vừa sửa.');
     return result;
+  },
+  async assignBranch(clanId: number, albumId: number, branchId: number | null) {
+    const result = inClan(
+      await apiDataRequest(
+        `${albums(clanId)}/${id(albumId)}/branch`,
+        albumSchema,
+        json({ branchId: branchId === null ? null : mediaId.parse(branchId) }, 'PUT'),
+      ),
+      clanId,
+    );
+    if (result.id !== albumId || (result.branchId ?? null) !== branchId)
+      throw new Error('Phản hồi không đúng phân chi vừa chọn.');
+    return result;
+  },
+  async asset(clanId: number, assetId: number, signal?: AbortSignal) {
+    return sameAsset(
+      await apiDataRequest(`${assets(clanId)}/${id(assetId)}`, assetSchema, { signal }),
+      assetId,
+    );
   },
   deleteAlbum(clanId: number, albumId: number, withFiles: boolean) {
     return apiVoidRequest(`${albums(clanId)}/${id(albumId)}?cascade=${withFiles}`, {

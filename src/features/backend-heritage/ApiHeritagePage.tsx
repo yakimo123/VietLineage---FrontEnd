@@ -5,6 +5,7 @@ import { EmptyState, PageHeading } from '@/shared/ui';
 import { NativePager } from '@/features/backend-common';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
+import { AlbumBranchField, AlbumBranchLabel } from './AlbumBranchField';
 import { AlbumDialog } from './HeritageDialogs';
 import { wallDate, webAddress, type MediaAlbum } from './model';
 import { useAlbum, useAlbums, useRefreshHeritage } from './queries';
@@ -12,7 +13,7 @@ import './heritage.css';
 
 export function pageParam(value: string | null) {
   const page = Number(value);
-  return Number.isSafeInteger(page) && page > 0 && page <= 100000 ? page : 0;
+  return Number.isSafeInteger(page) && page > 0 && page <= 10000 ? page : 0;
 }
 
 /** Thư viện di sản: the clan's albums. Every member reads them; the owner creates albums. */
@@ -31,7 +32,14 @@ function Library() {
   const [draft, setDraft] = useState(keyword);
   const [creating, setCreating] = useState(false);
   const searchId = useId();
-  const albums = useAlbums(clanId, page, keyword);
+  const rawBranch = params.get('branchId');
+  const branchId =
+    rawBranch && Number.isSafeInteger(Number(rawBranch)) && Number(rawBranch) > 0
+      ? Number(rawBranch)
+      : undefined;
+  const unassigned = !branchId && params.get('unassigned') === 'true';
+  const albums = useAlbums(clanId, page, keyword, branchId, unassigned);
+  const filter = branchId ? String(branchId) : unassigned ? '' : 'all';
   const refresh = useRefreshHeritage(clanId);
   // Typing settles for a moment before the server is asked again.
   useEffect(() => {
@@ -106,6 +114,28 @@ function Library() {
           </p>
         )}
       </div>
+      <details className="api-heritage-branch-filter" open={filter !== 'all' || undefined}>
+        <summary>Phân loại theo chi{filter !== 'all' ? ' · Đang lọc' : ''}</summary>
+        <AlbumBranchField
+          filtering
+          value={filter}
+          initialTreeId={Number(params.get('branchTreeId')) || undefined}
+          onChange={(value, treeId) =>
+            setParams((previous) => {
+              const next = new URLSearchParams(previous);
+              next.delete('page');
+              next.delete('branchId');
+              next.delete('unassigned');
+              next.delete('branchTreeId');
+              if (value === '') next.set('unassigned', 'true');
+              else if (value !== 'all') next.set('branchId', value);
+              if (treeId) next.set('branchTreeId', String(treeId));
+              return next;
+            })
+          }
+        />
+        <p>Chỉ gồm album của chi được chọn, không tự gồm chi con.</p>
+      </details>
       {albums.isPending ? (
         <WorkspaceSkeleton variant="cards" rows={6} label="Đang tải album…" />
       ) : albums.isError ? (
@@ -131,7 +161,7 @@ function Library() {
           />
         ) : (
           <EmptyState
-            title="Thư viện chưa có album nào"
+            title={filter !== 'all' ? 'Chưa có album trong nhóm này' : 'Thư viện chưa có album nào'}
             icon={<FolderPlus size={32} aria-hidden="true" />}
             description={
               owner
@@ -195,12 +225,13 @@ function AlbumCard({ clanId, album }: { clanId: number; album: MediaAlbum }) {
   const [broken, setBroken] = useState(false);
   const explicit = webAddress(album.coverViewUrl ?? album.coverUrl);
   const fallbackQuery = useAlbum(clanId, album.id, 0, !explicit && album.assetCount > 0);
-  const firstImage = fallbackQuery.data?.assets.content.find(
-    (asset) => asset.mediaType === 'IMAGE',
-  );
+  const firstImage =
+    !fallbackQuery.isError &&
+    fallbackQuery.data?.assets.content.find((asset) => asset.mediaType === 'IMAGE');
   const cover = broken
     ? null
-    : (explicit ?? webAddress(firstImage?.viewUrl ?? firstImage?.fileUrl));
+    : (explicit ??
+      webAddress((firstImage || undefined)?.viewUrl ?? (firstImage || undefined)?.fileUrl));
   return (
     <Link className="api-heritage-album" to={`/heritage/albums/${album.id}`}>
       <span className="api-heritage-album-cover">
@@ -218,6 +249,7 @@ function AlbumCard({ clanId, album }: { clanId: number; album: MediaAlbum }) {
       </span>
       <span className="api-heritage-album-text">
         <strong>{album.name}</strong>
+        <AlbumBranchLabel album={album} />
         {album.description && (
           <span className="api-heritage-album-description">{album.description}</span>
         )}

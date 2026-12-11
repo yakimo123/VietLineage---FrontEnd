@@ -437,3 +437,40 @@ span.api-heritage-tile-picture {
     min-height: 220px;
   }
 }
+
+.api-heritage-branch-filter {
+  margin-bottom: 1.25rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border, #ddd8cc);
+  border-radius: 12px;
+}
+.api-heritage-branch-filter summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.api-heritage-branch-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+}
+.api-heritage-branch-fields .field {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.api-heritage-branch-fields select {
+  width: 100%;
+  max-width: 100%;
+}
+.api-heritage-branch-fields p {
+  flex-basis: 100%;
+}
+.api-heritage-branch-label {
+  display: inline-block;
+  color: var(--color-primary, #315749);
+  font-size: 0.85rem;
+}
+.api-heritage-album-meta .button {
+  margin-left: 1rem;
+}

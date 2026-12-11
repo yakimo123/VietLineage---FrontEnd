@@ -92,6 +92,46 @@ describe('Thư viện di sản adapter', () => {
     expect(apiDataRequest).toHaveBeenCalledTimes(2);
   });
 
+  it('sends branch classification only to create or the dedicated assignment endpoint', async () => {
+    apiDataRequest.mockResolvedValue({ ...album, branchId: 14, treeId: 3 });
+    const input = { name: 'Album', description: null, coverUrl: null, branchId: 14 };
+    await repository.createAlbum(3, input);
+    expect(JSON.parse(apiDataRequest.mock.lastCall![2].body).branchId).toBe(14);
+    await repository.updateAlbum(3, 7, input);
+    expect(JSON.parse(apiDataRequest.mock.lastCall![2].body)).not.toHaveProperty('branchId');
+    await repository.assignBranch(3, 7, 14);
+    expect(apiDataRequest.mock.lastCall![0]).toBe('/clans/3/media-albums/7/branch');
+    apiDataRequest.mockResolvedValueOnce({ ...album, branchId: null });
+    await repository.assignBranch(3, 7, null);
+    expect(JSON.parse(apiDataRequest.mock.lastCall![2].body)).toEqual({ branchId: null });
+    await expect(repository.assignBranch(3, 7, 0)).rejects.toThrow();
+    await expect(repository.assignBranch(3, 7, 15)).rejects.toThrow('Phản hồi');
+  });
+
+  it('filters before paging and rejects conflicting filters or oversized page indices', async () => {
+    apiDataRequest.mockResolvedValue(page([]));
+    await repository.albums(3, { page: 2, branchId: 14 });
+    expect(apiDataRequest.mock.lastCall![0]).toBe(
+      '/clans/3/media-albums?page=2&size=12&branchId=14',
+    );
+    await repository.albums(3, { page: 0, unassigned: true });
+    expect(apiDataRequest.mock.lastCall![0]).toContain('unassigned=true');
+    await expect(
+      repository.albums(3, { page: 0, branchId: 14, unassigned: true }),
+    ).rejects.toThrow();
+    await expect(repository.albums(3, { page: 10001 })).rejects.toThrow();
+    expect(apiDataRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it('rechecks selected media and propagates denied reads without falling back to cached URLs', async () => {
+    apiDataRequest.mockResolvedValueOnce(asset);
+    expect(await repository.asset(3, 41)).toEqual(asset);
+    apiDataRequest.mockRejectedValueOnce(new Error('No access'));
+    await expect(repository.asset(3, 41)).rejects.toThrow('No access');
+    apiDataRequest.mockResolvedValueOnce({ ...asset, id: 99 });
+    await expect(repository.asset(3, 41)).rejects.toThrow('Phản hồi');
+  });
+
   it('deletes an album with its files only when asked', async () => {
     await repository.deleteAlbum(3, 7, false);
     await repository.deleteAlbum(3, 7, true);

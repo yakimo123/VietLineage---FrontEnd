@@ -1,12 +1,7 @@
 import { z } from 'zod';
 import { pageSchema } from '@/features/backend-workspace/model';
 
-/**
- * Thư viện di sản (BE `module/media`, 9faa078). The source is the contract where
- * `docs/frontend/14-media.md` disagrees: names, descriptions and captions are capped at 255
- * characters, and editing someone else's file is for the uploader, the clan owner or a clan
- * administrator only.
- */
+/** Media contract: BE branch albums (87d1d0d); classification does not grant profile access. */
 export const mediaId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const wallClock = z.string().max(64).nullish();
 
@@ -18,6 +13,8 @@ const mediaType = z.enum(mediaTypes).catch('OTHER');
 export const albumSchema = z.object({
   id: mediaId,
   clanId: mediaId,
+  branchId: mediaId.nullish(),
+  treeId: mediaId.nullish(),
   name: z.string(),
   description: z.string().nullish(),
   coverUrl: z.string().nullish(),
