@@ -24,4 +24,16 @@ describe('event invitation', () => {
     expect(wrapInvitationText('a\nb', 3, measure)).toEqual(['a', 'b']);
     expect(wrapInvitationText('abc def ghi', 5, measure)).toEqual(['abc', 'def', 'ghi']);
   });
+
+  it.each([180, 240])(
+    'fits every line of a %i-character field with uneven glyph widths',
+    (length) => {
+      const text = 'a xyzW '.repeat(Math.ceil(length / 7)).slice(0, length);
+      const measure = (value: string) =>
+        Array.from(value).reduce((width, char) => width + (char === 'W' ? 4 : 1), 0);
+      const lines = wrapInvitationText(text, 5, measure);
+      expect(lines.every((line) => measure(line) <= 5)).toBe(true);
+      expect(lines.join('').replaceAll(' ', '')).toBe(text.replaceAll(' ', ''));
+    },
+  );
 });

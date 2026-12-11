@@ -1,66 +1,183 @@
-.anniversary-directory-summary,
-.anniversary-directory-filters {
+.anniversary-directory.api-panel-dialog {
+  padding: clamp(12px, 2.4vw, 20px);
+}
+.anniversary-directory .api-panel-dialog-head {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.anniversary-directory .api-panel-dialog-subtitle {
+  margin: 4px 0 0;
+}
+.anniversary-directory .api-panel-dialog-body {
+  padding: 12px 4px 4px;
+}
+.anniversary-directory.api-panel-dialog > .dialog-actions {
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.anniversary-directory .button {
+  margin-top: 0;
+}
+.anniversary-directory-filters,
+.anniversary-directory-form {
   display: grid;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-.anniversary-directory-summary {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.anniversary-directory-summary > div {
-  display: grid;
-  gap: 6px;
-  padding: 16px;
-  background: #fbf8f1;
-  border: 1px solid #d8cebc;
-  border-radius: 12px;
-  color: #012d1d;
-}
-.anniversary-directory-summary strong {
-  font-size: 1.6rem;
-  color: #885b25;
+  gap: 10px;
 }
 .anniversary-directory-filters {
-  grid-template-columns: minmax(100px, 1fr) minmax(100px, 1fr) minmax(160px, 2fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr) auto;
   align-items: end;
 }
 .anniversary-directory-filters label,
 .anniversary-directory-form label {
   display: grid;
-  gap: 6px;
+  min-width: 0;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
 }
-.anniversary-directory-filters input,
-.anniversary-directory-filters select {
+.anniversary-directory-filters :is(input, select),
+.anniversary-directory-form input {
   width: 100%;
   min-width: 0;
 }
-.anniversary-directory-rows,
-.anniversary-directory-form {
+.anniversary-directory-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 10px 0 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  font-size: 12px;
+}
+.anniversary-directory-summary:empty {
+  display: none;
+}
+.anniversary-directory .anniversary-directory-count {
+  margin: 8px 0 4px;
+  font-size: 12px;
+}
+.anniversary-directory-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.anniversary-directory-rows > li {
   display: grid;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-.anniversary-directory-rows article {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  grid-template-columns: minmax(150px, 1fr) minmax(0, 1.25fr) minmax(0, 1.4fr);
   align-items: center;
   gap: 12px;
-  padding: 16px;
-  border: 1px solid #d8cebc;
-  border-radius: 12px;
+  min-height: 60px;
+  padding: 6px 12px;
 }
-.anniversary-directory-rows p {
-  margin: 6px 0;
+.anniversary-directory-rows > li + li {
+  border-top: 1px solid var(--border);
 }
-.anniversary-directory-actions {
+.anniversary-directory-date {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  padding: 3px 0 3px 8px;
+  border-inline-start: 2px solid var(--gold-accent);
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 700;
+}
+.anniversary-directory-date[data-past='true'] {
+  border-color: var(--border);
+  color: var(--muted);
+}
+.anniversary-directory-date span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.anniversary-directory-person,
+.anniversary-directory-actions,
+.anniversary-directory-pagination {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+}
+.anniversary-directory-person .avatar {
+  flex: none;
+}
+.anniversary-directory-person a {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  text-align: left;
+}
+.anniversary-directory-actions,
+.anniversary-directory-pagination {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.anniversary-directory-actions .button,
+.anniversary-directory-pagination .button {
+  min-height: 36px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.anniversary-directory-status {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.anniversary-directory-status[data-status='DRAFT'] {
+  background: var(--gold-soft);
+  color: var(--gold-text);
+}
+.anniversary-directory-status[data-status='PUBLISHED'] {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.anniversary-directory-status[data-status='CANCELLED'] {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.anniversary-directory-pagination {
+  width: 100%;
+  font-size: 13px;
+}
+.anniversary-directory-form {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 180px);
+  overflow-wrap: anywhere;
+}
+.anniversary-directory-form > :not(label) {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.anniversary-directory-form .notice {
+  color: var(--green);
+}
+.anniversary-directory-form ul {
+  padding-inline-start: 20px;
+  color: var(--green);
+  font-size: 14px;
 }
 @media (max-width: 720px) {
-  .anniversary-directory-filters {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  .anniversary-directory-filters,
+  .anniversary-directory-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .anniversary-directory-rows > li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    row-gap: 6px;
+  }
+  .anniversary-directory-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 440px) {
+  .anniversary-directory-form,
+  .anniversary-directory-rows > li {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

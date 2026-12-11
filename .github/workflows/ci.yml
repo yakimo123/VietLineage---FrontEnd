@@ -95,6 +95,9 @@ jobs:
               tests/e2e/backend-website-theme-contrast.spec.ts
               tests/e2e/backend-events.spec.ts
               tests/e2e/backend-event-finance.spec.ts
+              tests/e2e/backend-event-anniversaries.spec.ts
+              tests/e2e/backend-event-invitation.spec.ts
+              tests/e2e/backend-event-recurrence.spec.ts
               tests/e2e/backend-guest.spec.ts
               tests/e2e/backend-website-sharing.spec.ts
             tree-export-encoder: 'false'
@@ -124,6 +127,7 @@ jobs:
             files: >-
               tests/e2e/backend-tree-phase4.spec.ts
               tests/e2e/backend-tree-complex-phase4.spec.ts
+              tests/e2e/backend-tree-excel.spec.ts
               tests/e2e/backend-dialog-phase4.spec.ts
               tests/e2e/backend-donation-review.spec.ts
               tests/e2e/backend-public-phase4.spec.ts

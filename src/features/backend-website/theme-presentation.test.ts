@@ -85,6 +85,30 @@ describe('Saved website theme configuration', () => {
       style: { backgroundColor: '#FFF5DD' },
     });
   });
+  it('keeps the look of a theme added in the platform form and left on its starting colours', () => {
+    // giaphaviet.site returned CO_TRANG this way on 11/12/2026: the editor preview showed lacquer,
+    // while the clan page was painted cream as if an administrator had chosen these colours.
+    const formStart = {
+      layout: 'CO_TRANG',
+      font: 'BE_VIETNAM_PRO',
+      primaryColor: '#174538',
+      backgroundColor: '#FFF9EE',
+      textColor: '#172D24',
+      accentColor: '#B58A42',
+      backgroundImageUrl: null,
+    };
+    expect(themePresentation('CO_TRANG', formStart)).toEqual({
+      code: 'CO_TRANG',
+      look: 'co-trang',
+      className: 'api-clan-site is-look-co-trang',
+      style: undefined,
+    });
+    // One colour picked in the form is a real choice, and the whole saved set applies.
+    expect(themePresentation('CO_TRANG', { ...formStart, accentColor: '#C5973D' })).toMatchObject({
+      className: 'api-clan-site is-look-co-trang has-saved-background',
+      style: { backgroundColor: '#FFF9EE', backgroundImage: 'none' },
+    });
+  });
   it('preserves the existing layout when there is no configuration', () => {
     expect(themePresentation('HERITAGE')).toMatchObject({
       className: 'api-clan-site is-look-heritage',

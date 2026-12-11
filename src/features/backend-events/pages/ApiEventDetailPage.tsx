@@ -267,10 +267,8 @@ export function ApiEventDetailPage() {
                     type="button"
                     className="button button-secondary"
                     disabled={!invitationAllowed}
-                    title={
-                      invitationAllowed
-                        ? undefined
-                        : 'Chưa xác minh được thông tin sự kiện có thể chia sẻ.'
+                    aria-describedby={
+                      invitationAllowed ? undefined : 'event-invitation-unavailable'
                     }
                     onClick={() => setInvitationOpen(true)}
                   >
@@ -303,6 +301,12 @@ export function ApiEventDetailPage() {
               </div>
             )}
           </div>
+          {/* On its own line so the header buttons stay aligned. */}
+          {owner && event.status === 'PUBLISHED' && !invitationAllowed && (
+            <p id="event-invitation-unavailable" className="event-invitation-unavailable">
+              Chưa xác minh được thông tin sự kiện có thể chia sẻ.
+            </p>
+          )}
           {params.get('saved') === '1' && (
             <p className="notice" role="status">
               <SavedMark size={18} /> Đã lưu sự kiện.

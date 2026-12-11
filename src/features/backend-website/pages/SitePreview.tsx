@@ -1,5 +1,4 @@
 import { ClanIntroArtwork } from './ClanIntroArtwork';
-import type { ReactNode } from 'react';
 import { formatServerDateTime } from '@/features/backend-clan/model';
 
 export type PreviewMode = 'desktop' | 'tablet' | 'mobile';
@@ -16,14 +15,15 @@ export function SitePreview({
   description,
   posts,
   mode,
-  appearance,
+  sample = false,
 }: {
   clanName: string;
   title: string;
   description: string;
   posts: PreviewPost[];
   mode: PreviewMode;
-  appearance?: { logo: string; cover: string; introImage: string; sections: ReactNode };
+  /** A theme sample in the theme picker, not the clan's own page being edited. */
+  sample?: boolean;
 }) {
   return (
     <div
@@ -31,16 +31,7 @@ export function SitePreview({
       aria-label="Bản xem trước trang dòng họ"
     >
       <header>
-        <strong>
-          {appearance?.logo && (
-            <img
-              className="api-site-appearance-logo"
-              src={appearance.logo}
-              alt="Logo dòng họ xem trước"
-            />
-          )}
-          {clanName}
-        </strong>
+        <strong>{clanName}</strong>
         <span className="api-site-preview-menu">
           {menuItems.map((item, index) => (
             <span key={item} className={index === 0 ? 'is-current' : undefined}>
@@ -50,35 +41,19 @@ export function SitePreview({
         </span>
       </header>
       <div className="api-site-preview-hero">
-        {appearance?.cover && (
-          <img
-            className="api-site-appearance-cover"
-            src={appearance.cover}
-            alt="Ảnh bìa xem trước"
-          />
-        )}
         <small>TRANG DÒNG HỌ</small>
         <h3>{title.trim() || 'Tên trang dòng họ'}</h3>
         <span className="api-site-preview-corners" aria-hidden="true" />
       </div>
       <div className="api-site-preview-body">
         <div className="api-site-preview-intro">
-          {appearance?.introImage ? (
-            <img
-              className="api-site-preview-photo"
-              src={appearance.introImage}
-              alt="Ảnh lời giới thiệu xem trước"
-            />
-          ) : (
-            <ClanIntroArtwork />
-          )}
+          <ClanIntroArtwork />
           <div className="api-site-preview-intro-copy">
             <h4>Lời nói đầu</h4>
             <p>{description.trim() || 'Lời giới thiệu dòng họ sẽ hiện ở đây.'}</p>
             <span className="api-site-preview-cta">Xem cây gia phả</span>
           </div>
         </div>
-        {appearance?.sections}
         <h4>Tin tức dòng họ</h4>
         {posts.length ? (
           <div className="api-site-preview-posts">
@@ -93,7 +68,7 @@ export function SitePreview({
           </div>
         ) : (
           <p className="api-site-preview-empty">
-            {appearance ? 'Các bài đã đăng sẽ hiện ở đây.' : 'Chưa có bài viết nào được đăng.'}
+            {sample ? 'Các bài đã đăng sẽ hiện ở đây.' : 'Chưa có bài viết nào được đăng.'}
           </p>
         )}
         <div className="api-site-preview-events">
@@ -104,7 +79,7 @@ export function SitePreview({
       <footer>
         <strong>{title.trim() || clanName}</strong>
         <span>
-          {appearance
+          {sample
             ? 'Bản xem trước mẫu giao diện'
             : 'Chỉ thành viên đang hoạt động của dòng họ xem được trang này.'}
         </span>

@@ -19,6 +19,7 @@ import {
   Check,
   Crosshair,
   Download,
+  FileSpreadsheet,
   GitBranch,
   GitFork,
   Heart,
@@ -1225,13 +1226,7 @@ function TreeWorkspace({
           {owner && (
             <>
               <PlanLimit kind="members" />
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => setExcelOpen(true)}
-              >
-                <Download size={16} aria-hidden="true" /> Nhập / xuất Excel
-              </button>
+              {/* “Nhập / xuất Excel” is under “Công cụ”, so this row stays one line at 1280×720. */}
               <button
                 type="button"
                 className="button button-primary"
@@ -1274,13 +1269,24 @@ function TreeWorkspace({
           description="Thêm một thành viên để bắt đầu cây gia phả."
           action={
             owner ? (
-              <button
-                type="button"
-                className="button button-primary"
-                onClick={() => showMemberDialog(true)}
-              >
-                Thêm thành viên
-              </button>
+              // An empty tree has no “Công cụ” menu, and filling it from a file is the main use.
+              <div className="inline-actions">
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => showMemberDialog(true)}
+                >
+                  Thêm thành viên
+                </button>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => setExcelOpen(true)}
+                >
+                  <FileSpreadsheet size={16} aria-hidden="true" />
+                  Nhập / xuất Excel
+                </button>
+              </div>
             ) : undefined
           }
         />
@@ -1439,6 +1445,18 @@ function TreeWorkspace({
                   <Download size={15} aria-hidden="true" />
                   Xuất sơ đồ
                 </button>
+                {owner && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenu(null);
+                      setExcelOpen(true);
+                    }}
+                  >
+                    <FileSpreadsheet size={15} aria-hidden="true" />
+                    Nhập / xuất Excel
+                  </button>
+                )}
               </MoreActions>
             </div>
           </div>

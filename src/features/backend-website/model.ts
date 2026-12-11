@@ -137,20 +137,29 @@ const catalogueColours: Record<string, readonly [string, string, string, string]
   RONG_MAY: ['#B02C26', '#FFF8E8', '#172D24', '#D0A343'],
   CO_TRANG: ['#8C231F', '#FFF5DD', '#172D24', '#C5973D'],
 };
-/** True when a platform administrator has not changed the theme's seeded configuration. */
+/** The colours the platform's new-theme form starts with (`newTheme` in `WebsiteThemeAdmin`). */
+const themeFormColours = ['#174538', '#FFF9EE', '#172D24', '#B58A42'] as const;
+/**
+ * True when a platform administrator has not changed the theme's colours: they are its seeded
+ * ones, or still the new-theme form's starting ones. A theme added in that form without picking
+ * colours (Cổ trang on the live server) keeps its look's painting, as its preview shows.
+ */
 function isCatalogueConfiguration(code: string, configuration: ThemeConfiguration) {
   const colours = catalogueColours[code];
+  const saved = [
+    configuration.primaryColor,
+    configuration.backgroundColor,
+    configuration.textColor,
+    configuration.accentColor,
+  ];
+  const matches = (palette: readonly string[]) =>
+    saved.every((value, index) => value.toUpperCase() === palette[index]);
   return (
     !!colours &&
     configuration.layout.trim() === code &&
     configuration.font === 'BE_VIETNAM_PRO' &&
     !configuration.backgroundImageUrl &&
-    [
-      configuration.primaryColor,
-      configuration.backgroundColor,
-      configuration.textColor,
-      configuration.accentColor,
-    ].every((value, index) => value.toUpperCase() === colours[index])
+    (matches(colours) || matches(themeFormColours))
   );
 }
 

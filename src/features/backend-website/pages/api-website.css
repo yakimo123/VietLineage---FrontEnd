@@ -543,14 +543,7 @@
 .api-site-preview--mobile .api-site-preview-intro {
   grid-template-columns: 1fr;
 }
-.api-site-preview-photo {
-  display: block;
-  width: 100%;
-  aspect-ratio: 3 / 2;
-  object-fit: cover;
-  border: 2px solid var(--gold-accent);
-  border-radius: 7px;
-}
+
 .api-site-preview-intro-copy {
   display: grid;
   gap: 5px;
@@ -1719,40 +1712,7 @@ html:has(.api-site-stage.is-full) {
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
-.api-site-appearance-extras {
-  padding: 12px 16px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: #fbf8f1;
-}
-.api-site-appearance-extras > summary {
-  color: var(--green);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.api-site-appearance-extras[open] > summary {
-  margin-bottom: 12px;
-}
-.api-site-appearance-extras .api-site-appearance-controls {
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 12px 16px;
-}
-/* Packed at the top: the preview beside the controls is often much taller than they are. */
-.api-site-appearance-controls,
-.api-site-appearance-image {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  min-width: 0;
-}
-.api-site-appearance-image .input {
-  width: 100%;
-  font-size: 12px;
-}
-.api-site-appearance-image > button {
-  justify-self: start;
-}
+
 /* Keep the savebar in flow unless the owner actually has unsaved edits so it never covers section headings. */
 .api-website-editor .public-editor-savebar {
   position: static;
@@ -1887,22 +1847,7 @@ html:has(.api-site-stage.is-full) {
   align-items: center;
   gap: 8px;
 }
-.api-site-appearance-logo {
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
-  object-fit: contain;
-  background: white;
-}
-.api-site-appearance-cover,
-.api-site-appearance-intro {
-  display: block;
-  width: 100%;
-  max-height: 130px;
-  margin-bottom: 12px;
-  border-radius: 8px;
-  object-fit: cover;
-}
+
 /* DEFAULT preview: crisp modern minimalist white/alabaster & deep emerald. */
 .api-site-appearance-canvas.is-default .api-site-preview {
   border-color: #e2e8e4;
@@ -1935,11 +1880,7 @@ html:has(.api-site-stage.is-full) {
   letter-spacing: -0.03em;
   text-transform: none;
 }
-.api-site-appearance-canvas.is-default .api-site-preview-photo {
-  border: 0;
-  border-radius: 10px;
-  box-shadow: 0 6px 16px rgb(11 36 27 / 12%);
-}
+
 .api-site-appearance-canvas.is-default .api-site-preview-body h4 {
   color: #0b241b;
   font-family: inherit;
@@ -1994,11 +1935,7 @@ html:has(.api-site-stage.is-full) {
   letter-spacing: -0.025em;
   text-transform: none;
 }
-.api-site-appearance-canvas.is-garden .api-site-preview-photo {
-  border: 2px solid #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 6px 16px rgb(24 68 45 / 12%);
-}
+
 .api-site-appearance-canvas.is-garden .api-site-preview-body h4 {
   color: #133829;
   font-family: inherit;
@@ -2093,12 +2030,7 @@ html:has(.api-site-stage.is-full) {
   color: var(--rp-gold-light);
   letter-spacing: 0.02em;
 }
-.api-site-appearance-canvas.is-rong-phuong .api-site-appearance-logo {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1.5px var(--rp-gold);
-}
+
 /* Three columns: a dragon on each side, the caption, plaque and description in the middle. The
    dragons and the plaque scale with the page, so a narrow card still fits the title on one line. */
 .api-site-appearance-canvas.is-rong-phuong .api-site-preview-hero {
@@ -2113,18 +2045,7 @@ html:has(.api-site-stage.is-full) {
   background-color: var(--rp-son);
   color: var(--rp-cream);
 }
-/* A chosen cover shows through the lacquer like an old print instead of pushing the plaque down. */
-.api-site-appearance-canvas.is-rong-phuong .api-site-appearance-cover {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  height: 100%;
-  max-height: none;
-  margin: 0;
-  border-radius: 0;
-  opacity: 0.22;
-  mix-blend-mode: luminosity;
-}
+
 .api-site-appearance-canvas.is-rong-phuong .api-site-preview-hero :is(small, p) {
   text-shadow: 0 1px 2px rgb(40 5 2 / 70%);
 }
@@ -2231,24 +2152,7 @@ html:has(.api-site-stage.is-full) {
 .api-site-appearance-canvas.is-rong-phuong .api-site-preview-body article strong {
   color: #5e1209;
 }
-.api-site-appearance-canvas.is-rong-phuong .api-site-appearance-intro {
-  border: 3px double var(--rp-gold-dark);
-  border-radius: 10px;
-  box-shadow: 0 6px 14px rgb(90 45 12 / 28%);
-}
-.api-site-appearance-canvas.is-rong-phuong .api-site-appearance-block {
-  border-color: #d6b673;
-  background: rgb(255 250 236 / 72%);
-  color: #5e1209;
-}
-.api-site-appearance-canvas.is-rong-phuong .api-site-appearance-map {
-  background: repeating-linear-gradient(
-    40deg,
-    #ead6a6 0 12px,
-    #fbf2da 13px 17px,
-    #f1dfb8 18px 31px
-  );
-}
+
 .api-site-appearance-canvas.is-rong-phuong .api-site-preview > footer {
   padding: 20px 12px 9px;
   border-top: 0;
@@ -2308,12 +2212,7 @@ html:has(.api-site-stage.is-full) {
   color: var(--rm-gold-light);
   letter-spacing: 0.02em;
 }
-.api-site-appearance-canvas.is-rong-may .api-site-appearance-logo {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1.5px var(--rm-gold);
-}
+
 /* Three columns between two red fret bands: a green dragon on each side, the caption, plaque and
    description in the middle. Dragons and plaque scale with the page, so a card fits the title. */
 .api-site-appearance-canvas.is-rong-may .api-site-preview-hero {
@@ -2329,19 +2228,7 @@ html:has(.api-site-stage.is-full) {
     radial-gradient(ellipse at 50% 55%, #fffdf4, transparent 70%);
   color: var(--rm-ink);
 }
-/* A chosen cover stays a faint warm print on the cream, so the colours and the text keep the lead. */
-.api-site-appearance-canvas.is-rong-may .api-site-appearance-cover {
-  position: absolute;
-  inset: 14px 0;
-  z-index: -2;
-  height: calc(100% - 28px);
-  max-height: none;
-  margin: 0;
-  border-radius: 0;
-  opacity: 0.14;
-  filter: sepia(0.8);
-  mix-blend-mode: multiply;
-}
+
 .api-site-appearance-canvas.is-rong-may .api-site-preview-hero small {
   color: var(--rm-red);
   font-weight: 700;
@@ -2466,26 +2353,7 @@ html:has(.api-site-stage.is-full) {
 .api-site-appearance-canvas.is-rong-may .api-site-preview-body article strong {
   color: var(--rm-red-dark);
 }
-.api-site-appearance-canvas.is-rong-may .api-site-appearance-intro {
-  border: 3px solid var(--rm-gold);
-  border-radius: 12px;
-  box-shadow:
-    0 0 0 1px var(--rm-gold-dark),
-    0 6px 14px rgb(120 60 0 / 25%);
-}
-.api-site-appearance-canvas.is-rong-may .api-site-appearance-block {
-  border-color: var(--rm-gold);
-  background: rgb(255 253 245 / 85%);
-  color: var(--rm-red-dark);
-}
-.api-site-appearance-canvas.is-rong-may .api-site-appearance-map {
-  background: repeating-linear-gradient(
-    40deg,
-    #fde9b8 0 12px,
-    #fffaf0 13px 17px,
-    #fdf0cf 18px 31px
-  );
-}
+
 .api-site-appearance-canvas.is-rong-may .api-site-preview > footer {
   position: relative;
   padding: calc(var(--rm-medal) * 0.386 + 10px) 12px 10px;
@@ -2595,12 +2463,7 @@ html:has(.api-site-stage.is-full) {
   color: var(--ct-gold);
   letter-spacing: 0.04em;
 }
-.api-site-appearance-canvas.is-co-trang .api-site-appearance-logo {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1.5px var(--ct-gold);
-}
+
 /* The banner: a gold double line like the frame's molding, the palace roof on top. */
 .api-site-appearance-canvas.is-co-trang .api-site-preview-hero {
   order: -1;
@@ -2641,18 +2504,7 @@ html:has(.api-site-stage.is-full) {
   opacity: 0.2;
   animation: co-trang-float 7.2s ease-in-out -2.4s infinite;
 }
-/* A chosen cover shows faintly in the lacquer, under the title. */
-.api-site-appearance-canvas.is-co-trang .api-site-appearance-cover {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  height: 100%;
-  max-height: none;
-  margin: 0;
-  border-radius: 10px;
-  opacity: 0.2;
-  mix-blend-mode: luminosity;
-}
+
 .api-site-appearance-canvas.is-co-trang .api-site-preview-hero small {
   color: var(--ct-gold);
   letter-spacing: 0.3em;
@@ -2854,12 +2706,7 @@ html:has(.api-site-stage.is-full) {
 .api-site-appearance-canvas.is-co-trang .api-site-preview-body article small {
   color: #d9c19a;
 }
-.api-site-appearance-canvas.is-co-trang .api-site-preview-photo {
-  border-color: var(--ct-gold);
-  box-shadow:
-    0 0 0 2px rgb(12 3 5 / 75%),
-    0 4px 12px rgb(0 0 0 / 45%);
-}
+
 .api-site-appearance-canvas.is-co-trang .api-site-preview-intro-copy p,
 .api-site-appearance-canvas.is-co-trang .api-site-preview-empty {
   color: #f0dec0;
@@ -2883,26 +2730,7 @@ html:has(.api-site-stage.is-full) {
   color: #e2caa2;
   font-family: inherit;
 }
-.api-site-appearance-canvas.is-co-trang .api-site-appearance-intro {
-  border: 1px solid var(--ct-gold);
-  border-radius: 10px;
-  box-shadow:
-    0 0 0 3px rgb(12 3 5 / 80%),
-    0 0 0 4px var(--ct-gold-muted);
-}
-.api-site-appearance-canvas.is-co-trang .api-site-appearance-block {
-  border-color: var(--ct-gold-muted);
-  background: rgb(26 6 10 / 78%);
-  color: var(--ct-gold-bright);
-}
-.api-site-appearance-canvas.is-co-trang .api-site-appearance-map {
-  background: repeating-linear-gradient(
-    40deg,
-    #5d181b 0 12px,
-    #3a0c12 13px 17px,
-    #4a1119 18px 31px
-  );
-}
+
 /* Footer: the jade pendant swinging on the left, the peach branch swaying over the fan on the right. */
 .api-site-appearance-canvas.is-co-trang .api-site-preview > footer {
   position: relative;
@@ -3025,36 +2853,7 @@ html:has(.api-site-stage.is-full) {
     animation: none !important;
   }
 }
-.api-site-appearance-block {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 10px;
-  padding: 11px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--green);
-}
-.api-site-appearance-block > svg {
-  flex: none;
-}
-.api-site-appearance-map {
-  display: grid;
-  place-items: center;
-  flex: 0 0 68px;
-  min-height: 54px;
-  border-radius: 6px;
-  background: repeating-linear-gradient(
-    40deg,
-    #dfe9dc 0 12px,
-    #fffdf5 13px 17px,
-    #edf2e8 18px 31px
-  );
-}
-.api-site-appearance-block p {
-  margin: 3px 0;
-}
+
 @media (max-width: 690px) {
   .api-site-appearance-layout {
     grid-template-columns: minmax(0, 1fr);

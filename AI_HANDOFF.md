@@ -1,5 +1,13 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
+Cập nhật **11/12/2026**. Gói L1–L4 và giao diện website đã được rà trên máy. Xem mục cuối để biết kết quả và bốn lỗi giao diện cây còn ở L5.
+
+Cập nhật **11/12/2026**. Đã hoàn thành L3 Sự kiện định kỳ trên nhánh `feat/event-ui-polish-20261210`, gốc `71339e7`. L1–L3 còn ở máy. Mục cuối ghi kết quả kiểm tra và phần tiếp theo.
+
+Cập nhật **11/12/2026**. Đã hoàn tất L2 Thư mời sự kiện trên nhánh `feat/event-ui-polish-20261210`, gốc `71339e7`. L1 và L2 còn ở máy. Xem mục cuối để biết kết quả kiểm tra và bước tiếp theo.
+
+Cập nhật **11/12/2026**. FE đã đồng bộ tới `71339e7` và hoàn tất L1 Danh sách ngày giỗ trên nhánh `feat/event-ui-polish-20261210`. Thay đổi L1 còn ở máy. Xem mục cuối để biết kết quả kiểm tra và phần tiếp theo.
+
 Cập nhật bổ sung: **07/12/2026 — Codex: mở UI Manager theo capabilities BE; phục hồi ảnh AI cho mọi thành viên ACTIVE, yêu cầu riêng từng người và quota chung clan. Chi tiết kiểm chứng và các ca còn lỗi ở mục cuối “Manager và phục hồi ảnh cho thành viên”. Chưa commit/push/deploy.**
 
 Cập nhật: **10/12/2026 — Antigravity/Codex (nhánh `codex/branches-continuation-ui-20261210`, tách từ `origin/main` `819108d` sau PR #31): tách trang riêng `Quản lý chi` (`/branches`, menu nhóm `Gia phả`), gỡ nút `Chi gia phả` ở `/trees`, gọn đầu trang `/succession` + bỏ `Nhập mã tài khoản thành viên`; tích hợp đầy đủ hợp đồng BE chi 10/12 (`/branch-graph/members/{memberId}/expand`, `continuations` cursor `0`, `afterRootId` / `nextRootAfterId`, `expectedVersion`, ngân sách `depth=2&maxNodes=200&maxEdges=400`, tắt tải snapshot `/graph` toàn cây khi xem theo chi). 7/7 cổng FE (1.520/1.520 unit test) và E2E Chromium đạt; đã commit/push nhánh `codex/branches-continuation-ui-20261210`. Xem mục cuối.**
@@ -3230,3 +3238,129 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - Chạy trọn danh sách API browser contracts của CI trong một lượt Chromium, workers4/retries0: **491 PASS / 8 SKIP / 2 FAIL**. Riêng thư viện album **8/8 PASS**. Hai lỗi ngoài phạm vi album đã tái hiện ở lượt trước: `backend-kinship-settings.spec.ts:183` tràn ngang mobile390×844; `reports-contract.spec.ts:101` locator nội dung khớp cả p lẫn blockquote. Không coi CI là xanh, không sửa các phần đó trong nhánh album.
 - Live H2 riêng kiểm chứng lại với artifact BE `87d1d0d`, dữ liệu hư cấu, FE5214/BE18081: tạo album có branchId → API đọc lại → reload → sửa tên vẫn giữ chi → gỡ chi null → lọc chưa phân chi; member không thấy tư liệu archived, GET asset404, PUT branch403. PASS và đã xem screenshot1280×720 `VietLineage/target/album-fe-live/push-live-1280.png`. Dừng đúng tiến trình H2/FE thử nghiệm sau kiểm tra; không dùng DB nhóm/SMTP/S3 thật.
 - Log tại worktree: `album-gate-*.log`, `album-format-auto.log`, `album-format-final.log`, `album-live-push.log`, `album-ci.log`; browser artifacts `test-results/album-push-ci`. Rollout cần BE album theo chi tương ứng; chưa nghiệm thu upload S3 thật hoặc mobile album, chưa deploy.
+
+## 11/12/2026 — L1 Danh sách ngày giỗ
+
+- Cập nhật nhánh `feat/event-ui-polish-20261210` từ `b38e891` tới FE `origin/main` `71339e7` trên `yakimo123/VietLineage---FrontEnd`. BE `origin/main` ở `1787a7d`; checkout BE tại máy dùng `44effb8`. L1 chưa commit, push hoặc deploy.
+- Hộp ngày giỗ có bộ lọc năm, tháng, tên, danh sách cuộn riêng và phân trang luôn hiện. Dòng giỗ ghi ngày âm, ngày dương và trường hợp tháng nhuận hoặc ngày điều chỉnh. Chủ dòng họ xem trước kỳ giỗ rồi tạo bản nháp. Thành viên vẫn xem được ngày giỗ và chỉ thấy sự kiện được chia sẻ. FE giữ nguyên hợp đồng API và quyền từ BE.
+- Bảy cổng FE đạt, gồm 1.531/1.531 unit test. `npm run format:check` báo 245 tệp CRLF khi chạy trực tiếp trên checkout Windows và đạt với cùng nội dung trong bản sao chuẩn LF. Không có thay đổi cấu hình Git hay Prettier.
+- Playwright ngày giỗ, sự kiện và cây đạt 24 ca, bỏ qua 2 ca Goong cần cấu hình thử. Ba ca ngày giỗ đạt khi chạy lại trên bản cuối. Ảnh 1280×720 cho thấy sáu dòng ngày giỗ trọn vẹn trong bộ dữ liệu thử, kèm kiểm tra chiều ngang ở 390 px.
+- H2 độc lập chạy BE `44b5c34`, là tổ tiên của `1787a7d`. L0 đạt 26/26 kiểm tra API. Playwright thật đạt 1/1, xác minh chủ dòng họ tạo đúng kỳ giỗ ở trạng thái DRAFT, nhãn vẫn hiện sau khi tải lại và thành viên không thấy bản nháp. Đã tắt tiến trình thử. Ảnh và log ở `../VietLineage-Plan-2026-12-10/kiem-2026-12-11/`.
+- Tiếp theo là L2 Thư mời theo `../VietLineage-Plan-2026-12-10/antigravity/L2-thu-moi.md`. Lỗi cập nhật sự kiện 409 nằm ở L3b sau khi làm L3 định kỳ.
+
+## 11/12/2026 — L2 Thư mời sự kiện
+
+- `EventInvitationDialog.tsx` và `event-invitation.css` bố trí ba thẻ mẫu, bảy ô có đếm ký tự gần giới hạn, xem trước và hàng thao tác cố định. Nếu clipboard bị chặn, thư mời chuyển sang ô văn bản đã chọn sẵn để sao chép tay. Web Share chỉ chuyển chữ.
+- `invitation-image.ts` vẽ ba mẫu theo bảng màu Stitch, tải trước Be Vietnam Pro ở độ đậm 400, 600 và 700, xuống dòng và giảm cỡ chữ khi cần. Ảnh PNG rộng 1080 px, tên theo sự kiện. Hai ca unit tái hiện lỗi tràn dòng của bộ ngắt chữ cũ và đã qua sau khi sửa.
+- `ApiEventDetailPage.tsx` bổ sung lý do ngay dưới nút khi thông tin liên quan chưa xác minh được. Điều kiện `invitationAllowed` giữ theo BE. Kiểm tra nút ẩn với bản nháp, sự kiện đã hủy và thành viên thường. Các thao tác thư mời chỉ chạy trên trình duyệt.
+- Playwright Chromium API fixture ngày giỗ, sự kiện, thư mời đạt 28 ca và bỏ qua 2 ca Goong cần khóa thử. Riêng thư mời đạt 9/9, hai ca xuất ảnh và bố cục đã chạy lại sau chỉnh cuối. Kiểm 1280×720 và 390 px, tải cả ba PNG và xác minh chữ với tên sự kiện 180 ký tự, địa chỉ 240 ký tự. Ảnh PNG và log kiểm tra đặt ở `../VietLineage-Plan-2026-12-10/kiem-2026-12-11/L2-thu-moi/`.
+- Bảy cổng đạt, gồm 1.533/1.533 unit test với môi trường Vitest mặc định và Prettier trên bản sao LF. Ép `VITE_DATA_MODE=api` khi chạy Vitest làm đỏ các test mock, đã bỏ biến này và chạy lại thành công. Web Share đã kiểm dữ liệu chuyển và thao tác hủy với mô phỏng API trình duyệt.
+- L1 và L2 chưa commit, push hay deploy. Tiếp theo là L3 Định kỳ theo `../VietLineage-Plan-2026-12-10/antigravity/L3-dinh-ky.md`.
+
+## 11/12/2026 — L2 Logo VietLineage và họa tiết Cổ trang sơn son
+
+- Cả ba mẫu thư mời lấy logo cây từ `public/assets/stitch-logo.png`. Xử lý nền caro xám khi chuẩn bị canvas để bản PNG có biểu tượng sạch trên huy hiệu kem.
+- Mẫu Truyền thống đặt `song-long-trai.webp` và `long-phung.webp` của giao diện Cổ trang sơn son hai bên logo, thêm viền đỏ son. Bản xem trước và PNG dùng chung ảnh đã giải mã. Nếu tải ảnh lỗi, hộp thoại cho thử lại và vẫn cho sao chép lời mời.
+- Kiểm Chromium 10 ca thư mời, gồm ba bản PNG khớp từng byte với canvas xem trước, trường hợp lỗi ảnh thử lại, chữ dài và bố cục 1280×720/390 px. Unit 1.533/1.533. Ảnh và log ở `../VietLineage-Plan-2026-12-10/kiem-2026-12-11/L2-thu-moi/logo-rong-phuong/`.
+
+## 11/12/2026 — L2 Mẫu truyền thống song long
+
+- Mẫu Truyền thống dùng đúng hình `luong-long.webp` có sẵn trong Cổ trang sơn son, khớp hình Duy gửi. Canvas tách hai rồng từ ảnh gốc và đặt ở hai vị trí đối xứng, tách mặt trời và mây lên trên logo VietLineage. Khung đỏ son viền vàng, nền giấy kem và thẻ chọn có hình song long thu nhỏ.
+- Chromium qua 10 ca thư mời. Hai ca liên quan xuất PNG và bố cục được chạy lại trên bản cuối. Đã kiểm vị trí hai rồng, trục mặt trời/mây/logo, PNG khớp preview và bố cục 1280×720/390 px. Ảnh và log tại `../VietLineage-Plan-2026-12-10/kiem-2026-12-11/L2-thu-moi/song-long/`.
+
+## 11/12/2026 — L3 Sự kiện định kỳ
+
+- `EventRecurrenceDialog.tsx`, `event-recurrence.css` và `recurrence-preview.tsx` tách thẻ Tạo chuỗi mới / Chuỗi đã tạo, giữ nội dung khi đổi thẻ và ghim các nút xem trước/tạo. Lịch hiển thị thứ, ngày, số kỳ và nhắc xem trước lại khi form đổi. Cách tính ngày từ BE và payload giữ nguyên.
+- Thẻ chuỗi hiện nhịp lặp, giờ, số kỳ và trạng thái. Dừng có xác nhận. Sửa kỳ tương lai hiển thị số kỳ cập nhật và giữ lại. Sinh thêm hoặc dừng gặp 409 tự đọc lại danh sách và chặn gửi bằng bản cũ.
+- Form tạo ở gốc `71339e7` gửi `endTime: null`. L3 giữ nguyên payload theo kế hoạch, có hướng dẫn đặt thời lượng trong luồng sửa kỳ tương lai hoặc từng bản nháp. Lỗi kẹt version 409 trong chính form sửa vẫn thuộc L3b đã duyệt.
+- Test FE 1.533/1.533 unit và 5/5 ca Chromium mới. H2 `44b5c34` đạt smoke API 26/26 và một ca trình duyệt thật với tài khoản giả, xác minh xem trước âm lịch, tạo bốn bản nháp theo đúng giờ Việt Nam, chỉnh thời lượng, dừng chuỗi và quyền thành viên. Đã tắt H2 và Vite thử.
+- Ảnh 1280×720, 390 px và log ở `../VietLineage-Plan-2026-12-10/kiem-2026-12-11/L3-dinh-ky/`. L1–L3 còn ở máy, nhánh `feat/event-ui-polish-20261210` gốc `71339e7`. Tiếp theo là L3b.
+
+## 11/12/2026 — Claude soát L1–L3 và sửa bốn điểm nhỏ
+
+- Soát trên bản sao cloud của đúng 14 tệp L1–L3 trên máy Duy (gốc `71339e7`). Trước khi sửa, 7 cổng đều đạt (1.533/1.533 unit) và 57 ca Playwright sự kiện (ngày giỗ, thư mời, định kỳ, sự kiện, tài chính) đạt, bỏ qua 2 ca Goong.
+- Đã sửa, kèm test tái hiện; cả 5 ca đều đỏ trên bản trước khi sửa:
+  - `ApiEventDetailPage.tsx`, `event-invitation.css`: lý do “Chưa xác minh được…” khi không tạo được thư mời trước đây nằm trong hàng nút, làm “Tạo thư mời” lệch 21,7 px so với “Chỉnh sửa sự kiện” ở 1280×720. Nay lý do là một dòng riêng căn phải dưới hàng nút (`#event-invitation-unavailable`, vẫn nối bằng `aria-describedby`).
+  - `AnniversaryDirectoryDialog.tsx`: kỳ giỗ âm lịch ghi “năm âm lịch 2026”, tránh nhầm với ngày dương 27/01/2027.
+  - `EventRecurrenceDialog.tsx`: nút bỏ dừng chuỗi đổi “Hủy” thành “Không dừng”; liên kết kết quả ghi “Bản nháp 1, 2…” thay cho số id.
+  - Test sửa theo: `backend-event-invitation.spec.ts` (kiểm hàng nút thẳng), `backend-event-anniversaries.spec.ts`, `backend-event-recurrence.spec.ts` (có bấm “Không dừng”).
+- Sau khi sửa: 7 cổng đạt (1.533/1.533), 57 ca Playwright sự kiện đạt, 2 ca Goong bỏ qua. Ảnh 1280×720 đầu trang sự kiện đã thẳng hàng.
+- **Còn lại:**
+  - `ci.yml` chưa có ba spec mới. Công cụ của Claude không ghi được `.github/`, nên Duy hoặc Codex thêm ba dòng sau dưới `tests/e2e/backend-event-finance.spec.ts`: `backend-event-anniversaries.spec.ts`, `backend-event-invitation.spec.ts`, `backend-event-recurrence.spec.ts` (tiền tố `tests/e2e/`).
+  - L3b chưa làm. Chưa kiểm với BE thật. Trước khi commit, `git fetch` xem `origin/main` có mới không.
+- **Ghi nhận về trang dòng họ, chưa sửa:** trên `giaphaviet.site`, giao diện `CO_TRANG` trả cấu hình màu của mẫu Mặc định (`#174538`, `#FFF9EE`, `#172D24`, `#B58A42`). Mẫu gốc FE so là `#8C231F`, `#FFF5DD`, `#172D24`, `#C5973D`, khớp seed `db/dev/website_themes.sql` của BE. Vì vậy `themePresentation` coi đó là màu quản trị viên đã đổi và tô nền kem, mất nền sơn son. Khung “Xem trước trực tiếp” (`SitePreview`) thì không áp cấu hình đã lưu nên vẫn nền tối, hai bên khác nhau. Migration Flyway của BE không seed `CO_TRANG`; chỉ bản dev H2 có.
+
+## 11/12/2026 — Claude: trang dòng họ Cổ trang giữ nền sơn son với màu khởi tạo của form theme
+
+- Duy không có tài khoản quản trị hệ thống để sửa màu theme trên server. Nguyên nhân đã ghi ở mục trên: bốn màu `CO_TRANG` trên `giaphaviet.site` đúng bằng màu khởi tạo của form “Theme website” (`newTheme` trong `WebsiteThemeAdmin.tsx`), nghĩa là người tạo theme chưa chọn màu.
+- `model.ts`: `isCatalogueConfiguration` coi bốn màu khởi tạo của form (`#174538`, `#FFF9EE`, `#172D24`, `#B58A42`) cũng là “chưa đổi màu”, giống màu seed của theme. Theme tạo bằng form mà chưa chọn màu sẽ giữ lối vẽ riêng của nó (Cổ trang: nền sơn son), khớp khung xem trước. Chỉ cần đổi một màu là bộ màu đã lưu được áp như cũ.
+- Unit test mới trong `theme-presentation.test.ts` đỏ trên bản cũ, xanh sau khi sửa. Playwright dựng trang khách `/families/:slug` với đúng cấu hình server trả về: trước khi sửa nền `rgb(255, 249, 238)` có `has-saved-background`; sau khi sửa là nền sơn son `rgb(42, 10, 16)`.
+- Trang thật chỉ đổi sau khi bản FE này được deploy. Muốn đổi ngay thì người có tài khoản quản trị sửa bốn màu `CO_TRANG` thành `#8C231F`, `#FFF5DD`, `#172D24`, `#C5973D`. Nên nhờ nhóm BE thêm seed `CO_TRANG` cho Flyway, hiện chỉ có ở `db/dev`.
+- Chưa làm: khung xem trước vẫn chưa áp màu mà quản trị viên thật sự đã đổi (`SitePreview` luôn vẽ theo lối vẽ của theme).
+
+## 11/12/2026 — Claude: hộp “Xem thử giao diện website” gọn lại theo ý Duy
+
+- Bỏ phần “Thử ghép logo, ảnh bìa hoặc địa chỉ bản đồ (chỉ xem trước)”: logo, ảnh bìa, ảnh lời giới thiệu, địa chỉ bản đồ và “Hiện mục cây gia phả” chỉ hiện trong khung xem trước, không lưu, ô chọn tệp lại là kiểu mặc định của trình duyệt.
+  - `WebsiteAppearancePreview.tsx` bỏ `PreviewImage` và các state đi kèm.
+  - `SitePreview.tsx` thay prop `appearance` bằng cờ `sample` (chỉ đổi hai câu “Các bài đã đăng sẽ hiện ở đây.” và “Bản xem trước mẫu giao diện”).
+  - `api-website.css` bỏ 32 quy tắc chỉ phần đó dùng (`api-site-appearance-extras/controls/image/block/map/logo/cover/intro`, `api-site-preview-photo`).
+- Bấm “Dùng mẫu này” thành công thì hộp tự đóng (`onApplied`). `ApiWebsiteEditorPage.tsx` hiện dòng “Đã đổi trang dòng họ sang mẫu “…”.” dưới đầu trang; dòng này mất khi mở lại hộp. Đổi không được thì hộp vẫn mở và báo lỗi như cũ.
+- Test: `api-stitch-screens.spec.ts` (không còn phần thử ghép, không còn ô chọn tệp) và ba ca đổi mẫu trong `backend-clan-website.spec.ts` (hộp đóng, trang báo; mở lại thấy “Đang dùng”). Cả 4 ca đỏ trên bản cũ.
+- Kiểm: trên 78 ca (`api-stitch-screens`, `backend-clan-website`, `backend-website-artwork`, `backend-website-theme-contrast`, `backend-website-sharing`) có 76 qua, 2 ca trượt khi chạy chung lúc máy bận và qua 4/4 khi chạy riêng (`backend-clan-website:387` trùng tiêu đề trong lúc chuyển trang; `api-stitch-screens:1032` đếm nhãn nút khi bấm đúp).
+
+## 11/12/2026 — Claude: L3b — lưu lại được sau lỗi 409 ở “Sửa các kỳ tương lai”
+
+- Lỗi: form “Sửa các kỳ tương lai” giữ phiên bản chuỗi lúc mở form. Chuỗi đổi ở nơi khác (máy khác sửa, sinh thêm kỳ, dừng chuỗi) thì lần lưu bị 409, và mọi lần lưu sau đó vẫn 409 vì form vẫn gửi phiên bản cũ; nút “Thử lại” chỉ tải lại danh sách nên không gỡ được.
+- `EventRecurrenceDialog.tsx`: lưu bị 409 thì đọc lại danh sách, lấy bản mới của đúng chuỗi đó, giữ nguyên nội dung đã nhập và báo “Chuỗi vừa được thay đổi ở nơi khác. Đã tải bản mới nhất…”. Trong lúc đọc lại, nút lưu tạm khóa. Chuỗi đã dừng hoặc không còn trong danh sách thì form đóng và báo “Chuỗi này vừa được dừng hoặc không còn trong danh sách, nên không sửa tiếp được.”
+- Test: hai ca mới trong `backend-event-recurrence.spec.ts`, đỏ trên bản cũ. Mã lỗi giả lập trong spec đổi sang `EVENT_VERSION_CONFLICT`, đúng mã BE trả (BE không có `EVENT_RECURRENCE_CONFLICT`).
+- Thử với BE thật: jar `44b5c34` lấy từ `CAP/VietLineage-Plan-2026-12-10/h2` (sha256 khớp bản đã ghi; cloud không tải được thư viện Maven để build lại). Mã sự kiện định kỳ của jar này giống hệt BE main `9b0a627`, main chỉ khác phần album. Chạy trên H2 riêng trong bộ nhớ ở cloud, tài khoản giả `fe-plan-owner@example.test`:
+  - Tạo chuỗi 4 kỳ, mở form, nhập tên và giờ mới, rồi sửa chuỗi qua API như từ máy khác (v1 → v2). Bấm lưu: 409 `EVENT_VERSION_CONFLICT`, form báo đã tải bản mới và giữ nội dung. Bấm lưu lần nữa: 200, “Đã cập nhật 4 kỳ, giữ nguyên 0 kỳ.”, BE lưu tên và giờ 09:30 mới (v3).
+  - Mở form lại, dừng chuỗi qua API rồi bấm lưu: 409, form đóng, báo chuỗi đã dừng, BE không đổi gì.
+- Kiểm: 7 cổng đạt (1.534/1.534 unit); `backend-event-recurrence.spec.ts` 7/7.
+- Ghi nhận, chưa sửa: khi mọi chuỗi đã dừng, ô “Sinh thêm đến ngày” vẫn hiện dù không còn chuỗi nào sinh thêm được.
+
+## 11/12/2026 — Claude: L4 — hộp “Nhập / xuất Excel” rõ ràng hơn, nút chuyển vào “Công cụ”
+
+- Việc 0, `ApiTreePage.tsx`: bỏ nút “Nhập / xuất Excel” ở hàng nút đầu trang cây. Trên máy Duy nút này đẩy “Thêm thành viên” xuống dòng hai ở 1280×720. Nay nó là mục cuối của menu “Công cụ”, sau “Xuất sơ đồ”, vẫn chỉ chủ dòng họ thấy.
+  - Thêm một chỗ ngoài kế hoạch: cây chưa có ai thì không có menu “Công cụ”, nên ô “Chưa có thành viên” có thêm nút “Nhập / xuất Excel” cạnh “Thêm thành viên”. Nhập Excel vào cây trống là cách dùng chính.
+- `TreeExcelDialog.tsx` và `tree-excel.css`: viết lại phần giao diện. Không đổi `excel-repository.ts` hay request gửi BE.
+  - Bên trái “Xuất ra Excel”: “Tải cả cây”, “Tải file mẫu”, dòng “Tệp gồm 3 trang: Hướng dẫn, Thành viên, Quan hệ.”
+  - Bên phải “Nhập từ Excel” có 3 bước đánh số; bước đang làm nổi, bước chưa tới mờ (`aria-current="step"`).
+  - Vùng chọn tệp lớn. Ô chọn tệp ẩn vẫn Tab tới được và có viền khi focus. Chọn xong hiện tên tệp và dung lượng. Giới hạn ghi sẵn bên dưới. Tệp không phải .xlsx hoặc quá 2 MB bị báo ngay, không gửi đi.
+  - Kết quả kiểm tra: 2 thẻ “Sẽ thêm X thành viên”, “Sẽ thêm Y quan hệ”. Ba lưu ý tiếng Anh cố định của BE hiện bằng tiếng Việt; câu lạ thì hiện câu chung. Hộp tự cuộn để thấy nút “Nhập vào cây”. Giữ ô xác nhận trước khi nhập như cũ.
+  - Nhập xong: “Đã thêm X thành viên và Y quan hệ vào cây {tên cây}.” kèm nút “Đóng”; cây tự tải lại.
+  - Lỗi: mọi 409 của Excel là `EXCEL_IMPORT_CONFLICT` nên hiện “Chưa nhập được tệp này…”; 400 hiện “Tệp chưa đúng mẫu…”. Mạng, 403, 503 giữ câu chung. Lỗi mạng lúc nhập có thêm câu “bấm lại, tệp không bị nhập hai lần”: khóa nhập giữ nguyên khi bấm lại và chỉ đổi khi kiểm tra lại.
+- Test mới `tests/e2e/backend-tree-excel.spec.ts`, 9 ca: 7 ca đỏ trên bản cũ. Hai ca còn lại là ca chặn lùi (thành viên không thấy mục Excel; cây trống vẫn mở được Excel).
+- Thử với BE thật trên H2 riêng ở cloud (jar `44b5c34`; mã Excel giống hệt BE main `9b0a627`), tài khoản giả `fe-plan-owner@example.test`:
+  - Xuất một cây 3 người ở dòng họ khác ra tệp, mở cây trống, bấm “Nhập / xuất Excel” ở ô “Chưa có thành viên”, rồi “Tải file mẫu” (tải đúng `vietlineage-template.xlsx`).
+  - Kiểm tra tệp: 3 thành viên, 0 quan hệ, 3 lưu ý tiếng Việt. Nhập: 200, cây hiện 3 người, BE có 3 người.
+  - Mở lại từ “Công cụ”, kiểm tra đúng tệp đó: 409 `EXCEL_IMPORT_CONFLICT`, hộp báo “Chưa nhập được tệp này…”, không có nút nhập.
+- Kiểm:
+  - 7 cổng đạt (1.534/1.534 unit). `backend-tree-excel.spec.ts` 9/9, `backend-tree-phase4.spec.ts` 5/5.
+  - 15 tệp Playwright API có mở trang cây: 125 qua, 3 bỏ qua, 3 trượt. Hai ca qua khi chạy riêng: `api-stitch-screens:1032` (bấm đúp) và `backend-tree-explore:178` (tìm người từ xa).
+  - Ca thứ ba, `backend-tree-editor-large:22` (500 hồ sơ), trượt vì Chromium ở cloud hết bộ nhớ (kernel tắt tiến trình khoảng 3,9 GB). Bản cũ cũng trượt y hệt, nên cần chạy lại trên máy Duy.
+  - Nhóm cần bộ mã hóa ảnh (`PLAYWRIGHT_TREE_EXPORT_ENCODER=true`): 19/20, ca trượt là đúng ca 500 hồ sơ ở trên.
+  - Ảnh 1280×720 và 390 px: hộp không cuộn ngang, nút “Nhập vào cây” luôn thấy được khi có kết quả.
+- **Còn lại:**
+  - `ci.yml`: thêm `tests/e2e/backend-tree-excel.spec.ts` vào suite `phase4`, dưới `backend-tree-complex-phase4.spec.ts`.
+  - Ghi nhận, chưa sửa: dòng họ có từ 2 cây thì ô chọn cây rộng khoảng 300 px vẫn đẩy “Thêm thành viên” xuống dòng hai ở 1280×720. Việc này đã ghi vào danh sách L5.
+
+## 11/12/2026 — Claude: L5 — soát cây thu gọn/mở rộng, danh sách sửa nằm ở thư mục kế hoạch
+
+- Soát trang cây với một họ Trần hư cấu 6 đời, 77 người (đồ thị giả lập trên phiên `recording('owner')`), ở 1280×720 và 390 px. Chưa sửa code.
+- Danh sách sửa cụ thể (tệp, dòng, cách sửa, test) ghi ở `CAP/VietLineage-Plan-2026-12-10/antigravity/L5-cay.md`. Hàm tạo dữ liệu 6 đời ở `L5-ho-tran-6-doi.ts`, cùng thư mục.
+- Bốn mục:
+  1. Mở hay thu một nhánh làm khung nhảy về người đang chọn, vì `onPlaced` của `Rearrange` luôn gọi `centerSelected`.
+  2. Chọn "Đến Đời 4" khi cây đang thu gọn vẫn chỉ hiện 3 đời.
+  3. Dòng họ có 2 cây thì hàng nút đầu trang rớt dòng ở 1280×720.
+  4. Mở hết cây lớn ở mức 30% thì hai dòng nhắc chồng nhau trên vùng vẽ.
+- Không đụng phần dựng hình và đường nối (`family-layout.ts`, `tree-collapse.ts`, phần vẽ trong `ApiFamilyCanvas.tsx`).
+- Chưa soát chế độ "Theo chi (thu gọn)" và nút "Thu gọn tất cả chi" với dữ liệu chi thật.
+
+## 11/12/2026 — Codex kiểm gói FE trước push L1–L4 và website
+
+- Xác nhận L3b, L4 và phần sửa website của Claude có trong checkout. L5 là bản soát cây và bốn mục sửa trong `../VietLineage-Plan-2026-12-10/antigravity/L5-cay.md`.
+- Bổ sung 3 spec sự kiện và spec Excel vào CI. L3b giữ nội dung và khóa lưu nếu tải phiên bản sau 409 thất bại. Nút Thử lại cho đọc lại, chỉ mở lưu sau khi có phiên bản hiện tại. Có ca Chromium tái hiện nhánh này.
+- H2 `44b5c34` riêng đạt smoke 26/26 và hai ca FE thật. Sửa chuỗi xung đột 409 rồi gửi version mới thành công. Excel nhập cây trống đúng số hồ sơ và từ chối tệp trùng. Ca cây 500 hồ sơ chạy riêng trên máy Duy qua trong 56,6 giây.
+- Sửa lỗi cũ trên mock khi phiên hết hạn lúc offline. Trang đăng nhập được nạp cùng app để đích chuyển hướng sẵn sàng sau khi mất mạng.
+- Bảy cổng FE đạt, gồm 1.534 unit test. Playwright theo CI đạt 520 ca hợp đồng API và 316 ca mock desktop. Riêng bộ định kỳ và Excel cùng hai spec sự kiện còn lại đạt 30/30. Log và ảnh kiểm tra nằm tại `../VietLineage-Plan-2026-12-10/kiem-2026-12-11/truoc-push/`. Gói chuẩn bị cho nhánh `codex/event-excel-20261211`, dựa trên `origin/main` `2a58b08` sau khi gộp ghi chú bàn giao của PR album theo chi.

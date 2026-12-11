@@ -1058,10 +1058,12 @@ test('the owner picks a theme the server offers and the clan page is then drawn 
   await themes.getByText('Rồng phượng', { exact: true }).click();
   await expect(use).toBeEnabled();
   await use.click();
-  await expect(appearance.getByRole('status')).toHaveText(
-    'Đã đổi trang dòng họ sang mẫu “Rồng phượng”.',
-  );
+  // Using a theme closes the dialog and says so on the page, so "Đóng" is not needed (Duy).
+  await expect(appearance).toHaveCount(0);
+  await expect(page.getByText('Đã đổi trang dòng họ sang mẫu “Rồng phượng”.')).toBeVisible();
   expect(server.state.patches).toEqual([{ version: recordedSite.version, theme: 'RONG_PHUONG' }]);
+  await page.getByRole('button', { name: 'Xem thử giao diện', exact: true }).click();
+  await expect(themes.locator('label.is-selected')).toContainText('Rồng phượng');
   await expect(themes.locator('label.is-selected')).toContainText('Đang dùng');
   await expect(use).toBeDisabled();
   await appearance.getByRole('button', { name: 'Đóng', exact: true }).last().click();
@@ -1148,10 +1150,8 @@ test('switching themes back and forth keeps the page whole: long intro, every po
       .getByText(name, { exact: true })
       .click();
     await appearance.getByRole('button', { name: 'Dùng mẫu này' }).click();
-    await expect(appearance.getByRole('status')).toHaveText(
-      `Đã đổi trang dòng họ sang mẫu “${name}”.`,
-    );
-    await appearance.getByRole('button', { name: 'Đóng', exact: true }).last().click();
+    await expect(appearance).toHaveCount(0);
+    await expect(page.getByText(`Đã đổi trang dòng họ sang mẫu “${name}”.`)).toBeVisible();
     // The editor's own live preview follows the theme now in use.
     await expect(page.locator('.public-editor-preview-scroll')).toHaveClass(
       new RegExp(`is-${looks[name]}`),
@@ -1261,7 +1261,9 @@ test('a theme change that fails says so, reloads the page and never pretends it 
   await expect(appearance.getByText(/Chưa đổi được mẫu/)).toBeVisible();
   mode = 'ok';
   await use.click();
-  await expect(appearance.getByText('Đã đổi trang dòng họ sang mẫu “Rồng phượng”.')).toBeVisible();
+  // A refusal keeps the dialog open (above); success closes it and the page says so.
+  await expect(appearance).toHaveCount(0);
+  await expect(page.getByText('Đã đổi trang dòng họ sang mẫu “Rồng phượng”.')).toBeVisible();
   expect(server.state.patches).toEqual([
     { version: recordedSite.version, theme: 'RONG_PHUONG' },
     { version: recordedSite.version + 1, theme: 'RONG_PHUONG' },

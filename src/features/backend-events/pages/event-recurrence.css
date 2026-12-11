@@ -1,46 +1,303 @@
-.recurrence-panel {
-  display: grid;
-  gap: 20px;
+.info-dialog.api-panel-dialog.recurrence-dialog {
+  padding: 20px 24px;
 }
-.recurrence-panel fieldset {
+.recurrence-dialog .api-panel-dialog-subtitle {
+  margin: 5px 0 12px;
+}
+.recurrence-dialog .api-panel-dialog-body {
+  scrollbar-gutter: stable;
+  padding-inline: 2px 8px;
+}
+.recurrence-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  padding: 4px;
+  margin-bottom: 14px;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.recurrence-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--green);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+}
+.recurrence-tabs button[aria-selected='true'] {
+  border-color: var(--control-border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.recurrence-tabs button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.recurrence-create:not([hidden]) {
   display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.recurrence-form,
+.recurrence-preview-column,
+.recurrence-series:not([hidden]) {
+  display: grid;
+  min-width: 0;
   gap: 12px;
-  min-width: 0;
-  padding: 16px;
-  border: 1px solid #d8cebc;
-  border-radius: 12px;
 }
-.recurrence-panel label {
+.recurrence-preview-column {
+  position: sticky;
+  top: 64px;
+}
+.recurrence-dialog fieldset {
   display: grid;
-  gap: 5px;
+  gap: 8px;
   min-width: 0;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.recurrence-dialog legend {
+  padding-inline: 4px;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 700;
+}
+.recurrence-dialog label,
+.recurrence-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.recurrence-dialog label {
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+}
+.recurrence-dialog :is(.input, .select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 8px;
+  font-size: 13px;
+  font-weight: 400;
+}
+.recurrence-dialog textarea.input {
+  min-height: 52px;
+  resize: vertical;
 }
 .recurrence-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 8px 12px;
 }
-.recurrence-row {
+.recurrence-wide-field {
+  grid-column: 1 / -1;
+}
+.recurrence-interval {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.recurrence-interval input {
+  width: 68px;
+}
+.recurrence-dialog
+  :is(
+    fieldset,
+    .recurrence-field,
+    .recurrence-summary,
+    .recurrence-preview,
+    .recurrence-row,
+    .recurrence-result
+  )
+  p {
+  margin: 0;
+  font-size: 13px;
+}
+.recurrence-summary,
+.recurrence-result,
+.recurrence-preview,
+.recurrence-extend,
+.recurrence-row,
+.recurrence-empty {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+}
+.recurrence-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--green);
+  background: var(--gold-soft);
+}
+.recurrence-summary svg {
+  flex-shrink: 0;
+}
+.recurrence-dialog .recurrence-summary p {
+  color: var(--green);
+  font-weight: 600;
+}
+.recurrence-preview,
+.recurrence-result {
+  display: grid;
+  gap: 8px;
+  background: var(--green-soft);
+}
+.recurrence-preview h3,
+.recurrence-row h3 {
+  margin: 0;
+  color: var(--green);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.recurrence-dialog .recurrence-hint {
+  color: var(--gold-text);
+  font-weight: 600;
+}
+.recurrence-dates,
+.recurrence-result-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr));
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 2px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.recurrence-dates li,
+.recurrence-result-links li {
+  display: grid;
+  gap: 2px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.recurrence-dates time {
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.recurrence-result {
+  margin-bottom: 12px;
+  scroll-margin-top: 64px;
+}
+.recurrence-result strong {
+  color: var(--green);
+}
+.recurrence-dialog .recurrence-empty {
+  margin: 0;
+  background: var(--paper);
+}
+.recurrence-extend,
+.recurrence-row-heading {
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid #d8cebc;
+  flex-wrap: wrap;
+  gap: 8px 14px;
 }
-.recurrence-row p {
-  margin: 4px 0;
+.recurrence-extend {
+  background: var(--paper);
 }
-.recurrence-dates {
+.recurrence-extend .input {
+  width: auto;
+}
+.recurrence-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 6px 12px;
-  max-height: 180px;
-  overflow: auto;
+  gap: 8px;
 }
-@media (max-width: 640px) {
+.recurrence-row .badge {
+  font-size: 12px;
+}
+.recurrence-row .button,
+.recurrence-edit .button,
+.recurrence-pagination .button,
+.recurrence-dialog .dialog-actions .button {
+  margin: 0;
+}
+.recurrence-edit {
+  scroll-margin-top: 64px;
+}
+.recurrence-stop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--gold-border);
+  border-radius: 8px;
+  background: var(--gold-soft);
+}
+.recurrence-dialog .recurrence-stop p {
+  color: var(--ink);
+}
+.recurrence-pagination {
+  justify-content: flex-end;
+  font-size: 13px;
+}
+.info-dialog.recurrence-dialog > .dialog-actions {
+  justify-content: flex-end;
+  margin-top: 12px;
+  padding-top: 10px;
+}
+@media (max-width: 680px) {
+  .info-dialog.api-panel-dialog.recurrence-dialog {
+    padding: 12px;
+  }
+  .recurrence-create:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .recurrence-preview-column {
+    grid-row: 1;
+    position: static;
+  }
+  .recurrence-dates {
+    max-height: 156px;
+  }
+  .recurrence-dialog .api-panel-dialog-body {
+    padding-right: 4px;
+  }
+  .recurrence-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .recurrence-tabs button {
+    padding-inline: 4px;
+    text-align: center;
+  }
+  .recurrence-tabs svg {
+    flex: none;
+    width: 14px;
+  }
+}
+@media (max-width: 420px) {
   .recurrence-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .recurrence-dialog .dialog-actions .button {
+    flex: 1 1 auto;
+    padding-inline: 7px;
   }
 }

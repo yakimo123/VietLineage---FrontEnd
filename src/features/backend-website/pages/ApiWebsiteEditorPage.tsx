@@ -95,6 +95,12 @@ function Editor() {
   const { clan, clanId } = useActiveClan();
   const site = useManagedWebsite(clanId);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  // The theme just saved from the dialog, said on the page once the dialog has closed.
+  const [themeSaved, setThemeSaved] = useState('');
+  const openAppearance = () => {
+    setThemeSaved('');
+    setAppearanceOpen(true);
+  };
   // Same query as the editor's own preview, so it is usually cached; only read while the dialog is open.
   const published = useManagedPosts(clanId, 'PUBLISHED', appearanceOpen && Boolean(site.data));
   return (
@@ -105,11 +111,7 @@ function Editor() {
         actions={
           <>
             {site.data && (
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => setAppearanceOpen(true)}
-              >
+              <button type="button" className="button button-secondary" onClick={openAppearance}>
                 <Palette size={17} aria-hidden="true" />
                 Xem thử giao diện
               </button>
@@ -131,6 +133,11 @@ function Editor() {
           </>
         }
       />
+      {themeSaved && (
+        <p className="notice" role="status">
+          Đã đổi trang dòng họ sang mẫu “{themeSaved}”.
+        </p>
+      )}
       {site.isPending ? (
         <WorkspaceSkeleton rows={4} variant="cards" label="Đang tải trang dòng họ…" />
       ) : site.isError ? (
@@ -140,11 +147,7 @@ function Editor() {
           retry={() => void site.refetch()}
         />
       ) : site.data ? (
-        <WebsiteEditor
-          key={site.data.id}
-          site={site.data}
-          onOpenAppearance={() => setAppearanceOpen(true)}
-        />
+        <WebsiteEditor key={site.data.id} site={site.data} onOpenAppearance={openAppearance} />
       ) : (
         <CreateWebsite />
       )}
@@ -158,6 +161,10 @@ function Editor() {
           theme={site.data.theme}
           version={site.data.version}
           posts={published.data?.pages.flatMap((page) => page.content) ?? []}
+          onApplied={(name) => {
+            setThemeSaved(name);
+            setAppearanceOpen(false);
+          }}
           onClose={() => setAppearanceOpen(false)}
         />
       )}

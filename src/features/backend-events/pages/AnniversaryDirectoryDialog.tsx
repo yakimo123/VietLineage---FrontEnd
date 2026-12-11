@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PanelDialog } from '@/features/backend-workspace/PanelDialog';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
+import { Avatar } from '@/shared/ui';
 import { backendEventsRepository as repository } from '../repository';
 import {
   formatEventLong,
@@ -98,26 +99,68 @@ export function AnniversaryDirectoryDialog({ onClose }: { onClose: () => void })
     setName(('Giỗ ' + row.fullName).slice(0, 180));
     setTime('07:30');
   };
+  const totalPages = Math.max(1, list.data?.totalPages ?? 1);
   return (
     <PanelDialog
-      title={selected ? 'Tạo sự kiện giỗ' : 'Danh sách ngày giỗ'}
-      subtitle={selected ? selected.fullName : 'Ngày giỗ đã ghi nhận trong hồ sơ của dòng họ.'}
-      wide
+      title={selected ? 'Tạo bản nháp giỗ' : 'Danh sách ngày giỗ'}
+      subtitle={selected ? selected.fullName : undefined}
+      wide={!selected}
+      className="anniversary-directory"
       busy={generation.isPending}
       onClose={onClose}
+      footer={
+        selected ? (
+          <>
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={generation.isPending}
+              onClick={() => setSelected(null)}
+            >
+              Về danh sách ngày giỗ
+            </button>
+            {matches && !preview.isError && (
+              <button
+                type="button"
+                className="button button-primary"
+                disabled={
+                  generation.isPending || !name.trim() || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)
+                }
+                onClick={() => generation.mutate()}
+              >
+                {generation.isPending ? 'Đang tạo bản nháp…' : 'Xác nhận tạo bản nháp'}
+              </button>
+            )}
+          </>
+        ) : validYear && list.isSuccess && (totalPages > 1 || page > 0) ? (
+          <nav className="anniversary-directory-pagination" aria-label="Các trang ngày giỗ">
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={page === 0}
+              onClick={() => setPage((previous) => previous - 1)}
+            >
+              Trang trước
+            </button>
+            <span>
+              Trang {page + 1}/{totalPages}
+            </span>
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={list.data.last}
+              onClick={() => setPage((previous) => previous + 1)}
+            >
+              Trang sau
+            </button>
+          </nav>
+        ) : undefined
+      }
     >
       {selected ? (
         <div className="anniversary-directory-form">
-          <button
-            type="button"
-            className="button button-ghost"
-            disabled={generation.isPending}
-            onClick={() => setSelected(null)}
-          >
-            Về danh sách ngày giỗ
-          </button>
           <p>
-            Ngày được chọn: <strong>{solarLabel(selected.solarDate)}</strong>
+            Kỳ đã chọn <strong>{solarLabel(selected.solarDate)}</strong>
           </p>
           <label>
             Tên sự kiện
@@ -150,8 +193,9 @@ export function AnniversaryDirectoryDialog({ onClose }: { onClose: () => void })
           ) : matches ? (
             <>
               <p className="notice">
-                Hệ thống sẽ tạo bản nháp cho các lần giỗ hợp lệ trong năm giỗ{' '}
-                {selected.occurrenceYear}, không tự công bố.
+                {/* A lunar anniversary can fall early in the next solar year, so name its calendar. */}
+                Sẽ tạo bản nháp cho các kỳ giỗ năm {selected.calendar === 'LUNAR' ? 'âm lịch ' : ''}
+                {selected.occurrenceYear} của {selected.fullName}. Các bản nháp sẽ chờ công bố.
               </p>
               <ul>
                 {preview.data?.occurrences.map((occurrence) => (
@@ -161,16 +205,6 @@ export function AnniversaryDirectoryDialog({ onClose }: { onClose: () => void })
                   </li>
                 ))}
               </ul>
-              <button
-                type="button"
-                className="button button-primary"
-                disabled={
-                  generation.isPending || !name.trim() || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)
-                }
-                onClick={() => generation.mutate()}
-              >
-                {generation.isPending ? 'Đang tạo bản nháp…' : 'Xác nhận tạo bản nháp'}
-              </button>
             </>
           ) : (
             <p role="alert">Ngày giỗ đã thay đổi. Hãy quay lại danh sách và kiểm tra lại.</p>
@@ -181,16 +215,6 @@ export function AnniversaryDirectoryDialog({ onClose }: { onClose: () => void })
         </div>
       ) : (
         <>
-          <div className="anniversary-directory-summary">
-            <div>
-              <span>Sắp tới đến hết năm {currentYear}</span>
-              <strong>{upcomingCount.data?.totalElements ?? '—'}</strong>
-            </div>
-            <div>
-              <span>Cả năm {validYear ? year : 'đã chọn'}</span>
-              <strong>{yearCount.data?.totalElements ?? '—'}</strong>
-            </div>
-          </div>
           <form
             className="anniversary-directory-filters"
             onSubmit={(event) => {
@@ -244,6 +268,18 @@ export function AnniversaryDirectoryDialog({ onClose }: { onClose: () => void })
               Tìm kiếm
             </button>
           </form>
+          <div className="anniversary-directory-summary">
+            {yearCount.data && validYear && (
+              <span>
+                Năm {year} có <strong>{yearCount.data.totalElements}</strong> kỳ giỗ
+              </span>
+            )}
+            {upcomingCount.data && (
+              <span>
+                Còn <strong>{upcomingCount.data.totalElements}</strong> kỳ đến hết năm {currentYear}
+              </span>
+            )}
+          </div>
           {!validYear ? (
             <p role="alert">Chọn năm từ 1900 đến 2098.</p>
           ) : list.isPending ? (
@@ -256,84 +292,78 @@ export function AnniversaryDirectoryDialog({ onClose }: { onClose: () => void })
             />
           ) : (
             <>
-              <p role="status">{list.data.totalElements} ngày giỗ phù hợp</p>
+              <p className="anniversary-directory-count" role="status">
+                {list.data.totalElements} kỳ giỗ phù hợp
+              </p>
               {list.data.content.length === 0 ? (
                 <p className="notice">
-                  Không có ngày giỗ phù hợp. Chỉ hồ sơ đã mất có ngày giỗ chính xác mới được tính.
+                  <strong>Chưa có ngày giỗ nào trong khoảng này.</strong> Ngày giỗ lấy từ hồ sơ
+                  người đã mất có ghi ngày giỗ.
                 </p>
               ) : (
-                <div className="anniversary-directory-rows">
-                  {list.data.content.map((row) => (
-                    <article key={row.memberId + ':' + row.occurrenceYear + ':' + row.leapMonth}>
-                      <div>
-                        <strong>{row.fullName}</strong>
-                        <p>{solarLabel(row.solarDate)}</p>
-                        <small>
-                          {row.originalDay}/{row.originalMonth}{' '}
-                          {row.calendar === 'LUNAR' ? 'âm lịch' : 'dương lịch'}
-                          {row.originalLeapMonth ? ' · gốc tháng nhuận' : ''}
-                          {row.leapMonth ? ' · kỳ nhuận' : ''}
-                          {row.dayAdjusted ? ' · điều chỉnh ngày cuối tháng' : ''}
-                        </small>
-                      </div>
-                      <div className="anniversary-directory-actions">
-                        <small>
-                          {row.creationStatus === 'CREATED' && row.eventStatus
-                            ? statusLabels[row.eventStatus]
-                            : canManageEvents
-                              ? 'Chưa có sự kiện hiển thị'
-                              : 'Chưa có sự kiện được chia sẻ'}
-                        </small>
-                        <Link
-                          className="text-link"
-                          to={'/members/' + row.memberId}
-                          onClick={onClose}
-                        >
-                          Xem hồ sơ
-                        </Link>
-                        {row.eventId ? (
+                <ul className="anniversary-directory-rows" aria-label="Các kỳ giỗ">
+                  {list.data.content.map((row) => {
+                    const status = row.creationStatus === 'CREATED' ? row.eventStatus : null;
+                    const past = row.solarDate < today;
+                    return (
+                      <li
+                        key={`${row.memberId}:${row.solarDate}:${row.occurrenceYear}:${row.leapMonth}`}
+                      >
+                        <div className="anniversary-directory-date" data-past={past || undefined}>
+                          <time dateTime={row.solarDate}>{solarLabel(row.solarDate)}</time>
+                          {row.calendar === 'LUNAR' && (
+                            <span>
+                              {row.originalDay}/{row.originalMonth} âm lịch
+                              {row.leapMonth && ' · kỳ tháng nhuận'}
+                              {row.originalLeapMonth && !row.leapMonth && ' · gốc tháng nhuận'}
+                              {row.dayAdjusted ? ' · tháng thiếu, lùi một ngày' : ''}
+                            </span>
+                          )}
+                        </div>
+                        <div className="anniversary-directory-person">
+                          <Avatar name={row.fullName} src={row.avatarUrl} size="sm" />
                           <Link
-                            className="button button-secondary"
-                            to={'/events/' + row.eventId}
+                            className="text-link"
+                            to={'/members/' + row.memberId}
                             onClick={onClose}
                           >
-                            Xem sự kiện
+                            {row.fullName}
                           </Link>
-                        ) : canManageEvents === true ? (
-                          <button
-                            type="button"
-                            className="button button-secondary"
-                            onClick={() => select(row)}
+                        </div>
+                        <div className="anniversary-directory-actions">
+                          <span
+                            className="anniversary-directory-status"
+                            data-status={status ?? undefined}
                           >
-                            Tạo sự kiện giỗ
-                          </button>
-                        ) : null}
-                      </div>
-                    </article>
-                  ))}
-                </div>
+                            {status
+                              ? statusLabels[status]
+                              : canManageEvents
+                                ? 'Chưa có sự kiện hiển thị'
+                                : 'Chưa có sự kiện được chia sẻ'}
+                          </span>
+                          {row.eventId ? (
+                            <Link
+                              className="button button-secondary"
+                              to={'/events/' + row.eventId}
+                              onClick={onClose}
+                            >
+                              Mở sự kiện
+                            </Link>
+                          ) : canManageEvents === true ? (
+                            <button
+                              type="button"
+                              className="button button-secondary"
+                              onClick={() => select(row)}
+                            >
+                              Tạo bản nháp
+                            </button>
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
-              <div className="inline-actions">
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={page === 0}
-                  onClick={() => setPage((previous) => previous - 1)}
-                >
-                  Trang trước
-                </button>
-                <span>
-                  Trang {page + 1}/{Math.max(1, list.data.totalPages)}
-                </span>
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={list.data.last}
-                  onClick={() => setPage((previous) => previous + 1)}
-                >
-                  Trang sau
-                </button>
-              </div>
             </>
           )}
         </>

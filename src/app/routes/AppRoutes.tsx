@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, Link, useLocation, useParams } from 'react-router-dom';
+// Expired sessions must reach login even if the connection is down.
+import { LoginPage } from '@/features/auth/LoginPage';
 import { useSession } from '@/features/auth/session';
 import { canManageClan, canManageContent, canManagePlatform } from '@/features/auth/access';
 import { PageLoading, EmptyState } from '@/shared/ui';
@@ -15,9 +17,6 @@ const AppLayout = /* @__PURE__ */ lazy(() =>
 );
 const HomePage = /* @__PURE__ */ lazy(() =>
   import('@/features/public/HomePage').then((m) => ({ default: m.HomePage })),
-);
-const LoginPage = /* @__PURE__ */ lazy(() =>
-  import('@/features/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
 );
 const RegisterPage = /* @__PURE__ */ lazy(() =>
   import('@/features/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })),

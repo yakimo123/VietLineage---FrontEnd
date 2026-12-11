@@ -188,15 +188,9 @@ test('owner previews ancestors and website, then sees the real term form without
   await expect(themes.getByRole('radio', { name: /Xanh thanh nhã/ })).toBeChecked();
   await expect(themes.locator('label.is-selected')).toHaveCount(1);
   await expect(themes.locator('label.is-selected')).toContainText('Xanh thanh nhã');
-  await appearance.locator('.api-site-appearance-extras > summary').click();
-  await appearance
-    .getByLabel('Logo', { exact: true })
-    .setInputFiles('public/assets/stitch-logo.png');
-  await expect(appearance.getByRole('img', { name: 'Logo dòng họ xem trước' })).toBeVisible();
-  await appearance.getByLabel('Địa chỉ hiển thị trên bản đồ').fill('Nhà thờ họ ở Hà Tĩnh');
-  await appearance.getByLabel('Hiện mục cây gia phả').check();
-  await expect(appearance.getByText('Nhà thờ họ ở Hà Tĩnh', { exact: true })).toBeVisible();
-  await expect(appearance.getByText('Vị trí mục cây trên website')).toBeVisible();
+  // Logo, cover, map and tree tried in the preview alone were never saved, so they are gone (Duy).
+  await expect(appearance.getByText(/Thử ghép logo/)).toHaveCount(0);
+  await expect(appearance.locator('input[type="file"]')).toHaveCount(0);
   await expect(appearance.locator('.api-site-appearance-layout .api-site-preview-hero')).toHaveCSS(
     'background-color',
     'rgb(220, 233, 216)',

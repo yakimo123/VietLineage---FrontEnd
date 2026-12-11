@@ -1,25 +1,215 @@
+/* Export on the left, the three import steps on the right; one column on narrow windows. */
 .tree-excel-panel {
   display: grid;
-  gap: 18px;
+  grid-template-columns: minmax(250px, 0.8fr) minmax(0, 1.5fr);
+  gap: 22px;
+  align-items: start;
 }
 .tree-excel-panel section {
   display: grid;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
 }
-.tree-excel-panel section + section {
-  border-top: 1px solid #d8cebc;
-  padding-top: 16px;
+/* Dialog paragraphs default to grey with a top margin; this panel sets its own. */
+.tree-excel-panel h3,
+.tree-excel-panel h4,
+.tree-excel-panel h5,
+.tree-excel-panel p {
+  margin: 0;
+  color: var(--ink);
 }
-.tree-excel-panel label {
+.tree-excel-panel .button {
+  margin-top: 0;
+}
+.tree-excel-panel h3 {
+  font-size: var(--text-18);
+}
+.tree-excel-export {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.tree-excel-panel .tree-excel-muted {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* Steps: the current one stands out, the ones still ahead are dimmed. */
+.tree-excel-steps {
   display: grid;
-  gap: 5px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.tree-excel-panel label:has(input[type='checkbox']) {
+.tree-excel-steps li {
   display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: 600;
+}
+.tree-excel-step-number {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  font-family: var(--font-figures);
+  font-size: var(--text-12);
+}
+.tree-excel-steps li[data-state='active'] {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--green);
+}
+.tree-excel-steps li[data-state='active'] .tree-excel-step-number {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--surface);
+}
+.tree-excel-steps li[data-state='done'] {
+  border-color: var(--gold-border);
+  color: var(--ink);
+}
+.tree-excel-steps li[data-state='done'] .tree-excel-step-number {
+  border-color: var(--gold-border);
+  background: var(--gold-soft);
+  color: var(--gold-text);
+}
+
+/* The file area: a large target; the real input stays reachable by keyboard. */
+.tree-excel-drop {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 16px;
+  border: 1.5px dashed var(--control-border);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--green);
+  text-align: center;
+  cursor: pointer;
+}
+.tree-excel-drop:hover {
+  border-color: var(--green);
+}
+.tree-excel-drop:has(+ .tree-excel-file-input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.tree-excel-drop:has(+ .tree-excel-file-input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+.tree-excel-drop-action {
+  padding: 6px 14px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  font-weight: 700;
+}
+.tree-excel-chosen {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.tree-excel-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+
+/* Check result */
+.tree-excel-result {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  scroll-margin: 12px;
+}
+.tree-excel-result h4 {
+  font-size: var(--text-16);
+}
+.tree-excel-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.tree-excel-panel .tree-excel-figure {
+  display: grid;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: var(--ink);
+  font-size: var(--text-14);
+  font-weight: 600;
+}
+.tree-excel-figure strong {
+  color: var(--green);
+  font-family: var(--font-figures);
+  font-size: var(--text-24);
+  line-height: 1.2;
+}
+.tree-excel-notes h5 {
+  font-size: var(--text-14);
+}
+.tree-excel-notes ul {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: var(--text-14);
+}
+.tree-excel-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tree-excel-confirm label {
+  display: flex;
+  flex: 1 1 260px;
   align-items: flex-start;
   gap: 8px;
+  font-size: var(--text-14);
 }
-.tree-excel-panel .notice {
-  display: grid;
-  gap: 8px;
+.tree-excel-confirm input {
+  margin-top: 3px;
+}
+.tree-excel-done {
+  align-items: center;
+}
+.tree-excel-panel .tree-excel-done p {
+  flex: 1;
+  color: var(--green);
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .tree-excel-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 420px) {
+  .tree-excel-steps,
+  .tree-excel-figures {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
