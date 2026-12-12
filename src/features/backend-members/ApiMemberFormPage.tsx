@@ -39,6 +39,14 @@ import {
   type NativeMember,
 } from '@/features/backend-genealogy/model';
 import { genealogyRepository } from '@/features/backend-genealogy/repository';
+import {
+  emptyHistory,
+  relationshipSavedSummary,
+} from '@/features/backend-genealogy/relationship-review';
+import {
+  ConsanguinityPanel,
+  HistoricalRecordFields,
+} from '@/features/backend-genealogy/RelationshipReview';
 import { familyOf } from '@/features/backend-genealogy/family-layout';
 import { memberShortcut } from '@/features/backend-genealogy/tree-editor/tree-member-actions';
 import { memberDraft } from '@/features/backend-genealogy/MemberEditor';
@@ -59,6 +67,7 @@ import {
   childParentPlans,
   initialParentTerms,
   initialSpouseTerms,
+  resetSpouseConfirmation,
   partneredOn,
   spousePlan,
   unionWord,
@@ -186,6 +195,7 @@ function relationPart(draft: Draft) {
     spouseState,
     spouseFrom,
     spouseUntil,
+    spouseHistory: draft.spouseHistory,
     relationSource,
     reason,
   };
@@ -650,8 +660,9 @@ function MemberForm({
   });
   const submitting = useRef(false);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
-    setDraft((previous) => ({ ...previous, [key]: value }));
-  const patch = (values: Partial<Draft>) => setDraft((previous) => ({ ...previous, ...values }));
+    setDraft((previous) => resetSpouseConfirmation(previous, { [key]: value } as Partial<Draft>));
+  const patch = (values: Partial<Draft>) =>
+    setDraft((previous) => resetSpouseConfirmation(previous, values));
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   // Someone else saved the profile since the form opened (seen on a re-read or after a refusal).
   const newer = member && base && member.version > base.version ? member : null;
@@ -724,8 +735,23 @@ function MemberForm({
   const genderBlocked = Boolean(fatherGenderErr || motherGenderErr);
   const spouseExclude = useMemo(
     () =>
-      ineligibleSpouseIds(tree.facts?.graph, member?.id ?? null, draft.fatherId, draft.motherId),
-    [tree.facts?.graph, member?.id, draft.fatherId, draft.motherId],
+      isOwner && draft.spouseHistory?.enabled
+        ? [...(member ? [member.id] : []), ...(current?.partners.map(({ node }) => node.id) ?? [])]
+        : ineligibleSpouseIds(
+            tree.facts?.graph,
+            member?.id ?? null,
+            draft.fatherId,
+            draft.motherId,
+          ),
+    [
+      isOwner,
+      draft.spouseHistory?.enabled,
+      current?.partners,
+      tree.facts?.graph,
+      member,
+      draft.fatherId,
+      draft.motherId,
+    ],
   );
   const singleKnownParentRole: 'FATHER' | 'MOTHER' | null =
     draft.fatherId && !draft.motherId && !hasMother
@@ -880,10 +906,15 @@ function MemberForm({
         }
         const plans = relationPlans(draft, created.id, created.fullName, byId, family, unnamed);
         const failedPlans: RelationPlan[] = [];
+        const notes: string[] = [];
         let firstReason = '';
         for (const plan of plans) {
           try {
-            await genealogyRepository.saveRelationship(treeId, plan.input);
+            notes.push(
+              relationshipSavedSummary(
+                await genealogyRepository.saveRelationship(treeId, plan.input),
+              ),
+            );
           } catch (cause) {
             failedPlans.push(plan);
             if (!firstReason)
@@ -906,6 +937,12 @@ function MemberForm({
         leaving = true;
         void navigate(
           fromTree ? `/tree?focus=${created.id}&saved=created` : `/members/${created.id}?created=1`,
+          {
+            state: {
+              relationshipNotice: notes.filter(Boolean).join(' '),
+              relationshipNoticeUserId: userId,
+            },
+          },
         );
         return;
       }
@@ -944,6 +981,7 @@ function MemberForm({
             expectedVersion: base!.version,
           });
         let failed = 0;
+        const notes: string[] = [];
         let unnamed: UnnamedOtherParent | undefined;
         try {
           unnamed = await resolveUnnamed();
@@ -956,8 +994,13 @@ function MemberForm({
             : relationPlans(draft, member!.id, member!.fullName, byId, family, unnamed);
         for (const plan of plans) {
           try {
-            await genealogyRepository.saveRelationship(treeId, plan.input);
-          } catch {
+            notes.push(
+              relationshipSavedSummary(
+                await genealogyRepository.saveRelationship(treeId, plan.input),
+              ),
+            );
+          } catch (cause) {
+            if (cause instanceof Error) notes.push(cause.message);
             failed += 1;
           }
         }
@@ -979,6 +1022,12 @@ function MemberForm({
           fromTree && !failed
             ? `/tree?focus=${member!.id}&saved=updated`
             : `/members/${member!.id}?updated=1${failed ? `&relationIssues=${failed}` : ''}${tempLeft ? `&tempLeft=${tempLeft}` : ''}`,
+          {
+            state: {
+              relationshipNotice: notes.filter(Boolean).join(' '),
+              relationshipNoticeUserId: userId,
+            },
+          },
         );
         return;
       }
@@ -1035,10 +1084,13 @@ function MemberForm({
     if (!recovery || recovery.busy) return;
     setRecovery((cur) => (cur ? { ...cur, busy: true } : null));
     const stillFailed: RelationPlan[] = [];
+    const notes: string[] = [];
     let firstReason = '';
     for (const plan of recovery.pendingPlans) {
       try {
-        await genealogyRepository.saveRelationship(treeId, plan.input);
+        notes.push(
+          relationshipSavedSummary(await genealogyRepository.saveRelationship(treeId, plan.input)),
+        );
       } catch (cause) {
         stillFailed.push(plan);
         if (!firstReason)
@@ -1053,6 +1105,12 @@ function MemberForm({
       // viên”, and a click while the page loads would create the profile again (round 7, P0-1).
       void navigate(
         fromTree ? `/tree?focus=${targetId}&saved=created` : `/members/${targetId}?created=1`,
+        {
+          state: {
+            relationshipNotice: notes.filter(Boolean).join(' '),
+            relationshipNoticeUserId: userId,
+          },
+        },
       );
       return;
     }
@@ -1629,6 +1687,12 @@ function MemberForm({
                     </p>
                   )}
                   <div className="member-field-wide">
+                    {isOwner && mode !== 'propose' && (
+                      <HistoricalRecordFields
+                        value={draft.spouseHistory ?? emptyHistory()}
+                        onChange={(spouseHistory) => patch({ spouseHistory })}
+                      />
+                    )}
                     <MemberPicker
                       label={current?.partners.length ? 'Thêm vợ/chồng' : 'Vợ/chồng'}
                       value={draft.spouseId}
@@ -1645,10 +1709,14 @@ function MemberForm({
                   </div>
                   {draft.spouseId && (
                     <SpouseTermsFields
+                      showHistory={false}
                       value={draft}
                       onChange={patch}
                       partnerName={byId.get(draft.spouseId)?.fullName ?? 'người đã chọn'}
                     />
+                  )}
+                  {member && draft.spouseId && (
+                    <ConsanguinityPanel treeId={treeId} fromId={member.id} toId={draft.spouseId} />
                   )}
                   {(draft.fatherId || draft.motherId || draft.spouseId) && (
                     <label className="field">

@@ -83,6 +83,12 @@ export const relationshipSchema = z.object({
   sourceNote: z.string().nullish(),
   description: z.string().nullish(),
   assertedGenerations: z.number().int().positive().nullish(),
+  historicalRecordReason: z.string().nullish(),
+  affectedPartnerships: z
+    .array(z.object({ relationshipId: serverId, status: z.string() }))
+    .max(100)
+    .optional(),
+  affectedPartnershipsTruncated: z.boolean().optional(),
   warnings: z.array(z.string()),
 });
 export type NativeRelationship = z.infer<typeof relationshipSchema>;
@@ -286,9 +292,17 @@ export const memberPatchSchema = memberCreateSchema
   .strict()
   .refine((v) => Object.keys(v).length > 1, 'Chưa có thay đổi.');
 const relationshipFieldsSchema = relationshipSchema
-  .omit({ id: true, familyTreeId: true, version: true, warnings: true })
+  .omit({
+    id: true,
+    familyTreeId: true,
+    version: true,
+    warnings: true,
+    affectedPartnerships: true,
+    affectedPartnershipsTruncated: true,
+  })
   .extend({
     sourceNote: z.string().trim().min(1).max(2000),
+    historicalRecordReason: z.string().trim().min(1).max(2000).nullish(),
     description: z.string().max(255).nullish(),
     episode: z.string().max(100).nullish(),
     assertedGenerations: z.number().int().min(1).max(50).nullish(),

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { consanguinityRead } from '../support/consanguinity-fixture';
 import { expect, test, type Page } from '@playwright/test';
 import {
   answer,
@@ -23,6 +24,7 @@ async function openRelationship(page: Page, handlers: Record<string, Handler> = 
   const rec = recording('owner');
   const errors = watchConsole(page);
   const traffic = await serve(page, rec, {
+    'GET /family-trees/3/consanguinity': consanguinityRead,
     'GET /me/subscription-orders': answer(200, paged([])),
     ...handlers,
   });

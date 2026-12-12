@@ -138,6 +138,12 @@ const codeMessages: Record<string, string> = {
     'Tư liệu đang gắn với hồ sơ thành viên, sự kiện hoặc yêu cầu phục hồi ảnh nên chưa xóa được. Hãy gỡ ra trước rồi thử lại.',
   INVALID_MEDIA_REQUEST:
     'Tệp hoặc thông tin tư liệu chưa hợp lệ (đúng loại tệp, tối đa 20 MB) nên chưa được lưu.',
+  CONSANGUINITY_PROHIBITED:
+    'Chưa lưu hôn phối mới: dữ liệu quan hệ gia đình cho thấy hai người thuộc trường hợp bị cấm. Hãy đối chiếu hồ sơ; sự kiện đã xảy ra cần chủ dòng họ xác nhận ghi nhận lịch sử.',
+  CONSANGUINITY_REVIEW_REQUIRED:
+    'Chưa xác nhận hôn phối: cần đối chiếu thêm dữ kiện quan hệ gia đình của hai người.',
+  CONSANGUINITY_CHECK_INCOMPLETE:
+    'Chưa kiểm tra hết dữ liệu quan hệ. Hôn phối chưa được xác nhận; cần chủ dòng họ xem xét thêm.',
   ANCESTRY_CYCLE:
     'Quan hệ này sẽ khiến một người thành tổ tiên của chính mình nên chưa được lưu. Hãy kiểm tra lại chiều cha mẹ – con.',
   DUPLICATE_RELATIONSHIP: 'Hai người này đã có đúng quan hệ đó trong cây nên không ghi thêm.',

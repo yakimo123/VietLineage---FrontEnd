@@ -30,6 +30,30 @@ describe('native genealogy API adapter', () => {
     apiDataRequest.mockReset().mockResolvedValue(member);
     apiVoidRequest.mockReset().mockResolvedValue(undefined);
   });
+  it('binds a consanguinity lookup to the requested tree and pair, with cancellation', async () => {
+    const signal = new AbortController().signal;
+    const result = {
+      treeId: 9,
+      fromMemberId: 21,
+      toMemberId: 22,
+      graphVersion: 4,
+      status: 'UNDETERMINED',
+      commonAncestorId: null,
+      fromPath: [21],
+      toPath: [22],
+      limitReached: false,
+    };
+    apiDataRequest.mockResolvedValueOnce(result);
+    expect(await repository.consanguinity(9, 21, 22, signal)).toEqual(result);
+    expect(apiDataRequest.mock.calls[0][0]).toBe(
+      '/family-trees/9/consanguinity?fromMemberId=21&toMemberId=22',
+    );
+    expect(apiDataRequest.mock.calls[0][2]).toEqual({ signal });
+    apiDataRequest.mockResolvedValueOnce({ ...result, toMemberId: 23 });
+    await expect(repository.consanguinity(9, 21, 22)).rejects.toThrow('không khớp');
+    await expect(repository.consanguinity(9, 21, 21)).rejects.toThrow('hai người khác nhau');
+    expect(apiDataRequest).toHaveBeenCalledTimes(2);
+  });
   it('uses the canonical member route, retained precision and no role argument', async () => {
     await repository.createMember(input);
     expect(apiDataRequest.mock.calls[0][0]).toBe('/family-members');

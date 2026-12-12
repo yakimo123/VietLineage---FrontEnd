@@ -358,6 +358,21 @@ export async function stitchContracts(page: Page, owner = false): Promise<Stitch
     // Links from a person to another clan's tree; none in these fixtures.
     if (method === 'GET' && /^\/family-trees\/\d+\/navigation-links$/.test(path))
       return reply(route, []);
+    if (path === '/family-trees/11/consanguinity') {
+      expect(url.searchParams.get('fromMemberId')).toBe('4');
+      expect(url.searchParams.get('toMemberId')).toBe('5');
+      return reply(route, {
+        treeId: 11,
+        graphVersion: 7,
+        fromMemberId: 4,
+        toMemberId: 5,
+        status: 'PROHIBITED_THREE_GENERATIONS',
+        commonAncestorId: 1,
+        fromPath: [4, 1],
+        toPath: [5, 1],
+        limitReached: false,
+      });
+    }
     if (path === '/family-trees/11/kinship') {
       expect(url.searchParams.get('fromMemberId')).toBe('4');
       // Since BE 3fd1b9b every lookup covers the whole family and answers in FAMILY mode.

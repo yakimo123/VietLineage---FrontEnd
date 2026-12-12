@@ -300,3 +300,31 @@ test('an empty tree still offers Excel to its owner', async ({ page }) => {
   await page.getByRole('button', { name: 'Nhập / xuất Excel' }).click();
   await expect(page.getByRole('dialog', { name: 'Nhập / xuất Excel' })).toBeVisible();
 });
+
+test('Excel requires an explicit historical attestation for the exact reviewed file', async ({
+  page,
+}) => {
+  await openTree(page);
+  const calls = await serveExcel(page, {
+    preview: () => ({
+      status: 200,
+      json: envelope(200, {
+        ...checked(),
+        warnings: [...serverNotes, 'HISTORICAL_PARTNERSHIP_ATTESTATION_REQUIRED:A:B'],
+      }),
+    }),
+  });
+  const dialog = await openExcel(page);
+  await dialog.locator('input[type=file]').setInputFiles(file());
+  await dialog.getByRole('button', { name: 'Kiểm tra tệp', exact: true }).click();
+  await expect(
+    dialog.getByText('Cần xác nhận hôn phối lịch sử giữa các mã trong tệp: A – B.'),
+  ).toBeVisible();
+  const accept = dialog.getByRole('checkbox', { name: /Tôi đã đối chiếu nguồn/ });
+  await expect(accept).not.toBeChecked();
+  await expect(dialog.getByRole('button', { name: 'Nhập vào cây', exact: true })).toBeDisabled();
+  await accept.check();
+  await dialog.locator('input[type=file]').setInputFiles(file('cay-moi.xlsx', 'changed'));
+  await expect(accept).toHaveCount(0);
+  expect(calls.filter((c) => c.kind === 'confirm')).toHaveLength(0);
+});

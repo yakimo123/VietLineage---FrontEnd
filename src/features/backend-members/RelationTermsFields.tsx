@@ -1,4 +1,7 @@
 import { partnershipTexts } from './labels';
+import { HistoricalRecordFields } from '@/features/backend-genealogy/RelationshipReview';
+import { emptyHistory } from '@/features/backend-genealogy/relationship-review';
+import { useApiClan } from '@/features/backend-workspace/clan-context';
 import { GenealogyDateField } from './GenealogyDateField';
 import {
   endedStates,
@@ -53,13 +56,16 @@ export function SpouseTermsFields({
   onChange,
   partnerName,
   compact,
+  showHistory = true,
 }: {
   value: SpouseTerms;
   onChange: (patch: Partial<SpouseTerms>) => void;
   partnerName: string;
   /** One-line dates, for the quick boxes on the tree. */
   compact?: boolean;
+  showHistory?: boolean;
 }) {
+  const { isOwner } = useApiClan();
   return (
     <fieldset className="api-relation-terms">
       <legend>
@@ -108,6 +114,12 @@ export function SpouseTermsFields({
           label={`${endLabels[value.spouseState] ?? 'Ngày kết thúc'} (không bắt buộc)`}
           value={value.spouseUntil}
           onChange={(spouseUntil) => onChange({ spouseUntil })}
+        />
+      )}
+      {isOwner && showHistory && (
+        <HistoricalRecordFields
+          value={value.spouseHistory ?? emptyHistory()}
+          onChange={(spouseHistory) => onChange({ spouseHistory })}
         />
       )}
     </fieldset>

@@ -18,7 +18,7 @@ const previewSchema = z.object({
   previewHash: z.string().regex(/^[0-9a-f]{64}$/),
   members: z.number().int().min(1).max(500),
   relationships: z.number().int().min(0).max(2000),
-  warnings: z.array(z.string()).max(20),
+  warnings: z.array(z.string()).max(2003),
 });
 const resultSchema = z.object({
   importId: serverId,

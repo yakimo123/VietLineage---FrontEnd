@@ -23,6 +23,7 @@ import {
   initialParentTerms,
   childParentPlans,
   initialSpouseTerms,
+  resetSpouseConfirmation,
   parentKindChoices,
   partneredOn,
   spousePlan,
@@ -44,6 +45,7 @@ const unknownUnion: SpouseTerms = {
   spouseUntil: emptyDateDraft(),
 };
 import { genealogyRepository } from '../repository';
+import { relationshipSavedSummary } from '../relationship-review';
 import { familyOf } from '../family-layout';
 import type { QuickAdd } from './tree-member-actions';
 import { childSummary } from './quick-add-summary';
@@ -99,9 +101,9 @@ export function TreeQuickAddDialog({
     mode: QuickAdd;
     generation?: number;
   };
-  onSaved: (memberId: number) => void;
+  onSaved: (memberId: number, notice?: string) => void;
   /** Saved, but some links were refused: the profile page shows what to finish. */
-  onPartial: (memberId: number, failed: number) => void;
+  onPartial: (memberId: number, failed: number, notice?: string) => void;
   onClose: () => void;
 }) {
   const id = useId();
@@ -186,7 +188,8 @@ export function TreeQuickAddDialog({
   useEffect(() => {
     nameField.current?.focus({ preventScroll: true });
   }, []);
-  const patch = (values: Partial<Draft>) => setDraft((previous) => ({ ...previous, ...values }));
+  const patch = (values: Partial<Draft>) =>
+    setDraft((previous) => resetSpouseConfirmation(previous, values));
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const otherRole: ParentRole | null = draft.role
     ? draft.role === 'FATHER'
@@ -392,12 +395,18 @@ export function TreeQuickAddDialog({
         if (!isCurrent()) return;
       }
       let failed = 0;
+      const notes: string[] = [];
       for (const plan of build(created.id, created.fullName, unnamedId).plans) {
         if (!isCurrent()) return;
         try {
-          await genealogyRepository.saveRelationship(treeId, plan.input);
+          notes.push(
+            relationshipSavedSummary(
+              await genealogyRepository.saveRelationship(treeId, plan.input),
+            ),
+          );
           if (!isCurrent()) return;
-        } catch {
+        } catch (cause) {
+          if (cause instanceof Error) notes.push(cause.message);
           // A stale session or an unmounted box ends the entire operation, not just one link.
           if (!isCurrent()) return;
           failed += 1;
@@ -405,8 +414,8 @@ export function TreeQuickAddDialog({
       }
       if (!isCurrent()) return;
       done = true;
-      if (failed) onPartial(created.id, failed);
-      else onSaved(created.id);
+      if (failed) onPartial(created.id, failed, notes.filter(Boolean).join(' '));
+      else onSaved(created.id, notes.filter(Boolean).join(' '));
     } catch (cause) {
       if (!isCurrent()) return;
       setError(

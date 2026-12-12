@@ -1,4 +1,11 @@
 import { useState } from 'react';
+import { useApiClan } from '@/features/backend-workspace/clan-context';
+import {
+  ConsanguinityPanel,
+  HistoricalRecordFields,
+  RelationshipWarnings,
+} from './RelationshipReview';
+import { historyFields } from './relationship-review';
 import type { FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
@@ -32,6 +39,7 @@ export function relationshipDraft(existing?: NativeRelationship): RelationshipIn
         validFrom: existing.validFrom ?? null,
         validUntil: existing.validUntil ?? null,
         episode: existing.episode ?? null,
+        historicalRecordReason: existing.historicalRecordReason,
         sourceNote: existing.sourceNote ?? '',
         description: existing.description ?? null,
         assertedGenerations: existing.assertedGenerations ?? null,
@@ -61,9 +69,15 @@ export function RelationshipEditor({
 }: {
   treeId: number;
   existing?: NativeRelationship;
-  onSaved: () => void;
+  onSaved: (review?: NativeRelationship) => void;
   onCancel: () => void;
 }) {
+  const { isOwner, refresh } = useApiClan();
+  const [history, setHistory] = useState({
+    enabled: !!existing?.historicalRecordReason,
+    reason: existing?.historicalRecordReason ?? '',
+    confirmed: false,
+  });
   const [initial] = useState(() => relationshipDraft(existing));
   const [draft, setDraft] = useState(initial);
   const [mode, setMode] = useState<'proposal' | 'direct'>('proposal');
@@ -75,8 +89,10 @@ export function RelationshipEditor({
   const episode =
     partnership ||
     (draft.relationshipType === 'PARENT_CHILD' && draft.parentageKind !== 'BIOLOGICAL');
-  const change = <K extends keyof RelationshipInput>(key: K, value: RelationshipInput[K]) =>
+  const change = <K extends keyof RelationshipInput>(key: K, value: RelationshipInput[K]) => {
+    setHistory((old) => ({ ...old, confirmed: false }));
     setDraft((old) => ({ ...old, [key]: value }));
+  };
   const mutation = useMutation({
     mutationFn: async () => {
       const valid = relationshipInputSchema.parse({
@@ -86,10 +102,19 @@ export function RelationshipEditor({
       });
       validateGenealogyDate(valid.validFrom);
       validateGenealogyDate(valid.validUntil);
-      if (mode === 'direct') return repository.saveRelationship(treeId, valid, existing);
+      if (mode === 'direct') {
+        if (!isOwner) throw new Error('Chỉ chủ dòng họ được lưu trực tiếp.');
+        const changes = existing ? changedFields(initial, valid) : { ...valid };
+        delete changes.historicalRecordReason;
+        Object.assign(changes, historyFields(history, valid, existing ? initial : undefined));
+        return existing
+          ? repository.patchRelationship(treeId, existing, changes)
+          : repository.saveRelationship(treeId, changes as RelationshipInput);
+      }
       if (!title.trim()) throw new Error('Cần tiêu đề đề xuất.');
       const payload = existing ? changedFields(initial, valid) : { ...valid };
       delete payload.status;
+      delete payload.historicalRecordReason;
       if (!Object.keys(payload).length) throw new Error('Chưa có thay đổi.');
       if (existing) payload.expectedVersion = existing.version;
       return repository.propose(treeId, {
@@ -100,13 +125,16 @@ export function RelationshipEditor({
         payload,
       });
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       guard.markClean();
-      onSaved();
+      refresh();
+      onSaved('warnings' in result ? result : undefined);
     },
   });
   const guard = useUnsavedChanges({
     dirty:
+      history.enabled !== !!existing?.historicalRecordReason ||
+      history.reason !== (existing?.historicalRecordReason ?? '') ||
       JSON.stringify(initial) !== JSON.stringify(draft) ||
       from !== (existing ? String(existing.fromMemberId) : '') ||
       to !== (existing ? String(existing.toMemberId) : '') ||
@@ -141,6 +169,10 @@ export function RelationshipEditor({
         parentage; không suy mẹ của con từ người vợ hiện tại. Mã hồ sơ lấy từ danh sách trong cây
         đang mở.
       </Notice>
+      {existing && <RelationshipWarnings relationship={existing} />}
+      {partnership && (
+        <ConsanguinityPanel treeId={treeId} fromId={Number(from)} toId={Number(to)} />
+      )}
       <fieldset disabled={mutation.isPending}>
         <div className="bg-fields">
           <label>
@@ -150,7 +182,10 @@ export function RelationshipEditor({
               inputMode="numeric"
               pattern="[1-9][0-9]*"
               value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              onChange={(e) => {
+                setFrom(e.target.value);
+                setHistory((old) => ({ ...old, confirmed: false }));
+              }}
             />
           </label>
           <label>
@@ -160,7 +195,10 @@ export function RelationshipEditor({
               inputMode="numeric"
               pattern="[1-9][0-9]*"
               value={to}
-              onChange={(e) => setTo(e.target.value)}
+              onChange={(e) => {
+                setTo(e.target.value);
+                setHistory((old) => ({ ...old, confirmed: false }));
+              }}
             />
           </label>
           <label>
@@ -168,6 +206,7 @@ export function RelationshipEditor({
             <select
               value={draft.relationshipType}
               onChange={(e) => {
+                setHistory((old) => ({ ...old, confirmed: false }));
                 const type = e.target.value as RelationshipInput['relationshipType'];
                 setDraft((old) => ({
                   ...old,
@@ -301,7 +340,9 @@ export function RelationshipEditor({
           Cách gửi
           <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
             <option value="proposal">Đề xuất để chủ sở hữu duyệt</option>
-            <option value="direct">Lưu trực tiếp — chỉ chủ sở hữu</option>
+            <option value="direct" disabled={!isOwner}>
+              Lưu trực tiếp — chỉ chủ sở hữu
+            </option>
           </select>
         </label>
         {mode === 'direct' ? (
@@ -334,6 +375,9 @@ export function RelationshipEditor({
               />
             </label>
           </>
+        )}
+        {partnership && isOwner && mode === 'direct' && (
+          <HistoricalRecordFields value={history} onChange={setHistory} />
         )}
         <ResultError error={mutation.error} />
         <button type="submit" className="button button-primary">

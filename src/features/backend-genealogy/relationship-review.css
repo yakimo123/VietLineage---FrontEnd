@@ -1,0 +1,59 @@
+.relationship-review,
+.relationship-history {
+  min-width: 0;
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border, #d8d6ca);
+  border-radius: 12px;
+  background: var(--surface, #fffdf7);
+  color: var(--text, #253f35);
+  overflow-wrap: anywhere;
+}
+.relationship-review {
+  border-left: 3px solid #9b7837;
+}
+.relationship-review > *,
+.relationship-history > * {
+  max-width: 100%;
+}
+.relationship-review p,
+.relationship-history p {
+  margin: 8px 0;
+  line-height: 1.6;
+}
+.relationship-review small,
+.relationship-history small {
+  display: block;
+  margin-top: 8px;
+  line-height: 1.5;
+}
+.relationship-review button {
+  margin-top: 10px;
+  white-space: normal;
+}
+.relationship-review ul {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+.relationship-review summary {
+  cursor: pointer;
+  line-height: 1.5;
+}
+.relationship-history textarea {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 8px 0;
+}
+.relationship-history .relationship-check {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.5;
+}
+.relationship-check input[type='checkbox'] {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+}
