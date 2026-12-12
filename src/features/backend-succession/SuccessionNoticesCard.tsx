@@ -30,6 +30,11 @@ export function successionNoticeSearch(clanId: number, item: SuccessionNotice): 
 }
 
 export function SuccessionNoticesCard() {
+  const { isOwner } = useApiClan();
+  return isOwner === true ? <OwnerSuccessionNoticesCard /> : null;
+}
+
+function OwnerSuccessionNoticesCard() {
   const { clanId, clan, userId } = useApiClan();
   const client = useQueryClient();
   const navigate = useNavigate();

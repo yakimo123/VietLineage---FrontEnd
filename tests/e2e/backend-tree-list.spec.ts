@@ -287,7 +287,7 @@ const freeTier = {
   maxMembers: 100000,
 };
 
-test('the plan quota sits beside the add buttons, with the server’s own counts', async ({
+test('the plan quota remains available under tree management with the server’s own counts', async ({
   page,
 }) => {
   // The replay answers the recorded clan on the free tier: 1 tree, 15 profiles.
@@ -303,6 +303,10 @@ test('the plan quota sits beside the add buttons, with the server’s own counts
     page.getByRole('link', { name: 'Hạn mức gói: 15 / 100.000 hồ sơ', exact: true }),
   ).toBeVisible();
   await go(page, '/tree');
+  await page
+    .locator('.genealogy-page-heading')
+    .getByRole('button', { name: 'Quản lý', exact: true })
+    .click();
   await expect(
     page
       .locator('.genealogy-page-heading')

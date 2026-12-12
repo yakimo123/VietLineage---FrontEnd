@@ -36,18 +36,17 @@ describe('server-connected sidebar', () => {
     expect(inGroup(false, 'Hoạt động dòng họ')).toContainEqual(['Phục hồi ảnh AI', '/restoration']);
   });
 
-  it('exposes clan succession to both owners and active clan members', () => {
+  it('exposes clan succession only to the owner', () => {
     expect(inGroup(true, 'Quản lý')).toContainEqual(['Kế nhiệm dòng họ', '/succession']);
-    expect(inGroup(false, 'Thông tin dòng họ')).toContainEqual(['Kế nhiệm dòng họ', '/succession']);
+    expect(apiNavigation(false).some((item) => item.to === '/succession')).toBe(false);
   });
 
   it('places branch management in the genealogy sidebar group right after family trees', () => {
-    for (const owner of [true, false]) {
-      expect(inGroup(owner, 'Gia phả').slice(0, 2)).toEqual([
-        ['Cây gia phả', '/trees'],
-        ['Quản lý chi', '/branches'],
-      ]);
-    }
+    expect(inGroup(true, 'Gia phả').slice(0, 2)).toEqual([
+      ['Cây gia phả', '/trees'],
+      ['Quản lý chi', '/branches'],
+    ]);
+    expect(apiNavigation(false).some((item) => item.to === '/branches')).toBe(false);
   });
 
   it('no longer files the website under administration or its old address', () => {

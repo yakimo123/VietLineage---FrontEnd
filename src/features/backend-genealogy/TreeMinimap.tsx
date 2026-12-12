@@ -132,7 +132,7 @@ export function TreeMinimap({
   return (
     <div
       className="api-tree-minimap"
-      title="Bản đồ thu nhỏ: bấm hoặc kéo để di chuyển tới phần đó của cây"
+      title="Bản đồ phần cây đang hiển thị: bấm hoặc kéo để di chuyển"
       onPointerDown={(event) => {
         if ((event.target as HTMLElement).closest('button')) return;
         if (event.button !== 0) return;
@@ -157,6 +157,7 @@ export function TreeMinimap({
       >
         <X size={12} aria-hidden="true" />
       </button>
+      <span className="api-tree-minimap-scope">Phần cây đang hiển thị</span>
       <svg
         width={WIDTH}
         height={HEIGHT}

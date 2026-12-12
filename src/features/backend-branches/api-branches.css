@@ -110,6 +110,18 @@
   cursor: wait;
 }
 
+.api-tree-person.is-archived,
+.api-tree-reference.is-archived {
+  border-style: dashed;
+  border-color: rgba(90, 107, 99, 0.45);
+  background: #f8f5ec;
+  opacity: 0.92;
+}
+
+.api-tree-person.is-archived .tree-person-copy strong {
+  color: #475a52;
+}
+
 .api-branch-scope-bar {
   display: flex;
   flex-wrap: wrap;

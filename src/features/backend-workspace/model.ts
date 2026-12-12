@@ -51,7 +51,7 @@ export const graphNodeSchema = z.object({
   fullName: z.string(),
   avatarUrl: optionalText,
   gender: genderSchema,
-  lifeStatus: lifeStatusSchema,
+  lifeStatus: lifeStatusSchema.nullish(),
   birthYear: z.number().int().nullable().optional(),
   earliestBirth: optionalDate,
   latestBirth: optionalDate,
@@ -219,7 +219,7 @@ export type KinshipOptions = {
   kinshipVocabulary?: KinshipVocabulary;
 };
 
-export const lifeStatusLabels: Record<BackendNode['lifeStatus'], string> = {
+export const lifeStatusLabels: Record<NonNullable<BackendNode['lifeStatus']>, string> = {
   ALIVE: 'Đang sống',
   DECEASED: 'Đã mất',
   MISSING: 'Mất tích',

@@ -286,6 +286,7 @@ test('owner creates branch from card, expands/collapses nested slices, reconcile
 
   // Tree switched to branch mode and displays collapsed Chi cả marker
   await expect(page.getByRole('button', { name: 'Mở Chi cả' })).toBeVisible();
+  await page.getByText('Chi đang mở và tùy chọn hiển thị', { exact: true }).click();
   const branchShortcut = page
     .getByRole('group', { name: 'Các chi trong sơ đồ' })
     .getByRole('button', { name: /Chi cả/ });
@@ -450,7 +451,9 @@ test('tree with anchored active branch auto-opens in 6-generation branch view an
   await go(page, '/tree');
 
   // Auto-switched to Theo chi (thu gọn) showing root + 2 descendant levels (depth=2)
-  await expect(page.getByText(/Xem theo chi: người gốc và tối đa 2 thế hệ dưới/)).toBeVisible();
+  await expect(
+    page.locator('.api-branch-scope-summary').getByText(/Gốc \+ 2 thế hệ/),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mở Chi cả' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('branch-canvas-1280x720.png') });
 
@@ -604,16 +607,16 @@ test('manager and branch head remain read-only for branch management, unanchored
   await go(page, '/tree');
 
   // Unanchored branch 19 has NO marker on canvas; SCOPE_COMPLETE + hasMore=true shows honest partial note
-  await expect(page.getByText(/Chưa phải toàn bộ cây: còn chi đang thu gọn/)).toBeVisible();
+  await expect(page.getByText(/Còn phần chưa tải/)).toBeVisible();
   await expect(page.getByRole('button', { name: /Chi chưa gắn gốc/ })).toHaveCount(0);
 
-  // Open Branch Manager drawer -> no create button for non-owner manager; unanchored branch says "Chưa có điểm neo khả dụng"
-  await page.getByRole('button', { name: /Chi gia phả/ }).click();
-  const listDrawer = page.getByRole('dialog', { name: /Chi gia phả ·/ });
-  await expect(listDrawer.getByRole('button', { name: 'Tạo chi mới' })).toHaveCount(0);
-  await expect(listDrawer.getByText('Chưa có điểm neo khả dụng')).toBeVisible();
-  await listDrawer.getByRole('button', { name: 'Chi tiết' }).first().click();
-
+  // Reading navigation is available to members, management remains owner-only.
+  await page.getByRole('button', { name: 'Các chi', exact: true }).click();
+  const directory = page.getByRole('complementary', { name: 'Danh sách chi được phép xem' });
+  await expect(directory.getByRole('button', { name: 'Tạo chi mới' })).toHaveCount(0);
+  await expect(directory.getByText('Chưa có người gốc')).toBeVisible();
+  await page.getByRole('button', { name: 'Đóng danh sách chi' }).click();
+  await page.getByRole('button', { name: 'Chi tiết Chi cả' }).click();
   const detailDrawer = page.getByRole('dialog', { name: 'Chi tiết: Chi cả' });
   await expect(detailDrawer.getByRole('button', { name: /Sửa tên/ })).toHaveCount(0);
   await expect(detailDrawer.getByRole('button', { name: /Lưu trữ chi/ })).toHaveCount(0);
@@ -1039,6 +1042,7 @@ test('10/12 continuation & root cursor: avoids full-tree snapshot, paginates cur
   expect(fullGraphCalls).toBe(0);
   expect(siblingOrderCalls).toBe(0);
 
+  await page.getByText('Chi đang mở và tùy chọn hiển thị', { exact: true }).click();
   // Cursor 0 renders both + Tải tiếp con and + Phối ngẫu on Ông Chưa Gắn Chi
   const loadChildrenBtn = page.getByRole('button', { name: 'Tải tiếp con của Ông Chưa Gắn Chi' });
   const loadPartnersBtn = page.getByRole('button', {
@@ -1085,4 +1089,329 @@ test('10/12 continuation & root cursor: avoids full-tree snapshot, paginates cur
   expect(fullGraphCalls).toBe(0);
   expect(siblingOrderCalls).toBe(0);
   expect(errors).toEqual([]);
+});
+
+test('archived connector nodes: member sees “Đã lưu trữ” bridge + continuation without marker or detail/edit access; owner sees branch marker and reloads restored version', async ({
+  page,
+  browser,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const errors = watchConsole(page);
+  const memberRec = recording('member');
+  let archivedDetailReads = 0;
+
+  const redactedNode = (id: number) => ({
+    id,
+    fullName: 'Hồ sơ đã lưu trữ',
+    gender: null,
+    lifeStatus: null,
+    birthYear: null,
+    earliestBirth: null,
+    latestBirth: null,
+    earliestDeath: null,
+    latestDeath: null,
+    archived: true,
+    mergedIntoId: null,
+    avatarUrl: null,
+  });
+
+  await serve(page, memberRec, {
+    'GET /members/50': async (route) => {
+      archivedDetailReads += 1;
+      await route.fulfill({ status: 403, json: envelope(403, null, 'ACCESS_DENIED') });
+    },
+    'GET /family-trees/3/branches': answer(
+      200,
+      paged([
+        {
+          id: 18,
+          treeId: 3,
+          version: 1,
+          name: 'Chi khác còn mở',
+          description: null,
+          rootMemberId: 1,
+          parentBranchId: null,
+          status: 'ACTIVE',
+          headUserId: null,
+          leadershipVersion: 0,
+        },
+      ]),
+    ),
+    'GET /family-trees/3/branch-graph': answer(200, {
+      branchId: null,
+      branchVersion: null,
+      graph: {
+        treeId: 3,
+        version: 30,
+        focusMemberId: null,
+        direction: 'DESCENDANTS',
+        depth: 2,
+        nodes: [
+          node(1, 'Cụ Tổ Tuyến Chính', 1910),
+          redactedNode(50),
+          node(60, 'Cháu Dưới Nút Nối', 1975),
+        ],
+        edges: [edge(701, 1, 50), edge(702, 50, 60)],
+        limitReached: false,
+        hasMore: true,
+        completeness: 'SCOPE_COMPLETE',
+      },
+      // Member does NOT receive branch marker for archived branch root 50; uses continuation instead!
+      branches: [],
+      continuations: [
+        {
+          memberId: 50,
+          childrenAfterRelationshipId: 702,
+          partnersAfterRelationshipId: null,
+        },
+      ],
+      nextRootAfterId: null,
+      expansion: null,
+    }),
+    'GET /family-trees/3/branch-graph/members/50/expand': answer(200, {
+      branchId: null,
+      branchVersion: null,
+      graph: {
+        treeId: 3,
+        version: 30,
+        focusMemberId: 50,
+        direction: 'DESCENDANTS',
+        depth: 1,
+        nodes: [redactedNode(50), node(61, 'Cháu Thứ Hai Qua Nút Nối', 1978)],
+        edges: [edge(703, 50, 61)],
+        limitReached: false,
+        hasMore: false,
+        completeness: 'SCOPE_COMPLETE',
+      },
+      branches: [],
+      continuations: [],
+      nextRootAfterId: null,
+      expansion: {
+        memberId: 50,
+        kind: 'CHILDREN',
+        afterRelationshipId: 702,
+        nextAfterRelationshipId: null,
+      },
+    }),
+  });
+
+  await signIn(page, memberRec);
+  await go(page, '/tree');
+
+  const archivedCard = page.locator('#api-tree-member-50');
+  await expect(archivedCard).toBeVisible();
+  await expect(archivedCard).toContainText('Hồ sơ đã lưu trữ');
+  await expect(archivedCard).toContainText('Đã lưu trữ');
+  await expect(page.getByText('Cháu Dưới Nút Nối')).toBeVisible();
+  // No card action menu button (`⋯`) for non-owner on archived connector node
+  await expect(page.locator('#api-tree-member-50 + .api-tree-card-tool')).toHaveCount(0);
+
+  // Clicking the archived connector opens info panel with family links, ZERO GET /members/50, and NO detail/edit links!
+  await archivedCard.click();
+  const sidePanel = page.locator('aside.genealogy-member-panel');
+  await expect(sidePanel).toContainText('Đã lưu trữ');
+  await expect(sidePanel.getByRole('link', { name: /Xem hồ sơ chi tiết/ })).toHaveCount(0);
+  await expect(sidePanel.getByRole('link', { name: /Chỉnh sửa|Đề xuất/ })).toHaveCount(0);
+  expect(archivedDetailReads).toBe(0);
+
+  // Member expands more children directly from the archived connector node via continuation!
+  await page.locator('.api-tree-continuation-btn', { hasText: '+ Tải tiếp con' }).click();
+  await expect(page.locator('#api-tree-member-61')).toContainText('Cháu Thứ Hai Qua Nút Nối');
+  expect(errors).toEqual([]);
+
+  // Owner context: sees branch marker at archived root, restores through real lifecycle UI, and reloads v31!
+  const ownerCtx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const ownerPage = await ownerCtx.newPage();
+  const ownerErrors = watchConsole(ownerPage);
+  const ownerRec = recording('owner');
+  const nativeMember9 = (isArchived: boolean, version: number) => ({
+    id: 9,
+    version,
+    familyTreeId: 3,
+    fullName: 'Ông Trưởng Chi Đã Khôi Phục',
+    gender: 'MALE',
+    lifeStatus: 'ALIVE',
+    visibility: 'MEMBERS_ONLY',
+    archived: isArchived,
+    unknownName: false,
+    names: [],
+    userId: null,
+    avatarUrl: null,
+    erasurePending: false,
+    directIdentifiersRemoved: false,
+    mergedIntoId: null,
+  });
+  let restored = false;
+
+  await serve(ownerPage, ownerRec, {
+    'GET /members/9': async (route) => {
+      await route.fulfill({
+        status: 200,
+        json: envelope(200, nativeMember9(!restored, restored ? 4 : 3)),
+      });
+    },
+    'GET /family-members/9': async (route) => {
+      await route.fulfill({
+        status: 200,
+        json: envelope(200, nativeMember9(!restored, restored ? 4 : 3)),
+      });
+    },
+    'GET /family-trees/3/graph': answer(200, {
+      treeId: 3,
+      version: 30,
+      focusMemberId: null,
+      direction: 'FAMILY',
+      depth: 0,
+      nodes: [node(1, 'Cụ Tổ Tuyến Chính', 1910), node(9, 'Ông Trưởng Chi Đã Khôi Phục', 1942)],
+      edges: [edge(701, 1, 9)],
+      limitReached: false,
+      hasMore: false,
+      completeness: 'SCOPE_COMPLETE',
+    }),
+    'POST /family-trees/3/members/9/restore': async (route, call) => {
+      expect(call.body).toEqual({ expectedVersion: 3 });
+      restored = true;
+      await route.fulfill({
+        status: 200,
+        json: envelope(200, nativeMember9(false, 4)),
+      });
+    },
+    'GET /family-trees/3/branches': answer(
+      200,
+      paged([
+        {
+          id: 14,
+          treeId: 3,
+          version: 1,
+          name: 'Chi cả',
+          description: null,
+          rootMemberId: 9,
+          parentBranchId: null,
+          status: 'ACTIVE',
+          headUserId: null,
+          leadershipVersion: 0,
+        },
+      ]),
+    ),
+    'GET /family-trees/3/branch-graph': async (route) => {
+      await route.fulfill({
+        status: 200,
+        json: envelope(200, {
+          branchId: null,
+          branchVersion: null,
+          graph: {
+            treeId: 3,
+            version: restored ? 31 : 30,
+            focusMemberId: null,
+            direction: 'DESCENDANTS',
+            depth: 2,
+            nodes: [
+              node(1, 'Cụ Tổ Tuyến Chính', 1910),
+              restored ? node(9, 'Ông Trưởng Chi Đã Khôi Phục', 1942) : redactedNode(9),
+            ],
+            edges: [edge(701, 1, 9)],
+            limitReached: false,
+            hasMore: true,
+            completeness: 'SCOPE_COMPLETE',
+          },
+          branches: [
+            {
+              branchId: 14,
+              version: 1,
+              name: 'Chi cả',
+              rootMemberId: 9,
+              parentBranchId: null,
+              collapsed: true,
+              expandable: true,
+            },
+          ],
+          continuations: [],
+          nextRootAfterId: null,
+          expansion: null,
+        }),
+      });
+    },
+  });
+
+  await signIn(ownerPage, ownerRec);
+  await go(ownerPage, '/tree');
+
+  // Owner still sees branch marker `Mở Chi cả` even while root #9 is archived
+  await expect(ownerPage.getByRole('button', { name: 'Mở Chi cả' })).toBeVisible();
+  await ownerPage.locator('#api-tree-member-9').click();
+  const ownerPanel = ownerPage.locator('aside.genealogy-member-panel');
+  await expect(ownerPanel.getByRole('link', { name: 'Quản lý & khôi phục hồ sơ' })).toBeVisible();
+  await expect(ownerPanel.getByRole('link', { name: 'Chỉnh sửa hồ sơ' })).toHaveCount(0);
+
+  // Restore via the real lifecycle page -> invalidates caches -> returning to `/tree` loads version 31!
+  await ownerPanel.getByRole('link', { name: 'Quản lý & khôi phục hồ sơ' }).click();
+  await ownerPage.getByRole('button', { name: 'Khôi phục hồ sơ' }).click();
+  await ownerPage
+    .getByRole('dialog', { name: 'Khôi phục hồ sơ?' })
+    .getByRole('button', { name: 'Khôi phục', exact: true })
+    .click();
+  await expect(ownerPage.getByRole('button', { name: 'Lưu trữ hồ sơ' })).toBeVisible();
+
+  await go(ownerPage, '/tree');
+  await expect(ownerPage.locator('#api-tree-member-9')).toContainText(
+    'Ông Trưởng Chi Đã Khôi Phục',
+  );
+  expect(ownerErrors).toEqual([]);
+  await ownerCtx.close();
+});
+
+test('owner grants and revokes branch head management with the branch version at 1280x720', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  const branch = {
+    id: 14,
+    treeId: 3,
+    version: 5,
+    name: 'Chi cả',
+    description: 'Chi tại quê gốc',
+    rootMemberId: 9,
+    parentBranchId: null,
+    status: 'ACTIVE',
+    headUserId: 21,
+    leadershipVersion: 2,
+    managementEnabled: false,
+  };
+  const writes: unknown[] = [];
+  await serve(page, rec, {
+    'GET /family-trees/3/branches': async (route) => {
+      await route.fulfill({ status: 200, json: envelope(200, paged([branch])) });
+    },
+    'GET /family-trees/3/branches/14': async (route) => {
+      await route.fulfill({ status: 200, json: envelope(200, branch) });
+    },
+    'PUT /family-trees/3/branches/14/management': async (route, call) => {
+      writes.push(call.body);
+      const body = call.body as { expectedVersion: number; enabled: boolean };
+      expect(body.expectedVersion).toBe(branch.version);
+      branch.managementEnabled = body.enabled;
+      branch.version += 1;
+      branch.leadershipVersion += 1;
+      await route.fulfill({ status: 200, json: envelope(200, branch) });
+    },
+  });
+  await signIn(page, rec);
+  await go(page, '/branches?treeId=3&branchId=14');
+  const section = page.getByRole('region', { name: 'Quyền quản lý trưởng chi' });
+  await section.getByRole('button', { name: 'Cấp quyền quản lý', exact: true }).click();
+  await expect(section.getByText('Đã cấp quyền', { exact: true })).toBeVisible();
+  await section.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/branch-owner-management.png' });
+  await section.getByRole('button', { name: 'Thu hồi quyền quản lý', exact: true }).click();
+  await expect(section.getByText('Chưa cấp quyền', { exact: true })).toBeVisible();
+  expect(writes).toEqual([
+    { expectedVersion: 5, enabled: true },
+    { expectedVersion: 6, enabled: false },
+  ]);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
 });

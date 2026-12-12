@@ -66,6 +66,7 @@ export function ApiFamilyCanvas({
   memberContinuations = null,
   expandingMemberKeys = null,
   onExpandMemberContinuation,
+  owner = false,
   showAvatars = true,
 }: {
   layout: FamilyLayout;
@@ -103,6 +104,7 @@ export function ApiFamilyCanvas({
   memberContinuations?: ReadonlyMap<number, ProjectedMemberContinuation> | null;
   expandingMemberKeys?: ReadonlySet<string> | null;
   onExpandMemberContinuation?: (memberId: number, kind: MemberExpansionKind) => void;
+  owner?: boolean;
   showAvatars?: boolean;
 }) {
   const cardWidth = layout.cardWidth ?? CARD_WIDTH;
@@ -445,6 +447,7 @@ export function ApiFamilyCanvas({
         const partnersExpanding = Boolean(
           expandingMemberKeys?.has(memberCursorKey(node.id, 'PARTNERS')),
         );
+        const canOpenNodeMenu = Boolean(onMenu && (!node.archived || owner));
         return (
           <Fragment key={node.id}>
             <button
@@ -454,7 +457,7 @@ export function ApiFamilyCanvas({
               data-person-id={node.id}
               className={`tree-person api-tree-person${focused ? ' tree-person--focus' : ''}${
                 deceased ? ' is-deceased' : ''
-              }${isKinshipA ? ' is-kinship-a' : ''}${isKinshipB ? ' is-kinship-b' : ''}${
+              }${node.archived ? ' is-archived' : ''}${isKinshipA ? ' is-kinship-a' : ''}${isKinshipB ? ' is-kinship-b' : ''}${
                 related.has(node.id) ? ' is-related' : ''
               }${lineOrder !== undefined ? ' is-bloodline' : ''}${
                 node.gender === 'FEMALE' ? ' is-female' : ''
@@ -474,10 +477,10 @@ export function ApiFamilyCanvas({
                 onSelect(node.id);
               }}
               onContextMenu={(event) => {
-                if (onMenu && !arranging && !kinshipPair) {
+                if (canOpenNodeMenu && !arranging && !kinshipPair) {
                   event.preventDefault();
                   onSelect(node.id);
-                  onMenu(node.id, event.currentTarget);
+                  onMenu!(node.id, event.currentTarget);
                 }
               }}
             >
@@ -498,7 +501,8 @@ export function ApiFamilyCanvas({
                 </small>
               </span>
             </button>
-            {(onMenu || arranging) && controls(`p:${node.id}`, node.id, node.fullName, { x, y })}
+            {(canOpenNodeMenu || arranging) &&
+              controls(`p:${node.id}`, node.id, node.fullName, { x, y })}
             {branch && (
               // At the foot of the Đời 3 card: a separate control, as a button cannot hold one.
               <button
@@ -613,8 +617,8 @@ export function ApiFamilyCanvas({
               className={`tree-person api-tree-reference${
                 reference.node.id === focusId ? ' is-target' : ''
               }${reference.node.lifeStatus === 'DECEASED' ? ' is-deceased' : ''}${
-                ink?.references.has(reference.key) ? ' is-bloodline' : ''
-              }${
+                reference.node.archived ? ' is-archived' : ''
+              }${ink?.references.has(reference.key) ? ' is-bloodline' : ''}${
                 kin && (kin.ids.has(reference.node.id) || reference.node.id === exploring)
                   ? ' is-kin'
                   : ''

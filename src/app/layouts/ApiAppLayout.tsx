@@ -101,18 +101,20 @@ export function apiNavigation(
           ...withWebsite.slice(beforeSettings),
         ]
       : [...withWebsite, { to: '/succession', label: 'Kế nhiệm dòng họ', icon: KeyRound }];
-  const items = withSuccession.map((item) => ({
-    ...item,
-    group:
-      item.to === '/dashboard'
-        ? undefined
-        : !isOwner &&
-            (item.to === '/subscription' ||
-              item.to === '/succession' ||
-              item.to === '/settings/privacy')
-          ? 'Thông tin dòng họ'
-          : (groupOf[item.to] ?? 'Gia phả'),
-  }));
+  const items = withSuccession
+    .filter((item) => isOwner || !['/branches', '/succession'].includes(item.to))
+    .map((item) => ({
+      ...item,
+      group:
+        item.to === '/dashboard'
+          ? undefined
+          : !isOwner &&
+              (item.to === '/subscription' ||
+                item.to === '/succession' ||
+                item.to === '/settings/privacy')
+            ? 'Thông tin dòng họ'
+            : (groupOf[item.to] ?? 'Gia phả'),
+    }));
   // Only for accounts the server confirms on `/admin/me`; never from a role name.
   return platformAdmin
     ? [

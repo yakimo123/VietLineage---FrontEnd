@@ -10,6 +10,7 @@ import {
   projectBranchCanvas,
 } from './branch-graph-state';
 import {
+  branchGraphResponseSchema,
   buildCreateBranchPayload,
   buildPatchBranchPayload,
   type BranchGraphResponse,
@@ -778,5 +779,69 @@ describe('branchesRepository HTTP 201 envelope & query allowlists', () => {
     expect(requestedUrls[3]).toMatch(
       /\/family-trees\/7\/branch-graph\?depth=2&maxNodes=200&maxEdges=400&expectedVersion=25&afterRootId=200$/,
     );
+  });
+
+  it('parses redacted archived connector nodes (null gender/lifeStatus/dates/avatar) and preserves parent-child edges and continuations without shortcutting to grandparents', () => {
+    const parsed = branchGraphResponseSchema.parse({
+      branchId: null,
+      branchVersion: null,
+      graph: {
+        treeId: 7,
+        version: 30,
+        focusMemberId: null,
+        direction: 'DESCENDANTS',
+        depth: 2,
+        nodes: [
+          person(100, 'Cụ Tổ'),
+          {
+            id: 110,
+            fullName: 'Hồ sơ đã lưu trữ',
+            archived: true,
+            gender: null,
+            lifeStatus: null,
+            birthYear: null,
+            earliestBirth: null,
+            latestBirth: null,
+            earliestDeath: null,
+            latestDeath: null,
+            mergedIntoId: null,
+            avatarUrl: null,
+          },
+          person(125, 'Cháu Đời Ba'),
+        ],
+        edges: [parentEdge(901, 100, 110), parentEdge(902, 110, 125)],
+        limitReached: false,
+        hasMore: true,
+        completeness: 'SCOPE_COMPLETE',
+      },
+      branches: [],
+      continuations: [
+        {
+          memberId: 110,
+          childrenAfterRelationshipId: 902,
+          partnersAfterRelationshipId: null,
+        },
+      ],
+      nextRootAfterId: null,
+      expansion: null,
+    });
+
+    const state = createBranchCanvasState(7, parsed);
+    const projected = projectBranchCanvas(state);
+    const connector = projected.graph.nodes.find((n) => n.id === 110);
+    expect(connector).toMatchObject({
+      id: 110,
+      fullName: 'Hồ sơ đã lưu trữ',
+      archived: true,
+      gender: null,
+      lifeStatus: null,
+    });
+    // Keeps exact parent->connector and connector->child edges; never synthesizes 100->125 or archives 125!
+    expect(projected.graph.edges.map((e) => [e.fromMemberId, e.toMemberId])).toEqual([
+      [100, 110],
+      [110, 125],
+    ]);
+    expect(projected.graph.nodes.find((n) => n.id === 125)?.archived).toBe(false);
+    expect(projected.continuationsByMember.get(110)?.childrenAfterRelationshipId).toBe(902);
   });
 });

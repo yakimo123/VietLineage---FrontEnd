@@ -69,10 +69,11 @@ export function knownDeathYear(node: BackendNode): string | null {
   return boundYear(node.earliestDeath, node.latestDeath);
 }
 
-/** “1918 – 1989”, “Sinh năm 1972”, “Chưa rõ năm sinh” — from graph facts only. */
+/** “1918 – 1989”, “Sinh năm 1972”, “Chưa rõ năm sinh” — or “Đã lưu trữ” for redacted connector nodes. */
 export function lifeYears(node: BackendNode): string {
   const birth = knownBirthYear(node);
   const death = knownDeathYear(node);
+  if (node.archived && !node.lifeStatus && !birth && !death) return 'Đã lưu trữ';
   if (node.lifeStatus === 'DECEASED') return `${birth ?? '?'} – ${death ?? '?'}`;
   return birth ? `Sinh năm ${birth}` : 'Chưa rõ năm sinh';
 }

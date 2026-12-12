@@ -66,6 +66,8 @@ export function treeMemberActions({
   partners?: number;
 }): TreeMemberAction[] {
   if (!validId(member.id) || !validId(treeId)) return [];
+  // Redacted archived connector nodes on branch-graph never open profile detail or edit forms for non-owner members.
+  if (member.archived && !owner) return [];
   const profile = `/members/${member.id}`;
   const actions: TreeMemberAction[] = [
     { id: 'profile', label: 'Xem hồ sơ', group: 'Xem hồ sơ', icon: 'profile', href: profile },

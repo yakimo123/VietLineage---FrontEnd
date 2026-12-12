@@ -121,10 +121,12 @@ export function ApiSettingsPage() {
               <Bell size={16} aria-hidden="true" />
               Thông báo của bạn
             </Link>
-            <Link className="button button-secondary" to="/succession">
-              <Shield size={16} aria-hidden="true" />
-              Kế nhiệm & dự phòng
-            </Link>
+            {owner && (
+              <Link className="button button-secondary" to="/succession">
+                <Shield size={16} aria-hidden="true" />
+                Kế nhiệm & dự phòng
+              </Link>
+            )}
           </section>
         </aside>
       </div>

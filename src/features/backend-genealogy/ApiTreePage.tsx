@@ -11,7 +11,7 @@ import {
   type RefObject,
   type CSSProperties,
 } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
@@ -123,6 +123,8 @@ import { BranchManagerDrawer } from '@/features/backend-branches/BranchManagerDr
 import { BranchDetailDrawer } from '@/features/backend-branches/BranchDetailDrawer';
 import { BranchFormDialog } from '@/features/backend-branches/BranchFormDialog';
 import { BranchNavigation } from '@/features/backend-branches/BranchNavigation';
+import { TreeScopeNavigator } from './TreeScopeNavigator';
+import { readTreeScope, treeScopeKey, writeTreeScope, type TreeReadingScope } from './tree-scope';
 import '@/features/backend-branches/api-branches.css';
 import '@/features/backend-members/api-members.css';
 import './tree-editor/tree-editor.css';
@@ -336,23 +338,52 @@ function TreeWorkspace({
   const navigate = useNavigate();
   const warm = useMemberIntent();
   const requestedFocus = Number(searchParams.get('focus'));
-  const initialBranchView = searchParams.get('view') === 'branches';
+  const navigationType = useNavigationType();
+  const readingScope = readTreeScope(searchParams);
+  const readingKey = treeScopeKey(readingScope);
+  const initialBranchView =
+    searchParams.get('view') === 'branches' || readingScope.kind !== 'overview';
+  const [branchDirectoryOpen, setBranchDirectoryOpen] = useState(false);
   const [scopeMode, setScopeMode] = useState<'all' | 'BRANCHES' | GraphScope['direction']>(() =>
     initialBranchView ? 'BRANCHES' : 'all',
   );
   const userChoseScope = useRef(initialBranchView);
-  const chooseScopeMode = (next: 'all' | 'BRANCHES' | GraphScope['direction']) => {
+  const chooseScopeMode = (
+    next: 'all' | 'BRANCHES' | GraphScope['direction'],
+    selectedMemberId?: number,
+  ) => {
     userChoseScope.current = true;
     setScopeMode(next);
+    setSearchParams(
+      (current) => {
+        const params = new URLSearchParams(current);
+        if (next === 'BRANCHES') params.set('view', 'branches');
+        else {
+          params.delete('view');
+          params.delete('scopeBranch');
+          params.delete('scopeRoot');
+          if (next !== 'all' && selectedMemberId !== undefined) {
+            params.set('focus', String(selectedMemberId));
+          }
+        }
+        return params;
+      },
+      { replace: true, preventScrollReset: true },
+    );
   };
+  useEffect(() => {
+    if (initialBranchView) {
+      userChoseScope.current = true;
+      setScopeMode('BRANCHES');
+    }
+  }, [initialBranchView, readingKey]);
   const [depth, setDepth] = useState(3);
   const isNarrowScreen = () =>
     typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches === true;
-  const [branchStartMemberId, setBranchStartMemberId] = useState<number | null>(null);
+  const branchStartMemberId = readingScope.kind === 'member' ? readingScope.id : null;
+  const rootBranchId = readingScope.kind === 'branch' ? readingScope.id : null;
   const [branchOverviewDepth, setBranchOverviewDepth] = useState(DEFAULT_BRANCH_OVERVIEW_DEPTH);
   const [branchExpandDepth, setBranchExpandDepth] = useState(DEFAULT_BRANCH_EXPAND_DEPTH);
-  // The two depth lists stay folded away until asked for: the summary already says the depth.
-  const [branchDepthShown, setBranchDepthShown] = useState(false);
   const [branchMaxNodes, setBranchMaxNodes] = useState(() =>
     isNarrowScreen() ? MOBILE_BRANCH_MAX_NODES : DEFAULT_BRANCH_MAX_NODES,
   );
@@ -403,28 +434,53 @@ function TreeWorkspace({
     treeId,
     enabled: inBranchMode,
     focusMemberId: branchStartMemberId,
+    rootBranchId,
     overviewDepth: branchOverviewDepth,
     expandDepth: branchExpandDepth,
     maxNodes: branchMaxNodes,
     maxEdges: branchMaxEdges,
   });
-  const branchCenterIntent = useRef<{ id: number; open: boolean } | null>(null);
+  const branchCenterIntent = useRef<{
+    id: number;
+    open: boolean;
+    screen?: { x: number; y: number };
+  } | null>(null);
   const toggleCanvasBranch = (branchId: number) => {
     const marker = branchCanvas.projected?.markersByBranch.get(branchId);
     if (!marker || branchCanvas.expandingIds.has(branchId)) return;
     if (!marker.canExpand && !marker.canCollapse) return;
-    branchCenterIntent.current = { id: branchId, open: !marker.isOpen };
+    const rect = document.getElementById(memberDomId(marker.rootMemberId))?.getBoundingClientRect();
+    const viewport = canvas.current?.getBoundingClientRect();
+    branchCenterIntent.current = {
+      id: branchId,
+      open: !marker.isOpen,
+      screen:
+        rect &&
+        viewport &&
+        rect.top >= viewport.top &&
+        rect.bottom <= viewport.bottom &&
+        rect.left >= viewport.left &&
+        rect.right <= viewport.right
+          ? { x: rect.left, y: rect.top }
+          : undefined,
+    };
     branchCanvas.toggleBranchMarker(branchId);
   };
   useEffect(() => {
-    if (!inBranchMode || pendingExpandBranchId === null || !branchCanvas.projected) return;
+    if (
+      !inBranchMode ||
+      readingScope.kind !== 'overview' ||
+      pendingExpandBranchId === null ||
+      !branchCanvas.projected
+    )
+      return;
     const target = pendingExpandBranchId;
     setPendingExpandBranchId(null);
     if (!branchCanvas.projected.markersByBranch.get(target)?.isOpen) {
       const marker = branchCanvas.projected.markersByBranch.get(target);
       void branchCanvas.expandBranch(target, marker?.sourceSliceId ?? null);
     }
-  }, [branchCanvas, inBranchMode, pendingExpandBranchId]);
+  }, [branchCanvas, inBranchMode, pendingExpandBranchId, readingScope.kind]);
 
   const [zoom, setZoom] = useState(1);
   // N6-8: true after "Vừa màn hình" stopped at the readable zoom because the tree is wider.
@@ -547,10 +603,10 @@ function TreeWorkspace({
     () =>
       wholeGraph.data && !isPartial(wholeGraph.data)
         ? treeGenerations(wholeGraph.data)
-        : inBranchMode && graph.data
+        : inBranchMode && graph.data && readingScope.kind === 'overview' && !isPartial(graph.data)
           ? treeGenerations(graph.data)
           : null,
-    [wholeGraph.data, inBranchMode, graph.data],
+    [wholeGraph.data, inBranchMode, graph.data, readingScope.kind],
   );
   const numbered = generations && generations.of.size > 0 ? generations : null;
   const [viewMode, setViewMode] = useState<'diagram' | 'directory'>('diagram');
@@ -630,7 +686,7 @@ function TreeWorkspace({
   );
   const filterKey = `${hideSpouses ? 'ns' : 's'}:${maxGeneration ?? 'all'}`;
   const branchSliceKey = inBranchMode
-    ? `${branchStartMemberId ?? 'roots'}:${branchOverviewDepth}:${branchExpandDepth}:${branchCanvas.projected?.openBranchIds.join(',') ?? ''}:${branchCanvas.projected?.graph.nodes.length ?? 0}:${branchCanvas.projected?.graph.edges.length ?? 0}`
+    ? `${readingKey}:${branchOverviewDepth}:${branchExpandDepth}:${branchCanvas.projected?.openBranchIds.join(',') ?? ''}:${branchCanvas.projected?.graph.nodes.length ?? 0}:${branchCanvas.projected?.graph.edges.length ?? 0}`
     : '';
   const scopeKey = `${userId}:${treeId}:${scopeMode}:${scope?.focusMemberId ?? ''}:${depth}:${branchSliceKey}:${filterKey}:${graph.data?.version ?? ''}`;
   const appearanceState = useTreeAppearance(`${userId}:${treeId}`);
@@ -690,10 +746,12 @@ function TreeWorkspace({
   }, [graph.isSuccess]);
   const focusId = baseFocus ?? layout?.people[0]?.node.id ?? null;
   const selected = nodes?.find((node) => node.id === focusId);
-  const [panelOpen, setPanelOpen] = useState(focusFromUrl !== null);
+  const [panelOpen, setPanelOpen] = useState(
+    focusFromUrl !== null && readingScope.kind === 'overview',
+  );
   useEffect(() => {
-    if (focusFromUrl !== null) setPanelOpen(true);
-  }, [focusFromUrl]);
+    if (focusFromUrl !== null && readingScope.kind === 'overview') setPanelOpen(true);
+  }, [focusFromUrl, readingScope.kind]);
   const select = (id: number, panel = true) => {
     if (panel) setPanelOpen(true);
     setSearchParams(
@@ -706,6 +764,198 @@ function TreeWorkspace({
       { replace: true },
     );
   };
+  type ReadingBookmark = {
+    scope: TreeReadingScope;
+    focus: number | null;
+    zoom: number;
+    left: number;
+    top: number;
+    branches: number[];
+    version: number | null;
+    overviewDepth: number;
+    expandDepth: number;
+    maxNodes: number;
+    maxEdges: number;
+  };
+  const readingBookmarks = useRef(new Map<string, ReadingBookmark>());
+  const readingTransitionKey = useRef<string | null>(null);
+  const [readingHistory, setReadingHistory] = useState<TreeReadingScope[]>([]);
+  const restoreReading = useRef<{
+    key: string;
+    bookmark: ReadingBookmark;
+    remaining: number[];
+    waiting: number | null;
+    targetFocus?: number;
+  } | null>(null);
+  const saveReadingPosition = () => {
+    if (!graph.data || !inBranchMode || updating || readingTransitionKey.current !== null) return;
+    readingBookmarks.current.set(readingKey, {
+      scope: readingScope,
+      focus: focusId,
+      zoom,
+      left: canvas.current?.scrollLeft ?? 0,
+      top: canvas.current?.scrollTop ?? 0,
+      branches: [...(branchCanvas.projected?.openBranchIds ?? [])].filter(
+        (id) => id !== rootBranchId,
+      ),
+      version: graph.data.version ?? null,
+      overviewDepth: branchOverviewDepth,
+      expandDepth: branchExpandDepth,
+      maxNodes: branchMaxNodes,
+      maxEdges: branchMaxEdges,
+    });
+    if (readingBookmarks.current.size > 20)
+      readingBookmarks.current.delete(readingBookmarks.current.keys().next().value!);
+  };
+  const goReadingScope = (next: TreeReadingScope, remember = true, targetFocus?: number) => {
+    // The URL may change before React commits the next scope. Back must cancel that pending
+    // navigation even when its destination still matches the last rendered scope.
+    if (
+      treeScopeKey(next) === readingKey &&
+      inBranchMode &&
+      readingTransitionKey.current === null
+    ) {
+      if (targetFocus !== undefined) select(targetFocus, false);
+      return;
+    }
+    saveReadingPosition();
+    readingTransitionKey.current = treeScopeKey(next);
+    if (remember) setReadingHistory((history) => [...history, readingScope].slice(-20));
+    const bookmark = readingBookmarks.current.get(treeScopeKey(next));
+    restoreReading.current = bookmark
+      ? {
+          key: treeScopeKey(next),
+          bookmark,
+          remaining: [...bookmark.branches],
+          waiting: null,
+          targetFocus,
+        }
+      : null;
+    setPendingExpandBranchId(null);
+    branchCenterIntent.current = null;
+    userChoseScope.current = true;
+    setScopeMode('BRANCHES');
+    setPanelOpen(false);
+    setBranchDirectoryOpen(false);
+    setViewMode('diagram');
+    setZoom(bookmark?.zoom ?? 1);
+    setBranchOverviewDepth(bookmark?.overviewDepth ?? DEFAULT_BRANCH_OVERVIEW_DEPTH);
+    setBranchExpandDepth(bookmark?.expandDepth ?? DEFAULT_BRANCH_EXPAND_DEPTH);
+    setBranchMaxNodes(
+      bookmark?.maxNodes ?? (isNarrowScreen() ? MOBILE_BRANCH_MAX_NODES : DEFAULT_BRANCH_MAX_NODES),
+    );
+    setBranchMaxEdges(
+      bookmark?.maxEdges ?? (isNarrowScreen() ? MOBILE_BRANCH_MAX_EDGES : DEFAULT_BRANCH_MAX_EDGES),
+    );
+    setSearchParams(
+      (current) => {
+        const params = writeTreeScope(current, next);
+        if (targetFocus ?? bookmark?.focus)
+          params.set('focus', String(targetFocus ?? bookmark?.focus));
+        return params;
+      },
+      { preventScrollReset: true },
+    );
+  };
+  const backReadingScope = () => {
+    const previous = readingHistory.at(-1);
+    if (!previous) return;
+    goReadingScope(previous, false);
+    setReadingHistory((history) => history.slice(0, -1));
+  };
+  // Re-open branch IDs against the current server version, then restore the viewport.
+  // Never restore hidden names/edges from an old snapshot after a permission change.
+  useEffect(() => {
+    const restore = restoreReading.current;
+    if (!restore || restore.key !== readingKey) return;
+    if (graph.isError || branchCanvas.sliceError) {
+      restoreReading.current = null;
+      readingBookmarks.current.clear();
+      return;
+    }
+    if (!graph.data || branchCanvas.overviewQuery.isFetching || !layout || updating) return;
+    if (restore.bookmark.version !== (graph.data.version ?? null)) {
+      restoreReading.current = null;
+      readingBookmarks.current.clear();
+      setBranchFeedback('Cây đã thay đổi; đã mở phạm vi theo dữ liệu mới nhất.');
+      return;
+    }
+    if (restore.waiting !== null) {
+      if (!branchCanvas.projected?.openBranchIds.includes(restore.waiting)) return;
+      restore.waiting = null;
+    }
+    while (restore.remaining.length) {
+      const id = restore.remaining.shift()!;
+      if (branchCanvas.projected?.openBranchIds.includes(id)) continue;
+      const marker = branchCanvas.projected?.markersByBranch.get(id);
+      // Re-read an expansion even if its marker was beyond the limited overview.
+      restore.waiting = id;
+      void branchCanvas.expandBranch(id, marker?.sourceSliceId ?? null);
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      if (restoreReading.current !== restore) return;
+      if (restore.targetFocus !== undefined)
+        centerSelected(canvas.current, restore.targetFocus, 'instant');
+      else
+        canvas.current?.scrollTo({
+          left: restore.bookmark.left,
+          top: restore.bookmark.top,
+          behavior: 'instant',
+        });
+      restoreReading.current = null;
+      readingTransitionKey.current = null;
+      setPanelOpen(false);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [readingKey, graph.data, graph.isError, branchCanvas, layout, updating]);
+  // Capture committed viewport changes, not an event handler racing the router's popstate listener.
+  useEffect(() => {
+    const viewport = canvas.current;
+    if (!viewport || !graph.data || !inBranchMode) return;
+    const remember = () => {
+      if (readingTransitionKey.current === readingKey && !updating && !restoreReading.current)
+        readingTransitionKey.current = null;
+      if (!restoreReading.current) saveReadingPosition();
+    };
+    remember();
+    viewport.addEventListener('scroll', remember, { passive: true });
+    return () => viewport.removeEventListener('scroll', remember);
+  });
+  const previousReadingKey = useRef(readingKey);
+  useLayoutEffect(() => {
+    if (previousReadingKey.current === readingKey) return;
+    previousReadingKey.current = readingKey;
+    if (navigationType !== 'POP') return;
+    readingTransitionKey.current = readingKey;
+    const bookmark = readingBookmarks.current.get(readingKey);
+    restoreReading.current = bookmark
+      ? { key: readingKey, bookmark, remaining: [...bookmark.branches], waiting: null }
+      : null;
+    if (bookmark) {
+      setZoom(bookmark.zoom);
+      setBranchOverviewDepth(bookmark.overviewDepth);
+      setBranchExpandDepth(bookmark.expandDepth);
+      setBranchMaxNodes(bookmark.maxNodes);
+      setBranchMaxEdges(bookmark.maxEdges);
+    }
+    setBranchDirectoryOpen(false);
+    setPanelOpen(false);
+  }, [readingKey, navigationType]);
+  const openBranchInContext = (branch: FamilyBranch) => {
+    if (branch.rootMemberId === null) return;
+    // Update scope and selected person in ONE URL mutation: router setters do not queue.
+    goReadingScope({ kind: 'overview' }, true, branch.rootMemberId);
+    setBranchDirectoryOpen(false);
+    setViewMode('diagram');
+    setPanelOpen(false);
+    setPendingExpandBranchId(branch.id);
+    branchCenterIntent.current = { id: branch.id, open: true };
+    setBranchFeedback(
+      'Đã chọn vị trí chi trong cây chung. Đoạn nối ngoài phạm vi tải sẽ chưa hiển thị.',
+    );
+  };
+
   const handleNodeSelect = (id: number) => {
     if (kinshipOpen) {
       if (kinshipFrom === null || (kinshipFrom !== null && kinshipTo !== null)) {
@@ -876,7 +1126,16 @@ function TreeWorkspace({
     const frame = requestAnimationFrame(() => {
       if (branchCenterIntent.current !== intent) return;
       branchCenterIntent.current = null;
-      centerSelected(canvas.current, marker.rootMemberId);
+      const rect = document
+        .getElementById(memberDomId(marker.rootMemberId))
+        ?.getBoundingClientRect();
+      if (intent.screen && rect && canvas.current) {
+        canvas.current.scrollBy({
+          left: rect.left - intent.screen.x,
+          top: rect.top - intent.screen.y,
+          behavior: 'instant',
+        });
+      } else centerSelected(canvas.current, marker.rootMemberId);
     });
     return () => cancelAnimationFrame(frame);
   }, [branchCanvas.projected, inBranchMode, layout, viewMode]);
@@ -1084,6 +1343,7 @@ function TreeWorkspace({
   };
   const addSpouseFirst = selected ? spouseFirst(partnerCount(selected.id)) : false;
   // Under the account's key so saving a profile elsewhere refreshes this panel too.
+  // Non-owner members never query detail on a redacted archived connector node (spec §5.3).
   const detail = useQuery({
     queryKey: ['api', userId, 'tree-member', treeId, selected?.id],
     queryFn: async ({ signal }) => {
@@ -1092,7 +1352,7 @@ function TreeWorkspace({
         throw new Error('Hồ sơ nhận về không thuộc cây gia phả đang xem.');
       return profile;
     },
-    enabled: Boolean(selected),
+    enabled: Boolean(selected && (owner || !selected.archived)),
     retry: false,
     staleTime: 30_000,
   });
@@ -1132,6 +1392,8 @@ function TreeWorkspace({
   }, [focusId, scopeKey]);
   const openMenu = (id: number, anchor: HTMLElement) => {
     if (updating || graph.isError || arranging) return;
+    const targetNode = nodes?.find((node) => node.id === id);
+    if (targetNode?.archived && !owner) return;
     select(id);
     setMenu((current) =>
       current?.id === id && current.anchor === anchor
@@ -1191,11 +1453,8 @@ function TreeWorkspace({
               ? 'Đang tải dữ liệu gia phả…'
               : graph.isError
                 ? 'Chưa tải được dữ liệu gia phả'
-                : `${graph.data.nodes.length}${partialGraph ? '+' : ''} thành viên · ${
-                    scopeMode === 'all' && numbered ? numbered.count : (layout?.generations ?? 0)
-                  } đời`}
+                : `${graph.data.nodes.length} người đang hiển thị${partialGraph ? ' · còn phần chưa tải' : ''}`}
           </p>
-          {owner && <PlanLimit kind="members" />}
         </div>
         <div className="inline-actions">
           {graph.data && graph.data.nodes.length > 0 && (
@@ -1242,22 +1501,6 @@ function TreeWorkspace({
                 <ArrowLeftRight size={15} aria-hidden="true" />
                 Tra xưng hô
               </button>
-              {branchProbe.data?.supported !== false && (
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  onClick={() => {
-                    setMenu(null);
-                    setBranchDrawer('list');
-                  }}
-                >
-                  <GitBranch size={15} aria-hidden="true" />
-                  Chi gia phả
-                  {branchProbe.data && branchProbe.data.activeCount > 0
-                    ? ` (${branchProbe.data.activeCount})`
-                    : ''}
-                </button>
-              )}
             </>
           )}
           {trees.length > 1 && (
@@ -1279,17 +1522,52 @@ function TreeWorkspace({
             </label>
           )}
           {owner && (
-            <button
-              type="button"
-              className="button button-primary"
-              onClick={() => showMemberDialog(true)}
-            >
-              <Plus size={17} />
-              Thêm thành viên
-            </button>
+            <>
+              <MoreActions text="Quản lý" icon={<GitBranch size={15} aria-hidden="true" />}>
+                <PlanLimit kind="members" />
+                {branchProbe.data?.supported !== false && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenu(null);
+                      setBranchDrawer('list');
+                    }}
+                  >
+                    Quản lý chi
+                  </button>
+                )}
+              </MoreActions>
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => showMemberDialog(true)}
+              >
+                <Plus size={17} />
+                Thêm thành viên
+              </button>
+            </>
           )}
         </div>
       </header>
+      {branchProbe.data?.supported !== false && (
+        <TreeScopeNavigator
+          treeId={treeId}
+          treeName={treeName}
+          scope={readingScope}
+          rootName={
+            branchStartMemberId === null
+              ? undefined
+              : nodes?.find((node) => node.id === branchStartMemberId)?.fullName
+          }
+          open={branchDirectoryOpen}
+          onOpenChange={setBranchDirectoryOpen}
+          onScope={goReadingScope}
+          onExpand={openBranchInContext}
+          onLocate={openBranchInContext}
+          onBack={readingHistory.length ? backReadingScope : undefined}
+          busy={updating}
+        />
+      )}
       {graph.isPending ? (
         <PageSkeleton variant="tree" label="Đang tải cây gia phả…" heading={false} />
       ) : graph.isError ? (
@@ -1305,7 +1583,6 @@ function TreeWorkspace({
                 type="button"
                 className="button button-secondary"
                 onClick={() => {
-                  setBranchStartMemberId(null);
                   chooseScopeMode('all');
                 }}
               >
@@ -1362,6 +1639,17 @@ function TreeWorkspace({
               {treeName}
             </span>
             <div className="genealogy-canvas-actions">
+              {selected && branchProbe.data?.supported !== false && (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  aria-label="Xem cây con từ đây"
+                  title="Xem cây con từ người đang chọn"
+                  onClick={() => goReadingScope({ kind: 'member', id: selected.id })}
+                >
+                  Cây con
+                </button>
+              )}
               <label className="api-tree-scope">
                 <span className="sr-only">Phạm vi hiển thị</span>
                 <select
@@ -1369,13 +1657,12 @@ function TreeWorkspace({
                   value={scopeMode}
                   onChange={(event) => {
                     const next = event.target.value as typeof scopeMode;
-                    if (next !== 'BRANCHES') setBranchStartMemberId(null);
-                    chooseScopeMode(next);
+                    chooseScopeMode(next, selected?.id);
                   }}
                 >
-                  <option value="all">Toàn bộ cây</option>
+                  <option value="all">Toàn bộ cây (nâng cao)</option>
                   {branchProbe.data?.supported !== false && (
-                    <option value="BRANCHES">Theo chi (thu gọn)</option>
+                    <option value="BRANCHES">Theo chi</option>
                   )}
                   <option value="FAMILY" disabled={!selected}>
                     Gia đình của người đã chọn
@@ -1461,6 +1748,27 @@ function TreeWorkspace({
               >
                 <Crosshair size={16} />
               </button>
+              <button
+                type="button"
+                className="genealogy-fit tree-fullscreen"
+                aria-label="Toàn màn hình"
+                title="Toàn màn hình"
+                onClick={async (event) => {
+                  const host = event.currentTarget.closest<HTMLElement>('.api-tree-page');
+                  try {
+                    if (document.fullscreenElement) await document.exitFullscreen();
+                    else if (host?.requestFullscreen) await host.requestFullscreen();
+                    else setBranchFeedback('Trình duyệt chưa hỗ trợ toàn màn hình.');
+                  } catch {
+                    setBranchFeedback(
+                      'Không mở được toàn màn hình. Bạn có thể tiếp tục xem tại đây.',
+                    );
+                  }
+                }}
+              >
+                <Maximize size={15} aria-hidden="true" />
+                <span className="sr-only">Toàn màn hình</span>
+              </button>
               {/* One toolbar row: the less frequent tools wait under “Công cụ”. */}
               <MoreActions
                 ref={toolsButton}
@@ -1524,43 +1832,132 @@ function TreeWorkspace({
               role="region"
               aria-label="Phạm vi xem theo chi"
             >
-              <div className="api-branch-scope-summary">
+              <div className="api-branch-scope-summary" role="status">
                 <GitBranch size={15} aria-hidden="true" />
                 <span>
-                  <strong>Xem theo chi:</strong> người gốc và tối đa {branchOverviewDepth} thế hệ
-                  dưới
-                  {branchStartMemberId !== null
-                    ? ` từ ${nodes?.find((n) => n.id === branchStartMemberId)?.fullName ?? `#${branchStartMemberId}`}`
-                    : ''}
+                  {branchCanvas.projected.limitReached && <strong>Đang chạm giới hạn tải: </strong>}
+                  <strong>Đang hiển thị {branchCanvas.projected.graph.nodes.length} người</strong> ·
+                  Gốc + {branchOverviewDepth} thế hệ
                   {branchCanvas.projected.openBranchIds.length > 0
                     ? ` · Đang mở ${branchCanvas.projected.openBranchIds.length} chi`
                     : ''}
+                  {branchCanvas.projected.hasMore || branchCanvas.projected.limitReached
+                    ? ' · Còn phần chưa tải, sơ đồ này chưa phải toàn bộ cây'
+                    : ' · Đủ phạm vi đang chọn'}
                   .
                 </span>
-                {branchCanvas.projected.limitReached ? (
-                  <span>
-                    <strong>Đang chạm giới hạn tải:</strong> một số hồ sơ hoặc quan hệ chưa hiển thị
-                    trong lượt tải này (không phải đã bị xóa). Bạn có thể chọn xem từ một người cụ
-                    thể, tải tiếp tại từng người hoặc tăng giới hạn tải.
-                  </span>
-                ) : branchCanvas.projected.hasMore ? (
-                  <span className="muted">Chưa phải toàn bộ cây: còn chi đang thu gọn.</span>
-                ) : null}
               </div>
-              {/* The shortcuts and the moves between branches share one row, so the bar stays two
-                  lines high at 1280×720. */}
-              <div className="api-branch-scope-row">
+              <details className="api-branch-options">
+                <summary>Chi đang mở và tùy chọn hiển thị</summary>
                 <BranchNavigation
                   view={branchCanvas.projected}
                   expanding={branchCanvas.expandingIds}
                   onToggle={toggleCanvasBranch}
                 />
-                <span className="api-branch-scope-actions">
+                <div className="api-branch-scope-controls">
+                  <label>
+                    <span>Độ sâu tổng quan</span>
+                    <select
+                      className="select"
+                      aria-label="Độ sâu tổng quan theo chi"
+                      value={branchOverviewDepth}
+                      onChange={(event) => setBranchOverviewDepth(Number(event.target.value))}
+                    >
+                      {[2, 3, 5, 8, 12, 20].map((val) => (
+                        <option key={val} value={val}>
+                          Gốc + {val} thế hệ (sâu {val})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    <span>Mở mỗi chi</span>
+                    <select
+                      className="select"
+                      aria-label="Độ sâu mỗi lần mở chi"
+                      value={branchExpandDepth}
+                      onChange={(event) => setBranchExpandDepth(Number(event.target.value))}
+                    >
+                      {[2, 4, 6, 10].map((val) => (
+                        <option key={val} value={val}>
+                          Sâu {val} thế hệ
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {branchStartMemberId === null &&
+                    branchCanvas.projected.nextRootAfterId !== null && (
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        disabled={branchCanvas.loadingMoreRoots}
+                        onClick={() => void branchCanvas.loadMoreRoots()}
+                      >
+                        {branchCanvas.loadingMoreRoots
+                          ? 'Đang tải nhánh gốc…'
+                          : 'Tải thêm nhánh gốc khác'}
+                      </button>
+                    )}
+                  {selected &&
+                    (() => {
+                      const cont = branchCanvas.projected.continuationsByMember.get(selected.id);
+                      if (!cont) return null;
+                      const childBusy = branchCanvas.expandingMemberKeys.has(
+                        memberCursorKey(selected.id, 'CHILDREN'),
+                      );
+                      const partnerBusy = branchCanvas.expandingMemberKeys.has(
+                        memberCursorKey(selected.id, 'PARTNERS'),
+                      );
+                      return (
+                        <>
+                          {cont.childrenAfterRelationshipId !== null && (
+                            <button
+                              type="button"
+                              className="text-link"
+                              disabled={childBusy}
+                              onClick={() =>
+                                void branchCanvas.expandMemberContinuation(selected.id, 'CHILDREN')
+                              }
+                            >
+                              {childBusy
+                                ? `Đang tải con của ${selected.fullName}…`
+                                : `Tải tiếp con của ${selected.fullName}`}
+                            </button>
+                          )}
+                          {cont.partnersAfterRelationshipId !== null && (
+                            <button
+                              type="button"
+                              className="text-link"
+                              disabled={partnerBusy}
+                              onClick={() =>
+                                void branchCanvas.expandMemberContinuation(selected.id, 'PARTNERS')
+                              }
+                            >
+                              {partnerBusy
+                                ? `Đang tải phối ngẫu…`
+                                : `Tải tiếp phối ngẫu của ${selected.fullName}`}
+                            </button>
+                          )}
+                        </>
+                      );
+                    })()}
+                  {branchCanvas.projected.limitReached && branchMaxNodes < 1000 && (
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      onClick={() => {
+                        setBranchMaxNodes(1000);
+                        setBranchMaxEdges(4000);
+                      }}
+                    >
+                      Tăng giới hạn tải (1.000 người)
+                    </button>
+                  )}
                   {selected && branchStartMemberId !== selected.id && (
                     <button
                       type="button"
                       className="text-link"
-                      onClick={() => setBranchStartMemberId(selected.id)}
+                      onClick={() => goReadingScope({ kind: 'member', id: selected.id })}
                     >
                       Xem tiếp từ {selected.fullName}
                     </button>
@@ -1569,7 +1966,7 @@ function TreeWorkspace({
                     <button
                       type="button"
                       className="text-link"
-                      onClick={() => setBranchStartMemberId(null)}
+                      onClick={() => goReadingScope({ kind: 'overview' })}
                     >
                       Về gốc toàn cây
                     </button>
@@ -1579,120 +1976,8 @@ function TreeWorkspace({
                       Thu gọn tất cả chi
                     </button>
                   )}
-                  <button
-                    type="button"
-                    className="text-link"
-                    aria-expanded={branchDepthShown}
-                    onClick={() => setBranchDepthShown((shown) => !shown)}
-                  >
-                    {branchDepthShown ? 'Ẩn độ sâu' : 'Đổi độ sâu'}
-                  </button>
-                </span>
-              </div>
-              <div className="api-branch-scope-controls">
-                {branchDepthShown && (
-                  <>
-                    <label>
-                      <span>Độ sâu tổng quan</span>
-                      <select
-                        className="select"
-                        aria-label="Độ sâu tổng quan theo chi"
-                        value={branchOverviewDepth}
-                        onChange={(event) => setBranchOverviewDepth(Number(event.target.value))}
-                      >
-                        {[2, 3, 5, 8, 12, 20].map((val) => (
-                          <option key={val} value={val}>
-                            Gốc + {val} thế hệ (sâu {val})
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      <span>Mở mỗi chi</span>
-                      <select
-                        className="select"
-                        aria-label="Độ sâu mỗi lần mở chi"
-                        value={branchExpandDepth}
-                        onChange={(event) => setBranchExpandDepth(Number(event.target.value))}
-                      >
-                        {[2, 4, 6, 10].map((val) => (
-                          <option key={val} value={val}>
-                            Sâu {val} thế hệ
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </>
-                )}
-                {branchStartMemberId === null &&
-                  branchCanvas.projected.nextRootAfterId !== null && (
-                    <button
-                      type="button"
-                      className="button button-secondary"
-                      disabled={branchCanvas.loadingMoreRoots}
-                      onClick={() => void branchCanvas.loadMoreRoots()}
-                    >
-                      {branchCanvas.loadingMoreRoots
-                        ? 'Đang tải nhánh gốc…'
-                        : 'Tải thêm nhánh gốc khác'}
-                    </button>
-                  )}
-                {selected &&
-                  (() => {
-                    const cont = branchCanvas.projected.continuationsByMember.get(selected.id);
-                    if (!cont) return null;
-                    const childBusy = branchCanvas.expandingMemberKeys.has(
-                      memberCursorKey(selected.id, 'CHILDREN'),
-                    );
-                    const partnerBusy = branchCanvas.expandingMemberKeys.has(
-                      memberCursorKey(selected.id, 'PARTNERS'),
-                    );
-                    return (
-                      <>
-                        {cont.childrenAfterRelationshipId !== null && (
-                          <button
-                            type="button"
-                            className="text-link"
-                            disabled={childBusy}
-                            onClick={() =>
-                              void branchCanvas.expandMemberContinuation(selected.id, 'CHILDREN')
-                            }
-                          >
-                            {childBusy
-                              ? `Đang tải con của ${selected.fullName}…`
-                              : `Tải tiếp con của ${selected.fullName}`}
-                          </button>
-                        )}
-                        {cont.partnersAfterRelationshipId !== null && (
-                          <button
-                            type="button"
-                            className="text-link"
-                            disabled={partnerBusy}
-                            onClick={() =>
-                              void branchCanvas.expandMemberContinuation(selected.id, 'PARTNERS')
-                            }
-                          >
-                            {partnerBusy
-                              ? `Đang tải phối ngẫu…`
-                              : `Tải tiếp phối ngẫu của ${selected.fullName}`}
-                          </button>
-                        )}
-                      </>
-                    );
-                  })()}
-                {branchCanvas.projected.limitReached && branchMaxNodes < 1000 && (
-                  <button
-                    type="button"
-                    className="button button-secondary"
-                    onClick={() => {
-                      setBranchMaxNodes(1000);
-                      setBranchMaxEdges(4000);
-                    }}
-                  >
-                    Tăng giới hạn tải (1.000 người)
-                  </button>
-                )}
-              </div>
+                </div>
+              </details>
             </div>
           )}
           {inBranchMode && branchCanvas.sliceNotice && (
@@ -2063,6 +2348,7 @@ function TreeWorkspace({
                           onExpandMemberContinuation={(memberId, kind) =>
                             void branchCanvas.expandMemberContinuation(memberId, kind)
                           }
+                          owner={owner}
                           showAvatars={!hideProfilePhoto}
                           onMove={(key, point) => {
                             if (updating || graph.isError) return;
@@ -2127,9 +2413,11 @@ function TreeWorkspace({
                       {numbered?.of.has(selected.id) && (
                         <Badge tone="gold">Đời thứ {numbered.of.get(selected.id)}</Badge>
                       )}
-                      <Badge tone={selected.lifeStatus === 'ALIVE' ? 'green' : 'neutral'}>
-                        {lifeLabels[selected.lifeStatus]}
-                      </Badge>
+                      {selected.lifeStatus && (
+                        <Badge tone={selected.lifeStatus === 'ALIVE' ? 'green' : 'neutral'}>
+                          {lifeLabels[selected.lifeStatus]}
+                        </Badge>
+                      )}
                       {link.data?.memberId === selected.id && (
                         <Badge tone="gold">Hồ sơ của bạn</Badge>
                       )}
@@ -2215,14 +2503,16 @@ function TreeWorkspace({
                             : 'Chưa ghi nhận'}
                         </dd>
                       </div>
-                      <div>
-                        <dt>Quê quán</dt>
-                        <dd>
-                          {detail.isPending
-                            ? 'Đang tải…'
-                            : permittedDetail?.hometown || 'Chưa bổ sung'}
-                        </dd>
-                      </div>
+                      {(!selected.archived || owner) && (
+                        <div>
+                          <dt>Quê quán</dt>
+                          <dd>
+                            {detail.isPending
+                              ? 'Đang tải…'
+                              : permittedDetail?.hometown || 'Chưa bổ sung'}
+                          </dd>
+                        </div>
+                      )}
                       {permittedDetail?.deathAnniversary && (
                         <div>
                           <dt>Ngày giỗ</dt>
@@ -2238,31 +2528,53 @@ function TreeWorkspace({
                         )}
                     </dl>
                   </div>
-                  <TreeNavigationPanel
-                    userId={userId}
-                    clanId={clan.id}
-                    treeId={treeId}
-                    treeName={treeName}
-                    memberId={selected.id}
-                    memberName={selected.fullName}
-                    memberIds={graph.data.nodes.map((node) => node.id)}
-                    owner={owner}
-                  />
-                  <Link
-                    className="button button-primary"
-                    to={`/members/${selected.id}`}
-                    {...intentProps(() => warm(selected.id))}
-                  >
-                    Xem hồ sơ chi tiết
-                    <ArrowRight size={16} />
-                  </Link>
-                  <Link
-                    className="button button-secondary"
-                    to={`/relationships?from=${selected.id}`}
-                  >
-                    <Users size={17} />
-                    Tìm quan hệ
-                  </Link>
+                  {selected.archived && !owner ? (
+                    <p className="muted" style={{ margin: 0, fontSize: '0.86rem' }}>
+                      Hồ sơ này đang được lưu trữ; thông tin riêng tư được ẩn và nút này chỉ giữ
+                      đường nối phả hệ giữa các thế hệ.
+                    </p>
+                  ) : (
+                    <>
+                      <TreeNavigationPanel
+                        userId={userId}
+                        clanId={clan.id}
+                        treeId={treeId}
+                        treeName={treeName}
+                        memberId={selected.id}
+                        memberName={selected.fullName}
+                        memberIds={graph.data.nodes.map((node) => node.id)}
+                        owner={owner}
+                      />
+                      {selected.archived && owner ? (
+                        <Link
+                          className="button button-primary"
+                          to={`/members/${selected.id}?tab=overview#member-management`}
+                          {...intentProps(() => warm(selected.id))}
+                        >
+                          Quản lý & khôi phục hồ sơ
+                          <ArrowRight size={16} />
+                        </Link>
+                      ) : (
+                        <Link
+                          className="button button-primary"
+                          to={`/members/${selected.id}`}
+                          {...intentProps(() => warm(selected.id))}
+                        >
+                          Xem hồ sơ chi tiết
+                          <ArrowRight size={16} />
+                        </Link>
+                      )}
+                      {!selected.archived && (
+                        <Link
+                          className="button button-secondary"
+                          to={`/relationships?from=${selected.id}`}
+                        >
+                          <Users size={17} />
+                          Tìm quan hệ
+                        </Link>
+                      )}
+                    </>
+                  )}
                   {(owner || link.data?.memberId === selected.id) &&
                     permittedDetail &&
                     !permittedDetail.archived && (
@@ -2354,12 +2666,14 @@ function TreeWorkspace({
                       </button>
                     </div>
                   )}
-                  {owner && (
-                    <Link className="button button-ghost" to={`/members/${selected.id}/edit`}>
-                      <Pencil size={16} />
-                      Chỉnh sửa hồ sơ
-                    </Link>
-                  )}
+                  {owner &&
+                    !selected.archived &&
+                    (!permittedDetail || !permittedDetail.archived) && (
+                      <Link className="button button-ghost" to={`/members/${selected.id}/edit`}>
+                        <Pencil size={16} />
+                        Chỉnh sửa hồ sơ
+                      </Link>
+                    )}
                 </Fragment>
               </aside>
             )}
@@ -2410,7 +2724,7 @@ function TreeWorkspace({
             }
             onScope={(direction) => {
               setMenu(null);
-              chooseScopeMode(direction);
+              chooseScopeMode(direction, selected.id);
             }}
             onQuickAdd={(mode) => {
               setMenu(null);
@@ -2536,13 +2850,7 @@ function TreeWorkspace({
           onOpenDetail={(branchId) => setBranchDrawer({ detailId: branchId, fromList: true })}
           onFocusOnCanvas={(branch) => {
             setBranchDrawer(null);
-            setViewMode('diagram');
-            setBranchStartMemberId(null);
-            chooseScopeMode('BRANCHES');
-            if (branch.rootMemberId !== null) {
-              select(branch.rootMemberId, false);
-              setPendingExpandBranchId(branch.id);
-            }
+            openBranchInContext(branch);
           }}
         />
       )}
@@ -2564,13 +2872,7 @@ function TreeWorkspace({
           }}
           onFocusOnCanvas={(branch) => {
             setBranchDrawer(null);
-            setViewMode('diagram');
-            setBranchStartMemberId(null);
-            chooseScopeMode('BRANCHES');
-            if (branch.rootMemberId !== null) {
-              select(branch.rootMemberId, false);
-              setPendingExpandBranchId(branch.id);
-            }
+            openBranchInContext(branch);
           }}
           onPermissionDenied={() => {
             setBranchDrawer(null);
@@ -2592,9 +2894,7 @@ function TreeWorkspace({
           onSaved={(saved, created) => {
             setBranchForm(null);
             if (saved.status === 'ACTIVE' && saved.rootMemberId !== null) {
-              setBranchStartMemberId(null);
-              chooseScopeMode('BRANCHES');
-              select(saved.rootMemberId, false);
+              goReadingScope({ kind: 'overview' }, true, saved.rootMemberId);
             }
             void branchCanvas.overviewQuery.refetch();
             setBranchFeedback(

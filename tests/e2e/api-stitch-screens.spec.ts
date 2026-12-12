@@ -30,7 +30,6 @@ const sharedScreens = [
   '/dashboard',
   '/trees',
   '/tree',
-  '/branches',
   '/members',
   '/members/9',
   '/relationships',
@@ -54,6 +53,7 @@ const sharedScreens = [
 ];
 const ownerScreens = [
   ...sharedScreens,
+  '/branches',
   '/members/9/edit',
   '/members/new',
   '/family-records?member=9&tab=duplicates',

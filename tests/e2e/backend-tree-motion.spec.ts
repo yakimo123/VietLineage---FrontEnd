@@ -277,10 +277,24 @@ test('with reduced motion nothing moves, yet the bloodline is shown at once', as
   await page.getByRole('button', { name: 'Thu nhỏ cây' }).click();
   await page.getByRole('button', { name: 'Vừa màn hình', exact: true }).click();
   expect(
-    await page.evaluate(
-      () => document.getAnimations().filter((item) => item.playState === 'running').length,
+    await page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((item) => item.playState === 'running')
+        .map((item) => ({
+          name:
+            item instanceof CSSAnimation
+              ? item.animationName
+              : item instanceof CSSTransition
+                ? item.transitionProperty
+                : item.id,
+          target:
+            (item.effect as KeyframeEffect | null)?.target instanceof Element
+              ? ((item.effect as KeyframeEffect).target as Element).className
+              : null,
+        })),
     ),
-  ).toBe(0);
+  ).toEqual([]);
   await expect(page.locator('.api-tree-bloodline-ink')).toHaveCount(1);
   expect(await lineage(page)).toEqual(['15', '7', '9']);
 });

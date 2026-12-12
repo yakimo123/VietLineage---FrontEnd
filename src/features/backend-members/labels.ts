@@ -11,10 +11,10 @@ const lifeTexts: Record<string, string> = {
   MISSING: 'Mất tích',
   UNKNOWN: 'Chưa rõ',
 };
-export function lifeStatusText(status: string) {
-  return lifeTexts[status] ?? 'Chưa rõ';
+export function lifeStatusText(status?: string | null) {
+  return (status ? lifeTexts[status] : undefined) ?? 'Chưa rõ';
 }
-export function lifeTone(status: string): 'green' | 'gold' | 'neutral' {
+export function lifeTone(status?: string | null): 'green' | 'gold' | 'neutral' {
   return status === 'ALIVE' ? 'green' : status === 'MISSING' ? 'gold' : 'neutral';
 }
 
