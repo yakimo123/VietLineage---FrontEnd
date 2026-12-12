@@ -41,6 +41,7 @@ const otherLabels: Record<string, string> = {
   otherParentId: 'Cha/mẹ còn lại',
   partnershipState: 'Tình trạng hôn phối',
   sourceNote: 'Ghi chú nguồn',
+  historicalRecordReason: 'Lý do ghi nhận lịch sử',
   status: 'Trạng thái',
   archived: 'Lưu trữ',
   title: 'Tiêu đề',

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { ConsanguinityPanel } from '@/features/backend-genealogy/RelationshipReview';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { ArrowLeftRight, Download, GitFork, Info, Search, UserRound } from 'lucide-react';
@@ -324,6 +325,15 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
           </div>
         </div>
       </form>
+      {submitted && !same && (
+        <ConsanguinityPanel
+          treeId={treeId}
+          fromId={requestedFrom}
+          toId={requestedTo}
+          people={facts.graph.nodes}
+          auto
+        />
+      )}
       <div className="relationship-output" aria-live="polite">
         {same && from ? (
           <section className="relationship-result card">

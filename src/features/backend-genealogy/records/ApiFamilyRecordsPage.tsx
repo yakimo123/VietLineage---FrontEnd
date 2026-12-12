@@ -45,6 +45,7 @@ import { relationSentence } from '@/features/backend-admin/proposal-view';
 import { useTreeProposals } from '@/features/backend-reports/pages/queries';
 import { formatServerDateTime } from '@/features/backend-clan/model';
 import { lifeYears } from '../lineage';
+import { StoredRelationshipReview } from '../RelationshipReview';
 import { OffTreeLinks, RelationshipDialog } from './RelationshipDialog';
 import { useMyProfileLink } from '../queries';
 import { genealogyRepository as repository } from '../repository';
@@ -747,6 +748,9 @@ function FamilyTab({
                     <span className="muted">Chưa ghi nhận con chung cho quan hệ này.</span>
                   )}
                 </div>
+                {owner && (
+                  <StoredRelationshipReview treeId={treeId} relationshipId={union.edge.id} />
+                )}
                 <footer>
                   <button
                     type="button"

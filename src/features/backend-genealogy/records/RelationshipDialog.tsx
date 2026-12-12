@@ -1,4 +1,10 @@
 import { useState } from 'react';
+import {
+  ConsanguinityPanel,
+  HistoricalRecordFields,
+  RelationshipWarnings,
+} from '../RelationshipReview';
+import { historyFields, relationshipSavedSummary } from '../relationship-review';
 import { useMutation, useQueries, useQuery } from '@tanstack/react-query';
 import { Info } from 'lucide-react';
 import { ApiError } from '@/shared/api/client';
@@ -80,6 +86,9 @@ export function inputOf(link: NativeRelationship): RelationshipInput {
     validFrom: link.validFrom ?? null,
     validUntil: link.validUntil ?? null,
     episode: link.episode ?? null,
+    ...(link.historicalRecordReason !== undefined
+      ? { historicalRecordReason: link.historicalRecordReason }
+      : {}),
     sourceNote: link.sourceNote ?? '',
     description: link.description ?? null,
     assertedGenerations: link.assertedGenerations ?? null,
@@ -307,10 +316,16 @@ function EditForm({
 }) {
   const [draft, setDraft] = useState(() => draftOf(link, person.id));
   const [reason, setReason] = useState('');
+  const [history, setHistory] = useState({
+    enabled: !!link.historicalRecordReason,
+    reason: link.historicalRecordReason ?? '',
+    confirmed: false,
+  });
   const [problem, setProblem] = useState('');
   const [removing, setRemoving] = useState(false);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setProblem('');
+    setHistory((old) => ({ ...old, confirmed: false }));
     setDraft((old) => ({ ...old, [key]: value }));
   };
   const partnership = link.relationshipType === 'SPOUSE' || link.relationshipType === 'PARTNER';
@@ -334,10 +349,11 @@ function EditForm({
     mutationFn: async () => {
       const next = nextInput(link, person.id, draft, people);
       const changes = changedFields(inputOf(link), next) as Partial<RelationshipInput>;
+      Object.assign(changes, historyFields(history, next, inputOf(link), owner));
       if (!Object.keys(changes).length) throw new Error('Chưa có thay đổi nào để lưu.');
       if (owner) {
-        await repository.patchRelationship(treeId, link, changes);
-        return `Đã lưu quan hệ ${kindWord} giữa ${pair}.`;
+        const saved = await repository.patchRelationship(treeId, link, changes);
+        return `Đã lưu quan hệ ${kindWord} giữa ${pair}. ${relationshipSavedSummary(saved)}`;
       }
       delete changes.status;
       await repository.propose(treeId, {
@@ -460,6 +476,15 @@ function EditForm({
         </>
       }
     >
+      <RelationshipWarnings relationship={link} />
+      {partnership && (
+        <ConsanguinityPanel
+          treeId={treeId}
+          fromId={person.id}
+          toId={draft.otherId}
+          people={people}
+        />
+      )}
       <MemberPicker
         label={partnership ? 'Vợ/chồng hoặc bạn đời' : personIsChild ? 'Cha hoặc mẹ' : 'Người con'}
         value={draft.otherId}
@@ -597,6 +622,9 @@ function EditForm({
           </label>
         ))}
       </div>
+      {owner && partnership && (
+        <HistoricalRecordFields value={history} onChange={setHistory} disabled={busy} />
+      )}
       {!owner && (
         <label>
           Lý do đề xuất (không bắt buộc)
@@ -641,8 +669,11 @@ export function OffTreeLinks({
   people: BackendNode[];
   onRestored: (text: string) => void;
 }) {
-  const { userId } = useApiClan();
+  const { userId, isOwner } = useApiClan();
   const [open, setOpen] = useState(false);
+  const [historyChoices, setHistoryChoices] = useState<
+    Record<number, { version: number; enabled: boolean; reason: string; confirmed: boolean }>
+  >({});
   const links = useQuery({
     queryKey: ['api', userId, 'relationships-off-tree', treeId, person.id],
     queryFn: ({ signal }) => repository.offTreeRelationships(treeId, person.id, signal),
@@ -666,9 +697,19 @@ export function OffTreeLinks({
     extra.find((query) => query.data?.id === id)?.data?.fullName ??
     'Một hồ sơ khác trong cây';
   const restore = useMutation({
-    mutationFn: (link: NativeRelationship) =>
-      repository.patchRelationship(treeId, link, { status: 'ACCEPTED' }),
-    onSuccess: (link) => onRestored(`Đã đưa quan hệ ${describe(link)} trở lại cây.`),
+    mutationFn: (link: NativeRelationship) => {
+      const choice = historyChoices[link.id];
+      if (choice && choice.version !== link.version)
+        throw new Error('Quan hệ đã đổi phiên bản. Hãy mở lại phần xác nhận lịch sử.');
+      return repository.patchRelationship(treeId, link, {
+        status: 'ACCEPTED',
+        ...(choice
+          ? historyFields(choice, { ...inputOf(link), status: 'ACCEPTED' }, inputOf(link), isOwner)
+          : {}),
+      });
+    },
+    onSuccess: (link) =>
+      onRestored(`Đã đưa quan hệ ${describe(link)} trở lại cây. ${relationshipSavedSummary(link)}`),
   });
   const describe = (link: NativeRelationship) => {
     const other = name(link.fromMemberId === person.id ? link.toMemberId : link.fromMemberId);
@@ -724,6 +765,42 @@ export function OffTreeLinks({
                       {statusTexts[link.status] ?? 'Không hiện trên cây'}
                       {link.sourceNote ? ` · Nguồn: ${link.sourceNote}` : ''}
                     </small>
+                    {isOwner &&
+                      (link.relationshipType === 'SPOUSE' ||
+                        link.relationshipType === 'PARTNER') && (
+                        <>
+                          <button
+                            type="button"
+                            className="button button-ghost"
+                            disabled={restore.isPending}
+                            onClick={() =>
+                              setHistoryChoices((old) => ({
+                                ...old,
+                                [link.id]: {
+                                  version: link.version,
+                                  enabled: true,
+                                  reason: link.historicalRecordReason ?? '',
+                                  confirmed: false,
+                                },
+                              }))
+                            }
+                          >
+                            Xác nhận lại sự kiện lịch sử
+                          </button>
+                          {historyChoices[link.id] && (
+                            <HistoricalRecordFields
+                              value={historyChoices[link.id]!}
+                              disabled={restore.isPending}
+                              onChange={(value) =>
+                                setHistoryChoices((old) => ({
+                                  ...old,
+                                  [link.id]: { ...value, version: link.version },
+                                }))
+                              }
+                            />
+                          )}
+                        </>
+                      )}
                   </div>
                   <button
                     type="button"

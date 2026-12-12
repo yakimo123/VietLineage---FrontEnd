@@ -18,7 +18,13 @@ const noteText: Record<string, string> = {
 };
 const otherNote = 'Có lưu ý khác từ hệ thống, hãy kiểm tra lại tệp.';
 function notesOf(warnings: string[]) {
-  const notes = new Set(warnings.map((warning) => noteText[warning] ?? otherNote));
+  const notes = new Set(
+    warnings.map((warning) =>
+      warning.startsWith('HISTORICAL_PARTNERSHIP_ATTESTATION_REQUIRED:')
+        ? `Cần xác nhận hôn phối lịch sử giữa các mã trong tệp: ${warning.slice('HISTORICAL_PARTNERSHIP_ATTESTATION_REQUIRED:'.length).replaceAll(':', ' – ')}.`
+        : (noteText[warning] ?? otherNote),
+    ),
+  );
   return [...notes];
 }
 
@@ -31,6 +37,8 @@ const sizeOf = (file: File) => count.format(Math.max(1, Math.ceil(file.size / 10
  * so the Excel box explains by those. Refusals at check and at import come from the same rules.
  */
 function excelProblem(error: unknown, step: 'check' | 'import') {
+  if (error instanceof ApiError && error.errorCode?.startsWith('CONSANGUINITY_'))
+    return { title: 'Cần kiểm tra quan hệ trong tệp', description: error.message };
   if (error instanceof ApiError && error.status === 409)
     return {
       title: 'Chưa nhập được tệp này',
@@ -300,7 +308,11 @@ export function TreeExcelDialog({
                     disabled={busy}
                     onChange={(event) => setAccepted(event.target.checked)}
                   />
-                  Tôi đã xem kết quả và muốn thêm những người này vào cây.
+                  {checked.warnings.some((warning) =>
+                    warning.startsWith('HISTORICAL_PARTNERSHIP_ATTESTATION_REQUIRED:'),
+                  )
+                    ? 'Tôi đã đối chiếu nguồn, xác nhận các hôn phối lịch sử nêu trên đã xảy ra và đồng ý nhập đúng tệp này. Cảnh báo quan hệ vẫn được giữ.'
+                    : 'Tôi đã xem kết quả và muốn thêm những người này vào cây.'}
                 </label>
                 <button
                   type="button"

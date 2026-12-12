@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   envelope,
   expectPlainWords,
+  expectNoSideScroll,
   go,
   paged,
   recording,
@@ -424,4 +425,89 @@ test('the profile form leads to the place where existing links are corrected', a
     page.getByRole('button', { name: 'Sửa quan hệ hôn phối 1 của Lê Đình Hòa' }),
   ).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+for (const [code, message] of [
+  ['CONSANGUINITY_PROHIBITED', 'Chưa lưu hôn phối mới'],
+  ['CONSANGUINITY_REVIEW_REQUIRED', 'cần đối chiếu'],
+  ['CONSANGUINITY_CHECK_INCOMPLETE', 'Chưa kiểm tra hết'],
+])
+  test(`relationship validation: ${code}, explicit owner history and retained warning`, async ({
+    page,
+  }, testInfo) => {
+    const { traffic, errors } = await open(page, 'owner', (scenario) => {
+      scenario.handlers['GET /family-trees/3/consanguinity'] = (route) =>
+        route.fulfill({
+          json: envelope(200, {
+            treeId: 3,
+            graphVersion: 7,
+            fromMemberId: 9,
+            toMemberId: 12,
+            status: 'UNDETERMINED',
+            commonAncestorId: null,
+            fromPath: [9],
+            toPath: [12],
+            limitReached: false,
+          }),
+        });
+      scenario.handlers['PATCH /family-trees/3/relationships/14'] = (route, call) => {
+        const body = call.body as Record<string, unknown>;
+        return body.historicalRecordReason
+          ? route.fulfill({
+              json: envelope(200, {
+                ...scenario.detail(14),
+                ...body,
+                version: 1,
+                warnings: ['PROHIBITED_THREE_GENERATIONS'],
+              }),
+            })
+          : route.fulfill({ status: 409, json: envelope(409, null, code) });
+      };
+    });
+    await page.getByRole('button', { name: 'Sửa quan hệ hôn phối 1 của Lê Đình Hòa' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Sửa quan hệ hôn phối' });
+    await dialog.getByRole('button', { name: 'Kiểm tra quan hệ trước khi lưu' }).click();
+    await expect(dialog.getByText(/Đây không phải xác nhận đủ điều kiện kết hôn/)).toBeVisible();
+    await dialog.getByRole('combobox', { name: /^Hình thức/ }).selectOption('PARTNER');
+    await dialog.getByRole('button', { name: 'Lưu quan hệ' }).click();
+    await expect(dialog.getByRole('alert')).toContainText(message);
+    await dialog.getByLabel('Ghi nhận sự kiện đã xảy ra', { exact: true }).check();
+    await dialog
+      .getByLabel('Lý do ghi nhận lịch sử')
+      .fill('Đã đối chiếu bản gốc, sự kiện đã xảy ra.');
+    await dialog.getByRole('button', { name: 'Lưu quan hệ' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Chủ dòng họ cần xác nhận');
+    expect(traffic.writes.filter((c) => c.method === 'PATCH')).toHaveLength(1);
+    await dialog
+      .getByLabel('Tôi xác nhận sự kiện đã xảy ra và đã đối chiếu nguồn', { exact: true })
+      .check();
+    await dialog.getByLabel('Nguồn hoặc căn cứ *').fill('Nguồn vừa đối chiếu lại');
+    await expect(
+      dialog.getByLabel('Tôi xác nhận sự kiện đã xảy ra và đã đối chiếu nguồn', { exact: true }),
+    ).not.toBeChecked();
+    await dialog
+      .getByLabel('Tôi xác nhận sự kiện đã xảy ra và đã đối chiếu nguồn', { exact: true })
+      .check();
+    await expectNoSideScroll(page);
+    if (code === 'CONSANGUINITY_PROHIBITED')
+      await page.screenshot({ path: testInfo.outputPath('history-confirmation-1280.png') });
+    await dialog.getByRole('button', { name: 'Lưu quan hệ' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText(/Đã lưu quan hệ hôn phối.*phạm vi ba đời/)).toBeVisible();
+    expect(traffic.writes.filter((c) => c.method === 'PATCH').at(-1)?.body).toMatchObject({
+      historicalRecordReason: 'Đã đối chiếu bản gốc, sự kiện đã xảy ra.',
+      expectedVersion: 0,
+    });
+    expect(errors).toEqual([]);
+  });
+
+test('a member sees no historical attestation control in a relationship proposal', async ({
+  page,
+}) => {
+  await open(page, 'member');
+  await page
+    .getByRole('button', { name: 'Đề xuất sửa quan hệ hôn phối 1 của Lê Đình Hòa' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Đề xuất sửa quan hệ hôn phối' });
+  await expect(dialog.getByLabel('Ghi nhận sự kiện đã xảy ra', { exact: true })).toHaveCount(0);
 });

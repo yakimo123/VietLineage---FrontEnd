@@ -46,6 +46,7 @@ import { intentProps } from '@/shared/lib/intent';
 import { Shared, sharedName } from '@/shared/lib/shared-transition';
 import { useMemberIntent } from '@/features/backend-members/member-query';
 import { useActiveClan, apiKeys } from '@/features/backend-workspace/clan-context';
+import { RelationshipSaveNotice } from './RelationshipReview';
 import { ProfileShareButton } from '@/features/backend-profile-share/ProfileShareButton';
 import { backendWorkspaceRepository } from '@/features/backend-workspace/repository';
 import { formatGenealogyDate, type BackendGraph } from '@/features/backend-workspace/model';
@@ -2077,6 +2078,7 @@ function TreeWorkspace({
               {arrangement.notice}
             </p>
           )}
+          <RelationshipSaveNotice />
           {(searchParams.get('saved') === 'created' || searchParams.get('saved') === 'updated') && (
             <p className="api-tree-arrangement-notice" role="status">
               {searchParams.get('saved') === 'created'
@@ -2765,10 +2767,16 @@ function TreeWorkspace({
             setQuickAdd(null);
             if (addingMember) showMemberDialog(false);
           }}
-          onSaved={(id) => {
+          onSaved={(id, notice) => {
             setQuickAdd(null);
             if (addingMember) setScopeMode('all');
             refresh();
+            if (notice) {
+              void navigate(`/members/${id}?created=1`, {
+                state: { relationshipNotice: notice, relationshipNoticeUserId: userId },
+              });
+              return;
+            }
             setSearchParams(
               (current) => {
                 const next = new URLSearchParams(current);
@@ -2780,10 +2788,12 @@ function TreeWorkspace({
               { replace: addingMember },
             );
           }}
-          onPartial={(id, failed) => {
+          onPartial={(id, failed, notice) => {
             setQuickAdd(null);
             refresh();
-            void navigate(`/members/${id}?created=1&relationIssues=${failed}`);
+            void navigate(`/members/${id}?created=1&relationIssues=${failed}`, {
+              state: { relationshipNotice: notice, relationshipNoticeUserId: userId },
+            });
           }}
         />
       )}

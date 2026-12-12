@@ -12,6 +12,7 @@ import {
   type Recording,
 } from '../support/stitch-replay';
 import { findOnTree } from '../support/tree-tools';
+import { consanguinityRead } from '../support/consanguinity-fixture';
 
 /**
  * Exploring the family (đợt 6): resting on a person lights their parents, partner and children
@@ -55,6 +56,7 @@ async function open(
   page.on('pageerror', (error) => errors.push(error.message));
   const rec = recording('owner');
   const traffic = await serve(page, rec, {
+    'GET /family-trees/3/consanguinity': consanguinityRead,
     'GET /me/subscription-orders': answer(200, paged([])),
     ...(typeof handlers === 'function' ? handlers(rec) : handlers),
   });

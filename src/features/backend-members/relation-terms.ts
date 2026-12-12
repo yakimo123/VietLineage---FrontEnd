@@ -1,4 +1,9 @@
 import type { RelationshipInput } from '@/features/backend-genealogy/model';
+import {
+  emptyHistory,
+  historyFields,
+  type HistoryChoice,
+} from '@/features/backend-genealogy/relationship-review';
 import { draftToDate, emptyDateDraft, solarBound, type DateDraft } from './date-draft';
 
 /**
@@ -41,6 +46,7 @@ export const parentKindChoices: Record<ParentageKind, string> = {
 
 export type ParentTerms = { parentKind: ParentageKind; parentFrom: DateDraft };
 export type SpouseTerms = {
+  spouseHistory?: HistoryChoice;
   spouseType: 'SPOUSE' | 'PARTNER';
   spouseState: PartnershipState;
   spouseFrom: DateDraft;
@@ -51,6 +57,7 @@ export const initialParentTerms = (): ParentTerms => ({
   parentFrom: emptyDateDraft(),
 });
 export const initialSpouseTerms = (): SpouseTerms => ({
+  spouseHistory: emptyHistory(),
   spouseType: 'SPOUSE',
   spouseState: 'ACTIVE',
   spouseFrom: emptyDateDraft(),
@@ -199,20 +206,40 @@ export function spousePlan({
   const end = solarBound(validUntil, true);
   if (start != null && end != null && end < start)
     throw new Error('Ngày kết thúc hôn phối phải sau ngày bắt đầu.');
+  const input: RelationshipInput = {
+    fromMemberId: fromId,
+    toMemberId: toId,
+    relationshipType: terms.spouseType,
+    partnershipState: terms.spouseState,
+    visibility: 'MEMBERS_ONLY',
+    status: 'ACCEPTED',
+    sourceNote,
+    ...(validFrom ? { validFrom } : {}),
+    ...(validUntil ? { validUntil } : {}),
+  };
   return {
     key: 'SPOUSE',
     title,
-    input: {
-      fromMemberId: fromId,
-      toMemberId: toId,
-      relationshipType: terms.spouseType,
-      partnershipState: terms.spouseState,
-      visibility: 'MEMBERS_ONLY',
-      status: 'ACCEPTED',
-      sourceNote,
-      ...(validFrom ? { validFrom } : {}),
-      ...(validUntil ? { validUntil } : {}),
-    },
+    input: { ...input, ...historyFields(terms.spouseHistory ?? emptyHistory(), input) },
+  };
+}
+
+/** A confirmation belongs to the pair and source currently being edited. */
+export function resetSpouseConfirmation<T extends SpouseTerms>(previous: T, patch: Partial<T>): T {
+  const material = [
+    'spouseId',
+    'spouseType',
+    'spouseState',
+    'spouseFrom',
+    'spouseUntil',
+    'relationSource',
+  ];
+  return {
+    ...previous,
+    ...patch,
+    ...(previous.spouseHistory && material.some((key) => key in patch)
+      ? { spouseHistory: { ...previous.spouseHistory, confirmed: false } }
+      : {}),
   };
 }
 

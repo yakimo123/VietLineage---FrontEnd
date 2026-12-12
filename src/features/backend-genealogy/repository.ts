@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { consanguinitySchema } from './relationship-review';
 import { apiDataRequest, apiVoidRequest } from '@/shared/api/client';
 import { pageSchema, treeSchema } from '@/features/backend-workspace/model';
 import {
@@ -103,6 +104,28 @@ export const genealogyRepository = {
   /** Xóa hẳn một hồ sơ tạo nhầm; máy chủ từ chối (MEMBER_IN_USE) khi hồ sơ đã có dữ liệu liên quan. */
   deleteMember(memberId: number) {
     return apiVoidRequest(`/family-members/${serverId.parse(memberId)}`, { method: 'DELETE' });
+  },
+  async consanguinity(
+    treeId: number,
+    fromMemberId: number,
+    toMemberId: number,
+    signal?: AbortSignal,
+  ) {
+    serverId.parse(fromMemberId);
+    serverId.parse(toMemberId);
+    if (fromMemberId === toMemberId) throw new Error('Hãy chọn hai người khác nhau.');
+    const result = await apiDataRequest(
+      `${path(treeId)}/consanguinity?fromMemberId=${fromMemberId}&toMemberId=${toMemberId}`,
+      consanguinitySchema,
+      { signal },
+    );
+    if (
+      result.treeId !== treeId ||
+      result.fromMemberId !== fromMemberId ||
+      result.toMemberId !== toMemberId
+    )
+      throw new Error('Kết quả không khớp hai người đang chọn. Hãy kiểm tra lại.');
+    return result;
   },
   async relationships(treeId: number, page: number, signal?: AbortSignal) {
     const result = await apiDataRequest(

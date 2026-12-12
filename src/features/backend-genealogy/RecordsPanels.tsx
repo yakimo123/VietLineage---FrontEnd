@@ -6,6 +6,7 @@ import { genealogyRepository as repository } from './repository';
 import { labels, memberLifecycleBlockReason, nameTypeLabel } from './model';
 import type { NativeProposal, NativeRelationship } from './model';
 import { MemberEditor } from './MemberEditor';
+import { RelationshipWarnings } from './RelationshipReview';
 import { RelationshipEditor } from './RelationshipEditor';
 import { Loading, Notice, Pagination, ResultError, SourceValue } from './ui';
 export interface GenealogyScope {
@@ -286,6 +287,7 @@ export function RelationshipsPanel(scope: GenealogyScope) {
   const confirm = useConfirmNavigation();
   const [page, setPage] = useState(0);
   const [editor, setEditor] = useState<NativeRelationship | 'new'>();
+  const [lastReview, setLastReview] = useState<NativeRelationship>();
   const result = useQuery({
     queryKey: [...scopeKey(scope), 'relationships', page],
     queryFn: ({ signal }) => repository.relationships(scope.treeId, page, signal),
@@ -311,12 +313,14 @@ export function RelationshipsPanel(scope: GenealogyScope) {
           Thêm quan hệ
         </button>
       </div>
+      {lastReview && <RelationshipWarnings relationship={lastReview} />}
       {editor && (
         <RelationshipEditor
           key={editor === 'new' ? 'new' : `${editor.id}-${editor.version}`}
           treeId={scope.treeId}
           existing={editor === 'new' ? undefined : editor}
-          onSaved={() => {
+          onSaved={(review) => {
+            setLastReview(review);
             void saved();
           }}
           onCancel={() => setEditor(undefined)}
@@ -353,9 +357,7 @@ export function RelationshipsPanel(scope: GenealogyScope) {
                           .join(' · ')}
                       </small>
                       <small>{r.sourceNote}</small>
-                      {r.warnings.length > 0 && (
-                        <span className="bg-warn">{r.warnings.join(' · ')}</span>
-                      )}
+                      <RelationshipWarnings relationship={r} />
                     </td>
                     <td>
                       {formatGenealogyDate(r.validFrom)}

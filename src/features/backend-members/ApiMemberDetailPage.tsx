@@ -30,6 +30,7 @@ import {
 } from '@/features/members/profile-tabs';
 import { ApiError } from '@/shared/api/client';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
+import { RelationshipSaveNotice } from '@/features/backend-genealogy/RelationshipReview';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import { MemberMediaSection } from '@/features/backend-heritage/MemberMediaSection';
 import { ProfileShareDialog } from '@/features/backend-profile-share/ProfileShareButton';
@@ -398,6 +399,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
 
   return (
     <div className="member-detail-page">
+      <RelationshipSaveNotice />
       <div className="api-member-topbar">
         <Link className="members-back-link" to="/members">
           <ArrowLeft size={17} />

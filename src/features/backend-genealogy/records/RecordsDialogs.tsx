@@ -1,3 +1,4 @@
+import { relationshipReviewText } from '../relationship-review';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, GitMerge, ShieldCheck, X } from 'lucide-react';
@@ -1004,7 +1005,7 @@ function MergeDialog({
           )}
           <ul className="api-records-warnings">
             {preview.warnings.map((warning) => (
-              <li key={warning}>{mergeWarningTexts[warning] ?? 'Cần kiểm tra lại sau khi gộp.'}</li>
+              <li key={warning}>{mergeWarningTexts[warning] ?? relationshipReviewText(warning)}</li>
             ))}
           </ul>
           {needsRevoke && (
