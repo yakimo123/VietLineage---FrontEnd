@@ -68,6 +68,16 @@ export type ExpandMemberGraphParams = {
 };
 
 export const branchesRepository = {
+  async management(treeId: number, branchId: number, expectedVersion: number, enabled: boolean) {
+    validateNonNegativeInt(expectedVersion, 'Phiên bản chi');
+    const updated = await apiDataRequest(
+      `/family-trees/${resourceId(treeId)}/branches/${resourceId(branchId)}/management`,
+      familyBranchSchema,
+      { method: 'PUT', body: JSON.stringify({ expectedVersion, enabled }) },
+    );
+    if (updated.id !== branchId) throw new Error('Kết quả không khớp chi đang quản lý.');
+    return ensureBranchTree(treeId, updated);
+  },
   async list(treeId: number, params: ListBranchesParams = {}, signal?: AbortSignal) {
     const page = params.page ?? 0;
     const size = params.size ?? 20;

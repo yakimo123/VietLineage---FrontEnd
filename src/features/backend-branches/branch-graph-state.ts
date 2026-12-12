@@ -436,6 +436,8 @@ export function projectBranchCanvas(state: BranchCanvasState): ProjectedBranchCa
   }
 
   const openBranchSet = new Set<number>(state.slices.keys());
+  const baseBranchId = state.overview.branchId ?? null;
+  if (baseBranchId !== null) openBranchSet.add(baseBranchId);
   for (const entry of state.memberSlices) {
     if (entry.kind === 'CHILDREN' && entry.openedFrom !== null) {
       const marker = rawByBranch.get(entry.openedFrom)?.marker;
@@ -483,7 +485,7 @@ export function projectBranchCanvas(state: BranchCanvasState): ProjectedBranchCa
       parentBranchId: marker.parentBranchId,
       isOpen,
       canExpand: !isOpen && (marker.expandable || childrenByParent.has(marker.rootMemberId)),
-      canCollapse: isOpen,
+      canCollapse: isOpen && marker.branchId !== baseBranchId,
       sourceSliceId,
     };
     markersByBranch.set(marker.branchId, projected);

@@ -123,6 +123,7 @@ describe('tree member action authority', () => {
       treeId: 7,
       owner: false,
     });
+    expect(reader).toEqual([]);
     expect(reader.some((item) => item.group === 'Quản lý')).toBe(false);
   });
 

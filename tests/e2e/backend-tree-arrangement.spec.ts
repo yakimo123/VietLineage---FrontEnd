@@ -345,6 +345,8 @@ test('custom dark background retains visible family lines and restores the defau
   await appearance.getByLabel('Màu nền cây', { exact: true }).fill('#012d1d');
   await appearance.getByRole('button', { name: 'Áp dụng', exact: true }).click();
   await expect(appearance).toHaveCount(0);
+  // Applying appearance commits separately from closing its dialog. Read settled CSS.
+  await expect(page.locator('.genealogy-scroll')).toHaveCSS('background-color', 'rgb(1, 45, 29)');
   const colors = await page.locator('.genealogy-scroll').evaluate((stage) => ({
     bg: getComputedStyle(stage).backgroundColor,
     line: getComputedStyle(stage.querySelector('.tree-lineage--selected path')!).stroke,

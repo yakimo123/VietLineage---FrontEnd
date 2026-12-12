@@ -67,6 +67,19 @@ function parsePositiveParam(value: string | null): number | null {
 }
 
 export function ApiSuccessionPage() {
+  const { isOwner } = useActiveClan();
+  if (isOwner !== true) {
+    return (
+      <EmptyState
+        title="Trang dành cho chủ dòng họ"
+        description="Bạn cần là chủ dòng họ đang chọn để truy cập trang này."
+      />
+    );
+  }
+  return <ApiSuccessionPageContent />;
+}
+
+function ApiSuccessionPageContent() {
   const { clan, clanId, trees, userId, isOwner, canManageEvents, refresh } = useActiveClan();
   const owner = isOwner === true;
   const client = useQueryClient();

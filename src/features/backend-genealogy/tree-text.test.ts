@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BackendNode } from '@/features/backend-workspace/model';
+import { lifeYears } from './lineage';
 import { cardCaption, referenceWhere, statusDotClass } from './tree-text';
 
 const person = (
@@ -26,6 +27,19 @@ describe('tree card wording', () => {
     expect(cardCaption(person('ALIVE'), undefined)).toBe('Đang sống');
     expect(cardCaption(person('DECEASED'), undefined)).toBe('Đã mất');
     expect(cardCaption(person('ALIVE', { archived: true }), 2)).toBe('Đời thứ 2 · Lưu trữ');
+  });
+
+  it('draws “Đã lưu trữ” and no status dot for redacted archived connector nodes (lifeStatus=null)', () => {
+    const connector = person(null, {
+      fullName: 'Hồ sơ đã lưu trữ',
+      gender: null,
+      birthYear: null,
+      archived: true,
+    });
+    expect(cardCaption(connector, 2)).toBe('Đời thứ 2 · Đã lưu trữ');
+    expect(cardCaption(connector, undefined)).toBe('Đã lưu trữ');
+    expect(statusDotClass(connector.lifeStatus)).toBeNull();
+    expect(lifeYears(connector)).toBe('Đã lưu trữ');
   });
 
   it('marks living and deceased with a dot, and leaves an unclear status to the words', () => {

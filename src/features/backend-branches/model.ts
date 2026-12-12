@@ -28,6 +28,7 @@ export const familyBranchSchema = z.object({
   headUserId: positiveIdSchema.nullish().transform((value) => value ?? null),
   /** Leadership version used as `expectedVersion` when PUTting `/succession/branch-heads/{branchId}`. */
   leadershipVersion: nonNegativeVersionSchema.optional().default(0),
+  managementEnabled: z.boolean().optional(),
 });
 export type FamilyBranch = z.infer<typeof familyBranchSchema>;
 

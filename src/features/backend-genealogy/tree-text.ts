@@ -1,7 +1,7 @@
 import type { BackendNode } from '@/features/backend-workspace/model';
 import type { PlacedReference } from './family-layout';
 
-export const lifeLabels: Record<BackendNode['lifeStatus'], string> = {
+export const lifeLabels: Record<NonNullable<BackendNode['lifeStatus']>, string> = {
   ALIVE: 'Đang sống',
   DECEASED: 'Đã mất',
   UNKNOWN: 'Chưa rõ',
@@ -19,16 +19,21 @@ export function statusDotClass(status: BackendNode['lifeStatus']) {
 
 /**
  * Third line of a card, as on the Stitch tree: “Đời thứ 3”, with the life status spelled out
- * only when the dot cannot say it (missing, not known). Unnumbered people show their status.
+ * only when the dot cannot say it (missing, not known). Redacted archived connector nodes
+ * (`archived=true`, `lifeStatus=null`) draw “Đã lưu trữ” instead of guessing a life status.
  */
 export function cardCaption(
   node: Pick<BackendNode, 'lifeStatus' | 'archived'>,
   generation: number | undefined,
 ) {
-  const unclear = node.lifeStatus === 'UNKNOWN' || node.lifeStatus === 'MISSING';
+  if (node.archived && !node.lifeStatus) {
+    return generation ? `Đời thứ ${generation} · Đã lưu trữ` : 'Đã lưu trữ';
+  }
+  const status = node.lifeStatus ?? 'UNKNOWN';
+  const unclear = status === 'UNKNOWN' || status === 'MISSING';
   const parts = generation
-    ? [`Đời thứ ${generation}`, unclear ? lifeLabels[node.lifeStatus] : null]
-    : [lifeLabels[node.lifeStatus]];
+    ? [`Đời thứ ${generation}`, unclear ? lifeLabels[status] : null]
+    : [lifeLabels[status]];
   if (node.archived) parts.push('Lưu trữ');
   return parts.filter(Boolean).join(' · ');
 }

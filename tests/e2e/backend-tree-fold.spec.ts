@@ -285,10 +285,12 @@ test('the desktop header keeps actions and the long tree picker on one row', asy
 }, info) => {
   await openFamily(page, true);
   const header = page.locator('main header.genealogy-page-heading');
-  const actions = header.locator('button, select');
+  const actions = header.locator('button:visible, select:visible');
   const picker = header.getByRole('combobox', { name: 'Chọn cây gia phả' });
   await expect(picker).toHaveAttribute('title', 'Gia phả họ Lê Đình — chi trưởng');
+  await header.getByRole('button', { name: 'Quản lý', exact: true }).click();
   await expect(header.getByRole('link', { name: /Hạn mức gói/ })).toBeVisible();
+  await header.getByRole('button', { name: 'Quản lý', exact: true }).click();
   await expect
     .poll(() =>
       actions.evaluateAll((elements) => {

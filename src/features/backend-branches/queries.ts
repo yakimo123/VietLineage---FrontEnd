@@ -182,6 +182,8 @@ export type UseBranchGraphControllerOptions = {
   maxNodes?: number;
   maxEdges?: number;
   memberExpandLimit?: number;
+  /** A dedicated branch view uses its graph as the base, not a whole-tree overview. */
+  rootBranchId?: number | null;
 };
 
 /**
@@ -199,29 +201,35 @@ export function useBranchGraphController({
   maxNodes = DEFAULT_BRANCH_MAX_NODES,
   maxEdges = DEFAULT_BRANCH_MAX_EDGES,
   memberExpandLimit = DEFAULT_MEMBER_EXPAND_LIMIT,
+  rootBranchId = null,
 }: UseBranchGraphControllerOptions) {
   const { userId, refresh } = useApiClan();
   const client = useQueryClient();
-  const scopeSignature = `${userId}:${treeId}:${focusMemberId ?? 'roots'}:${overviewDepth}:${expandDepth}:${maxNodes}:${maxEdges}`;
+  const scopeSignature = `${userId}:${treeId}:${rootBranchId ?? 'overview'}:${focusMemberId ?? 'roots'}:${overviewDepth}:${expandDepth}:${maxNodes}:${maxEdges}`;
 
+  const overviewKey = [
+    ...branchKeys.overviewGraph(userId, treeId, focusMemberId, overviewDepth, maxNodes, maxEdges),
+    rootBranchId ?? 'overview',
+  ];
   const overviewQuery = useQuery({
-    queryKey: branchKeys.overviewGraph(
-      userId,
-      treeId,
-      focusMemberId,
-      overviewDepth,
-      maxNodes,
-      maxEdges,
-    ),
+    queryKey: overviewKey,
     queryFn: ({ signal }) =>
-      branchesRepository.overviewGraph(
-        treeId,
-        { focusMemberId, depth: overviewDepth, maxNodes, maxEdges },
-        signal,
-      ),
+      rootBranchId === null
+        ? branchesRepository.overviewGraph(
+            treeId,
+            { focusMemberId, depth: overviewDepth, maxNodes, maxEdges },
+            signal,
+          )
+        : branchesRepository.expandBranchGraph(
+            treeId,
+            rootBranchId,
+            { depth: overviewDepth, maxNodes, maxEdges },
+            signal,
+          ),
     enabled,
     retry: false,
-    staleTime: 15_000,
+    staleTime: 0,
+    gcTime: 0,
   });
 
   const [canvasState, setCanvasState] = useState<{
@@ -277,9 +285,17 @@ export function useBranchGraphController({
     };
   }, [abortAllInflight, enabled, scopeSignature]);
 
+  // A rejected base read invalidates every expanded slice, even if its version is unchanged.
+  useEffect(() => {
+    if (!overviewQuery.isError) return;
+    generationRef.current += 1;
+    abortAllInflight();
+    setCanvasState(null);
+  }, [overviewQuery.isError, abortAllInflight]);
+
   // Sync overview data into the slice state machine; discard stale slices if tree version changed.
   useEffect(() => {
-    if (!enabled || !overviewQuery.data) return;
+    if (!enabled || overviewQuery.isError || !overviewQuery.data) return;
     setCanvasState((prev) => {
       if (
         prev &&
@@ -297,10 +313,10 @@ export function useBranchGraphController({
         state: createBranchCanvasState(treeId, overviewQuery.data),
       };
     });
-  }, [enabled, overviewQuery.data, scopeSignature, treeId]);
+  }, [enabled, overviewQuery.data, overviewQuery.isError, scopeSignature, treeId]);
 
   const effectiveState = useMemo(() => {
-    if (!enabled || !overviewQuery.data) return null;
+    if (!enabled || overviewQuery.isError || !overviewQuery.data) return null;
     if (
       canvasState &&
       canvasState.scope === scopeSignature &&
@@ -309,7 +325,7 @@ export function useBranchGraphController({
       return canvasState.state;
     }
     return createBranchCanvasState(treeId, overviewQuery.data);
-  }, [canvasState, enabled, overviewQuery.data, scopeSignature, treeId]);
+  }, [canvasState, enabled, overviewQuery.data, overviewQuery.isError, scopeSignature, treeId]);
 
   stateRef.current = effectiveState;
 
@@ -352,14 +368,17 @@ export function useBranchGraphController({
     async (error: ApiError) => {
       abortAllInflight();
       setCanvasState(null);
-      const overviewKey = branchKeys.overviewGraph(
-        userId,
-        treeId,
-        focusMemberId,
-        overviewDepth,
-        maxNodes,
-        maxEdges,
-      );
+      const overviewKey = [
+        ...branchKeys.overviewGraph(
+          userId,
+          treeId,
+          focusMemberId,
+          overviewDepth,
+          maxNodes,
+          maxEdges,
+        ),
+        rootBranchId ?? 'overview',
+      ];
       client.removeQueries({
         predicate: (query) => {
           const key = query.queryKey;
@@ -386,6 +405,7 @@ export function useBranchGraphController({
       maxNodes,
       overviewDepth,
       overviewQuery,
+      rootBranchId,
       refresh,
       treeId,
       userId,

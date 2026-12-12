@@ -144,7 +144,7 @@ async function openBranchView(page: Page) {
   });
   await signIn(page, rec);
   await go(page, '/tree');
-  await expect(page.getByText(/Xem theo chi:/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Phạm vi xem theo chi' })).toBeVisible();
   await expect(page.locator('.api-tree-person')).toHaveCount(4);
 }
 
@@ -160,13 +160,13 @@ test('the branch view leaves the drawing room to read at 1280×720', async ({ pa
   await expectNoSideScroll(page);
   await expectPlainWords(page, 'branch view');
   // The depth lists are one link away; the summary line already says the depth.
-  const depth = page.getByRole('button', { name: 'Đổi độ sâu' });
-  await expect(page.getByLabel('Độ sâu tổng quan theo chi')).toHaveCount(0);
+  const depth = page.locator('.api-branch-options > summary');
+  await expect(page.getByLabel('Độ sâu tổng quan theo chi')).toBeHidden();
   await depth.click();
   await expect(page.getByLabel('Độ sâu tổng quan theo chi')).toHaveValue('2');
   await expect(page.getByLabel('Độ sâu mỗi lần mở chi')).toHaveValue('2');
-  await page.getByRole('button', { name: 'Ẩn độ sâu' }).click();
-  await expect(page.getByLabel('Độ sâu tổng quan theo chi')).toHaveCount(0);
+  await depth.click();
+  await expect(page.getByLabel('Độ sâu tổng quan theo chi')).toBeHidden();
 });
 
 test('opening a branch from its marker brings the branch root into sight once the cards settle', async ({
@@ -208,6 +208,7 @@ test('the branch bar stays two rows high and folds every branch back with one ac
   // Two rows: the summary, then the shortcuts with the moves between branches.
   const rows = await bar.evaluate((element) => element.getBoundingClientRect().height);
   expect(rows).toBeLessThanOrEqual(96);
+  await bar.locator('summary').click();
   await bar.getByRole('button', { name: 'Thu gọn tất cả chi' }).click();
   await expect(page.locator('.api-tree-person')).toHaveCount(4);
   await expect(summary).not.toContainText('Đang mở');

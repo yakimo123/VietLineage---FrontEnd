@@ -928,7 +928,11 @@ function TreeReader({
                         <strong>{node.fullName}</strong>
                         <small>{graphBirthLabel(node)}</small>
                       </span>
-                      <span>{lifeStatusLabels[node.lifeStatus]}</span>
+                      <span>
+                        {node.archived && !node.lifeStatus
+                          ? 'Đã lưu trữ'
+                          : lifeStatusLabels[node.lifeStatus ?? 'UNKNOWN']}
+                      </span>
                       <ArrowRight size={16} aria-hidden="true" />
                     </button>
                   ))}
@@ -1053,7 +1057,11 @@ function NativeGraph({
                 {node.archived ? ' · Lưu trữ' : ''}
               </span>
               <strong>{node.fullName}</strong>
-              <span>{lifeStatusLabels[node.lifeStatus]}</span>
+              <span>
+                {node.archived && !node.lifeStatus
+                  ? 'Đã lưu trữ'
+                  : lifeStatusLabels[node.lifeStatus ?? 'UNKNOWN']}
+              </span>
               <small>
                 {node.birthYear != null
                   ? `Năm sinh ghi nhận: ${node.birthYear}`

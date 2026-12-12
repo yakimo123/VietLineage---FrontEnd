@@ -147,6 +147,29 @@ export function BranchDetailDrawer({
     },
   });
 
+  const managementMutation = useMutation({
+    mutationFn: (current: FamilyBranch) =>
+      branchesRepository.management(
+        treeId,
+        current.id,
+        current.version,
+        !current.managementEnabled,
+      ),
+    onSuccess: async (updated) => {
+      client.setQueryData(branchKeys.detail(userId, treeId, updated.id), updated);
+      await refreshBranchCaches();
+      setFeedback(
+        updated.managementEnabled
+          ? 'Đã cấp quyền quản lý cho trưởng chi.'
+          : 'Đã thu hồi quyền quản lý của trưởng chi.',
+      );
+    },
+    onError: async (error) => {
+      if (error instanceof ApiError && error.status === 403) onPermissionDenied();
+      if (error instanceof ApiError && error.status === 409) await detail.refetch();
+    },
+  });
+
   const branch = detail.data;
   const rootPerson = branch?.rootMemberId
     ? people.find((item) => item.id === branch.rootMemberId)
@@ -184,7 +207,8 @@ export function BranchDetailDrawer({
             error={detail.error}
             scope="chi tiết chi gia phả"
             retry={
-              detail.error instanceof ApiError && detail.error.status === 404
+              detail.error instanceof ApiError &&
+              (detail.error.status === 404 || detail.error.status === 403)
                 ? undefined
                 : () => void detail.refetch()
             }
@@ -272,13 +296,15 @@ export function BranchDetailDrawer({
               </small>
 
               <div className="api-branch-item-actions">
-                <Link
-                  className="button button-secondary"
-                  to={`/succession?tab=designation&branchId=${branch.id}`}
-                >
-                  <KeyRound size={15} aria-hidden="true" />
-                  Kế nhiệm dự phòng của chi
-                </Link>
+                {owner && (
+                  <Link
+                    className="button button-secondary"
+                    to={`/succession?tab=designation&branchId=${branch.id}`}
+                  >
+                    <KeyRound size={15} aria-hidden="true" />
+                    Kế nhiệm dự phòng của chi
+                  </Link>
+                )}
                 {owner && branch.status === 'ACTIVE' && (
                   <button
                     type="button"
@@ -324,7 +350,11 @@ export function BranchDetailDrawer({
                     <button
                       type="submit"
                       className="button button-primary"
-                      disabled={!candidateUserId || appointMutation.isPending}
+                      disabled={
+                        !candidateUserId ||
+                        appointMutation.isPending ||
+                        managementMutation.isPending
+                      }
                     >
                       {appointMutation.isPending ? 'Đang bổ nhiệm…' : 'Xác nhận bổ nhiệm'}
                     </button>
@@ -340,6 +370,50 @@ export function BranchDetailDrawer({
                 </form>
               )}
             </section>
+
+            {owner && (
+              <section className="api-branch-section" aria-label="Quyền quản lý trưởng chi">
+                <h4>Quyền quản lý trưởng chi</h4>
+                <p>
+                  Cho phép trưởng chi sửa gia phả, tạo sự kiện và gửi thông báo trong phạm vi chi
+                  được giao.
+                </p>
+                <Badge tone={branch.managementEnabled ? 'green' : 'neutral'}>
+                  {branch.managementEnabled ? 'Đã cấp quyền' : 'Chưa cấp quyền'}
+                </Badge>
+                {branch.managementEnabled === undefined ? (
+                  <p>Tính năng cấp quyền trưởng chi đang hoàn thiện.</p>
+                ) : (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={
+                      managementMutation.isPending ||
+                      appointMutation.isPending ||
+                      lifecycleMutation.isPending ||
+                      (!branch.managementEnabled &&
+                        (!branch.headUserId || !branch.rootMemberId || branch.status !== 'ACTIVE'))
+                    }
+                    onClick={() => managementMutation.mutate(branch)}
+                  >
+                    {managementMutation.isPending
+                      ? 'Đang lưu…'
+                      : branch.managementEnabled
+                        ? 'Thu hồi quyền quản lý'
+                        : 'Cấp quyền quản lý'}
+                  </button>
+                )}
+                {!branch.headUserId && <p>Bổ nhiệm trưởng chi trước khi cấp quyền.</p>}
+                <p>Khi đổi trưởng chi hoặc đổi gốc chi, chủ dòng họ cần cấp lại quyền.</p>
+                {managementMutation.isError && (
+                  <WorkspaceProblem
+                    error={managementMutation.error}
+                    scope="cấp quyền trưởng chi"
+                    compact
+                  />
+                )}
+              </section>
+            )}
 
             {owner && (
               <section className="api-branch-section">

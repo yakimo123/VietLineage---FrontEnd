@@ -180,25 +180,30 @@ test('tree tools stay inside the card at laptop widths and a fitted drawing sits
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.locator('.api-tree-person')).toHaveCount(6);
   await page.getByRole('button', { name: 'Vừa màn hình', exact: true }).click();
-  const offset = await page.locator('.genealogy-scroll').evaluate((scroll) => {
-    const style = getComputedStyle(scroll);
-    const outer = scroll.getBoundingClientRect();
-    const drawing = scroll.querySelector('.api-tree-canvas')!.getBoundingClientRect();
-    const left = outer.left + scroll.clientLeft + parseFloat(style.paddingLeft);
-    const top = outer.top + scroll.clientTop + parseFloat(style.paddingTop);
-    const width =
-      scroll.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const height =
-      scroll.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-    return {
-      fits: drawing.width <= width + 0.5 && drawing.height <= height + 0.5,
-      x: Math.abs(drawing.left + drawing.width / 2 - (left + width / 2)),
-      y: Math.abs(drawing.top + drawing.height / 2 - (top + height / 2)),
-    };
-  });
-  expect(offset.fits).toBe(true);
-  expect(offset.x).toBeLessThan(1.5);
-  expect(offset.y).toBeLessThan(1.5);
+  const fittedOffset = () =>
+    page.locator('.genealogy-scroll').evaluate((scroll) => {
+      const style = getComputedStyle(scroll);
+      const outer = scroll.getBoundingClientRect();
+      const drawing = scroll.querySelector('.api-tree-canvas')!.getBoundingClientRect();
+      const left = outer.left + scroll.clientLeft + parseFloat(style.paddingLeft);
+      const top = outer.top + scroll.clientTop + parseFloat(style.paddingTop);
+      const width =
+        scroll.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const height =
+        scroll.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      return {
+        fits: drawing.width <= width + 0.5 && drawing.height <= height + 0.5,
+        x: Math.abs(drawing.left + drawing.width / 2 - (left + width / 2)),
+        y: Math.abs(drawing.top + drawing.height / 2 - (top + height / 2)),
+      };
+    });
+  // Fit animates scale: assert the settled geometry, not the first animation frame.
+  await expect
+    .poll(async () => {
+      const offset = await fittedOffset();
+      return offset.fits && offset.x < 1.5 && offset.y < 1.5;
+    })
+    .toBe(true);
   expect(writesOf(state)).toEqual([]);
   expect(state.unknown).toEqual([]);
 });
@@ -446,6 +451,8 @@ test('hasMore from the server is visibly marked as a partial tree even without l
   await chooseMainClan(page);
   await expect(page.locator('.api-tree-person')).toHaveCount(6);
   await expect(page.locator('.genealogy-note')).toContainText('Sơ đồ chỉ hiển thị một phần cây.');
-  await expect(page.locator('.genealogy-page-heading')).toContainText('6+ thành viên');
+  await expect(page.locator('.genealogy-page-heading')).toContainText(
+    '6 người đang hiển thị · còn phần chưa tải',
+  );
   expect(state.unknown).toEqual([]);
 });

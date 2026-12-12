@@ -38,6 +38,19 @@ function parsePositiveParam(value: string | null): number | null {
 }
 
 export function ApiBranchesPage() {
+  const { isOwner } = useActiveClan();
+  if (isOwner !== true) {
+    return (
+      <EmptyState
+        title="Trang dành cho chủ dòng họ"
+        description="Bạn cần là chủ dòng họ đang chọn để truy cập trang này."
+      />
+    );
+  }
+  return <ApiBranchesPageContent />;
+}
+
+function ApiBranchesPageContent() {
   const {
     clan,
     clanId,
