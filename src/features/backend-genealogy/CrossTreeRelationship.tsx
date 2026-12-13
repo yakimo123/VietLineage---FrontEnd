@@ -2,6 +2,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/shared/api/client';
 import { parentKindTexts, partnershipTexts } from '@/features/backend-members/labels';
+import { walkOf } from '@/features/backend-members/kinship-text';
 import { backendWorkspaceRepository } from '@/features/backend-workspace/repository';
 import type { BackendNode, ClanMember } from '@/features/backend-workspace/model';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
@@ -234,6 +235,7 @@ function CrossTreeDialog({
   const [partnership, setPartnership] = useState<Partnership>('ACTIVE');
   const [otherParent, setOtherParent] = useState<ClanMember | null>(null);
   const [note, setNote] = useState('');
+  const [verify, setVerify] = useState(false);
   const targets = trees.filter((tree) => tree.id !== treeId);
   const spouse = direction === 'SPOUSE';
   const needsOtherParent = !spouse && parentKind === 'BIOLOGICAL';
@@ -269,6 +271,29 @@ function CrossTreeDialog({
       lock.current = false;
     },
   });
+  const result = useQuery({
+    queryKey: ['api', userId, 'cross-tree-verification', clanId, mutation.data?.id],
+    queryFn: ({ signal }) =>
+      backendWorkspaceRepository.clanKinship(
+        clanId,
+        treeId,
+        {
+          fromMemberId: person.id,
+          toMemberId: target!.member.id,
+          asOf: '',
+        },
+        signal,
+      ),
+    enabled: verify && mutation.isSuccess && target !== null,
+    retry: false,
+  });
+  const resolvedPath = result.data?.relations.flatMap((relation) => relation.paths)[0];
+  const path =
+    resolvedPath && result.data
+      ? walkOf(resolvedPath)
+          .map((id) => result.data.pathNodes.find((node) => node.id === id)?.fullName)
+          .filter(Boolean)
+      : [];
   const confirmation =
     target &&
     (spouse
@@ -326,6 +351,34 @@ function CrossTreeDialog({
           <p>
             {person.fullName} · {treeName} ↔ {target?.member.fullName} · {target?.treeName}
           </p>
+          {!verify && (
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => setVerify(true)}
+            >
+              Kiểm tra đường quan hệ
+            </button>
+          )}
+          {verify &&
+            (result.isPending ? (
+              <p role="status">Đang tra đường quan hệ…</p>
+            ) : result.isError ? (
+              <WorkspaceProblem
+                compact
+                error={result.error}
+                scope="đường quan hệ"
+                retry={() => void result.refetch()}
+              />
+            ) : (
+              <p role="status">
+                {result.data?.status === 'AMBIGUOUS' &&
+                  'Chưa xác định được một cách xưng hô duy nhất. '}
+                {path.length > 1
+                  ? path.join(' → ')
+                  : 'Chưa tìm được đường quan hệ trong phạm vi tra cứu.'}
+              </p>
+            ))}
         </>
       ) : (
         <>
