@@ -38,6 +38,8 @@ type Request = {
   errorCode: string | null;
   hasResult: boolean;
   aiAssisted: boolean;
+  savedAlbumId?: number | null;
+  savedMediaAssetId?: number | null;
 };
 function request(
   requestId: number,
@@ -198,7 +200,7 @@ async function open(page: Page, role: 'owner' | 'member', seed?: Parameters<type
   });
   const traffic = await serve(page, rec, handlers);
   await signIn(page, rec);
-  return { state, traffic, errors };
+  return { state, traffic, errors, handlers };
 }
 const restorationWrites = (writes: Call[]) =>
   writes.filter((call) => call.path.includes('/restoration-'));

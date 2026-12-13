@@ -124,9 +124,15 @@ import {
 } from '@/features/backend-branches/model';
 import { memberCursorKey } from '@/features/backend-branches/branch-graph-state';
 import {
+  useAllTreeBranches,
   useBranchGraphController,
   useTreeActiveBranchesProbe,
 } from '@/features/backend-branches/queries';
+import { branchMemberIds } from '@/features/backend-branches/branch-member-scope';
+import {
+  BranchTreeEditorDialog,
+  type BranchTreeEditMode,
+} from '@/features/backend-branches/BranchTreeEditorDialog';
 import { BranchManagerDrawer } from '@/features/backend-branches/BranchManagerDrawer';
 import { BranchDetailDrawer } from '@/features/backend-branches/BranchDetailDrawer';
 import { BranchFormDialog } from '@/features/backend-branches/BranchFormDialog';
@@ -343,7 +349,14 @@ function TreeWorkspace({
       },
       { replace: true, preventScrollReset: true },
     );
-  const { userId, refresh, clan, canManageEvents } = useActiveClan();
+  const { userId, refresh, clan, canManageEvents, canManageMemberProfiles } = useActiveClan();
+  const profileWriter = owner || canManageMemberProfiles === true;
+  const editableBranches = useAllTreeBranches(treeId, 'all', !owner);
+  const [branchEdit, setBranchEdit] = useState<{
+    branch: FamilyBranch;
+    memberId: number;
+    mode: BranchTreeEditMode;
+  } | null>(null);
   const navigate = useNavigate();
   const warm = useMemberIntent();
   const requestedFocus = Number(searchParams.get('focus'));
@@ -754,6 +767,31 @@ function TreeWorkspace({
   }, [graph.isSuccess]);
   const focusId = baseFocus ?? layout?.people[0]?.node.id ?? null;
   const selected = nodes?.find((node) => node.id === focusId);
+  const branchRoots =
+    editableBranches.data?.flatMap((b) => (b.rootMemberId ? [b.rootMemberId] : [])) ?? [];
+  const selectedBranches =
+    !owner && selected && graph.data && editableBranches.isSuccess && !editableBranches.isFetching
+      ? editableBranches.data.filter(
+          (b) =>
+            b.status === 'ACTIVE' &&
+            b.managementEnabled === true &&
+            String(b.headUserId) === userId &&
+            branchMemberIds(
+              {
+                graph: graph.data!,
+                branches: [],
+                branchId: b.id,
+                branchVersion: b.version,
+                continuations: [],
+                nextRootAfterId: null,
+                expansion: null,
+              },
+              b,
+              branchRoots,
+            ).has(selected.id),
+        )
+      : [];
+  const selectedBranch = selectedBranches.length === 1 ? selectedBranches[0] : null;
   const [panelOpen, setPanelOpen] = useState(
     focusFromUrl !== null && readingScope.kind === 'overview',
   );
@@ -1601,15 +1639,17 @@ function TreeWorkspace({
                   </button>
                 )}
               </MoreActions>
-              <button
-                type="button"
-                className="button button-primary api-tree-heading-add"
-                onClick={() => showMemberDialog(true)}
-              >
-                <Plus size={17} />
-                Thêm thành viên
-              </button>
             </>
+          )}
+          {profileWriter && (
+            <button
+              type="button"
+              className="button button-primary api-tree-heading-add"
+              onClick={() => showMemberDialog(true)}
+            >
+              <Plus size={17} />
+              Thêm thành viên
+            </button>
           )}
         </div>
       </header>
@@ -2766,7 +2806,44 @@ function TreeWorkspace({
                       </button>
                     </div>
                   )}
-                  {owner &&
+                  {selectedBranch && permittedDetail && !permittedDetail.archived && (
+                    <div
+                      className="api-tree-panel-add"
+                      role="group"
+                      aria-label="Chỉnh sửa trong chi"
+                    >
+                      <h3>Bổ sung gia đình</h3>
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        disabled={updating || arranging}
+                        onClick={() =>
+                          setBranchEdit({
+                            branch: selectedBranch,
+                            memberId: selected.id,
+                            mode: 'adoptive-child',
+                          })
+                        }
+                      >
+                        <Plus size={16} /> Thêm con
+                      </button>
+                      <button
+                        type="button"
+                        className="button button-ghost"
+                        disabled={updating || arranging}
+                        onClick={() =>
+                          setBranchEdit({
+                            branch: selectedBranch,
+                            memberId: selected.id,
+                            mode: 'rename',
+                          })
+                        }
+                      >
+                        <Pencil size={16} /> Chỉnh sửa hồ sơ
+                      </button>
+                    </div>
+                  )}
+                  {profileWriter &&
                     !selected.archived &&
                     (!permittedDetail || !permittedDetail.archived) && (
                       <Link className="button button-ghost" to={`/members/${selected.id}/edit`}>
@@ -2793,6 +2870,13 @@ function TreeWorkspace({
             treeId={treeId}
             member={permittedDetail ?? selected}
             owner={owner}
+            canManageMemberProfiles={profileWriter}
+            branchEditable={!!selectedBranch}
+            onBranchEdit={(mode) => {
+              setMenu(null);
+              if (selectedBranch)
+                setBranchEdit({ branch: selectedBranch, memberId: selected.id, mode });
+            }}
             partners={partnerCount(selected.id)}
             ready={!!permittedDetail && menuReady === menu.ticket && !detail.isFetching}
             loading={
@@ -2830,7 +2914,69 @@ function TreeWorkspace({
         ancestorPreview === selected.id && (
           <AncestorPreviewDialog member={selected} onClose={() => setAncestorPreview(null)} />
         )}
-      {owner && (addingMember || (quickAdd && relative && graph.data)) && (
+      {branchEdit &&
+        editableBranches.isSuccess &&
+        !editableBranches.isFetching &&
+        editableBranches.data.some(
+          (b) =>
+            b.id === branchEdit.branch.id &&
+            b.status === 'ACTIVE' &&
+            b.managementEnabled === true &&
+            String(b.headUserId) === userId,
+        ) &&
+        (branchEdit.mode === 'adoptive-child' &&
+        graph.data &&
+        selected?.id === branchEdit.memberId ? (
+          <TreeQuickAddDialog
+            treeId={treeId}
+            treeName={treeName}
+            branch={branchEdit.branch}
+            relation={{
+              person: selected,
+              graph: graph.data,
+              partnersComplete: false,
+              mode: {
+                kind: 'child',
+                role:
+                  selected.gender === 'MALE'
+                    ? 'FATHER'
+                    : selected.gender === 'FEMALE'
+                      ? 'MOTHER'
+                      : null,
+              },
+            }}
+            onClose={() => setBranchEdit(null)}
+            onSaved={(id) => {
+              setBranchEdit(null);
+              refresh();
+              select(id);
+              setBranchFeedback('Đã thêm người con trong chi.');
+            }}
+            onPartial={() => {
+              setBranchEdit(null);
+              refresh();
+            }}
+          />
+        ) : (
+          <BranchTreeEditorDialog
+            key={`${branchEdit.branch.id}:${branchEdit.memberId}:${branchEdit.mode}`}
+            {...branchEdit}
+            branchRoots={branchRoots}
+            userId={userId}
+            onClose={() => setBranchEdit(null)}
+            onSaved={() => {
+              setBranchEdit(null);
+              refresh();
+              setBranchFeedback('Đã lưu thay đổi trong chi.');
+            }}
+            onDenied={() => {
+              setBranchEdit(null);
+              void editableBranches.refetch();
+              refresh();
+            }}
+          />
+        ))}
+      {((profileWriter && addingMember) || (owner && quickAdd && relative && graph.data)) && (
         <TreeQuickAddDialog
           key={addingMember ? 'member' : `${quickAdd?.mode.kind}:${relative?.id}`}
           treeId={treeId}

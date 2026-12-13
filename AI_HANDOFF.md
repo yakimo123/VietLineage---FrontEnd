@@ -1,5 +1,14 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
+## 13/12/2026 — Lưu ảnh AI phục hồi vào album (FE)
+
+- Bổ sung nút “Lưu vào album” ngay tại kết quả đã hoàn tất. Hộp chọn có tìm kiếm/phân trang, trạng thái lỗi/rỗng và liên kết mở album sau khi lưu; làm mới cache album và chi tiết phục hồi. Giải thích người có quyền đọc album sẽ xem được ảnh, ảnh gốc vẫn riêng tư và không dùng thêm lượt.
+- FE gọi endpoint BE `/restoration-requests/{id}/album` với album ID; không tải xuống rồi tải lên lại ảnh. Response kiểm tra đúng clan/request và xác nhận mediaAssetId cùng album đã lưu. Chi tiết [docs/restoration-album.md](docs/restoration-album.md).
+- Typecheck, lint, build API/mock, `check:api-build`, Prettier cho tệp sửa đạt. Unit repository 9/9 đạt. BE `mvn clean install` H2 tập trung RestorationIntegrationTest 16/16 PASS; chưa chạy PostgreSQL hoặc HTTP live browser cho chức năng mới.
+- Giữ nguyên các thay đổi FE gia phả chi đang có trong cùng checkout; chưa commit/push.
+
+Cập nhật **13/12/2026**: chuyển sửa gia phả của trưởng chi sang cây, dùng chung hộp thoại thêm con với owner. Xem mục cuối.
+
 Cập nhật **17/12/2026**: Chi tiết chi hiển thị hướng dẫn theo quyền thực tế và cho tải lại khi chưa rõ trạng thái. Xem mục cuối.
 
 Cập nhật **17/12/2026**: Chủ chọn toàn họ hoặc một chi, trưởng chi được chọn sẵn phạm vi trên nhánh `codex/event-branch-ui-20261217`; xem mục cuối.
@@ -3744,3 +3753,13 @@ Backend main 68d00fe có BranchGenealogyController và PUT management. Chủ dò
 - Nhập cây/chi là chuyển một lần, không đồng bộ sống: hai chủ dòng họ đối chiếu cùng bản preview/hash và xác nhận; hồ sơ trùng ghép vào ID đích, hồ sơ mới được tạo trong cây/chi đích, các hồ sơ nguồn trong phạm vi nhập bị lưu trữ. Quyền sửa sau nhập theo dòng họ đích; chủ nguồn không tự có quyền sửa bên đích.
 - Quyền BE hiện tại: chủ dòng họ quản lý cấu trúc cây/nhánh và thao tác cần quyền owner; Clan Manager được sửa thông tin hồ sơ theo API dành riêng và quản lý sự kiện toàn họ; trưởng chi được giao quyền chỉ sửa dữ liệu thành viên/quan hệ trong phạm vi chi độc quyền, đang hoạt động và dữ liệu hiển thị cho thành viên, đồng thời quản lý sự kiện trong chi. API vẫn kiểm ACL; sự kiện khóa phạm vi sau khi tạo.
 - Kiểm tra: unit **1.589/1.589**, typecheck, lint, `build`, `build:mock`, `check:api-build`, `git diff --check` và Prettier cho workflow mới đều đạt. `format:check` toàn repo báo sẵn `AI_HANDOFF.md` chưa đúng Prettier trên `main`; không format lại tệp bàn giao lịch sử. Chưa chạy Vercel CLI vì checkout chưa liên kết project và cần ba Actions secrets.
+
+
+## 13/12/2026 — Chuyển chỉnh sửa chi sang cây gia phả
+
+- Gỡ form Chỉnh sửa gia phả trong chi khỏi Chi được giao và BranchDetailDrawer. Link xem chi mở scopeBranch. Trưởng chi được cấp quyền thao tác từ nút trên người hoặc menu cây. Sửa tên giữ chức năng form cũ, đọc lại version hồ sơ. Thêm con dùng TreeQuickAddDialog chung owner, POST endpoint chi lưu hồ sơ và quan hệ trong cùng transaction. BE giữ kiểm tra phạm vi độc quyền, grant và version. FE dừng tại gốc chi khác, không cấp quyền từ phối ngẫu, vẫn đi qua nút lưu trữ đến hậu duệ.
+- Manager thấy Thêm thành viên và Chỉnh sửa hồ sơ theo canManageMemberProfiles. Không thay quyền BE về quan hệ. Trưởng chi chưa được tạo phối ngẫu mới hoặc cha/mẹ chưa rõ tên. Form thêm con hỗ trợ ruột/nuôi/pháp lý, không gửi ngày nhận vì DTO chi chưa hỗ trợ. Sửa hồ sơ chi hiện vẫn chỉ họ tên. Chi tiết docs/branch-tree-editing.md.
+- Typecheck, lint, build API/mock và check:api-build đạt. Vitest 1591/1591 (178 tệp). Playwright Chromium nhóm chi/menu/capabilities đạt 24/24 trong một lượt cuối. Lượt trước bị ảnh hưởng do build làm Vite reload, hai lần Playwright dùng chung output và locator nguồn quan hệ chứa cả hint. Đã sửa locator và chạy lượt cuối trên output riêng. Format toàn repo báo 1032 tệp nền, kiểm tra các tệp thay đổi với end-of-line auto đạt. Không format hàng loạt.
+- HTTP thật trên H2 riêng đạt một hành trình trưởng chi đăng nhập, sửa họ tên, thêm con nuôi và reload thấy người mới. Harness tests/support/BranchTreeLive.java và branch-tree-live.mjs. Artifacts BE target/branch-tree-live, đã xem ảnh 1280x720. Runtime tự đóng sau ca. Không truy cập DB nhóm hoặc triển khai.
+- Sau lượt live, ẩn kiểm tra trùng tên trong form trưởng chi vì endpoint này chỉ cho owner/manager và trả 403 cho trưởng chi. Đây là guard hiển thị, không thay lệnh lưu. Đã build lại, lint file và kiểm browser phần thêm con sau guard. Chưa chạy PostgreSQL hoặc toàn bộ CI browser.
+- Code BE không đổi. Không chạy mvn clean install trong phiên FE này, không dùng kết quả Maven cũ làm kết quả mới. Chưa commit/push/deploy.

@@ -33,6 +33,18 @@ function sameRequest(request: RestorationRequest, clanId: number, requestId: num
 }
 
 export const restorationRepository = {
+  /** Save the completed result once; the original stays private and no AI credit is used. */
+  async saveToAlbum(clanId: number, requestId: number, albumId: number) {
+    const result = await apiDataRequest(
+      `/clans/${pathId(clanId)}/restoration-requests/${pathId(requestId)}/album`,
+      requestSchema,
+      { method: 'POST', body: JSON.stringify({ albumId: Number(pathId(albumId)) }) },
+    );
+    sameRequest(result, clanId, requestId);
+    if (result.savedAlbumId !== albumId || !result.savedMediaAssetId)
+      throw new Error('Chưa xác nhận được ảnh trong album. Hãy tải lại yêu cầu để kiểm tra.');
+    return result;
+  },
   /** Lượt của kỳ gói đang hiệu lực (hoặc theo kỳ đã chọn); dòng họ chưa có kỳ trả về 0 lượt. */
   usage(clanId: number, signal?: AbortSignal, periodId?: number) {
     const query = periodId !== undefined ? `?periodId=${pathId(periodId)}` : '';

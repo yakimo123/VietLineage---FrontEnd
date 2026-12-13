@@ -56,6 +56,7 @@ import {
   useRestorationUsage,
 } from './queries';
 import './restoration.css';
+import { RestorationAlbumAction } from './RestorationAlbumAction';
 
 /** Clan members restore their own photos using the clan's shared credits. */
 export function ApiRestorationPage() {
@@ -1045,6 +1046,9 @@ function Comparison({
                 Hủy yêu cầu
               </button>
             </div>
+          )}
+          {request.status === 'DONE' && request.hasResult && (
+            <RestorationAlbumAction key={request.requestId} clanId={clanId} request={request} />
           )}
         </div>
       )}

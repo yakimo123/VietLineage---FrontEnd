@@ -1,4 +1,3 @@
-import { BranchEditor } from './BranchEditor';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -261,21 +260,6 @@ export function BranchDetailDrawer({
                 <dd>{branch.description ?? 'Chưa có mô tả.'}</dd>
               </div>
             </dl>
-            {branch.status === 'ACTIVE' &&
-              branch.rootMemberId &&
-              branch.managementEnabled &&
-              String(branch.headUserId) === userId && (
-                <BranchEditor
-                  key={branch.id + ':' + branch.version}
-                  branch={branch}
-                  userId={userId}
-                  onDenied={() => {
-                    void refreshBranchCaches();
-                    onPermissionDenied();
-                  }}
-                />
-              )}
-
             {branch.rootMemberId === null && (
               <p className="muted" style={{ margin: 0, fontSize: '0.84rem' }}>
                 Chi này hiện chưa có điểm neo khả dụng (chưa gán người gốc hoặc hồ sơ gốc không còn

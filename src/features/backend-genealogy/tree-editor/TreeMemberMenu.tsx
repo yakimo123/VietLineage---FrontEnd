@@ -48,6 +48,9 @@ export type TreeMemberMenuProps = {
   member: TreeMemberMenuPerson;
   treeId: number;
   owner: boolean;
+  canManageMemberProfiles?: boolean;
+  branchEditable?: boolean;
+  onBranchEdit?: (mode: 'rename' | 'adoptive-child') => void;
   /** Partners recorded with this person on the tree; undefined while the whole tree is not read. */
   partners?: number;
   /** True only after a current, permitted profile has been read and its ID/tree checked. */
@@ -69,6 +72,9 @@ export function TreeMemberMenu({
   member,
   treeId,
   owner,
+  canManageMemberProfiles,
+  branchEditable,
+  onBranchEdit,
   partners,
   ready,
   loading = false,
@@ -89,8 +95,9 @@ export function TreeMemberMenu({
   // adding and editing wait for the fresh profile read. A failed read hides every action.
   const actions = problem
     ? []
-    : treeMemberActions({ member, treeId, owner, partners }).filter(
-        (action) => ready || !WRITE_GROUPS.has(action.group),
+    : treeMemberActions({ member, treeId, owner, partners, canManageMemberProfiles }).filter(
+        (action) =>
+          (!branchEditable || action.id !== 'edit') && (ready || !WRITE_GROUPS.has(action.group)),
       );
   const checking = !ready && !problem;
   const signature = actions.map((item) => item.id).join(':');
@@ -286,6 +293,34 @@ export function TreeMemberMenu({
             </div>
           );
         })}
+        {branchEditable && ready && !problem && (
+          <>
+            <button
+              role="menuitem"
+              type="button"
+              tabIndex={-1}
+              onClick={() => {
+                close(false);
+                onBranchEdit?.('adoptive-child');
+              }}
+            >
+              <Plus size={16} />
+              Thêm con
+            </button>
+            <button
+              role="menuitem"
+              type="button"
+              tabIndex={-1}
+              onClick={() => {
+                close(false);
+                onBranchEdit?.('rename');
+              }}
+            >
+              <Pencil size={16} />
+              Sửa hồ sơ trong chi
+            </button>
+          </>
+        )}
         {checking && (
           <p className="tree-member-menu-feedback" role="status">
             <LoaderCircle size={16} className="spin" />

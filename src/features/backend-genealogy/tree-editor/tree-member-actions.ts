@@ -58,10 +58,12 @@ export function treeMemberActions({
   treeId,
   owner,
   partners,
+  canManageMemberProfiles = false,
 }: {
   member: TreeMemberMenuPerson;
   treeId: number;
   owner: boolean;
+  canManageMemberProfiles?: boolean;
   /** Partners recorded with this person on the tree; undefined while not known. */
   partners?: number;
 }): TreeMemberAction[] {
@@ -144,7 +146,7 @@ export function treeMemberActions({
     }
     actions.push({
       id: 'edit',
-      label: owner ? 'Chỉnh sửa hồ sơ' : 'Đề xuất chỉnh sửa',
+      label: owner || canManageMemberProfiles ? 'Chỉnh sửa hồ sơ' : 'Đề xuất chỉnh sửa',
       group: 'Quản lý',
       icon: 'edit',
       href: `${profile}/edit?from=tree`,
