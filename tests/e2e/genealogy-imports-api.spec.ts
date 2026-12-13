@@ -130,6 +130,12 @@ for (const scope of ['branch', 'tree']) {
       },
     });
     await serve(sender, senderRec, {
+      'POST /genealogy-imports/receive-links/resolve': answer(200, {
+        clanId: 4,
+        name: 'Dòng họ nhận',
+        code: 'HO-NHAN',
+        expiresAt: '2099-01-01T00:00:00Z',
+      }),
       ...scoped('SOURCE'),
       'GET /clans/3/family-members': answer(
         200,
@@ -252,7 +258,9 @@ for (const scope of ['branch', 'tree']) {
       await sender.getByRole('button', { name: 'Gửi đề nghị mới' }).click();
       await sender.getByLabel('Cây nguồn').selectOption('3');
       if (scope === 'branch') await sender.getByLabel('Phạm vi nguồn').selectOption('11');
-      await sender.getByLabel('Mã dòng họ nhận').fill('4');
+      await sender.getByLabel('Dán mã hoặc liên kết nhận').fill('signed-receive-link');
+      await sender.getByRole('button', { name: 'Kiểm tra dòng họ nhận' }).click();
+      await sender.getByLabel('Tôi xác nhận đúng dòng họ nhận.').check();
       await sender.getByLabel('Gia phả mẫu (Nguyễn Phúc An)').check();
       await sender.getByLabel('Tôi đồng ý chia sẻ phạm vi').check();
       await sender.getByRole('button', { name: 'Gửi đề nghị', exact: true }).click();

@@ -1,5 +1,11 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
+## 13/12/2026 — Liên kết nhận cây/chi giữa hai dòng họ
+
+- Bỏ ô yêu cầu ID số người nhận. Chủ họ đích tạo và sao chép liên kết nhận 7 ngày. Chủ nguồn mở/dán liên kết, kiểm tra tên/mã và tick xác nhận người nhận; nút gửi khóa khi chưa xác nhận. Sửa liên kết xóa người nhận cũ. Fragment giữ mã khi quay lại sau đăng nhập. Tài liệu docs/genealogy-receive-links.md.
+- API BE mới receive-links và receive-links/resolve; chỉ owner tương ứng, mã HMAC gắn owner và ownershipVersion. Hai chủ vẫn tiếp nhận/đối chiếu/xác nhận theo workflow cũ.
+- FE typecheck/lint/build API và mock/check:api-build PASS; unit 1593/1593 PASS; Playwright Chromium 1280x720 hai workflow nhập chi/cây 2/2 PASS trên build API. BE mvn clean install H2 119/119 integration PASS. Browser dùng API contract replay; chưa chạy live HTTP H2/PostgreSQL cho tính năng link. Chưa commit/push.
+
 ## 13/12/2026 — Lưu ảnh AI phục hồi vào album (FE)
 
 - Bổ sung nút “Lưu vào album” ngay tại kết quả đã hoàn tất. Hộp chọn có tìm kiếm/phân trang, trạng thái lỗi/rỗng và liên kết mở album sau khi lưu; làm mới cache album và chi tiết phục hồi. Giải thích người có quyền đọc album sẽ xem được ảnh, ảnh gốc vẫn riêng tư và không dùng thêm lượt.

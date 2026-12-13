@@ -14,6 +14,7 @@ import {
   type ImportSide,
 } from './repository';
 import './genealogy-imports.css';
+import { ReceiveLink } from './ReceiveLink';
 
 const statusText = {
   INVITED: 'Chờ tiếp nhận',
@@ -81,7 +82,9 @@ function ImportInbox({ clanId }: { clanId: number }) {
   const client = useQueryClient();
   const [page, setPage] = useState(0);
   const [selected, select] = useState(0);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(() =>
+    new URLSearchParams(window.location.hash.slice(1)).has('receive'),
+  );
   const listKey = ['api', userId, 'genealogy-imports', clanId] as const;
   const list = useQuery({
     queryKey: [...listKey, page],
@@ -117,9 +120,7 @@ function ImportInbox({ clanId }: { clanId: number }) {
           </button>
         }
       />
-      <p>
-        Mã dòng họ đang chọn: <strong>#{clanId}</strong>. Chia sẻ mã này với chủ dòng họ gửi.
-      </p>
+      <ReceiveLink clanId={clanId} />
       {creating && (
         <section className="card genealogy-import-panel">
           <ImportSteps step={1} />

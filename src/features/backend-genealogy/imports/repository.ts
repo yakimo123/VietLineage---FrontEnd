@@ -204,6 +204,26 @@ async function send(
   );
 }
 export const genealogyImports = {
+  receiveLink(clanId: number) {
+    return apiDataRequest(
+      '/genealogy-imports/receive-links',
+      z.object({ token: z.string(), expiresAt: z.string() }),
+      { method: 'POST', body: JSON.stringify({ clanId: id.parse(clanId) }) },
+    );
+  },
+  resolveRecipient(sourceClanId: number, token: string) {
+    return apiDataRequest(
+      '/genealogy-imports/receive-links/resolve',
+      z.object({ clanId: id, name: z.string(), code: z.string().nullish(), expiresAt: z.string() }),
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          sourceClanId: id.parse(sourceClanId),
+          token: z.string().min(1).max(512).parse(token),
+        }),
+      },
+    );
+  },
   async list(clanId: number, page: number, signal?: AbortSignal) {
     const result = await apiDataRequest(
       base + '?clanId=' + id.parse(clanId) + '&page=' + version.parse(page) + '&size=20',
