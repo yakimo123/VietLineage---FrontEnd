@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { GitBranch, Globe2, KeyRound, PenLine, Plus, ServerCog } from 'lucide-react';
 import { useSession } from '@/features/auth/session';
 import { useQuery } from '@tanstack/react-query';
-import { donationApi } from '@/features/backend-donations/repository';
+import { personalInboxRepository } from '@/features/backend-notifications/repository';
 import { PageSkeleton } from '@/shared/ui';
 import { ApiClanProvider, useApiClan } from '@/features/backend-workspace/clan-context';
 import {
@@ -138,9 +138,15 @@ function ScopedLayout() {
   const { pathname, search } = useLocation();
   const { clan, state, isOwner, canManagePosts, canManageMemberProfiles, clanId, tree, userId } =
     useApiClan();
-  const donationUnread = useQuery({
-    queryKey: ['api', userId, 'donation-notices', 'unread-count'],
-    queryFn: ({ signal }) => donationApi.unread(signal),
+  const personalUnread = useQuery({
+    queryKey: ['api', userId, 'personal-inbox', 'unread-count'],
+    queryFn: async ({ signal }) =>
+      (
+        await personalInboxRepository.list(
+          new URLSearchParams({ size: '1', status: 'UNREAD' }),
+          signal,
+        )
+      ).unreadCount,
     enabled: Boolean(session),
     retry: false,
     refetchInterval: 30000,
@@ -192,7 +198,7 @@ function ScopedLayout() {
       <StitchShell
         navigation={navigation}
         showDonationBell
-        unreadDonationCount={donationUnread.isError ? undefined : donationUnread.data}
+        unreadNotificationCount={personalUnread.isError ? undefined : personalUnread.data}
         title={title}
         parents={parents}
         pageIdentity={`${pageIdentity}#${clanId ?? ''}`}

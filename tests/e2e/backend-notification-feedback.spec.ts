@@ -63,7 +63,14 @@ async function open(page: Page, count = 3) {
     gates: new Map<number, ReturnType<typeof deferred>>(),
     items: Array.from({ length: count }, (_, i) => ({
       id: 80 + i,
-      eventId: 1,
+      sourceId: 80 + i,
+      category: 'EVENT',
+      clanId: 3,
+      clanName: rec.meta.clan,
+      referenceType: 'EVENT',
+      referenceId: 1,
+      branchId: null,
+      kind: 'OTHER',
       title: `Lời nhắc sinh hoạt ${i + 1}`,
       status: 'SENT',
       createdAt: `2026-10-${String(21 - Math.floor(i / 12)).padStart(2, '0')}T${String(19 - (i % 12)).padStart(2, '0')}:00:00`,
@@ -71,24 +78,29 @@ async function open(page: Page, count = 3) {
     posted: [] as number[],
   };
   const handlers: Record<string, Handler> = {
-    'GET /notifications': async (route, call) => {
+    'GET /notifications/inbox': async (route, call) => {
       if (state.denied)
         return route.fulfill({ status: 403, json: envelope(403, null, 'ACCESS_DENIED') });
       const index = Number(call.query.get('page') ?? 0);
-      const content = state.items.slice(index * 12, (index + 1) * 12);
+      const filtered = state.items.filter(
+        (item) => call.query.get('status') !== 'UNREAD' || item.status !== 'READ',
+      );
+      const ordered = call.query.get('sort') === 'oldest' ? [...filtered].reverse() : filtered;
+      const content = ordered.slice(index * 20, (index + 1) * 20);
       await route.fulfill({
         json: envelope(200, {
-          ...paged(content, 12),
+          ...paged(content, 20),
           pageNumber: index,
-          totalElements: count,
-          totalPages: Math.ceil(count / 12),
-          last: (index + 1) * 12 >= count,
+          totalElements: filtered.length,
+          unreadCount: state.items.filter((item) => item.status !== 'READ').length,
+          totalPages: Math.ceil(filtered.length / 20),
+          last: (index + 1) * 20 >= filtered.length,
         }),
       });
     },
   };
   for (const item of state.items) {
-    handlers[`POST /notifications/${item.id}/read`] = async (route) => {
+    handlers[`POST /notifications/inbox/${item.id}/read`] = async (route) => {
       state.posted.push(item.id);
       const gate = state.gates.get(item.id);
       if (gate) await gate.promise;
@@ -101,7 +113,7 @@ async function open(page: Page, count = 3) {
   const traffic = await serve(page, rec, handlers);
   await signIn(page, rec);
   await go(page, '/notifications');
-  await expect(page.locator('.notification-item')).toHaveCount(Math.min(12, count));
+  await expect(page.locator('.notification-item')).toHaveCount(Math.min(20, count));
   return { state, traffic };
 }
 
@@ -126,7 +138,7 @@ test('a delayed read changes neither status nor feedback before acknowledgement,
       (await motions(page)).filter((item) => item.confirmation).map((item) => item.id),
     )
     .toEqual(['80']);
-  await expect(page.getByRole('button', { name: 'Chưa đọc (2)', exact: true })).toBeVisible();
+  await expect(page.getByText('2 chưa đọc trong phạm vi lọc', { exact: true })).toBeVisible();
   expect(traffic.misses).toEqual([]);
   expect(traffic.unauthorized).toEqual([]);
 });
@@ -136,7 +148,7 @@ test('partial bulk success stays read, reports the partial result, and retry sen
 }) => {
   const { state } = await open(page);
   state.failure = 81;
-  await page.getByRole('button', { name: 'Đánh dấu tất cả đã đọc', exact: true }).click();
+  await page.getByRole('button', { name: 'Đánh dấu trang này đã đọc', exact: true }).click();
   await expect(
     page.getByText('Đã đánh dấu 1/3 thông báo. Các mục còn lại chưa được cập nhật.', {
       exact: true,
@@ -149,19 +161,19 @@ test('partial bulk success stays read, reports the partial result, and retry sen
   await expect(
     page.locator('[data-list-key="81"]').getByText('Chưa đọc', { exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Chưa đọc (2)', exact: true })).toBeVisible();
+  await expect(page.getByText('2 chưa đọc trong phạm vi lọc', { exact: true })).toBeVisible();
   state.failure = 0;
-  await page.getByRole('button', { name: 'Đánh dấu tất cả đã đọc', exact: true }).click();
+  await page.getByRole('button', { name: 'Đánh dấu trang này đã đọc', exact: true }).click();
   await expect(page.getByText('Đã đánh dấu 2 thông báo là đã đọc.', { exact: true })).toBeVisible();
   expect(state.posted).toEqual([80, 81, 81, 82]);
-  await expect(page.getByRole('button', { name: 'Chưa đọc (0)', exact: true })).toBeVisible();
+  await expect(page.getByText('0 chưa đọc trong phạm vi lọc', { exact: true })).toBeVisible();
 });
 
 test('reading in the unread tab removes the acknowledged row and restores a useful keyboard focus', async ({
   page,
 }) => {
   await open(page);
-  await page.getByRole('button', { name: 'Chưa đọc (3)', exact: true }).click();
+  await page.getByLabel('Trạng thái', { exact: true }).selectOption('UNREAD');
   const button = page
     .locator('[data-list-key="80"]')
     .getByRole('button', { name: 'Đánh dấu đã đọc', exact: true });
@@ -172,24 +184,20 @@ test('reading in the unread tab removes the acknowledged row and restores a usef
   await expect(page.locator('[data-notification-results] .notification-item')).toHaveCount(2);
 });
 
-test('a long loaded inbox still animates visible rows and labels the loaded-only bulk action honestly', async ({
-  page,
-}) => {
-  await watchRows(page);
-  await open(page, 36);
+test('a long inbox paginates and labels the page-only bulk action honestly', async ({ page }) => {
+  const { state } = await open(page, 36);
   await expect(
-    page.getByRole('button', { name: 'Đánh dấu các mục đã tải', exact: true }),
+    page.getByRole('button', { name: 'Đánh dấu trang này đã đọc', exact: true }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Xem thêm thông báo', exact: true }).click();
-  await expect(page.locator('.notification-item')).toHaveCount(24);
-  await page.getByRole('button', { name: 'Xem thêm thông báo', exact: true }).click();
-  await expect(page.locator('.notification-item')).toHaveCount(36);
-  await page
-    .getByRole('combobox', { name: 'Sắp xếp thông báo', exact: true })
-    .selectOption('oldest');
-  await expect
-    .poll(async () => (await motions(page)).filter((item) => !item.confirmation).length)
-    .toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Trang sau', exact: true }).click();
+  await expect(page.locator('.notification-item')).toHaveCount(16);
+  await page.getByRole('button', { name: 'Đánh dấu trang này đã đọc', exact: true }).click();
+  await expect(
+    page.getByText('Đã đánh dấu 16 thông báo là đã đọc.', { exact: true }),
+  ).toBeVisible();
+  expect(state.posted).toEqual(Array.from({ length: 16 }, (_, i) => 100 + i));
+  await page.getByLabel('Sắp xếp', { exact: true }).selectOption('oldest');
+  await expect(page.locator('.notification-item')).toHaveCount(20);
   await expect(page.locator('.notification-item').first()).toHaveAttribute('data-list-key', '115');
 });
 
@@ -205,7 +213,7 @@ test('reduced motion preserves read feedback and counts without animating any no
     .click();
   await expect(page.getByText('Đã đánh dấu đã đọc.', { exact: true })).toBeVisible();
   expect(await motions(page)).toEqual([]);
-  await expect(page.getByRole('button', { name: 'Chưa đọc (2)', exact: true })).toBeVisible();
+  await expect(page.getByText('2 chưa đọc trong phạm vi lọc', { exact: true })).toBeVisible();
 });
 
 test('a refused inbox refresh removes private rows instead of retaining them for a transition', async ({
@@ -218,13 +226,12 @@ test('a refused inbox refresh removes private rows instead of retaining them for
     .getByRole('button', { name: 'Đánh dấu đã đọc', exact: true })
     .click();
   await expect(page.locator('[data-notification-results] [data-list-key]')).toHaveCount(0);
-  await expect(page.locator('[data-notification-results]')).toContainText(/quyền|truy cập/i);
+  await expect(page.locator('main')).toContainText(/quyền|truy cập/i);
   await expect(
-    page.getByRole('button', { name: 'Đánh dấu tất cả đã đọc', exact: true }),
+    page.getByRole('button', { name: 'Đánh dấu trang này đã đọc', exact: true }),
   ).toBeDisabled();
-  await expect(page.locator('.notification-results')).toHaveText(
-    'Chưa tải được danh sách thông báo.',
-  );
+  await expect(page.locator('.notification-results')).toHaveCount(0);
+  await expect(page.getByText(/\d+ chưa đọc trong phạm vi lọc/)).toHaveCount(0);
 });
 
 test('demo notification feedback with fictional API data', async ({ page }, testInfo) => {
@@ -239,7 +246,7 @@ test('demo notification feedback with fictional API data', async ({ page }, test
     .click();
   await expect(page.getByText('Đã đánh dấu đã đọc.', { exact: true })).toBeVisible();
   await page.waitForTimeout(700);
-  await page.getByRole('button', { name: 'Chưa đọc (2)', exact: true }).click();
+  await page.getByLabel('Trạng thái', { exact: true }).selectOption('UNREAD');
   await page.waitForTimeout(600);
   await page.screenshot({ path: testInfo.outputPath('notifications-after.png'), fullPage: true });
 });

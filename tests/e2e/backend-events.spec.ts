@@ -667,27 +667,33 @@ test('reminders stay one inbox for every clan; one is marked read and the in-app
   let read = false;
   const reads: Call[] = [];
   const traffic = await serve(page, rec, {
-    'GET /notifications': (route, call) => {
+    'GET /notifications/inbox': (route, call) => {
       reads.push(call);
       return route.fulfill({
-        json: envelope(
-          200,
-          paged(
+        json: envelope(200, {
+          unreadCount: read ? 0 : 1,
+          ...paged(
             [
               {
                 id: 80,
-                eventId: 1,
-                title: 'Event reminder',
+                sourceId: 80,
+                category: 'EVENT',
+                clanId: 3,
+                clanName: rec.meta.clan,
+                referenceType: 'EVENT',
+                referenceId: 1,
+                kind: 'MEMORIAL',
+                title: 'Giỗ cụ Lê Đình Thuận',
                 status: read ? 'READ' : 'SENT',
                 createdAt: '2026-10-21T19:00:00',
               },
             ],
-            12,
+            20,
           ),
-        ),
+        }),
       });
     },
-    'POST /notifications/80/read': async (route, call) => {
+    'POST /notifications/inbox/80/read': async (route, call) => {
       expect(call.body).toBeNull();
       read = true;
       await route.fulfill({ status: 204 });
@@ -705,12 +711,13 @@ test('reminders stay one inbox for every clan; one is marked read and the in-app
   await item.getByRole('button', { name: 'Đánh dấu đã đọc' }).click();
   await expect(page.getByText('Đã đánh dấu đã đọc.')).toBeVisible();
   await expect(item.getByText('Chưa đọc')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cài đặt nhắc lịch', exact: true }).click();
   await page.getByRole('switch', { name: /Ngày giỗ/ }).uncheck();
   await page.getByRole('button', { name: 'Lưu cài đặt' }).click();
   await expect(page.getByText('Đã lưu cài đặt thông báo.')).toBeVisible();
   const writes = traffic.writes.map((call) => ({ path: call.path, body: call.body }));
   expect(writes).toEqual([
-    { path: '/notifications/80/read', body: null },
+    { path: '/notifications/inbox/80/read', body: null },
     { path: '/notifications/preferences/MEMORIAL', body: { channel: 'IN_APP', enabled: false } },
   ]);
   // The inbox is the account's, never narrowed to the clan on screen.

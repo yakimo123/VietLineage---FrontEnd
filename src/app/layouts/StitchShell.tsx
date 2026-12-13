@@ -102,7 +102,7 @@ export function StitchShell({
   beforeMain,
   outletKey,
   showDonationBell = false,
-  unreadDonationCount,
+  unreadNotificationCount,
   children,
 }: {
   navigation: ShellNavItem[];
@@ -118,7 +118,7 @@ export function StitchShell({
   /** Remounts the routed page when its data scope changes (account, clan). */
   outletKey?: string;
   showDonationBell?: boolean;
-  unreadDonationCount?: number;
+  unreadNotificationCount?: number;
   /** Replaces the routed page, e.g. while a server scope is still being chosen. */
   children?: ReactNode;
 }) {
@@ -240,10 +240,10 @@ export function StitchShell({
                   <Icon size={18} />
                   <span>{label}</span>
                   {note && <small className="nav-item-note">{note}</small>}
-                  {to === '/notifications' && (unreadDonationCount ?? 0) > 0 && (
+                  {to === '/notifications' && (unreadNotificationCount ?? 0) > 0 && (
                     <span
                       className="donation-unread-dot"
-                      title={`${unreadDonationCount} thông báo đóng góp chưa đọc`}
+                      title={`${unreadNotificationCount} thông báo chưa đọc`}
                     />
                   )}
                 </>
@@ -390,13 +390,9 @@ export function StitchShell({
         <header className="app-topbar">
           <Brand />
           {showDonationBell && (
-            <Link
-              to="/notifications"
-              className="icon-button donation-bell"
-              aria-label="Thông báo đóng góp"
-            >
+            <Link to="/notifications" className="icon-button donation-bell" aria-label="Thông báo">
               <Bell size={22} />
-              {(unreadDonationCount ?? 0) > 0 && <span className="donation-unread-dot" />}
+              {(unreadNotificationCount ?? 0) > 0 && <span className="donation-unread-dot" />}
             </Link>
           )}
           <button

@@ -1,6 +1,8 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
-Cập nhật **12/12/2026**: đồng bộ main và bàn giao kiểm tra quan hệ trên `codex/fe-relationship-validation-sync-20261212`; xem mục cuối về BE đi kèm và kết quả kiểm thử.
+Cập nhật **13/12/2026**: hộp thư cá nhân chung và phản hồi kế nhiệm tại chỗ trên `codex/personal-notifications-20261213`; `/succession` vẫn chỉ owner. Xem mục cuối.
+
+Cập nhật **13/12/2026**: pull FE main tới `50efc9c`, giữ thay đổi thông báo và đẩy hộp thư cá nhân trên `codex/personal-notifications-20261213`; BE cùng nhánh. Xem mục cuối.
 
 Cập nhật **12/12/2026**. L5 (cây thu gọn, chế độ theo chi) đã kiểm lại trên máy Duy và đẩy lên `main`. Việc tiếp: dữ liệu mẫu 6–10 đời, rà soát xưng hô, màn nhập cây/nhập chi. Xem mục cuối.
 
@@ -3501,3 +3503,16 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - Theo yêu cầu pull/commit/push, tạo `codex/fe-relationship-validation-sync-20261212` và pull --ff-only origin/main24361ba. Main24361ba và nền đã kiểm3cd0f1f cùng Git tree b44b25e88d3f90aa266280020ef864e6fbcf2ad9; không conflict. Patch source/test được giữ nguyên,7file mới đối chiếu hash khớp stash backup. Không đưa code dở từ workspace G: vào nhánh.
 - BE đi kèm `codex/be-relationship-validation-sync-20261212`, pull main5ffdf6b; source cũng không đổi so với nền đã kiểm. Contract FE trỏ nhánh BE mới; cần deploy BE và migration trước FE. Không tự merge main hoặc tạo PR.
 - Giữ kết quả kiểm chứng source không đổi ở mục trước:1561unit PASS, các gate build/lint/typecheck PASS, format chuẩn auto PASS (format:check mặc định còn CRLF nền), live H2 1/1scenario PASS; browser tổng hợp545PASS/8SKIP/2lỗi cũ. Không chạy lại toàn bộ suite khi chỉ thay lịch sử merge và tài liệu. git diff --check và đối chiếu hash sau pull PASS; stash backup được giữ để tra cứu.
+
+## 13/12/2026 — Hộp thư cá nhân chung và phản hồi kế nhiệm
+
+- Checkout `D:/do an/VietLineage---FrontEnd`, pull main `4369744` → `50efc9c` (21 commit quan hệ liên cây); BE main `67e6f3d`. Push BE commit `3c90916` dưới `codex/personal-notifications-20261213`; FE cùng nhánh đang chờ push.
+- `/notifications` dùng endpoint mới `GET /notifications/inbox`, hợp nhất sự kiện, đóng góp và kế nhiệm; lọc trạng thái/loại/clan/tìm tiêu đề hoặc tên clan/sắp xếp và phân trang trên server. Không lọc chỉ các trang đã tải, không tự giới hạn theo clan đang chọn. Menu/bell đếm cả ba nguồn. Cài đặt reminder chuyển vào hộp thoại. Màu/font Stitch hiện có giữ nguyên.
+- Chỉ định chính/dự phòng phản hồi ngay trong SuccessionNoticeDialog, không mở `/succession`. Guard owner-only của trang kế nhiệm giữ nguyên. Kiểm đúng plan/scope/current nominee; lỗi version/quyền đọc lại chi tiết, ẩn nút nếu không còn nominee. Request progress chỉ hiện trạng thái/deadline, không evidence/reason hoặc nút quản lý. Consent không chuyển owner ngay.
+- Mark read theo item hoặc trang hiện tại: chỉ đổi sau acknowledgement; giữ phản hồi và animation có reduced-motion; bulk lỗi một phần báo số đã thành công, retry chỉ mục còn unread. Session epoch chặn request tiếp theo sau đổi account; cache theo user. Thay nhanh các bộ lọc không làm mất lựa chọn trước.
+- Navigation sự kiện và donation kiểm quyền đọc hiện tại; giữ refundRequestId/issueId và logic campaign cancellation/donor history. API mới trả createdAt UTC Z, tránh đoán timezone theo loại. Không silent fallback khi BE chưa có endpoint.
+- Verification: đủ7gate đã chạy. typecheck/lint PASS, Vitest **1565/1565 trong176files**, build/build:mock/check:api-build PASS. Sau khi pull FE 21 commit: typecheck/lint, 1.565 unit test, build/build:mock/check:api-build PASS; format:check mặc định báo1003files do CRLF; `prettier --check --end-of-line auto .` PASS, check riêng file thay đổi PASS, không format cả repo. Live script bổ sung eslint PASS.
+- Browser API contracts: **30PASS/2SKIP** (skip2 demo capture chủ động) trong personal-inbox/succession/notification-feedback; thêm inbox journey backend-events **2/2PASS** desktop/mobile. Tổng32PASS, không phải full CI suite. Bao gồm primary/backup, đồng ý/rút lại, conflict/reassigned nominee, progress-only, owner-page guard, bộ lọc/paging, batch partial, giảm chuyển động, ẩn dữ liệu khi mất quyền. Đã xem ảnh desktop1280×720 và mobile.
+- BE `mvn clean install` focused source cuối **83/83PASS**, gồm live `PersonalInboxBrowserIT`: FE thật/normal login/HTTP/H2 riêng, lưu consent/withdraw thật, read notice, không đổi owner, chặn owner page và timestamp. Script `tests/support/personal-inbox-live.mjs`, artifacts BE `target/personal-inbox-live/{result.json,inbox-1280.png,designation-accepted-1280.png}`. Không chặn API bằng fixtures trong lượt live, không chạm production; server Vite5184 được tắt sau chạy.
+- Full BE suite đã thử rồi dừng sau nhiều lỗi nền/môi trường; snapshot813tests,26failures,9errors,2skipped: migration count50/51, PostgreSQL test15458 không chạy và donation schema/concurrency. Không tuyên bố full suite hoặc PostgreSQL PASS. Chi tiết trong BE memory.md. No migration cho tính năng này; phải đưa BE lên trước FE.
+- Hợp đồng/hướng dẫn: FE `docs/personal-notifications-ui.md`, BE `docs/personal-notifications.md` (đã link từ docs/frontend/10-notification.md).
