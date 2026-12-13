@@ -219,9 +219,9 @@ export function TreeNavigationPanel({
           {linking && (
             <div id="tree-navigation-forms" className="api-tree-navigation-forms">
               <p>
-                Muốn thành viên mở được cây của dòng họ khác từ hồ sơ này (ví dụ cây bên ngoại hay
-                nhà chồng): tạo mã mời rồi gửi cho chủ dòng họ bên kia. Khi họ chấp nhận, hồ sơ này
-                có nút mở cây bên kia.
+                Điểm đang chọn là {memberName} ở cây “{treeName}”. Để thành viên mở được cây của
+                dòng họ khác từ hồ sơ này, tạo mã rồi gửi cho chủ dòng họ bên kia. Bên nhận mở hồ sơ
+                làm điểm đến trước khi nhập mã và xác nhận.
               </p>
               <form onSubmit={(event) => void create(event)}>
                 <label htmlFor="navigation-label">Nhãn ở hồ sơ {memberName}</label>
