@@ -93,11 +93,15 @@ test('two real H2 clan owners approve a tree link, open it and revoke it', async
       },
       token,
     );
-  await person(sourceTree.id, source.accessToken, 'Người con gái nguồn');
-  await person(targetTree.id, target.accessToken, 'Người ở cây đích');
+  const sourcePoint = await person(sourceTree.id, source.accessToken, 'Người con gái nguồn');
+  const targetPoint = await person(targetTree.id, target.accessToken, 'Người ở cây đích');
+  const openSource = () =>
+    page.goto(`/tree?clanId=${sourceClan.id}&treeId=${sourceTree.id}&focus=${sourcePoint.id}`);
+  const openTarget = () =>
+    page.goto(`/tree?clanId=${targetClan.id}&treeId=${targetTree.id}&focus=${targetPoint.id}`);
 
   await uiLogin(page, sourceEmail, password, sourceName);
-  await page.getByRole('link', { name: 'Mở cây gia phả' }).click();
+  await openSource();
   await expect(page.getByRole('heading', { name: 'Gia phả liên kết' })).toBeVisible();
   await page.getByRole('button', { name: 'Liên kết với gia phả khác' }).click();
   await page.getByLabel('Nhãn ở hồ sơ Người con gái nguồn').fill('Xem gia phả bên chồng');
@@ -109,7 +113,7 @@ test('two real H2 clan owners approve a tree link, open it and revoke it', async
   await uiLogout(page);
 
   await uiLogin(page, targetEmail, password, targetName);
-  await page.getByRole('link', { name: 'Mở cây gia phả' }).click();
+  await openTarget();
   await page.getByRole('button', { name: 'Liên kết với gia phả khác' }).click();
   await page.getByLabel('Mã mời từ dòng họ khác').fill(code!);
   await page.getByRole('button', { name: 'Xem mã mời' }).click();
@@ -119,14 +123,14 @@ test('two real H2 clan owners approve a tree link, open it and revoke it', async
   await uiLogout(page);
 
   await uiLogin(page, sourceEmail, password, sourceName);
-  await page.getByRole('link', { name: 'Mở cây gia phả' }).click();
+  await openSource();
   await page.getByRole('link', { name: 'Xem gia phả bên chồng' }).click();
   await expect(page.getByRole('heading', { name: 'Gia phả liên kết' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Người ở cây đích' })).toBeVisible();
   await uiLogout(page);
 
   await uiLogin(page, targetEmail, password, targetName);
-  await page.getByRole('link', { name: 'Mở cây gia phả' }).click();
+  await openTarget();
   await page.getByRole('button', { name: 'Thu hồi quyền xem' }).click();
   await page
     .getByRole('dialog', { name: 'Thu hồi quyền xem cây?' })
@@ -136,6 +140,6 @@ test('two real H2 clan owners approve a tree link, open it and revoke it', async
   await uiLogout(page);
 
   await uiLogin(page, sourceEmail, password, sourceName);
-  await page.getByRole('link', { name: 'Mở cây gia phả' }).click();
+  await openSource();
   await expect(page.getByRole('link', { name: 'Xem gia phả bên chồng' })).toHaveCount(0);
 });
