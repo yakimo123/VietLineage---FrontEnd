@@ -4,14 +4,17 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches:
+      - main
+      - 'codex/**'
+      - 'feature/**'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: vercel-build-${{ github.event.pull_request.number || github.ref }}
+  group: vercel-build-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -50,17 +53,17 @@ jobs:
         run: npm install --global vercel@69.5.0
 
       - name: Pull preview settings
-        if: ${{ github.event_name != 'push' }}
+        if: ${{ github.ref != 'refs/heads/main' }}
         run: vercel pull --yes --environment=preview --git-branch="$VERCEL_GIT_BRANCH" --token="$VERCEL_TOKEN"
 
       - name: Build preview
-        if: ${{ github.event_name != 'push' }}
+        if: ${{ github.ref != 'refs/heads/main' }}
         run: vercel build --token="$VERCEL_TOKEN"
 
       - name: Pull production settings
-        if: ${{ github.event_name == 'push' }}
+        if: ${{ github.ref == 'refs/heads/main' }}
         run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
 
       - name: Build production
-        if: ${{ github.event_name == 'push' }}
+        if: ${{ github.ref == 'refs/heads/main' }}
         run: vercel build --prod --token="$VERCEL_TOKEN"
