@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/shared/api/client';
-import { partnershipTexts } from '@/features/backend-members/labels';
+import { parentKindTexts, partnershipTexts } from '@/features/backend-members/labels';
 import { backendWorkspaceRepository } from '@/features/backend-workspace/repository';
 import type { BackendNode, ClanMember } from '@/features/backend-workspace/model';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
@@ -11,6 +11,9 @@ import { genealogyRepository } from './repository';
 import '@/features/family-records/family-records.css';
 
 type Tree = { id: number; name: string };
+type Direction = 'SPOUSE' | 'PARENT' | 'CHILD';
+type ParentKind = NonNullable<NativeRelationship['parentageKind']>;
+type ParentRole = NonNullable<NativeRelationship['parentRole']>;
 type Partnership = NonNullable<NativeRelationship['partnershipState']>;
 
 function TreePersonField({
@@ -225,19 +228,35 @@ function CrossTreeDialog({
   const client = useQueryClient();
   const lock = useRef(false);
   const [target, setTarget] = useState<ClanMember | null>(null);
+  const [direction, setDirection] = useState<Direction>('SPOUSE');
+  const [parentKind, setParentKind] = useState<ParentKind>('BIOLOGICAL');
+  const [parentRole, setParentRole] = useState<ParentRole>('UNSPECIFIED');
   const [partnership, setPartnership] = useState<Partnership>('ACTIVE');
+  const [otherParent, setOtherParent] = useState<ClanMember | null>(null);
   const [note, setNote] = useState('');
   const targets = trees.filter((tree) => tree.id !== treeId);
-  const valid = Boolean(target && note.trim());
+  const spouse = direction === 'SPOUSE';
+  const needsOtherParent = !spouse && parentKind === 'BIOLOGICAL';
+  const parent = direction === 'CHILD' ? target?.member : person;
+  const child = direction === 'CHILD' ? person : target?.member;
+  const blocked = [person.id, ...(target ? [target.member.id] : [])];
+  const valid = Boolean(
+    target &&
+    note.trim() &&
+    (!needsOtherParent || (otherParent && !blocked.includes(otherParent.member.id))),
+  );
   const mutation = useMutation({
     mutationFn: async () => {
       if (!target || !valid) throw new Error('Hãy chọn đủ hồ sơ và ghi căn cứ trước khi lưu.');
       await genealogyRepository.member(treeId, person.id);
       return genealogyRepository.createClanRelationship(clanId, {
-        fromMemberId: person.id,
-        toMemberId: target.member.id,
-        relationshipType: 'SPOUSE',
-        partnershipState: partnership,
+        fromMemberId: spouse ? person.id : parent!.id,
+        toMemberId: spouse ? target.member.id : child!.id,
+        relationshipType: spouse ? 'SPOUSE' : 'PARENT_CHILD',
+        parentageKind: spouse ? null : parentKind,
+        parentRole: spouse ? null : parentRole,
+        otherParentId: needsOtherParent ? otherParent!.member.id : null,
+        partnershipState: spouse ? partnership : null,
         visibility: 'MEMBERS_ONLY',
         status: 'ACCEPTED',
         sourceNote: note.trim(),
@@ -250,7 +269,11 @@ function CrossTreeDialog({
       lock.current = false;
     },
   });
-  const confirmation = target && `${person.fullName} và ${target.member.fullName} là vợ chồng.`;
+  const confirmation =
+    target &&
+    (spouse
+      ? `${person.fullName} và ${target.member.fullName} là vợ chồng.`
+      : `${parent?.fullName} là cha/mẹ của ${child?.fullName}.`);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -312,24 +335,91 @@ function CrossTreeDialog({
             trees={targets}
             label="Điểm nối ở cây kia"
             value={target}
-            onChange={setTarget}
+            onChange={(entry) => {
+              setTarget(entry);
+              setOtherParent(null);
+            }}
             excluded={[person.id]}
             disabled={mutation.isPending}
           />
           <label>
-            Tình trạng hôn phối
+            Quan hệ
             <select
-              value={partnership}
-              onChange={(event) => setPartnership(event.target.value as Partnership)}
+              value={direction}
               disabled={mutation.isPending}
+              onChange={(event) => {
+                setDirection(event.target.value as Direction);
+                setOtherParent(null);
+              }}
             >
-              {Object.entries(partnershipTexts).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
+              <option value="SPOUSE">Hai người là vợ chồng</option>
+              <option value="PARENT">Người đang xem là cha hoặc mẹ</option>
+              <option value="CHILD">Người đang xem là con</option>
             </select>
           </label>
+          {spouse ? (
+            <label>
+              Tình trạng hôn phối
+              <select
+                value={partnership}
+                onChange={(event) => setPartnership(event.target.value as Partnership)}
+                disabled={mutation.isPending}
+              >
+                {Object.entries(partnershipTexts).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <>
+              <label>
+                Loại cha mẹ – con
+                <select
+                  value={parentKind}
+                  onChange={(event) => setParentKind(event.target.value as ParentKind)}
+                  disabled={mutation.isPending}
+                >
+                  {Object.entries(parentKindTexts).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      Con {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Vai trò của {parent?.fullName || 'người làm cha/mẹ'}
+                <select
+                  value={parentRole}
+                  onChange={(event) => setParentRole(event.target.value as ParentRole)}
+                  disabled={mutation.isPending}
+                >
+                  <option value="UNSPECIFIED">Chưa xác định</option>
+                  <option value="FATHER">Cha</option>
+                  <option value="MOTHER">Mẹ</option>
+                </select>
+              </label>
+              {needsOtherParent && target && (
+                <>
+                  <p>
+                    Quan hệ huyết thống cần chọn cha hoặc mẹ còn lại đã có quan hệ hôn phối được xác
+                    nhận với {parent?.fullName}.
+                  </p>
+                  <TreePersonField
+                    userId={userId}
+                    clanId={clanId}
+                    trees={trees}
+                    label="Cha hoặc mẹ còn lại"
+                    value={otherParent}
+                    onChange={setOtherParent}
+                    excluded={blocked}
+                    disabled={mutation.isPending}
+                  />
+                </>
+              )}
+            </>
+          )}
           <label>
             Căn cứ xác nhận quan hệ
             <textarea
