@@ -2538,6 +2538,7 @@ function TreeWorkspace({
                   ) : (
                     <>
                       <TreeNavigationPanel
+                        key={`navigation:${treeId}:${selected.id}`}
                         userId={userId}
                         clanId={clan.id}
                         treeId={treeId}
