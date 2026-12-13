@@ -249,4 +249,26 @@ test('links two trees in one clan and preserves both existing family edges', asy
   );
   expect(after.pathEdges.map(({ id }) => id)).toEqual(expect.arrayContaining([left.id, right.id]));
   expect(after.pathEdges).toHaveLength(3);
+
+  const minh = await member(first.id, 'Phạm Minh An');
+  const ha = await member(second.id, 'Vũ Thu Hà');
+  await page.goto(`/tree?clanId=${clan.id}&treeId=${second.id}&focus=${ha.id}`);
+  await page.getByRole('button', { name: 'Nối quan hệ giữa hai cây' }).click();
+  await dialog
+    .getByRole('combobox', { name: 'Cây của điểm nối ở cây kia' })
+    .selectOption(String(first.id));
+  await dialog
+    .getByRole('combobox', { name: 'Điểm nối ở cây kia', exact: true })
+    .selectOption(String(minh.id));
+  await dialog
+    .getByRole('textbox', { name: 'Căn cứ xác nhận quan hệ' })
+    .fill('Hồ sơ kết hôn hư cấu để thử qua hai cây.');
+  await expect(dialog).toContainText('Vũ Thu Hà và Phạm Minh An là vợ chồng.');
+  await dialog.getByRole('button', { name: 'Lưu quan hệ' }).click();
+  await expect(dialog.getByText('Đã nối quan hệ.')).toBeVisible();
+  const spousePath = await lookup(ha.id, minh.id);
+  expect(spousePath.pathEdges).toHaveLength(1);
+  expect(spousePath.pathNodes.map(({ id }) => id)).toEqual(
+    expect.arrayContaining([ha.id, minh.id]),
+  );
 });
