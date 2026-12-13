@@ -27,10 +27,18 @@ export function TreePersonField({
 }) {
   const labelId = useId();
   const [treeId, setTreeId] = useState<number | undefined>();
+  const [draft, setDraft] = useState('');
+  const [search, setSearch] = useState('');
   const members = useQuery({
-    queryKey: ['api', userId, 'cross-tree-picker', clanId, treeId],
+    queryKey: ['api', userId, 'cross-tree-picker', clanId, treeId, search],
     queryFn: async ({ signal }) => {
-      const result = await backendWorkspaceRepository.clanMembers(clanId, '', 0, treeId, signal);
+      const result = await backendWorkspaceRepository.clanMembers(
+        clanId,
+        search,
+        0,
+        treeId,
+        signal,
+      );
       if (result.pageNumber !== 0 || result.content.some((entry) => entry.treeId !== treeId))
         throw new Error('Danh sách hồ sơ không thuộc cây được chọn.');
       return result;
@@ -45,6 +53,9 @@ export function TreePersonField({
     value && !options.some(({ member }) => member.id === value.member.id)
       ? [value, ...options]
       : options;
+  function find() {
+    setSearch(draft.trim());
+  }
   return (
     <fieldset className="api-cross-tree-picker" aria-labelledby={labelId} disabled={disabled}>
       <legend id={labelId}>{label}</legend>
@@ -55,6 +66,8 @@ export function TreePersonField({
           value={treeId ?? ''}
           onChange={(event) => {
             setTreeId(Number(event.target.value) || undefined);
+            setDraft('');
+            setSearch('');
             onChange(null);
           }}
         >
@@ -68,6 +81,23 @@ export function TreePersonField({
       </label>
       {treeId !== undefined && (
         <>
+          <label>
+            Tìm {label.toLowerCase()}
+            <input
+              type="search"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  find();
+                }
+              }}
+            />
+          </label>
+          <button className="button button-secondary" type="button" onClick={find}>
+            Tìm hồ sơ
+          </button>
           {members.isPending ? (
             <p role="status">Đang tải hồ sơ…</p>
           ) : members.isError ? (
