@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   assertOwnedLoopback,
+  apiLogin,
   call,
   fixtureEmail,
   register,
@@ -23,6 +24,13 @@ test.use({
 });
 test.setTimeout(180_000);
 const password = 'NavigationTest2026!';
+const useVerifiedFixtures = process.env.PLAYWRIGHT_TREE_NAVIGATION_FIXTURE_LOGIN === 'true';
+const ownerEmail = (side: string) =>
+  useVerifiedFixtures ? `fe-nav-${side}@example.test` : fixtureEmail();
+const ownerAccount = (request: Parameters<typeof register>[0], email: string, name: string) =>
+  useVerifiedFixtures
+    ? apiLogin(request, email, password)
+    : register(request, email, password, name);
 
 test.beforeAll(async ({ baseURL, request }) => {
   assertOwnedLoopback(baseURL);
@@ -35,11 +43,11 @@ test('two real H2 clan owners approve a tree link, open it and revoke it', async
   page,
   request,
 }) => {
-  const sourceEmail = fixtureEmail();
-  const targetEmail = fixtureEmail();
-  const source = await register(request, sourceEmail, password, 'Chủ dòng họ nguồn thử');
-  const target = await register(request, targetEmail, password, 'Chủ dòng họ đích thử');
-  const suffix = suffixOf(sourceEmail);
+  const sourceEmail = ownerEmail('source');
+  const targetEmail = ownerEmail('target');
+  const source = await ownerAccount(request, sourceEmail, 'Chủ dòng họ nguồn thử');
+  const target = await ownerAccount(request, targetEmail, 'Chủ dòng họ đích thử');
+  const suffix = suffixOf(fixtureEmail());
   const sourceName = `Dòng họ nguồn ${suffix}`;
   const targetName = `Dòng họ đích ${suffix}`;
   const sourceClan = await call<{ id: number }>(
