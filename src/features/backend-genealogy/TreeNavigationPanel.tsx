@@ -282,6 +282,7 @@ export function TreeNavigationPanel({
                     Thành viên đang hoạt động của dòng họ {preview.sourceClanName} sẽ xem được cây
                     này, kể cả các hồ sơ chỉ thành viên dòng họ được xem. Họ không sửa được gì.
                   </p>
+                  <p>Hai cây giữ riêng hồ sơ và quan hệ đã có. Mã mời chỉ cấp quyền mở cây.</p>
                   <button
                     className="button button-primary"
                     type="button"
