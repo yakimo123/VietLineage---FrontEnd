@@ -3,6 +3,18 @@ import { answer, expectPlainWords, go, recording, serve, signIn } from '../suppo
 
 test.skip(process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true', 'API contract replay only.');
 
+test('the owner can start a same-clan relationship from the selected profile', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  await serve(page, rec);
+  await signIn(page, rec);
+  await go(page, '/tree?focus=9');
+  await page.getByRole('button', { name: 'Nối quan hệ giữa hai cây' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Nối quan hệ giữa hai cây' });
+  await expect(dialog).toContainText('Lê Đình Hòa');
+  await expect(dialog).toContainText('Hai cây giữ nguyên hồ sơ và quan hệ đã có.');
+});
+
 test('opens an approved other-clan tree read-only and removes the link after revocation', async ({
   page,
 }, testInfo) => {
