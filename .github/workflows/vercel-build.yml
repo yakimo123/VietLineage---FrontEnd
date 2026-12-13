@@ -1,0 +1,66 @@
+name: Vercel build
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vercel-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Vercel project
+    # Secrets are unavailable to forked pull requests, so leave those builds to the regular CI.
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_GIT_BRANCH: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check Vercel credentials
+        shell: bash
+        run: |
+          missing=()
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+            if [[ -z "${!name:-}" ]]; then
+              missing+=("$name")
+            fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            printf '::error::Add these GitHub Actions secrets before running this workflow: %s\n' "${missing[*]}"
+            exit 1
+          fi
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@69.5.0
+
+      - name: Pull preview settings
+        if: ${{ github.event_name != 'push' }}
+        run: vercel pull --yes --environment=preview --git-branch="$VERCEL_GIT_BRANCH" --token="$VERCEL_TOKEN"
+
+      - name: Build preview
+        if: ${{ github.event_name != 'push' }}
+        run: vercel build --token="$VERCEL_TOKEN"
+
+      - name: Pull production settings
+        if: ${{ github.event_name == 'push' }}
+        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+      - name: Build production
+        if: ${{ github.event_name == 'push' }}
+        run: vercel build --prod --token="$VERCEL_TOKEN"
