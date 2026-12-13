@@ -2210,14 +2210,28 @@ function TreeWorkspace({
                       <Info size={15} />
                       Cách đọc sơ đồ
                     </summary>
-                    <p>
-                      Bấm một thẻ để mở các thao tác. Rê chuột hoặc dùng phím Tab để làm nổi bật gia
-                      đình của người đó. Nét vàng chỉ dòng trực hệ lên tổ tiên. Trái tim nối cặp vợ
-                      chồng. Đường đứt biểu thị quan hệ nuôi dưỡng hoặc pháp lý. Bấm thẻ viền đứt để
-                      tới hồ sơ đang hiển thị ở nhánh khác.
-                      {numbered?.founder &&
-                        ` “Đời thứ” tính từ ${numbered.founder.fullName}, người đứng đầu cây; người kết hôn vào dòng họ mang đời của vợ hoặc chồng, còn gia đình bên thông gia không đánh số đời.`}
-                    </p>
+                    <div className="api-tree-reading-note">
+                      <p>
+                        Bấm một thẻ để mở các thao tác. Rê chuột hoặc dùng phím Tab để làm nổi bật
+                        gia đình của người đó. Nét vàng chỉ dòng trực hệ lên tổ tiên. Trái tim nối
+                        cặp vợ chồng. Đường đứt biểu thị quan hệ nuôi dưỡng hoặc pháp lý. Bấm thẻ
+                        viền đứt để tới hồ sơ đang hiển thị ở nhánh khác.
+                      </p>
+                      <p>
+                        <strong>Đời thứ. </strong>
+                        Đời 1 là người đứng đầu cây
+                        {numbered?.founder ? ` (${numbered.founder.fullName})` : ''}. Con trực hệ ở
+                        đời tiếp theo. Người kết hôn vào dòng họ được hiển thị cùng đời với vợ hoặc
+                        chồng. Gia đình bên thông gia có thể không có số đời trên cây này.
+                      </p>
+                      <p>
+                        <strong>Cách gọi theo người được chọn. </strong>
+                        Tính ngược theo quan hệ cha mẹ: 1 bậc là cha mẹ, 2 bậc là ông bà, 3 bậc là
+                        cụ hoặc ông bà cố (tằng tổ), 4 bậc là kỵ hoặc ông bà sơ (cao tổ). Cách gọi
+                        có thể khác theo vùng và nếp từng họ. Dùng Tra xưng hô để xem đường quan hệ
+                        giữa hai người.
+                      </p>
+                    </div>
                   </details>
                 </div>
               </div>

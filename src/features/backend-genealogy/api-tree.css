@@ -840,12 +840,14 @@
   font-weight: 500;
   list-style: none;
 }
-.api-tree-reading > p {
+.api-tree-reading-note {
   position: absolute;
   top: 26px;
   right: 0;
   z-index: 10;
-  width: 260px;
+  width: min(360px, calc(100vw - 48px));
+  max-height: min(370px, 50dvh);
+  overflow: auto;
   margin: 0;
   padding: 14px;
   border: 1px solid #d8cebc;
@@ -855,6 +857,12 @@
   font-size: 12px;
   white-space: normal;
   box-shadow: 0 8px 20px #012d1d15;
+}
+.api-tree-reading-note > p {
+  margin: 0;
+}
+.api-tree-reading-note > p + p {
+  margin-top: 8px;
 }
 
 /* ---------- Phase 2A: Deceased Grayscale, View Switch, Quick Filters, Kinship & Directory ---------- */
