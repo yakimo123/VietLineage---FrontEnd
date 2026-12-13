@@ -42,6 +42,21 @@ export const genealogyRepository = {
       relationshipSchema,
       json(body),
     );
+    // The server stores spouses in canonical ID order, regardless of how they were picked.
+    const matches =
+      result.fromMemberId === body.fromMemberId && result.toMemberId === body.toMemberId;
+    const reversed =
+      body.relationshipType === 'SPOUSE' &&
+      result.toMemberId === body.fromMemberId &&
+      result.fromMemberId === body.toMemberId;
+    if (
+      (!matches && !reversed) ||
+      result.relationshipType !== body.relationshipType ||
+      result.status !== 'ACCEPTED'
+    )
+      throw new Error(
+        'Máy chủ trả về quan hệ khác với lựa chọn. Hãy kiểm tra lại trước khi lưu lần nữa.',
+      );
     return result;
   },
   async members(treeId: number, page: number, signal?: AbortSignal) {
