@@ -58,6 +58,22 @@
 .api-tree-navigation-code p {
   margin: 0;
 }
+.api-cross-tree-picker {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--gold-border);
+  border-radius: 8px;
+}
+.api-cross-tree-picker label {
+  display: grid;
+  gap: 4px;
+}
+.api-cross-tree-picker > button {
+  justify-self: start;
+}
 .api-tree-page .genealogy-page-heading {
   margin-bottom: 8px;
   gap: 8px 12px;
