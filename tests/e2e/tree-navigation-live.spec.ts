@@ -143,3 +143,67 @@ test('two real H2 clan owners approve a tree link, open it and revoke it', async
   await openSource();
   await expect(page.getByRole('link', { name: 'Xem gia phả bên chồng' })).toHaveCount(0);
 });
+
+test('links two trees in one clan and preserves both existing family edges', async ({
+  page,
+  request,
+}) => {
+  const email = ownerEmail('same');
+  const account = await ownerAccount(request, email, 'Chủ dòng họ thử quan hệ liên cây');
+  const suffix = suffixOf(fixtureEmail());
+  const clanName = `Dòng họ hai cây ${suffix}`;
+  const token = account.accessToken;
+  const clan = await call<{ id: number }>(
+    request,
+    '/clans',
+    'POST',
+    { name: clanName, code: `TNC-${suffix}` },
+    token,
+  );
+  const tree = (name: string) =>
+    call<{ id: number }>(request, '/family-trees', 'POST', { clanId: clan.id, name }, token);
+  const first = await tree('Cây Chi trưởng');
+  const second = await tree('Cây Chi thứ');
+  const member = (familyTreeId: number, fullName: string) =>
+    call<{ id: number }>(
+      request,
+      '/family-members',
+      'POST',
+      {
+        familyTreeId,
+        fullName,
+        gender: 'UNKNOWN',
+        lifeStatus: 'ALIVE',
+        visibility: 'MEMBERS_ONLY',
+        names: [],
+      },
+      token,
+    );
+  const binh = await member(first.id, 'Nguyễn Văn Bình');
+  const chi = await member(second.id, 'Nguyễn Bảo Chi');
+
+  await uiLogin(page, email, password, clanName);
+  await page.goto(`/tree?clanId=${clan.id}&treeId=${first.id}&focus=${binh.id}`);
+  await page.getByRole('button', { name: 'Nối quan hệ giữa hai cây' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Nối quan hệ giữa hai cây' });
+  await expect(dialog).toContainText('Nguyễn Văn Bình');
+  await dialog
+    .getByLabel('Cây của điểm nối ở cây kia', { exact: true })
+    .selectOption(String(second.id));
+  await dialog
+    .getByRole('combobox', { name: 'Điểm nối ở cây kia', exact: true })
+    .selectOption(String(chi.id));
+  await dialog.getByRole('combobox', { name: 'Quan hệ', exact: true }).selectOption('PARENT');
+  await dialog.getByRole('combobox', { name: 'Loại cha mẹ – con' }).selectOption('ADOPTIVE');
+  await dialog
+    .getByRole('textbox', { name: 'Căn cứ xác nhận quan hệ' })
+    .fill('Hồ sơ nhận nuôi mẫu để thử liên kết giữa hai cây.');
+  await expect(dialog).toContainText('Nguyễn Văn Bình là cha/mẹ của Nguyễn Bảo Chi');
+  const saved = page.waitForResponse(
+    (res) =>
+      res.request().method() === 'POST' && res.url().endsWith(`/clans/${clan.id}/relationships`),
+  );
+  await dialog.getByRole('button', { name: 'Lưu quan hệ' }).click();
+  expect((await saved).status()).toBe(201);
+  await expect(dialog.getByText('Đã nối quan hệ.')).toBeVisible();
+});
