@@ -160,5 +160,11 @@ test.describe('on a projector-height screen', () => {
     await page.evaluate(() => window.scrollTo({ top: 50, behavior: 'instant' }));
     await page.setViewportSize({ width: 1290, height: 720 });
     await expect.poll(async () => Math.abs((await height()) - before)).toBeLessThanOrEqual(1);
+    await page.getByText('Cách đọc sơ đồ', { exact: true }).click();
+    const note = page.locator('.api-tree-reading-note');
+    await expect(note).toBeInViewport({ ratio: 1 });
+    await expect(note).toContainText('Đời 1 là người đứng đầu cây');
+    await expect(note).toContainText('ông bà cố (tằng tổ)');
+    await expect(note).toContainText('ông bà sơ (cao tổ)');
   });
 });
