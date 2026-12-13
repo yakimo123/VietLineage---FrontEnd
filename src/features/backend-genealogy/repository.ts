@@ -35,6 +35,15 @@ function inTree<T extends { familyTreeId: number }>(value: T, treeId: number) {
   return value;
 }
 export const genealogyRepository = {
+  async createClanRelationship(clanId: number, input: RelationshipInput) {
+    const body = relationshipInputSchema.parse(input);
+    const result = await apiDataRequest(
+      `/clans/${serverId.parse(clanId)}/relationships`,
+      relationshipSchema,
+      json(body),
+    );
+    return result;
+  },
   async members(treeId: number, page: number, signal?: AbortSignal) {
     const result = await apiDataRequest(
       `/family-members?familyTreeId=${serverId.parse(treeId)}&page=${page}&size=20`,
