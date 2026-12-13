@@ -147,7 +147,7 @@ test('two real H2 clan owners approve a tree link, open it and revoke it', async
 test('links two trees in one clan and preserves both existing family edges', async ({
   page,
   request,
-}) => {
+}, testInfo) => {
   const email = ownerEmail('same');
   const account = await ownerAccount(request, email, 'Chủ dòng họ thử quan hệ liên cây');
   const suffix = suffixOf(fixtureEmail());
@@ -179,8 +179,38 @@ test('links two trees in one clan and preserves both existing family edges', asy
       },
       token,
     );
+  const an = await member(first.id, 'Nguyễn Văn An');
   const binh = await member(first.id, 'Nguyễn Văn Bình');
   const chi = await member(second.id, 'Nguyễn Bảo Chi');
+  const dung = await member(second.id, 'Nguyễn Văn Dũng');
+  const connect = (fromMemberId: number, toMemberId: number) =>
+    call<{ id: number }>(
+      request,
+      `/clans/${clan.id}/relationships`,
+      'POST',
+      {
+        fromMemberId,
+        toMemberId,
+        relationshipType: 'PARENT_CHILD',
+        parentageKind: 'ADOPTIVE',
+        parentRole: 'UNSPECIFIED',
+        episode: 'adoption',
+        sourceNote: 'Dữ liệu thử trên H2.',
+        visibility: 'MEMBERS_ONLY',
+      },
+      token,
+    );
+  const left = await connect(an.id, binh.id);
+  const right = await connect(chi.id, dung.id);
+  const lookup = (from: number, to: number) =>
+    call<{ status: string; pathNodes: { id: number }[]; pathEdges: { id: number }[] }>(
+      request,
+      `/clans/${clan.id}/kinship?settingsTreeId=${first.id}&fromMemberId=${from}&toMemberId=${to}&mode=FAMILY&maxDepth=20&maxPaths=5`,
+      'GET',
+      undefined,
+      token,
+    );
+  expect((await lookup(an.id, dung.id)).status).not.toBe('RESOLVED');
 
   await uiLogin(page, email, password, clanName);
   await page.goto(`/tree?clanId=${clan.id}&treeId=${first.id}&focus=${binh.id}`);
@@ -199,6 +229,8 @@ test('links two trees in one clan and preserves both existing family edges', asy
     .getByRole('textbox', { name: 'Căn cứ xác nhận quan hệ' })
     .fill('Hồ sơ nhận nuôi mẫu để thử liên kết giữa hai cây.');
   await expect(dialog).toContainText('Nguyễn Văn Bình là cha/mẹ của Nguyễn Bảo Chi');
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await dialog.screenshot({ path: testInfo.outputPath('cross-tree-confirm-1280x720.png') });
   const saved = page.waitForResponse(
     (res) =>
       res.request().method() === 'POST' && res.url().endsWith(`/clans/${clan.id}/relationships`),
@@ -206,4 +238,15 @@ test('links two trees in one clan and preserves both existing family edges', asy
   await dialog.getByRole('button', { name: 'Lưu quan hệ' }).click();
   expect((await saved).status()).toBe(201);
   await expect(dialog.getByText('Đã nối quan hệ.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Kiểm tra đường quan hệ' }).click();
+  await expect(dialog).toContainText('Nguyễn Văn Bình → Nguyễn Bảo Chi');
+  const after = await lookup(an.id, dung.id);
+  // The seeded adoptive edges omit parent roles. The server can still return the path when
+  // the vocabulary resolver cannot assign a single kinship term to it.
+  expect(['RESOLVED', 'AMBIGUOUS']).toContain(after.status);
+  expect(after.pathNodes.map(({ id }) => id)).toEqual(
+    expect.arrayContaining([an.id, binh.id, chi.id, dung.id]),
+  );
+  expect(after.pathEdges.map(({ id }) => id)).toEqual(expect.arrayContaining([left.id, right.id]));
+  expect(after.pathEdges).toHaveLength(3);
 });
