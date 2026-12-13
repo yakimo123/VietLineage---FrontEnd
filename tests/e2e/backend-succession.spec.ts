@@ -222,7 +222,10 @@ test('member has no succession shortcuts or succession reads in settings and not
   page,
 }) => {
   const rec = recording('member');
-  const traffic = await serve(page, rec);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const traffic = await serve(page, rec, {
+    'GET /notifications/inbox': answer(200, { ...paged([]), unreadCount: 0 }),
+  });
   await signIn(page, rec);
   for (const path of ['/settings/privacy', '/notifications']) {
     await go(page, path);
