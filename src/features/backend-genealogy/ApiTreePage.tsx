@@ -94,6 +94,7 @@ import { PlanLimit } from '@/features/backend-subscription/PlanLimit';
 import { subscriptionKeys } from '@/features/backend-subscription/queries';
 
 import { TreeNavigationPanel } from './TreeNavigationPanel';
+import { CrossTreeRelationship } from './CrossTreeRelationship';
 import { filterTreeGraph } from './tree-filter';
 import {
   FOLD_FROM_GENERATION,
@@ -2562,6 +2563,17 @@ function TreeWorkspace({
                         memberIds={graph.data.nodes.map((node) => node.id)}
                         owner={owner}
                       />
+                      {owner && !selected.archived && (
+                        <CrossTreeRelationship
+                          key={`relationship:${treeId}:${selected.id}`}
+                          userId={userId}
+                          clanId={clan.id}
+                          treeId={treeId}
+                          treeName={treeName}
+                          trees={trees}
+                          person={selected}
+                        />
+                      )}
                       {selected.archived && owner ? (
                         <Link
                           className="button button-primary"
