@@ -29,17 +29,18 @@ export function TreePersonField({
   const [treeId, setTreeId] = useState<number | undefined>();
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
   const members = useQuery({
-    queryKey: ['api', userId, 'cross-tree-picker', clanId, treeId, search],
+    queryKey: ['api', userId, 'cross-tree-picker', clanId, treeId, search, page],
     queryFn: async ({ signal }) => {
       const result = await backendWorkspaceRepository.clanMembers(
         clanId,
         search,
-        0,
+        page,
         treeId,
         signal,
       );
-      if (result.pageNumber !== 0 || result.content.some((entry) => entry.treeId !== treeId))
+      if (result.pageNumber !== page || result.content.some((entry) => entry.treeId !== treeId))
         throw new Error('Danh sách hồ sơ không thuộc cây được chọn.');
       return result;
     },
@@ -55,6 +56,7 @@ export function TreePersonField({
       : options;
   function find() {
     setSearch(draft.trim());
+    setPage(0);
   }
   return (
     <fieldset className="api-cross-tree-picker" aria-labelledby={labelId} disabled={disabled}>
@@ -68,6 +70,7 @@ export function TreePersonField({
             setTreeId(Number(event.target.value) || undefined);
             setDraft('');
             setSearch('');
+            setPage(0);
             onChange(null);
           }}
         >
@@ -130,6 +133,27 @@ export function TreePersonField({
                   ))}
                 </select>
               </label>
+              {(page > 0 || !members.data.last) && (
+                <div className="inline-actions">
+                  <button
+                    type="button"
+                    className="button button-ghost"
+                    disabled={page === 0}
+                    onClick={() => setPage(page - 1)}
+                  >
+                    Trang trước
+                  </button>
+                  <span>Trang {page + 1}</span>
+                  <button
+                    type="button"
+                    className="button button-ghost"
+                    disabled={members.data.last}
+                    onClick={() => setPage(page + 1)}
+                  >
+                    Trang sau
+                  </button>
+                </div>
+              )}
             </>
           )}
         </>
