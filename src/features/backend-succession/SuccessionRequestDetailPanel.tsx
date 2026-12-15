@@ -98,7 +98,7 @@ export function SuccessionRequestDetailPanel({
 
   const handleMutationError = (err: unknown) => {
     setActionError(err);
-    if (err instanceof ApiError && err.status === 409) {
+    if (err instanceof ApiError && (err.status === 403 || err.status === 409)) {
       void client.invalidateQueries({ queryKey: successionKeys.all(userId, clanId) });
     }
   };
@@ -176,7 +176,7 @@ export function SuccessionRequestDetailPanel({
     ? `Chức danh đứng đầu chi: ${branch ? `${branch.name} (${branch.treeName})` : `Chi #${request.branchId}`}`
     : 'Chủ dòng họ (toàn hệ thống)';
   const mutable = isMutableSuccessionStatus(request.status);
-  const hasFullDetails = request.triggerType !== null || request.description !== null;
+  const hasFullDetails = request.triggerType != null || request.description != null;
   const isRequester = me === request.requesterUserId;
   const isCandidate = me === request.candidateUserId;
   const isHolder = me === request.holderUserId;
@@ -657,12 +657,15 @@ export function SuccessionRequestDetailPanel({
         />
       )}
 
-      {modal?.kind === 'confirm' && (
+      {modal?.kind === 'confirm' && canIndependentReview && request.authorityCurrent && (
         <CouncilConfirmDialog
           clanId={clanId}
           request={request}
           initialDecision={modal.initialDecision}
           onClose={() => setModal(null)}
+          onStale={() =>
+            void client.invalidateQueries({ queryKey: successionKeys.all(userId, clanId) })
+          }
           onSaved={(updated, decision) => {
             setModal(null);
             void syncAfterMutation(
@@ -790,12 +793,14 @@ function CouncilConfirmDialog({
   request,
   initialDecision,
   onClose,
+  onStale,
   onSaved,
 }: {
   clanId: number;
   request: SuccessionRequest;
   initialDecision: ConfirmDecision;
   onClose: () => void;
+  onStale: () => void;
   onSaved: (updated: SuccessionRequest, decision: ConfirmDecision) => void;
 }) {
   const [decision, setDecision] = useState<ConfirmDecision>(initialDecision);
@@ -819,6 +824,9 @@ function CouncilConfirmDialog({
         reason: reason.trim() || undefined,
       }),
     onSuccess: (updated) => onSaved(updated, decision),
+    onError: (error) => {
+      if (error instanceof ApiError && (error.status === 403 || error.status === 409)) onStale();
+    },
   });
 
   return (

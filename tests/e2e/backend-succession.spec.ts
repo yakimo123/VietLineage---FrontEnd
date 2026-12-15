@@ -46,6 +46,47 @@ const currentCouncilTerm = {
   ],
 };
 
+test('succession tabs have their own layout before and after opening administration', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  await serve(page, rec, {
+    'GET /clans/3/committee-terms': answer(200, [currentCouncilTerm]),
+    'GET /clans/3/succession/requests': answer(200, paged([])),
+  });
+  await signIn(page, rec);
+  await go(page, '/succession');
+  const tabs = page.getByRole('tablist', { name: 'Khu vực kế nhiệm và chuyển giao dự phòng' });
+  await expect(tabs.getByRole('tab')).toHaveCount(4);
+  await expect(page.getByText('(01/01/2026 – 31/12/2028)', { exact: false })).toBeVisible();
+  const current = tabs.getByRole('tab', { selected: true });
+  const appearance = () =>
+    current.evaluate((tab) => ({
+      height: tab.getBoundingClientRect().height,
+      border: getComputedStyle(tab).borderBottomColor,
+    }));
+  const before = await appearance();
+  expect(before.height).toBeGreaterThanOrEqual(44);
+  await go(page, '/administration/activity');
+  await go(page, '/succession');
+  expect(await appearance()).toEqual(before);
+  await current.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs.getByRole('tab', { selected: true })).toBeFocused();
+  for (const [width, height] of [
+    [1280, 720],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(tabs).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+    await page.screenshot({ path: info.outputPath(`succession-${width}.png`) });
+  }
+});
+
 test('owner configures primary & backup designation and appoints initial branch head at 1280x720', async ({
   page,
 }) => {
