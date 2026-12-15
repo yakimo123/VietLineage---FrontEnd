@@ -320,7 +320,7 @@ test('Excel requires an explicit historical attestation for the exact reviewed f
   await expect(
     dialog.getByText('Cần xác nhận hôn phối lịch sử giữa các mã trong tệp: A – B.'),
   ).toBeVisible();
-  const accept = dialog.getByRole('checkbox', { name: /Tôi đã đối chiếu nguồn/ });
+  const accept = dialog.getByRole('checkbox', { name: /Đây là dữ liệu cũ, tôi đã kiểm lại/ });
   await expect(accept).not.toBeChecked();
   await expect(dialog.getByRole('button', { name: 'Nhập vào cây', exact: true })).toBeDisabled();
   await accept.check();

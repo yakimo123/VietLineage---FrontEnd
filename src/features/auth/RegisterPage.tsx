@@ -10,6 +10,7 @@ import {
 } from './schemas';
 import { authApi } from './api/auth-api';
 import { isMockMode } from '@/shared/config/env';
+import { ApiError } from '@/shared/api/client';
 import { useSession } from './session';
 import { focusFirstInvalidControl } from './form-focus';
 import { useAuthAttempt } from './use-auth-attempt';
@@ -59,7 +60,14 @@ export function RegisterPage() {
         setSubmittedEmail(input.email);
       }
     } catch (error) {
-      if (attempt.isCurrent())
+      if (!attempt.isCurrent()) return;
+      if (
+        error instanceof ApiError &&
+        error.status === 409 &&
+        error.errorCode === 'DUPLICATE_RESOURCE'
+      )
+        setErrors({ email: 'Email này đã có tài khoản. Đăng nhập hoặc chọn Quên mật khẩu.' });
+      else
         setFailure(
           error instanceof Error ? error.message : 'Chưa tạo được tài khoản. Hãy thử lại.',
         );
@@ -68,8 +76,10 @@ export function RegisterPage() {
       if (mounted.current) setPending(false);
     }
   }
-  const change = (key: keyof typeof values, value: string | boolean) =>
+  const change = (key: keyof typeof values, value: string | boolean) => {
     setValues((previous) => ({ ...previous, [key]: value }));
+    if (errors[key]) setErrors((previous) => ({ ...previous, [key]: '' }));
+  };
   return (
     <AuthPanel>
       {submittedEmail ? (

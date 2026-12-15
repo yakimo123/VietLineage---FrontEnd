@@ -374,10 +374,7 @@ export function BranchDetailDrawer({
             {owner && (
               <section className="api-branch-section" aria-label="Quyền quản lý trưởng chi">
                 <h4>Quyền quản lý trưởng chi</h4>
-                <p>
-                  Cho phép trưởng chi sửa gia phả, tạo sự kiện và gửi thông báo trong phạm vi chi
-                  được giao.
-                </p>
+                <p>Trên web, màn hình riêng cho trưởng chi đang hoàn thiện.</p>
                 <Badge tone={branch.managementEnabled ? 'green' : 'neutral'}>
                   {branch.managementEnabled ? 'Đã cấp quyền' : 'Chưa cấp quyền'}
                 </Badge>

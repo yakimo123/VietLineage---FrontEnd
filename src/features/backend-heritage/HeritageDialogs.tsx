@@ -12,6 +12,7 @@ import {
   Video,
 } from 'lucide-react';
 import { checkImage } from '@/shared/api/image-upload';
+import { readImageFile } from '@/shared/lib/image-file';
 import { useNativeCommand } from '@/features/backend-common';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import { PanelDialog } from '@/features/backend-workspace/PanelDialog';
@@ -198,28 +199,43 @@ export function UploadDialog({
   const [caption, setCaption] = useState('');
   const [problem, setProblem] = useState('');
   const [running, setRunning] = useState(false);
+  const [checking, setChecking] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const inputId = useId();
   useEffect(() => () => abort.current?.abort(), []);
   const ready = uploads.filter((item) => !item.problem && item.state === 'waiting');
   const finished =
     uploads.length > 0 && uploads.every((item) => item.state !== 'waiting' || item.problem);
-  function choose(files: FileList | null) {
-    const list = [...(files ?? [])];
+  async function choose(list: File[]) {
     if (!list.length) return;
+    setChecking(true);
     setProblem(
       list.length > MAX_BATCH
         ? `Mỗi lần chọn tối đa ${MAX_BATCH} ảnh; đã giữ ${MAX_BATCH} ảnh đầu.`
         : '',
     );
-    setUploads(
-      list.slice(0, MAX_BATCH).map((file, index) => ({
-        key: `${index}-${file.name}-${file.size}`,
-        file,
-        problem: checkImage(file, 'MEDIA_ASSET'),
-        state: 'waiting',
-      })),
-    );
+    try {
+      const next: Upload[] = [];
+      for (const file of list.slice(0, MAX_BATCH)) {
+        let problem = file.size ? checkImage(file, 'MEDIA_ASSET') : null;
+        if (!problem) {
+          try {
+            await readImageFile(file);
+          } catch (error) {
+            problem = error instanceof Error ? error.message : 'Chưa đọc được ảnh.';
+          }
+        }
+        next.push({
+          key: `${next.length}-${file.name}-${file.size}`,
+          file,
+          problem,
+          state: 'waiting',
+        });
+      }
+      setUploads(next);
+    } finally {
+      setChecking(false);
+    }
   }
   async function send() {
     const text = captionSchema.safeParse(caption);
@@ -275,9 +291,9 @@ export function UploadDialog({
             type="file"
             accept="image/jpeg,image/png,image/webp"
             multiple
-            disabled={running}
+            disabled={running || checking}
             onChange={(event) => {
-              choose(event.currentTarget.files);
+              void choose(Array.from(event.currentTarget.files ?? []));
               event.currentTarget.value = '';
             }}
           />
@@ -338,14 +354,16 @@ export function UploadDialog({
             <button
               type="button"
               className="button button-primary"
-              disabled={running || !ready.length}
+              disabled={running || checking || !ready.length}
               onClick={() => void send()}
             >
               {running
                 ? 'Đang tải lên…'
-                : ready.length > 1
-                  ? `Tải ${ready.length} ảnh lên`
-                  : 'Tải ảnh lên'}
+                : checking
+                  ? 'Đang kiểm tra ảnh…'
+                  : ready.length > 1
+                    ? `Tải ${ready.length} ảnh lên`
+                    : 'Tải ảnh lên'}
             </button>
           )}
         </div>

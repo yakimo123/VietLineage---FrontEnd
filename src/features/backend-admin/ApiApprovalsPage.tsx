@@ -106,8 +106,8 @@ function ProcessingTabs({
   reportCount,
 }: {
   section: 'proposals' | 'reports';
-  proposalCount?: number;
-  reportCount?: number;
+  proposalCount?: number | string;
+  reportCount?: number | string;
 }) {
   return (
     <div
@@ -138,9 +138,11 @@ function ProcessingTabs({
 function Approvals({ treeId, section }: { treeId: number; section: 'proposals' | 'reports' }) {
   const { clanId } = useActiveClan();
   const reportQueue = useReportQueue(clanId, true);
-  const reportCount = reportQueue.data?.pages
-    .flatMap((page) => page.content)
-    .filter((item) => item.status === 'PENDING' || item.status === 'REVIEWING').length;
+  const reportCount = reportQueue.isError
+    ? '—'
+    : reportQueue.data?.pages
+        .flatMap((page) => page.content)
+        .filter((item) => item.status === 'PENDING' || item.status === 'REVIEWING').length;
   if (section === 'reports') {
     return (
       <div className="administration-page">
@@ -156,7 +158,13 @@ function Approvals({ treeId, section }: { treeId: number; section: 'proposals' |
   return <ProposalApprovals treeId={treeId} reportCount={reportCount} />;
 }
 
-function ProposalApprovals({ treeId, reportCount }: { treeId: number; reportCount?: number }) {
+function ProposalApprovals({
+  treeId,
+  reportCount,
+}: {
+  treeId: number;
+  reportCount?: number | string;
+}) {
   const { userId, clanId, refresh } = useActiveClan();
   const [params] = useSearchParams();
   const requested = Number(params.get('proposal')) || null;
@@ -264,7 +272,9 @@ function ProposalApprovals({ treeId, reportCount }: { treeId: number; reportCoun
       <div className="api-approvals-bar">
         <ProcessingTabs
           section="proposals"
-          proposalCount={all.filter((item) => item.status === 'PENDING').length}
+          proposalCount={
+            proposals.isError ? '—' : all.filter((item) => item.status === 'PENDING').length
+          }
           reportCount={reportCount}
         />
         <div
@@ -284,7 +294,9 @@ function ProposalApprovals({ treeId, reportCount }: { treeId: number; reportCoun
               onClick={() => setTab(value)}
             >
               {label}
-              <span>{all.filter((item) => item.status === value).length}</span>
+              <span>
+                {proposals.isError ? '—' : all.filter((item) => item.status === value).length}
+              </span>
             </button>
           ))}
           {tabGlide.pill}

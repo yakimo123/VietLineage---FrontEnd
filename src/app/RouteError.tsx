@@ -10,7 +10,8 @@ export function isChunkLoadError(error: unknown): boolean {
       : typeof error === 'string'
         ? error
         : '';
-  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError|Loading chunk/i.test(
+  // The built site fetches a page's stylesheet before its script, so that one fails first.
+  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError|Loading chunk|Unable to preload CSS/i.test(
     message,
   );
 }
@@ -40,9 +41,11 @@ function writeReloadPath(value: string | null) {
 export function RouteError() {
   const error = useRouteError();
   const chunkError = isChunkLoadError(error);
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
   const currentPath =
     typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '';
-  const shouldAutoReload = chunkError && Boolean(currentPath) && readReloadPath() !== currentPath;
+  const shouldAutoReload =
+    !offline && chunkError && Boolean(currentPath) && readReloadPath() !== currentPath;
 
   useEffect(() => {
     if (!shouldAutoReload) return;
@@ -51,8 +54,8 @@ export function RouteError() {
   }, [shouldAutoReload, currentPath]);
 
   useEffect(() => {
-    if (!shouldAutoReload) console.error('VietLineage route error', error);
-  }, [shouldAutoReload, error]);
+    if (!shouldAutoReload && !offline) console.error('VietLineage route error', error);
+  }, [shouldAutoReload, offline, error]);
 
   if (shouldAutoReload) {
     return (
@@ -64,16 +67,20 @@ export function RouteError() {
   }
 
   const routeStatus = isRouteErrorResponse(error) ? error.status : null;
-  const title = chunkError
-    ? 'Mất kết nối khi mở trang'
-    : routeStatus === 404
-      ? 'Không tìm thấy trang này'
-      : 'Có lỗi khi hiển thị trang này';
-  const description = chunkError
-    ? 'Không thể tải nội dung trang. Hãy kiểm tra kết nối mạng rồi bấm Tải lại. Dữ liệu đã lưu không bị ảnh hưởng.'
-    : routeStatus === 404
-      ? 'Đường dẫn có thể đã thay đổi hoặc không còn tồn tại.'
-      : `Trang gặp sự cố bất ngờ${routeStatus ? ` (mã ${routeStatus})` : ''}. Hãy tải lại trang hoặc quay về Bảng điều khiển.`;
+  const title = offline
+    ? 'Mất kết nối mạng'
+    : chunkError
+      ? 'Mất kết nối khi mở trang'
+      : routeStatus === 404
+        ? 'Không tìm thấy trang này'
+        : 'Có lỗi khi hiển thị trang này';
+  const description = offline
+    ? 'Kiểm tra Wi-Fi rồi bấm Tải lại.'
+    : chunkError
+      ? 'Không thể tải nội dung trang. Hãy kiểm tra kết nối mạng rồi bấm Tải lại. Dữ liệu đã lưu không bị ảnh hưởng.'
+      : routeStatus === 404
+        ? 'Đường dẫn có thể đã thay đổi hoặc không còn tồn tại.'
+        : `Trang gặp sự cố bất ngờ${routeStatus ? ` (mã ${routeStatus})` : ''}. Hãy tải lại trang hoặc quay về Bảng điều khiển.`;
 
   return (
     <main className="empty-state" role="alert">
