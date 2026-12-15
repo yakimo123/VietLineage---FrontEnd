@@ -245,7 +245,7 @@
   color: var(--muted);
   font-size: 12px;
 }
-.api-date-parts .input {
+.api-date-parts input.input {
   width: 58px;
   min-height: 40px;
   padding-inline: 8px;
@@ -299,7 +299,7 @@
   display: grid;
   gap: 4px;
 }
-.api-date-qualifier .select {
+.api-date-qualifier select.select {
   min-height: 40px;
   min-width: 170px;
 }
@@ -314,7 +314,7 @@
   flex: 1 1 240px;
   gap: 4px;
 }
-.api-date-note .input {
+.api-date-note input.input {
   min-height: 38px;
 }
 .api-date-kept {
@@ -833,7 +833,7 @@ img.avatar {
 }
 
 /* N10: 720p density for /members so first data row lands <= 300px */
-.api-members-page .page-heading {
+div.api-members-page .page-heading {
   margin-bottom: 10px;
   align-items: center;
 }
@@ -930,7 +930,7 @@ img.avatar {
   font-size: 12.5px;
   white-space: nowrap;
 }
-.api-members-meta {
+div.api-members-meta {
   margin: 0 0 8px;
   gap: 8px 16px;
   flex-wrap: wrap;

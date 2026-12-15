@@ -194,7 +194,7 @@ function Permissions() {
       >
         {tab === 'members' ? (
           <section className="card api-permission-surface">
-            <div className="api-members-toolbar">
+            <div className="api-permissions-toolbar">
               <label className="admin-search">
                 <Search size={18} />
                 <input
@@ -301,7 +301,7 @@ function Permissions() {
                             <strong>{roleText(role?.code, role?.name ?? row.roleName)}</strong>
                             <small>
                               {row.joinedAt
-                                ? `Tham gia ${formatServerDateTime(row.joinedAt)?.split(' · ')[0]}`
+                                ? `Tham gia ${formatServerDateTime(row.joinedAt, 'utc')?.split(' · ')[0]}`
                                 : ''}
                             </small>
                           </td>
@@ -465,7 +465,7 @@ function InvitationsPanel() {
                       {invitationTexts[item.status]}
                     </Badge>
                   </td>
-                  <td>{formatServerDateTime(item.expiredAt) ?? '—'}</td>
+                  <td>{formatServerDateTime(item.expiredAt, 'utc') ?? '—'}</td>
                   <td>
                     {item.status === 'PENDING' ? (
                       <span className="api-invite-code">
@@ -564,7 +564,7 @@ function InviteDialog({
       : sent.some((item) => item.status === 'ACCEPTED')
         ? 'Người dùng email này đã tham gia dòng họ.'
         : pending
-          ? `Email này đã có lời mời đang chờ (hết hạn ${formatServerDateTime(pending.expiredAt)?.split(' · ')[0] ?? 'sau 7 ngày'}). Hãy gửi lại mã cũ:`
+          ? `Email này đã có lời mời đang chờ (hết hạn ${formatServerDateTime(pending.expiredAt, 'utc')?.split(' · ')[0] ?? 'sau 7 ngày'}). Hãy gửi lại mã cũ:`
           : null;
   const valid = isEmailAddress(email) && !conflict;
   return (

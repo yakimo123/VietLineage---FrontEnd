@@ -88,7 +88,7 @@
   padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
 }
-.kinship-overrides-heading h3 {
+header.kinship-overrides-heading h3 {
   margin: 0;
   font-size: 16px;
   color: var(--green);

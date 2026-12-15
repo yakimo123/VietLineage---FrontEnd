@@ -42,7 +42,7 @@
   gap: 28px;
   margin: 0;
 }
-.api-website-status dd {
+section.api-website-status dd {
   font-size: 18px;
 }
 
@@ -4662,7 +4662,7 @@ html:has(.api-site-stage.is-full) {
   background: rgb(255 253 247 / 86%);
   box-shadow: 0 10px 26px rgb(80 44 10 / 8%);
 }
-.api-clan-tree-scroll {
+div.api-clan-tree-scroll {
   display: flex;
   height: clamp(420px, calc(100vh - 235px), 680px);
   padding: 20px;
@@ -5688,7 +5688,7 @@ html:has(.api-site-stage.is-full) {
   border-color: var(--cs-gold);
   background: var(--tree-focus-bg);
 }
-.api-clan-tree-section .tree-person > .avatar {
+.api-clan-tree-section button.tree-person > .avatar {
   background: var(--tree-avatar);
   color: var(--tree-avatar-ink);
 }
@@ -5698,7 +5698,10 @@ html:has(.api-site-stage.is-full) {
 .api-clan-tree-section .tree-person:not(.tree-person--focus) .tree-person-copy > span {
   color: var(--tree-card-muted);
 }
-.api-clan-tree-section .tree-person-copy i {
+.api-clan-tree-section
+  .tree-person:not(.tree-person--focus)
+  .tree-person-copy
+  i:not(.tree-status-deceased) {
   background: var(--tree-card-ink);
 }
 .api-clan-tree-section .tree-lineage {
@@ -5707,7 +5710,7 @@ html:has(.api-site-stage.is-full) {
 .api-clan-tree-section .tree-lineage--selected {
   stroke: var(--tree-line-selected);
 }
-.api-clan-tree-section .tree-marriage-line {
+.api-clan-tree-section path.tree-marriage-line {
   stroke: var(--tree-marriage);
 }
 .api-clan-tree-section .tree-spouse-divider {
@@ -5717,7 +5720,7 @@ html:has(.api-site-stage.is-full) {
 .api-clan-tree-section .api-tree-heart {
   background: var(--tree-heart-bg);
 }
-.api-clan-tree-section .api-tree-heart {
+.api-clan-tree-section span.api-tree-heart {
   color: var(--tree-marriage);
 }
 .api-clan-tree-section .api-guest-tree-member {
