@@ -668,3 +668,25 @@
   cursor: default;
   opacity: 0.6;
 }
+.reauthenticate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: #15251e;
+}
+.reauthenticate-dialog {
+  position: static;
+  width: min(100% - 32px, 480px);
+}
+.reauthenticate-dialog form {
+  display: grid;
+  gap: 14px;
+}
+.reauthenticate-dialog .dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}

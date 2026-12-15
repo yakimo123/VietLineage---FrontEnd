@@ -85,7 +85,12 @@ export function LoginPage() {
             onSubmit={(event) => {
               event.preventDefault();
               if (mutation.isPending) return;
-              const parsed = loginSchema.safeParse(values);
+              const submitted = new FormData(event.currentTarget);
+              const parsed = loginSchema.safeParse({
+                ...values,
+                identifier: submitted.get('identifier'),
+                password: submitted.get('login-password'),
+              });
               if (!parsed.success) {
                 setErrors(firstFieldErrors(parsed.error.issues));
                 focusFirstInvalidControl(event.currentTarget);
@@ -105,6 +110,7 @@ export function LoginPage() {
                 <Mail size={18} aria-hidden="true" />
                 <input
                   id="login-identifier"
+                  name="identifier"
                   className="input"
                   type="email"
                   autoComplete="username"

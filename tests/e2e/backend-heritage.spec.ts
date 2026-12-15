@@ -246,10 +246,16 @@ test('the owner creates an album and adds a picture through signed storage only'
   const upload = page.getByRole('dialog', { name: 'Tải ảnh lên' });
   await upload.locator('input[type=file]').setInputFiles([
     { name: 'Ông bà nội.jpg', mimeType: 'image/jpeg', buffer: picture },
+    { name: 'trang-web.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('<html>Ảnh giả</html>') },
+    { name: 'anh-rong.jpg', mimeType: 'image/jpeg', buffer: Buffer.alloc(0) },
     { name: 'gia-pha.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') },
   ]);
   await expect(upload.getByRole('list', { name: 'Ảnh đã chọn' })).toContainText(
     'Chọn ảnh JPG, PNG hoặc WebP.',
+  );
+  await expect(upload.getByRole('list', { name: 'Ảnh đã chọn' })).toContainText('Tệp ảnh rỗng');
+  await expect(upload.getByRole('list', { name: 'Ảnh đã chọn' })).toContainText(
+    'Tệp không phải ảnh hợp lệ',
   );
   await upload.getByLabel('Chú thích chung (không bắt buộc)').fill('Ông bà nội ngày cưới');
   await upload.getByRole('button', { name: 'Tải ảnh lên', exact: true }).click();
