@@ -53,11 +53,13 @@ import {
   formatGenealogyDate,
   type BackendEdge,
   type BackendGraph,
+  type BackendNode,
 } from '@/features/backend-workspace/model';
-import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
+import { problemKind, WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import { clanShortName } from '@/features/backend-workspace/ClanChooser';
 import { ApiFamilyCanvas, memberDomId } from './ApiFamilyCanvas';
 import { lifeLabels } from './tree-text';
+import { completeFamilySource, panelFamily } from './panel-family';
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
@@ -710,7 +712,6 @@ function TreeWorkspace({
   );
   const [arranging, setArranging] = useState(false);
   const [cardDragging, setCardDragging] = useState(false);
-  const [legendOpen, setLegendOpen] = useState(false);
   const menuSequence = useRef(0);
   const [menuReady, setMenuReady] = useState<number | null>(null);
   const [menu, setMenu] = useState<{
@@ -755,6 +756,19 @@ function TreeWorkspace({
   const selected = nodes?.find((node) => node.id === focusId);
   const [panelOpen, setPanelOpen] = useState(
     focusFromUrl !== null && readingScope.kind === 'overview',
+  );
+  const fullFamilySource =
+    selected && wholeGraph.isSuccess && !wholeGraph.isPlaceholderData
+      ? completeFamilySource(wholeGraph.data, selected.id)
+      : undefined;
+  const familyScope = selected
+    ? ({ focusMemberId: selected.id, direction: 'FAMILY', depth: 1 } as const)
+    : null;
+  const ownFamily = useTreeGraph(
+    panelOpen && selected && !selected.archived && !fullFamilySource && !wholeGraph.isLoading
+      ? treeId
+      : undefined,
+    familyScope,
   );
   useEffect(() => {
     if (focusFromUrl !== null && readingScope.kind === 'overview') setPanelOpen(true);
@@ -1337,18 +1351,40 @@ function TreeWorkspace({
       : '50% 50%';
     playZoom(drawing, intent.from / zoom, origin);
   }, [zoom, layout]);
-  const family = selected && graph.data ? familyOf(graph.data, selected.id) : null;
-  // Partners are counted on the whole tree: one outside a branch view still counts.
-  const partnersComplete =
-    wholeGraph.isSuccess && !wholeGraph.isPlaceholderData && !isPartial(wholeGraph.data);
+  const familyRead = selected
+    ? panelFamily(selected.id, selected.archived ? graph.data : fullFamilySource, ownFamily)
+    : null;
+  const family = familyRead && 'family' in familyRead ? familyRead.family : null;
+  const familyLimited = familyRead?.status === 'limited';
+  const missingRelative =
+    familyRead?.status === 'error'
+      ? 'Chưa tải được'
+      : familyRead?.status === 'loading'
+        ? 'Đang tải…'
+        : familyLimited
+          ? 'Chưa tải hết'
+          : 'Chưa ghi nhận';
   const partnerCount = (memberId: number) => {
+    if (memberId === selected?.id && family && !selected.archived)
+      return family.partners.length || (familyRead?.status === 'ready' ? 0 : undefined);
     const source = wholeGraph.data ?? graph.data;
     if (!source) return undefined;
     const count = familyOf(source, memberId).partners.length;
     // None found in a partial read is not “none”: the usual order stays then.
-    return count > 0 || partnersComplete ? count : undefined;
+    return count > 0 || (selected?.id === memberId && fullFamilySource) ? count : undefined;
   };
   const addSpouseFirst = selected ? spouseFirst(partnerCount(selected.id)) : false;
+  const relativeLink = (node: BackendNode, suffix = '') => {
+    const name = node.fullName + suffix;
+    if (layout?.people.some((person) => person.node.id === node.id))
+      return (
+        <button type="button" onClick={() => find(node.id)}>
+          {name}
+        </button>
+      );
+    return node.archived && !owner ? name : <Link to={`/members/${node.id}`}>{name}</Link>;
+  };
+  const moreRelatives = ' và có thể còn nữa';
   // Under the account's key so saving a profile elsewhere refreshes this panel too.
   // Non-owner members never query detail on a redacted archived connector node (spec §5.3).
   const detail = useQuery({
@@ -1449,18 +1485,38 @@ function TreeWorkspace({
     );
   };
 
+  const scopeNavigator = branchProbe.data?.supported !== false && (
+    <TreeScopeNavigator
+      treeId={treeId}
+      treeName={treeName}
+      scope={readingScope}
+      rootName={
+        branchStartMemberId === null
+          ? undefined
+          : nodes?.find((node) => node.id === branchStartMemberId)?.fullName
+      }
+      open={branchDirectoryOpen}
+      onOpenChange={setBranchDirectoryOpen}
+      onScope={goReadingScope}
+      onExpand={openBranchInContext}
+      onLocate={openBranchInContext}
+      onBack={readingHistory.length ? backReadingScope : undefined}
+      busy={updating}
+    />
+  );
+
   return (
     <div className="genealogy-page api-tree-page">
       <header className="genealogy-page-heading">
         <div className="api-tree-heading-info">
           <h1>Cây gia phả</h1>
-          <p>
+          <p className="api-tree-summary" role="status">
             Dòng họ {clanShortName(clanName)} · {treeName} ·{' '}
             {graph.isPending
               ? 'Đang tải dữ liệu gia phả…'
               : graph.isError
                 ? 'Chưa tải được dữ liệu gia phả'
-                : `${graph.data.nodes.length} người đang hiển thị${partialGraph ? ' · còn phần chưa tải' : ''}`}
+                : `${graph.data.nodes.length} người đang hiển thị${graph.data.limitReached || branchCanvas.projected?.limitReached ? ' · Đang chạm giới hạn tải: Còn phần chưa tải' : partialGraph ? ' · Còn phần chưa tải' : ''}`}
           </p>
         </div>
         <div className="inline-actions">
@@ -1546,7 +1602,7 @@ function TreeWorkspace({
               </MoreActions>
               <button
                 type="button"
-                className="button button-primary"
+                className="button button-primary api-tree-heading-add"
                 onClick={() => showMemberDialog(true)}
               >
                 <Plus size={17} />
@@ -1556,27 +1612,22 @@ function TreeWorkspace({
           )}
         </div>
       </header>
-      {branchProbe.data?.supported !== false && (
-        <TreeScopeNavigator
-          treeId={treeId}
-          treeName={treeName}
-          scope={readingScope}
-          rootName={
-            branchStartMemberId === null
-              ? undefined
-              : nodes?.find((node) => node.id === branchStartMemberId)?.fullName
-          }
-          open={branchDirectoryOpen}
-          onOpenChange={setBranchDirectoryOpen}
-          onScope={goReadingScope}
-          onExpand={openBranchInContext}
-          onLocate={openBranchInContext}
-          onBack={readingHistory.length ? backReadingScope : undefined}
-          busy={updating}
-        />
-      )}
+      {graph.isPending && readingScope.kind !== 'overview' && scopeNavigator}
       {graph.isPending ? (
         <PageSkeleton variant="tree" label="Đang tải cây gia phả…" heading={false} />
+      ) : graph.isError && rootBranchId !== null && problemKind(graph.error) === 'missing' ? (
+        <EmptyState
+          title="Không tìm thấy chi này"
+          action={
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => chooseScopeMode('all')}
+            >
+              Xem cả cây
+            </button>
+          }
+        />
       ) : graph.isError ? (
         <>
           <WorkspaceProblem
@@ -1628,6 +1679,7 @@ function TreeWorkspace({
       ) : (
         <section className="genealogy-workspace card">
           <div className="genealogy-toolbar">
+            {scopeNavigator}
             {/* Type part of a name (accents optional); picking someone shows them at 100 %. */}
             <div className="genealogy-search">
               <MemberPicker
@@ -1642,9 +1694,6 @@ function TreeWorkspace({
                 }}
               />
             </div>
-            <span className="genealogy-clan-label" title={treeName}>
-              {treeName}
-            </span>
             <div className="genealogy-canvas-actions">
               {selected && branchProbe.data?.supported !== false && (
                 <button
@@ -1831,162 +1880,296 @@ function TreeWorkspace({
               <SavedMark size={16} /> {branchFeedback}
             </p>
           )}
-          {inBranchMode && viewMode === 'diagram' && branchCanvas.projected && (
-            <div
-              className={`api-branch-scope-bar${
-                branchCanvas.projected.limitReached ? ' is-limit' : ''
-              }`}
-              role="region"
-              aria-label="Phạm vi xem theo chi"
-            >
-              <div className="api-branch-scope-summary" role="status">
-                <GitBranch size={15} aria-hidden="true" />
-                <span>
-                  {branchCanvas.projected.limitReached && <strong>Đang chạm giới hạn tải: </strong>}
-                  <strong>Đang hiển thị {branchCanvas.projected.graph.nodes.length} người</strong> ·
-                  Gốc + {branchOverviewDepth} thế hệ
-                  {branchCanvas.projected.openBranchIds.length > 0
-                    ? ` · Đang mở ${branchCanvas.projected.openBranchIds.length} chi`
-                    : ''}
-                  {branchCanvas.projected.hasMore || branchCanvas.projected.limitReached
-                    ? ' · Còn phần chưa tải, sơ đồ này chưa phải toàn bộ cây'
-                    : ' · Đủ phạm vi đang chọn'}
-                  .
-                </span>
-              </div>
-              <details className="api-branch-options">
-                <summary>Chi đang mở và tùy chọn hiển thị</summary>
-                <BranchNavigation
-                  view={branchCanvas.projected}
-                  expanding={branchCanvas.expandingIds}
-                  onToggle={toggleCanvasBranch}
-                />
-                <div className="api-branch-scope-controls">
-                  <label>
-                    <span>Độ sâu tổng quan</span>
-                    <select
-                      className="select"
-                      aria-label="Độ sâu tổng quan theo chi"
-                      value={branchOverviewDepth}
-                      onChange={(event) => setBranchOverviewDepth(Number(event.target.value))}
-                    >
-                      {[2, 3, 5, 8, 12, 20].map((val) => (
-                        <option key={val} value={val}>
-                          Gốc + {val} thế hệ (sâu {val})
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    <span>Mở mỗi chi</span>
-                    <select
-                      className="select"
-                      aria-label="Độ sâu mỗi lần mở chi"
-                      value={branchExpandDepth}
-                      onChange={(event) => setBranchExpandDepth(Number(event.target.value))}
-                    >
-                      {[2, 4, 6, 10].map((val) => (
-                        <option key={val} value={val}>
-                          Sâu {val} thế hệ
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {branchStartMemberId === null &&
-                    branchCanvas.projected.nextRootAfterId !== null && (
+          <div className="api-tree-display-bar">
+            {inBranchMode && viewMode === 'diagram' && branchCanvas.projected && (
+              <div
+                className="api-tree-scope-status"
+                role="region"
+                aria-label="Phạm vi xem theo chi"
+              >
+                <span>Gốc + {branchOverviewDepth} đời</span>
+                {branchCanvas.projected.openBranchIds.length > 0 && (
+                  <span>{branchCanvas.projected.openBranchIds.length} chi đang mở</span>
+                )}
+                <button
+                  type="button"
+                  className="text-link"
+                  popoverTarget="api-tree-display-options"
+                >
+                  Tùy chọn hiển thị
+                </button>
+                <div id="api-tree-display-options" className="api-tree-popover" popover="auto">
+                  <BranchNavigation
+                    view={branchCanvas.projected}
+                    expanding={branchCanvas.expandingIds}
+                    onToggle={toggleCanvasBranch}
+                  />
+                  <div className="api-branch-scope-controls">
+                    <label>
+                      <span>Độ sâu tổng quan</span>
+                      <select
+                        className="select"
+                        aria-label="Độ sâu tổng quan theo chi"
+                        value={branchOverviewDepth}
+                        onChange={(event) => setBranchOverviewDepth(Number(event.target.value))}
+                      >
+                        {[2, 3, 5, 8, 12, 20].map((val) => (
+                          <option key={val} value={val}>
+                            Gốc + {val} thế hệ (sâu {val})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>Mở mỗi chi</span>
+                      <select
+                        className="select"
+                        aria-label="Độ sâu mỗi lần mở chi"
+                        value={branchExpandDepth}
+                        onChange={(event) => setBranchExpandDepth(Number(event.target.value))}
+                      >
+                        {[2, 4, 6, 10].map((val) => (
+                          <option key={val} value={val}>
+                            Sâu {val} thế hệ
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {branchStartMemberId === null &&
+                      branchCanvas.projected.nextRootAfterId !== null && (
+                        <button
+                          type="button"
+                          className="button button-secondary"
+                          disabled={branchCanvas.loadingMoreRoots}
+                          onClick={() => void branchCanvas.loadMoreRoots()}
+                        >
+                          {branchCanvas.loadingMoreRoots
+                            ? 'Đang tải nhánh gốc…'
+                            : 'Tải thêm nhánh gốc khác'}
+                        </button>
+                      )}
+                    {selected &&
+                      (() => {
+                        const cont = branchCanvas.projected.continuationsByMember.get(selected.id);
+                        if (!cont) return null;
+                        const childBusy = branchCanvas.expandingMemberKeys.has(
+                          memberCursorKey(selected.id, 'CHILDREN'),
+                        );
+                        const partnerBusy = branchCanvas.expandingMemberKeys.has(
+                          memberCursorKey(selected.id, 'PARTNERS'),
+                        );
+                        return (
+                          <>
+                            {cont.childrenAfterRelationshipId !== null && (
+                              <button
+                                type="button"
+                                className="text-link"
+                                disabled={childBusy}
+                                onClick={() =>
+                                  void branchCanvas.expandMemberContinuation(
+                                    selected.id,
+                                    'CHILDREN',
+                                  )
+                                }
+                              >
+                                {childBusy
+                                  ? `Đang tải con của ${selected.fullName}…`
+                                  : `Tải tiếp con của ${selected.fullName}`}
+                              </button>
+                            )}
+                            {cont.partnersAfterRelationshipId !== null && (
+                              <button
+                                type="button"
+                                className="text-link"
+                                disabled={partnerBusy}
+                                onClick={() =>
+                                  void branchCanvas.expandMemberContinuation(
+                                    selected.id,
+                                    'PARTNERS',
+                                  )
+                                }
+                              >
+                                {partnerBusy
+                                  ? `Đang tải phối ngẫu…`
+                                  : `Tải tiếp phối ngẫu của ${selected.fullName}`}
+                              </button>
+                            )}
+                          </>
+                        );
+                      })()}
+                    {branchCanvas.projected.limitReached && branchMaxNodes < 1000 && (
                       <button
                         type="button"
                         className="button button-secondary"
-                        disabled={branchCanvas.loadingMoreRoots}
-                        onClick={() => void branchCanvas.loadMoreRoots()}
+                        onClick={() => {
+                          setBranchMaxNodes(1000);
+                          setBranchMaxEdges(4000);
+                        }}
                       >
-                        {branchCanvas.loadingMoreRoots
-                          ? 'Đang tải nhánh gốc…'
-                          : 'Tải thêm nhánh gốc khác'}
+                        Tăng giới hạn tải (1.000 người)
                       </button>
                     )}
-                  {selected &&
-                    (() => {
-                      const cont = branchCanvas.projected.continuationsByMember.get(selected.id);
-                      if (!cont) return null;
-                      const childBusy = branchCanvas.expandingMemberKeys.has(
-                        memberCursorKey(selected.id, 'CHILDREN'),
-                      );
-                      const partnerBusy = branchCanvas.expandingMemberKeys.has(
-                        memberCursorKey(selected.id, 'PARTNERS'),
-                      );
-                      return (
-                        <>
-                          {cont.childrenAfterRelationshipId !== null && (
-                            <button
-                              type="button"
-                              className="text-link"
-                              disabled={childBusy}
-                              onClick={() =>
-                                void branchCanvas.expandMemberContinuation(selected.id, 'CHILDREN')
-                              }
-                            >
-                              {childBusy
-                                ? `Đang tải con của ${selected.fullName}…`
-                                : `Tải tiếp con của ${selected.fullName}`}
-                            </button>
-                          )}
-                          {cont.partnersAfterRelationshipId !== null && (
-                            <button
-                              type="button"
-                              className="text-link"
-                              disabled={partnerBusy}
-                              onClick={() =>
-                                void branchCanvas.expandMemberContinuation(selected.id, 'PARTNERS')
-                              }
-                            >
-                              {partnerBusy
-                                ? `Đang tải phối ngẫu…`
-                                : `Tải tiếp phối ngẫu của ${selected.fullName}`}
-                            </button>
-                          )}
-                        </>
-                      );
-                    })()}
-                  {branchCanvas.projected.limitReached && branchMaxNodes < 1000 && (
-                    <button
-                      type="button"
-                      className="button button-secondary"
-                      onClick={() => {
-                        setBranchMaxNodes(1000);
-                        setBranchMaxEdges(4000);
-                      }}
-                    >
-                      Tăng giới hạn tải (1.000 người)
-                    </button>
-                  )}
-                  {selected && branchStartMemberId !== selected.id && (
-                    <button
-                      type="button"
-                      className="text-link"
-                      onClick={() => goReadingScope({ kind: 'member', id: selected.id })}
-                    >
-                      Xem tiếp từ {selected.fullName}
-                    </button>
-                  )}
-                  {branchStartMemberId !== null && (
-                    <button
-                      type="button"
-                      className="text-link"
-                      onClick={() => goReadingScope({ kind: 'overview' })}
-                    >
-                      Về gốc toàn cây
-                    </button>
-                  )}
-                  {branchCanvas.projected.openBranchIds.length > 0 && (
-                    <button type="button" className="text-link" onClick={branchCanvas.collapseAll}>
-                      Thu gọn tất cả chi
-                    </button>
-                  )}
+                    {selected && branchStartMemberId !== selected.id && (
+                      <button
+                        type="button"
+                        className="text-link"
+                        onClick={() => goReadingScope({ kind: 'member', id: selected.id })}
+                      >
+                        Xem tiếp từ {selected.fullName}
+                      </button>
+                    )}
+                    {branchStartMemberId !== null && (
+                      <button
+                        type="button"
+                        className="text-link"
+                        onClick={() => goReadingScope({ kind: 'overview' })}
+                      >
+                        Về gốc toàn cây
+                      </button>
+                    )}
+                    {branchCanvas.projected.openBranchIds.length > 0 && (
+                      <button
+                        type="button"
+                        className="text-link"
+                        onClick={branchCanvas.collapseAll}
+                      >
+                        Thu gọn tất cả chi
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </details>
+              </div>
+            )}
+            <div className="api-tree-legend-bar">
+              <button type="button" className="text-link" popoverTarget="api-tree-legend-items">
+                <Info size={14} aria-hidden="true" /> Chú thích
+              </button>
+              <div id="api-tree-legend-items" className="api-tree-popover" popover="auto">
+                <div className="genealogy-legend">
+                  <span>
+                    <i />
+                    Huyết thống
+                  </span>
+                  <span className="api-legend-marriage">
+                    <i />
+                    Hôn phối
+                  </span>
+                  <span className="api-legend-adoptive">
+                    <i />
+                    Nuôi dưỡng
+                  </span>
+                  {layout && layout.coParents.length > 0 && (
+                    <span className="api-legend-coparent">
+                      <i />
+                      Chưa ghi nhận hôn phối
+                    </span>
+                  )}
+                  {layout && layout.references.length > 0 && (
+                    <span className="api-legend-reference">
+                      <i />
+                      Đã có ở nhánh khác
+                    </span>
+                  )}
+                  {bloodline && !growing && (
+                    <span className="api-legend-bloodline">
+                      <i />
+                      Dòng trực hệ
+                    </span>
+                  )}
+                  <span className="api-legend-alive">
+                    <b />
+                    Đang sống
+                  </span>
+                  <span className="api-legend-deceased">
+                    <b />
+                    Đã mất
+                  </span>
+                  <div className="api-tree-quick-filters" role="group" aria-label="Lọc nhanh sơ đồ">
+                    <button
+                      type="button"
+                      className={`api-tree-filter-chip${hideProfilePhoto ? ' is-active' : ''}`}
+                      aria-pressed={hideProfilePhoto}
+                      onClick={toggleProfilePhoto}
+                    >
+                      {hideProfilePhoto ? 'Hiện ảnh hồ sơ' : 'Ẩn ảnh hồ sơ'}
+                    </button>
+                    {numbered && numbered.count >= 2 && (
+                      <label className="api-tree-gen-cap">
+                        <span className="sr-only">Giới hạn số đời</span>
+                        <select
+                          aria-label="Giới hạn số đời"
+                          value={maxGeneration ?? ''}
+                          onChange={(event) =>
+                            changeGenerationLimit(
+                              event.target.value ? Number(event.target.value) : null,
+                            )
+                          }
+                        >
+                          <option value="">Tất cả đời</option>
+                          {Array.from(
+                            { length: Math.min(numbered.count, 10) - 1 },
+                            (_, idx) => idx + 2,
+                          ).map((gen) => (
+                            <option key={gen} value={gen}>
+                              Đến Đời {gen}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {(hideSpouses || maxGeneration !== null) && (
+                      <button
+                        type="button"
+                        className="api-tree-filter-clear"
+                        onClick={() => {
+                          setHideSpouses(false);
+                          changeGenerationLimit(null);
+                        }}
+                      >
+                        Xóa lọc
+                      </button>
+                    )}
+                  </div>
+                  <details className="api-tree-reading">
+                    <summary>
+                      <Info size={15} />
+                      Cách đọc sơ đồ
+                    </summary>
+                    <div className="api-tree-reading-note">
+                      <p id="api-tree-canvas-hint">
+                        Trỏ vào một người để thấy cha mẹ, vợ chồng và con · Bấm vào thẻ để xem thông
+                        tin &amp; thao tác · Kéo nền hoặc dùng phím mũi tên để di chuyển cây.
+                      </p>
+                      <p>
+                        Phân cấp chi không thay thế đường nối cha mẹ – con. Bấm một thẻ để mở các
+                        thao tác. Rê chuột hoặc dùng phím Tab để làm nổi bật gia đình của người đó.
+                        Nét vàng chỉ dòng trực hệ lên tổ tiên. Trái tim nối cặp vợ chồng. Đường đứt
+                        biểu thị quan hệ nuôi dưỡng hoặc pháp lý. Bấm thẻ viền đứt để tới hồ sơ đang
+                        hiển thị ở nhánh khác.
+                      </p>
+                      <p>
+                        <strong>Đời thứ. </strong>
+                        Đời 1 là người đứng đầu cây
+                        {numbered?.founder ? ` (${numbered.founder.fullName})` : ''}. Con trực hệ ở
+                        đời tiếp theo. Người kết hôn vào dòng họ được hiển thị cùng đời với vợ hoặc
+                        chồng. Gia đình bên thông gia có thể không có số đời trên cây này.
+                      </p>
+                      <p>
+                        <strong>Cách gọi theo người được chọn. </strong>
+                        Tính ngược theo quan hệ cha mẹ: 1 bậc là cha mẹ, 2 bậc là ông bà, 3 bậc là
+                        cụ hoặc ông bà cố (tằng tổ), 4 bậc là kỵ hoặc ông bà sơ (cao tổ). Cách gọi
+                        có thể khác theo vùng và nếp từng họ. Dùng Tra xưng hô để xem đường quan hệ
+                        giữa hai người.
+                      </p>
+                      {!!layout?.otherRelations && (
+                        <p>{layout.otherRelations} quan hệ khác được ghi trong hồ sơ chi tiết.</p>
+                      )}
+                    </div>
+                  </details>
+                </div>
+              </div>
             </div>
-          )}
+          </div>
           {inBranchMode && branchCanvas.sliceNotice && (
             <p className="api-tree-arrangement-notice" role="status">
               {branchCanvas.sliceNotice}
@@ -2116,132 +2299,6 @@ function TreeWorkspace({
           )}
           <div className={`genealogy-body${panelOpen && selected ? '' : ' is-panel-closed'}`}>
             <div className="genealogy-canvas-area">
-              <div className={`api-tree-legend-bar${legendOpen ? ' is-open' : ''}`}>
-                <button
-                  type="button"
-                  className="api-tree-legend-toggle"
-                  aria-expanded={legendOpen}
-                  aria-controls="api-tree-legend-items"
-                  onClick={() => setLegendOpen((open) => !open)}
-                >
-                  <Info size={14} aria-hidden="true" />
-                  {legendOpen ? 'Ẩn chú thích sơ đồ' : 'Chú thích & cách đọc sơ đồ'}
-                </button>
-                <div id="api-tree-legend-items" className="genealogy-legend">
-                  <span>
-                    <i />
-                    Huyết thống
-                  </span>
-                  <span className="api-legend-marriage">
-                    <i />
-                    Hôn phối
-                  </span>
-                  <span className="api-legend-adoptive">
-                    <i />
-                    Nuôi dưỡng
-                  </span>
-                  {layout && layout.coParents.length > 0 && (
-                    <span className="api-legend-coparent">
-                      <i />
-                      Chưa ghi nhận hôn phối
-                    </span>
-                  )}
-                  {layout && layout.references.length > 0 && (
-                    <span className="api-legend-reference">
-                      <i />
-                      Đã có ở nhánh khác
-                    </span>
-                  )}
-                  {bloodline && !growing && (
-                    <span className="api-legend-bloodline">
-                      <i />
-                      Dòng trực hệ
-                    </span>
-                  )}
-                  <span className="api-legend-alive">
-                    <b />
-                    Đang sống
-                  </span>
-                  <span className="api-legend-deceased">
-                    <b />
-                    Đã mất
-                  </span>
-                  <div className="api-tree-quick-filters" role="group" aria-label="Lọc nhanh sơ đồ">
-                    <button
-                      type="button"
-                      className={`api-tree-filter-chip${hideProfilePhoto ? ' is-active' : ''}`}
-                      aria-pressed={hideProfilePhoto}
-                      onClick={toggleProfilePhoto}
-                    >
-                      {hideProfilePhoto ? 'Hiện ảnh hồ sơ' : 'Ẩn ảnh hồ sơ'}
-                    </button>
-                    {numbered && numbered.count >= 2 && (
-                      <label className="api-tree-gen-cap">
-                        <span className="sr-only">Giới hạn số đời</span>
-                        <select
-                          aria-label="Giới hạn số đời"
-                          value={maxGeneration ?? ''}
-                          onChange={(event) =>
-                            changeGenerationLimit(
-                              event.target.value ? Number(event.target.value) : null,
-                            )
-                          }
-                        >
-                          <option value="">Tất cả đời</option>
-                          {Array.from(
-                            { length: Math.min(numbered.count, 10) - 1 },
-                            (_, idx) => idx + 2,
-                          ).map((gen) => (
-                            <option key={gen} value={gen}>
-                              Đến Đời {gen}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-                    {(hideSpouses || maxGeneration !== null) && (
-                      <button
-                        type="button"
-                        className="api-tree-filter-clear"
-                        onClick={() => {
-                          setHideSpouses(false);
-                          changeGenerationLimit(null);
-                        }}
-                      >
-                        Xóa lọc
-                      </button>
-                    )}
-                  </div>
-                  <details className="api-tree-reading">
-                    <summary>
-                      <Info size={15} />
-                      Cách đọc sơ đồ
-                    </summary>
-                    <div className="api-tree-reading-note">
-                      <p>
-                        Bấm một thẻ để mở các thao tác. Rê chuột hoặc dùng phím Tab để làm nổi bật
-                        gia đình của người đó. Nét vàng chỉ dòng trực hệ lên tổ tiên. Trái tim nối
-                        cặp vợ chồng. Đường đứt biểu thị quan hệ nuôi dưỡng hoặc pháp lý. Bấm thẻ
-                        viền đứt để tới hồ sơ đang hiển thị ở nhánh khác.
-                      </p>
-                      <p>
-                        <strong>Đời thứ. </strong>
-                        Đời 1 là người đứng đầu cây
-                        {numbered?.founder ? ` (${numbered.founder.fullName})` : ''}. Con trực hệ ở
-                        đời tiếp theo. Người kết hôn vào dòng họ được hiển thị cùng đời với vợ hoặc
-                        chồng. Gia đình bên thông gia có thể không có số đời trên cây này.
-                      </p>
-                      <p>
-                        <strong>Cách gọi theo người được chọn. </strong>
-                        Tính ngược theo quan hệ cha mẹ: 1 bậc là cha mẹ, 2 bậc là ông bà, 3 bậc là
-                        cụ hoặc ông bà cố (tằng tổ), 4 bậc là kỵ hoặc ông bà sơ (cao tổ). Cách gọi
-                        có thể khác theo vùng và nếp từng họ. Dùng Tra xưng hô để xem đường quan hệ
-                        giữa hai người.
-                      </p>
-                    </div>
-                  </details>
-                </div>
-              </div>
               <div className="api-tree-stage">
                 {viewMode === 'directory' ? (
                   <TreeDirectoryView
@@ -2393,10 +2450,6 @@ function TreeWorkspace({
                   </p>
                 )}
               </div>
-              <p className="genealogy-canvas-hint" id="api-tree-canvas-hint">
-                Trỏ vào một người để thấy cha mẹ, vợ chồng và con · Bấm vào thẻ để xem thông tin
-                &amp; thao tác · Kéo nền hoặc dùng phím mũi tên để di chuyển cây
-              </p>
             </div>
             {panelOpen && selected && (
               <aside className="genealogy-member-panel">
@@ -2465,16 +2518,15 @@ function TreeWorkspace({
                           <div key={role}>
                             <dt>{role === 'FATHER' ? 'Cha' : 'Mẹ'}</dt>
                             <dd>
-                              {parent ? (
-                                <button type="button" onClick={() => find(parent.node.id)}>
-                                  {parent.node.fullName}
-                                  {parent.edge.kind && parent.edge.kind !== 'BIOLOGICAL'
-                                    ? ' (nuôi)'
-                                    : ''}
-                                </button>
-                              ) : (
-                                'Chưa ghi nhận'
-                              )}
+                              {parent
+                                ? relativeLink(
+                                    parent.node,
+                                    parent.edge.kind && parent.edge.kind !== 'BIOLOGICAL'
+                                      ? ' (nuôi)'
+                                      : '',
+                                  )
+                                : missingRelative}
+                              {parent && familyLimited && moreRelatives}
                             </dd>
                           </div>
                         );
@@ -2487,8 +2539,13 @@ function TreeWorkspace({
                           <dd>
                             {family.parents
                               .filter((item) => (item.edge.role ?? 'UNSPECIFIED') === 'UNSPECIFIED')
-                              .map((item) => item.node.fullName)
-                              .join(', ')}
+                              .map((item, index) => (
+                                <span key={item.edge.id}>
+                                  {index > 0 && ', '}
+                                  {relativeLink(item.node)}
+                                </span>
+                              ))}
+                            {familyLimited && moreRelatives}
                           </dd>
                         </div>
                       )}
@@ -2499,16 +2556,15 @@ function TreeWorkspace({
                             ? family.partners.map((item, index) => (
                                 <span key={item.edge.id}>
                                   {index > 0 && ', '}
-                                  <button type="button" onClick={() => find(item.node.id)}>
-                                    {item.node.fullName}
-                                  </button>
+                                  {relativeLink(item.node)}
                                   {item.edge.partnershipState &&
                                     item.edge.partnershipState !== 'ACTIVE' &&
                                     item.edge.partnershipState !== 'UNKNOWN' &&
                                     ` (${partnerStates[item.edge.partnershipState]?.toLowerCase()})`}
                                 </span>
                               ))
-                            : 'Chưa ghi nhận'}
+                            : missingRelative}
+                          {Boolean(family?.partners.length) && familyLimited && moreRelatives}
                         </dd>
                       </div>
                       <div>
@@ -2518,12 +2574,11 @@ function TreeWorkspace({
                             ? family.children.map((item, index) => (
                                 <span key={item.edge.id}>
                                   {index > 0 && ', '}
-                                  <button type="button" onClick={() => find(item.node.id)}>
-                                    {item.node.fullName}
-                                  </button>
+                                  {relativeLink(item.node)}
                                 </span>
                               ))
-                            : 'Chưa ghi nhận'}
+                            : missingRelative}
+                          {Boolean(family?.children.length) && familyLimited && moreRelatives}
                         </dd>
                       </div>
                       {(!selected.archived || owner) && (
@@ -2550,6 +2605,15 @@ function TreeWorkspace({
                           </div>
                         )}
                     </dl>
+                    {familyRead?.status === 'error' && (
+                      <button
+                        type="button"
+                        className="text-link"
+                        onClick={() => void ownFamily.refetch()}
+                      >
+                        Thử lại
+                      </button>
+                    )}
                   </div>
                   {selected.archived && !owner ? (
                     <p className="muted" style={{ margin: 0, fontSize: '0.86rem' }}>
@@ -2713,20 +2777,6 @@ function TreeWorkspace({
               </aside>
             )}
           </div>
-          {(partialGraph || (layout && layout.otherRelations > 0)) && (
-            <p className="genealogy-note">
-              <Info size={16} aria-hidden="true" />
-              {[
-                partialGraph &&
-                  'Sơ đồ chỉ hiển thị một phần cây. Chọn một người rồi đổi phạm vi để xem nhánh liên quan.',
-                layout &&
-                  layout.otherRelations > 0 &&
-                  `${layout.otherRelations} quan hệ khác (giám hộ, ghi nhận anh chị em…) xem trong hồ sơ chi tiết.`,
-              ]
-                .filter(Boolean)
-                .join(' ')}
-            </p>
-          )}
         </section>
       )}
       {menu &&
@@ -2788,9 +2838,12 @@ function TreeWorkspace({
             !addingMember && quickAdd && relative && graph.data
               ? {
                   person: relative,
-                  // Partners outside a branch view still count: read them on the whole tree.
+                  // The dialog uses the wider graph for relationship validation.
                   graph: wholeGraph.data ?? graph.data,
-                  partnersComplete,
+                  partnersComplete:
+                    wholeGraph.isSuccess &&
+                    !wholeGraph.isPlaceholderData &&
+                    Boolean(completeFamilySource(wholeGraph.data, relative.id)),
                   mode: quickAdd.mode,
                   generation: numbered?.of.get(relative.id),
                 }

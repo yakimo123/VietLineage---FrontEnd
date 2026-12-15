@@ -286,7 +286,7 @@ test('owner creates branch from card, expands/collapses nested slices, reconcile
 
   // Tree switched to branch mode and displays collapsed Chi cả marker
   await expect(page.getByRole('button', { name: 'Mở Chi cả' })).toBeVisible();
-  await page.getByText('Chi đang mở và tùy chọn hiển thị', { exact: true }).click();
+  await page.getByRole('button', { name: 'Tùy chọn hiển thị', exact: true }).click();
   const branchShortcut = page
     .getByRole('group', { name: 'Các chi trong sơ đồ' })
     .getByRole('button', { name: /Chi cả/ });
@@ -305,7 +305,9 @@ test('owner creates branch from card, expands/collapses nested slices, reconcile
   await expect(page.getByText('Cháu Đời Thứ Tư')).toHaveCount(0);
   await expect(page.getByText('Ông Đời Thứ Ba')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Mở Chi cả' })).toBeVisible();
+  await page.getByRole('button', { name: 'Tùy chọn hiển thị', exact: true }).click();
   await expect(branchShortcut).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Escape');
 
   // Open detail drawer from marker info button -> edit -> test 409 conflict draft preservation
   await page.getByRole('button', { name: 'Chi tiết Chi cả' }).click();
@@ -452,7 +454,7 @@ test('tree with anchored active branch auto-opens in 6-generation branch view an
 
   // Auto-switched to Theo chi (thu gọn) showing root + 2 descendant levels (depth=2)
   await expect(
-    page.locator('.api-branch-scope-summary').getByText(/Gốc \+ 2 thế hệ/),
+    page.getByRole('region', { name: 'Phạm vi xem theo chi' }).getByText('Gốc + 2 đời'),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mở Chi cả' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('branch-canvas-1280x720.png') });
@@ -1042,7 +1044,6 @@ test('10/12 continuation & root cursor: avoids full-tree snapshot, paginates cur
   expect(fullGraphCalls).toBe(0);
   expect(siblingOrderCalls).toBe(0);
 
-  await page.getByText('Chi đang mở và tùy chọn hiển thị', { exact: true }).click();
   // Cursor 0 renders both + Tải tiếp con and + Phối ngẫu on Ông Chưa Gắn Chi
   const loadChildrenBtn = page.getByRole('button', { name: 'Tải tiếp con của Ông Chưa Gắn Chi' });
   const loadPartnersBtn = page.getByRole('button', {
@@ -1074,11 +1075,13 @@ test('10/12 continuation & root cursor: avoids full-tree snapshot, paginates cur
   ]);
 
   // Disconnected root pagination via nextRootAfterId=50
+  await page.getByRole('button', { name: 'Tùy chọn hiển thị', exact: true }).click();
   const loadRootsBtn = page.getByRole('button', { name: 'Tải thêm nhánh gốc khác' });
   await expect(loadRootsBtn).toBeVisible();
   await loadRootsBtn.click();
   await expect(page.getByText('Cụ Nhánh Rời Thứ Hai')).toBeVisible();
   await expect(loadRootsBtn).toHaveCount(0);
+  await page.keyboard.press('Escape');
 
   // Triggering 409 VERSION_CONFLICT on Cụ Nhánh Rời Thứ Hai discards all old slices/cursors and reloads v26 overview!
   await page.getByRole('button', { name: 'Tải tiếp con của Cụ Nhánh Rời Thứ Hai' }).click();
@@ -1399,6 +1402,9 @@ test('owner grants and revokes branch head management with the branch version at
   await signIn(page, rec);
   await go(page, '/branches?treeId=3&branchId=14');
   const section = page.getByRole('region', { name: 'Quyền quản lý trưởng chi' });
+  await expect(
+    section.getByText('Trên web, màn hình riêng cho trưởng chi đang hoàn thiện.'),
+  ).toBeVisible();
   await section.getByRole('button', { name: 'Cấp quyền quản lý', exact: true }).click();
   await expect(section.getByText('Đã cấp quyền', { exact: true })).toBeVisible();
   await section.scrollIntoViewIfNeeded();

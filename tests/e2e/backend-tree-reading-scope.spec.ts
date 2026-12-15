@@ -214,9 +214,11 @@ test('read a nested branch independently, reload its link and return to the expa
   await expect(page).toHaveURL(/scopeBranch=15/);
   await expect(page.locator('#api-tree-member-150')).toBeVisible();
   await expect(page.locator('#api-tree-member-1')).toHaveCount(0);
-  expect(rec.calls.slice(readsBefore).filter((c) => c.path === '/family-trees/3/graph')).toEqual(
-    [],
-  );
+  expect(
+    rec.calls
+      .slice(readsBefore)
+      .filter((c) => c.path === '/family-trees/3/graph' && !c.query.has('focusMemberId')),
+  ).toEqual([]);
   await page.screenshot({ path: 'test-results/tree-reading-branch-1280.png' });
   expect(errors).toEqual([]);
 });
@@ -263,8 +265,8 @@ test('a branch revoked after navigation cannot return old graph data from histor
   deny();
   await page.getByRole('button', { name: 'Quay lại vị trí trước' }).click();
   await expect(page.locator('#api-tree-member-150')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Về tổng quan', exact: true })).toBeVisible();
-  await expect(page.getByText('Không tìm thấy', { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Xem cả cây', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Không tìm thấy chi này' })).toBeVisible();
 });
 
 test('a slow previous branch response cannot replace the newest reading scope', async ({
@@ -331,10 +333,10 @@ test('ten generations stay scoped, preserve zoom and viewport on Back, and fit l
     );
   });
   await go(page, '/tree?view=branches&scopeBranch=15');
-  await page.getByText('Chi đang mở và tùy chọn hiển thị', { exact: true }).click();
+  await page.getByRole('button', { name: 'Tùy chọn hiển thị', exact: true }).click();
   await page.getByLabel('Độ sâu tổng quan theo chi').selectOption('12');
   await expect(page.locator('#api-tree-member-220')).toBeAttached();
-  await page.getByText('Chi đang mở và tùy chọn hiển thị', { exact: true }).click();
+  await page.getByRole('button', { name: 'Tùy chọn hiển thị', exact: true }).click();
   await page.getByRole('button', { name: 'Thu nhỏ cây', exact: true }).click();
   const scroll = page.locator('.genealogy-scroll');
   await scroll.evaluate((el) => {

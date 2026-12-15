@@ -226,7 +226,9 @@ test('fitting a tree too wide for one screen stops at the smallest zoom and says
   await expect(page.locator('.genealogy-zoom span')).toHaveText('30%');
   await expect(page.getByRole('status').filter({ hasText: 'mức thu nhỏ nhất' })).toBeVisible();
   // Showing fewer generations makes it fit again, and the note goes away.
+  await page.getByRole('button', { name: 'Chú thích', exact: true }).click();
   await page.getByRole('combobox', { name: 'Giới hạn số đời' }).selectOption('3');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /Vừa màn hình/ }).click();
   await expect(page.getByRole('status').filter({ hasText: 'mức thu nhỏ nhất' })).toHaveCount(0);
   expect(traffic.writes).toEqual([]);

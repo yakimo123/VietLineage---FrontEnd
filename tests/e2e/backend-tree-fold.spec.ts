@@ -262,6 +262,7 @@ test('choosing a generation shows all people and spouses through that generation
   page,
 }) => {
   const { graph, traffic } = await openFamily(page);
+  await page.getByRole('button', { name: 'Chú thích', exact: true }).click();
   const cap = page.getByRole('combobox', { name: 'Giới hạn số đời' });
   const note = page.locator('.api-tree-fold-note');
   for (const generation of [4, 5, 6]) {
