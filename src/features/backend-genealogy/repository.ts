@@ -35,6 +35,45 @@ function inTree<T extends { familyTreeId: number }>(value: T, treeId: number) {
   return value;
 }
 export const genealogyRepository = {
+  async listClanRelationships(clanId: number, signal?: AbortSignal) {
+    const url = `/clans/${serverId.parse(clanId)}/relationships`;
+    const related: NativeRelationship[] = [];
+    for (let page = 0; ; page++) {
+      const result = await apiDataRequest(
+        `${url}?page=${page}&size=100`,
+        pageSchema(relationshipSchema),
+        { signal },
+      );
+      if (result.pageNumber !== page)
+        throw new Error('Danh sách quan hệ trả về sai trang. Hãy thử lại.');
+      related.push(...result.content);
+      if (result.last || page + 1 >= result.totalPages) return related;
+    }
+  },
+
+  async patchClanRelationship(
+    clanId: number,
+    existing: NativeRelationship,
+    changes: Partial<Pick<RelationshipInput, 'partnershipState' | 'status'>>,
+  ) {
+    const updated = await apiDataRequest(
+      `/clans/${serverId.parse(clanId)}/relationships/${serverId.parse(existing.id)}`,
+      relationshipSchema,
+      json(
+        { ...relationshipPatchSchema.parse(changes), expectedVersion: existing.version },
+        'PATCH',
+      ),
+    );
+    if (
+      updated.id !== existing.id ||
+      updated.fromMemberId !== existing.fromMemberId ||
+      updated.toMemberId !== existing.toMemberId ||
+      updated.version <= existing.version
+    )
+      throw new Error('Kết quả cập nhật quan hệ không khớp. Hãy tải lại trước khi tiếp tục.');
+    return updated;
+  },
+
   async createClanRelationship(clanId: number, input: RelationshipInput) {
     const body = relationshipInputSchema.parse(input);
     const result = await apiDataRequest(
