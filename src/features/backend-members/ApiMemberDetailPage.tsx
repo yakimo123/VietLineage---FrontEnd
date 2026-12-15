@@ -722,7 +722,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                 {relativeCards()}
               </section>
               {trees.length > 1 && !member.archived && (
-                <CrossTreeLinks member={member} treeId={treeId} />
+                <CrossTreeLinks member={member} treeId={treeId} tree={facts} />
               )}
             </div>
             <aside className="member-detail-aside">

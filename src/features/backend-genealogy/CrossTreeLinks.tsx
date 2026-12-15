@@ -12,7 +12,16 @@ import type { NativeMember, NativeRelationship } from './model';
 import { genealogyRepository } from './repository';
 import { RelationshipWarnings } from './RelationshipReview';
 
-export function CrossTreeLinks({ member, treeId }: { member: NativeMember; treeId: number }) {
+export function CrossTreeLinks({
+  member,
+  treeId,
+  tree,
+}: {
+  member: NativeMember;
+  treeId: number;
+  /** The drawn tree, once read. The clan's list holds every tie, so its people are left out. */
+  tree: { isPending: boolean; facts?: { byId: ReadonlyMap<number, unknown> } };
+}) {
   const { clanId, userId, trees, isOwner } = useActiveClan();
   const client = useQueryClient();
   const key = ['api', userId, 'clan-relationships', clanId] as const;
@@ -22,13 +31,14 @@ export function CrossTreeLinks({ member, treeId }: { member: NativeMember; treeI
     staleTime: 30_000,
     retry: false,
   });
-  const related = (links.data ?? []).filter(
-    (item) =>
-      item.status === 'ACCEPTED' &&
-      (item.fromMemberId === member.id || item.toMemberId === member.id),
-  );
   const relatedId = (item: NativeRelationship) =>
     item.fromMemberId === member.id ? item.toMemberId : item.fromMemberId;
+  const related = (tree.isPending ? [] : (links.data ?? [])).filter(
+    (item) =>
+      item.status === 'ACCEPTED' &&
+      (item.fromMemberId === member.id || item.toMemberId === member.id) &&
+      !tree.facts?.byId.has(relatedId(item)),
+  );
   const ids = [...new Set(related.map(relatedId))];
   const profiles = useQueries({
     queries: ids.map((id) => ({
@@ -66,15 +76,10 @@ export function CrossTreeLinks({ member, treeId }: { member: NativeMember; treeI
       ? profile.data.familyTreeId !== treeId
       : item.familyTreeId !== treeId || profile?.isError;
   });
-  const canAdd = isOwner === true && !member.archived && trees.some((tree) => tree.id !== treeId);
-  if (
-    !links.isPending &&
-    !links.isError &&
-    !visible.length &&
-    !canAdd &&
-    !profiles.some((profile) => profile.isPending)
-  )
-    return null;
+  const canAdd = isOwner === true && !member.archived && trees.some((item) => item.id !== treeId);
+  const loading =
+    links.isPending || tree.isPending || profiles.some((profile) => profile.isPending);
+  if (!loading && !links.isError && !visible.length && !canAdd) return null;
 
   return (
     <section
@@ -88,12 +93,12 @@ export function CrossTreeLinks({ member, treeId }: { member: NativeMember; treeI
           userId={userId}
           clanId={clanId}
           treeId={treeId}
-          treeName={trees.find((tree) => tree.id === treeId)?.name ?? 'Cây gia phả'}
+          treeName={trees.find((item) => item.id === treeId)?.name ?? 'Cây gia phả'}
           trees={trees}
           person={member}
         />
       )}
-      {links.isPending || profiles.some((profile) => profile.isPending) ? (
+      {loading ? (
         <WorkspaceSkeleton rows={2} label="Đang tải liên kết…" />
       ) : links.isError ? (
         <WorkspaceProblem
@@ -107,7 +112,7 @@ export function CrossTreeLinks({ member, treeId }: { member: NativeMember; treeI
             const id = relatedId(item);
             const profile = profileById.get(id);
             const other = !profile?.isError && profile?.data?.id === id ? profile.data : undefined;
-            const otherTree = trees.find((tree) => tree.id === other?.familyTreeId);
+            const otherTree = trees.find((entry) => entry.id === other?.familyTreeId);
             const partnership =
               item.relationshipType === 'SPOUSE' || item.relationshipType === 'PARTNER';
             const role =

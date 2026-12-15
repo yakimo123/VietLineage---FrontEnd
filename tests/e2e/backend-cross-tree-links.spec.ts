@@ -32,6 +32,8 @@ for (const role of ['owner', 'member'] as const) {
       sourceNote: 'Tư liệu gia đình',
       warnings: [],
     };
+    // The clan list also holds each tree's own ties: this wife is on the drawn tree, not a link.
+    const onThisTree = { ...link, id: 14, toMemberId: 12 };
     let changedElsewhere = role === 'owner';
     const traffic = await serve(page, rec, {
       'GET /family-trees?clanId=3&page=0&size=50': answer(200, paged([...trees, otherTree], 50)),
@@ -40,7 +42,7 @@ for (const role of ['owner', 'member'] as const) {
         const first = query.get('page') === '0';
         return route.fulfill({
           json: envelope(200, {
-            ...paged(first ? [] : [link], 100),
+            ...paged(first ? [onThisTree] : [link], 100),
             pageNumber: first ? 0 : 1,
             totalPages: 2,
             last: !first,
@@ -67,6 +69,8 @@ for (const role of ['owner', 'member'] as const) {
       '/members/80',
     );
     await expect(section).toContainText('Cây bên ngoại');
+    await expect(section.getByRole('listitem')).toHaveCount(1);
+    expect(traffic.calls.some((call) => call.path === '/family-members/12')).toBe(false);
     if (role === 'owner') {
       const marriageState = section.getByLabel('Tình trạng hôn nhân');
       await marriageState.selectOption('DIVORCED');
