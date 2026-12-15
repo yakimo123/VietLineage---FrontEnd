@@ -12,6 +12,23 @@ import {
 test.skip(process.env.PLAYWRIGHT_AUTH_API_AUDIT !== 'true', 'API contract fixtures.');
 test.use({ viewport: { width: 1280, height: 720 } });
 
+test('new member shows a blood-relation warning when the selected spouse is also a parent', async ({
+  page,
+}) => {
+  const rec = recording('owner');
+  const traffic = await serve(page, rec);
+  await signIn(page, rec);
+  await go(page, '/members/new');
+  const spouse = page.getByRole('combobox', { name: 'Vợ/chồng', exact: true });
+  await spouse.fill('Lê Đình Hòa');
+  await page.getByRole('option', { name: /Lê Đình Hòa/ }).click();
+  const father = page.getByRole('combobox', { name: 'Cha', exact: true });
+  await father.fill('Lê Đình Hòa');
+  await page.getByRole('option', { name: /Lê Đình Hòa/ }).click();
+  await expect(page.getByText('Hai người có quan hệ huyết thống trực hệ.')).toBeVisible();
+  expect(traffic.writes).toEqual([]);
+});
+
 test('name warning is advisory and legacy QR shortcut opens sharing', async ({ page }) => {
   const rec = recording('owner');
   await serve(page, rec, {

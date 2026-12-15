@@ -85,6 +85,46 @@ export function ineligibleSpouseIds(
   return [...blocked];
 }
 
+/** Positive evidence only. A draft has no member ID for the server's pair lookup. */
+export function draftSpouseBloodRelation(
+  graph: BackendGraph | null | undefined,
+  parents: readonly (number | null)[],
+  spouseId: number | null,
+): 'PROHIBITED_DIRECT_BLOOD' | 'PROHIBITED_THREE_GENERATIONS' | null {
+  if (spouseId === null) return null;
+  const parentIds = parents.filter((id): id is number => id !== null);
+  if (parentIds.includes(spouseId)) return 'PROHIBITED_DIRECT_BLOOD';
+  if (!graph || parentIds.length === 0) return null;
+  const biologicalParents = new Map<number, number[]>();
+  for (const edge of graph.edges)
+    if (edge.type === 'PARENT_CHILD' && edge.kind === 'BIOLOGICAL') {
+      const known = biologicalParents.get(edge.toMemberId) ?? [];
+      known.push(edge.fromMemberId);
+      biologicalParents.set(edge.toMemberId, known);
+    }
+  const distances = (ids: readonly number[], limit: number) => {
+    const visited = new Map(ids.map((id) => [id, 0]));
+    const queue = [...ids];
+    for (let index = 0; index < queue.length; index += 1) {
+      const id = queue[index]!;
+      const depth = visited.get(id)!;
+      if (depth >= limit) continue;
+      for (const parent of biologicalParents.get(id) ?? [])
+        if (!visited.has(parent)) {
+          visited.set(parent, depth + 1);
+          queue.push(parent);
+        }
+    }
+    return visited;
+  };
+  const draftAncestors = distances(parentIds, 40);
+  if (draftAncestors.has(spouseId)) return 'PROHIBITED_DIRECT_BLOOD';
+  const spouseAncestors = distances([spouseId], 2);
+  for (const [id, fromParent] of draftAncestors)
+    if (fromParent <= 1 && spouseAncestors.has(id)) return 'PROHIBITED_THREE_GENERATIONS';
+  return null;
+}
+
 /**
  * Returns every descendant ID of `rootId` reachable via PARENT_CHILD edges, used to prevent
  * selecting a descendant as a parent before sending any write to the server.

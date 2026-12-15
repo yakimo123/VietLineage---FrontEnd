@@ -56,7 +56,7 @@ export function OwnerOnly({ children }: { children: ReactNode }) {
           icon={<LockKeyhole size={32} aria-hidden="true" />}
           headingLevel="h1"
           title="Khu vực dành cho quản trị viên dòng họ"
-          description="Tài khoản của bạn đang là thành viên. Bạn vẫn có thể gửi đề xuất chỉnh sửa hồ sơ hoặc phản ánh để quản trị viên xử lý."
+          description="Tài khoản của bạn không phải quản trị viên của dòng họ này. Bạn vẫn có thể gửi đề xuất chỉnh sửa hồ sơ hoặc phản ánh để quản trị viên xử lý."
           action={
             <Link className="button button-primary" to="/dashboard">
               <ShieldCheck size={17} aria-hidden="true" />

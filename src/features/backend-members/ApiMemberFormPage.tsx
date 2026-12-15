@@ -42,6 +42,7 @@ import { genealogyRepository } from '@/features/backend-genealogy/repository';
 import {
   emptyHistory,
   relationshipSavedSummary,
+  relationshipReviewText,
 } from '@/features/backend-genealogy/relationship-review';
 import {
   ConsanguinityPanel,
@@ -80,6 +81,7 @@ import { ParentTermsFields, SpouseTermsFields } from './RelationTermsFields';
 import { TreeMissing } from './TreeMissing';
 import { DuplicateNameWarning } from './DuplicateNameWarning';
 import {
+  draftSpouseBloodRelation,
   ineligibleSpouseIds,
   isAllowedParentGender,
   MAX_MANUAL_GENERATION,
@@ -394,16 +396,15 @@ function friendlySaveError(error: unknown) {
 }
 
 export function ApiMemberCreatePage() {
-  const { tree, canManageMemberProfiles } = useActiveClan();
+  const { tree, isOwner } = useActiveClan();
   if (!tree) return <TreeMissing title="Thêm thành viên" />;
-  if (canManageMemberProfiles === undefined)
-    return <WorkspaceSkeleton rows={4} label="Đang kiểm tra quyền…" />;
-  if (!canManageMemberProfiles)
+  if (isOwner === undefined) return <WorkspaceSkeleton rows={4} label="Đang kiểm tra quyền…" />;
+  if (!isOwner)
     return (
       <EmptyState
         icon={<LockKeyhole size={30} aria-hidden="true" />}
-        title="Chủ dòng họ hoặc quản lý được thêm hồ sơ"
-        description="Bạn có thể gửi đề xuất chỉnh sửa trên hồ sơ có sẵn hoặc gửi phản ánh để quản trị viên bổ sung người còn thiếu."
+        title="Chủ dòng họ thêm người mới"
+        description="Bạn có thể quay về danh sách thành viên để xem hồ sơ đã có."
         action={
           <Link className="button button-primary" to="/members">
             Về danh sách thành viên
@@ -425,25 +426,36 @@ export function ApiMemberEditPage() {
     staleTime: 0,
   });
   if (!tree) return <TreeMissing title="Cập nhật thành viên" />;
-  if (memberId === null)
+  const missingProfile = profile.error instanceof ApiError && profile.error.status === 404;
+  if (memberId === null || missingProfile)
     return (
-      <EmptyState
-        title="Không tìm thấy hồ sơ"
-        action={
-          <Link className="button button-primary" to="/members">
-            Về danh sách thành viên
-          </Link>
-        }
-      />
+      <div role={missingProfile ? 'alert' : undefined}>
+        <EmptyState
+          title="Không tìm thấy hồ sơ"
+          action={
+            <div className="inline-actions">
+              <Link className="button button-primary" to="/members">
+                Về danh sách thành viên
+              </Link>
+              {missingProfile && profile.data && (
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  onClick={() => void profile.refetch()}
+                >
+                  Thử lại
+                </button>
+              )}
+            </div>
+          }
+        />
+      </div>
     );
   if (profile.isPending || canManageMemberProfiles === undefined)
     return <WorkspaceSkeleton rows={5} label="Đang tải hồ sơ…" />;
   // Keep a draft through a temporary read failure, but never retain private fields or a save
   // action after the server explicitly refuses this profile. Unmounting also discards its draft.
-  const accessLost =
-    profile.isError &&
-    profile.error instanceof ApiError &&
-    (profile.error.status === 403 || profile.error.status === 404);
+  const accessLost = profile.error instanceof ApiError && profile.error.status === 403;
   if (!profile.data || accessLost)
     return (
       <WorkspaceProblem
@@ -733,6 +745,15 @@ function MemberForm({
   const fatherGenderErr = parentGenderError(byId.get(draft.fatherId ?? 0), 'FATHER');
   const motherGenderErr = parentGenderError(byId.get(draft.motherId ?? 0), 'MOTHER');
   const genderBlocked = Boolean(fatherGenderErr || motherGenderErr);
+  const draftMarriageRisk =
+    mode === 'create' && draft.parentKind === 'BIOLOGICAL'
+      ? draftSpouseBloodRelation(
+          tree.facts?.graph,
+          [draft.fatherId, draft.motherId],
+          draft.spouseId,
+        )
+      : null;
+  const draftMarriageMessage = draftMarriageRisk ? relationshipReviewText(draftMarriageRisk) : '';
   const spouseExclude = useMemo(
     () =>
       isOwner && draft.spouseHistory?.enabled
@@ -804,6 +825,8 @@ function MemberForm({
       if (shortcutPending) throw new Error('Đang kiểm tra hồ sơ được chọn. Vui lòng chờ một chút.');
       if (fatherGenderErr) throw new Error(fatherGenderErr);
       if (motherGenderErr) throw new Error(motherGenderErr);
+      if (draftMarriageMessage && !draft.spouseHistory?.enabled)
+        throw new Error(draftMarriageMessage);
       for (const id of [draft.fatherId, draft.motherId, draft.spouseId])
         if (id && !byId.has(id))
           throw new Error(
@@ -1681,7 +1704,7 @@ function MemberForm({
                         đánh dấu ô “Chưa rõ tên” ở ngay trên để hệ thống tạo hồ sơ tạm.
                       </p>
                     )}
-                  {error && isRelationError(error) && (
+                  {error && isRelationError(error) && error !== draftMarriageMessage && (
                     <p className="field-error member-field-wide" role="alert">
                       {error}
                     </p>
@@ -1702,10 +1725,19 @@ function MemberForm({
                       }}
                       people={people}
                       generations={generations}
-                      exclude={spouseExclude}
+                      exclude={
+                        draftMarriageRisk
+                          ? spouseExclude.filter((id) => id !== draft.spouseId)
+                          : spouseExclude
+                      }
                       prefer={(node) => node.gender !== draft.gender}
                       helper="Người đã có trong cây gia phả."
                     />
+                    {draftMarriageMessage && (
+                      <p className="field-error" role="status">
+                        {draftMarriageMessage}
+                      </p>
+                    )}
                   </div>
                   {draft.spouseId && (
                     <SpouseTermsFields

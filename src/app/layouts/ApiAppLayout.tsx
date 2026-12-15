@@ -136,8 +136,17 @@ export function ApiAppLayout() {
 function ScopedLayout() {
   const { session } = useSession();
   const { pathname, search } = useLocation();
-  const { clan, state, isOwner, canManagePosts, canManageMemberProfiles, clanId, tree, userId } =
-    useApiClan();
+  const {
+    clan,
+    state,
+    isOwner,
+    canManagePosts,
+    canManageEvents,
+    canManageMemberProfiles,
+    clanId,
+    tree,
+    userId,
+  } = useApiClan();
   const personalUnread = useQuery({
     queryKey: ['api', userId, 'personal-inbox', 'unread-count'],
     queryFn: async ({ signal }) =>
@@ -153,6 +162,7 @@ function ScopedLayout() {
     refetchOnWindowFocus: true,
   });
   const owner = isOwner === true;
+  const manager = canManageMemberProfiles || canManageEvents || canManagePosts;
   const platformAdmin = Boolean(usePlatformAdmin().data);
   const clanRequired = clanId === null && state !== 'loading';
   // The page to read sits above its editor in the URL: only the editor is lit while editing.
@@ -204,11 +214,17 @@ function ScopedLayout() {
         pageIdentity={`${pageIdentity}#${clanId ?? ''}`}
         outletKey={`${session?.user.id ?? ''}:${personal ? 'personal' : (clanId ?? '')}`}
         accountRole={
-          owner ? 'Quản trị dòng họ' : clan ? 'Thành viên dòng họ' : 'Tài khoản VietLineage'
+          owner
+            ? 'Quản trị dòng họ'
+            : clan
+              ? manager
+                ? 'Quản lý dòng họ'
+                : 'Thành viên dòng họ'
+              : 'Tài khoản VietLineage'
         }
         sidebarLead={<ClanSwitcher />}
         sidebarAction={(close) =>
-          canManageMemberProfiles && (
+          owner && (
             <Link
               className="button button-primary full-width sidebar-add"
               to={addOnTree ? { pathname, search: addParams.toString() } : '/members/new'}
