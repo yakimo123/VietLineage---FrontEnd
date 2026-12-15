@@ -20,6 +20,8 @@ import { Badge, EmptyState, PageHeading } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useGlide } from '@/shared/lib/glide';
+import { focusFirstInvalidControl } from '@/features/auth/form-focus';
+import { useSession } from '@/features/auth/session';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { MemberPicker } from '@/features/backend-members/MemberPicker';
@@ -52,6 +54,8 @@ type Draft = EventDraft;
 /** V6-5: one sentence for a reversed range, naming both the date and the time. */
 const END_BEFORE_START =
   'Thời điểm kết thúc cần sau thời điểm bắt đầu (kiểm tra cả ngày và giờ kết thúc).';
+const INVALID_START_DAY = 'Hãy nhập ngày bắt đầu hợp lệ.';
+const INVALID_END_DAY = 'Hãy nhập ngày kết thúc hợp lệ.';
 
 const reasonTexts: Record<string, string> = {
   NO_OCCURRENCE: 'Năm này không có ngày giỗ tương ứng (ví dụ tháng nhuận không xuất hiện).',
@@ -65,6 +69,8 @@ const reasonTexts: Record<string, string> = {
 };
 
 function saveError(error: unknown) {
+  if (error instanceof ApiError && error.status === 401)
+    return 'Sự kiện chưa được lưu. Sau khi đăng nhập lại, hãy kiểm tra nội dung rồi bấm lưu.';
   if (error instanceof ApiError && error.errorCode === 'EVENT_VERSION_CONFLICT')
     return 'Sự kiện vừa được cập nhật ở nơi khác nên thay đổi chưa được lưu. Nội dung bạn nhập vẫn giữ nguyên.';
   if (error instanceof ApiError && error.errorCode === 'EVENT_REFERENCE_NOT_SHAREABLE')
@@ -102,6 +108,20 @@ export function ApiEventEditPage() {
     return <WorkspaceSkeleton rows={4} label="Đang tải sự kiện…" />;
   if (!canManageEvents) return <OwnerOnly />;
   // Once loaded, a failed or newer re-read never replaces the form: the draft stays on screen.
+  if (
+    eventId === null ||
+    (!detail.data && detail.error instanceof ApiError && detail.error.status === 404)
+  )
+    return (
+      <EmptyState
+        title="Không tìm thấy sự kiện"
+        action={
+          <Link className="button button-primary" to="/events">
+            Về danh sách sự kiện
+          </Link>
+        }
+      />
+    );
   if (eventId === null || !detail.data)
     return detail.error ? (
       <WorkspaceProblem
@@ -145,6 +165,8 @@ function OwnerOnly() {
 }
 
 function EventForm({ event }: { event?: ServerEvent }) {
+  const form = useRef<HTMLFormElement>(null);
+  const { needsReauthentication } = useSession();
   const navigate = useNavigate();
   const client = useQueryClient();
   const { clan, clanId, userId, tree, refresh, isOwner } = useActiveClan();
@@ -157,11 +179,18 @@ function EventForm({ event }: { event?: ServerEvent }) {
   const [place, setPlace] = useState<PlaceDraft | null>(null);
   const [placesOpen, setPlacesOpen] = useState(false);
   const [error, setError] = useState('');
+  const [incompleteStart, setIncompleteStart] = useState(false);
+  const [incompleteEnd, setIncompleteEnd] = useState(false);
+  const [dateReset, setDateReset] = useState(0);
   const [busy, setBusy] = useState(false);
   const [merged, setMerged] = useState('');
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((previous) => ({ ...previous, [key]: value }));
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || place !== null;
+  const dirty =
+    JSON.stringify(draft) !== JSON.stringify(initial) ||
+    place !== null ||
+    incompleteStart ||
+    incompleteEnd;
   const guard = useUnsavedChanges({
     dirty,
     pending: busy,
@@ -192,7 +221,12 @@ function EventForm({ event }: { event?: ServerEvent }) {
     setBase(newer);
     setInitial(latest);
     setDraft(keepMine ? typedFields.draft : latest);
-    if (!keepMine) setPlace(null);
+    if (!keepMine) {
+      setPlace(null);
+      setIncompleteStart(false);
+      setIncompleteEnd(false);
+      setDateReset((reset) => reset + 1);
+    }
     setError('');
     setMerged(
       keepMine
@@ -211,6 +245,8 @@ function EventForm({ event }: { event?: ServerEvent }) {
   const build = (publishing: boolean) => {
     const name = draft.name.trim();
     if (!name) throw new Error('Hãy nhập tên sự kiện.');
+    if (incompleteStart) throw new Error(INVALID_START_DAY);
+    if (incompleteEnd) throw new Error(INVALID_END_DAY);
     if (draft.startTime && !draft.startDate) throw new Error('Hãy chọn ngày bắt đầu.');
     const start = draft.startDate ? `${draft.startDate}T${draft.startTime || '00:00'}:00` : null;
     if ((draft.endDate || draft.endTime) && !start)
@@ -261,12 +297,14 @@ function EventForm({ event }: { event?: ServerEvent }) {
     message.includes('ngày bắt đầu') ||
     message.includes('giờ bắt đầu') ||
     message.includes('ngày đã qua') ||
+    message === INVALID_END_DAY ||
     message === END_BEFORE_START;
+  const placeNameError = error.startsWith('Tên địa điểm ') ? error : '';
 
   const submittingRef = useRef(false);
   const submit = async (publish: boolean, submitEvent?: FormEvent) => {
     submitEvent?.preventDefault();
-    if (submittingRef.current || busy || blocked) return;
+    if (submittingRef.current || busy || blocked || needsReauthentication) return;
     setError('');
     setMerged('');
     let input: ReturnType<typeof build>;
@@ -274,6 +312,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
       input = build(publish);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Thông tin chưa hợp lệ.');
+      if (form.current) focusFirstInvalidControl(form.current);
       return;
     }
     submittingRef.current = true;
@@ -352,7 +391,12 @@ function EventForm({ event }: { event?: ServerEvent }) {
           {merged}
         </p>
       )}
-      <form onSubmit={(submitEvent) => void submit(false, submitEvent)} noValidate aria-busy={busy}>
+      <form
+        ref={form}
+        onSubmit={(submitEvent) => void submit(false, submitEvent)}
+        noValidate
+        aria-busy={busy}
+      >
         <fieldset disabled={busy} className="api-form-fieldset">
           <div className="event-form-layout">
             <div className="event-form-sections">
@@ -365,6 +409,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
                   <label className="field">
                     Tên sự kiện *
                     <input
+                      id="event-name"
                       className="input"
                       value={draft.name}
                       maxLength={255}
@@ -469,9 +514,14 @@ function EventForm({ event }: { event?: ServerEvent }) {
                 <div className="form-grid event-time-grid">
                   {/* P1-10: dd/mm/yyyy and 24 giờ, still sent as yyyy-MM-dd and HH:mm. */}
                   <DayField
+                    key={`start-${dateReset}`}
                     label="Ngày bắt đầu"
                     invalid={error.includes('ngày bắt đầu') || error.includes('ngày đã qua')}
                     value={draft.startDate}
+                    onIncomplete={(incomplete) => {
+                      setIncompleteStart(incomplete);
+                      if (error === INVALID_START_DAY) setError('');
+                    }}
                     onChange={(value) => {
                       set('startDate', value);
                       if (isTimeError(error)) setError('');
@@ -490,9 +540,14 @@ function EventForm({ event }: { event?: ServerEvent }) {
                     />
                   </label>
                   <DayField
+                    key={`end-${dateReset}`}
                     label="Ngày kết thúc"
-                    invalid={error === END_BEFORE_START}
+                    invalid={error === END_BEFORE_START || error === INVALID_END_DAY}
                     value={draft.endDate}
+                    onIncomplete={(incomplete) => {
+                      setIncompleteEnd(incomplete);
+                      if (error === INVALID_END_DAY) setError('');
+                    }}
                     onChange={(value) => {
                       set('endDate', value);
                       if (isTimeError(error)) setError('');
@@ -583,7 +638,11 @@ function EventForm({ event }: { event?: ServerEvent }) {
                     </strong>
                     <PlaceFields
                       place={place}
-                      onChange={(next) => setPlace((current) => (current ? next : current))}
+                      nameError={placeNameError}
+                      onChange={(next) => {
+                        setPlace((current) => (current ? next : current));
+                        if (placeNameError) setError('');
+                      }}
                     />
                     <small className="muted">
                       Địa điểm mới hiển thị với thành viên dòng họ và được lưu cùng sự kiện.
@@ -654,6 +713,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
           </div>
           {error &&
             error !== 'Hãy nhập tên sự kiện.' &&
+            !placeNameError &&
             !isMemberError(error) &&
             !isTimeError(error) && (
               <p className="field-error" role="alert">
