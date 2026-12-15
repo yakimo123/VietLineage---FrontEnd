@@ -362,3 +362,117 @@ test('with reduced motion the relationship path is simply there', async ({ page 
       ),
   ).toBe(0);
 });
+
+/**
+ * Lê Đình Nghĩa (11) asks about Nguyễn Thị Mai (12), the widow of his late brother Lê Đình Hòa
+ * (9). The server words the tie through Hòa's union as past (“quan hệ lịch sử”) because Hòa has
+ * died, and describes it by the link (“vợ của anh”); the family still calls her chị dâu.
+ */
+function widowKinship(asked: string[]): Handler {
+  const answers: Record<number, [string, string, number[], string, string]> = {
+    7: ['cha', 'con trai', [12], 'CURRENT', 'BLOOD'],
+    9: ['anh trai', 'em trai', [12, 8], 'CURRENT', 'BLOOD'],
+    12: [
+      'vợ của anh (quan hệ lịch sử)',
+      'em của chồng (quan hệ lịch sử)',
+      [12, 8, 14],
+      'HISTORICAL',
+      'AFFINITY',
+    ],
+  };
+  const toMembers: Record<number, number[]> = { 7: [7], 9: [9, 7], 12: [12, 9, 7] };
+  const names: Record<number, [string, 'MALE' | 'FEMALE', 'ALIVE' | 'DECEASED']> = {
+    7: ['Lê Đình Thuận', 'MALE', 'DECEASED'],
+    9: ['Lê Đình Hòa', 'MALE', 'DECEASED'],
+    11: ['Lê Đình Nghĩa', 'MALE', 'ALIVE'],
+    12: ['Nguyễn Thị Mai', 'FEMALE', 'ALIVE'],
+  };
+  return async (route: Route, call: Call) => {
+    const from = Number(call.query.get('fromMemberId'));
+    const to = Number(call.query.get('toMemberId'));
+    asked.push(`${from}→${to}`);
+    const [fromCallsTo, toCallsFrom, edgeIds, temporalState, type] = answers[to]!;
+    await route.fulfill({
+      status: 200,
+      json: envelope(200, {
+        treeId: 3,
+        graphVersion: 1,
+        fromMemberId: from,
+        toMemberId: to,
+        mode: call.query.get('mode'),
+        status: 'RESOLVED',
+        relations: [
+          {
+            type,
+            fromCallsTo,
+            toCallsFrom,
+            commonAncestorIds: [7],
+            missingFacts: [],
+            explanationsTruncated: false,
+            temporalState,
+            paths: [
+              {
+                commonAncestorId: 7,
+                fromMembers: [11, 7],
+                toMembers: toMembers[to]!,
+                edgeIds,
+                temporalState,
+              },
+            ],
+          },
+        ],
+        pathNodes: [11, 7, 9, 12].map((id) => ({
+          id,
+          fullName: names[id]![0],
+          gender: names[id]![1],
+          lifeStatus: names[id]![2],
+          archived: false,
+        })),
+        limitReached: false,
+      }),
+    });
+  };
+}
+
+test('the widow of a late brother is still chị dâu on the relationship page', async ({ page }) => {
+  const asked: string[] = [];
+  const { traffic, errors } = await open(page, {
+    'GET /family-trees/3/kinship': widowKinship(asked),
+  });
+  await go(page, '/relationships?from=11&to=12');
+  const answer = page.locator('main');
+  await expect(answer.getByRole('heading', { name: 'Chị dâu', exact: true })).toBeVisible();
+  await expect(answer).toContainText('Lê Đình Nghĩa gọi Nguyễn Thị Mai là chị dâu.');
+  await expect(answer).toContainText('Ngược lại, Nguyễn Thị Mai gọi Lê Đình Nghĩa là em chồng.');
+  await expect(page.locator('.relationship-path--ink .relationship-calls')).toHaveText([
+    'Người thứ nhất',
+    'gọi là cha',
+    'gọi là anh trai',
+    'gọi là chị dâu',
+  ]);
+  await expect(answer).not.toContainText('trước đây');
+  await expect(answer).not.toContainText('vợ của anh');
+  expect(errors).toEqual([]);
+  expect(traffic.misses).toEqual([]);
+});
+
+test('the tree lookup names the sister-in-law and says which way the generations go', async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  const { traffic, errors } = await openTree(page, () => ({
+    'GET /family-trees/3/kinship': widowKinship(asked),
+  }));
+  await page.getByRole('button', { name: 'Tra xưng hô', exact: true }).click();
+  await page.getByLabel('Chọn người thứ nhất').selectOption({ label: 'Lê Đình Nghĩa' });
+  await page.getByLabel('Chọn người thứ hai').selectOption({ label: 'Nguyễn Thị Mai' });
+  const result = page.locator('.api-tree-kinship-answer');
+  await expect(result.locator('strong')).toHaveText(['chị dâu', 'em chồng']);
+  await expect(result.locator('.api-tree-kinship-badge')).toHaveText('Cùng Đời 2');
+  await page.getByLabel('Chọn người thứ hai').selectOption({ label: 'Lê Đình Thuận' });
+  await expect(result.locator('strong')).toHaveText(['cha', 'con trai']);
+  await expect(result.locator('.api-tree-kinship-badge')).toHaveText('Đời 2 → Đời 1 (lên 1 đời)');
+  expect(asked).toEqual(['11→12', '11→7']);
+  expect(errors).toEqual([]);
+  expect(traffic.misses).toEqual([]);
+});

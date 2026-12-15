@@ -3,14 +3,20 @@ import { Link } from 'react-router-dom';
 import { ArrowLeftRight, ArrowRight, LoaderCircle, RotateCcw, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { backendWorkspaceRepository } from '@/features/backend-workspace/repository';
-import type { BackendNode } from '@/features/backend-workspace/model';
-import { readableKinship, walkOf } from '@/features/backend-members/kinship-text';
+import type { BackendEdge, BackendNode } from '@/features/backend-workspace/model';
+import {
+  generationGap,
+  pastOnlyByDeath,
+  readableKinship,
+  walkOf,
+} from '@/features/backend-members/kinship-text';
 import type { TreeGenerations } from './generations';
 
 export function TreeKinshipBar({
   userId,
   treeId,
   nodes,
+  edges,
   generations,
   fromId,
   toId,
@@ -23,6 +29,7 @@ export function TreeKinshipBar({
   userId: string;
   treeId: number;
   nodes: BackendNode[];
+  edges: BackendEdge[];
   generations: TreeGenerations | null;
   fromId: number | null;
   toId: number | null;
@@ -67,15 +74,19 @@ export function TreeKinshipBar({
     const gFrom = generations.of.get(fromId);
     const gTo = generations.of.get(toId);
     if (gFrom === undefined || gTo === undefined) return null;
-    const diff = gTo - gFrom;
-    if (diff === 0) return `Cùng Đời ${gFrom}`;
-    return diff > 0
-      ? `Đời ${gFrom} → Đời ${gTo} (trên ${diff} bậc)`
-      : `Đời ${gFrom} → Đời ${gTo} (dưới ${Math.abs(diff)} bậc)`;
+    return generationGap(gFrom, gTo);
   }, [fromId, toId, generations]);
 
-  const fromCallsTo = best ? readableKinship(best.fromCallsTo, toNode) : '';
-  const toCallsFrom = best ? readableKinship(best.toCallsFrom, fromNode) : '';
+  const pastByDeath = useMemo(
+    () => (best ? pastOnlyByDeath(best, { nodes, edges }) : false),
+    [best, nodes, edges],
+  );
+  const fromCallsTo = best
+    ? readableKinship(best.fromCallsTo, toNode, { pastOnlyByDeath: pastByDeath })
+    : '';
+  const toCallsFrom = best
+    ? readableKinship(best.toCallsFrom, fromNode, { pastOnlyByDeath: pastByDeath })
+    : '';
 
   return (
     <div className="api-tree-kinship-bar" role="region" aria-label="Tra cứu nhanh quan hệ xưng hô">

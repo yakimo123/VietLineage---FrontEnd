@@ -20,6 +20,7 @@ import {
   descendantLevels,
   descentPath,
   missingFactTexts,
+  pastOnlyByDeath,
   readableKinship,
   relativeGeneration,
   stepLabel,
@@ -197,11 +198,17 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
       staleTime: 60_000,
     })),
   });
+  // A widow is still thím: the server's “past” mark stays only for a divorce or an ended union.
+  const wordsFor = (
+    relation: Parameters<typeof pastOnlyByDeath>[0],
+    text: string | null | undefined,
+    target?: BackendNode,
+  ) => readableKinship(text, target, { pastOnlyByDeath: pastOnlyByDeath(relation, facts.graph) });
   const callAlong = (index: number) => {
     if (index === 0) return '';
     if (index === walk.length - 1) return callsTo;
     const relation = rankRelations(callsAlong[index - 1]?.data)[0];
-    return relation ? readableKinship(relation.fromCallsTo, walk[index]) : '';
+    return relation ? wordsFor(relation, relation.fromCallsTo, walk[index]) : '';
   };
   const generation = (id: number) => facts.generations.of.get(id);
   const submit = (next: { from?: number | null; to?: number | null }) => {
@@ -254,8 +261,8 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
       </section>
     );
   };
-  const callsTo = best ? readableKinship(best.fromCallsTo, to) : '';
-  const callsFrom = best ? readableKinship(best.toCallsFrom, from) : '';
+  const callsTo = best ? wordsFor(best, best.fromCallsTo, to) : '';
+  const callsFrom = best ? wordsFor(best, best.toCallsFrom, from) : '';
   const missing = [...new Set(relations.flatMap((relation) => relation.missingFacts))];
 
   return (
@@ -456,7 +463,7 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
                 <summary>Xem thêm cách liên hệ khác</summary>
                 <ul>
                   {relations.slice(1, 6).map((relation, index) => (
-                    <li key={index}>{readableKinship(relation.fromCallsTo, to)}</li>
+                    <li key={index}>{wordsFor(relation, relation.fromCallsTo, to)}</li>
                   ))}
                 </ul>
               </details>

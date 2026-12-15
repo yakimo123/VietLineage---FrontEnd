@@ -1,7 +1,28 @@
 import type { BackendEdge, BackendGraph, BackendNode } from '@/features/backend-workspace/model';
 
-/** Server wording “cha của cha” reads better as “ông nội”; “phối ngẫu” as vợ/chồng. */
-export function readableKinship(text: string | null | undefined, target?: BackendNode) {
+/** The server describes a sibling-in-law by the link; families call them by the tie. */
+const siblingsInLaw: Record<string, string> = {
+  'vợ của anh': 'chị dâu',
+  'vợ của em': 'em dâu',
+  'chồng của chị': 'anh rể',
+  'chồng của em': 'em rể',
+  'anh của chồng': 'anh chồng',
+  'chị của chồng': 'chị chồng',
+  'em của chồng': 'em chồng',
+  'anh của vợ': 'anh vợ',
+  'chị của vợ': 'chị vợ',
+  'em của vợ': 'em vợ',
+};
+
+/**
+ * Server wording “cha của cha” reads better as “ông nội”; “phối ngẫu” as vợ/chồng.
+ * pastOnlyByDeath: the relation is past only because someone on the way died (see below).
+ */
+export function readableKinship(
+  text: string | null | undefined,
+  target?: BackendNode,
+  { pastOnlyByDeath: pastByDeath = false } = {},
+) {
   if (!text) return '';
   // Keep the address concise; family history and uncertainty still have their own wording.
   let value = text
@@ -16,8 +37,60 @@ export function readableKinship(text: string | null | undefined, target?: Backen
       /^phối ngẫu/,
       target?.gender === 'FEMALE' ? 'vợ' : target?.gender === 'MALE' ? 'chồng' : 'người kết hôn',
     );
-  value = value.replace(' (quan hệ lịch sử)', ' (theo quan hệ trước đây)');
+  value = value.replace(
+    /^(?:vợ|chồng|anh|chị|em) của (?:anh|chị|em|chồng|vợ)(?=$| \()/u,
+    (words) => siblingsInLaw[words] ?? words,
+  );
+  value = value.replace(' (quan hệ lịch sử)', pastByDeath ? '' : ' (theo quan hệ trước đây)');
   return value;
+}
+
+type PastRelation = {
+  temporalState?: string | null;
+  paths: { edgeIds: number[] }[];
+};
+
+/**
+ * The server calls a relation past (“quan hệ lịch sử”) once a partner on the way has died.
+ * A widowed aunt is still “thím” and a late wife's father still “bố vợ”: only a divorce, an
+ * annulment or an ended union changes how a family addresses someone. True when a death is
+ * all that makes the relation past; anything unclear keeps the server's wording.
+ */
+export function pastOnlyByDeath(
+  relation: PastRelation,
+  graph: Pick<BackendGraph, 'nodes' | 'edges'>,
+) {
+  if (relation.temporalState !== 'HISTORICAL' && relation.temporalState !== 'INACTIVE')
+    return false;
+  const edges = new Map(graph.edges.map((edge) => [edge.id, edge]));
+  const died = new Set(
+    graph.nodes.filter((node) => node.lifeStatus === 'DECEASED').map((node) => node.id),
+  );
+  return relation.paths.some((path) => {
+    let death = false;
+    for (const id of path.edgeIds) {
+      const edge = edges.get(id);
+      if (!edge) return false;
+      const union = edge.type === 'SPOUSE' || edge.type === 'PARTNER';
+      const state = edge.partnershipState;
+      if (union && (state === 'DIVORCED' || state === 'ANNULLED' || state === 'ENDED'))
+        return false;
+      if (
+        union &&
+        (state === 'WIDOWED' || died.has(edge.fromMemberId) || died.has(edge.toMemberId))
+      )
+        death = true;
+      else if (edge.validUntil) return false;
+    }
+    return death;
+  });
+}
+
+/** Where the second person stands from the first: Đời 1 is the founder, so down is +1. */
+export function generationGap(from: number, to: number) {
+  if (from === to) return `Cùng Đời ${from}`;
+  const gap = Math.abs(to - from);
+  return `Đời ${from} → Đời ${to} (${to > from ? 'xuống' : 'lên'} ${gap} đời)`;
 }
 
 export const missingFactTexts: Record<string, string> = {

@@ -49,7 +49,11 @@ import { useActiveClan, apiKeys } from '@/features/backend-workspace/clan-contex
 import { RelationshipSaveNotice } from './RelationshipReview';
 import { ProfileShareButton } from '@/features/backend-profile-share/ProfileShareButton';
 import { backendWorkspaceRepository } from '@/features/backend-workspace/repository';
-import { formatGenealogyDate, type BackendGraph } from '@/features/backend-workspace/model';
+import {
+  formatGenealogyDate,
+  type BackendEdge,
+  type BackendGraph,
+} from '@/features/backend-workspace/model';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import { clanShortName } from '@/features/backend-workspace/ClanChooser';
 import { ApiFamilyCanvas, memberDomId } from './ApiFamilyCanvas';
@@ -199,6 +203,7 @@ function revealDrawing(viewport: HTMLElement | null) {
 
 /** Trees already grown in this page session: the growth plays on the first open only. */
 const grownTrees = new Set<string>();
+const noEdges: BackendEdge[] = [];
 
 type RearrangeProps = {
   layout: FamilyLayout;
@@ -2092,6 +2097,7 @@ function TreeWorkspace({
               userId={userId}
               treeId={treeId}
               nodes={sortedNodes}
+              edges={graph.data?.edges ?? noEdges}
               generations={numbered}
               fromId={kinshipFrom}
               toId={kinshipTo}
