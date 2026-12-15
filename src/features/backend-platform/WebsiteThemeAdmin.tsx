@@ -61,7 +61,7 @@ export function WebsiteThemeAdmin() {
     <>
       <div className="api-platform-block-head">
         <div>
-          <h2>Theme website</h2>
+          <h2>Mẫu trang dòng họ</h2>
           <p className="api-platform-sub">
             Quản lý các mẫu giao diện để dòng họ lựa chọn khi tùy chỉnh website.
           </p>

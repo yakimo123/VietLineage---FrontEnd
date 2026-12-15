@@ -1,3 +1,4 @@
+import { DayField } from '@/features/backend-common/DateTimeField';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -23,6 +24,7 @@ import { formatServerDateTime } from '@/features/backend-clan/model';
 import { genealogyApi } from '@/features/backend-genealogy/queries';
 import { historyActionLabel, historyLabel } from '@/features/backend-genealogy/model';
 import { vietnamWallClock } from '@/features/backend-events/model';
+import { vietnamDate } from '@/shared/lib/vietnam-time';
 import { useTreeFacts } from '@/features/backend-members/queries';
 import { foldVietnamese } from '@/features/backend-members/MemberPicker';
 import { ApiAdminHeader, OwnerOnly } from './AdminFrame';
@@ -184,13 +186,13 @@ function Activity({ treeId }: { treeId: number }) {
   };
   const words = foldVietnamese(search).split(/\s+/).filter(Boolean);
   const filtered = entries.filter((entry) => {
-    const day = entry.createdAt.slice(0, 10);
+    const day = vietnamDate(entry.createdAt, 'utc');
     if (action !== 'all' && entry.actionType !== action) return false;
     if (actor !== 'all' && String(entry.actorId) !== actor) return false;
     if (entity !== 'all' && (entityTexts[entry.entityType] ?? entry.entityType) !== entity)
       return false;
-    if (from && day < from) return false;
-    if (to && day > to) return false;
+    if (from && (!day || day < from)) return false;
+    if (to && (!day || day > to)) return false;
     if (!words.length) return true;
     const text = foldVietnamese(
       `${historyLabel(entry.actionType, entry.entityType)} ${subject(entry)} ${names.nameOf(entry.actorId ?? 0).name}`,
@@ -214,7 +216,7 @@ function Activity({ treeId }: { treeId: number }) {
       ['Thời gian', 'Người thực hiện', 'Hoạt động', 'Đối tượng'].map(csvValue).join(','),
       ...filtered.map((entry) =>
         [
-          formatServerDateTime(entry.createdAt) ?? entry.createdAt,
+          formatServerDateTime(entry.createdAt, 'utc') ?? entry.createdAt,
           names.nameOf(entry.actorId ?? 0).name,
           historyLabel(entry.actionType, entry.entityType),
           subject(entry),
@@ -283,7 +285,9 @@ function Activity({ treeId }: { treeId: number }) {
         <span className="api-admin-kpi-chip">
           <FileClock size={15} aria-hidden="true" />
           <span>Hôm nay</span>
-          <strong>{entries.filter((entry) => entry.createdAt.startsWith(today)).length}</strong>
+          <strong>
+            {entries.filter((entry) => vietnamDate(entry.createdAt, 'utc') === today).length}
+          </strong>
         </span>
         <span className="api-admin-kpi-chip">
           <UserRound size={15} aria-hidden="true" />
@@ -370,32 +374,24 @@ function Activity({ treeId }: { treeId: number }) {
           </select>
         </div>
         <div className="admin-date-filters">
-          <label className="field">
-            Từ ngày
-            <input
-              className="input"
-              type="date"
-              value={from}
-              max={to || undefined}
-              onChange={(event) => {
-                setFrom(event.target.value);
-                setPage(0);
-              }}
-            />
-          </label>
-          <label className="field">
-            Đến ngày
-            <input
-              className="input"
-              type="date"
-              value={to}
-              min={from || undefined}
-              onChange={(event) => {
-                setTo(event.target.value);
-                setPage(0);
-              }}
-            />
-          </label>
+          <DayField
+            label="Từ ngày"
+            value={from}
+            max={to || undefined}
+            onChange={(value) => {
+              setFrom(value);
+              setPage(0);
+            }}
+          />
+          <DayField
+            label="Đến ngày"
+            value={to}
+            min={from || undefined}
+            onChange={(value) => {
+              setTo(value);
+              setPage(0);
+            }}
+          />
           <button className="button button-ghost" type="button" onClick={reset}>
             Đặt lại bộ lọc
           </button>
@@ -427,7 +423,7 @@ function Activity({ treeId }: { treeId: number }) {
                   const person = names.nameOf(entry.actorId ?? 0);
                   return (
                     <tr key={entry.id}>
-                      <td>{formatServerDateTime(entry.createdAt)}</td>
+                      <td>{formatServerDateTime(entry.createdAt, 'utc')}</td>
                       <td>
                         <div className="admin-person">
                           <AccountPortrait person={person} size="sm" />
@@ -508,7 +504,7 @@ function Activity({ treeId }: { treeId: number }) {
       {detail && (
         <AdminDialog title="Chi tiết hoạt động" onClose={() => setDetail(null)}>
           <div className="admin-detail-meta">
-            <span>{formatServerDateTime(detail.createdAt)}</span>
+            <span>{formatServerDateTime(detail.createdAt, 'utc')}</span>
             <strong>{historyLabel(detail.actionType, detail.entityType)}</strong>
           </div>
           <section className="admin-detail-section">

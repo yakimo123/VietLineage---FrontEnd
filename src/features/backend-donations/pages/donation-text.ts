@@ -12,7 +12,7 @@ export function campaignArt(campaign: Pick<Campaign, 'name' | 'purpose'>): Campa
   return 'gathering';
 }
 
-const day = (value?: string | null) => formatServerDateTime(value)?.split(' · ')[0];
+const day = (value?: string | null) => formatServerDateTime(value, 'vietnam')?.split(' · ')[0];
 
 export function campaignPeriod(campaign: Pick<Campaign, 'opensAt' | 'closesAt'>) {
   const from = day(campaign.opensAt);

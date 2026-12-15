@@ -1,3 +1,4 @@
+import { DayField } from '@/features/backend-common/DateTimeField';
 import { useEffect, useId, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search, ShieldCheck } from 'lucide-react';
@@ -1284,26 +1285,8 @@ function Audit() {
             ))}
           </select>
         </label>
-        <label className="field">
-          Từ ngày
-          <input
-            className="input"
-            type="date"
-            value={from}
-            max={to || undefined}
-            onChange={(event) => setFrom(event.target.value)}
-          />
-        </label>
-        <label className="field">
-          Đến ngày
-          <input
-            className="input"
-            type="date"
-            value={to}
-            min={from || undefined}
-            onChange={(event) => setTo(event.target.value)}
-          />
-        </label>
+        <DayField label="Từ ngày" value={from} max={to || undefined} onChange={setFrom} />
+        <DayField label="Đến ngày" value={to} min={from || undefined} onChange={setTo} />
       </div>
       {logs.isPending ? (
         <WorkspaceSkeleton rows={5} label="Đang tải nhật ký…" />

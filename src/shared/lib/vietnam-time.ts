@@ -48,7 +48,12 @@ export function vietnamWallClock(instant: Date) {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`;
 }
 
-export function formatVietnamDateTime(value?: string | null, source: ServerClock = 'vietnam') {
+export function vietnamDate(value: string, source: ServerClock): string | null {
+  const epoch = parseServerTime(value, source);
+  return Number.isFinite(epoch) ? vietnamWallClock(new Date(epoch)).slice(0, 10) : null;
+}
+
+export function formatVietnamDateTime(value: string | null | undefined, source: ServerClock) {
   if (!value) return null;
   const date = datePattern.exec(value);
   if (date)

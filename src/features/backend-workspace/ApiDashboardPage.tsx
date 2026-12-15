@@ -438,7 +438,7 @@ export function ApiDashboardPage() {
                         </p>
                         <p className="muted small">{activityDetail(entry)}</p>
                         <time dateTime={entry.createdAt}>
-                          {formatServerDateTime(entry.createdAt)}
+                          {formatServerDateTime(entry.createdAt, 'utc')}
                         </time>
                       </div>
                     </li>
@@ -477,7 +477,9 @@ export function ApiDashboardPage() {
                       {post.excerpt && <p>{post.excerpt}</p>}
                       <small>
                         Bài viết của dòng họ
-                        {post.publishedAt ? ` · ${formatServerDateTime(post.publishedAt)}` : ''}
+                        {post.publishedAt
+                          ? ` · ${formatServerDateTime(post.publishedAt, 'utc')}`
+                          : ''}
                       </small>
                     </div>
                     <ArrowRight size={18} />
@@ -696,7 +698,7 @@ function InboxItem({
         <small>
           {reminder.event
             ? `Diễn ra ${formatEventLong(reminder.event.startTime)}`
-            : `Nhận lúc ${formatServerDateTime(createdAt) ?? ''}`}
+            : `Nhận lúc ${formatServerDateTime(createdAt, 'utc') ?? ''}`}
         </small>
       </span>
     </>

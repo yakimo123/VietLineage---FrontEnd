@@ -1556,6 +1556,11 @@ test('public guest website (/families/:slug) renders saved themes (CO_TRANG, GAR
   expect(await themed.evaluate((el) => el.scrollTop)).toBe(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
+  await page.goBack();
+  await expect(themed.getByRole('heading', { name: 'Bài viết của dòng họ' })).toBeVisible();
+  await page.goForward();
+  await expect(themed.getByRole('heading', { name: 'Lời nói đầu' })).toBeVisible();
+
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(themed).toBeVisible();
   await expectNoSideScroll(page);

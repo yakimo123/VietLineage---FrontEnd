@@ -60,7 +60,7 @@ export function SitePreview({
             {posts.slice(0, 2).map((post) => (
               <article key={post.id}>
                 <small>
-                  {formatServerDateTime(post.publishedAt)?.split(' · ')[0] ?? 'Đã đăng'}
+                  {formatServerDateTime(post.publishedAt, 'utc')?.split(' · ')[0] ?? 'Đã đăng'}
                 </small>
                 <strong>{post.title}</strong>
               </article>

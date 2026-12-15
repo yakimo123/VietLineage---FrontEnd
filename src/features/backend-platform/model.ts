@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { pageSchema } from '@/features/backend-workspace/model';
 import { orderStateLabels } from '@/features/backend-subscription/model';
+import { formatVietnamDateTime } from '@/shared/lib/vietnam-time';
 
 /**
  * Quản trị hệ thống (BE `/api/v1/admin/**`, 9faa078). Only accounts the server answers 200 for on
@@ -280,12 +281,10 @@ export function label(labels: Record<string, string>, code?: string | null) {
 }
 
 export function wallDateTime(value?: string | null) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(value ?? '');
-  if (!match) return '';
-  return `${match[3]}/${match[2]}/${match[1]}${match[4] ? ` ${match[4]}:${match[5]}` : ''}`;
+  return formatVietnamDateTime(value, 'utc')?.replace(' · ', ' ') ?? '';
 }
 
 export function vnd(amount?: number | null) {
   if (amount == null) return 'Chưa rõ';
-  return `${new Intl.NumberFormat('vi-VN').format(amount)} ₫`;
+  return `${new Intl.NumberFormat('vi-VN').format(amount)} đ`;
 }

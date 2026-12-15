@@ -77,7 +77,7 @@ const proposalOutcome: Record<string, string> = {
   DRAFT: 'Quản trị viên đề nghị bổ sung. Hãy gửi đề xuất mới với thông tin đầy đủ hơn.',
   CANCELLED: 'Đề xuất đã được hủy.',
 };
-const when = (value?: string | null) => formatServerDateTime(value) ?? 'chưa rõ thời gian';
+const when = (value?: string | null) => formatServerDateTime(value, 'utc') ?? 'chưa rõ thời gian';
 
 function Subject({
   target,

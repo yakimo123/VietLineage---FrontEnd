@@ -79,10 +79,11 @@ describe('Quản trị hệ thống adapter', () => {
     expect(label(statusLabels, 'BANNED')).toBe('Đã khóa');
     expect(label(statusLabels, 'SOMETHING_NEW')).toBe('Khác');
     expect(label(statusLabels, null)).toBe('Chưa rõ');
-    expect(wallDateTime('2026-10-30T09:15:42.123')).toBe('30/10/2026 09:15');
+    expect(wallDateTime('2026-10-30T09:15:42.123')).toBe('30/10/2026 16:15');
+    expect(wallDateTime('2026-12-14T17:30:00')).toBe('15/12/2026 00:30');
     expect(wallDateTime('2026-10-30')).toBe('30/10/2026');
     expect(wallDateTime('not a date')).toBe('');
-    expect(vnd(200000)).toBe('200.000 ₫');
+    expect(vnd(200000)).toBe('200.000 đ');
     expect(vnd(null)).toBe('Chưa rõ');
   });
 
