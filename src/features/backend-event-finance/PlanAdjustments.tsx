@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { DateTimeField } from '@/features/backend-common/DateTimeField';
 import { useMutation } from '@tanstack/react-query';
 import { ApiError } from '@/shared/api/client';
 import { MoneyInput } from '@/shared/ui/MoneyInput';
@@ -48,6 +49,7 @@ export function PlanAdjustments({
   const [rows, setRows] = useState(() => budgetRows(plan.items));
   const [additions, setAdditions] = useState<ItemDraft[]>([]);
   const [deadline, setDeadline] = useState('');
+  const [deadlineIncomplete, setDeadlineIncomplete] = useState(false);
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState('');
   const effective = plan.effectiveCollectionClosesAt;
@@ -73,6 +75,7 @@ export function PlanAdjustments({
     },
   });
   const open = (kind: 'budget' | 'deadline') => {
+    setDeadlineIncomplete(false);
     save.reset();
     setMode(kind);
     setBase(plan);
@@ -98,11 +101,11 @@ export function PlanAdjustments({
       <p>
         <strong>Hạn đóng thu</strong>{' '}
         {plan.collectionClosedAt
-          ? `${plan.collectionCloseMode === 'AUTO' ? 'Đã tự đóng' : 'Đã đóng'} lúc ${formatServerDateTime(plan.collectionClosedAt)}`
+          ? `${plan.collectionCloseMode === 'AUTO' ? 'Đã tự đóng' : 'Đã đóng'} lúc ${formatServerDateTime(plan.collectionClosedAt, 'vietnam')}`
           : ['CLOSED', 'SETTLED'].includes(plan.state)
             ? 'Đã đóng thu'
             : effective
-              ? formatServerDateTime(effective)
+              ? formatServerDateTime(effective, 'vietnam')
               : 'Chưa đặt, đóng thu thủ công'}
       </p>
       {plan.state === 'FUNDRAISING' && reached && (
@@ -145,6 +148,10 @@ export function PlanAdjustments({
                     additions,
                   )
                 : checkCollectionDeadline(deadline, event.endTime, reason);
+            if (mode === 'deadline' && deadlineIncomplete) {
+              setProblem('Nhập đủ ngày giờ đóng thu hoặc xóa trắng để dùng giờ kết thúc sự kiện.');
+              return;
+            }
             if (!data.ok) {
               setProblem(data.problem);
               return;
@@ -283,22 +290,20 @@ export function PlanAdjustments({
               </div>
             </>
           ) : (
-            <label className="field">
-              Ngày giờ đóng thu (giờ Việt Nam)
-              <input
-                type="datetime-local"
-                step="1"
-                className="input"
+            <div className="field">
+              <DateTimeField
+                label="Ngày giờ đóng thu (giờ Việt Nam)"
+                exactTime
                 value={deadline}
-                max={event.endTime?.slice(0, 19)}
                 disabled={save.isPending}
-                onChange={(change) => setDeadline(change.target.value)}
+                onChange={setDeadline}
+                onIncomplete={setDeadlineIncomplete}
               />
               <small>
                 Để trống để dùng giờ kết thúc sự kiện. Nếu hạn đã qua, hệ thống sẽ ngừng nhận đóng
                 góp mới khi lưu.
               </small>
-            </label>
+            </div>
           )}
           <label className="field" htmlFor={formId}>
             Lý do

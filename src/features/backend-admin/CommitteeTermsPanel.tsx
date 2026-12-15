@@ -1,3 +1,4 @@
+import { DayField } from '@/features/backend-common/DateTimeField';
 import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -482,27 +483,8 @@ function CreateTermDialog({ onClose, onCreated }: { onClose: () => void; onCreat
           />
         </label>
         <div className="api-term-date-fields">
-          <label className="field">
-            Ngày bắt đầu
-            <input
-              className="input"
-              type="date"
-              required
-              value={start}
-              onChange={(event) => setStart(event.target.value)}
-            />
-          </label>
-          <label className="field">
-            Ngày kết thúc
-            <input
-              className="input"
-              type="date"
-              required
-              min={start || undefined}
-              value={end}
-              onChange={(event) => setEnd(event.target.value)}
-            />
-          </label>
+          <DayField label="Ngày bắt đầu" value={start} onChange={setStart} />
+          <DayField label="Ngày kết thúc" min={start || undefined} value={end} onChange={setEnd} />
         </div>
         <label className="admin-check-setting">
           <input
@@ -566,6 +548,7 @@ function AppointmentDialog({
   const [customTitle, setCustomTitle] = useState('');
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
+  const [endIncomplete, setEndIncomplete] = useState(false);
   const appoint = useMutation({
     mutationFn: () =>
       committeeRepository.appoint(clanId, term.id, {
@@ -581,6 +564,10 @@ function AppointmentDialog({
   const valid =
     Boolean(personId) &&
     Boolean(start) &&
+    start >= term.termStartDate &&
+    start <= term.termEndDate &&
+    (!end || end <= term.termEndDate) &&
+    !endIncomplete &&
     !dateOrderInvalid &&
     (term.status !== 'PAST' || Boolean(end)) &&
     (position !== 'OTHER' || Boolean(customTitle.trim()));
@@ -648,30 +635,21 @@ function AppointmentDialog({
           </label>
         )}
         <div className="api-term-date-fields">
-          <label className="field">
-            Bắt đầu đảm nhiệm
-            <input
-              className="input"
-              type="date"
-              required
-              min={term.termStartDate}
-              max={term.termEndDate}
-              value={start}
-              onChange={(event) => setStart(event.target.value)}
-            />
-          </label>
-          <label className="field">
-            Kết thúc đảm nhiệm{term.status === 'PAST' ? '' : ' (nếu đã biết)'}
-            <input
-              className="input"
-              type="date"
-              required={term.status === 'PAST'}
-              min={start || term.termStartDate}
-              max={term.termEndDate}
-              value={end}
-              onChange={(event) => setEnd(event.target.value)}
-            />
-          </label>
+          <DayField
+            label="Bắt đầu đảm nhiệm"
+            min={term.termStartDate}
+            max={term.termEndDate}
+            value={start}
+            onChange={setStart}
+          />
+          <DayField
+            label={'Kết thúc đảm nhiệm' + (term.status === 'PAST' ? '' : ' (nếu đã biết)')}
+            min={start || term.termStartDate}
+            max={term.termEndDate}
+            value={end}
+            onChange={setEnd}
+            onIncomplete={setEndIncomplete}
+          />
         </div>
         {dateOrderInvalid && (
           <p className="admin-feedback admin-feedback-error" role="alert">

@@ -38,10 +38,16 @@ export function DayField({
   invalid,
   describedBy,
   disabled,
+  min,
+  max,
+  onIncomplete,
   children,
 }: Common & {
   value: string;
   onChange: (value: string) => void;
+  min?: string;
+  max?: string;
+  onIncomplete?: (incomplete: boolean, day: string) => void;
   /** More on the same line (the time, in DateTimeField). */
   children?: ReactNode;
 }) {
@@ -49,12 +55,14 @@ export function DayField({
   const [left, setLeft] = useState(false);
   const day = dayOf(parts);
   const complete = Boolean(parts.day && parts.month && parts.year.length === 4);
-  const problem =
-    day !== null || !(left || complete)
-      ? undefined
-      : complete
-        ? 'Ngày này không có trên lịch.'
-        : 'Nhập đủ ngày, tháng và năm (dd/mm/yyyy).';
+  const displayDay = (iso: string) => iso.split('-').reverse().join('/');
+  let problem: string | undefined;
+  if (day && min && day < min) problem = `Chọn ngày từ ${displayDay(min)} trở đi.`;
+  else if (day && max && day > max) problem = `Chọn ngày đến ${displayDay(max)}.`;
+  else if (day === null && (left || complete))
+    problem = complete
+      ? 'Ngày này không có trên lịch.'
+      : 'Nhập đủ ngày, tháng và năm (dd/mm/yyyy).';
   return (
     <div
       className="api-day-field"
@@ -78,6 +86,7 @@ export function DayField({
           const finished = dayOf(next) ?? '';
           keep(finished, next);
           if (finished !== value) onChange(finished);
+          onIncomplete?.(!finished && Boolean(next.day || next.month || next.year), finished);
         }}
       >
         {children}
@@ -132,25 +141,55 @@ export function TimeSelect({
 export function DateTimeField({
   value,
   onChange,
+  exactTime,
+  onIncomplete,
   ...common
-}: Common & { value: string; onChange: (value: string) => void }) {
+}: Common & {
+  value: string;
+  onChange: (value: string) => void;
+  exactTime?: boolean;
+  onIncomplete?: (incomplete: boolean) => void;
+}) {
   const [picked, keep] = useTyped(value, splitDateTime);
+  const [dayIncomplete, setDayIncomplete] = useState(false);
   const name = common.label.replace(/\s*\*$/, '');
-  const emit = (date: string, time: string) => {
+  const emit = (date: string, time: string, incompleteDay = dayIncomplete) => {
     const next = date && time ? `${date}T${time}` : '';
     keep(next, { date, time });
+    onIncomplete?.(!next && Boolean(date || time || incompleteDay));
     if (next !== value) onChange(next);
   };
   return (
-    <DayField {...common} value={picked.date} onChange={(date) => emit(date, picked.time)}>
-      <TimeSelect
-        label={`${name}: giờ`}
-        value={picked.time}
-        invalid={common.invalid}
-        describedBy={common.describedBy}
-        disabled={common.disabled}
-        onChange={(time) => emit(picked.date, time)}
-      />
+    <DayField
+      {...common}
+      value={picked.date}
+      onChange={(date) => emit(date, picked.time, false)}
+      onIncomplete={(incomplete, date) => {
+        setDayIncomplete(incomplete);
+        onIncomplete?.(incomplete || Boolean(date) !== Boolean(picked.time));
+      }}
+    >
+      {exactTime ? (
+        <input
+          type="time"
+          step={1}
+          className="input"
+          aria-label={`${name}: giờ`}
+          value={picked.time}
+          disabled={common.disabled}
+          aria-describedby={common.describedBy}
+          onChange={(event) => emit(picked.date, event.target.value)}
+        />
+      ) : (
+        <TimeSelect
+          label={`${name}: giờ`}
+          value={picked.time}
+          invalid={common.invalid}
+          describedBy={common.describedBy}
+          disabled={common.disabled}
+          onChange={(time) => emit(picked.date, time)}
+        />
+      )}
     </DayField>
   );
 }
