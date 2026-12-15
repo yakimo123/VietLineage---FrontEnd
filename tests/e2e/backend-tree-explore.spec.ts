@@ -434,10 +434,24 @@ function widowKinship(asked: string[]): Handler {
   };
 }
 
+/** She married in, so the two share no known ancestor and the blood question stays open. */
+const widowConsanguinity = answer(200, {
+  treeId: 3,
+  graphVersion: 1,
+  fromMemberId: 11,
+  toMemberId: 12,
+  status: 'UNDETERMINED',
+  commonAncestorId: null,
+  fromPath: [11],
+  toPath: [12],
+  limitReached: false,
+});
+
 test('the widow of a late brother is still chị dâu on the relationship page', async ({ page }) => {
   const asked: string[] = [];
   const { traffic, errors } = await open(page, {
     'GET /family-trees/3/kinship': widowKinship(asked),
+    'GET /family-trees/3/consanguinity': widowConsanguinity,
   });
   await go(page, '/relationships?from=11&to=12');
   const answer = page.locator('main');

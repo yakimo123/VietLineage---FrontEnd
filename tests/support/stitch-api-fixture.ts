@@ -193,6 +193,9 @@ export async function stitchContracts(page: Page, owner = false): Promise<Stitch
     // The donation bell in the shell: this fixture has no donation notices.
     if (path === '/donations/notifications/unread-count' && method === 'GET')
       return reply(route, 0);
+    // The shell's bell also counts the unified inbox, which is empty here.
+    if (path === '/notifications/inbox' && method === 'GET')
+      return reply(route, { ...pagination([]), unreadCount: 0 });
     if (
       method === 'GET' &&
       (/^\/clans\/\d+\/succession\/notifications$/.test(path) ||

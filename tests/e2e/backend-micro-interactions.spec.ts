@@ -319,6 +319,7 @@ test('a notification switch knob stretches under the finger and slides with a li
   page,
 }) => {
   await open(page, '/notifications');
+  await page.getByRole('button', { name: 'Cài đặt nhắc lịch', exact: true }).click();
   const toggle = page.locator('.notification-preference input[role="switch"]').first();
   const knob = (property: string) =>
     toggle.evaluate(
