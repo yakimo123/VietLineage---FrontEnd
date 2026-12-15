@@ -69,14 +69,9 @@ export function SettlementPanel({
     mutationFn: (input: Asking & { reason: string }) =>
       repository.planAction(clanId, event.id, input.plan.version, input.action, input.reason),
     // Pending until the plan and the report were read again, so nothing old is shown.
-    onSuccess: async (_, input) => {
+    onSuccess: async () => {
       await reload();
       setDialogOpen(false);
-      setSaved(
-        input.action === 'CLOSE'
-          ? 'Đã đóng thu. Sự kiện không nhận thêm đóng góp hay phiếu tiền mặt mới; xử lý nốt các khoản còn dở rồi quyết toán.'
-          : 'Đã quyết toán tài chính sự kiện. Báo cáo đã được chốt; không ghi thêm hay sửa thu chi được nữa.',
-      );
     },
     onError: (error, input) => {
       // Other refusals stay in the dialog, where pressing again resends the same request.
@@ -126,7 +121,7 @@ export function SettlementPanel({
     </>
   );
   if (plan.state === 'SETTLED') {
-    const at = formatServerDateTime(plan.settledAt);
+    const at = formatServerDateTime(plan.settledAt, 'vietnam');
     return (
       <section className="finance-settle is-settled" aria-labelledby={headingId}>
         <h3 id={headingId}>
@@ -134,6 +129,9 @@ export function SettlementPanel({
           Đã quyết toán
         </h3>
         <EventTimeline event={event} plan={plan} compact />
+        <p className="notice" role="status">
+          <SavedMark size={18} /> Đã quyết toán tài chính sự kiện. Báo cáo đã được chốt.
+        </p>
         {messages}
         <p>
           Tài chính sự kiện đã được quyết toán{at ? ` lúc ${at}` : ''}. Số liệu báo cáo đã chốt:
@@ -164,7 +162,7 @@ export function SettlementPanel({
   const found = work.data;
   const from = settleFrom(event);
   const over = eventOver(from, vietnamWallClock(new Date()));
-  const endLabel = from ? formatServerDateTime(from) : null;
+  const endLabel = from ? formatServerDateTime(from, 'vietnam') : null;
   const refundHeld = report.bank.refundReserved + report.cash.refundReserved;
   const collecting = plan.state === 'FUNDRAISING';
   const missing: string[] = [];
@@ -287,9 +285,9 @@ export function SettlementPanel({
               <Check ok>
                 {plan.collectionCloseMode === 'AUTO'
                   ? 'Đã tự đóng thu khi đến hạn.'
-                  : 'Đã đóng thu.'}
+                  : 'Đã đóng thu. Sự kiện không nhận thêm đóng góp hay phiếu tiền mặt mới.'}
                 {plan.collectionClosedAt
-                  ? ` Lúc ${formatServerDateTime(plan.collectionClosedAt)}.`
+                  ? ` Lúc ${formatServerDateTime(plan.collectionClosedAt, 'vietnam')}.`
                   : ''}
               </Check>
             </ul>

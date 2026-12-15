@@ -47,7 +47,7 @@ export const cashTone: Record<CashState, 'green' | 'gold' | 'neutral'> = {
   REJECTED: 'neutral',
 };
 export const nameOf = (name?: string | null) => name?.trim() || 'Tài khoản chưa có tên';
-const when = (value?: string | null) => formatServerDateTime(value) ?? 'Chưa rõ';
+const when = (value?: string | null) => formatServerDateTime(value, 'vietnam') ?? 'Chưa rõ';
 export const oneLine = (value: string) => value.replace(/[\r\n\t]+/g, ' ');
 
 /** Only the owner can confirm; the name is the account's when the receipt already names it. */

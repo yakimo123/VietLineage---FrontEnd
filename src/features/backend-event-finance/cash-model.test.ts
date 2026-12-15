@@ -35,6 +35,15 @@ const cash = {
   proofIds: [],
 };
 const now = '2026-11-25T10:30:15';
+
+it('blocks implausibly old new receipts while allowing earlier receipts in the same year', () => {
+  const approved = '2026-11-20T08:00:00.123';
+  expect(checkCashDraft(draft({ receivedAt: '1900-01-01T09:00' }), now, approved)).toMatchObject({
+    ok: false,
+    problems: { receivedAt: expect.stringContaining('Kiểm lại năm') },
+  });
+  expect(checkCashDraft(draft({ receivedAt: '2026-10-15T09:00' }), now, approved).ok).toBe(true);
+});
 const amountProblem = 'Nhập số nguyên đồng, từ 1 đến 999.999.999.999.';
 const draft = (patch: Partial<CashDraft> = {}): CashDraft => ({
   donorId: 701,

@@ -383,7 +383,7 @@ export function ApiDonationsPage() {
               </span>
               <span>Đã ghi nhận cho các đợt</span>
               <strong>{campaigns.isSuccess && summariesReady ? moneyLabel(recorded) : '…'}</strong>
-              <small>Theo sổ đối chiếu của dòng họ</small>
+              <small>Chưa gồm tiền mặt thu tại sự kiện</small>
             </article>
             <article className="card">
               <span className="donation-metric-icon donation-metric-gold">
@@ -921,6 +921,12 @@ function SelectedCampaign({
               <Link to={`/events/${campaign.eventId}`}>
                 {event.data?.name ?? (event.isPending ? 'Đang tải…' : 'Sự kiện của dòng họ')}
               </Link>
+              {owner && event.data && (
+                <>
+                  {' '}
+                  · <Link to={`/events/${campaign.eventId}?tab=cash`}>Thu tiền mặt</Link>
+                </>
+              )}
             </dd>
           </div>
         )}

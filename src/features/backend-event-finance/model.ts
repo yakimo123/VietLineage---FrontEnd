@@ -342,10 +342,25 @@ export type CashInput = {
 };
 export type CashProblems = Partial<Record<keyof CashDraft, string>>;
 
+export function cashDateWarning(value: string, approvedAt?: string | null) {
+  const receivedAt = wallClockOf(value);
+  const approval = approvedAt ? wallClockOf(approvedAt.slice(0, 19)) : null;
+  if (!receivedAt || !approval || receivedAt >= approval) return null;
+  const year = Number(approval.slice(0, 4)) - 1;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const monthDayAndTime = approval.slice(4);
+  const anniversary = `${String(year).padStart(4, '0')}${leap ? monthDayAndTime : monthDayAndTime.replace('-02-29T', '-02-28T')}`;
+  return {
+    tooEarly: receivedAt < anniversary,
+    message: 'Ngày nhận tiền sớm hơn ngày duyệt dự toán. Hãy kiểm tra lại.',
+  };
+}
+
 /** Mirrors the server's receipt rules; `now` is the Vietnam wall clock (no future receipts). */
 export function checkCashDraft(
   draft: CashDraft,
   now: string,
+  approvedAt?: string | null,
 ): { ok: true; input: CashInput } | { ok: false; problems: CashProblems } {
   const problems: CashProblems = {};
   if (draft.donorId == null) problems.donorId = 'Chọn người đóng góp.';
@@ -357,6 +372,8 @@ export function checkCashDraft(
   const receivedAt = wallClockOf(draft.receivedAt);
   if (!receivedAt) problems.receivedAt = 'Chọn ngày giờ nhận tiền.';
   else if (receivedAt > now) problems.receivedAt = 'Ngày giờ nhận tiền không được ở tương lai.';
+  else if (cashDateWarning(receivedAt, approvedAt)?.tooEarly)
+    problems.receivedAt = 'Ngày nhận tiền quá xa trước ngày duyệt dự toán. Kiểm lại năm.';
   const note = text(draft.note, 2000, 'ghi chú', true);
   if (note.problem) problems.note = note.problem;
   if (Object.keys(problems).length) return { ok: false, problems };

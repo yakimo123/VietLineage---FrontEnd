@@ -1,4 +1,5 @@
 import { formatServerDateTime } from '@/features/backend-clan/model';
+import type { ServerClock } from '@/shared/lib/vietnam-time';
 import type { Campaign } from '@/features/backend-donations/model';
 import { vietnamWallClock, type ServerEvent } from '@/features/backend-events/model';
 import { eventOver, settleFrom, type Plan } from './model';
@@ -23,13 +24,13 @@ export type EventTimelineModel = {
 };
 
 /** Format ISO / Vietnam wall-clock timestamp as concise `dd/MM/yyyy` (or `dd/MM`). */
-function shortDate(raw: string | null | undefined, withYear = true): string | null {
-  const formatted = formatServerDateTime(raw);
-  if (!formatted) return null;
-  // formatServerDateTime returns `HH:mm dd/MM/yyyy` (or `dd/MM/yyyy`).
-  const datePart = formatted.split(' ').find((part) => /^\d{2}\/\d{2}\/\d{4}$/.test(part));
-  if (!datePart) return formatted;
-  return withYear ? datePart : datePart.slice(0, 5);
+function shortDate(
+  raw: string | null | undefined,
+  source: ServerClock,
+  withYear = true,
+): string | null {
+  const date = formatServerDateTime(raw, source)?.split(' · ')[0] ?? null;
+  return withYear ? date : (date?.slice(0, 5) ?? null);
 }
 
 /** Extract `HH:mm` from a `YYYY-MM-DDTHH:mm...` local wall clock. */
@@ -43,7 +44,7 @@ function localClock(raw: string | null | undefined): string | null {
 function localDate(raw: string | null | undefined, withYear = true): string | null {
   if (!raw) return null;
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
-  if (!match) return shortDate(raw, withYear);
+  if (!match) return shortDate(raw, 'vietnam', withYear);
   const [, year, month, day] = match;
   return withYear ? `${day}/${month}/${year}` : `${day}/${month}`;
 }
@@ -119,11 +120,12 @@ export function buildEventTimeline(
   let planDetail: string;
   if (cancelled) {
     planStepState = plan && plan.state !== 'DRAFT' ? 'done' : 'cancelled';
-    planWindowLabel = shortDate(plan?.approvedAt) ?? shortDate(event.createdAt) ?? 'Đã hủy';
+    planWindowLabel =
+      shortDate(plan?.approvedAt, 'vietnam') ?? shortDate(event.createdAt, 'utc') ?? 'Đã hủy';
     planDetail = plan ? 'Đã lưu kế hoạch' : 'Sự kiện đã hủy';
   } else if (plan && plan.state !== 'DRAFT') {
     planStepState = 'done';
-    planWindowLabel = shortDate(plan.approvedAt) ?? 'Đã duyệt';
+    planWindowLabel = shortDate(plan.approvedAt, 'vietnam') ?? 'Đã duyệt';
     planDetail = `${plan.items.length} hạng mục đã duyệt`;
   } else if (plan?.state === 'DRAFT') {
     planStepState = 'current';
@@ -131,18 +133,19 @@ export function buildEventTimeline(
     planDetail = `${plan.items.length} hạng mục chờ duyệt`;
   } else {
     planStepState = 'current';
-    planWindowLabel = shortDate(event.createdAt) ? `Tạo ${shortDate(event.createdAt)}` : 'Chưa lập';
+    const createdDay = shortDate(event.createdAt, 'utc');
+    planWindowLabel = createdDay ? `Tạo ${createdDay}` : 'Chưa lập';
     planDetail = 'Lập & duyệt dự toán';
   }
 
   // 2. Kêu gọi quyên góp
-  const startDay = shortDate(cWindow.starts, false);
+  const startDay = shortDate(cWindow.starts, 'vietnam', false);
   const closesAt =
     plan?.effectiveCollectionClosesAt === undefined
       ? cWindow.closes
       : plan.effectiveCollectionClosesAt;
-  const closeDay = shortDate(closesAt, true);
-  const closeFull = formatServerDateTime(closesAt);
+  const closeDay = shortDate(closesAt, 'vietnam');
+  const closeFull = formatServerDateTime(closesAt, 'vietnam');
   const closeComparable = comparableVietnamTime(closesAt);
   const fundraisingOverdue = Boolean(
     !cancelled &&
@@ -174,7 +177,7 @@ export function buildEventTimeline(
         : closeDay
           ? `Đến ${closeDay}`
           : startDay
-            ? `Từ ${shortDate(cWindow.starts, true)}`
+            ? `Từ ${shortDate(cWindow.starts, 'vietnam')}`
             : 'Đang mở thu';
     fundraisingDetail = fundraisingOverdue
       ? 'Đã quá hạn đóng góp'
@@ -255,7 +258,7 @@ export function buildEventTimeline(
     settleDetail = 'Giữ hồ sơ tra cứu';
   } else if (plan?.state === 'SETTLED') {
     settleState = 'done';
-    settleWindowLabel = shortDate(plan.settledAt) ?? 'Đã quyết toán';
+    settleWindowLabel = shortDate(plan.settledAt, 'vietnam') ?? 'Đã quyết toán';
     settleDetail = 'Đã chốt sổ thu chi';
   } else if (plan?.state === 'CLOSED') {
     settleState = 'current';

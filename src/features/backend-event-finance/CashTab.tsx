@@ -154,6 +154,7 @@ export function CashTab({
           clanId={clanId}
           eventId={event.id}
           planVersion={current.version}
+          approvedAt={current.approvedAt}
           reloading={plan.isFetching}
           reload={() => void reload()}
           onClose={() => setCreating(false)}
