@@ -7,7 +7,7 @@ import {
   readNotificationBatch,
   NotificationReadBatchError,
 } from '@/features/backend-events/read-batch';
-import { Badge, PageHeading } from '@/shared/ui';
+import { Badge } from '@/shared/ui';
 import { useApiClan, useClanDirectory } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { PanelDialog } from '@/features/backend-workspace/PanelDialog';
@@ -68,6 +68,12 @@ function Inbox() {
   }, [params]);
   const query = inboxQuery(params);
   const page = Number(query.get('page'));
+  const filtered = Boolean(
+    query.get('q') ||
+    query.get('clanId') ||
+    query.get('status') !== 'ALL' ||
+    query.get('category') !== 'ALL',
+  );
   const [search, setSearch] = useState(query.get('q') ?? '');
   const [settings, setSettings] = useState(false);
   const [selected, setSelected] = useState<PersonalNotice | null>(null);
@@ -198,46 +204,36 @@ function Inbox() {
   });
   return (
     <div className="personal-inbox">
-      <PageHeading
-        eyebrow="HỘP THƯ CÁ NHÂN"
-        title="Thông báo"
-        description="Thông báo gửi đến bạn từ các dòng họ, được tập hợp tại đây."
-      />
+      <header className="personal-inbox-title">
+        <h1>Thông báo</h1>
+      </header>
       <section className="card personal-inbox-panel" aria-label="Hộp thư cá nhân">
-        <div className="personal-inbox-heading">
-          <p role="status">
-            <Bell size={18} aria-hidden="true" />
-            {notices.isSuccess
-              ? `${notices.data.unreadCount} chưa đọc trong phạm vi lọc`
-              : 'Hộp thư của bạn'}
-          </p>
-          <button className="button button-secondary" onClick={() => setSettings(true)}>
-            <Settings size={17} /> Cài đặt nhắc lịch
-          </button>
-        </div>
-        <form
-          className="personal-inbox-search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            filter('q', search.trim());
-          }}
-        >
-          <label htmlFor="inbox-search">Tìm theo tiêu đề hoặc tên dòng họ</label>
-          <div>
-            <input
-              id="inbox-search"
-              type="search"
-              maxLength={120}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Tìm thông báo…"
-            />
-            <button className="button button-primary" type="submit">
-              <Search size={17} /> Tìm kiếm
-            </button>
-          </div>
-        </form>
         <div className="personal-inbox-filters">
+          <form
+            className="personal-inbox-search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              filter('q', search.trim());
+            }}
+          >
+            <label className="sr-only" htmlFor="inbox-search">
+              Tìm theo tiêu đề hoặc tên dòng họ
+            </label>
+            <div>
+              <input
+                id="inbox-search"
+                type="search"
+                maxLength={120}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Tìm thông báo…"
+              />
+              <button className="button button-primary" type="submit">
+                <Search size={17} /> Tìm kiếm
+              </button>
+            </div>
+          </form>
+
           <label>
             Trạng thái
             <select
@@ -264,61 +260,79 @@ function Inbox() {
               ))}
             </select>
           </label>
-          <label>
-            Dòng họ
-            <select
-              aria-label="Dòng họ"
-              value={query.get('clanId') ?? ''}
-              onChange={(event) => filter('clanId', event.target.value)}
-            >
-              <option value="">Tất cả dòng họ</option>
-              {directory.mine.map((clan) => (
-                <option key={clan.id} value={clan.id}>
-                  {clan.name}
-                </option>
-              ))}
-              {query.get('clanId') &&
-                !directory.mine.some((clan) => String(clan.id) === query.get('clanId')) && (
-                  <option value={query.get('clanId')!}>Dòng họ đã chọn</option>
-                )}
-            </select>
-          </label>
-          <label>
-            Sắp xếp
-            <select
-              aria-label="Sắp xếp"
-              value={query.get('sort')!}
-              onChange={(event) => filter('sort', event.target.value)}
-            >
-              <option value="newest">Mới nhất trước</option>
-              <option value="oldest">Cũ nhất trước</option>
-            </select>
-          </label>
         </div>
-        {directory.error && (
-          <WorkspaceProblem
-            error={directory.error}
-            scope="bộ lọc dòng họ"
-            compact
-            retry={directory.refetch}
-          />
-        )}
-        <button
-          className="button button-ghost"
-          disabled={
-            !notices.isSuccess ||
-            read.isPending ||
-            open.isPending ||
-            !notices.data.content.some((n) => n.status === 'SENT')
-          }
-          onClick={() =>
-            read.mutate(
-              notices.data?.content.filter((n) => n.status === 'SENT').map((n) => n.id) ?? [],
-            )
-          }
-        >
-          Đánh dấu trang này đã đọc
-        </button>
+        <details className="personal-inbox-extra">
+          <summary>Lọc thêm</summary>
+          <div className="personal-inbox-advanced">
+            <label>
+              Dòng họ
+              <select
+                aria-label="Dòng họ"
+                value={query.get('clanId') ?? ''}
+                onChange={(event) => filter('clanId', event.target.value)}
+              >
+                <option value="">Tất cả dòng họ</option>
+                {directory.mine.map((clan) => (
+                  <option key={clan.id} value={clan.id}>
+                    {clan.name}
+                  </option>
+                ))}
+                {query.get('clanId') &&
+                  !directory.mine.some((clan) => String(clan.id) === query.get('clanId')) && (
+                    <option value={query.get('clanId')!}>Dòng họ đã chọn</option>
+                  )}
+              </select>
+            </label>
+            <label>
+              Sắp xếp
+              <select
+                aria-label="Sắp xếp"
+                value={query.get('sort')!}
+                onChange={(event) => filter('sort', event.target.value)}
+              >
+                <option value="newest">Mới nhất trước</option>
+                <option value="oldest">Cũ nhất trước</option>
+              </select>
+            </label>
+            {directory.error && (
+              <WorkspaceProblem
+                error={directory.error}
+                scope="bộ lọc dòng họ"
+                compact
+                retry={directory.refetch}
+              />
+            )}
+          </div>
+        </details>
+        <div className="personal-inbox-heading">
+          <p role="status">
+            <Bell size={18} aria-hidden="true" />
+            {notices.isSuccess
+              ? `${notices.data.unreadCount} tin chưa đọc${filtered ? ' theo bộ lọc' : ''}`
+              : 'Hộp thư của bạn'}
+          </p>
+          <div className="inline-actions">
+            <button
+              className="button button-ghost"
+              disabled={
+                !notices.isSuccess ||
+                read.isPending ||
+                open.isPending ||
+                !notices.data.content.some((n) => n.status === 'SENT')
+              }
+              onClick={() =>
+                read.mutate(
+                  notices.data?.content.filter((n) => n.status === 'SENT').map((n) => n.id) ?? [],
+                )
+              }
+            >
+              Đánh dấu trang này đã đọc
+            </button>
+            <button className="button button-secondary" onClick={() => setSettings(true)}>
+              <Settings size={17} /> Cài đặt nhắc lịch
+            </button>
+          </div>
+        </div>
         {feedback && <p role="status">{feedback}</p>}
         {(read.isError || open.isError) && (
           <WorkspaceProblem
@@ -351,17 +365,23 @@ function Inbox() {
             {notices.data.content.length === 0 ? (
               <div className="personal-inbox-empty">
                 <Bell size={28} />
-                <h2>Không có thông báo phù hợp</h2>
-                <p>Thử đổi bộ lọc hoặc quay lại sau khi có cập nhật mới.</p>
-                <button
-                  className="button button-secondary"
-                  onClick={() => {
-                    setParams({});
-                    setSearch('');
-                  }}
-                >
-                  Xóa bộ lọc
-                </button>
+                <h2>{filtered ? 'Không có thông báo phù hợp' : 'Bạn chưa có thông báo nào'}</h2>
+                <p>
+                  {filtered
+                    ? 'Thử đổi bộ lọc để tìm thông báo.'
+                    : 'Tin về sự kiện, quyên góp và chuyển giao quyền sẽ hiện ở đây.'}
+                </p>
+                {filtered && (
+                  <button
+                    className="button button-secondary"
+                    onClick={() => {
+                      setParams({});
+                      setSearch('');
+                    }}
+                  >
+                    Xóa bộ lọc
+                  </button>
+                )}
               </div>
             ) : (
               <div ref={listRef} className="personal-inbox-list" data-notification-results>

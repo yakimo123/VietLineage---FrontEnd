@@ -1,10 +1,15 @@
 .personal-inbox {
   display: grid;
-  gap: 24px;
+  gap: 8px;
 }
 .personal-inbox-panel {
-  padding: 24px;
+  padding: 16px;
   min-width: 0;
+}
+.personal-inbox-title h1 {
+  margin: 0 0 8px;
+  color: var(--green);
+  font-size: var(--text-32);
 }
 .personal-inbox-heading,
 .personal-inbox-heading p,
@@ -17,15 +22,13 @@
 .personal-inbox-heading {
   justify-content: space-between;
   flex-wrap: wrap;
-  margin-bottom: 20px;
+  margin-top: 8px;
 }
 .personal-inbox-heading p {
   margin: 0;
 }
 .personal-inbox-search {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 16px;
+  min-width: 0;
 }
 .personal-inbox-search input {
   flex: 1;
@@ -33,13 +36,30 @@
 }
 .personal-inbox-filters {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
-.personal-inbox-filters label {
+.personal-inbox-advanced {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-block: 8px 0;
+}
+.personal-inbox-filters > label,
+.personal-inbox-advanced > label {
   display: grid;
   gap: 6px;
   min-width: 0;
+}
+.personal-inbox-extra {
+  margin-top: 8px;
+  font-size: var(--text-12);
+}
+.personal-inbox-extra summary {
+  width: fit-content;
+  color: var(--success);
+  cursor: pointer;
 }
 .personal-inbox input,
 .personal-inbox select {
@@ -51,8 +71,8 @@
   color: inherit;
   font: inherit;
 }
-.personal-inbox-count {
-  margin: 24px 0 12px;
+p.personal-inbox-count {
+  margin: 8px 0;
 }
 .personal-inbox-list {
   display: grid;
@@ -87,6 +107,9 @@
   }
   .personal-inbox-filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .personal-inbox-search {
+    grid-column: 1 / -1;
   }
   .personal-inbox-search > div {
     align-items: stretch;

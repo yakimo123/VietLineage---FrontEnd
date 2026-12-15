@@ -138,7 +138,7 @@ test('a delayed read changes neither status nor feedback before acknowledgement,
       (await motions(page)).filter((item) => item.confirmation).map((item) => item.id),
     )
     .toEqual(['80']);
-  await expect(page.getByText('2 chưa đọc trong phạm vi lọc', { exact: true })).toBeVisible();
+  await expect(page.getByText('2 tin chưa đọc', { exact: true })).toBeVisible();
   expect(traffic.misses).toEqual([]);
   expect(traffic.unauthorized).toEqual([]);
 });
@@ -161,12 +161,12 @@ test('partial bulk success stays read, reports the partial result, and retry sen
   await expect(
     page.locator('[data-list-key="81"]').getByText('Chưa đọc', { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText('2 chưa đọc trong phạm vi lọc', { exact: true })).toBeVisible();
+  await expect(page.getByText('2 tin chưa đọc', { exact: true })).toBeVisible();
   state.failure = 0;
   await page.getByRole('button', { name: 'Đánh dấu trang này đã đọc', exact: true }).click();
   await expect(page.getByText('Đã đánh dấu 2 thông báo là đã đọc.', { exact: true })).toBeVisible();
   expect(state.posted).toEqual([80, 81, 81, 82]);
-  await expect(page.getByText('0 chưa đọc trong phạm vi lọc', { exact: true })).toBeVisible();
+  await expect(page.getByText('0 tin chưa đọc', { exact: true })).toBeVisible();
 });
 
 test('reading in the unread tab removes the acknowledged row and restores a useful keyboard focus', async ({
@@ -196,6 +196,7 @@ test('a long inbox paginates and labels the page-only bulk action honestly', asy
     page.getByText('Đã đánh dấu 16 thông báo là đã đọc.', { exact: true }),
   ).toBeVisible();
   expect(state.posted).toEqual(Array.from({ length: 16 }, (_, i) => 100 + i));
+  await page.getByText('Lọc thêm', { exact: true }).click();
   await page.getByLabel('Sắp xếp', { exact: true }).selectOption('oldest');
   await expect(page.locator('.notification-item')).toHaveCount(20);
   await expect(page.locator('.notification-item').first()).toHaveAttribute('data-list-key', '115');
@@ -213,7 +214,7 @@ test('reduced motion preserves read feedback and counts without animating any no
     .click();
   await expect(page.getByText('Đã đánh dấu đã đọc.', { exact: true })).toBeVisible();
   expect(await motions(page)).toEqual([]);
-  await expect(page.getByText('2 chưa đọc trong phạm vi lọc', { exact: true })).toBeVisible();
+  await expect(page.getByText('2 tin chưa đọc', { exact: true })).toBeVisible();
 });
 
 test('a refused inbox refresh removes private rows instead of retaining them for a transition', async ({
@@ -231,7 +232,7 @@ test('a refused inbox refresh removes private rows instead of retaining them for
     page.getByRole('button', { name: 'Đánh dấu trang này đã đọc', exact: true }),
   ).toBeDisabled();
   await expect(page.locator('.notification-results')).toHaveCount(0);
-  await expect(page.getByText(/\d+ chưa đọc trong phạm vi lọc/)).toHaveCount(0);
+  await expect(page.getByText(/\d+ tin chưa đọc/)).toHaveCount(0);
 });
 
 test('demo notification feedback with fictional API data', async ({ page }, testInfo) => {
