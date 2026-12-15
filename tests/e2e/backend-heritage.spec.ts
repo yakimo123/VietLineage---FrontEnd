@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import {
   answer,
   envelope,
@@ -219,6 +219,52 @@ async function open(page: Page, role: 'owner' | 'member', seed?: { albums?: bool
   await signIn(page, rec);
   return { state, traffic, errors };
 }
+
+test('an expired session is renewed over an open dialog, which keeps its text', async ({
+  page,
+}) => {
+  await open(page, 'owner', { albums: false });
+  let saves = 0;
+  const refuse = (route: Route) => route.fulfill({ status: 401, json: envelope(401, null) });
+  await page.route('**/api/v1/auth/refresh', refuse);
+  await page.route('**/api/v1/clans/3/media-albums', (route) =>
+    route.request().method() === 'POST' && ++saves === 1 ? refuse(route) : route.fallback(),
+  );
+  await page.getByRole('link', { name: 'Thư viện di sản', exact: true }).click();
+  await page.getByRole('button', { name: 'Tạo album' }).first().click();
+  const album = page.getByRole('dialog', { name: 'Tạo album' });
+  await album.getByLabel('Tên album').fill('Ảnh nhà thờ họ');
+  await album.getByRole('button', { name: 'Tạo album' }).click();
+
+  const prompt = page.getByRole('dialog', { name: 'Phiên đăng nhập đã hết hạn' });
+  const password = prompt.getByLabel('Mật khẩu', { exact: true });
+  await expect(password).toBeFocused();
+  // Chrome closes a modal on the second Escape without asking: the prompt must come back.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(password).toBeFocused();
+  let wrong = true;
+  await page.route('**/api/v1/auth/login', (route) =>
+    wrong
+      ? route.fulfill({ status: 401, json: envelope(401, null, 'UNAUTHORIZED') })
+      : route.fallback(),
+  );
+  const renew = prompt.getByRole('button', { name: 'Đăng nhập lại', exact: true });
+  await page.keyboard.type('wrong-password');
+  await renew.click();
+  await expect(prompt.getByRole('alert')).toContainText('Mật khẩu chưa đúng');
+  wrong = false;
+  await password.fill('test-password');
+  await renew.click();
+  await expect(prompt).toHaveCount(0);
+
+  await expect(album).toBeFocused();
+  await expect(album.getByLabel('Tên album')).toHaveValue('Ảnh nhà thờ họ');
+  expect(saves).toBe(1);
+  await album.getByRole('button', { name: 'Tạo album' }).click();
+  await expect(page).toHaveURL(/\/heritage\/albums\/72$/);
+  expect(saves).toBe(2);
+});
 
 test('the owner creates an album and adds a picture through signed storage only', async ({
   page,

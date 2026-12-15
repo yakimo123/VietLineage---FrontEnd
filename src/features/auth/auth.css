@@ -668,17 +668,19 @@
   cursor: default;
   opacity: 0.6;
 }
-.reauthenticate-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: grid;
-  place-items: center;
+.info-dialog.reauthenticate-dialog {
+  width: min(480px, calc(100vw - 32px));
+}
+.info-dialog.reauthenticate-dialog::backdrop {
   background: #15251e;
 }
-.reauthenticate-dialog {
-  position: static;
-  width: min(100% - 32px, 480px);
+.info-dialog .reauthenticate-google,
+.info-dialog.reauthenticate-dialog .field-error {
+  margin: 0;
+  font-size: 13px;
+}
+.info-dialog.reauthenticate-dialog .field-error {
+  color: var(--danger);
 }
 .reauthenticate-dialog form {
   display: grid;
