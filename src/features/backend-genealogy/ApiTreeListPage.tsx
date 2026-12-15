@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, GitFork, Plus, Trash2 } from 'lucide-react';
-import { Badge, EmptyState, PageHeading } from '@/shared/ui';
+import { Badge, EmptyState, MoreActions, PageHeading } from '@/shared/ui';
 import { apiKeys, useActiveClan } from '@/features/backend-workspace/clan-context';
 import { backendWorkspaceRepository } from '@/features/backend-workspace/repository';
 import { PanelDialog } from '@/features/backend-workspace/PanelDialog';
@@ -142,15 +142,17 @@ export function ApiTreeListPage() {
                         <ArrowRight size={16} />
                       </button>
                       {owner && (
-                        <button
-                          type="button"
-                          className="button button-secondary api-tree-delete"
-                          aria-label={`Xóa cây ${item.name}`}
-                          onClick={() => setDeleting(item)}
-                        >
-                          <Trash2 size={16} />
-                          Xóa cây
-                        </button>
+                        <MoreActions label={`Thao tác khác cho cây ${item.name}`}>
+                          <button
+                            type="button"
+                            className="is-danger"
+                            aria-label={`Xóa cây ${item.name}`}
+                            onClick={() => setDeleting(item)}
+                          >
+                            <Trash2 size={16} aria-hidden="true" />
+                            Xóa cây
+                          </button>
+                        </MoreActions>
                       )}
                     </div>
                   </article>

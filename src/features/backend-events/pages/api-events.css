@@ -1017,3 +1017,33 @@
   padding: 5px 12px;
   font-size: 13px;
 }
+.api-events-page .events-header-actions {
+  gap: 8px;
+}
+.api-events-page .events-header-buttons {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+@media (min-width: 1000px) {
+  .api-events-page .events-header-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 75%;
+    flex: 0 1 auto;
+  }
+  .api-events-page .events-header-actions .event-scope-pill {
+    display: none;
+  }
+  .api-events-page .events-header-actions .button {
+    white-space: nowrap;
+    padding-inline: 10px;
+    min-width: 0;
+  }
+}
+@media (min-width: 1366px) {
+  .api-events-page .events-header-actions,
+  .api-events-page .events-header-buttons {
+    flex-wrap: nowrap;
+  }
+}

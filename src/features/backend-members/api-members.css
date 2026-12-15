@@ -950,3 +950,14 @@ div.api-members-meta {
   width: 34px;
   height: 34px;
 }
+@media (min-width: 761px) and (max-width: 1179px) {
+  .api-members-page .members-table {
+    min-width: 0;
+  }
+  .api-members-page .members-table :is(th, td):is(:nth-child(2), :nth-child(5)) {
+    display: none;
+  }
+  .api-members-page .members-table :is(th, td) {
+    padding-inline: 8px;
+  }
+}

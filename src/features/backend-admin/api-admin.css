@@ -1238,6 +1238,15 @@ div.api-admin-frame-head .page-heading {
   gap: 8px;
   white-space: nowrap;
 }
+.administration-page .admin-activity-filters .admin-filter-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
+}
+.administration-page .admin-activity-filters .admin-date-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+}
 .administration-page .admin-activity-table th {
   padding: 10px 12px;
   color: #49534b;
@@ -1245,4 +1254,17 @@ div.api-admin-frame-head .page-heading {
 }
 .administration-page .admin-activity-table td {
   padding: 10px 12px;
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .administration-page .admin-activity-table .data-table {
+    min-width: 0;
+    table-layout: fixed;
+  }
+  .administration-page .admin-activity-table :is(th, td) {
+    padding-inline: 8px;
+    overflow-wrap: anywhere;
+  }
+  .administration-page .admin-activity-table th:last-child {
+    width: 78px;
+  }
 }

@@ -205,40 +205,42 @@ function Records({ treeId }: { treeId: number }) {
         title={recordsTitle}
         description={recordsDescription}
         actions={
-          person && (
-            <Link className="button button-secondary" to={`/members/${person.id}`}>
-              Mở hồ sơ đầy đủ
-              <ArrowRight size={16} aria-hidden="true" />
-            </Link>
-          )
+          <>
+            <div className="api-records-tree">
+              <GitFork size={19} aria-hidden="true" />
+              {trees.length > 1 ? (
+                <label>
+                  <span>Cây gia phả</span>
+                  <select
+                    className="select"
+                    value={treeId}
+                    onChange={(event) => {
+                      setTreeId(Number(event.target.value));
+                      update({ member: null, tab: null });
+                    }}
+                  >
+                    {trees.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <span>
+                  Cây đang xem <strong>{trees[0]?.name}</strong>
+                </span>
+              )}
+            </div>
+            {person && (
+              <Link className="button button-secondary" to={`/members/${person.id}`}>
+                Mở hồ sơ đầy đủ
+                <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            )}
+          </>
         }
       />
-      <div className="api-records-tree">
-        <GitFork size={19} aria-hidden="true" />
-        {trees.length > 1 ? (
-          <label>
-            <span>Cây gia phả</span>
-            <select
-              className="select"
-              value={treeId}
-              onChange={(event) => {
-                setTreeId(Number(event.target.value));
-                update({ member: null, tab: null });
-              }}
-            >
-              {trees.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <span>
-            Cây đang xem <strong>{trees[0]?.name}</strong>
-          </span>
-        )}
-      </div>
       {notice && (
         <p key={notice} className="fr-success" role="status">
           <SavedMark size={19} />
@@ -1287,13 +1289,13 @@ function PrivacyTab({
                   <Badge tone={status.tone}>{status.text}</Badge>
                 </div>
                 {item.status === 'COMPLETED' && (
-                  <p>Đã hoàn tất {formatServerDateTime(item.completedAt) ?? ''}.</p>
+                  <p>Đã hoàn tất {formatServerDateTime(item.completedAt, 'utc') ?? ''}.</p>
                 )}
                 {item.status === 'PROCESSING' && (
                   <p>
                     Tệp đính kèm đang được xóa khỏi kho lưu trữ.
                     {item.purgeNotBefore
-                      ? ` Có thể hoàn tất từ ${formatServerDateTime(item.purgeNotBefore)}.`
+                      ? ` Có thể hoàn tất từ ${formatServerDateTime(item.purgeNotBefore, 'utc')}.`
                       : ''}
                   </p>
                 )}

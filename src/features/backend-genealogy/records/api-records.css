@@ -7,17 +7,30 @@
   gap: 8px;
 }
 .api-records-tree {
-  margin: 0 0 10px;
+  margin: 0;
   color: var(--muted);
   font-size: 13px;
 }
-.api-records-page .page-heading {
+div.api-records-page .page-heading {
   margin-bottom: 10px;
   align-items: center;
 }
 .api-records-page .page-heading h1 {
   font-size: 26px;
   margin-bottom: 4px;
+}
+.api-records-page .page-heading > .inline-actions {
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+@media (min-width: 850px) {
+  .api-records-page .page-heading > div:first-child {
+    min-width: 160px;
+  }
+  .api-records-page .api-records-tree select {
+    max-width: 158px;
+  }
 }
 .api-records-page .fr-person-hero {
   padding: 14px 18px;

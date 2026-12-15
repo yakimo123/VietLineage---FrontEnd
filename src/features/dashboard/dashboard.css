@@ -287,6 +287,12 @@
   font-weight: 700;
   color: var(--green);
 }
+.api-dashboard-page .dashboard-event-date {
+  width: 70px;
+}
+.api-dashboard-page .dashboard-event-date > span {
+  white-space: nowrap;
+}
 .dashboard-event-date strong {
   display: block;
   padding: 5px;

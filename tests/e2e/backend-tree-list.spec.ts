@@ -208,7 +208,7 @@ test('members see the list and open a tree, without the tools to start one', asy
   await sidebar(page).getByRole('link', { name: 'Cây gia phả', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Danh sách cây gia phả' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tạo cây gia phả' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Xóa cây / })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Thao tác khác cho cây / })).toHaveCount(0);
   await page.getByRole('button', { name: /^Mở cây / }).click();
   await expect(page.locator('.api-tree-person').first()).toBeVisible();
   expect(traffic.writes).toEqual([]);
@@ -242,6 +242,7 @@ test('the owner confirms an empty tree by name and the list refreshes after dele
   });
   await sidebar(page).getByRole('link', { name: 'Cây gia phả', exact: true }).click();
   await expect(page.locator('.api-tree-card')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Thao tác khác cho cây Gia phả chi thứ' }).click();
   await page.getByRole('button', { name: 'Xóa cây Gia phả chi thứ' }).click();
   const dialog = page.getByRole('dialog', { name: 'Xóa cây Gia phả chi thứ?' });
   const confirm = dialog.getByRole('button', { name: 'Xóa cây gia phả' });
@@ -265,6 +266,9 @@ test('a tree with linked data stays listed when deletion is refused', async ({ p
     'DELETE /family-trees/3': answer(409, null, 'TREE_IN_USE'),
   });
   await sidebar(page).getByRole('link', { name: 'Cây gia phả', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Thao tác khác cho cây Gia phả họ Lê Đình — chi trưởng' })
+    .click();
   await page.getByRole('button', { name: 'Xóa cây Gia phả họ Lê Đình — chi trưởng' }).click();
   const dialog = page.getByRole('dialog', {
     name: 'Xóa cây Gia phả họ Lê Đình — chi trưởng?',
