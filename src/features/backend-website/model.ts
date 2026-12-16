@@ -83,6 +83,10 @@ export const guestTreeMemberSchema = z.object({
   avatarUrl: z.string().nullish(),
   generationLevel: z.number().int().nullish(),
   otherNames: z.array(z.string()),
+  sharePath: z
+    .string()
+    .regex(/^\/shared\/profiles\/[A-Za-z0-9_-]{43}$/)
+    .optional(),
 });
 export const guestAlbumDetailSchema = guestAlbumSchema.extend({
   images: z
