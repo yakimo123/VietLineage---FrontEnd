@@ -54,8 +54,7 @@ function Panel({
     gcTime: 0,
     refetchInterval: 60000,
   });
-  const [inactiveDays, setInactiveDays] = useState('');
-  const [graceDays, setGraceDays] = useState('');
+  const [transferDays, setTransferDays] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [candidateId, setCandidateId] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
@@ -68,8 +67,7 @@ function Panel({
       if (action === 'configure')
         return inactivityRepository.configure(
           clanId,
-          Number(inactiveDays),
-          Number(graceDays),
+          Number(transferDays),
           draftVersion,
           candidateId!,
         );
@@ -87,7 +85,7 @@ function Panel({
           : action === 'check-in'
             ? 'Đã xác nhận bạn đang quản lý. Thời gian không hoạt động được tính lại.'
             : action === 'accept'
-              ? 'Đã đồng ý nhận quyền tự động theo các thời hạn trên.'
+              ? 'Đã đồng ý nhận quyền tự động theo thời hạn trên.'
               : 'Đã dừng chuyển giao tự động.',
       );
       void client.invalidateQueries({ queryKey: ['api', userId, 'personal-inbox'] });
@@ -105,13 +103,13 @@ function Panel({
   const valid = (value: string) =>
     value.trim() !== '' &&
     Number.isInteger(Number(value)) &&
-    Number(value) >= 1 &&
+    Number(value) >= 8 &&
     Number(value) <= 36500;
   const labels = {
     NONE: 'Chưa bật',
     PENDING: 'Chờ người kế nhiệm đồng ý',
     ACTIVE: 'Đang theo dõi hoạt động',
-    WAITING: 'Đang trong thời gian chờ trước chuyển giao',
+    WAITING: 'Đã cảnh báo, đang chờ chuyển giao',
     DISABLED: 'Đã tắt',
     BLOCKED: 'Đã dừng vì người nhận hoặc chủ dòng họ không còn đủ điều kiện',
     INVALIDATED: 'Cấu hình đã hết hiệu lực do thay đổi quyền sở hữu hoặc chỉ định',
@@ -132,8 +130,8 @@ function Panel({
     <section className="card inactivity-succession-panel">
       <h2>Chuyển quyền khi chủ dòng họ không hoạt động</h2>
       <p>
-        Chủ dòng họ chọn người nhận và hai thời hạn trong một đề nghị. Người nhận đồng ý một lần thì
-        hệ thống bắt đầu theo dõi. Mỗi ngày được tính đủ 24 giờ.
+        Chủ dòng họ chọn người nhận và số ngày không hoạt động trước khi chuyển quyền. Người nhận
+        đồng ý một lần thì hệ thống bắt đầu theo dõi. Mỗi ngày được tính đủ 24 giờ.
       </p>
       <p>
         Đăng nhập hoặc thao tác chủ động trên ứng dụng được tính là hoạt động. Để trang mở hay tự
@@ -164,10 +162,13 @@ function Panel({
               ))}
             </ol>
           )}
-          {row.inactiveDays != null && (
+          {row.inactiveDays != null && row.graceDays != null && (
             <p>
-              Không hoạt động {row.inactiveDays} ngày → cảnh báo → chờ thêm {row.graceDays} ngày →
-              tự chuyển quyền cho tài khoản #{row.candidateId}.
+              Dự kiến chuyển quyền sau {row.inactiveDays + row.graceDays} ngày không hoạt động cho
+              tài khoản #{row.candidateId}.{' '}
+              {row.graceDays === 7
+                ? 'Hệ thống gửi cảnh báo trong ứng dụng và email cho chủ dòng họ trước 7 ngày.'
+                : `Đề nghị cũ cảnh báo trước ${row.graceDays} ngày; sửa đề nghị để áp dụng mốc 7 ngày.`}
             </p>
           )}
           {row.lastActivityAt && row.acceptedAt && (
@@ -185,8 +186,7 @@ function Panel({
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            if (candidateId && agreed && valid(inactiveDays) && valid(graceDays))
-              command.mutate('configure');
+            if (candidateId && agreed && valid(transferDays)) command.mutate('configure');
           }}
         >
           <SuccessionAccountField
@@ -202,51 +202,32 @@ function Panel({
             canSearchByEmail
             disabled={busy}
           />
-          <div className="inactivity-succession-fields">
-            <label className="field">
-              Sau bao nhiêu ngày tôi không hoạt động thì cảnh báo?
-              <input
-                className="input"
-                type="number"
-                min="1"
-                max="36500"
-                step="1"
-                required
-                value={inactiveDays}
-                disabled={command.isPending}
-                onChange={(e) => {
-                  setInactiveDays(e.target.value);
-                  setAgreed(false);
-                }}
-              />
-            </label>
-            <label className="field">
-              Sau cảnh báo, chờ thêm bao nhiêu ngày trước khi chuyển quyền?
-              <input
-                className="input"
-                type="number"
-                min="1"
-                max="36500"
-                step="1"
-                required
-                value={graceDays}
-                disabled={command.isPending}
-                onChange={(e) => {
-                  setGraceDays(e.target.value);
-                  setAgreed(false);
-                }}
-              />
-            </label>
-          </div>
+          <label className="field">
+            Sau bao nhiêu ngày không hoạt động thì chuyển quyền?
+            <input
+              className="input"
+              type="number"
+              min="8"
+              max="36500"
+              step="1"
+              required
+              value={transferDays}
+              disabled={command.isPending}
+              onChange={(e) => {
+                setTransferDays(e.target.value);
+                setAgreed(false);
+              }}
+            />
+          </label>
           <p>
-            Ví dụ: chọn 30 ngày và 7 ngày — sau 30 ngày không hoạt động, hệ thống cảnh báo. Nếu bạn
-            tiếp tục không hoạt động thêm 7 ngày thì quyền được chuyển. Bạn trở lại trước khi chuyển
-            thì thời gian không hoạt động được tính lại.
+            Tối thiểu 8 ngày. Ví dụ chọn 30 ngày: sau 23 ngày không hoạt động, hệ thống cảnh báo
+            trong ứng dụng và gửi email cho chủ dòng họ; nếu vẫn không hoạt động, quyền được chuyển
+            sau ít nhất 7 ngày nữa. Bạn trở lại trước khi chuyển thì thời gian được tính lại.
           </p>
-          {valid(inactiveDays) && valid(graceDays) && (
+          {valid(transferDays) && (
             <p role="status">
-              Đề nghị của bạn: {inactiveDays} ngày không hoạt động → cảnh báo → chờ thêm {graceDays}{' '}
-              ngày → chuyển quyền.
+              Đề nghị của bạn: chuyển quyền sau {transferDays} ngày không hoạt động; cảnh báo qua
+              ứng dụng và email trước 7 ngày.
             </p>
           )}
           <label className="inactivity-consent">
@@ -256,13 +237,11 @@ function Panel({
               disabled={command.isPending}
               onChange={(e) => setAgreed(e.target.checked)}
             />{' '}
-            Tôi đồng ý tự chuyển toàn bộ quyền chủ dòng họ nếu không hoạt động qua cả hai thời hạn.
+            Tôi đồng ý tự chuyển toàn bộ quyền chủ dòng họ nếu không hoạt động đủ số ngày đã chọn.
           </label>
           <button
             className="button button-primary"
-            disabled={
-              !row || busy || !candidateId || !agreed || !valid(inactiveDays) || !valid(graceDays)
-            }
+            disabled={!row || busy || !candidateId || !agreed || !valid(transferDays)}
           >
             Gửi đề nghị kế nhiệm
           </button>
@@ -293,8 +272,11 @@ function Panel({
           onClick={() => {
             setCandidateId(row.candidateId);
             setDraftVersion(row.version);
-            setInactiveDays(String(row.inactiveDays ?? ''));
-            setGraceDays(String(row.graceDays ?? ''));
+            setTransferDays(
+              row.inactiveDays != null && row.graceDays != null
+                ? String(row.inactiveDays + row.graceDays)
+                : '',
+            );
             setAgreed(false);
             setEditing(true);
           }}
@@ -343,9 +325,10 @@ function Panel({
         </div>
       )}
       <p>
-        Cảnh báo được gửi vào hộp thư trong ứng dụng. Khi chủ dòng họ hoạt động trở lại, thời gian
-        chờ bị hủy. Hệ thống kiểm tra mỗi giờ nên chuyển giao có thể diễn ra sau mốc đủ hạn. Nếu hệ
-        thống tạm dừng trước cảnh báo, thời gian chờ chỉ bắt đầu khi cảnh báo được ghi nhận.
+        Cảnh báo được ghi vào hộp thư và gửi email cho chủ dòng họ. Khi chủ dòng họ hoạt động trở
+        lại, thời gian chờ bị hủy. Hệ thống kiểm tra mỗi giờ nên chuyển giao có thể diễn ra sau mốc
+        đủ hạn. Nếu hệ thống tạm dừng trước cảnh báo, thời gian chờ chỉ bắt đầu khi cảnh báo được
+        ghi nhận.
       </p>
       {command.error && (
         <WorkspaceProblem

@@ -6,23 +6,21 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(apiDataRequest).mockResolvedValue({ clanId: 3 });
 });
-it('sends both explicit day counts and the observed version', async () => {
-  await inactivityRepository.configure(3, 45, 5, 8, 22);
+it('sends one transfer deadline and the observed version', async () => {
+  await inactivityRepository.configure(3, 45, 8, 22);
   expect(apiDataRequest).toHaveBeenCalledWith('/clans/3/inactivity-succession', expect.anything(), {
     method: 'PUT',
     body: JSON.stringify({
-      inactiveDays: 45,
-      graceDays: 5,
+      transferDays: 45,
       expectedVersion: 8,
       candidateUserId: 22,
     }),
   });
 });
-it.each([0, -1, 1.5, Number.NaN, 36501])(
+it.each([0, -1, 1.5, 7, Number.NaN, 36501])(
   'rejects invalid day count %s without a request',
   (value) => {
-    expect(() => inactivityRepository.configure(3, value, 7, 0, 22)).toThrow();
-    expect(() => inactivityRepository.configure(3, 30, value, 0, 22)).toThrow();
+    expect(() => inactivityRepository.configure(3, value, 0, 22)).toThrow();
     expect(apiDataRequest).not.toHaveBeenCalled();
   },
 );

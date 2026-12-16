@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { GitFork, Minus, Plus } from 'lucide-react';
+import { Copy, GitFork, Minus, Plus, Share2 } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { ApiFamilyCanvas } from '@/features/backend-genealogy/ApiFamilyCanvas';
 import { drawingWidth, familyOf, layoutFamily } from '@/features/backend-genealogy/family-layout';
 import { labels } from '@/features/backend-genealogy/model';
@@ -8,8 +9,15 @@ import { treeGenerations } from '@/features/backend-genealogy/generations';
 import { formatGenealogyDate, lifeStatusLabels } from '@/features/backend-workspace/model';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { backendWebsiteRepository as repository } from '../repository';
+import { useQrImage } from '@/features/public/QrImage';
 import '@/features/genealogy/genealogy.css';
 import '@/features/backend-genealogy/api-tree.css';
+
+function positiveId(value: string | null): number | null {
+  if (!value || !/^[1-9]\d*$/.test(value)) return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) ? id : null;
+}
 
 export function GuestWebsiteTree({
   slug,
@@ -20,8 +28,37 @@ export function GuestWebsiteTree({
   token?: string;
   reading: number;
 }) {
-  const [treeId, setTreeId] = useState<number | null>(null);
-  const [memberId, setMemberId] = useState<number | null>(null);
+  const [params, setParams] = useSearchParams();
+  const treeId = positiveId(params.get('tree'));
+  const memberId = positiveId(params.get('member'));
+  const [shareStatus, setShareStatus] = useState('');
+  const [shareLink, setShareLink] = useState('');
+  const qr = useQrImage(shareLink);
+  const selectMember = (id: number | null) => {
+    const next = new URLSearchParams(params);
+    next.set('tab', 'tree');
+    if (id === null) next.delete('member');
+    else next.set('member', String(id));
+    setShareStatus('');
+    setShareLink('');
+    setParams(next, { replace: true, preventScrollReset: true });
+  };
+  const openShare = (selectedTreeId: number, selectedMemberId: number) => {
+    const url = new URL(window.location.pathname, window.location.origin);
+    url.searchParams.set('tab', 'tree');
+    url.searchParams.set('tree', String(selectedTreeId));
+    url.searchParams.set('member', String(selectedMemberId));
+    setShareLink(url.href);
+    setShareStatus('');
+  };
+  const copyShare = async () => {
+    try {
+      await navigator.clipboard.writeText(shareLink);
+      setShareStatus('Đã sao chép liên kết hồ sơ.');
+    } catch {
+      setShareStatus('Hãy chọn và sao chép liên kết bên dưới.');
+    }
+  };
   const [zoom, setZoom] = useState(0.85);
   const detailRef = useRef<HTMLDivElement>(null);
   const trees = useQuery({
@@ -107,8 +144,12 @@ export function GuestWebsiteTree({
               className="select"
               value={selected?.id ?? ''}
               onChange={(event) => {
-                setTreeId(Number(event.target.value));
-                setMemberId(null);
+                const next = new URLSearchParams(params);
+                next.set('tree', event.target.value);
+                next.delete('member');
+                setShareStatus('');
+                setShareLink('');
+                setParams(next, { replace: true, preventScrollReset: true });
               }}
             >
               {trees.data.map((tree) => (
@@ -181,7 +222,7 @@ export function GuestWebsiteTree({
                     <ApiFamilyCanvas
                       layout={layout}
                       focusId={memberId}
-                      onSelect={setMemberId}
+                      onSelect={selectMember}
                       zoom={zoom}
                       generations={generations?.of ?? null}
                     />
@@ -276,7 +317,7 @@ export function GuestWebsiteTree({
                                   type="button"
                                   className="button button-secondary"
                                   key={node.id}
-                                  onClick={() => setMemberId(node.id)}
+                                  onClick={() => selectMember(node.id)}
                                 >
                                   {node.fullName}
                                 </button>
@@ -285,6 +326,55 @@ export function GuestWebsiteTree({
                           </div>
                         ),
                     )}
+                  <div className="inline-actions">
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      onClick={() => selected && openShare(selected.id, memberId)}
+                    >
+                      <Share2 size={16} aria-hidden="true" /> Chia sẻ hồ sơ
+                    </button>
+                  </div>
+                  {shareLink && (
+                    <section className="card" aria-label="Chia sẻ hồ sơ công khai">
+                      <h4>Chia sẻ hồ sơ công khai</h4>
+                      <p>QR mở hồ sơ với toàn bộ thông tin được phép hiển thị trên website.</p>
+                      {qr.image ? (
+                        <img
+                          src={qr.image}
+                          width={200}
+                          height={200}
+                          alt="QR liên kết hồ sơ công khai"
+                        />
+                      ) : (
+                        <p role="status">{qr.error || 'Đang tạo mã QR…'}</p>
+                      )}
+                      <label>
+                        Đường dẫn hồ sơ
+                        <input
+                          className="input"
+                          readOnly
+                          value={shareLink}
+                          onFocus={(event) => event.currentTarget.select()}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        onClick={() => void copyShare()}
+                      >
+                        <Copy size={16} aria-hidden="true" /> Sao chép liên kết
+                      </button>
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        onClick={() => setShareLink('')}
+                      >
+                        Đóng
+                      </button>
+                    </section>
+                  )}
+                  {shareStatus && <p role="status">{shareStatus}</p>}
                 </>
               )}
             </div>
