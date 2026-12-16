@@ -3880,3 +3880,7 @@ Backend main 68d00fe có BranchGenealogyController và PUT management. Chủ dò
 
 - Nút Chia sẻ nằm góc phải đầu thẻ người. QR và link dùng /shared/profiles/{token} do BE trả, không còn URL mở lại tab cây. Tiểu sử hiển thị dòng và mục đánh số rõ hơn, kể cả dữ liệu có ký tự xuống dòng escape.
 - BE cần triển khai trước FE. BE H2 focused 45/45 PASS. FE Vitest 1614/1614, typecheck, lint, build API/mock, check:api-build và Playwright Chromium API 1280x720 2/2 PASS. Chưa chạy PostgreSQL và chưa kiểm tra bản deploy thật.
+
+## 16/12/2026 — Menu nhập cây hoặc chi
+
+- Chủ họ thấy liên kết Nhập cây hoặc chi ngay sau Quản lý chi trong menu Gia phả. Kiểm tra điều hướng desktop và mobile bằng Playwright API replay 2/2 đạt. Vitest 1614/1614, typecheck, lint, build API/mock, check:api-build đạt. Chưa kiểm tra live backend cho thay đổi điều hướng này.

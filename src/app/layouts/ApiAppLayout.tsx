@@ -1,6 +1,6 @@
 import { useUserActivity } from '@/features/backend-succession/use-user-activity';
 import { useLocation } from 'react-router-dom';
-import { GitBranch, Globe2, KeyRound, PenLine, ServerCog } from 'lucide-react';
+import { FileInput, GitBranch, Globe2, KeyRound, PenLine, ServerCog } from 'lucide-react';
 import { useSession } from '@/features/auth/session';
 import { useQueries } from '@tanstack/react-query';
 import { usePersonalUnread } from '@/features/backend-notifications/use-personal-unread';
@@ -97,11 +97,18 @@ export function apiNavigation(
             ...listed,
             { to: '/branches', label: isOwner ? 'Quản lý chi' : 'Chi được giao', icon: GitBranch },
           ];
-  const afterTree = withBranches.findIndex((item) => item.to === '/family-records') + 1;
+  const withImports: ShellNavItem[] = isOwner
+    ? withBranches.flatMap((item) =>
+        item.to === '/branches'
+          ? [item, { to: '/genealogy-imports', label: 'Nhập cây hoặc chi', icon: FileInput }]
+          : [item],
+      )
+    : withBranches;
+  const afterTree = withImports.findIndex((item) => item.to === '/family-records') + 1;
   const withWebsite = [
-    ...withBranches.slice(0, afterTree),
+    ...withImports.slice(0, afterTree),
     ...websiteItems(isOwner, canManagePosts),
-    ...withBranches.slice(afterTree),
+    ...withImports.slice(afterTree),
   ];
   const beforeSettings = withWebsite.findIndex((item) => item.to === '/settings/privacy');
   const withSuccession =

@@ -49,8 +49,23 @@ test('copies only the receive code and explains same-clan rejection', async ({ p
       });
     },
   });
+  const viewport = page.viewportSize();
+  if (viewport && viewport.width < 768) await page.setViewportSize({ width: 1280, height: 720 });
   await signIn(page, rec);
-  await go(page, base);
+  if (viewport && viewport.width < 768) {
+    await page.setViewportSize(viewport);
+    await page.getByRole('button', { name: 'Mở menu' }).click();
+  }
+  const navigation =
+    viewport && viewport.width < 768
+      ? page.locator('#mobile-navigation')
+      : page.locator('aside.desktop-sidebar');
+  const importLink = navigation.getByRole('link', { name: 'Nhập cây hoặc chi' });
+  await expect(importLink).toHaveAttribute('href', base);
+  await importLink.click();
+  await expect(
+    page.getByRole('heading', { name: 'Nhập cây hoặc chi giữa hai dòng họ' }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Tạo mã nhận gia phả' }).click();
   await expect(page.getByLabel('Mã nhận gia phả', { exact: true })).toHaveValue(
     'test-receive-code',
