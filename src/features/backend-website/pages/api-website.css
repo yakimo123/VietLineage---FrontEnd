@@ -4702,15 +4702,32 @@ div.api-clan-tree-scroll {
 }
 
 /* N10b: Compact ceremonial header strip on non-home Website tabs (Phả đồ / Sự kiện / Bài viết)
-   so the family tree begins near the top of a 1280×720 screen while keeping Trang chủ grand. */
-.api-clan-site.is-subtab-screen .api-clan-site-head {
+   so the family tree begins near the top of a 1280×720 screen while keeping Trang chủ grand. Only
+   the banner gets lower: its width, its frets, the way its dragons face and the whole menu stay as
+   Trang chủ draws them, so nothing else moves when the reader changes tabs. */
+.api-clan-site.is-subtab-screen:not(.is-look-default, .is-look-heritage) .api-clan-site-head {
   gap: 4px;
-  padding: 6px 16px 0;
+}
+/* The looks whose banner is a framed card, standing off the top edge. */
+.api-clan-site.is-subtab-screen:is(.is-look-garden, .is-look-co-trang) .api-clan-site-head {
+  padding-block: 8px 0;
 }
 .api-clan-site.is-subtab-screen .api-clan-site-banner.is-compact {
   min-height: 0 !important;
   padding: 6px 68px !important;
-  background-position: center;
+}
+/* The two looks with a scroll have the tallest header, so here the scroll takes its phone size. */
+.api-clan-site.is-subtab-screen:is(.is-look-rong-phuong, :not([class*='is-look-']))
+  .api-clan-site-banner.is-compact {
+  gap: 4px;
+}
+.api-clan-site.is-subtab-screen:is(.is-look-rong-phuong, :not([class*='is-look-']))
+  .api-clan-site-plaque {
+  border-width: 18px 41px;
+}
+/* Room under the scroll for the fret along the band's lower edge. */
+.api-clan-site.is-subtab-screen.is-look-rong-phuong .api-clan-site-banner.is-compact {
+  padding-bottom: 18px !important;
 }
 .api-clan-site.is-subtab-screen .api-clan-site-banner.is-compact::before,
 .api-clan-site.is-subtab-screen .api-clan-site-banner.is-compact::after {
@@ -4720,10 +4737,18 @@ div.api-clan-tree-scroll {
 }
 .api-clan-site.is-subtab-screen .api-clan-site-banner.is-compact::before {
   left: 14px !important;
-  transform: translateY(-50%) !important;
+  transform: translateY(-50%) scaleX(-1) !important;
 }
 .api-clan-site.is-subtab-screen .api-clan-site-banner.is-compact::after {
   right: 14px !important;
+  transform: translateY(-50%) !important;
+}
+/* Rồng phượng's one drawing faces right; Cổ trang has its own drawing for each side. */
+.api-clan-site.is-subtab-screen:is(.is-look-rong-phuong, .is-look-co-trang)
+  .api-clan-site-banner.is-compact::before {
+  transform: translateY(-50%) !important;
+}
+.api-clan-site.is-subtab-screen.is-look-rong-phuong .api-clan-site-banner.is-compact::after {
   transform: translateY(-50%) scaleX(-1) !important;
 }
 .api-clan-site.is-subtab-screen .api-clan-site-caption::before,
@@ -4748,15 +4773,11 @@ div.api-clan-tree-scroll {
   margin: 0 !important;
   line-height: 1.25 !important;
 }
-.api-clan-site.is-subtab-screen .api-clan-site-menu {
-  padding-top: 2px;
-  padding-bottom: 4px;
-  gap: 10px;
+.api-clan-site.is-subtab-screen:is(.is-look-default, .is-look-heritage) .api-clan-site-menu {
+  padding-block: 8px;
 }
-.api-clan-site.is-subtab-screen .api-clan-site-menu a {
-  min-height: 32px !important;
-  padding: 3px 16px !important;
-  font-size: 16px !important;
+.api-clan-site.is-subtab-screen.is-look-co-trang .api-clan-site-menu {
+  padding-top: 4px;
 }
 .api-clan-tree-hint {
   margin: 0;
@@ -6033,7 +6054,7 @@ div.api-clan-tree-scroll {
     linear-gradient(var(--cs-red), var(--cs-red)) left top / 100% 14px no-repeat;
 }
 .api-clan-site:not([class*='is-look-']).is-subtab-screen .api-clan-site-menu {
-  padding-top: 22px;
+  padding-top: 20px;
 }
 .api-clan-site:not([class*='is-look-']) .api-guest-tab-stage:has(> .api-clan-site-intro)::before {
   content: '';
