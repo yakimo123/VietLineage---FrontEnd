@@ -76,15 +76,6 @@ export function GuestWebsiteTree({
     return () => cancelAnimationFrame(frame);
   }, [layout, selectedId]);
 
-  if (trees.isPending) return <WorkspaceSkeleton rows={3} label="Đang tải cây gia phả…" />;
-  if (trees.isError)
-    return (
-      <WorkspaceProblem
-        error={trees.error}
-        scope="cây gia phả"
-        retry={() => void trees.refetch()}
-      />
-    );
   return (
     <section
       className="api-clan-site-block api-clan-tree-section"
@@ -95,7 +86,7 @@ export function GuestWebsiteTree({
           <GitFork size={18} aria-hidden="true" />
           <h2>Phả đồ dòng họ</h2>
         </div>
-        {trees.data.length > 1 && (
+        {trees.isSuccess && trees.data.length > 1 && (
           <label className="api-clan-tree-picker">
             Chọn phả đồ
             <select
@@ -115,7 +106,16 @@ export function GuestWebsiteTree({
           </label>
         )}
       </div>
-      {!selected ? (
+      {trees.isPending ? (
+        <WorkspaceSkeleton rows={3} label="Đang tải cây gia phả…" />
+      ) : trees.isError ? (
+        <WorkspaceProblem
+          error={trees.error}
+          scope="cây gia phả"
+          retry={() => void trees.refetch()}
+          compact
+        />
+      ) : !selected ? (
         <p>Chưa có cây gia phả nào được chia sẻ cho khách.</p>
       ) : (
         <>
