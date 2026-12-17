@@ -81,7 +81,7 @@ export function SitePreview({
         <span>
           {sample
             ? 'Bản xem trước mẫu giao diện'
-            : 'Chỉ thành viên đang hoạt động của dòng họ xem được trang này.'}
+            : 'Trang chính thức của dòng họ trên VietLineage.'}
         </span>
       </footer>
     </div>
