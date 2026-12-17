@@ -34,8 +34,10 @@ const inOrder = (ids: number[], shared: number[]) => ids.filter((id) => shared.i
 export function WebsiteSelectionEditor({ version }: { version: number }) {
   const { clanId, userId, trees } = useActiveClan();
   const client = useQueryClient();
+  const selectionKey = ['api', userId, 'website-selection', clanId] as const;
+  const currentSelectionKey = [...selectionKey, version];
   const selected = useQuery({
-    queryKey: ['api', userId, 'website-selection', clanId, version],
+    queryKey: currentSelectionKey,
     queryFn: ({ signal }) => backendWebsiteRepository.selection(clanId, signal),
     retry: false,
   });
@@ -78,10 +80,14 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
         inOrder(draft.albumIds, draft.guestAlbumIds),
         inOrder(draft.treeIds, draft.guestTreeIds),
       ),
-    onSuccess: () => {
+    onSuccess: async (saved) => {
+      await client.cancelQueries({ queryKey: selectionKey });
+      client.setQueryData(currentSelectionKey, saved);
+      // Refreshing the website can advance the version used in the selection key.
+      client.setQueryData([...selectionKey, saved.version], saved);
       setChanged(false);
       void client.invalidateQueries({ queryKey: ['api', userId, 'website', clanId] });
-      void client.invalidateQueries({ queryKey: ['api', userId, 'website-selection', clanId] });
+      void client.invalidateQueries({ queryKey: selectionKey });
       void client.invalidateQueries({ queryKey: ['api', userId, 'site-selection', clanId] });
     },
   });
