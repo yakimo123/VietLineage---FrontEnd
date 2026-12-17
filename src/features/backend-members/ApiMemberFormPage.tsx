@@ -1795,8 +1795,8 @@ function MemberForm({
                 <span>
                   <strong>Hiển thị với thành viên dòng họ</strong>
                   <small>
-                    Tắt để chỉ quản trị viên dòng họ xem được hồ sơ này. Không liên quan tới việc
-                    công khai trên Internet.
+                    Tắt để chỉ quản trị viên dòng họ xem được hồ sơ này. Khi bật, khách cũng xem
+                    được nếu cây này được mở cho khách trên trang dòng họ.
                   </small>
                 </span>
                 <input
