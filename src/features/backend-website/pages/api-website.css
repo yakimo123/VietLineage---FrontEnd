@@ -5289,7 +5289,7 @@ div.api-clan-tree-scroll {
   margin: 0 0 24px;
   overflow: hidden;
   border-radius: 12px;
-  background: #f3efe6;
+  background: #faf7f0;
 }
 .api-post-cover img {
   display: block;
@@ -5338,7 +5338,9 @@ div.api-clan-tree-scroll {
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: 12px;
+  /* A light card in every look, so its lettering is dark in every look too. */
   background: #faf7f0;
+  color: var(--ink);
 }
 .api-post-file-meta {
   display: flex;
