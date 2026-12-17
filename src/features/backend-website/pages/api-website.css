@@ -5340,13 +5340,84 @@ div.api-clan-tree-scroll {
   color: var(--muted);
   font-size: 12px;
 }
+/* Section 3 of the page editor: a titled group of choices each for trees, events and albums. */
+.api-selection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.api-selection p,
+.api-selection-group > .checkbox-row {
+  margin: 0;
+}
+.api-selection > p + p {
+  margin-top: -12px;
+}
 .api-selection-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
   min-width: 0;
   max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.api-selection-group > legend {
+  margin-bottom: 10px;
+  padding: 0;
+  color: var(--green);
+  font-size: 16px;
+  font-weight: 700;
+}
+/* The chosen items in the order readers see them, one per line with its two order buttons. */
+.api-selection-order {
+  padding: 12px 8px 4px 14px;
+  border-radius: 10px;
+  background: var(--green-soft);
+}
+.api-selection-order > strong {
+  color: var(--green);
+  font-size: 13px;
+}
+.api-selection-order ol {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: place;
+}
+.api-selection-order li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 6px 0;
+  font-size: 14px;
+  counter-increment: place;
+}
+.api-selection-order li + li {
+  border-top: 1px solid var(--border);
+}
+.api-selection-order li::before {
+  content: counter(place) '.';
+  flex: none;
+  min-width: 20px;
+  color: var(--muted);
+}
+.api-selection-order li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.api-selection-order .icon-button {
+  width: 36px;
+  height: 36px;
+}
+.api-selection-order .icon-button:hover:not(:disabled) {
+  background: var(--surface);
 }
 .api-selection-item {
   min-width: 0;
-  margin: 12px 0;
   padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: 10px;
