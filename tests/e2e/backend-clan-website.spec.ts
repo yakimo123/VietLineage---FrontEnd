@@ -402,6 +402,44 @@ test('a selected published event appears outside the upcoming window', async ({ 
   expect(traffic.misses).toEqual([]);
 });
 
+test('a member can retry an album load failure inside the album section', async ({ page }) => {
+  const member = recording('member');
+  let failed = true;
+  await serve(page, member, {
+    ...publishedPage(readerPosts),
+    'GET /clans/3/website/content/selection': answer(200, {
+      configured: true,
+      version: 1,
+      treeIds: [],
+      eventIds: [],
+      albumIds: [77],
+    }),
+    'GET /clans/3/media-albums': (route) =>
+      failed
+        ? route.fulfill({ status: 500, json: envelope(500, null, 'INTERNAL_ERROR') })
+        : route.fulfill({
+            json: envelope(200, paged([{ id: 77, clanId: 3, name: 'Ảnh họp họ' }], 100)),
+          }),
+  });
+  await signIn(page, member);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await go(page, '/website?tab=albums');
+  const section = page.getByRole('region', { name: 'Album dòng họ', exact: true });
+  await expect(section.getByRole('heading', { name: 'Album dòng họ', exact: true })).toBeVisible();
+  const problem = section.locator('.workspace-problem');
+  await expect(problem).toBeVisible();
+  expect(
+    await problem.evaluate((node) => {
+      const site = node.closest('.api-clan-site')!.getBoundingClientRect();
+      const content = node.getBoundingClientRect();
+      return Math.min(content.left - site.left, site.right - content.right);
+    }),
+  ).toBeGreaterThanOrEqual(40);
+  failed = false;
+  await problem.getByRole('button', { name: 'Thử lại' }).click();
+  await expect(section.getByRole('link', { name: /Ảnh họp họ/ })).toBeVisible();
+});
+
 test('a member reads the clan page laid out like a clan home page, with the next events and days left', async ({
   page,
 }) => {

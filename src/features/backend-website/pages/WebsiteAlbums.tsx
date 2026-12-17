@@ -25,23 +25,23 @@ export function WebsiteAlbums({ selectedIds }: { selectedIds: number[] }) {
       }),
     retry: false,
   });
-  if (albums.isPending) return <WorkspaceSkeleton rows={2} label="Đang tải album…" />;
-  if (albums.isError)
-    return (
-      <WorkspaceProblem
-        error={albums.error}
-        scope="album dòng họ"
-        retry={() => void albums.refetch()}
-      />
-    );
   const byId = new Map(
-    albums.data.content.filter((item) => item.clanId === clanId).map((item) => [item.id, item]),
+    albums.data?.content.filter((item) => item.clanId === clanId).map((item) => [item.id, item]),
   );
   const visible = selectedIds.map((id) => byId.get(id)).filter((item) => item !== undefined);
   return (
     <section className="api-clan-site-block" aria-label="Album dòng họ">
       <h2 className="api-clan-site-brush">Album dòng họ</h2>
-      {visible.length ? (
+      {albums.isPending ? (
+        <WorkspaceSkeleton rows={2} label="Đang tải album…" />
+      ) : albums.isError ? (
+        <WorkspaceProblem
+          error={albums.error}
+          scope="album dòng họ"
+          retry={() => void albums.refetch()}
+          compact
+        />
+      ) : visible.length ? (
         <div className="api-clan-album-list">
           {visible.map((item) => (
             <Link
