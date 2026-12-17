@@ -3857,7 +3857,8 @@ html:has(.api-site-stage.is-full) {
   color: #fff0c2;
 }
 .api-clan-site.is-look-co-trang .api-clan-site-intro-text .button-secondary,
-.api-clan-site.is-look-co-trang .api-clan-site-block > .button-secondary {
+.api-clan-site.is-look-co-trang .api-clan-site-block > .button-secondary,
+.api-clan-site.is-look-co-trang .api-clan-guest-back {
   border-color: #b8893b;
   background: rgb(26 6 10 / 78%);
   color: #fff0c2;
@@ -3866,6 +3867,7 @@ html:has(.api-site-stage.is-full) {
 .api-clan-site.is-look-co-trang .api-clan-event,
 .api-clan-site.is-look-co-trang .api-clan-date,
 .api-clan-site.is-look-co-trang .api-clan-site-empty,
+.api-clan-site.is-look-co-trang .api-clan-site-photo,
 .api-clan-site.is-look-co-trang .api-site-article {
   border-color: #b8893b;
   background: rgb(24 5 9 / 90%);
@@ -3885,7 +3887,10 @@ html:has(.api-site-stage.is-full) {
   color: #f2c46d;
 }
 .api-clan-site.is-look-co-trang .api-clan-site-post p,
-.api-clan-site.is-look-co-trang .api-clan-guest-photo-card figcaption,
+.api-clan-site.is-look-co-trang .api-clan-site-photo-caption,
+.api-clan-site.is-look-co-trang .api-post-media-figure figcaption,
+.api-clan-site.is-look-co-trang .api-post-media-fallback,
+.api-clan-site.is-look-co-trang .api-post-media-loading,
 .api-clan-site.is-look-co-trang .api-clan-event p,
 .api-clan-site.is-look-co-trang .api-clan-date span,
 .api-clan-site.is-look-co-trang .api-clan-site-empty p,
@@ -3896,6 +3901,15 @@ html:has(.api-site-stage.is-full) {
 }
 .api-clan-site.is-look-co-trang .api-clan-event small {
   color: #f2c46d;
+}
+/* The board behind a post's cover shows until the picture is there: lacquer, like the article. */
+.api-clan-site.is-look-co-trang .api-post-cover {
+  background: #180509;
+}
+/* The notes sit straight on the page: light on the lacquer, their usual brown once a saved
+   background colour has replaced it. */
+.api-clan-site.is-look-co-trang:not(.has-saved-background) .api-clan-site-note {
+  color: #f0dfbe;
 }
 .api-clan-site.is-look-co-trang .api-clan-event-dot {
   border-color: #f2c46d;
