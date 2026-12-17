@@ -37,12 +37,19 @@ export function diagramSide(people: Person[], edges: ImportDiagramEdge[]) {
     height: Math.max(220, ...nodes.map((p) => p.y + NODE_HEIGHT + 40)),
   };
 }
-export function importDiagram(item: ImportRequest) {
+export function importDiagram(
+  item: ImportRequest,
+  selection?: { sourceId: number; targetId: number },
+) {
   const m = item.manifest;
   const target = diagramSide(m?.targetPeople ?? [], m?.targetEdges ?? []);
   const source = diagramSide(m?.sourcePeople ?? [], m?.sourceEdges ?? []);
-  const a = target.nodes.find((p) => p.node.id === item.plan?.connection.targetId);
-  const b = source.nodes.find((p) => p.node.id === item.plan?.connection.sourceId);
+  const a = target.nodes.find(
+    (p) => p.node.id === (selection?.targetId ?? item.plan?.connection.targetId),
+  );
+  const b = source.nodes.find(
+    (p) => p.node.id === (selection?.sourceId ?? item.plan?.connection.sourceId),
+  );
   const delta = (a?.y ?? 0) - (b?.y ?? 0);
   const targetY = delta < 0 ? -delta : 0,
     sourceY = delta > 0 ? delta : 0;

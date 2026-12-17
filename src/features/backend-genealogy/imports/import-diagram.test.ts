@@ -46,4 +46,20 @@ describe('import diagram', () => {
     expect(result.connection).toBeNull();
     expect(Number.isFinite(result.width)).toBe(true);
   });
+  it('moves the draft connection when another shared person is selected', () => {
+    const item = {
+      manifest: {
+        sourcePeople: [
+          { id: 1, fullName: 'A' },
+          { id: 2, fullName: 'B' },
+        ],
+        targetPeople: [{ id: 7, fullName: 'C' }],
+      },
+    } as unknown as ImportRequest;
+    const first = importDiagram(item, { sourceId: 1, targetId: 7 });
+    const second = importDiagram(item, { sourceId: 2, targetId: 7 });
+    expect(first.connection).not.toBeNull();
+    expect(second.connection).not.toBeNull();
+    expect(first.connection?.x2).not.toBe(second.connection?.x2);
+  });
 });

@@ -364,3 +364,72 @@
   font-size: 12px;
   fill: #65451e;
 }
+
+.import-kind-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+  border: 0;
+  padding: 0;
+}
+.import-kind-choices legend {
+  grid-column: 1 / -1;
+  margin-bottom: 12px;
+  font-weight: 700;
+}
+.import-kind-card {
+  display: flex;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #b9c8b7;
+  border-radius: 12px;
+  background: #fffdf6;
+  cursor: pointer;
+}
+.import-kind-card:has(input:checked) {
+  border: 2px solid #946022;
+  background: #f7efdb;
+}
+.import-kind-card:focus-within {
+  outline: 3px solid #946022;
+  outline-offset: 2px;
+}
+.import-kind-card span {
+  display: grid;
+  gap: 8px;
+}
+.import-kind-card small {
+  line-height: 1.5;
+}
+.import-draft-person {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: #173e2b;
+  text-align: left;
+  cursor: pointer;
+}
+.import-draft-person strong {
+  overflow-wrap: anywhere;
+}
+.import-draft-person small {
+  color: #465849;
+}
+.import-draft-person:focus-visible {
+  outline: 3px solid #946022;
+  outline-offset: -3px;
+}
+.import-draft-figure {
+  margin: 20px 0;
+}
+@media (max-width: 800px) {
+  .import-kind-choices {
+    grid-template-columns: 1fr;
+  }
+}
