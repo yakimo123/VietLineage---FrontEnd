@@ -138,6 +138,153 @@ test('guest posts load the next page and retain visible articles on a retryable 
 const CODE = 'Hq7v-R2mXw9TzL4pN8sJd6fHb3yGc5aEu1oWi_PlQrS';
 const GUEST = '/api/v1/public/clan-websites/ho-le-dinh';
 
+for (const theme of ['DEFAULT', 'CO_TRANG'] as const) {
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`guest section states stay inside their frames and retry in place (${theme}, ${viewport.width})`, async ({
+      page,
+    }, testInfo) => {
+      const events = {
+        path: '/events',
+        label: 'Sự kiện dòng họ',
+        heading: 'Sự kiện dòng họ',
+        loading: 'Đang tải sự kiện…',
+        recovered: 'Chưa có sự kiện nào được chia sẻ.',
+      };
+      const albums = {
+        path: '/albums',
+        label: 'Album dòng họ',
+        heading: 'Album dòng họ',
+        loading: 'Đang tải album…',
+        recovered: 'Ảnh họp họ',
+      };
+      const detail = {
+        ...albums,
+        path: '/albums/7',
+        recovered: 'Album chưa có ảnh có thể chia sẻ.',
+      };
+      const trees = {
+        path: '/trees',
+        label: 'Cây gia phả công khai',
+        heading: 'Phả đồ dòng họ',
+        loading: 'Đang tải cây gia phả…',
+        recovered: 'Chưa có cây gia phả nào được chia sẻ cho khách.',
+      };
+      const album = { id: 7, name: 'Ảnh họp họ' };
+      const retryPaths = new Set<string>();
+      let respond: Promise<void>;
+      await page.route(`**${GUEST}**`, async (route) => {
+        const { pathname } = new URL(route.request().url());
+        const path = pathname.slice(GUEST.length);
+        const ok = (data: unknown) => route.fulfill({ json: { status: 200, data } });
+        if (!path)
+          return ok({
+            slug: 'ho-le-dinh',
+            title: 'Họ Lê Đình',
+            description: 'Lời giới thiệu',
+            theme,
+          });
+        if (path === '/posts')
+          return ok({
+            content: [],
+            pageNumber: 0,
+            pageSize: 10,
+            totalElements: 0,
+            totalPages: 0,
+            last: true,
+          });
+        if (!retryPaths.has(path)) {
+          await respond;
+          return route.fulfill({
+            status: 429,
+            json: { status: 429, errorCode: 'WEBSITE_ACCESS_LIMIT' },
+          });
+        }
+        if (path === '/albums') return ok([album]);
+        if (path === '/albums/7') return ok({ ...album, images: { content: [], last: true } });
+        return ok([]);
+      });
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+
+      const checkSpacing = async (state: ReturnType<Page['locator']>) => {
+        await expect(state).toBeVisible({ timeout: 2_500 });
+        const spacing = await state.evaluate((node) => {
+          const site = node.closest('.api-clan-site')!.getBoundingClientRect();
+          const content = node.getBoundingClientRect();
+          const section = node.closest('.api-clan-site-block')!;
+          const previousBlock =
+            section.previousElementSibling ?? section.parentElement!.previousElementSibling!;
+          const above = previousBlock.getBoundingClientRect();
+          return {
+            left: content.left - site.left,
+            right: site.right - content.right,
+            top: content.top - above.bottom,
+          };
+        });
+        const minimumInset = viewport.width === 1280 ? 40 : 12;
+        expect(Math.min(spacing.left, spacing.right)).toBeGreaterThanOrEqual(minimumInset);
+        expect(spacing.top).toBeGreaterThanOrEqual(16);
+        await expectContained(page);
+      };
+
+      for (const { tab, sections } of [
+        { tab: '', sections: [events, albums] },
+        { tab: '?tab=events', sections: [events] },
+        { tab: '?tab=albums', sections: [albums] },
+        { tab: '?tab=albums&album=7', sections: [detail] },
+        { tab: '?tab=tree', sections: [trees] },
+      ]) {
+        retryPaths.clear();
+        let release = () => {};
+        respond = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        try {
+          await page.goto(`/families/ho-le-dinh${tab}`);
+          for (const { label, heading, loading } of sections) {
+            const section = page.getByRole('region', { name: label, exact: true });
+            await checkSpacing(section.getByRole('status').filter({ hasText: loading }));
+            await expect(
+              section.getByRole('heading', { name: heading, exact: true }),
+            ).toBeVisible();
+            if (tab.includes('&album')) {
+              await expect(section.getByRole('button', { name: 'Tất cả album' })).toBeVisible();
+            }
+          }
+        } finally {
+          release();
+        }
+        for (const { label, heading } of sections) {
+          const section = page.getByRole('region', { name: label, exact: true });
+          const problem = section.locator('.workspace-problem');
+          await checkSpacing(problem);
+          await expect(section.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+          await expect(problem).toContainText(/nhiều lượt mở/);
+          if (tab.includes('&album')) {
+            await expect(section.getByRole('button', { name: 'Tất cả album' })).toBeVisible();
+          }
+        }
+        if (!tab || tab === '?tab=albums') {
+          await page.screenshot({
+            path: testInfo.outputPath(tab ? 'album-429.png' : 'home-429.png'),
+            fullPage: true,
+          });
+        }
+        for (const { label, path, recovered } of sections) {
+          const section = page.getByRole('region', { name: label, exact: true });
+          retryPaths.add(path);
+          await section.getByRole('button', { name: 'Thử lại' }).click();
+          await expect(section.getByText(recovered, { exact: true })).toBeVisible();
+          await expect(section.locator('.workspace-problem')).toHaveCount(0);
+        }
+      }
+    });
+  }
+}
+
 test('a guest enters the code a clan sent, reads the page for a while, then is asked again', async ({
   page,
 }) => {
