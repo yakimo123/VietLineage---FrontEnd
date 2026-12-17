@@ -1,5 +1,7 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
+Cập nhật **17/12/2026**: Claude và Codex hoàn tất 7 sửa đổi của trang dòng họ. Duy yêu cầu soát và chạy đủ CI trước khi đưa 20 commit lên `main`. Xem mục cuối.
+
 Cập nhật **16/12/2026**: Claude soát phần vòng 8 của Codex và Antigravity, sửa thêm ba lỗi, đưa lên `main` thành 20 commit. Hùng cần deploy. Xem mục cuối.
 
 Cập nhật **13/12/2026**: hộp thư cá nhân chung và phản hồi kế nhiệm tại chỗ trên `codex/personal-notifications-20261213`; `/succession` vẫn chỉ owner. Xem mục cuối.
@@ -3645,3 +3647,46 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - Bước tiếp theo:
   1. Hùng deploy rồi xem lại trên web thật: trang cây khi dòng họ có hai cây, giờ ở nhật ký, hồ sơ chuyển giao mở từ hộp thư bằng tài khoản kế nhiệm.
   2. Phần mobile của vòng 8 còn ở `C:/Users/USER/.codex/worktrees/round8-codex/VietLineageMB`, chưa commit.
+
+## 17/12/2026 — Claude: sửa 5 chỗ hiển thị của trang dòng họ (chưa commit)
+
+- Duy yêu cầu 17/12: hỏi trang dòng họ có bị lỗi không, rồi "Sửa luôn" năm chỗ hiển thị Claude nêu ra. Chưa commit, chưa push. Code ở worktree `CAP/VietLineage-Fix-2026-12-17/fe`, nhánh local `fix/clan-site-display-20261217`, gốc `origin/main` `6d854ff`. `node_modules` ở đó là đường nối sang thư mục FE của Duy: gỡ bằng `cmd /c rmdir`, không xóa đệ quy.
+- Đã đổi, đều trong `src/features/backend-website/pages/`:
+  1. **Mục "3. Nội dung hiển thị"** (`WebsiteSelectionEditor.tsx`, `api-website.css`): bỏ khung viền thô, danh sách "Thứ tự hiện trên trang" có nút mũi tên đúng kiểu, nút Lưu không dính khung. Khách nay nhận đúng thứ tự chủ họ xếp; trước đây khách nhận thứ tự tick ô. `WebsiteTreeView.tsx`: ô chọn phả đồ của thành viên cũng theo thứ tự đó.
+  2. **Mẫu Cổ trang sơn son** (`api-website.css`): chú thích ảnh, mô tả album, tên tệp PDF và khung "Đang tải ảnh…" đọc được; nút "Tất cả album" và thẻ ảnh cùng tông tối.
+  3. **Xuống dòng** (`GuestWebsiteResources.tsx`, `api-website.css`): mô tả sự kiện và mô tả album giữ đúng từng dòng đã gõ.
+  4. **Câu chữ**: chân khung xem trước (`SitePreview.tsx`) nay trùng câu ở chân trang thật, không còn nói chỉ thành viên xem được; lời nhắc đăng bài đầu tiên (`ApiWebsitePage.tsx:490`) chỉ đúng chỗ.
+  5. **Đầu trang ở các mục con khi đã đăng nhập** (`api-website.css`, khối "N10b"): chỉ băng tên họ thấp đi; chữ, cỡ và chỗ của menu giữ như Trang chủ. Cùng khối này: băng rộng bằng Trang chủ, hết sọc trắng giữa băng và menu (Mặc định, Truyền thống), rồng quay mặt vào trong (Rồng mây, Cổ trang), hồi văn của Rồng phượng nằm ở mép dưới. Phả đồ vẫn hiện trọn 8 thẻ đầu ở 1280×720.
+- Bài test (đỏ trên code cũ, xanh trên code mới): `backend-clan-website.spec.ts` thêm 3 bài và kiểm xuống dòng, lời nhắc; `backend-website-theme-contrast.spec.ts` kiểm thêm chữ trong bài viết, album, ảnh bìa đang tải và tải hỏng, menu và băng tên họ giống Trang chủ ở cả 6 mẫu, 8 thẻ trọn.
+- Kiểm tra trên đúng bản cuối:
+  - 7 cổng đạt: `typecheck`, `lint`, `prettier --check --end-of-line auto .`, unit **1.587/1.587**, `build`, `build:mock`, `check:api-build`.
+  - Nhóm `session-commerce-website` của CI cộng `backend-css-order`, trên máy chủ code như CI: **150 đạt, 2 bỏ qua, 0 đỏ**.
+  - Sáu tệp bài về trang dòng họ, chạy trên bản build: **66 đạt**. Bài đầu của `backend-css-order` đỏ ở đó vì nó đọc `style[data-vite-dev-id]`, thứ chỉ máy chủ code mới có.
+  - Chạy thật trên H2 riêng (BE `68d00fe`, tài khoản giả): lưu thứ tự cây, sự kiện, album rồi đọc lại bằng chủ họ và khách; chỉ chia sẻ 2 trong 3 album; mô tả sự kiện nhiều dòng; bài viết có ảnh ở mẫu Cổ trang. Đều đúng.
+- Codex 19:26–19:34 cùng ngày: Duy nhờ làm tiếp lúc Claude hết lượt. Codex chỉ kiểm lại, không sửa code; 7 cổng đạt, 51/51 trên máy chủ code. Bài thử thật của Codex đỏ vì chọn nhầm ô (máy chủ xếp album mới nhất lên đầu), không phải lỗi app.
+- Còn dở / rủi ro:
+  - Chưa chạy trọn danh sách API của CI và bộ mock. Phải chạy trước khi push.
+  - Thứ tự của khách đã lưu trước bản này chỉ đổi khi chủ họ lưu lại mục 3.
+  - Có từ trước, **giao Codex**: khung báo lỗi và khung chờ của Sự kiện, Album, Phả đồ phía khách trải sát hai mép màn hình và dính nhau (`GuestWebsiteResources.tsx:126, 191, 264`, `GuestWebsiteTree.tsx:79`). Đây là thứ khách thấy khi trang bị chặn vì đông người. Tab Album của thành viên cũng vậy (`WebsiteAlbums.tsx:28`). Đã đo trên bản build: cách mép 0 px; bọc vào khung `api-clan-site-block` thì cách 104 px ở 1280 và 17 px ở 390.
+  - Có từ trước, **giao Codex**: `backend-members/ApiMemberFormPage.tsx:1796` ghi công tắc "Hiển thị với thành viên dòng họ" là "Không liên quan tới việc công khai trên Internet". Thật ra khi công tắc bật, khách xem được hồ sơ đó trong cây đã chia sẻ (BE `GuestWebsiteResourcesService.visibleMembers`).
+  - Có từ trước, nhẹ: ảnh trong bài tải hỏng không có nút thử lại; ở điện thoại, hồi văn trên menu (Rồng mây) và nền menu (Truyền thống) hẹp hơn trang.
+  - BE chờ Phong/Hùng: `WebsiteAccessLimiter` đếm 30 yêu cầu mỗi phút theo địa chỉ kết nối, mà sau máy trung gian thì mọi khách chung một địa chỉ, nên đông người là trang khách báo bận.
+- Bước tiếp theo:
+  1. Codex làm hai việc trong `CAP/VietLineage-Fix-2026-12-17/GIAO-CODEX.md`, ngay trong worktree này, không đụng git.
+  2. Claude soát phần của Codex so với bản sao ở `CAP/VietLineage-Fix-2026-12-17/ban-sao-claude`.
+  3. Duy nói "push": chạy trọn bộ CI tại máy, commit bằng tiếng Anh dưới tên Duy, nối thẳng vào `main`.
+
+## 17/12/2026 — Codex: khung chờ, khung lỗi và câu riêng tư của trang dòng họ
+
+- Worktree `CAP/VietLineage-Fix-2026-12-17/fe`, nhánh `fix/clan-site-display-20261217`, gốc `6d854ff`. Hoàn thành hai việc trong `GIAO-CODEX.md` trên bản sửa của Claude. Chưa commit, chưa push.
+- `GuestWebsiteResources.tsx`, `GuestWebsiteTree.tsx`, `WebsiteAlbums.tsx` dùng khung và tiêu đề của từng mục cho trạng thái chờ và lỗi. Album chi tiết giữ nút “Tất cả album”, dùng tên album từ danh sách nếu có. Giữ cách xử lý 404/503 và các lời gọi API hiện có. `ApiMemberFormPage.tsx` giải thích khách có thể xem hồ sơ nếu bật công tắc và cây được mở cho khách.
+- Sáu bài hồi quy đã tái hiện lỗi trên bản trước sửa. Khách thiếu trạng thái tải trong mục Sự kiện ở cả bốn cấu hình, thành viên thiếu tiêu đề Album khi API trả 500 và form thiếu câu chú thích mới. Sau sửa, **84/84** bài Chromium trong bảy spec đạt trên máy chủ code và **40/40** bài trong hai spec Website dòng họ đạt trên bản build. Test khách mô phỏng API 429 và tải chậm, đo lề và kiểm tra nút “Thử lại”. Đã xem ảnh Trang chủ và Album ở cả 1280×720 và 390×844 cho mẫu Mặc định và Cổ trang sơn son. Ảnh lưu ở `playwright-report/local/codex-dec17-visual`.
+- Bảy cổng đều đạt. `typecheck`, `lint`, `prettier --check --end-of-line auto .`, unit **1.587/1.587**, `build`, `build:mock`, `check:api-build`. Đã tắt H2 riêng còn chạy từ lượt trước, hai thay đổi này chỉ hiển thị nên kiểm thử bằng dữ liệu API mô phỏng.
+- Chưa chạy trọn bộ CI. Giới hạn lượt truy cập thực tế vẫn thuộc BE. Bước tiếp theo là Claude soát diff ở worktree này.
+
+## 17/12/2026 — Codex: soát 7 mục Website dòng họ trước khi đưa lên main
+
+- Phạm vi gồm bố cục và thứ tự nội dung, tương phản Cổ trang sơn son, xuống dòng, câu chữ bản xem trước và bài viết, menu các tab, khung chờ/lỗi, chú thích riêng tư trên hồ sơ.
+- Phát hiện thứ tự đã lưu có thể quay về bản cũ khi GET trả chậm. `WebsiteSelectionEditor.tsx` dùng ngay thứ tự và phiên bản từ PUT thành công, rồi mới tải lại. Test giữ GET đang chờ bắt lỗi trên bản cũ và xác nhận hai lần lưu liên tiếp trên bản mới. H2 riêng qua **1/1** bài, lưu đúng phiên bản, thứ tự và danh sách album cho khách. Đã tắt H2.
+- Chạy ma trận trong `.github/workflows/ci.yml` trên Windows. Mười nhóm API **636 đạt, 8 bỏ qua** sau khi chạy lại nhóm Website đã sửa. Bốn shard mock **316 đạt, 673 bỏ qua theo chế độ**. Bảy cổng đạt, gồm **1.587/1.587 unit**. Bản build cuối qua **24/24** bài kiểm Website liên quan. Log nằm ở `playwright-report/local/full-ci-dec17`.
+- Git gốc `6d854ff`, worktree `CAP/VietLineage-Fix-2026-12-17/fe`. Theo yêu cầu của Duy, đợt này gồm 20 commit có nội dung, dùng một lần push fast-forward lên `origin/main`. Lỗi giới hạn yêu cầu thực tế vẫn thuộc BE.
