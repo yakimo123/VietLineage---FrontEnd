@@ -487,7 +487,7 @@ function PostsGrid({
             title="Chưa có bài viết nào"
             description={
               isOwner
-                ? 'Đăng bài đầu tiên ở mục Trang dòng họ trong khu quản trị.'
+                ? 'Vào “Tùy chỉnh trang”, mục Bài viết, để đăng bài đầu tiên.'
                 : 'Ban quản trị chưa đăng bài viết nào. Hãy quay lại sau nhé.'
             }
           />
