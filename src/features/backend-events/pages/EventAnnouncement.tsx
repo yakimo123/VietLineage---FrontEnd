@@ -1,0 +1,48 @@
+import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
+import { backendEventsRepository } from '../repository';
+import type { ServerEvent } from '../model';
+export function EventAnnouncement({ event }: { event: ServerEvent }) {
+  const [key] = useState(() => crypto.randomUUID());
+  const send = useMutation({
+    mutationFn: () => backendEventsRepository.announce(event.clanId, event.id, event.version, key),
+    retry: false,
+  });
+  return (
+    <section className="card event-detail-section">
+      <h2>Thông báo sự kiện</h2>
+      <p>
+        {event.branchId
+          ? 'Chỉ gửi đến tài khoản đang hoạt động, có liên kết hồ sơ đã xác nhận thuộc đúng chi và bật nhận thông báo cho loại sự kiện này.'
+          : 'Gửi đến thành viên đủ điều kiện và bật nhận thông báo cho loại sự kiện này.'}
+      </p>
+      <p>
+        Thông báo xuất hiện trong mục Thông báo, mở đến sự kiện. Công bố sự kiện không tự gửi thông
+        báo.
+      </p>
+      {event.status === 'PUBLISHED' && (
+        <button
+          type="button"
+          className="button button-secondary"
+          disabled={send.isPending || send.isSuccess}
+          onClick={() => send.mutate()}
+        >
+          {send.isPending
+            ? 'Đang xếp hàng…'
+            : send.isSuccess
+              ? 'Đã xếp hàng thông báo'
+              : 'Gửi thông báo'}
+        </button>
+      )}
+      {event.status === 'DRAFT' && <p>Công bố sự kiện trước khi gửi thông báo.</p>}
+      {send.isSuccess && (
+        <p role="status">
+          Đã xếp hàng xử lý, chưa xác nhận người nhận đã nhận. Hệ thống kiểm tra lại quyền và tùy
+          chọn nhận trước khi phát.
+        </p>
+      )}
+      {send.isError && <WorkspaceProblem error={send.error} compact scope="gửi thông báo" />}
+    </section>
+  );
+}

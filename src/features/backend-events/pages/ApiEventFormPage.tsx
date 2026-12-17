@@ -42,6 +42,7 @@ import { PlaceFields } from './PlaceFields';
 import { PlacesSheet } from './PlacesSheet';
 import { emptyPlace, placeInput, placeProblem, type PlaceDraft } from './place-draft';
 import { useEventDetail, useLocations } from './queries';
+import { EventBranchField, useEventBranches } from './EventBranchField';
 import { ResponsibleUserField } from './ResponsibleUserField';
 import '@/features/events/events.css';
 import '@/features/events/event-form.css';
@@ -76,7 +77,7 @@ function saveError(error: unknown) {
   if (error instanceof ApiError && error.errorCode === 'EVENT_REFERENCE_NOT_SHAREABLE')
     return 'Hồ sơ hoặc địa điểm đã chọn đang ở chế độ riêng tư nên không thể gắn vào sự kiện đã công bố.';
   if (error instanceof ApiError && error.errorCode === 'INVALID_EVENT_REFERENCE')
-    return 'Hồ sơ hoặc địa điểm đã chọn không còn hợp lệ. Hãy chọn lại.';
+    return 'Chi, hồ sơ, địa điểm hoặc người phụ trách không còn hợp lệ. Với sự kiện chi, chọn hồ sơ thuộc chi và trưởng chi hoặc tài khoản thuộc chi.';
   if (error instanceof ApiError && error.errorCode === 'EVENT_STATE_CONFLICT')
     return 'Sự kiện không còn ở trạng thái cho phép thao tác này. Hãy mở lại sự kiện để xem trạng thái mới.';
   return error instanceof Error ? error.message : 'Chưa lưu được sự kiện. Vui lòng thử lại.';
@@ -92,11 +93,23 @@ function publishError(error: unknown) {
 }
 
 export function ApiEventCreatePage() {
-  const { canManageEvents } = useActiveClan();
-  if (canManageEvents === undefined)
+  const { clanId, tree, canManageEvents } = useActiveClan();
+  const access = useEventBranches(canManageEvents === false);
+  if (canManageEvents === undefined || (canManageEvents === false && access.isPending))
     return <WorkspaceSkeleton rows={4} label="Đang kiểm tra quyền…" />;
-  if (!canManageEvents) return <OwnerOnly />;
-  return <EventForm />;
+  if (canManageEvents === false && access.isError)
+    return (
+      <WorkspaceProblem
+        error={access.error}
+        scope="quyền quản lý chi"
+        retry={() => void access.refetch()}
+      />
+    );
+  if (!access.canCreate) return <OwnerOnly />;
+  const defaultBranch = canManageEvents
+    ? undefined
+    : (access.managed.find((branch) => branch.treeId === tree?.id) ?? access.managed[0]);
+  return <EventForm key={clanId} initialBranchId={defaultBranch?.id} />;
 }
 
 export function ApiEventEditPage() {
@@ -104,9 +117,23 @@ export function ApiEventEditPage() {
   const eventId = /^[1-9]\d{0,15}$/.test(raw ?? '') ? Number(raw) : null;
   const { clanId, canManageEvents } = useActiveClan();
   const detail = useEventDetail(clanId, eventId);
-  if (canManageEvents === undefined || (eventId !== null && detail.isPending))
+  const access = useEventBranches(canManageEvents === false);
+  if (
+    (canManageEvents === false && access.isPending) ||
+    canManageEvents === undefined ||
+    (eventId !== null && detail.isPending)
+  )
     return <WorkspaceSkeleton rows={4} label="Đang tải sự kiện…" />;
-  if (!canManageEvents) return <OwnerOnly />;
+  if (canManageEvents === false && access.isError)
+    return (
+      <WorkspaceProblem
+        error={access.error}
+        scope="quyền quản lý chi"
+        retry={() => void access.refetch()}
+      />
+    );
+  if (!access.canCreate) return <OwnerOnly />;
+  if (detail.data && !access.canEdit(detail.data.branchId)) return <OwnerOnly />;
   // Once loaded, a failed or newer re-read never replaces the form: the draft stays on screen.
   if (
     eventId === null ||
@@ -153,7 +180,7 @@ function OwnerOnly() {
   return (
     <EmptyState
       icon={<LockKeyhole size={30} aria-hidden="true" />}
-      title="Chủ dòng họ hoặc quản lý được tạo và sửa sự kiện"
+      title="Bạn chưa có quyền quản lý sự kiện này"
       description="Bạn vẫn xem được lịch sự kiện và nhận lời nhắc trong mục Thông báo."
       action={
         <Link className="button button-primary" to="/events">
@@ -164,18 +191,23 @@ function OwnerOnly() {
   );
 }
 
-function EventForm({ event }: { event?: ServerEvent }) {
+function EventForm({ event, initialBranchId }: { event?: ServerEvent; initialBranchId?: number }) {
   const form = useRef<HTMLFormElement>(null);
   const { needsReauthentication } = useSession();
   const navigate = useNavigate();
   const client = useQueryClient();
-  const { clan, clanId, userId, tree, refresh, isOwner } = useActiveClan();
+  const { clan, clanId, userId, tree, refresh, isOwner, canManageEvents } = useActiveClan();
   const locations = useLocations(clanId);
-  const people = useTreeFacts(tree?.id);
+  const branchOptions = useEventBranches();
   /** The server copy the owner started from; saves carry its version. */
   const [base, setBase] = useState(event);
-  const [initial, setInitial] = useState(() => draftOf(event));
+  const [initial, setInitial] = useState<Draft>(() =>
+    initialBranchId ? { ...draftOf(), branchId: initialBranchId } : draftOf(event),
+  );
   const [draft, setDraft] = useState(initial);
+  const people = useTreeFacts(
+    branchOptions.all.find((b) => b.id === draft.branchId)?.treeId ?? tree?.id,
+  );
   const [place, setPlace] = useState<PlaceDraft | null>(null);
   const [placesOpen, setPlacesOpen] = useState(false);
   const [error, setError] = useState('');
@@ -243,6 +275,8 @@ function EventForm({ event }: { event?: ServerEvent }) {
   );
 
   const build = (publishing: boolean) => {
+    if (!canManageEvents && !branchOptions.canEdit(draft.branchId))
+      throw new Error('Hãy chọn chi bạn được cấp quyền quản lý.');
     const name = draft.name.trim();
     if (!name) throw new Error('Hãy nhập tên sự kiện.');
     if (incompleteStart) throw new Error(INVALID_START_DAY);
@@ -278,6 +312,7 @@ function EventForm({ event }: { event?: ServerEvent }) {
     const placeIssue = place ? placeProblem(place) : '';
     if (placeIssue) throw new Error(placeIssue);
     return {
+      ...(!base && draft.branchId ? { branchId: draft.branchId } : {}),
       name,
       description: draft.description.trim() || null,
       type: draft.type,
@@ -471,16 +506,38 @@ function EventForm({ event }: { event?: ServerEvent }) {
                       />
                     )}
                   </div>
-                  <ResponsibleUserField
-                    key={`${userId}:${clanId}`}
-                    value={draft.responsibleUserId}
-                    name={base?.responsibleName}
-                    memorial={memorial}
+                  <EventBranchField
+                    value={draft.branchId}
+                    locked={!!base}
                     disabled={busy || blocked}
-                    onChange={(id) => set('responsibleUserId', id)}
+                    onChange={(id) =>
+                      setDraft((previous) => ({
+                        ...previous,
+                        branchId: id,
+                        memberId: null,
+                        responsibleUserId: null,
+                      }))
+                    }
+                    onHead={(id) => set('responsibleUserId', id)}
                   />
+                  {canManageEvents ? (
+                    <ResponsibleUserField
+                      key={`${userId}:${clanId}`}
+                      value={draft.responsibleUserId}
+                      name={base?.responsibleName}
+                      memorial={memorial}
+                      disabled={busy || blocked}
+                      onChange={(id) => set('responsibleUserId', id)}
+                    />
+                  ) : (
+                    <p className="muted">
+                      {base?.responsibleName
+                        ? `Người phụ trách: ${base.responsibleName}`
+                        : 'Chưa phân công người phụ trách. Chủ dòng họ có thể phân công sau.'}
+                    </p>
+                  )}
                 </div>
-                {memorial && member && (
+                {memorial && member && !draft.branchId && canManageEvents && (
                   <AnniversaryHelper
                     responsibleUserId={draft.responsibleUserId}
                     clanId={clanId}
@@ -707,7 +764,11 @@ function EventForm({ event }: { event?: ServerEvent }) {
                     )}
                   </div>
                 </div>
-                <p className="muted">Hiển thị với thành viên {clan.name} sau khi công bố.</p>
+                <p className="muted">
+                  {draft.branchId
+                    ? 'Hiển thị trong chi đã chọn sau khi công bố.'
+                    : `Hiển thị với thành viên ${clan.name} sau khi công bố.`}
+                </p>
               </section>
             </aside>
           </div>

@@ -109,18 +109,33 @@ export const backendEventsRepository = {
     );
   },
   async update(clanId: number, eventId: number, version: number, input: EventInput) {
+    const fields = eventInputSchema.parse(input);
+    delete fields.branchId;
     return eventScope(
       await apiDataRequest(
         event(clanId, eventId),
         eventSchema,
-        json(
-          { expectedVersion: serverVersion.parse(version), ...eventInputSchema.parse(input) },
-          'PATCH',
-        ),
+        json({ expectedVersion: serverVersion.parse(version), ...fields }, 'PATCH'),
       ),
       clanId,
       eventId,
     );
+  },
+  async announce(clanId: number, eventId: number, version: number, key: string) {
+    const result = await apiDataRequest(
+      `${event(clanId, eventId)}/announcements`,
+      z.object({ eventId: serverId, eventVersion: serverVersion }),
+      json({
+        expectedEventVersion: serverVersion.parse(version),
+        idempotencyKey: z
+          .string()
+          .regex(/^[A-Za-z0-9_-]{8,100}$/)
+          .parse(key),
+      }),
+    );
+    if (result.eventId !== eventId || result.eventVersion !== version)
+      throw new Error('Phản hồi thông báo sai sự kiện hoặc phiên bản.');
+    return result;
   },
   async transition(clanId: number, eventId: number, version: number, action: 'publish' | 'cancel') {
     z.enum(['publish', 'cancel']).parse(action);

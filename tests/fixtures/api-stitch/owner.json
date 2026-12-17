@@ -12,6 +12,21 @@
   }
  },
  "reads": {
+  "/family-trees/3/branches?page=0&size=100": {
+   "status": 200,
+   "body": {
+    "status": 200,
+    "message": "Synthetic empty branch catalogue for legacy event scenarios",
+    "data": {
+     "content": [],
+     "pageNumber": 0,
+     "pageSize": 100,
+     "totalElements": 0,
+     "totalPages": 0,
+     "last": true
+    }
+   }
+  },
   "/clans?page=0&size=50": {
    "status": 200,
    "body": {

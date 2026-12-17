@@ -77,7 +77,10 @@ export function ReminderCard({
         )}
       </div>
       <p className="muted">
-        Thành viên nhận thông báo trong mục Thông báo trước giờ diễn ra
+        {event.branchId
+          ? 'Người thuộc đúng chi, có liên kết hồ sơ đã xác nhận và bật nhận thông báo'
+          : 'Thành viên bật nhận thông báo'}{' '}
+        nhận thông báo trong mục Thông báo trước giờ diễn ra
         {event.status === 'DRAFT' ? ' — lời nhắc chỉ bắt đầu chạy khi sự kiện được công bố' : ''}.
       </p>
       {rules.isPending ? (

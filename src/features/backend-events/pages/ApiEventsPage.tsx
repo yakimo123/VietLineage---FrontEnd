@@ -1,3 +1,4 @@
+import { EventBranchLabel, useEventBranches } from './EventBranchField';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -94,6 +95,9 @@ function EventCard({
         </span>
         <Badge tone={badge.tone}>{badge.label}</Badge>
       </div>
+      <p>
+        <EventBranchLabel branchId={event.branchId} />
+      </p>
       <h3>
         <Link to={`/events/${event.id}`} {...intentProps(() => warm(event.id))}>
           <Shared name={sharedName.event(event.id)}>
@@ -146,6 +150,7 @@ export function ApiEventsPage() {
 function EventsDirectory() {
   const { clan, clanId, isOwner, canManageEvents, tree } = useActiveClan();
   const warm = useEventIntent(clanId);
+  const access = useEventBranches(canManageEvents === false);
   const owner = canManageEvents === true;
   const [params, setParams] = useSearchParams();
   const { year, month } = parseMonth(params.get('month'));
@@ -193,7 +198,7 @@ function EventsDirectory() {
     from: now,
     to: yearLater,
   });
-  const drafts = useEventCount(clanId, 'drafts', { status: 'DRAFT' }, owner);
+  const drafts = useEventCount(clanId, 'drafts', { status: 'DRAFT' }, access.canCreate);
   const past = useEventCount(
     clanId,
     'past',
@@ -303,11 +308,12 @@ function EventsDirectory() {
             <Flame size={17} aria-hidden="true" />
             Danh sách ngày giỗ
           </button>
-          {owner && (
+          {access.canCreate && (
             <div className="events-header-buttons">
               <button
                 type="button"
                 className="button button-secondary"
+                disabled={!owner}
                 onClick={() => setRecurrenceOpen(true)}
               >
                 <CalendarCheck2 size={17} aria-hidden="true" />
@@ -378,7 +384,7 @@ function EventsDirectory() {
             )}
           </strong>
         </span>
-        {owner ? (
+        {access.canCreate ? (
           <button
             type="button"
             className={`api-event-kpi-chip${status === 'draft' ? ' is-active' : ''}`}
@@ -474,7 +480,7 @@ function EventsDirectory() {
             <option value="ongoing">Đang diễn ra</option>
             <option value="past">Đã kết thúc</option>
             <option value="cancelled">Đã hủy</option>
-            {owner && <option value="draft">Bản nháp</option>}
+            {access.canCreate && <option value="draft">Bản nháp</option>}
           </select>
           <button className="button button-ghost" type="button" onClick={resetFilters}>
             Đặt lại bộ lọc
@@ -589,7 +595,7 @@ function EventsDirectory() {
                   <EventCard
                     key={event.id}
                     event={event}
-                    owner={owner}
+                    owner={access.canEdit(event.branchId)}
                     warm={warm}
                     now={now}
                     location={
@@ -626,7 +632,7 @@ function EventsDirectory() {
                     <EventCard
                       key={event.id}
                       event={event}
-                      owner={owner}
+                      owner={access.canEdit(event.branchId)}
                       warm={warm}
                       now={now}
                       location={
@@ -663,7 +669,7 @@ function EventsDirectory() {
                             <ChevronRight size={17} aria-hidden="true" />
                           </button>
                         )}
-                      {owner ? (
+                      {access.canCreate ? (
                         // V6-10: one strong "Tạo sự kiện" per screen; the heading has it.
                         <Link className="button button-secondary" to="/events/new">
                           <Plus size={17} aria-hidden="true" />

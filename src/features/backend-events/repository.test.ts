@@ -46,6 +46,20 @@ describe('BE event/notification adapter boundaries', () => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
+  it('sends branch only on create and preserves it through edits', async () => {
+    await repository.create(2, { ...input, branchId: 7 });
+    expect(JSON.parse(apiDataRequest.mock.calls[0][2].body).branchId).toBe(7);
+    await repository.update(2, 5, 3, { ...input, branchId: 7 });
+    expect(JSON.parse(apiDataRequest.mock.calls[1][2].body)).not.toHaveProperty('branchId');
+  });
+  it('keeps announcements retry-safe with the same version and key', async () => {
+    apiDataRequest.mockResolvedValue({ eventId: 5, eventVersion: 3 });
+    await repository.announce(2, 5, 3, 'notice-test-123');
+    expect(JSON.parse(apiDataRequest.mock.calls[0][2].body)).toEqual({
+      expectedEventVersion: 3,
+      idempotencyKey: 'notice-test-123',
+    });
+  });
   it('uses explicit body and expectedVersion for PATCH without mock fields', async () => {
     await repository.update(2, 5, 3, input);
     expect(apiDataRequest).toHaveBeenCalledWith('/clans/2/events/5', expect.anything(), {
