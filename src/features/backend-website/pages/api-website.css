@@ -1293,6 +1293,7 @@ button.api-clan-site-post {
   color: #7a5634;
   font-size: 14px;
   text-align: center;
+  white-space: pre-line;
 }
 /* Events timeline: the date on the left, a dot on the line, what and where on the right. */
 .api-clan-timeline {
