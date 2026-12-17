@@ -45,7 +45,7 @@ export function WebsiteTreeView({
   const trees =
     selectedTreeIds === null
       ? clanTrees
-      : clanTrees.filter((item) => selectedTreeIds.includes(item.id));
+      : selectedTreeIds.flatMap((id) => clanTrees.filter((item) => item.id === id));
   const tree = trees.find((item) => item.id === currentTree?.id) ?? trees[0];
   const treeId = tree?.id;
   const graph = useTreeGraph(treeId, null);
