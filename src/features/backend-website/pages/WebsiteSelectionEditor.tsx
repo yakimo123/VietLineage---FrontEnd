@@ -28,6 +28,8 @@ const empty: Choice = {
   guestAlbumIds: [],
   guestTreeIds: [],
 };
+/** Guests read the shared items in the order they are sent, so they get the owner's order too. */
+const inOrder = (ids: number[], shared: number[]) => ids.filter((id) => shared.includes(id));
 
 export function WebsiteSelectionEditor({ version }: { version: number }) {
   const { clanId, userId, trees } = useActiveClan();
@@ -72,9 +74,9 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
         draft.treeIds,
         draft.eventIds,
         draft.albumIds,
-        draft.guestEventIds,
-        draft.guestAlbumIds,
-        draft.guestTreeIds,
+        inOrder(draft.eventIds, draft.guestEventIds),
+        inOrder(draft.albumIds, draft.guestAlbumIds),
+        inOrder(draft.treeIds, draft.guestTreeIds),
       ),
     onSuccess: () => {
       setChanged(false);
