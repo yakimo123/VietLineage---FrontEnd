@@ -461,6 +461,10 @@ test('tree with anchored active branch auto-opens in 6-generation branch view an
 
   await page.getByRole('button', { name: 'Chi tiết Chi cả' }).click();
   const drawer = page.getByRole('dialog', { name: 'Chi tiết: Chi cả' });
+  const rights = drawer.getByRole('region', { name: 'Quyền quản lý trưởng chi' });
+  await expect(rights).toContainText('Chưa xác định được quyền quản lý của trưởng chi.');
+  await expect(rights).not.toContainText('Chưa cấp quyền');
+  await expect(rights.getByRole('button', { name: 'Tải lại' })).toBeVisible();
   await drawer.getByRole('button', { name: 'Bổ nhiệm trưởng chi' }).click();
   await drawer.getByLabel('Tài khoản nhận chức danh trưởng chi').selectOption('90');
   await drawer.getByRole('button', { name: 'Xác nhận bổ nhiệm' }).click();
@@ -1402,11 +1406,15 @@ test('owner grants and revokes branch head management with the branch version at
   await signIn(page, rec);
   await go(page, '/branches?treeId=3&branchId=14');
   const section = page.getByRole('region', { name: 'Quyền quản lý trưởng chi' });
-  await expect(
-    section.getByText('Trên web, màn hình riêng cho trưởng chi đang hoàn thiện.'),
-  ).toBeVisible();
+  await expect(section).not.toContainText('đang hoàn thiện');
+  await expect(section).toContainText(
+    'Sau khi được cấp quyền, trưởng chi có thể tạo và sửa sự kiện của chi này.',
+  );
   await section.getByRole('button', { name: 'Cấp quyền quản lý', exact: true }).click();
   await expect(section.getByText('Đã cấp quyền', { exact: true })).toBeVisible();
+  await expect(section).toContainText(
+    'Trưởng chi có thể tạo và sửa sự kiện của chi này trong mục Sự kiện.',
+  );
   await section.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/branch-owner-management.png' });
   await section.getByRole('button', { name: 'Thu hồi quyền quản lý', exact: true }).click();

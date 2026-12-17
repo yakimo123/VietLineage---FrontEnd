@@ -3,6 +3,7 @@ import { eventDateParts, type EventType, type ServerEvent } from '../model';
 
 /** What the event form holds while the owner types (Vietnam wall-clock dates and times). */
 export type EventDraft = {
+  branchId?: number | null;
   name: string;
   type: EventType;
   startDate: string;
@@ -19,6 +20,7 @@ export function draftOf(event?: ServerEvent): EventDraft {
   const start = eventDateParts(event?.startTime);
   const end = eventDateParts(event?.endTime);
   return {
+    branchId: event?.branchId ?? null,
     name: event?.name ?? '',
     type: event?.type ?? 'MEMORIAL',
     startDate: start?.key ?? '',
@@ -33,6 +35,7 @@ export function draftOf(event?: ServerEvent): EventDraft {
 }
 
 export const draftLabels: Record<keyof EventDraft, string> = {
+  branchId: 'chi tổ chức',
   name: 'tên sự kiện',
   type: 'loại sự kiện',
   startDate: 'ngày bắt đầu',

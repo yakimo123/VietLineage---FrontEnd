@@ -1,5 +1,9 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
+Cập nhật **17/12/2026**: Chi tiết chi hiển thị hướng dẫn theo quyền thực tế và cho tải lại khi chưa rõ trạng thái. Xem mục cuối.
+
+Cập nhật **17/12/2026**: Chủ chọn toàn họ hoặc một chi, trưởng chi được chọn sẵn phạm vi trên nhánh `codex/event-branch-ui-20261217`; xem mục cuối.
+
 Cập nhật **17/12/2026**: Claude và Codex hoàn tất 7 sửa đổi của trang dòng họ. Duy yêu cầu soát và chạy đủ CI trước khi đưa 20 commit lên `main`. Xem mục cuối.
 
 Cập nhật **16/12/2026**: Claude soát phần vòng 8 của Codex và Antigravity, sửa thêm ba lỗi, đưa lên `main` thành 20 commit. Hùng cần deploy. Xem mục cuối.
@@ -3690,3 +3694,21 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - Phát hiện thứ tự đã lưu có thể quay về bản cũ khi GET trả chậm. `WebsiteSelectionEditor.tsx` dùng ngay thứ tự và phiên bản từ PUT thành công, rồi mới tải lại. Test giữ GET đang chờ bắt lỗi trên bản cũ và xác nhận hai lần lưu liên tiếp trên bản mới. H2 riêng qua **1/1** bài, lưu đúng phiên bản, thứ tự và danh sách album cho khách. Đã tắt H2.
 - Chạy ma trận trong `.github/workflows/ci.yml` trên Windows. Mười nhóm API **636 đạt, 8 bỏ qua** sau khi chạy lại nhóm Website đã sửa. Bốn shard mock **316 đạt, 673 bỏ qua theo chế độ**. Bảy cổng đạt, gồm **1.587/1.587 unit**. Bản build cuối qua **24/24** bài kiểm Website liên quan. Log nằm ở `playwright-report/local/full-ci-dec17`.
 - Git gốc `6d854ff`, worktree `CAP/VietLineage-Fix-2026-12-17/fe`. Theo yêu cầu của Duy, đợt này gồm 20 commit có nội dung, dùng một lần push fast-forward lên `origin/main`. Lỗi giới hạn yêu cầu thực tế vẫn thuộc BE.
+
+## 17/12/2026 — UI sự kiện theo chi và thông báo
+
+- Nhánh codex/event-branch-ui-20261217 đã đồng bộ main tới e9654bd. Giữ kiểm tra phiên đăng nhập và xử lý focus của form từ main.
+- Form tạo chọn Toàn dòng họ hoặc chi ACTIVE có gốc; nút Giao trưởng chi phụ trách điền người phụ trách. Đổi chi xóa tham chiếu người/người phụ trách trước đó. Sau lưu khóa phạm vi; repository loại branchId khỏi PATCH. Schema đọc giữ branchId; danh sách/chi tiết/xem trước hiện đúng phạm vi.
+- Trưởng chi chỉ mở thao tác của chi ACTIVE có managementEnabled=true, headUserId khớp và gốc khả dụng. Query theo account/clan/các cây, tải đủ trang, lỗi không dùng dữ liệu quyền cũ. Backend vẫn kiểm quyền cuối. Không mở thêm quyền media/tài chính/địa điểm/chuỗi định kỳ. API responsible-candidates vẫn chỉ quyền sự kiện dòng họ nên trưởng chi không tự chọn người phụ trách qua UI này.
+- Công bố riêng với gửi thông báo. Nút Gửi thông báo chỉ sau PUBLISHED, giữ idempotencyKey/eventVersion qua retry trong phiên; hiện Đã xếp hàng, không khẳng định đã phát. Nội dung giải thích đúng người nhận theo chi, liên kết CONFIRMED, membership/account ACTIVE và preferences. Worker chưa được bật trên runtime đang dùng. Chi không đổi sau tạo.
+- Trưởng chi quản lý một chi được chọn sẵn chi đó và khóa ô phạm vi. Nếu có nhiều chi, ưu tiên chi đầu tiên trong cây hiện tại rồi đến chi được cấp quyền đầu tiên. Chỉ đổi giữa các chi có quyền.
+- Đã thêm tests/e2e/backend-event-branches.spec.ts vào CI và bổ sung danh sách chi trống vào hai bộ dữ liệu kiểm thử cũ. Hướng dẫn tại docs/event-branch-ui.md.
+- Sau khi đồng bộ main, Vitest đạt 1.589/1.589, Playwright riêng sự kiện theo chi đạt 5/5. Typecheck, lint, build, build:mock và check:api-build đạt. Prettier đạt trên bản LF của Git, format:check trên Windows báo CRLF.
+- BE giữ nguyên. Maven clean install trên H2 đạt 30/30 ca của BranchEventIntegrationTest và NotificationReminderIntegrationTest. Chưa chạy toàn bộ BE, PostgreSQL hoặc worker gửi thông báo thực tế.
+- Chrome qua HTTP đến H2 tạm đã kiểm tra lại chủ dòng họ và trưởng chi tạo sự kiện, tải lại đúng chi và khóa phạm vi khi sửa. Xem tests/support/BranchUiLive.java và tests/support/event-branch-live.mjs.
+
+## 17/12/2026 — Quyền quản lý trưởng chi trong chi tiết chi
+
+- Bỏ hai thông báo tạm trong phần chủ họ xem. Hiện hướng dẫn tạo và sửa sự kiện, lý do chưa thể cấp quyền hoặc nút Tải lại nếu API thiếu managementEnabled. Giữ nguyên quyền và kiểm tra phiên bản khi cấp hoặc thu hồi.
+- Hai kiểm thử Playwright phát hiện lỗi trước khi sửa và đạt sau khi sửa. Đã xem giao diện ở 1280 × 720. Kiểm thử Chrome qua HTTP với H2 riêng xác nhận thu hồi, cấp lại, tải lại đúng trạng thái và tạo sự kiện theo chi bằng cả hai tài khoản thử.
+- Vitest đạt 1.589/1.589. Typecheck, lint, build, build:mock và check:api-build đều đạt.

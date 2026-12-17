@@ -95,6 +95,7 @@ jobs:
               tests/e2e/backend-website-artwork.spec.ts
               tests/e2e/backend-website-theme-contrast.spec.ts
               tests/e2e/backend-events.spec.ts
+              tests/e2e/backend-event-branches.spec.ts
               tests/e2e/backend-event-finance.spec.ts
               tests/e2e/backend-event-anniversaries.spec.ts
               tests/e2e/backend-event-invitation.spec.ts

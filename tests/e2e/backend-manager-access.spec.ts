@@ -42,14 +42,14 @@ for (const manager of [true, false]) {
     await go(page, '/events/new');
     if (manager) {
       await expect(
-        page.getByText('Chủ dòng họ hoặc quản lý được tạo và sửa sự kiện', { exact: true }),
+        page.getByText('Bạn chưa có quyền quản lý sự kiện này', { exact: true }),
       ).toHaveCount(0);
       await expect(
         page.getByRole('button', { name: 'Quản lý địa điểm', exact: true }),
       ).toBeDisabled();
     } else {
       await expect(
-        page.getByText('Chủ dòng họ hoặc quản lý được tạo và sửa sự kiện', { exact: true }),
+        page.getByText('Bạn chưa có quyền quản lý sự kiện này', { exact: true }),
       ).toBeVisible();
     }
     if (manager) {
