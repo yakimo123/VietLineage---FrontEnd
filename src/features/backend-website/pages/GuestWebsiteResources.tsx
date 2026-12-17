@@ -262,25 +262,21 @@ export function GuestWebsiteResources({
       </>
     );
   }
-  if (albums.isPending) return <WorkspaceSkeleton rows={2} label="Đang tải album…" />;
-  if (albums.isError) {
-    if (isMissingResource(albums.error)) {
-      if (optional) return null;
-      return (
-        <section className="api-clan-site-block" aria-label="Album dòng họ">
-          <h2 className="api-clan-site-brush">Album dòng họ</h2>
-          <p className="api-clan-site-note">Chưa có album nào được chia sẻ.</p>
-        </section>
-      );
-    }
-    return (
-      <WorkspaceProblem error={albums.error} scope="album" retry={() => void albums.refetch()} />
-    );
-  }
+  const missing = isMissingResource(albums.error);
+  if (optional && missing) return null;
   return (
     <section className="api-clan-site-block" aria-label="Album dòng họ">
       <h2 className="api-clan-site-brush">Album dòng họ</h2>
-      {albums.data.length ? (
+      {albums.isPending ? (
+        <WorkspaceSkeleton rows={2} label="Đang tải album…" />
+      ) : albums.isError && !missing ? (
+        <WorkspaceProblem
+          error={albums.error}
+          scope="album"
+          retry={() => void albums.refetch()}
+          compact
+        />
+      ) : !missing && albums.data?.length ? (
         <div className="api-clan-album-list">
           {albums.data.map((album) => (
             <button
