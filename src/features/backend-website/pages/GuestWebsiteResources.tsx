@@ -180,15 +180,11 @@ export function GuestWebsiteResources({
     );
   }
   if (albumId !== null) {
-    if (detail.isPending) return <WorkspaceSkeleton rows={2} label="Đang tải album…" />;
-    if (detail.isError)
-      return (
-        <WorkspaceProblem error={detail.error} scope="album" retry={() => void detail.refetch()} />
-      );
-    const first = detail.data.pages[0];
-    const images = detail.data.pages
-      .flatMap((page) => page.images.content)
-      .filter((image) => image.url);
+    const first = detail.data?.pages[0];
+    const name =
+      first?.name ?? albums.data?.find((album) => album.id === albumId)?.name ?? 'Album dòng họ';
+    const images =
+      detail.data?.pages.flatMap((page) => page.images.content).filter((image) => image.url) ?? [];
     return (
       <>
         <section
@@ -208,42 +204,55 @@ export function GuestWebsiteResources({
               Tất cả album
             </button>
           </div>
-          <h2 className="api-clan-site-brush">{first.name}</h2>
-          {first.description && <p className="api-clan-site-note">{first.description}</p>}
-          {images.length ? (
-            <div className="api-clan-site-posts api-clan-site-album-grid">
-              {images.map((image, index) => (
-                <button
-                  className="api-clan-site-photo"
-                  type="button"
-                  key={image.id}
-                  aria-label={`Xem ảnh ${index + 1}${image.caption ? `: ${image.caption}` : ''}`}
-                  onClick={() => setViewing(index)}
-                >
-                  <img src={image.url!} alt={image.caption || first.name} loading="lazy" />
-                  {image.caption && (
-                    <span className="api-clan-site-photo-caption">{image.caption}</span>
-                  )}
-                </button>
-              ))}
-            </div>
+          <h2 className="api-clan-site-brush">{name}</h2>
+          {detail.isPending ? (
+            <WorkspaceSkeleton rows={2} label="Đang tải album…" />
+          ) : detail.isError ? (
+            <WorkspaceProblem
+              error={detail.error}
+              scope="album"
+              retry={() => void detail.refetch()}
+              compact
+            />
           ) : (
-            <p className="api-clan-site-note">Album chưa có ảnh có thể chia sẻ.</p>
-          )}
-          {detail.hasNextPage && (
-            <button
-              className="button button-secondary"
-              type="button"
-              disabled={detail.isFetchingNextPage}
-              onClick={() => void detail.fetchNextPage()}
-            >
-              {detail.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm ảnh'}
-            </button>
+            <>
+              {first?.description && <p className="api-clan-site-note">{first.description}</p>}
+              {images.length ? (
+                <div className="api-clan-site-posts api-clan-site-album-grid">
+                  {images.map((image, index) => (
+                    <button
+                      className="api-clan-site-photo"
+                      type="button"
+                      key={image.id}
+                      aria-label={`Xem ảnh ${index + 1}${image.caption ? `: ${image.caption}` : ''}`}
+                      onClick={() => setViewing(index)}
+                    >
+                      <img src={image.url!} alt={image.caption || name} loading="lazy" />
+                      {image.caption && (
+                        <span className="api-clan-site-photo-caption">{image.caption}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="api-clan-site-note">Album chưa có ảnh có thể chia sẻ.</p>
+              )}
+              {detail.hasNextPage && (
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  disabled={detail.isFetchingNextPage}
+                  onClick={() => void detail.fetchNextPage()}
+                >
+                  {detail.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm ảnh'}
+                </button>
+              )}
+            </>
           )}
         </section>
-        {viewing !== null && images[viewing] && (
+        {detail.isSuccess && viewing !== null && images[viewing] && (
           <GuestAlbumViewer
-            albumName={first.name}
+            albumName={name}
             images={images}
             index={viewing}
             onIndex={setViewing}
