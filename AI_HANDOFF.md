@@ -1,5 +1,7 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
+Cập nhật **17/12/2026**: Chi tiết chi hiển thị hướng dẫn theo quyền thực tế và cho tải lại khi chưa rõ trạng thái. Xem mục cuối.
+
 Cập nhật **17/12/2026**: Chủ chọn toàn họ hoặc một chi, trưởng chi được chọn sẵn phạm vi trên nhánh `codex/event-branch-ui-20261217`; xem mục cuối.
 
 Cập nhật **17/12/2026**: Claude và Codex hoàn tất 7 sửa đổi của trang dòng họ. Duy yêu cầu soát và chạy đủ CI trước khi đưa 20 commit lên `main`. Xem mục cuối.
@@ -3704,3 +3706,9 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - Sau khi đồng bộ main, Vitest đạt 1.589/1.589, Playwright riêng sự kiện theo chi đạt 5/5. Typecheck, lint, build, build:mock và check:api-build đạt. Prettier đạt trên bản LF của Git, format:check trên Windows báo CRLF.
 - BE giữ nguyên. Maven clean install trên H2 đạt 30/30 ca của BranchEventIntegrationTest và NotificationReminderIntegrationTest. Chưa chạy toàn bộ BE, PostgreSQL hoặc worker gửi thông báo thực tế.
 - Chrome qua HTTP đến H2 tạm đã kiểm tra lại chủ dòng họ và trưởng chi tạo sự kiện, tải lại đúng chi và khóa phạm vi khi sửa. Xem tests/support/BranchUiLive.java và tests/support/event-branch-live.mjs.
+
+## 17/12/2026 — Quyền quản lý trưởng chi trong chi tiết chi
+
+- Bỏ hai thông báo tạm trong phần chủ họ xem. Hiện hướng dẫn tạo và sửa sự kiện, lý do chưa thể cấp quyền hoặc nút Tải lại nếu API thiếu managementEnabled. Giữ nguyên quyền và kiểm tra phiên bản khi cấp hoặc thu hồi.
+- Hai kiểm thử Playwright phát hiện lỗi trước khi sửa và đạt sau khi sửa. Đã xem giao diện ở 1280 × 720. Kiểm thử Chrome qua HTTP với H2 riêng xác nhận thu hồi, cấp lại, tải lại đúng trạng thái và tạo sự kiện theo chi bằng cả hai tài khoản thử.
+- Vitest đạt 1.589/1.589. Typecheck, lint, build, build:mock và check:api-build đều đạt.
