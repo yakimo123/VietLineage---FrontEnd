@@ -1429,6 +1429,13 @@ button.api-clan-site-post {
   flex: none;
   color: var(--cs-red);
 }
+/* What the owner wrote about the event, on the lines it was typed on. */
+.api-clan-event .api-clan-event-about {
+  display: block;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
 /* Cinnabar footer between gold frets, with the round dragon medallion on its top edge. */
 .api-clan-site-foot {
   --cs-medal: clamp(96px, 13cqw, 124px);

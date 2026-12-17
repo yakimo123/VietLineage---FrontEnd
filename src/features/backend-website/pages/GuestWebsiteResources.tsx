@@ -158,7 +158,9 @@ export function GuestWebsiteResources({
                   <article className="api-clan-event">
                     <small>{typeLabel}</small>
                     <h3>{event.name}</h3>
-                    {event.description && <p>{event.description}</p>}
+                    {event.description && (
+                      <p className="api-clan-event-about">{event.description}</p>
+                    )}
                   </article>
                   <p className="api-clan-date">
                     {date ? (
