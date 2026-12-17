@@ -123,30 +123,22 @@ export function GuestWebsiteResources({
     setViewing(null);
   }, [albumId]);
   if (kind === 'events') {
-    if (events.isPending) return <WorkspaceSkeleton rows={2} label="Đang tải sự kiện…" />;
-    if (events.isError) {
-      if (isMissingResource(events.error)) {
-        if (optional) return null;
-        return (
-          <section className="api-clan-site-block" aria-label="Sự kiện dòng họ">
-            <h2 className="api-clan-site-brush">Sự kiện dòng họ</h2>
-            <p className="api-clan-site-note">Chưa có sự kiện nào được chia sẻ.</p>
-          </section>
-        );
-      }
-      return (
-        <WorkspaceProblem
-          error={events.error}
-          scope="sự kiện"
-          retry={() => void events.refetch()}
-        />
-      );
-    }
+    const missing = isMissingResource(events.error);
+    if (optional && missing) return null;
     const now = vietnamWallClock(new Date());
     return (
       <section className="api-clan-site-block" aria-label="Sự kiện dòng họ">
         <h2 className="api-clan-site-brush">Sự kiện dòng họ</h2>
-        {events.data.length ? (
+        {events.isPending ? (
+          <WorkspaceSkeleton rows={2} label="Đang tải sự kiện…" />
+        ) : events.isError && !missing ? (
+          <WorkspaceProblem
+            error={events.error}
+            scope="sự kiện"
+            retry={() => void events.refetch()}
+            compact
+          />
+        ) : !missing && events.data?.length ? (
           <ol className="api-clan-timeline">
             {events.data.map((event) => {
               const date = eventDateParts(event.startTime);
