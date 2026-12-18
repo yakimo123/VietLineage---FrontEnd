@@ -1527,6 +1527,7 @@ function TreeWorkspace({
             <>
               <MoreActions text="Quản lý" icon={<GitBranch size={15} aria-hidden="true" />}>
                 <PlanLimit kind="members" />
+                <Link to={`/genealogy-imports?clanId=${clan?.id}`}>Nhập cây hoặc chi</Link>
                 {branchProbe.data?.supported !== false && (
                   <button
                     type="button"

@@ -1,3 +1,4 @@
+import { BranchEditor } from './BranchEditor';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -39,15 +40,100 @@ function parsePositiveParam(value: string | null): number | null {
 
 export function ApiBranchesPage() {
   const { isOwner } = useActiveClan();
-  if (isOwner !== true) {
-    return (
-      <EmptyState
-        title="Trang dành cho chủ dòng họ"
-        description="Bạn cần là chủ dòng họ đang chọn để truy cập trang này."
-      />
-    );
-  }
+  if (isOwner !== true) return <AssignedBranches />;
   return <ApiBranchesPageContent />;
+}
+
+function AssignedBranches() {
+  const { trees, tree, setTreeId, userId, clanId, refresh } = useActiveClan();
+  const [params, setParams] = useSearchParams();
+  const current =
+    trees.find((t) => t.id === parsePositiveParam(params.get('treeId'))) ?? tree ?? trees[0];
+  const rows = useAllTreeBranches(current?.id ?? 0, 'ACTIVE', !!current);
+  const assigned = rows.data?.filter(
+    (b) =>
+      b.status === 'ACTIVE' &&
+      b.managementEnabled &&
+      String(b.headUserId) === userId &&
+      b.rootMemberId,
+  );
+  const selected = assigned?.find((b) => b.id === parsePositiveParam(params.get('branchId')));
+  return (
+    <>
+      <PageHeading title="Chi được giao" />
+      <label className="field">
+        Cây gia phả
+        <select
+          className="select"
+          value={current?.id ?? ''}
+          onChange={(e) => {
+            setTreeId(Number(e.target.value));
+            setParams((prev) => {
+              const next = new URLSearchParams(prev);
+              next.set('treeId', e.target.value);
+              next.delete('branchId');
+              return next;
+            });
+          }}
+        >
+          {trees.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!current ? (
+        <p>Chưa có cây gia phả.</p>
+      ) : rows.isError ? (
+        <WorkspaceProblem error={rows.error} retry={() => void rows.refetch()} />
+      ) : rows.isPending ? (
+        <p>Đang tải chi được giao…</p>
+      ) : !assigned?.length ? (
+        <p>Bạn chưa được cấp quyền chỉnh sửa chi trong cây này.</p>
+      ) : (
+        <section className="card api-branch-section">
+          <h2>Chi bạn quản lý</h2>
+          {assigned.map((b) => (
+            <button
+              type="button"
+              className="button button-secondary"
+              key={b.id}
+              onClick={() =>
+                setParams((prev) => {
+                  const next = new URLSearchParams(prev);
+                  next.set('treeId', String(b.treeId));
+                  next.set('branchId', String(b.id));
+                  return next;
+                })
+              }
+            >
+              {b.name}
+            </button>
+          ))}
+          {selected && (
+            <Link
+              className="button button-secondary"
+              to={`/tree?clanId=${clanId}&treeId=${selected.treeId}&view=branches&branchId=${selected.id}`}
+            >
+              Xem chi trên sơ đồ
+            </Link>
+          )}
+          {selected && (
+            <BranchEditor
+              key={selected.id + ':' + selected.version}
+              userId={userId}
+              branch={selected}
+              onDenied={() => {
+                void rows.refetch();
+                void refresh();
+              }}
+            />
+          )}
+        </section>
+      )}
+    </>
+  );
 }
 
 function ApiBranchesPageContent() {
@@ -223,6 +309,9 @@ function ApiBranchesPageContent() {
         actions={
           activeTree ? (
             <>
+              <Link className="button button-secondary" to={`/genealogy-imports?clanId=${clan.id}`}>
+                Nhập cây hoặc chi
+              </Link>
               <Link className="button button-secondary" to={treePath(clan.id, activeTree.id)}>
                 Mở phả đồ
                 <ArrowRight size={16} aria-hidden="true" />

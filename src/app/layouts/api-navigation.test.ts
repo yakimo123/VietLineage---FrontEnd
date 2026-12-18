@@ -46,7 +46,9 @@ describe('server-connected sidebar', () => {
       ['Cây gia phả', '/trees'],
       ['Quản lý chi', '/branches'],
     ]);
-    expect(apiNavigation(false).some((item) => item.to === '/branches')).toBe(false);
+    expect(apiNavigation(false).find((item) => item.to === '/branches')?.label).toBe(
+      'Chi được giao',
+    );
   });
 
   it('no longer files the website under administration or its old address', () => {

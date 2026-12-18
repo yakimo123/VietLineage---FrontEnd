@@ -1415,3 +1415,93 @@ test('owner grants and revokes branch head management with the branch version at
     ),
   ).toBeLessThanOrEqual(0);
 });
+
+test('granted head can edit a profile and add a child only through branch endpoints', async ({
+  page,
+}) => {
+  const rec = recording('member');
+  const branch = {
+    id: 14,
+    treeId: 3,
+    version: 2,
+    name: 'Chi cả',
+    rootMemberId: 9,
+    parentBranchId: null,
+    status: 'ACTIVE',
+    headUserId: rec.meta.user.id,
+    leadershipVersion: 1,
+    managementEnabled: true,
+  };
+  const profile = {
+    ...node(9, 'Nguyễn An'),
+    version: 3,
+    familyTreeId: 3,
+    names: [],
+    unknownName: false,
+    visibility: 'MEMBERS_ONLY',
+    erasurePending: false,
+    directIdentifiersRemoved: false,
+  };
+  const child = { ...profile, id: 22, fullName: 'Nguyễn Minh', version: 0 };
+  let added = false;
+  const path = '/family-trees/3/branches/14';
+  await serve(page, rec, {
+    'GET /family-trees/3/branches': answer(200, paged([branch])),
+    ['GET ' + path]: answer(200, branch),
+    ['GET ' + path + '/graph']: async (route) => {
+      await route.fulfill({
+        status: 200,
+        json: envelope(200, {
+          branchId: 14,
+          branchVersion: 2,
+          branches: [],
+          graph: {
+            treeId: 3,
+            version: added ? 12 : 11,
+            direction: 'DESCENDANTS',
+            depth: 2,
+            nodes: added ? [profile, child] : [profile],
+            edges: added ? [edge(3, 9, 22)] : [],
+            hasMore: false,
+            limitReached: false,
+            completeness: 'SCOPE_COMPLETE',
+          },
+        }),
+      });
+    },
+    'GET /family-members/9': async (route) => {
+      await route.fulfill({ status: 200, json: envelope(200, profile) });
+    },
+    'GET /family-members/22': answer(200, child),
+    ['PATCH ' + path + '/members/9']: async (route, call) => {
+      expect(call.body).toEqual({ expectedVersion: 3, fullName: 'Nguyễn Văn An' });
+      profile.fullName = 'Nguyễn Văn An';
+      profile.version++;
+      await route.fulfill({ status: 200, json: envelope(200, profile) });
+    },
+    ['POST ' + path + '/members']: async (route, call) => {
+      expect(call.body).toEqual({
+        expectedTreeVersion: 11,
+        member: { familyTreeId: 3, fullName: 'Nguyễn Minh' },
+        parentMemberId: 9,
+        parentageKind: 'ADOPTIVE',
+        parentRole: 'UNSPECIFIED',
+        sourceNote: 'Sổ gia đình',
+      });
+      added = true;
+      await route.fulfill({ status: 201, json: envelope(201, child) });
+    },
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await signIn(page, rec);
+  await go(page, '/branches?treeId=3&branchId=14');
+  await page.getByLabel('Họ tên trên hồ sơ').fill('Nguyễn Văn An');
+  await page.getByRole('button', { name: 'Lưu vào chi' }).click();
+  await expect(page.getByText('Đã lưu hồ sơ trong chi.')).toBeVisible();
+  await page.getByLabel('Thao tác', { exact: true }).selectOption('child');
+  await page.getByLabel('Họ tên người con nuôi').fill('Nguyễn Minh');
+  await page.getByLabel('Nguồn xác nhận quan hệ').fill('Sổ gia đình');
+  await page.getByRole('button', { name: 'Lưu vào chi' }).click();
+  await expect(page.getByText('Đã thêm người con trong chi.')).toBeVisible();
+  await expect(page.getByLabel('Họ tên trên hồ sơ')).toHaveValue('Nguyễn Minh');
+});

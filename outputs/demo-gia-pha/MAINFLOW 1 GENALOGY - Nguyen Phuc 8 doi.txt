@@ -1,0 +1,128 @@
+MAINFLOW 1: GENALOGY
+
+1. Web → Tạo dòng họ → Tạo cây gia phả
+Đăng nhập bằng tài khoản chủ dòng họ. Chọn Tạo dòng họ mới, điền tên và thông tin bắt buộc, đánh dấu xác nhận rồi bấm Tạo dòng họ.
+Vào Gia phả → Tạo cây gia phả, điền tên và mô tả bên dưới, rồi bấm Tạo cây gia phả → Mở cây gia phả.
+
+Tên dòng họ: Nguyễn Phúc Demo
+Tên cây gia phả: Cây gia phả Nguyễn Phúc – 8 đời
+Mô tả ngắn: Một phần phả hệ từ Chúa Sãi Nguyễn Phúc Nguyên đến các con của Chúa Vũ Nguyễn Phúc Khoát, dùng để trình diễn VietLineage.
+
+Dữ liệu nhập tay theo mẫu Họ và tên – Giới tính – Năm sinh.
+Chọn mức Năm khi có năm sinh. Để trống ngày sinh khi dòng ghi “chưa rõ”. Nếu có ô Tình trạng, chọn Đã mất.
+Số đời tính từ Nguyễn Phúc Nguyên. Người phối ngẫu được xếp cùng đời để tiện nhập liệu.
+
+Đời 1
+Họ và tên 1: Nguyễn Phúc Nguyên - Nam - 1563
+Họ và tên 2: Mạc Thị Giai - Nữ - chưa rõ
+
+Đời 2
+Họ và tên 3: Nguyễn Phúc Kỳ - Nam - chưa rõ
+Họ và tên 4: Nguyễn Phúc Lan - Nam - 1601
+Họ và tên 5: Nguyễn Phúc Trung - Nam - chưa rõ
+Họ và tên 6: Nguyễn Phúc An - Nam - chưa rõ
+Họ và tên 7: Nguyễn Phúc Nghĩa - Nam - chưa rõ
+Họ và tên 8: Nguyễn Phúc Ngọc Liên - Nữ - chưa rõ
+Họ và tên 9: Nguyễn Phúc Ngọc Vạn - Nữ - chưa rõ
+Họ và tên 10: Nguyễn Phúc Ngọc Khoa - Nữ - chưa rõ
+Họ và tên 11: Đoàn Thị Ngọc - Nữ - chưa rõ
+
+Đời 3
+Họ và tên 12: Nguyễn Phúc Võ - Nam - chưa rõ
+Họ và tên 13: Nguyễn Phúc Tần - Nam - 1620
+Họ và tên 14: Nguyễn Phúc Quỳnh - Nam - chưa rõ
+Họ và tên 15: Nguyễn Phúc Ngọc Dung - Nữ - chưa rõ
+Họ và tên 16: Chu Thị Viên - Nữ - chưa rõ
+Họ và tên 17: Tống Thị Đôi - Nữ - chưa rõ
+
+Đời 4
+Họ và tên 18: Nguyễn Phúc Diễn - Nam - 1640
+Họ và tên 19: Nguyễn Phúc Ngọc Tào - Nữ - chưa rõ
+Họ và tên 20: Nguyễn Phúc Thái - Nam - chưa rõ
+Họ và tên 21: Nguyễn Phúc Trân - Nam - chưa rõ
+Họ và tên 22: Tống Thị Lĩnh - Nữ - chưa rõ
+
+Đời 5
+Họ và tên 23: Nguyễn Phúc Chu - Nam - 1675
+Họ và tên 24: Tống Thị Được - Nữ - chưa rõ
+Họ và tên 25: Nguyễn Thị Lan - Nữ - chưa rõ
+Họ và tên 26: Tống Thị Lượng - Nữ - chưa rõ
+
+Đời 6
+Họ và tên 27: Nguyễn Phúc Thụ - Nam - chưa rõ
+Họ và tên 28: Nguyễn Phúc Thể - Nam - chưa rõ
+Họ và tên 29: Nguyễn Phúc Truyền - Nam - chưa rõ
+Họ và tên 30: Nguyễn Phúc Ngọc Sáng - Nữ - chưa rõ
+Họ và tên 31: Trương Thị Thư - Nữ - 1699
+
+Đời 7
+Họ và tên 32: Nguyễn Phúc Khoát - Nam - 1714
+Họ và tên 33: Trương Thị Dung - Nữ - 1712
+Họ và tên 34: Trần Thị Xạ - Nữ - chưa rõ
+Họ và tên 35: Nguyễn Phúc Ngọc Cầu - Nữ - 1734
+
+Đời 8
+Họ và tên 36: Nguyễn Phúc Chương - Nam - chưa rõ
+Họ và tên 37: Nguyễn Phúc Luân - Nam - 1733
+Họ và tên 38: Nguyễn Phúc Dục - Nam - chưa rõ
+Họ và tên 39: Nguyễn Phúc Kính - Nam - chưa rõ
+Họ và tên 40: Nguyễn Phúc Bản - Nam - chưa rõ
+Họ và tên 41: Nguyễn Phúc Tuấn - Nam - 1741
+Họ và tên 42: Nguyễn Phúc Yến - Nam - chưa rõ
+Họ và tên 43: Nguyễn Phúc Diệu - Nam - 1753
+Họ và tên 44: Nguyễn Phúc Thuần - Nam - 1754
+
+2. Web → Thêm hồ sơ và nối quan hệ
+Chuẩn bị cây đầy đủ trước buổi demo:
+1. Trong cây trống, mở Nhập / xuất Excel → chọn VietLineage_Nguyen_Phuc_8_doi.xlsx.
+2. Bấm Kiểm tra tệp. Đối chiếu 44 thành viên và 74 quan hệ, đọc cảnh báo nếu có, rồi xác nhận nhập một lần.
+3. Tải lại trang. Mở cây đầy đủ và tìm Nguyễn Phúc Khoát để xem nhiều nhóm con theo từng người mẹ.
+
+Nếu trình diễn thao tác nhập tay, dùng một cây trống riêng:
+1. Bấm Thêm thành viên để tạo Nguyễn Phúc Nguyên (Nam, 1563).
+2. Trên thẻ Nguyễn Phúc Nguyên, mở ⋯ → Thêm vợ/chồng. Nhập Mạc Thị Giai (Nữ, chưa rõ năm sinh).
+3. Trên thẻ Nguyễn Phúc Nguyên, mở ⋯ → Thêm con. Nhập Nguyễn Phúc Lan (Nam, 1601), chọn Con ruột và chọn Mạc Thị Giai ở ô người mẹ. Lưu và kiểm tra hai đường nối.
+4. Nếu nhập tiếp bằng tay, làm theo bảng cặp dưới đây từ trên xuống. Mở lại cây đã nhập Excel để trình diễn đủ 8 đời.
+
+Cặp cha mẹ và các con trong bộ mẫu
+Mỗi nhóm con dưới đây có hai cạnh cha/mẹ–con. Số trong ngoặc là số thứ tự hồ sơ ở mục 1.
+1. Cha Nguyễn Phúc Nguyên (1) + Mẹ Mạc Thị Giai (2)
+   Con: Nguyễn Phúc Kỳ (3), Nguyễn Phúc Lan (4), Nguyễn Phúc Trung (5), Nguyễn Phúc An (6), Nguyễn Phúc Nghĩa (7), Nguyễn Phúc Ngọc Liên (8), Nguyễn Phúc Ngọc Vạn (9), Nguyễn Phúc Ngọc Khoa (10).
+2. Cha Nguyễn Phúc Lan (4) + Mẹ Đoàn Thị Ngọc (11)
+   Con: Nguyễn Phúc Võ (12), Nguyễn Phúc Tần (13), Nguyễn Phúc Quỳnh (14), Nguyễn Phúc Ngọc Dung (15).
+3. Cha Nguyễn Phúc Tần (13) + Mẹ Chu Thị Viên (16)
+   Con: Nguyễn Phúc Diễn (18), Nguyễn Phúc Ngọc Tào (19).
+4. Cha Nguyễn Phúc Tần (13) + Mẹ Tống Thị Đôi (17)
+   Con: Nguyễn Phúc Thái (20), Nguyễn Phúc Trân (21).
+5. Cha Nguyễn Phúc Thái (20) + Mẹ Tống Thị Lĩnh (22)
+   Con: Nguyễn Phúc Chu (23).
+6. Cha Nguyễn Phúc Chu (23) + Mẹ Tống Thị Được (24)
+   Con: Nguyễn Phúc Thụ (27).
+7. Cha Nguyễn Phúc Chu (23) + Mẹ Nguyễn Thị Lan (25)
+   Con: Nguyễn Phúc Thể (28), Nguyễn Phúc Truyền (29).
+8. Cha Nguyễn Phúc Chu (23) + Mẹ Tống Thị Lượng (26)
+   Con: Nguyễn Phúc Ngọc Sáng (30).
+9. Cha Nguyễn Phúc Thụ (27) + Mẹ Trương Thị Thư (31)
+   Con: Nguyễn Phúc Khoát (32).
+10. Cha Nguyễn Phúc Khoát (32) + Mẹ Trương Thị Dung (33)
+   Con: Nguyễn Phúc Chương (36), Nguyễn Phúc Luân (37), Nguyễn Phúc Dục (38).
+11. Cha Nguyễn Phúc Khoát (32) + Mẹ Trần Thị Xạ (34)
+   Con: Nguyễn Phúc Kính (39), Nguyễn Phúc Bản (40), Nguyễn Phúc Tuấn (41), Nguyễn Phúc Yến (42).
+12. Cha Nguyễn Phúc Khoát (32) + Mẹ Nguyễn Phúc Ngọc Cầu (35)
+   Con: Nguyễn Phúc Diệu (43), Nguyễn Phúc Thuần (44).
+
+Bước “Review & publish tree” trên slide: Kiểm tra cây đã lưu bằng tài khoản thành viên có quyền xem. Nếu kịch bản có bước xuất bản Website dòng họ, thực hiện trong mục Website dòng họ theo phạm vi chia sẻ đã chọn.
+
+3. Web → Tra xưng hô
+Vào Gia phả → Tra xưng hô, chọn Cây gia phả Nguyễn Phúc – 8 đời.
+- Người thứ nhất (A): Nguyễn Phúc Luân
+- Người thứ hai (B): Nguyễn Phúc Thuần
+Bấm Tìm quan hệ. Hai người cùng cha là Nguyễn Phúc Khoát và khác mẹ. Quan sát đường nối, rồi bấm Đổi vị trí để xem cách gọi chiều ngược lại.
+
+4. Web → Liên kết cây của hai dòng họ
+Cây nguồn: Cây gia phả Nguyễn Phúc – 8 đời.
+Cây đích: chọn cây demo riêng mà nhóm đã chuẩn bị sẵn trong dòng họ thứ hai.
+Dùng tài khoản có quyền theo luồng, kiểm tra đúng tên cây nguồn và cây đích trên màn xem trước rồi thực hiện xác nhận theo giao diện. Bộ dữ liệu này cung cấp cây nguồn.
+
+Nguồn dữ liệu
+Các đường dẫn công khai và nguồn theo từng quan hệ có trong sheet Instructions và Relationships của VietLineage_Nguyen_Phuc_8_doi.xlsx.

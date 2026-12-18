@@ -1,0 +1,161 @@
+.genealogy-import-page,
+.genealogy-import-panel,
+.genealogy-import-form fieldset {
+  display: grid;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.genealogy-import-panel {
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.genealogy-import-panel :is(h2, h3, h4, p) {
+  margin: 0;
+}
+
+.genealogy-import-form,
+.genealogy-import-form label {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.genealogy-import-form label:has(input[type='checkbox']),
+.genealogy-import-panel > label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.genealogy-import-panel :is(button, a) {
+  justify-self: start;
+  white-space: normal;
+}
+
+.genealogy-import-panel summary {
+  cursor: pointer;
+  padding-block: 0.5rem;
+}
+
+.genealogy-import-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.genealogy-import-preview {
+  display: grid;
+  gap: 0.5rem;
+}
+.import-steps {
+  display: flex;
+  list-style: none;
+  padding: 0;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+.import-steps li {
+  flex: 1;
+  text-align: center;
+  padding: 0.65rem;
+  border-bottom: 2px solid #dedccc;
+}
+.import-steps [aria-current] {
+  border-color: #16523e;
+  color: #16523e;
+  font-weight: 700;
+}
+.import-figure {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+.import-graph-scroll {
+  overflow: auto;
+  max-height: 58vh;
+  background: #faf9f2;
+  border: 1px solid #d7d9cb;
+  border-radius: 12px;
+}
+.import-person {
+  height: 100%;
+  display: grid;
+  align-content: center;
+  text-align: center;
+  overflow: auto;
+}
+.genealogy-import-panel,
+.genealogy-import-panel fieldset {
+  min-width: 0;
+}
+
+.genealogy-import-form fieldset {
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+  border-radius: 12px;
+  padding: clamp(12px, 2vw, 22px);
+}
+.genealogy-import-form legend {
+  font-weight: 700;
+  color: var(--green);
+  padding-inline: 6px;
+}
+.import-choice-list {
+  display: grid;
+  gap: 4px;
+  max-height: 18rem;
+  overflow: auto;
+}
+.genealogy-import-form label.import-choice-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.import-choice-row:hover,
+.import-choice-row:focus-within,
+.import-choice-row:has(:checked) {
+  background: #f6eddb;
+}
+.import-choice-row input {
+  order: 1;
+  margin-inline-start: auto;
+  accent-color: var(--green);
+}
+.import-choice-row small {
+  display: block;
+  color: var(--muted);
+}
+.genealogy-import-form .api-picker-box {
+  display: flex;
+  align-items: center;
+}
+.import-graph-scroll {
+  background-color: #f5f1e7;
+  background-image: radial-gradient(#d8d3c6 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.import-graph-scroll > svg {
+  display: block;
+  margin-inline: auto;
+}
+.import-graph-scroll .import-tree-person {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border-color: var(--gold-border);
+  cursor: default;
+  overflow: auto;
+}
+.import-graph-scroll .import-tree-person:hover {
+  background: #fbf8f1;
+}
+.import-graph-scroll .import-tree-person.tree-person--focus {
+  background: var(--green);
+  border-color: var(--gold-accent);
+}

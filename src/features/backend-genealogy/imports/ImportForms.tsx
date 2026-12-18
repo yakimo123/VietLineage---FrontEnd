@@ -1,0 +1,839 @@
+import { MemberPicker, foldVietnamese as folded } from '@/features/backend-members/MemberPicker';
+import '@/features/backend-members/api-members.css';
+import { Avatar } from '@/shared/ui';
+import { Search, FileText } from 'lucide-react';
+import { genealogyRepository } from '../repository';
+import { useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { branchesRepository } from '@/features/backend-branches/repository';
+import { backendWorkspaceRepository } from '@/features/backend-workspace/repository';
+import type { BackendTree } from '@/features/backend-workspace/model';
+import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
+import {
+  genealogyImports,
+  keepSource,
+  shareFields,
+  type ImportRequest,
+  type ImportPlan,
+  type SourceDisclosure,
+  type TargetDisclosure,
+} from './repository';
+
+const labels = [
+  'Họ và tên',
+  'Giới tính',
+  'Ngày sinh',
+  'Ngày mất',
+  'Ngày giỗ',
+  'Tình trạng',
+  'Chưa rõ tên',
+  'Tiểu sử',
+  'Quê quán',
+  'Tên khác',
+];
+const defaultFields = shareFields.slice(0, 7);
+type Send = (action: () => Promise<ImportRequest>) => void;
+type Props = { clanId: number; trees: BackendTree[]; busy: boolean; send: Send };
+const text = (form: FormData, key: string) => String(form.get(key) ?? '').trim();
+const number = (form: FormData, key: string) => Number(text(form, key));
+function ids(form: FormData, key: string) {
+  return [
+    ...new Set(
+      text(form, key)
+        .split(/[,\s]+/)
+        .filter(Boolean)
+        .map(Number),
+    ),
+  ];
+}
+function fields(form: FormData) {
+  return shareFields.filter((field) => field === 'fullName' || form.has(field));
+}
+function disclosure(form: FormData): SourceDisclosure {
+  return {
+    fields: fields(form),
+    evidenceIds: form.getAll('evidence').map(Number),
+    excludedMemberIds: form.getAll('exclude').map(Number),
+  };
+}
+function submit(event: FormEvent<HTMLFormElement>, action: (data: FormData) => void) {
+  event.preventDefault();
+  action(new FormData(event.currentTarget));
+}
+function Fields({ selected = defaultFields }: { selected?: readonly string[] }) {
+  return (
+    <fieldset className="genealogy-import-options">
+      <legend>Dữ kiện chia sẻ</legend>
+      {shareFields.map((field, index) => (
+        <label key={field}>
+          <input
+            type="checkbox"
+            name={field}
+            defaultChecked={field === 'fullName' || selected.includes(field)}
+            disabled={field === 'fullName'}
+          />{' '}
+          {labels[index]}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+function Ids({ name, label, value }: { name: string; label: string; value?: number[] }) {
+  return (
+    <label className="field">
+      {label}
+      <input
+        className="input"
+        name={name}
+        defaultValue={value?.join(', ')}
+        pattern="[1-9][0-9]*(\s*,\s*[1-9][0-9]*)*"
+        placeholder="Ví dụ 12, 34"
+      />
+    </label>
+  );
+}
+function useBranches(treeId: number, scope: string) {
+  return useQuery({
+    queryKey: ['genealogy-import-branches', scope, treeId],
+    enabled: treeId > 0,
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const first = await branchesRepository.list(treeId, { page: 0, size: 100 }, signal);
+      const all = [...first.content];
+      for (let page = 1; page < first.totalPages; page++) {
+        all.push(...(await branchesRepository.list(treeId, { page, size: 100 }, signal)).content);
+      }
+      return all;
+    },
+  });
+}
+async function pages<T>(load: (page: number) => Promise<{ content: T[]; totalPages: number }>) {
+  const first = await load(0),
+    rows = [...first.content];
+  for (let page = 1; page < first.totalPages; page++) rows.push(...(await load(page)).content);
+  return rows;
+}
+function NameFilter({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <label className="field">
+      {label}
+      <span className="api-picker-box">
+        <Search size={17} aria-hidden="true" />
+        <input
+          className="api-picker-input"
+          type="search"
+          placeholder="Gõ tên có dấu hoặc không dấu"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.preventDefault();
+          }}
+        />
+      </span>
+    </label>
+  );
+}
+type Person = { id: number; fullName?: string | null; unavailable?: boolean };
+function PersonSelect({
+  label,
+  people,
+  value,
+  onChange,
+}: {
+  label: string;
+  people: Person[];
+  value: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <MemberPicker
+      label={label}
+      required
+      value={value || null}
+      onChange={(id) => onChange(id ?? 0)}
+      people={people
+        .filter((p) => !p.unavailable)
+        .map((p) => ({ id: p.id, fullName: p.fullName || 'Chưa rõ tên', archived: false }))}
+      details={(node) => 'Hồ sơ #' + node.id}
+    />
+  );
+}
+function SourceChoices({
+  tree,
+  branch,
+  clan,
+  item,
+}: {
+  tree: number;
+  branch: number;
+  clan: number;
+  item?: ImportRequest;
+}) {
+  const saved = item?.manifest?.sourceDisclosure;
+  const [term, setTerm] = useState('');
+  const [excluded, setExcluded] = useState(saved?.excludedMemberIds ?? []);
+  const q = useQuery({
+    queryKey: ['import-source-list', tree, branch, clan, item?.id, item?.version],
+    gcTime: 0,
+    enabled: !!tree,
+    queryFn: async ({ signal }) => {
+      const members = branch
+        ? (await branchesRepository.expandBranchGraph(tree, branch, { depth: 20 }, signal)).graph
+            .nodes
+        : (
+            await pages((page) =>
+              backendWorkspaceRepository.clanMembers(clan, '', page, tree, signal),
+            )
+          )
+            .filter((r) => r.treeId === tree)
+            .map((r) => r.member);
+      const allowed = item?.manifest
+        ? new Set([
+            ...item.manifest.sourcePeople.map((p) => p.id),
+            ...(saved?.excludedMemberIds ?? []),
+          ])
+        : null;
+      const names = new Map(
+        members
+          .filter((p) => !p.archived && (!allowed || allowed.has(p.id)))
+          .map((p) => [p.id, p.fullName]),
+      );
+      return {
+        names,
+        evidence: await pages((page) => genealogyRepository.evidence(tree, page, signal)),
+      };
+    },
+  });
+  if (!tree) return null;
+  if (!q.data)
+    return (
+      <>
+        {q.isError ? (
+          <WorkspaceProblem compact error={q.error} retry={() => void q.refetch()} />
+        ) : (
+          <p role="status">Đang tải hồ sơ và tư liệu…</p>
+        )}
+      </>
+    );
+  const evidence = q.data.evidence.filter(
+    (e) => q.data.names.has(e.memberId) && !excluded.includes(e.memberId),
+  );
+  return (
+    <>
+      <input type="hidden" name="optionsReady" value="yes" />
+      <fieldset className="genealogy-import-options">
+        <legend>Hồ sơ loại khỏi phạm vi chia sẻ</legend>
+        <NameFilter label="Lọc hồ sơ nguồn" value={term} onChange={setTerm} />
+        {!Array.from(q.data.names.values()).some((name) => folded(name).includes(folded(term))) && (
+          <p>Không tìm thấy hồ sơ phù hợp.</p>
+        )}
+        {excluded.map((id) => (
+          <input key={id} type="hidden" name="exclude" value={id} />
+        ))}
+        <div className="import-choice-list">
+          {Array.from(q.data.names)
+            .filter(([, name]) => folded(name).includes(folded(term)))
+            .map(([id, name]) => (
+              <label key={id} className="import-choice-row">
+                <input
+                  type="checkbox"
+                  value={id}
+                  checked={excluded.includes(id)}
+                  onChange={(e) =>
+                    setExcluded(
+                      e.target.checked ? [...excluded, id] : excluded.filter((i) => i !== id),
+                    )
+                  }
+                />{' '}
+                <span aria-hidden="true">
+                  <Avatar name={name} size="sm" />
+                </span>
+                <strong>{name}</strong>
+              </label>
+            ))}
+        </div>
+      </fieldset>
+      <fieldset className="genealogy-import-options">
+        <legend>Tư liệu cho phép đối chiếu</legend>
+        {!evidence.length && <p>Chưa có tư liệu trong các hồ sơ được chia sẻ.</p>}
+        <div className="import-choice-list">
+          {evidence.map((e) => (
+            <label key={e.id} className="import-choice-row">
+              <input
+                type="checkbox"
+                name="evidence"
+                value={e.id}
+                defaultChecked={saved?.evidenceIds.includes(e.id)}
+              />{' '}
+              <FileText size={20} aria-hidden="true" />
+              <span>
+                <strong>{e.title}</strong> <small>({q.data.names.get(e.memberId)})</small>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    </>
+  );
+}
+function TreeOptions({ trees }: { trees: BackendTree[] }) {
+  return (
+    <>
+      <option value="">Chọn cây gia phả</option>
+      {trees.map((tree) => (
+        <option key={tree.id} value={tree.id}>
+          {tree.name}
+        </option>
+      ))}
+    </>
+  );
+}
+export function NewImport({ clanId, trees, busy, send }: Props) {
+  const [treeId, setTreeId] = useState(0);
+  const [branch, setBranch] = useState(0);
+  const branches = useBranches(treeId, String(clanId));
+  return (
+    <form
+      className="genealogy-import-form"
+      onSubmit={(event) =>
+        submit(
+          event,
+          (form) =>
+            form.has('optionsReady') &&
+            send(() =>
+              genealogyImports.create(clanId, {
+                ...disclosure(form),
+                sourceTreeId: treeId,
+                sourceBranchId: number(form, 'sourceBranch') || undefined,
+                targetClanId: number(form, 'targetClan'),
+              }),
+            ),
+        )
+      }
+    >
+      <fieldset disabled={busy}>
+        <legend>Gửi đề nghị nhập gia phả</legend>
+        <label className="field">
+          Cây nguồn
+          <select
+            className="select"
+            required
+            value={treeId || ''}
+            onChange={(event) => {
+              setTreeId(Number(event.target.value));
+              setBranch(0);
+            }}
+          >
+            <TreeOptions trees={trees} />
+          </select>
+        </label>
+        <label className="field">
+          Phạm vi nguồn
+          <select
+            className="select"
+            key={treeId}
+            name="sourceBranch"
+            onChange={(e) => setBranch(Number(e.target.value))}
+          >
+            <option value="">Toàn bộ cây</option>
+            {branches.data
+              ?.filter((b) => b.rootMemberId && b.status === 'ACTIVE')
+              .map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+          </select>
+        </label>
+        {branches.isFetching && <p role="status">Đang tải danh sách chi…</p>}
+        {branches.isError && (
+          <WorkspaceProblem compact error={branches.error} retry={() => void branches.refetch()} />
+        )}
+        <label className="field">
+          Mã dòng họ nhận
+          <input
+            className="input"
+            name="targetClan"
+            required
+            inputMode="numeric"
+            pattern="[1-9][0-9]*"
+          />
+        </label>
+        <Fields />
+        <SourceChoices key={treeId + '-' + branch} tree={treeId} branch={branch} clan={clanId} />
+        <label className="field">
+          <input required type="checkbox" /> Tôi đồng ý chia sẻ phạm vi và dữ kiện đã chọn với chủ
+          dòng họ nhận.
+        </label>
+        <button
+          className="button button-primary"
+          disabled={!treeId || branches.isFetching || branches.isError}
+        >
+          Gửi đề nghị
+        </button>
+      </fieldset>
+    </form>
+  );
+}
+export function SourceSharing({
+  item,
+  clanId,
+  busy,
+  send,
+}: Omit<Props, 'trees'> & { item: ImportRequest }) {
+  const saved = item.manifest?.sourceDisclosure;
+  return (
+    <form
+      className="genealogy-import-form"
+      onSubmit={(event) =>
+        submit(
+          event,
+          (form) =>
+            form.has('optionsReady') &&
+            send(() => genealogyImports.discloseSource(item, clanId, disclosure(form))),
+        )
+      }
+    >
+      <fieldset disabled={busy}>
+        <legend>Cập nhật chia sẻ nguồn</legend>
+        <p>Lưu lại phạm vi sẽ xóa kế hoạch và hai xác nhận hiện tại.</p>
+        <Fields selected={saved?.fields} />
+        <SourceChoices
+          key={item.id + '-' + item.version}
+          tree={item.sourceTreeId}
+          branch={0}
+          clan={clanId}
+          item={item}
+        />
+        <label className="field">
+          <input required type="checkbox" /> Tôi xác nhận chia sẻ lại dữ kiện đã chọn.
+        </label>
+        <button className="button button-secondary">Lưu chia sẻ nguồn</button>
+      </fieldset>
+    </form>
+  );
+}
+export function TargetSharing({
+  item,
+  clanId,
+  trees,
+  busy,
+  send,
+}: Props & { item: ImportRequest }) {
+  const [treeId, setTreeId] = useState(item.targetTreeId ?? 0);
+  const [term, setTerm] = useState('');
+  const [selected, setSelected] = useState(item.manifest?.targetPeople ?? []);
+  const matches = useQuery({
+    queryKey: ['genealogy-import-target-members', clanId, treeId],
+    enabled: treeId > 0,
+    gcTime: 0,
+    queryFn: ({ signal }) =>
+      pages((page) => backendWorkspaceRepository.clanMembers(clanId, '', page, treeId, signal)),
+  });
+  const visible = matches.data?.filter(
+    (p) =>
+      p.treeId === treeId && !p.member.archived && folded(p.member.fullName).includes(folded(term)),
+  );
+  return (
+    <form
+      className="genealogy-import-form"
+      onSubmit={(event) =>
+        submit(event, (form) => {
+          const draft: TargetDisclosure = {
+            targetTreeId: treeId,
+            memberIds: selected.map((p) => p.id),
+            fields: fields(form),
+            evidenceIds: ids(form, 'evidence'),
+          };
+          send(() => genealogyImports.discloseTarget(item, clanId, draft));
+        })
+      }
+    >
+      <fieldset disabled={busy}>
+        <legend>Cây nhận và hồ sơ cho đối chiếu</legend>
+        <label className="field">
+          Cây nhận
+          <select
+            className="select"
+            aria-label="Cây nhận"
+            required
+            value={treeId || ''}
+            onChange={(event) => {
+              setTreeId(Number(event.target.value));
+              setSelected([]);
+              setTerm('');
+            }}
+          >
+            <TreeOptions trees={trees} />
+          </select>
+        </label>
+        <NameFilter label="Tìm hồ sơ trong cây nhận" value={term} onChange={setTerm} />
+        {matches.isFetching && <p role="status">Đang tìm hồ sơ…</p>}
+        {matches.isError && (
+          <WorkspaceProblem compact error={matches.error} retry={() => void matches.refetch()} />
+        )}
+        {visible && !visible.length && <p>Không tìm thấy hồ sơ.</p>}
+        {visible?.map(({ member }) => (
+          <button
+            type="button"
+            className="button button-secondary"
+            key={member.id}
+            disabled={selected.some((p) => p.id === member.id)}
+            onClick={() => setSelected([...selected, member])}
+          >
+            Chọn {member.fullName} (#{member.id})
+          </button>
+        ))}
+        <p>Hồ sơ sẽ chia sẻ với bên nguồn</p>
+        {!selected.length && <p>Chưa chọn hồ sơ đối chiếu.</p>}
+        {selected.map((p) => (
+          <button
+            type="button"
+            className="button button-secondary"
+            key={p.id}
+            onClick={() => setSelected(selected.filter((candidate) => candidate.id !== p.id))}
+          >
+            Bỏ {p.fullName} (#{p.id})
+          </button>
+        ))}
+        <Fields
+          selected={
+            item.manifest?.targetDisclosure?.fields ?? item.manifest?.sourceDisclosure.fields
+          }
+        />
+        <Ids
+          name="evidence"
+          label="Mã tư liệu đích cho phép đối chiếu"
+          value={item.manifest?.targetDisclosure?.evidenceIds}
+        />
+        <label className="field">
+          <input required type="checkbox" /> Tôi đồng ý cho chủ dòng họ nguồn đối chiếu các hồ sơ và
+          dữ kiện trên.
+        </label>
+        <button className="button button-primary" disabled={!selected.length}>
+          Lưu chia sẻ đích
+        </button>
+      </fieldset>
+    </form>
+  );
+}
+
+export function PlanForm({
+  item,
+  clanId,
+  busy,
+  send,
+}: Omit<Props, 'trees'> & { item: ImportRequest }) {
+  const manifest = item.manifest!;
+  const [kind, setKind] = useState<ImportPlan['connection']['type']>(
+    item.plan?.connection.type ?? 'UNRESOLVED',
+  );
+  const [root, setRoot] = useState(item.plan?.branch.rootSourceMemberId ?? 0);
+  const [from, setFrom] = useState(item.plan?.connection.sourceId ?? 0);
+  const [to, setTo] = useState(item.plan?.connection.targetId ?? 0);
+  const [existing, setExisting] = useState(!!(item.plan && 'existingBranchId' in item.plan.branch));
+  const branches = useBranches(item.targetTreeId ?? 0, String(clanId));
+  const candidates = useQuery({
+    queryKey: ['genealogy-import-candidates', clanId, item.id, item.version],
+    queryFn: ({ signal }) => genealogyImports.candidates(item.id, signal),
+    gcTime: 0,
+  });
+  const targetIds = new Set(manifest.targetPeople.map((p) => p.id));
+  const sourceNames = new Map(manifest.sourcePeople.map((p) => [p.id, p.fullName]));
+  const targetNames = new Map(manifest.targetPeople.map((p) => [p.id, p.fullName]));
+  const pairs = candidates.data ?? [];
+  const availableEvidence = [
+    ...new Set([
+      ...manifest.sourceDisclosure.evidenceIds,
+      ...(manifest.targetDisclosure?.evidenceIds ?? []),
+    ]),
+  ];
+  const same = kind === 'SAME_PERSON';
+  const blocked = pairs.some((pair) => !targetIds.has(pair.targetId));
+  const missingFields = manifest.sourceDisclosure.fields.some(
+    (field) => !manifest.targetDisclosure?.fields.includes(field),
+  );
+  return (
+    <form
+      className="genealogy-import-form"
+      onSubmit={(event) =>
+        submit(event, (form) => {
+          const evidenceIds = form.getAll('connectionEvidence').map(Number);
+          const pair = { sourceId: from, targetId: to };
+          const connection: ImportPlan['connection'] =
+            kind === 'SAME_PERSON'
+              ? { ...pair, type: kind, evidenceIds }
+              : kind === 'PARENT_CHILD'
+                ? {
+                    ...pair,
+                    type: kind,
+                    evidenceIds,
+                    kind: text(form, 'parentKind') as 'BIOLOGICAL' | 'ADOPTIVE' | 'LEGAL',
+                    role: text(form, 'parentRole') as 'FATHER' | 'MOTHER' | 'UNSPECIFIED',
+                  }
+                : { ...pair, type: kind, note: text(form, 'note') };
+          const branch: ImportPlan['branch'] = existing
+            ? { rootSourceMemberId: root, existingBranchId: number(form, 'branchId') }
+            : {
+                rootSourceMemberId: root,
+                name: text(form, 'branchName'),
+                parentBranchId: number(form, 'branchId') || undefined,
+              };
+          const members: ImportPlan['members'] = manifest.sourcePeople.map((person) =>
+            same && person.id === from
+              ? {
+                  sourceId: person.id,
+                  targetId: to,
+                  fields: Object.fromEntries(
+                    manifest.sourceDisclosure.fields.map((field) => [
+                      field,
+                      { take: 'TARGET' as const },
+                    ]),
+                  ),
+                }
+              : { sourceId: person.id },
+          );
+          const distinctPairs = pairs
+            .filter((p) => !(same && p.sourceId === from && p.targetId === to))
+            .map((p) => ({
+              ...p,
+              reason: text(form, 'distinct-' + p.sourceId + '-' + p.targetId),
+            }));
+          send(() =>
+            genealogyImports.plan(item, clanId, {
+              connection,
+              branch,
+              members,
+              distinctPairs,
+              visibility: text(form, 'visibility') === 'RESTRICTED' ? 'RESTRICTED' : 'MEMBERS_ONLY',
+              dependencies: keepSource as ImportPlan['dependencies'],
+            }),
+          );
+        })
+      }
+    >
+      <fieldset disabled={busy}>
+        <legend>Lập kế hoạch nhập</legend>
+        <PersonSelect
+          label="Người nguồn làm điểm nối"
+          people={manifest.sourcePeople}
+          value={from}
+          onChange={setFrom}
+        />
+        <PersonSelect
+          label="Người đích làm điểm nối"
+          people={manifest.targetPeople}
+          value={to}
+          onChange={setTo}
+        />
+        <label className="field">
+          Cách nối
+          <select
+            className="select"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as typeof kind)}
+          >
+            <option value="UNRESOLVED">Chưa rõ quan hệ</option>
+            <option value="SAME_PERSON">Cùng một người</option>
+            <option value="PARENT_CHILD">Cha/mẹ – con</option>
+          </select>
+        </label>
+        {kind === 'UNRESOLVED' ? (
+          <label className="field">
+            Ghi chú điểm nối
+            <textarea
+              className="textarea"
+              name="note"
+              required
+              maxLength={1000}
+              defaultValue={item.plan?.connection.type === kind ? item.plan.connection.note : ''}
+            />
+          </label>
+        ) : (
+          <fieldset className="genealogy-import-options">
+            <legend>Tư liệu chứng minh điểm nối</legend>
+            {!availableEvidence.length && (
+              <p>Cần chia sẻ tư liệu ở phần cấp phạm vi trước khi chọn cách nối này.</p>
+            )}
+            {availableEvidence.map((evidenceId) => (
+              <label key={evidenceId}>
+                <input
+                  type="checkbox"
+                  name="connectionEvidence"
+                  value={evidenceId}
+                  defaultChecked={
+                    item.plan?.connection.type !== 'UNRESOLVED' &&
+                    item.plan?.connection.evidenceIds.includes(evidenceId)
+                  }
+                />{' '}
+                Tư liệu #{evidenceId}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {same && (
+          <p>
+            Giữ dữ kiện hồ sơ đích cho người được dùng lại. Các hồ sơ nguồn khác sẽ nhận mã mới.
+          </p>
+        )}
+        {same && missingFields && (
+          <p role="alert">Hãy cấp đủ các trường tương ứng ở cây nhận trước khi dùng lại hồ sơ.</p>
+        )}
+        {kind === 'PARENT_CHILD' && (
+          <>
+            <p>Người đích là cha hoặc mẹ. Người nguồn là con.</p>
+            <label className="field">
+              Loại cha mẹ – con
+              <select
+                className="select"
+                name="parentKind"
+                defaultValue={
+                  item.plan?.connection.type === kind ? item.plan.connection.kind : 'ADOPTIVE'
+                }
+              >
+                <option value="ADOPTIVE">Nuôi</option>
+                <option value="BIOLOGICAL">Ruột</option>
+                <option value="LEGAL">Pháp lý</option>
+              </select>
+            </label>
+            <label className="field">
+              Vai trò ở cây đích
+              <select
+                className="select"
+                name="parentRole"
+                defaultValue={
+                  item.plan?.connection.type === kind ? item.plan.connection.role : 'UNSPECIFIED'
+                }
+              >
+                <option value="UNSPECIFIED">Chưa ghi vai trò</option>
+                <option value="FATHER">Cha</option>
+                <option value="MOTHER">Mẹ</option>
+              </select>
+            </label>
+          </>
+        )}
+        <PersonSelect
+          label="Người gốc của chi sau nhập"
+          people={manifest.sourcePeople}
+          value={root}
+          onChange={setRoot}
+        />
+        <label className="field">
+          <input
+            type="checkbox"
+            checked={existing}
+            onChange={(e) => setExisting(e.target.checked)}
+          />{' '}
+          Dùng chi đích đã neo đúng người gốc
+        </label>
+        {!existing && (
+          <label className="field">
+            Tên chi mới
+            <input
+              className="input"
+              name="branchName"
+              required
+              maxLength={120}
+              defaultValue={item.plan && 'name' in item.plan.branch ? item.plan.branch.name : ''}
+            />
+          </label>
+        )}
+        <label className="field">
+          {existing ? 'Chi hiện có' : 'Chi cha (nếu có)'}
+          <select
+            className="select"
+            key={String(existing)}
+            name="branchId"
+            required={existing}
+            defaultValue={
+              item.plan
+                ? (('existingBranchId' in item.plan.branch
+                    ? item.plan.branch.existingBranchId
+                    : item.plan.branch.parentBranchId) ?? '')
+                : ''
+            }
+          >
+            <option value="">{existing ? 'Chọn chi' : 'Không có chi cha'}</option>
+            {branches.data
+              ?.filter((b) => b.status === 'ACTIVE')
+              .map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+          </select>
+        </label>
+        {branches.isError && (
+          <WorkspaceProblem error={branches.error} compact retry={() => void branches.refetch()} />
+        )}
+        <label className="field">
+          Hiển thị hồ sơ và quan hệ mới
+          <select
+            className="select"
+            name="visibility"
+            defaultValue={item.plan?.visibility ?? 'MEMBERS_ONLY'}
+          >
+            <option value="MEMBERS_ONLY">Thành viên dòng họ</option>
+            <option value="RESTRICTED">Hạn chế</option>
+          </select>
+        </label>
+        {candidates.isPending && <p role="status">Đang đối chiếu tên trùng…</p>}
+        {candidates.isError && (
+          <WorkspaceProblem
+            compact
+            error={candidates.error}
+            retry={() => void candidates.refetch()}
+          />
+        )}
+        {blocked && (
+          <p role="alert">
+            Có hồ sơ trùng tên ngoài phạm vi. Chọn thêm hồ sơ tại phần chia sẻ đích:{' '}
+            {pairs
+              .filter((p) => !targetIds.has(p.targetId))
+              .map((p) => '#' + p.targetId)
+              .join(', ')}
+            .
+          </p>
+        )}
+        {pairs
+          .filter(
+            (p) => targetIds.has(p.targetId) && !(same && p.sourceId === from && p.targetId === to),
+          )
+          .map((p) => (
+            <label key={p.sourceId + ':' + p.targetId}>
+              Lý do xác định {sourceNames.get(p.sourceId)} (#{p.sourceId}) và{' '}
+              {targetNames.get(p.targetId)} (#{p.targetId}) là hai người khác nhau
+              <input
+                className="input"
+                name={'distinct-' + p.sourceId + '-' + p.targetId}
+                required
+                maxLength={1000}
+              />
+            </label>
+          ))}
+        <button
+          className="button button-primary"
+          disabled={
+            !from ||
+            !to ||
+            !root ||
+            !candidates.isSuccess ||
+            blocked ||
+            (same && missingFields) ||
+            (kind !== 'UNRESOLVED' && !availableEvidence.length)
+          }
+        >
+          Lưu kế hoạch
+        </button>
+      </fieldset>
+    </form>
+  );
+}
