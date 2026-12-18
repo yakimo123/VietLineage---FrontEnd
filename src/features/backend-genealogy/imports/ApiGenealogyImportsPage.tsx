@@ -1,0 +1,573 @@
+import { ImportSteps, PreviewTree } from './PreviewTree';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PageHeading, EmptyState } from '@/shared/ui';
+import { ApiError } from '@/shared/api/client';
+import { useActiveClan } from '@/features/backend-workspace/clan-context';
+import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
+import { NewImport, PlanForm, SourceSharing, TargetSharing } from './ImportForms';
+import {
+  genealogyImports,
+  type ImportPreview,
+  type ImportRequest,
+  type ImportSide,
+} from './repository';
+import './genealogy-imports.css';
+
+const statusText = {
+  INVITED: 'Chờ tiếp nhận',
+  REVIEW: 'Đang đối chiếu',
+  COMPLETED: 'Đã nhập',
+  CANCELLED: 'Đã hủy',
+};
+const connectionText = {
+  SAME_PERSON: 'Cùng một người',
+  PARENT_CHILD: 'Cha/mẹ – con',
+  UNRESOLVED: 'Chưa rõ quan hệ',
+};
+const errors: Record<string, string> = {
+  IMPORT_PREVIEW_STALE:
+    'Dữ liệu đã thay đổi. Hãy làm mới đề nghị, tạo bản xem trước và xác nhận lại.',
+  IMPORT_PREVIEW_BLOCKED: 'Bản xem trước còn vấn đề cần xử lý.',
+  BOTH_OWNERS_MUST_CONFIRM: 'Cả hai chủ dòng họ cần xác nhận cùng một bản xem trước.',
+  IMPORT_SOURCE_SCOPE_CHANGED: 'Phạm vi nguồn đã thay đổi. Chủ dòng họ nguồn cần chia sẻ lại.',
+  IMPORT_OWNERSHIP_CHANGED: 'Chủ dòng họ đã thay đổi. Hãy tạo đề nghị mới với chủ hiện tại.',
+  IMPORT_TERMINAL: 'Đề nghị này đã hoàn tất hoặc đã hủy.',
+  VERSION_CONFLICT: 'Đề nghị đã được cập nhật. Hãy tải phiên bản mới trước khi thực hiện lại.',
+  TARGET_DUPLICATES_NOT_DISCLOSED: 'Cây nhận còn hồ sơ trùng tên chưa được chia sẻ để đối chiếu.',
+  TARGET_WEBSITE_DISCLOSURE_REQUIRES_RESOLUTION:
+    'Hãy gỡ cây nhận khỏi phạm vi công bố của website trước khi nhập.',
+  TARGET_MEMBER_QUOTA_EXCEEDED: 'Cây nhận vượt hạn mức hồ sơ sau nhập.',
+  IDENTITY_EVIDENCE_REQUIRED: 'Cần tư liệu xác nhận hai hồ sơ là cùng một người.',
+  TARGET_FIELDS_NOT_DISCLOSED: 'Bên nhận chưa chia sẻ đủ trường để dùng lại hồ sơ.',
+  ANCESTRY_CYCLE: 'Quan hệ dự kiến tạo vòng lặp tổ tiên.',
+  PARENT_CONFLICT: 'Quan hệ dự kiến xung đột với cha hoặc mẹ đã có.',
+};
+function problem(error: unknown, retry?: () => void) {
+  return (
+    <WorkspaceProblem
+      compact
+      error={error}
+      retry={retry}
+      description={error instanceof ApiError ? errors[error.errorCode ?? ''] : undefined}
+    />
+  );
+}
+
+export function ApiGenealogyImportsPage() {
+  const scope = useActiveClan();
+  if (!scope.clanId || !scope.clan)
+    return (
+      <EmptyState
+        title="Chọn dòng họ"
+        description="Chọn dòng họ nguồn hoặc nhận để mở hộp đề nghị."
+      />
+    );
+  if (scope.isOwner === undefined)
+    return <WorkspaceSkeleton label="Đang kiểm tra quyền chủ dòng họ…" />;
+  if (!scope.isOwner)
+    return (
+      <EmptyState
+        title="Trang dành cho chủ dòng họ"
+        description="Chỉ chủ hiện tại của dòng họ mới tham gia nhập gia phả."
+      />
+    );
+  return <ImportInbox key={scope.userId + ':' + scope.clanId} clanId={scope.clanId} />;
+}
+
+function ImportInbox({ clanId }: { clanId: number }) {
+  const { userId, clan, trees } = useActiveClan();
+  const client = useQueryClient();
+  const [page, setPage] = useState(0);
+  const [selected, select] = useState(0);
+  const [creating, setCreating] = useState(false);
+  const listKey = ['api', userId, 'genealogy-imports', clanId] as const;
+  const list = useQuery({
+    queryKey: [...listKey, page],
+    gcTime: 0,
+    queryFn: ({ signal }) => genealogyImports.list(clanId, page, signal),
+  });
+  const create = useMutation({
+    gcTime: 0,
+    mutationFn: (action: () => Promise<ImportRequest>) => action(),
+    onSuccess: (item) => {
+      setCreating(false);
+      select(item.id);
+      setPage(0);
+      void client.invalidateQueries({ queryKey: listKey });
+    },
+  });
+  return (
+    <div className="genealogy-import-page">
+      <PageHeading
+        title="Nhập cây hoặc chi giữa hai dòng họ"
+        description={clan?.name}
+        actions={
+          <button
+            type="button"
+            className="button button-primary"
+            disabled={!trees.length || create.isPending}
+            onClick={() => {
+              setCreating(!creating);
+              create.reset();
+            }}
+          >
+            {creating ? 'Đóng biểu mẫu' : 'Gửi đề nghị mới'}
+          </button>
+        }
+      />
+      <p>
+        Mã dòng họ đang chọn: <strong>#{clanId}</strong>. Chia sẻ mã này với chủ dòng họ gửi.
+      </p>
+      {creating && (
+        <section className="card genealogy-import-panel">
+          <ImportSteps step={1} />
+          <NewImport clanId={clanId} trees={trees} busy={create.isPending} send={create.mutate} />
+          {create.isPending && <p role="status">Đang gửi đề nghị…</p>}
+          {create.isError && problem(create.error)}
+        </section>
+      )}
+      <section className="card genealogy-import-panel">
+        <h2>Đề nghị gửi và nhận</h2>
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={() => void list.refetch()}
+          disabled={list.isFetching}
+        >
+          Làm mới hộp đề nghị
+        </button>
+        {list.isPending && <WorkspaceSkeleton rows={2} />}
+        {list.isError && problem(list.error, () => void list.refetch())}
+        {list.data && !list.data.content.length && <p>Chưa có đề nghị trên trang này.</p>}
+        <ul className="genealogy-import-list">
+          {list.data?.content.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                className="button button-secondary"
+                aria-pressed={selected === item.id}
+                onClick={() => select(item.id)}
+              >
+                #{item.id} · {item.sourceClanId === clanId ? 'Đã gửi đến' : 'Nhận từ'} dòng họ #
+                {item.sourceClanId === clanId ? item.targetClanId : item.sourceClanId} ·{' '}
+                {statusText[item.status]}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {page > 0 && (
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => setPage(page - 1)}
+          >
+            Trang trước
+          </button>
+        )}
+        {list.data && !list.data.last && (
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => setPage(page + 1)}
+          >
+            Trang sau
+          </button>
+        )}
+      </section>
+      {selected > 0 && (
+        <ImportDetail
+          key={selected}
+          importId={selected}
+          clanId={clanId}
+          summary={list.data?.content.find((p) => p.id === selected)}
+          reloadInbox={() => void client.invalidateQueries({ queryKey: listKey })}
+        />
+      )}
+    </div>
+  );
+}
+
+function ImportDetail({
+  importId,
+  clanId,
+  summary,
+  reloadInbox,
+}: {
+  importId: number;
+  clanId: number;
+  summary?: ImportRequest;
+  reloadInbox: () => void;
+}) {
+  const { userId, trees } = useActiveClan();
+  const client = useQueryClient();
+  const query = useQuery({
+    queryKey: ['api', userId, 'genealogy-import', clanId, importId],
+    gcTime: 0,
+    queryFn: ({ signal }) => genealogyImports.detail(importId, clanId, signal),
+  });
+  const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [reviewed, setReviewed] = useState(false);
+  const [executeAccepted, setExecuteAccepted] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  function invalidatePreview() {
+    setPreview(null);
+    setReviewed(false);
+    setExecuteAccepted(false);
+  }
+  async function refresh() {
+    await query.refetch();
+    reloadInbox();
+  }
+  const action = useMutation({
+    gcTime: 0,
+    mutationFn: (run: () => Promise<ImportRequest>) => run(),
+    onSuccess: async (item) => {
+      if (item.previewHash !== preview?.hash) invalidatePreview();
+      if (item.status === 'COMPLETED') {
+        const treeIds = new Set([item.sourceTreeId, item.result?.targetTreeId]);
+        await client.invalidateQueries({
+          predicate: ({ queryKey }) =>
+            queryKey[0] === 'api' &&
+            queryKey[1] === userId &&
+            queryKey.some((key) => typeof key === 'number' && treeIds.has(key)),
+        });
+      }
+      await refresh();
+    },
+    onError: async () => {
+      invalidatePreview();
+      await refresh();
+    },
+  });
+  const generate = useMutation({
+    gcTime: 0,
+    mutationFn: genealogyImports.preview,
+    onSuccess: async (result) => {
+      invalidatePreview();
+      setPreview(result);
+      await refresh();
+    },
+    onError: async () => {
+      invalidatePreview();
+      await refresh();
+    },
+  });
+  const busy = action.isPending || generate.isPending || query.isFetching;
+  const item = query.isError ? undefined : query.data;
+  const staleSource =
+    query.error instanceof ApiError &&
+    query.error.errorCode === 'IMPORT_SOURCE_SCOPE_CHANGED' &&
+    summary?.sourceClanId === clanId &&
+    summary.authorityCurrent &&
+    ['INVITED', 'REVIEW'].includes(summary.status);
+  if (!item && !staleSource)
+    return query.isError ? (
+      problem(query.error, () => void query.refetch())
+    ) : (
+      <WorkspaceSkeleton rows={2} />
+    );
+  const active = item ?? summary!;
+  const side: ImportSide = active.sourceClanId === clanId ? 'SOURCE' : 'TARGET';
+  const target = side === 'TARGET';
+  const manifest = item?.manifest;
+  const mutable = active.authorityCurrent && ['INVITED', 'REVIEW'].includes(active.status);
+  const currentPreview =
+    preview && preview.hash === active.previewHash && preview.version <= active.version
+      ? preview
+      : null;
+  const mayConfirm =
+    !!currentPreview?.projection?.members?.length &&
+    !!currentPreview.executable &&
+    reviewed &&
+    !(target ? active.targetConfirmed : active.sourceConfirmed);
+  const mayExecute =
+    !!currentPreview?.executable &&
+    reviewed &&
+    executeAccepted &&
+    target &&
+    active.targetConfirmed &&
+    active.sourceConfirmed;
+  const send = (run: () => Promise<ImportRequest>) => {
+    generate.reset();
+    action.mutate(run);
+  };
+  async function checkedCommand(execute: boolean) {
+    const latest = await genealogyImports.detail(importId, clanId);
+    if (
+      !mutable ||
+      !currentPreview?.executable ||
+      !reviewed ||
+      latest.status !== 'REVIEW' ||
+      !latest.authorityCurrent ||
+      latest.previewHash !== currentPreview.hash ||
+      (execute &&
+        (!target || !executeAccepted || !latest.sourceConfirmed || !latest.targetConfirmed))
+    ) {
+      throw new ApiError('Bản xem trước đã thay đổi.', 409, 'IMPORT_PREVIEW_STALE');
+    }
+    return execute
+      ? genealogyImports.execute(latest, clanId, currentPreview.hash)
+      : genealogyImports.confirm(latest, clanId, side, currentPreview.hash);
+  }
+  return (
+    <section className="card genealogy-import-panel" aria-labelledby="genealogy-import-detail">
+      <ImportSteps
+        step={
+          active.status === 'COMPLETED' || (active.sourceConfirmed && active.targetConfirmed)
+            ? 5
+            : currentPreview || active.plan
+              ? 4
+              : active.status === 'INVITED'
+                ? 2
+                : 3
+        }
+      />
+      <h2 id="genealogy-import-detail">Đề nghị #{active.id}</h2>
+      <p>
+        Dòng họ #{active.sourceClanId} → #{active.targetClanId} · {statusText[active.status]} · Bạn
+        là bên {target ? 'nhận' : 'gửi'}
+      </p>
+      <button
+        type="button"
+        className="button button-secondary"
+        disabled={busy}
+        onClick={() => void refresh()}
+      >
+        Làm mới đề nghị
+      </button>
+      {busy && <p role="status">Đang cập nhật đề nghị…</p>}
+      {query.isError && problem(query.error)}
+      {action.isError && problem(action.error)}
+      {generate.isError && problem(generate.error)}
+      {!active.authorityCurrent && (
+        <p role="alert">Chủ dòng họ đã thay đổi. Cần gửi đề nghị mới.</p>
+      )}
+      {staleSource && <SourceSharing item={active} clanId={clanId} busy={busy} send={send} />}
+      {manifest && (
+        <p>
+          Phạm vi đã chia sẻ: {manifest.sourcePeople.length} hồ sơ nguồn,{' '}
+          {manifest.targetPeople.length} hồ sơ đích và {manifest.boundaryRelationships} quan hệ vượt
+          phạm vi giữ tại nguồn.
+        </p>
+      )}
+      {mutable && item && !target && (
+        <details>
+          <summary>Thay đổi chia sẻ nguồn</summary>
+          <SourceSharing
+            key={JSON.stringify(manifest?.sourceDisclosure)}
+            item={item}
+            clanId={clanId}
+            busy={busy}
+            send={send}
+          />
+        </details>
+      )}
+      {mutable && item && target && item.status === 'INVITED' && (
+        <button
+          type="button"
+          className="button button-primary"
+          disabled={busy}
+          onClick={() => send(() => genealogyImports.accept(item, clanId))}
+        >
+          Tiếp nhận đề nghị
+        </button>
+      )}
+      {mutable && item?.status === 'REVIEW' && target && (
+        <>
+          <details open={!manifest?.targetPeople.length}>
+            <summary>Chia sẻ hồ sơ cây nhận</summary>
+            <TargetSharing
+              key={JSON.stringify([item.targetTreeId, manifest?.targetDisclosure])}
+              item={item}
+              clanId={clanId}
+              trees={trees}
+              busy={busy}
+              send={send}
+            />
+          </details>
+          {manifest?.targetPeople.length ? (
+            <details open={!item.plan}>
+              <summary>Chọn điểm nối và gốc chi</summary>
+              <PlanForm
+                key={JSON.stringify([item.targetTreeId, manifest.targetDisclosure, item.plan])}
+                item={item}
+                clanId={clanId}
+                busy={busy}
+                send={send}
+              />
+            </details>
+          ) : null}
+        </>
+      )}
+      {mutable && item?.status === 'REVIEW' && item.plan && (
+        <>
+          <h3>Đối chiếu và xác nhận</h3>
+          <p>
+            {connectionText[item.plan.connection.type]}:{' '}
+            {manifest?.sourcePeople.find((p) => p.id === item.plan?.connection.sourceId)
+              ?.fullName || 'Hồ sơ nguồn'}{' '}
+            →{' '}
+            {manifest?.targetPeople.find((p) => p.id === item.plan?.connection.targetId)
+              ?.fullName || 'Hồ sơ đích'}
+            .
+          </p>
+          {'note' in item.plan.connection && <p>Ghi chú điểm nối: {item.plan.connection.note}</p>}
+          <p>
+            Bên gửi: {item.sourceConfirmed ? 'Đã xác nhận' : 'Chưa xác nhận'} · Bên nhận:{' '}
+            {item.targetConfirmed ? 'Đã xác nhận' : 'Chưa xác nhận'}
+          </p>
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={busy}
+            onClick={() => {
+              action.reset();
+              generate.mutate(item);
+            }}
+          >
+            Tạo bản xem trước
+          </button>
+          {currentPreview && (
+            <>
+              <PreviewTree preview={currentPreview} item={active} />
+              <PreviewSummary preview={currentPreview} />
+              {currentPreview.executable && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={reviewed}
+                    onChange={(event) => setReviewed(event.target.checked)}
+                  />{' '}
+                  Tôi đã đối chiếu bản xem trước này.
+                </label>
+              )}
+              <button
+                type="button"
+                className="button button-primary"
+                disabled={busy || !mayConfirm}
+                onClick={() => send(() => checkedCommand(false))}
+              >
+                Xác nhận phía {target ? 'nhận' : 'gửi'}
+              </button>
+              {target &&
+                active.sourceConfirmed &&
+                active.targetConfirmed &&
+                currentPreview.executable && (
+                  <>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={executeAccepted}
+                        onChange={(event) => setExecuteAccepted(event.target.checked)}
+                      />{' '}
+                      Tôi đồng ý nhập vào cây nhận và lưu trữ phần nguồn đã nhập.
+                    </label>
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      disabled={busy || !mayExecute}
+                      onClick={() => send(() => checkedCommand(true))}
+                    >
+                      Thực hiện nhập
+                    </button>
+                  </>
+                )}
+            </>
+          )}
+        </>
+      )}
+      {mutable && (
+        <details>
+          <summary>Hủy đề nghị</summary>
+          <form
+            className="genealogy-import-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              send(() => genealogyImports.cancel(active, clanId, cancelReason));
+            }}
+          >
+            <label>
+              Lý do hủy
+              <textarea
+                className="textarea"
+                required
+                maxLength={1000}
+                value={cancelReason}
+                onChange={(event) => setCancelReason(event.target.value)}
+              />
+            </label>
+            <button className="button button-secondary" disabled={busy || !cancelReason.trim()}>
+              Xác nhận hủy
+            </button>
+          </form>
+        </details>
+      )}
+      {item?.result && (
+        <div role="status">
+          <p>
+            Đã nhập {item.result.newPeople} hồ sơ mới và dùng lại {item.result.reusedPeople} hồ sơ.
+          </p>
+          {target && (
+            <Link
+              to={`/tree?clanId=${clanId}&treeId=${item.result.targetTreeId}&view=branches&branchId=${item.result.branchId}`}
+            >
+              Mở chi sau nhập
+            </Link>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PreviewSummary({ preview }: { preview: ImportPreview }) {
+  const relationships = preview.projection?.relationships;
+  return (
+    <div className="genealogy-import-preview">
+      <h4>Bản xem trước</h4>
+      <p>
+        {preview.newPeople} hồ sơ mới · {preview.reusedPeople} hồ sơ dùng lại ·{' '}
+        {preview.relationships} quan hệ · {preview.branches} chi
+      </p>
+      <p>
+        Hồ sơ đang có ở cây nhận: {preview.targetPeople}/{preview.memberLimit}. Giữ tại nguồn tài
+        khoản, tư liệu đính kèm, sự kiện và thu chi.
+      </p>
+      {!preview.executable && (
+        <div role="alert">
+          <p>Cần xử lý trước khi xác nhận</p>
+          <ul>
+            {preview.blockers.map((blocker, index) => (
+              <li key={index}>{errors[blocker.split(':')[0]] ?? blocker}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {relationships?.length ? (
+        <details>
+          <summary>Xem quan hệ dự kiến</summary>
+          <ul>
+            {relationships.map((edge, index) => {
+              const label = (id: number) =>
+                preview.projection?.members?.find((p) => p.targetId === id)?.profile.fullName ??
+                (id > 0 ? 'Hồ sơ #' + id : 'Hồ sơ mới ' + -id);
+              const type =
+                edge.type === 'PARENT_CHILD'
+                  ? 'Cha/mẹ – con'
+                  : ['SPOUSE', 'PARTNER'].includes(edge.type)
+                    ? 'Hôn phối'
+                    : edge.type;
+              return (
+                <li key={index}>
+                  {type} · {label(edge.from)} → {label(edge.to)}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      ) : null}
+    </div>
+  );
+}

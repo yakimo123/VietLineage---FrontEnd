@@ -1,3 +1,4 @@
+import { nativeMemberSchema, memberPatchSchema } from '@/features/backend-genealogy/model';
 import { apiDataRequest } from '@/shared/api/client';
 import { pageSchema } from '@/features/backend-workspace/model';
 import { resourceId } from '@/features/backend-clan/model';
@@ -9,6 +10,7 @@ import {
   DEFAULT_BRANCH_MAX_NODES,
   DEFAULT_BRANCH_OVERVIEW_DEPTH,
   familyBranchSchema,
+  positiveIdSchema,
   validateGraphBounds,
   validateMemberExpandParams,
   validateNonNegativeInt,
@@ -68,6 +70,58 @@ export type ExpandMemberGraphParams = {
 };
 
 export const branchesRepository = {
+  async renameInBranch(
+    branch: FamilyBranch,
+    memberId: number,
+    fullName: string,
+    expectedVersion: number,
+  ) {
+    const body = memberPatchSchema.parse({ fullName, expectedVersion });
+    const result = await apiDataRequest(
+      '/family-trees/' +
+        resourceId(branch.treeId) +
+        '/branches/' +
+        resourceId(branch.id) +
+        '/members/' +
+        resourceId(memberId),
+      nativeMemberSchema,
+      { method: 'PATCH', body: JSON.stringify(body) },
+    );
+    if (result.id !== memberId || result.familyTreeId !== branch.treeId)
+      throw Error('Phản hồi hồ sơ không khớp phạm vi chi.');
+    return result;
+  },
+  async addChildInBranch(
+    branch: FamilyBranch,
+    parentMemberId: number,
+    fullName: string,
+    expectedTreeVersion: number,
+    sourceNote: string,
+  ) {
+    if (!sourceNote.trim() || sourceNote.trim().length > 2000)
+      throw Error('Vui lòng nhập nguồn xác nhận (tối đa 2.000 ký tự).');
+    const member = {
+      familyTreeId: positiveIdSchema.parse(branch.treeId),
+      fullName: fullName.trim(),
+    };
+    const result = await apiDataRequest(
+      '/family-trees/' + member.familyTreeId + '/branches/' + resourceId(branch.id) + '/members',
+      nativeMemberSchema,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          expectedTreeVersion: validateNonNegativeInt(expectedTreeVersion, 'Phiên bản cây'),
+          member,
+          parentMemberId: positiveIdSchema.parse(parentMemberId),
+          sourceNote: sourceNote.trim(),
+          parentageKind: 'ADOPTIVE',
+          parentRole: 'UNSPECIFIED',
+        }),
+      },
+    );
+    if (result.familyTreeId !== branch.treeId) throw Error('Phản hồi hồ sơ không khớp cây.');
+    return result;
+  },
   async management(treeId: number, branchId: number, expectedVersion: number, enabled: boolean) {
     validateNonNegativeInt(expectedVersion, 'Phiên bản chi');
     const updated = await apiDataRequest(

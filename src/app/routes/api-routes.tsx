@@ -27,6 +27,10 @@ const ApiDashboardPage = page(
   'ApiDashboardPage',
 );
 const ApiTreePage = page(() => import('@/features/backend-genealogy/ApiTreePage'), 'ApiTreePage');
+const ApiGenealogyImportsPage = page(
+  () => import('@/features/backend-genealogy/imports/ApiGenealogyImportsPage'),
+  'ApiGenealogyImportsPage',
+);
 const LinkedTreePage = page(
   () => import('@/features/backend-genealogy/LinkedTreePage'),
   'LinkedTreePage',
@@ -133,6 +137,7 @@ const framedScreens: ReadonlyArray<readonly [string, Screen]> = [
   ['/trees', ApiTreeListPage],
   ['/tree', ApiTreePage],
   ['/branches', ApiBranchesPage],
+  ['/genealogy-imports', ApiGenealogyImportsPage],
   ['/linked-trees/:linkId', LinkedTreePage],
   ['/members', ApiMembersPage],
   ['/members/new', ApiMemberCreatePage],

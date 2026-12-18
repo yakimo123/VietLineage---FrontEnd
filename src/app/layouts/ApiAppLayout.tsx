@@ -82,10 +82,13 @@ export function apiNavigation(
     afterTreesItem > 0
       ? [
           ...listed.slice(0, afterTreesItem),
-          { to: '/branches', label: 'Quản lý chi', icon: GitBranch },
+          { to: '/branches', label: isOwner ? 'Quản lý chi' : 'Chi được giao', icon: GitBranch },
           ...listed.slice(afterTreesItem),
         ]
-      : [...listed, { to: '/branches', label: 'Quản lý chi', icon: GitBranch }];
+      : [
+          ...listed,
+          { to: '/branches', label: isOwner ? 'Quản lý chi' : 'Chi được giao', icon: GitBranch },
+        ];
   const afterTree = withBranches.findIndex((item) => item.to === '/family-records') + 1;
   const withWebsite = [
     ...withBranches.slice(0, afterTree),
@@ -102,7 +105,7 @@ export function apiNavigation(
         ]
       : [...withWebsite, { to: '/succession', label: 'Kế nhiệm dòng họ', icon: KeyRound }];
   const items = withSuccession
-    .filter((item) => isOwner || !['/branches', '/succession'].includes(item.to))
+    .filter((item) => isOwner || item.to !== '/succession')
     .map((item) => ({
       ...item,
       group:

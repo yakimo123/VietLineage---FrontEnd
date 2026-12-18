@@ -3512,6 +3512,29 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - BE đi kèm `codex/be-relationship-validation-sync-20261212`, pull main5ffdf6b; source cũng không đổi so với nền đã kiểm. Contract FE trỏ nhánh BE mới; cần deploy BE và migration trước FE. Không tự merge main hoặc tạo PR.
 - Giữ kết quả kiểm chứng source không đổi ở mục trước:1561unit PASS, các gate build/lint/typecheck PASS, format chuẩn auto PASS (format:check mặc định còn CRLF nền), live H2 1/1scenario PASS; browser tổng hợp545PASS/8SKIP/2lỗi cũ. Không chạy lại toàn bộ suite khi chỉ thay lịch sử merge và tài liệu. git diff --check và đối chiếu hash sau pull PASS; stash backup được giữ để tra cứu.
 
+## 17/12/2026 — Dữ liệu demo phả hệ Nguyễn Phúc
+
+- Tệp `outputs/demo-gia-pha/VietLineage_Nguyen_Phuc_8_doi.xlsx` gồm 44 hồ sơ và 74 quan hệ thuộc 8 đời, có nguồn tư liệu công khai tại sheet Instructions và ghi chú nguồn theo quan hệ.
+- Đối chiếu cấu trúc với BE `9cd3b8c`, kiểm tra ba sheet, 8 mức thế hệ, cây liên thông, khóa/tên, vai trò cha mẹ và 12 cặp hôn phối. Kiểm tra bản xem trước của ba sheet. Chưa nhập lên môi trường deploy. Đây là dữ liệu demo, không có thay đổi mã ứng dụng.
+
+## 17/12/2026 — Bản gia phả demo gọn đến đời gần đây
+
+- Thêm bản Excel và kịch bản Mainflow 1 hư cấu trong `outputs/demo-gia-pha`: 34 người, 54 quan hệ, hai nhánh đến đời 8, người trẻ nhất sinh 2024. Một người có hai hôn phối, các cặp còn lại có một. Bản tư liệu lịch sử vẫn lưu riêng.
+- Đã kiểm tra tiêu đề Excel, quan hệ, số đời, danh sách TXT và hình xem trước. Chưa nhập trên deploy.
+
+## 17/12/2026 — Web nhập cây hoặc chi giữa hai dòng họ
+
+- Trên `feat/fe-cross-tree-relationships`, thêm màn `/genealogy-imports` từ Gia phả và Quản lý chi. Dùng API BE `dc75955`: đề nghị toàn cây/chi, cấp chia sẻ, gốc chi và điểm nối độc lập, bản xem trước, xác nhận hai chủ cùng hash, nhập và mở chi từ biên nhận. Dữ kiện hồ sơ đích được giữ khi dùng lại hồ sơ tại điểm nối. Flow demo ở `docs/genealogy-imports-web-demo.md`.
+- Edge 1280×720: 2/2 hợp đồng nhập toàn cây và nhập chi, gồm preview bị chặn và đủ hai xác nhận. Hồi quy liên quan 28/28 tính cả một ca Excel chạy lại sau lỗi tệp trace dùng chung. BE thật H2 riêng: 35/35 integration test; thêm 1/1 ca web thật nhập chi với hai tài khoản giả, tạo cạnh cha nuôi và đọc biên nhận từ hai bên. Không dùng DB chung.
+- Typecheck, lint, 1.561/1.561 Vitest, build API/mock và check API isolation đạt. Cổng format mặc định báo CRLF trên các tệp sẵn có; kiểm tra có end-of-line auto chỉ còn AI_HANDOFF.md đã chỉnh từ trước. Chưa push hoặc deploy, chưa chạy toàn manifest browser CI.
+
+## 18/12/2026 — Form nhập gia phả theo mẫu tạo sự kiện
+Dùng MemberPicker của màn tạo sự kiện cho người nguồn, người đích và gốc chi. Phạm vi lựa chọn lấy từ manifest đã chia sẻ. Các trường dùng input/select/textarea chung, danh sách loại trừ có avatar và tư liệu có tên chủ hồ sơ. Đã cập nhật locator ở contract test. Hai ca Edge H2 nhập cây/chi bằng hai tài khoản đạt, kiểm tra bố cục 1280×720 ở biểu mẫu nguồn. Chưa deploy.
+
+## 18/12/2026 — Xác minh cây xem trước sau nhập
+Thẻ xem trước dùng avatar, màu nền, kiểu chữ của cây gốc; người gốc chi có viền vàng và nhãn Gốc chi. Ngày sinh lấy từ dữ kiện được chia sẻ. Đã sửa lỗi suy luận kiểu ở bảng tra ngày sinh trong PreviewTree. Edge 1280×720 với H2 riêng đạt 2/2 ca nhập cây và chi qua hai tài khoản; ảnh merged-tree.png và kịch bản nằm trong playwright-report/imports-h2. Local 5175 đăng nhập thành công cả hai phía. Typecheck sau sửa, lint, 1561 unit tests, build API/mock và check:api-build đạt. Format toàn repo còn báo 1011 file; kiểm tra riêng 3 file xem trước với end-of-line auto đạt. Chưa deploy.
+## 18/12/2026 — Trưởng chi chỉnh sửa gia phả đúng phạm vi
+Backend main 68d00fe có BranchGenealogyController và PUT management. Chủ dòng họ tạo/neo chi, bổ nhiệm, bật/tắt quyền như trước. Thành viên mở Gia phả → Chi được giao; lọc theo treeId, headUserId và grant ACTIVE. BranchEditor trong trang chi được giao và drawer sơ đồ sửa họ tên và thêm con nuôi có nguồn xác nhận qua endpoint chi với version hồ sơ/cây; BE kiểm tra membership và phạm vi độc quyền. Bản demo local H2 mới ở 5189, proxy 18089; bản cũ 5175 dùng BE khác. Test main BranchManagementIntegrationTest 7/7 và live Edge H2 hai tài khoản 1/1 (tạo chi con, bổ nhiệm, cấp quyền, sửa, thêm con, thu hồi). Chưa deploy.
 ## 13/12/2026 — Hộp thư cá nhân chung và phản hồi kế nhiệm
 
 - Checkout `D:/do an/VietLineage---FrontEnd`, pull main `4369744` → `50efc9c` (21 commit quan hệ liên cây); BE main `67e6f3d`. Push BE commit `3c90916` dưới `codex/personal-notifications-20261213`; FE cùng nhánh đang chờ push.

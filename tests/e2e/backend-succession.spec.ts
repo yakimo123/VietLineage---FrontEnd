@@ -243,7 +243,12 @@ for (const path of ['/branches', '/succession']) {
   }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     const rec = recording('member');
-    const traffic = await serve(page, rec, {}, { role: 'CLAN_ADMINISTRATOR' });
+    const traffic = await serve(
+      page,
+      rec,
+      { 'GET /family-trees/3/branches': answer(200, paged([])) },
+      { role: 'CLAN_ADMINISTRATOR' },
+    );
     await signIn(page, rec);
     const sidebar = page.locator('aside.desktop-sidebar');
     await expect(sidebar.getByRole('link', { name: 'Quản lý chi', exact: true })).toHaveCount(0);
@@ -251,6 +256,13 @@ for (const path of ['/branches', '/succession']) {
       0,
     );
     await go(page, path);
+    if (path === '/branches') {
+      await expect(
+        page.getByText('Bạn chưa được cấp quyền chỉnh sửa chi trong cây này.'),
+      ).toBeVisible();
+      expect(traffic.writes).toEqual([]);
+      return;
+    }
     await expect(page.getByText('Trang dành cho chủ dòng họ', { exact: true })).toBeVisible();
     expect(
       traffic.calls.filter((call) => /\/succession(?:\/|$)|\/branches(?:\/|$)/.test(call.path)),

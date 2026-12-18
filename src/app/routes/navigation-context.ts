@@ -33,6 +33,7 @@ const titles: Readonly<Record<string, string>> = {
   '/tree': 'Cây gia phả',
   '/trees': 'Danh sách cây gia phả',
   '/branches': 'Quản lý chi',
+  '/genealogy-imports': 'Nhập cây hoặc chi',
   '/family-records': 'Quan hệ & tư liệu',
   '/subscription': 'Gói dịch vụ',
   '/succession': 'Kế nhiệm dòng họ',

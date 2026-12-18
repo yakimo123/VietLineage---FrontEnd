@@ -1,0 +1,99 @@
+MAINFLOW 1: GENALOGY
+
+1. Web → Tạo dòng họ → Tạo cây gia phả
+Đăng nhập bằng tài khoản chủ dòng họ. Tạo dòng họ mới, sau đó vào Gia phả → Tạo cây gia phả → Mở cây gia phả.
+Tên dòng họ: Nguyễn Phúc Demo
+Tên cây gia phả: Cây gia phả Nguyễn Phúc Demo – 8 đời
+Mô tả ngắn: Cây gia phả hư cấu gồm hai nhánh nối đến đời thứ 8, dùng để trình diễn VietLineage.
+Dữ liệu nhập tay theo mẫu Họ và tên – Giới tính – Năm sinh. Chọn mức Năm khi nhập ngày sinh.
+
+Đời 1
+Họ và tên 1: Nguyễn Phúc Khởi - Nam - 1810
+Họ và tên 2: Lê Thị Bích Ngọc - Nữ - 1814
+
+Đời 2
+Họ và tên 3: Nguyễn Phúc Đình Thuận - Nam - 1841
+Họ và tên 4: Nguyễn Phúc Thanh Liên - Nữ - 1845
+Họ và tên 5: Phạm Thị Thanh Sâm - Nữ - 1844
+
+Đời 3
+Họ và tên 6: Nguyễn Phúc Trường An - Nam - 1872
+Họ và tên 7: Nguyễn Phúc Mai Thảo - Nữ - 1875
+Họ và tên 8: Trần Thị Minh Nhàn - Nữ - 1877
+
+Đời 4
+Họ và tên 9: Nguyễn Phúc Gia Thịnh - Nam - 1904
+Họ và tên 10: Nguyễn Phúc Gia Lộc - Nam - 1908
+Họ và tên 11: Võ Thị Hoàng Mai - Nữ - 1908
+Họ và tên 12: Bùi Thị Kim Quế - Nữ - 1912
+
+Đời 5
+Họ và tên 13: Nguyễn Phúc Minh Đức - Nam - 1933
+Họ và tên 14: Nguyễn Phúc Minh Hằng - Nữ - 1937
+Họ và tên 15: Nguyễn Phúc Bảo Khang - Nam - 1940
+Họ và tên 16: Lê Thị Thanh Lan - Nữ - 1937
+Họ và tên 17: Phan Thị Thu Trâm - Nữ - 1944
+Họ và tên 18: Đỗ Thị Ngọc Ánh - Nữ - 1944
+
+Đời 6
+Họ và tên 19: Nguyễn Phúc Hải Nam - Nam - 1961
+Họ và tên 20: Nguyễn Phúc Hải Hà - Nữ - 1972
+Họ và tên 21: Nguyễn Phúc Đức Phong - Nam - 1969
+Họ và tên 22: Nguyễn Phúc Đức Chi - Nữ - 1973
+Họ và tên 23: Trần Thị Mỹ Hạnh - Nữ - 1965
+Họ và tên 24: Lê Thị Hải Yến - Nữ - 1973
+
+Đời 7
+Họ và tên 25: Nguyễn Phúc Minh Quân - Nam - 1989
+Họ và tên 26: Nguyễn Phúc Minh Thư - Nữ - 1993
+Họ và tên 27: Nguyễn Phúc Quốc Huy - Nam - 1995
+Họ và tên 28: Nguyễn Phúc Quốc Vân - Nữ - 1998
+Họ và tên 29: Hoàng Thị Diệu Linh - Nữ - 1991
+Họ và tên 30: Ngô Thị Thu Hà - Nữ - 1996
+
+Đời 8
+Họ và tên 31: Nguyễn Phúc Tuấn Khôi - Nam - 2016
+Họ và tên 32: Nguyễn Phúc Tuệ Nhi - Nữ - 2021
+Họ và tên 33: Nguyễn Phúc Gia Nguyên - Nam - 2020
+Họ và tên 34: Nguyễn Phúc Gia Vy - Nữ - 2024
+
+2. Web → Thêm hồ sơ và nối quan hệ
+Trước buổi demo, dùng cây trống → Nhập / xuất Excel → chọn VietLineage_Nguyen_Phuc_Demo_8_doi_gon.xlsx → Kiểm tra tệp.
+Đối chiếu 34 thành viên và 54 quan hệ, xem cảnh báo nếu có rồi xác nhận nhập. Có thể mở lại cây sau khi tải lại trang.
+Nếu cần minh họa nhập tay, dùng cây trống riêng. Thêm Nguyễn Phúc Khởi, chọn ⋯ → Thêm vợ/chồng để tạo Lê Thị Bích Ngọc, rồi chọn ⋯ → Thêm con để tạo Nguyễn Phúc Đình Thuận. Chọn Con ruột và chọn đúng người mẹ.
+Nguyễn Phúc Minh Đức là trường hợp duy nhất có hai người phối ngẫu. Lê Thị Thanh Lan mất năm 1966, trước gia đình thứ hai. Nếu nhập tay, ghi nhận đúng trạng thái từng hôn phối.
+Cặp cha mẹ và các con trong bộ mẫu
+1. Cha Nguyễn Phúc Khởi (1) + Mẹ Lê Thị Bích Ngọc (2)
+   Con: Nguyễn Phúc Đình Thuận (3), Nguyễn Phúc Thanh Liên (4).
+2. Cha Nguyễn Phúc Đình Thuận (3) + Mẹ Phạm Thị Thanh Sâm (5)
+   Con: Nguyễn Phúc Trường An (6), Nguyễn Phúc Mai Thảo (7).
+3. Cha Nguyễn Phúc Trường An (6) + Mẹ Trần Thị Minh Nhàn (8)
+   Con: Nguyễn Phúc Gia Thịnh (9), Nguyễn Phúc Gia Lộc (10).
+4. Cha Nguyễn Phúc Gia Thịnh (9) + Mẹ Võ Thị Hoàng Mai (11)
+   Con: Nguyễn Phúc Minh Đức (13), Nguyễn Phúc Minh Hằng (14).
+5. Cha Nguyễn Phúc Gia Lộc (10) + Mẹ Bùi Thị Kim Quế (12)
+   Con: Nguyễn Phúc Bảo Khang (15).
+6. Cha Nguyễn Phúc Minh Đức (13) + Mẹ Lê Thị Thanh Lan (16)
+   Con: Nguyễn Phúc Hải Nam (19).
+7. Cha Nguyễn Phúc Minh Đức (13) + Mẹ Phan Thị Thu Trâm (17)
+   Con: Nguyễn Phúc Hải Hà (20).
+8. Cha Nguyễn Phúc Bảo Khang (15) + Mẹ Đỗ Thị Ngọc Ánh (18)
+   Con: Nguyễn Phúc Đức Phong (21), Nguyễn Phúc Đức Chi (22).
+9. Cha Nguyễn Phúc Hải Nam (19) + Mẹ Trần Thị Mỹ Hạnh (23)
+   Con: Nguyễn Phúc Minh Quân (25), Nguyễn Phúc Minh Thư (26).
+10. Cha Nguyễn Phúc Đức Phong (21) + Mẹ Lê Thị Hải Yến (24)
+   Con: Nguyễn Phúc Quốc Huy (27), Nguyễn Phúc Quốc Vân (28).
+11. Cha Nguyễn Phúc Minh Quân (25) + Mẹ Hoàng Thị Diệu Linh (29)
+   Con: Nguyễn Phúc Tuấn Khôi (31), Nguyễn Phúc Tuệ Nhi (32).
+12. Cha Nguyễn Phúc Quốc Huy (27) + Mẹ Ngô Thị Thu Hà (30)
+   Con: Nguyễn Phúc Gia Nguyên (33), Nguyễn Phúc Gia Vy (34).
+
+3. Web → Tra xưng hô
+Vào Gia phả → Tra xưng hô, chọn đúng cây. Người A: Nguyễn Phúc Hải Nam. Người B: Nguyễn Phúc Hải Hà.
+Bấm Tìm quan hệ để xem đường nối anh em cùng cha khác mẹ. Bấm Đổi vị trí để kiểm tra chiều ngược lại.
+Quay lại cây và tìm Nguyễn Phúc Gia Vy (2024) để chỉ ra đời thứ 8 ở nhánh thứ hai.
+
+4. Web → Liên kết cây của hai dòng họ
+Dùng cây Nguyễn Phúc Demo làm cây nguồn. Chọn cây đích do nhóm chuẩn bị ở dòng họ thứ hai và kiểm tra hai cây trên màn xem trước.
+
+Nguồn dữ liệu: Bộ mẫu hư cấu. Bản phả hệ lịch sử Nguyễn Phúc nằm trong tệp riêng.

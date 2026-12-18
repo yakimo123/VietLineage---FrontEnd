@@ -150,10 +150,11 @@ function ScopedProvider({ userId, children }: { userId: string; children: ReactN
   const memberLink = /^\/members\/[1-9]\d*$/.test(location.pathname);
   const treeLink = location.pathname === '/tree';
   const branchesLink = location.pathname === '/branches';
+  const genealogyImportLink = location.pathname === '/genealogy-imports';
   const donationLink = location.pathname === '/donations';
   const successionLink = location.pathname === '/succession';
   const requestedId =
-    memberLink || treeLink || branchesLink || donationLink || successionLink
+    memberLink || treeLink || branchesLink || genealogyImportLink || donationLink || successionLink
       ? Number(new URLSearchParams(location.search).get('clanId'))
       : 0;
   const requestedClan = Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : null;
