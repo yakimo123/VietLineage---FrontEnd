@@ -4,6 +4,7 @@ import { Avatar } from '@/shared/ui';
 import { Search, FileText } from 'lucide-react';
 import { genealogyRepository } from '../repository';
 import { useState, type FormEvent } from 'react';
+import { RecipientPicker } from './ReceiveLink';
 import { useQuery } from '@tanstack/react-query';
 import { branchesRepository } from '@/features/backend-branches/repository';
 import { backendWorkspaceRepository } from '@/features/backend-workspace/repository';
@@ -297,6 +298,7 @@ function TreeOptions({ trees }: { trees: BackendTree[] }) {
   );
 }
 export function NewImport({ clanId, trees, busy, send }: Props) {
+  const [targetClan, setTargetClan] = useState(0);
   const [treeId, setTreeId] = useState(0);
   const [branch, setBranch] = useState(0);
   const branches = useBranches(treeId, String(clanId));
@@ -308,6 +310,7 @@ export function NewImport({ clanId, trees, busy, send }: Props) {
           event,
           (form) =>
             form.has('optionsReady') &&
+            form.has('targetClan') &&
             send(() =>
               genealogyImports.create(clanId, {
                 ...disclosure(form),
@@ -357,16 +360,7 @@ export function NewImport({ clanId, trees, busy, send }: Props) {
         {branches.isError && (
           <WorkspaceProblem compact error={branches.error} retry={() => void branches.refetch()} />
         )}
-        <label className="field">
-          Mã dòng họ nhận
-          <input
-            className="input"
-            name="targetClan"
-            required
-            inputMode="numeric"
-            pattern="[1-9][0-9]*"
-          />
-        </label>
+        <RecipientPicker clanId={clanId} onSelect={setTargetClan} />
         <Fields />
         <SourceChoices key={treeId + '-' + branch} tree={treeId} branch={branch} clan={clanId} />
         <label className="field">
@@ -375,7 +369,7 @@ export function NewImport({ clanId, trees, busy, send }: Props) {
         </label>
         <button
           className="button button-primary"
-          disabled={!treeId || branches.isFetching || branches.isError}
+          disabled={!targetClan || !treeId || branches.isFetching || branches.isError}
         >
           Gửi đề nghị
         </button>
