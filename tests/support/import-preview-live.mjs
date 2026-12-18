@@ -70,8 +70,6 @@ try {
   await expect(receiver.getByText('0 hồ sơ cần kiểm tra.', { exact: false })).toBeVisible({
     timeout: 20000,
   });
-  await receiver.getByLabel('Tôi đã đối chiếu bản xem trước này').check();
-  await receiver.getByRole('button', { name: 'Xác nhận phía nhận' }).click();
   await sender.getByRole('button', { name: 'Làm mới đề nghị' }).click();
   await expect(sender.getByRole('img', { name: 'Sơ đồ cây gia phả sau khi nhập' })).toBeVisible({
     timeout: 20000,
@@ -80,8 +78,35 @@ try {
     .getByLabel('Nhập tên cây nguồn để xác nhận chuyển:', { exact: false })
     .fill(input.sourceTree);
   await sender.getByLabel('Tôi đã đối chiếu bản xem trước này').check();
-  await sender.getByRole('button', { name: 'Xác nhận phía gửi' }).click();
+  await receiver.getByLabel('Tôi đã đối chiếu bản xem trước này').check();
+  const confirmSender = () => sender.getByRole('button', { name: 'Xác nhận phía gửi' }).click();
+  const confirmReceiver = () =>
+    receiver.getByRole('button', { name: 'Xác nhận phía nhận' }).click();
+  await (input.sourceFirst ? confirmSender() : confirmReceiver());
+  // Reopen the request after the first confirmation and regenerate the same preview.
+  const first = input.sourceFirst ? sender : receiver;
+  await expect(
+    first.getByText(input.sourceFirst ? /Bên gửi: Đã xác nhận/ : /Bên nhận: Đã xác nhận/),
+  ).toBeVisible({ timeout: 20000 });
+  await first.reload();
+  await first.getByRole('button', { name: new RegExp('#' + input.id + ' · ') }).click();
+  await expect(first.getByRole('img', { name: 'Sơ đồ cây gia phả sau khi nhập' })).toBeVisible({
+    timeout: 20000,
+  });
+  await first.getByRole('button', { name: 'Tạo bản xem trước' }).click();
+  await expect(
+    first.getByText(input.sourceFirst ? /Bên gửi: Đã xác nhận/ : /Bên nhận: Đã xác nhận/),
+  ).toBeVisible();
+  await (input.sourceFirst ? confirmReceiver() : confirmSender());
   await receiver.getByRole('button', { name: 'Làm mới đề nghị' }).click();
+  await expect(receiver.getByText('Bên gửi: Đã xác nhận · Bên nhận: Đã xác nhận')).toBeVisible({
+    timeout: 20000,
+  });
+  await receiver.reload();
+  await receiver.getByRole('button', { name: new RegExp('#' + input.id + ' · ') }).click();
+  await expect(receiver.getByRole('button', { name: 'Thực hiện nhập', exact: true })).toBeVisible({
+    timeout: 20000,
+  });
   await receiver
     .getByLabel('Tôi đồng ý nhập vào cây nhận và lưu trữ phần nguồn đã nhập.', { exact: false })
     .check();
