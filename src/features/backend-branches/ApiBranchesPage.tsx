@@ -1,4 +1,3 @@
-import { BranchEditor } from './BranchEditor';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -45,7 +44,7 @@ export function ApiBranchesPage() {
 }
 
 function AssignedBranches() {
-  const { trees, tree, setTreeId, userId, clanId, refresh } = useActiveClan();
+  const { trees, tree, setTreeId, userId, clanId } = useActiveClan();
   const [params, setParams] = useSearchParams();
   const current =
     trees.find((t) => t.id === parsePositiveParam(params.get('treeId'))) ?? tree ?? trees[0];
@@ -114,21 +113,10 @@ function AssignedBranches() {
           {selected && (
             <Link
               className="button button-secondary"
-              to={`/tree?clanId=${clanId}&treeId=${selected.treeId}&view=branches&branchId=${selected.id}`}
+              to={`/tree?clanId=${clanId}&treeId=${selected.treeId}&view=branches&scopeBranch=${selected.id}`}
             >
               Xem chi trên sơ đồ
             </Link>
-          )}
-          {selected && (
-            <BranchEditor
-              key={selected.id + ':' + selected.version}
-              userId={userId}
-              branch={selected}
-              onDenied={() => {
-                void rows.refetch();
-                void refresh();
-              }}
-            />
           )}
         </section>
       )}

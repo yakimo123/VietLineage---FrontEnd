@@ -74,6 +74,8 @@ export const requestSchema = z.object({
   errorCode: z.string().max(80).nullish(),
   hasResult: z.boolean(),
   aiAssisted: z.boolean(),
+  savedAlbumId: id.nullish(),
+  savedMediaAssetId: id.nullish(),
 });
 export type RestorationRequest = z.infer<typeof requestSchema>;
 export const requestPageSchema = pageSchema(requestSchema);

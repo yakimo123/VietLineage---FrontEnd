@@ -49,6 +49,32 @@ describe('Phục hồi ảnh AI adapter', () => {
     downloadSignedFile.mockReset();
   });
 
+  it('saves only a result reference and album ID, without downloading or reuploading the image', async () => {
+    const saved = { ...request, status: 'DONE', savedAlbumId: 8, savedMediaAssetId: 90 };
+    apiDataRequest.mockResolvedValue(saved);
+    await expect(repository.saveToAlbum(3, 21, 8)).resolves.toEqual(saved);
+    expect(apiDataRequest.mock.calls[0]![0]).toBe('/clans/3/restoration-requests/21/album');
+    expect(init(0).method).toBe('POST');
+    expect(JSON.parse(String(init(0).body))).toEqual({ albumId: 8 });
+    expect(downloadSignedFile).not.toHaveBeenCalled();
+    expect(uploadSignedFile).not.toHaveBeenCalled();
+  });
+
+  it('does not report success for a different request, clan or unconfirmed album', async () => {
+    for (const response of [
+      { ...request, clanId: 4, savedAlbumId: 8, savedMediaAssetId: 90 },
+      { ...request, requestId: 22, savedAlbumId: 8, savedMediaAssetId: 90 },
+      { ...request, savedAlbumId: 9, savedMediaAssetId: 90 },
+      { ...request, savedAlbumId: 8, savedMediaAssetId: null },
+    ]) {
+      apiDataRequest.mockResolvedValueOnce(response);
+      await expect(repository.saveToAlbum(3, 21, 8)).rejects.toThrow();
+    }
+    apiDataRequest.mockClear();
+    await expect(repository.saveToAlbum(3, 21, -1)).rejects.toThrow();
+    expect(apiDataRequest).not.toHaveBeenCalled();
+  });
+
   it('uploads through a ticket, the signed store and the server check, in that order', async () => {
     apiDataRequest
       .mockResolvedValueOnce({ uploadId: 5, version: 0, status: 'PENDING', file: put })

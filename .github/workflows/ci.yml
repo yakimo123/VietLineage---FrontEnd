@@ -164,6 +164,7 @@ jobs:
               tests/e2e/backend-manager-access.spec.ts
               tests/e2e/backend-succession.spec.ts
               tests/e2e/backend-branches.spec.ts
+              tests/e2e/backend-branch-tree-editor.spec.ts
               tests/e2e/backend-tree-reading-scope.spec.ts
             tree-export-encoder: 'false'
           - suite: platform

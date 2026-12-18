@@ -1,3 +1,5 @@
+import type { FamilyBranch } from '@/features/backend-branches/model';
+import { branchesRepository } from '@/features/backend-branches/repository';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ChevronDown, ImagePlus, Info, Plus, UserRound } from 'lucide-react';
 import { ApiError, isServiceOutage, isUnavailableFeature } from '@/shared/api/client';
@@ -87,12 +89,14 @@ export function TreeQuickAddDialog({
   treeId,
   treeName,
   relation,
+  branch,
   onSaved,
   onPartial,
   onClose,
 }: {
   treeId: number;
   treeName: string;
+  branch?: FamilyBranch;
   relation?: {
     person: BackendNode;
     graph: BackendGraph;
@@ -276,6 +280,10 @@ export function TreeQuickAddDialog({
     const plans: RelationPlan[] = [];
     let unnamed: MemberCreate | null = null;
     if (child) {
+      if (branch && !biological && otherParentId !== null)
+        throw Error(
+          'Trong chi, hãy thêm con nuôi hoặc con pháp lý với một cha/mẹ mỗi lần. Chọn Chưa rõ cho người còn lại.',
+        );
       if (!draft.role)
         throw new Error(`Hãy chọn ${child.person.fullName} là cha hay mẹ của người con.`);
       if (needsParentChoice)
@@ -375,6 +383,26 @@ export function TreeQuickAddDialog({
     // second click while it closes would add the person twice (round 7, P0-1).
     let done = false;
     try {
+      if (branch) {
+        if (!child || !draft.role || !graph)
+          throw Error('Vui lòng chọn người cha hoặc mẹ trên cây.');
+        const input = build(1, draft.fullName.trim());
+        if (input.unnamed) throw Error('Chủ dòng họ cần bổ sung hồ sơ cha/mẹ chưa rõ tên trước.');
+        const created = await branchesRepository.createChild(branch, {
+          member: input.profile,
+          expectedTreeVersion: graph.version,
+          parentMemberId: child.person.id,
+          parentageKind: draft.parentKind,
+          parentRole: draft.role,
+          ...(biological && otherParentId ? { otherParentId } : {}),
+          sourceNote: draft.relationSource,
+        });
+        if (isCurrent()) {
+          done = true;
+          onSaved(created.id);
+        }
+        return;
+      }
       const created = await genealogyRepository.createMember(
         build(1, draft.fullName.trim()).profile,
       );
@@ -589,7 +617,9 @@ export function TreeQuickAddDialog({
                         </option>
                       ))}
                     {biological ? (
-                      <option value="unnamed">Chưa rõ tên</option>
+                      branch ? null : (
+                        <option value="unnamed">Chưa rõ tên</option>
+                      )
                     ) : (
                       <option value="none">Chưa rõ</option>
                     )}
@@ -612,7 +642,7 @@ export function TreeQuickAddDialog({
                   </select>
                 </label>
               </div>
-              {draft.parentKind !== 'BIOLOGICAL' && (
+              {!branch && draft.parentKind !== 'BIOLOGICAL' && (
                 <GenealogyDateField
                   compact
                   label="Ngày nhận (không bắt buộc)"
@@ -622,15 +652,17 @@ export function TreeQuickAddDialog({
               )}
               <p className="tree-quick-add-hint">
                 <Info size={15} aria-hidden="true" />
-                {biological && draft.otherParent === 'unnamed' && !needsParentChoice
-                  ? `Sẽ thêm hồ sơ tạm “${unnamedName}” làm ${otherWord.toLowerCase()} của người con. Khi biết tên thật, chỉ cần sửa tên trong hồ sơ đó.`
-                  : !completePartners
-                    ? `Cây chưa tải đủ thông tin vợ/chồng. Hãy chọn cha/mẹ còn lại trong danh sách đã tải hoặc chọn “${biological ? 'Chưa rõ tên' : 'Chưa rõ'}”.`
-                    : partners.length
-                      ? 'Con được ghi dưới cặp cha mẹ này; đời thứ tự tính theo cây.'
-                      : biological
-                        ? `Con ruột cần đủ cả cha và mẹ. Chưa biết ${otherWord.toLowerCase()} thì chọn “Chưa rõ tên”; con nuôi thì chọn ở ô “Là con”.`
-                        : `${child.person.fullName} chưa có vợ/chồng trên cây. Thêm vợ/chồng trước thì đường nối con đi từ giữa hai người.`}
+                {branch
+                  ? 'Con ruột cần cả cha và mẹ đã có trong chi và đã ghi nhận hôn phối. Chọn loại con phù hợp ở ô Là con.'
+                  : biological && draft.otherParent === 'unnamed' && !needsParentChoice
+                    ? `Sẽ thêm hồ sơ tạm “${unnamedName}” làm ${otherWord.toLowerCase()} của người con. Khi biết tên thật, chỉ cần sửa tên trong hồ sơ đó.`
+                    : !completePartners
+                      ? `Cây chưa tải đủ thông tin vợ/chồng. Hãy chọn cha/mẹ còn lại trong danh sách đã tải hoặc chọn “${biological ? 'Chưa rõ tên' : 'Chưa rõ'}”.`
+                      : partners.length
+                        ? 'Con được ghi dưới cặp cha mẹ này; đời thứ tự tính theo cây.'
+                        : biological
+                          ? `Con ruột cần đủ cả cha và mẹ. Chưa biết ${otherWord.toLowerCase()} thì chọn “Chưa rõ tên”; con nuôi thì chọn ở ô “Là con”.`
+                          : `${child.person.fullName} chưa có vợ/chồng trên cây. Thêm vợ/chồng trước thì đường nối con đi từ giữa hai người.`}
               </p>
             </section>
           ) : (
@@ -651,17 +683,20 @@ export function TreeQuickAddDialog({
               <h3 id={`${id}-person`}>
                 {child ? 'Người con' : spouse ? 'Vợ / chồng mới' : 'Hồ sơ mới'}
               </h3>
-              <label className="tree-quick-add-switch">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={draft.restricted}
-                  onChange={(event) => patch({ restricted: event.target.checked })}
-                />
-                <span>
-                  Ẩn thành viên này <small>(chỉ quản trị viên xem)</small>
-                </span>
-              </label>
+              {!branch && (
+                <label className="tree-quick-add-switch">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    disabled={!!branch}
+                    checked={draft.restricted}
+                    onChange={(event) => patch({ restricted: event.target.checked })}
+                  />
+                  <span>
+                    Ẩn thành viên này <small>(chỉ quản trị viên xem)</small>
+                  </span>
+                </label>
+              )}
             </div>
             <div className="tree-quick-add-identity">
               <div className="tree-quick-add-photo-column">
@@ -748,16 +783,18 @@ export function TreeQuickAddDialog({
                   </label>
                 </div>
                 {/* Right under the name, so the field being typed in never moves and dates below never collide. */}
-                <DuplicateNameWarning
-                  className="tree-quick-add-duplicate"
-                  treeId={treeId}
-                  name={draft.fullName}
-                  year={draft.birth.year}
-                  fatherId={child?.person.id ?? null}
-                  motherId={
-                    child && typeof draft.otherParent === 'number' ? draft.otherParent : null
-                  }
-                />
+                {!branch && (
+                  <DuplicateNameWarning
+                    className="tree-quick-add-duplicate"
+                    treeId={treeId}
+                    name={draft.fullName}
+                    year={draft.birth.year}
+                    fatherId={child?.person.id ?? null}
+                    motherId={
+                      child && typeof draft.otherParent === 'number' ? draft.otherParent : null
+                    }
+                  />
+                )}
                 <div className="tree-quick-add-dates">
                   <GenealogyDateField
                     compact

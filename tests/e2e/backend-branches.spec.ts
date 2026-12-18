@@ -1494,12 +1494,12 @@ test('granted head can edit a profile and add a child only through branch endpoi
       await route.fulfill({ status: 200, json: envelope(200, profile) });
     },
     ['POST ' + path + '/members']: async (route, call) => {
-      expect(call.body).toEqual({
+      expect(call.body).toMatchObject({
         expectedTreeVersion: 11,
         member: { familyTreeId: 3, fullName: 'Nguyễn Minh' },
         parentMemberId: 9,
         parentageKind: 'ADOPTIVE',
-        parentRole: 'UNSPECIFIED',
+        parentRole: 'FATHER',
         sourceNote: 'Sổ gia đình',
       });
       added = true;
@@ -1509,13 +1509,21 @@ test('granted head can edit a profile and add a child only through branch endpoi
   await page.setViewportSize({ width: 1280, height: 720 });
   await signIn(page, rec);
   await go(page, '/branches?treeId=3&branchId=14');
+  await expect(page.getByText('Chỉnh sửa gia phả trong chi', { exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Xem chi trên sơ đồ' }).click();
+  await page.getByRole('button', { name: 'Thao tác với Nguyễn An', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Sửa hồ sơ trong chi', exact: true }).click();
   await page.getByLabel('Họ tên trên hồ sơ').fill('Nguyễn Văn An');
-  await page.getByRole('button', { name: 'Lưu vào chi' }).click();
-  await expect(page.getByText('Đã lưu hồ sơ trong chi.')).toBeVisible();
-  await page.getByLabel('Thao tác', { exact: true }).selectOption('child');
-  await page.getByLabel('Họ tên người con nuôi').fill('Nguyễn Minh');
-  await page.getByLabel('Nguồn xác nhận quan hệ').fill('Sổ gia đình');
-  await page.getByRole('button', { name: 'Lưu vào chi' }).click();
-  await expect(page.getByText('Đã thêm người con trong chi.')).toBeVisible();
-  await expect(page.getByLabel('Họ tên trên hồ sơ')).toHaveValue('Nguyễn Minh');
+  await page.getByRole('button', { name: 'Lưu trên cây' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Thao tác với Nguyễn Văn An', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Thêm con', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Là con', exact: true }).selectOption('ADOPTIVE');
+  await page.getByRole('combobox', { name: 'Mẹ', exact: true }).selectOption('none');
+  await page.getByLabel('Họ và tên *', { exact: true }).fill('Nguyễn Minh');
+  await page.getByRole('button', { name: /Thông tin thêm/ }).click();
+  await page.getByRole('textbox', { name: /Nguồn thông tin quan hệ/ }).fill('Sổ gia đình');
+  await page.getByRole('button', { name: 'Thêm vào gia phả', exact: true }).click();
+  await expect.poll(() => added).toBe(true);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

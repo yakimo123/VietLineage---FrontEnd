@@ -1,4 +1,9 @@
-import { nativeMemberSchema, memberPatchSchema } from '@/features/backend-genealogy/model';
+import {
+  nativeMemberSchema,
+  memberPatchSchema,
+  memberCreateSchema,
+  type MemberCreate,
+} from '@/features/backend-genealogy/model';
 import { apiDataRequest } from '@/shared/api/client';
 import { pageSchema } from '@/features/backend-workspace/model';
 import { resourceId } from '@/features/backend-clan/model';
@@ -70,6 +75,45 @@ export type ExpandMemberGraphParams = {
 };
 
 export const branchesRepository = {
+  async createChild(
+    branch: FamilyBranch,
+    input: {
+      member: MemberCreate;
+      expectedTreeVersion: number;
+      parentMemberId: number;
+      parentageKind: 'BIOLOGICAL' | 'ADOPTIVE' | 'LEGAL';
+      parentRole: 'FATHER' | 'MOTHER';
+      otherParentId?: number;
+      sourceNote: string;
+    },
+  ) {
+    const member = memberCreateSchema.parse(input.member);
+    if (member.familyTreeId !== branch.treeId || member.visibility !== 'MEMBERS_ONLY')
+      throw Error('Hồ sơ phải thuộc cây và được chia sẻ trong dòng họ.');
+    const sourceNote = input.sourceNote.trim();
+    if (!sourceNote || sourceNote.length > 2000)
+      throw Error('Vui lòng nhập nguồn xác nhận (tối đa 2.000 ký tự).');
+    const result = await apiDataRequest(
+      `/family-trees/${resourceId(branch.treeId)}/branches/${resourceId(branch.id)}/members`,
+      nativeMemberSchema,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          member,
+          expectedTreeVersion: validateNonNegativeInt(input.expectedTreeVersion, 'Phiên bản cây'),
+          parentMemberId: positiveIdSchema.parse(input.parentMemberId),
+          parentageKind: input.parentageKind,
+          parentRole: input.parentRole,
+          ...(input.otherParentId
+            ? { otherParentId: positiveIdSchema.parse(input.otherParentId) }
+            : {}),
+          sourceNote,
+        }),
+      },
+    );
+    if (result.familyTreeId !== branch.treeId) throw Error('Phản hồi hồ sơ không khớp cây.');
+    return result;
+  },
   async renameInBranch(
     branch: FamilyBranch,
     memberId: number,
