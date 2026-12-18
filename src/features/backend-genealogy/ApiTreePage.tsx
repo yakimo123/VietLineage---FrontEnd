@@ -370,12 +370,10 @@ function TreeWorkspace({
   const [scopeMode, setScopeMode] = useState<'all' | 'BRANCHES' | GraphScope['direction']>(() =>
     initialBranchView ? 'BRANCHES' : 'all',
   );
-  const userChoseScope = useRef(initialBranchView);
   const chooseScopeMode = (
     next: 'all' | 'BRANCHES' | GraphScope['direction'],
     selectedMemberId?: number,
   ) => {
-    userChoseScope.current = true;
     setScopeMode(next);
     setSearchParams(
       (current) => {
@@ -396,7 +394,6 @@ function TreeWorkspace({
   };
   useEffect(() => {
     if (initialBranchView) {
-      userChoseScope.current = true;
       setScopeMode('BRANCHES');
     }
   }, [initialBranchView, readingKey]);
@@ -434,24 +431,7 @@ function TreeWorkspace({
   }, [branchFeedback]);
 
   const branchProbe = useTreeActiveBranchesProbe(treeId);
-  const waitingInitialBranchProbe =
-    !userChoseScope.current && scopeMode === 'all' && branchProbe.isPending;
-  useEffect(() => {
-    if (
-      !userChoseScope.current &&
-      scopeMode === 'all' &&
-      branchProbe.data &&
-      branchProbe.data.anchoredCount > 0
-    ) {
-      setScopeMode('BRANCHES');
-    }
-  }, [branchProbe.data, scopeMode]);
-
-  const inBranchMode =
-    scopeMode === 'BRANCHES' ||
-    (!userChoseScope.current &&
-      scopeMode === 'all' &&
-      Boolean(branchProbe.data && branchProbe.data.anchoredCount > 0));
+  const inBranchMode = scopeMode === 'BRANCHES';
   const [pendingExpandBranchId, setPendingExpandBranchId] = useState<number | null>(null);
   const branchCanvas = useBranchGraphController({
     treeId,
@@ -510,8 +490,7 @@ function TreeWorkspace({
   const [zoom, setZoom] = useState(1);
   // N6-8: true after "Vừa màn hình" stopped at the readable zoom because the tree is wider.
   const [fitTooWide, setFitTooWide] = useState(false);
-  // P1-9: decided on the first drawing. A tree too large to read whole at the smallest zoom opens
-  // folded from Đời 4 ('on'); 'all' shows everyone. `large` remembers it so it can fold again.
+  // Measure large trees to offer folding while keeping the full tree open by default.
   const [fold, setFold] = useState<'unknown' | 'on' | 'all'>('unknown');
   const [large, setLarge] = useState(false);
   const [openBranches, setOpenBranches] = useState<ReadonlySet<number>>(() => new Set());
@@ -527,11 +506,7 @@ function TreeWorkspace({
       : { focusMemberId: focusFromUrl, direction: scopeMode, depth };
   // A new scope, person or depth keeps the tools and the current drawing (marked as updating)
   // until the server answers, instead of blanking the whole card on every choice.
-  const legacyGraph = useTreeGraph(
-    inBranchMode || waitingInitialBranchProbe ? undefined : treeId,
-    scope,
-    { keepShown: true },
-  );
+  const legacyGraph = useTreeGraph(inBranchMode ? undefined : treeId, scope, { keepShown: true });
   const graph:
     | {
         isPending: true;
@@ -616,13 +591,8 @@ function TreeWorkspace({
       branchCanvas.loadingMoreRoots
     : legacyGraph.isPlaceholderData;
   // Scoped branch-graph mode never fetches the full 10k-node tree snapshot or full sibling-orders list (spec §5.6).
-  const wholeGraph = useTreeGraph(
-    inBranchMode || waitingInitialBranchProbe ? undefined : treeId,
-    null,
-  );
-  const siblingOrders = useSiblingOrders(
-    inBranchMode || waitingInitialBranchProbe ? undefined : treeId,
-  );
+  const wholeGraph = useTreeGraph(inBranchMode ? undefined : treeId, null);
+  const siblingOrders = useSiblingOrders(inBranchMode ? undefined : treeId);
   const partialGraph = Boolean(graph.data && isPartial(graph.data));
   const generations = useMemo(
     () =>
@@ -918,7 +888,6 @@ function TreeWorkspace({
       : null;
     setPendingExpandBranchId(null);
     branchCenterIntent.current = null;
-    userChoseScope.current = true;
     setScopeMode('BRANCHES');
     setPanelOpen(false);
     setBranchDirectoryOpen(false);
@@ -1271,9 +1240,7 @@ function TreeWorkspace({
     });
     return () => cancelAnimationFrame(frame);
   }, [savedFrom, drawn, focusId]);
-  // Before the first paint: does the whole tree fit at the smallest readable zoom? If not, and
-  // folding takes away a real part of it, it opens folded — once the reader's own profile is
-  // known, so their branch opens with it.
+  // Measure whether folding would help. The reader can choose it from the tree controls.
   useLayoutEffect(() => {
     if (fold !== 'unknown' || !graph.data || updating) return;
     const viewport = canvas.current;
@@ -1284,10 +1251,9 @@ function TreeWorkspace({
     const room = innerSize(viewport);
     const fits =
       layout.width * MIN_FIT_ZOOM <= room.width && layout.height * MIN_FIT_ZOOM <= room.height;
-    if (!fits && link.isLoading) return;
     const folded = !fits && worthFolding;
     setLarge(folded);
-    setFold(folded ? 'on' : 'all');
+    setFold('all');
   });
   const foldReady = inBranchMode || fold !== 'unknown';
   // The first open of the whole tree in this session grows it one generation after another.
@@ -1299,7 +1265,7 @@ function TreeWorkspace({
       !partialGraph &&
       layout.people.length > 0 &&
       layout.people.length <= GROWTH_CARD_LIMIT &&
-      // A tree too large to read whole opens folded and at once, without the staged growth.
+      // Large trees render at once without staged growth.
       !large &&
       !grownTrees.has(`${userId}:${treeId}`) &&
       motionAllowed();
@@ -1783,7 +1749,7 @@ function TreeWorkspace({
                     chooseScopeMode(next, selected?.id);
                   }}
                 >
-                  <option value="all">Toàn bộ cây (nâng cao)</option>
+                  <option value="all">Toàn cây</option>
                   {branchProbe.data?.supported !== false && (
                     <option value="BRANCHES">Theo chi</option>
                   )}

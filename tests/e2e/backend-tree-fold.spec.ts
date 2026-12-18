@@ -196,6 +196,8 @@ async function openFamily(page: Page, multipleTrees = false) {
   });
   await signIn(page, rec);
   await go(page, '/tree');
+  await expect(page.locator('.api-tree-person')).toHaveCount(graph.nodes.length);
+  await page.getByRole('button', { name: 'Thu gọn về 3 đời đầu', exact: true }).click();
   await expect(page.locator('.api-tree-person')).toHaveCount(17);
   await expect(page.locator('.api-tree-fold-note')).toContainText('Đang hiện 3 đời đầu');
   return { graph, traffic };
@@ -273,11 +275,14 @@ test('choosing a generation shows all people and spouses through that generation
     await expect(note).toContainText('Đang hiện đủ ' + generation + ' đời');
   }
   await page.getByRole('button', { name: 'Xóa lọc' }).click();
+  await expect(page.locator('.api-tree-person')).toHaveCount(graph.nodes.length);
+  await page.getByRole('button', { name: 'Thu gọn về 3 đời đầu', exact: true }).click();
   await expect(note).toContainText('Đang hiện 3 đời đầu');
   await expect(page.locator('.api-tree-person')).toHaveCount(17);
+  await page.getByRole('button', { name: 'Chú thích', exact: true }).click();
   await cap.selectOption('4');
   await cap.selectOption('');
-  await expect(note).toContainText('Đang hiện 3 đời đầu');
+  await expect(page.locator('.api-tree-person')).toHaveCount(graph.nodes.length);
   expect(traffic.writes).toEqual([]);
 });
 

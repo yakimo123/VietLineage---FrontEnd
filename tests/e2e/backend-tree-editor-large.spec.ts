@@ -69,9 +69,7 @@ test('500 permitted profiles remain navigable and editable at both zoom limits w
   await signIn(page, rec);
   const started = performance.now();
   await go(page, '/tree');
-  // P1-9: too large to read whole, it opens on Đời 1–3; everyone is one click away.
-  await expect(page.locator('.api-tree-person')).toHaveCount(7);
-  await page.getByRole('button', { name: 'Mở tất cả', exact: true }).click();
+  // The full tree opens by default.
   await expect(page.locator('.api-tree-person')).toHaveCount(500);
   await expect(page.locator('[data-tree-child]')).toHaveCount(499);
   await expect(page.locator('.genealogy-scroll')).not.toHaveAttribute('aria-busy', 'true');
@@ -217,9 +215,7 @@ test('fitting a tree too wide for one screen stops at the smallest zoom and says
   });
   await signIn(page, rec);
   await go(page, '/tree');
-  // P1-9: it opens on Đời 1–3; showing everyone brings back the N6-8 case.
-  await expect(page.locator('.api-tree-person')).toHaveCount(7);
-  await page.getByRole('button', { name: 'Mở tất cả', exact: true }).click();
+  // The full tree opens by default.
   await expect(page.locator('.api-tree-person')).toHaveCount(150);
   await page.getByRole('button', { name: /Vừa màn hình/ }).click();
   // Fitting all 150 would shrink the cards to dots; the view stops at the smallest zoom (30 %).
@@ -302,6 +298,8 @@ test('a tree too large to read opens on three generations and the reader’s own
   await go(page, '/tree');
   const cards = page.locator('.api-tree-person');
   const note = page.locator('.api-tree-fold-note');
+  await expect(cards).toHaveCount(150);
+  await page.getByRole('button', { name: 'Thu gọn về 3 đời đầu', exact: true }).click();
   // Đời 1–3 (7 people) and the 53 people of the reader's own branch, the reader in the middle.
   await expect(cards).toHaveCount(60);
   await expect(note).toContainText('Đang hiện 3 đời đầu và nhánh của bạn');

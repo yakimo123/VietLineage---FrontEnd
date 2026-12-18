@@ -357,7 +357,7 @@ test('owner creates branch from card, expands/collapses nested slices, reconcile
   expect(errors).toEqual([]);
 });
 
-test('tree with anchored active branch auto-opens in 6-generation branch view and owner appoints branch head using leadershipVersion (HTTP 204)', async ({
+test('tree with anchored branches opens in full-tree view until selected and owner appoints branch head using leadershipVersion (HTTP 204)', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -366,9 +366,22 @@ test('tree with anchored active branch auto-opens in 6-generation branch view an
   let headUserId: number | null = null;
   let leadershipVersion = 2;
   let branchVersion = 5;
+  let branchGraphCalls = 0;
   const appointCalls: unknown[] = [];
 
   await serve(page, rec, {
+    'GET /family-trees/3/graph': answer(200, {
+      treeId: 3,
+      version: 25,
+      focusMemberId: null,
+      direction: 'FAMILY',
+      depth: 0,
+      nodes: [node(1, 'Cụ Tổ', 1910), node(9, 'Ông Trưởng Chi', 1940)],
+      edges: [edge(501, 1, 9)],
+      limitReached: false,
+      hasMore: false,
+      completeness: 'SCOPE_COMPLETE',
+    }),
     'GET /clans/3/events/responsible-candidates': answer(
       200,
       paged([{ userId: 90, fullName: 'Nguyễn Đình Minh Quân' }]),
@@ -420,39 +433,50 @@ test('tree with anchored active branch auto-opens in 6-generation branch view an
       branchVersion += 1;
       await route.fulfill({ status: 204, body: '' });
     },
-    'GET /family-trees/3/branch-graph': answer(200, {
-      branchId: null,
-      branchVersion: null,
-      graph: {
-        treeId: 3,
-        version: 25,
-        focusMemberId: null,
-        direction: 'DESCENDANTS',
-        depth: 5,
-        nodes: [node(1, 'Cụ Tổ', 1910), node(9, 'Ông Trưởng Chi', 1940)],
-        edges: [edge(501, 1, 9)],
-        limitReached: false,
-        hasMore: true,
-        completeness: 'SCOPE_COMPLETE',
-      },
-      branches: [
-        {
-          branchId: 14,
-          version: branchVersion,
-          name: 'Chi cả',
-          rootMemberId: 9,
-          parentBranchId: null,
-          collapsed: true,
-          expandable: true,
-        },
-      ],
-    }),
+    'GET /family-trees/3/branch-graph': async (route) => {
+      branchGraphCalls += 1;
+      await route.fulfill({
+        status: 200,
+        json: envelope(200, {
+          branchId: null,
+          branchVersion: null,
+          graph: {
+            treeId: 3,
+            version: 25,
+            focusMemberId: null,
+            direction: 'DESCENDANTS',
+            depth: 5,
+            nodes: [node(1, 'Cụ Tổ', 1910), node(9, 'Ông Trưởng Chi', 1940)],
+            edges: [edge(501, 1, 9)],
+            limitReached: false,
+            hasMore: true,
+            completeness: 'SCOPE_COMPLETE',
+          },
+          branches: [
+            {
+              branchId: 14,
+              version: branchVersion,
+              name: 'Chi cả',
+              rootMemberId: 9,
+              parentBranchId: null,
+              collapsed: true,
+              expandable: true,
+            },
+          ],
+        }),
+      });
+    },
   });
 
   await signIn(page, rec);
   await go(page, '/tree');
 
-  // Auto-switched to Theo chi (thu gọn) showing root + 2 descendant levels (depth=2)
+  const scope = page.getByLabel('Phạm vi hiển thị');
+  await expect(scope).toHaveValue('all');
+  await expect(page.getByText('Ông Trưởng Chi', { exact: true }).first()).toBeVisible();
+  expect(branchGraphCalls).toBe(0);
+  await scope.selectOption('BRANCHES');
+  // Branch view remains available on request.
   await expect(
     page.getByRole('region', { name: 'Phạm vi xem theo chi' }).getByText('Gốc + 2 đời'),
   ).toBeVisible();
@@ -613,6 +637,7 @@ test('manager and branch head remain read-only for branch management, unanchored
   await go(page, '/tree');
 
   // Unanchored branch 19 has NO marker on canvas; SCOPE_COMPLETE + hasMore=true shows honest partial note
+  await page.getByLabel('Phạm vi hiển thị').selectOption('BRANCHES');
   await expect(page.getByText(/Còn phần chưa tải/)).toBeVisible();
   await expect(page.getByRole('button', { name: /Chi chưa gắn gốc/ })).toHaveCount(0);
 
@@ -800,7 +825,7 @@ test('10/12 continuation & root cursor: avoids full-tree snapshot, paginates cur
           focusMemberId: null,
           direction: 'FAMILY',
           depth: 0,
-          nodes: [],
+          nodes: [node(1, 'Cụ Tổ', 1910)],
           edges: [],
           limitReached: false,
           hasMore: false,
@@ -1046,6 +1071,10 @@ test('10/12 continuation & root cursor: avoids full-tree snapshot, paginates cur
   await go(page, '/tree');
 
   // Must NOT load the full 10,000-node /graph snapshot or full /sibling-orders when branch-graph opens!
+  await expect(page.getByLabel('Phạm vi hiển thị')).toHaveValue('all');
+  fullGraphCalls = 0;
+  siblingOrderCalls = 0;
+  await page.getByLabel('Phạm vi hiển thị').selectOption('BRANCHES');
   expect(fullGraphCalls).toBe(0);
   expect(siblingOrderCalls).toBe(0);
 
@@ -1205,6 +1234,7 @@ test('archived connector nodes: member sees “Đã lưu trữ” bridge + conti
 
   await signIn(page, memberRec);
   await go(page, '/tree');
+  await page.getByLabel('Phạm vi hiển thị').selectOption('BRANCHES');
 
   const archivedCard = page.locator('#api-tree-member-50');
   await expect(archivedCard).toBeVisible();
@@ -1343,6 +1373,7 @@ test('archived connector nodes: member sees “Đã lưu trữ” bridge + conti
 
   await signIn(ownerPage, ownerRec);
   await go(ownerPage, '/tree');
+  await ownerPage.getByLabel('Phạm vi hiển thị').selectOption('BRANCHES');
 
   // Owner still sees branch marker `Mở Chi cả` even while root #9 is archived
   await expect(ownerPage.getByRole('button', { name: 'Mở Chi cả' })).toBeVisible();
