@@ -368,7 +368,10 @@ export function collapseAllBranchSlices(state: BranchCanvasState): BranchCanvasS
  * `BackendGraph` (`node.id`, `edge.id`), active member continuations, root cursor, and marker states
  * without synthesizing any relationship edges from `parentBranchId`.
  */
-export function projectBranchCanvas(state: BranchCanvasState): ProjectedBranchCanvas {
+export function projectBranchCanvas(
+  state: BranchCanvasState,
+  focusedMemberId: number | null = null,
+): ProjectedBranchCanvas {
   const nodesById = new Map<number, BackendNode>();
   const edgesById = new Map<number, BackendEdge>();
   const memberSourceSlice = new Map<number, number | null>();
@@ -469,6 +472,29 @@ export function projectBranchCanvas(state: BranchCanvasState): ProjectedBranchCa
     hidden.add(memberId);
     pendingHidden.push(...(childrenByParent.get(memberId) ?? []));
   }
+  // Keep the recorded path to the selected person visible, including a partner
+  // whose lineage card would otherwise be folded away with a closed branch.
+  if (focusedMemberId !== null && nodesById.has(focusedMemberId)) {
+    const parentsByChild = new Map<number, number[]>();
+    const reveal = [focusedMemberId];
+    for (const edge of validEdges) {
+      if (edge.type === 'PARENT_CHILD') {
+        const parents = parentsByChild.get(edge.toMemberId) ?? [];
+        parents.push(edge.fromMemberId);
+        parentsByChild.set(edge.toMemberId, parents);
+      } else if (edge.type === 'SPOUSE' || edge.type === 'PARTNER') {
+        if (edge.fromMemberId === focusedMemberId) reveal.push(edge.toMemberId);
+        if (edge.toMemberId === focusedMemberId) reveal.push(edge.fromMemberId);
+      }
+    }
+    const visited = new Set<number>();
+    for (let index = 0; index < reveal.length; index++) {
+      const id = reveal[index]!;
+      if (visited.has(id)) continue;
+      visited.add(id);
+      if (hidden.delete(id)) reveal.push(...(parentsByChild.get(id) ?? []));
+    }
+  }
   for (const memberId of hidden) nodesById.delete(memberId);
 
   const markersByBranch = new Map<number, ProjectedBranchMarker>();
@@ -500,20 +526,29 @@ export function projectBranchCanvas(state: BranchCanvasState): ProjectedBranchCa
   const collectBaseContinuations = (response: BranchGraphResponse) => {
     const pagedMember = response.expansion?.memberId;
     const pagedKind = response.expansion?.kind;
-    for (const item of response.continuations) {
-      if (!(pagedMember === item.memberId && pagedKind === 'CHILDREN')) {
-        if (item.childrenAfterRelationshipId !== null) {
-          baseChildrenCursors.set(item.memberId, item.childrenAfterRelationshipId);
-        } else if (!baseChildrenCursors.has(item.memberId)) {
-          baseChildrenCursors.set(item.memberId, null);
-        }
+    const byMember = new Map(response.continuations.map((item) => [item.memberId, item]));
+    const mergeCursor = (
+      cursors: Map<number, number | null>,
+      id: number,
+      cursor: number | null,
+    ) => {
+      const previous = cursors.get(id);
+      // A slice with no continuation already contains all relationships of this kind.
+      cursors.set(
+        id,
+        previous === null || cursor === null ? null : Math.min(previous ?? cursor, cursor),
+      );
+    };
+    for (const node of response.graph.nodes) {
+      const item = byMember.get(node.id);
+      // Pagination describes the requested kind through cursorProgress.
+      // An absent entry on that page supplies no evidence for the other kind.
+      if (pagedMember === node.id && !item) continue;
+      if (!(pagedMember === node.id && pagedKind === 'CHILDREN')) {
+        mergeCursor(baseChildrenCursors, node.id, item?.childrenAfterRelationshipId ?? null);
       }
-      if (!(pagedMember === item.memberId && pagedKind === 'PARTNERS')) {
-        if (item.partnersAfterRelationshipId !== null) {
-          basePartnersCursors.set(item.memberId, item.partnersAfterRelationshipId);
-        } else if (!basePartnersCursors.has(item.memberId)) {
-          basePartnersCursors.set(item.memberId, null);
-        }
+      if (!(pagedMember === node.id && pagedKind === 'PARTNERS')) {
+        mergeCursor(basePartnersCursors, node.id, item?.partnersAfterRelationshipId ?? null);
       }
     }
   };
@@ -545,13 +580,17 @@ export function projectBranchCanvas(state: BranchCanvasState): ProjectedBranchCa
     const partnerOverride = state.cursorProgress.get(memberCursorKey(memberId, 'PARTNERS'));
 
     const childrenCursor =
-      childOverride !== undefined
-        ? childOverride.cursor
-        : (baseChildrenCursors.get(memberId) ?? null);
+      baseChildrenCursors.get(memberId) === null
+        ? null
+        : childOverride !== undefined
+          ? childOverride.cursor
+          : (baseChildrenCursors.get(memberId) ?? null);
     const partnersCursor =
-      partnerOverride !== undefined
-        ? partnerOverride.cursor
-        : (basePartnersCursors.get(memberId) ?? null);
+      basePartnersCursors.get(memberId) === null
+        ? null
+        : partnerOverride !== undefined
+          ? partnerOverride.cursor
+          : (basePartnersCursors.get(memberId) ?? null);
 
     if (childrenCursor !== null || partnersCursor !== null) {
       const markerAtNode = markersByRoot.get(memberId);

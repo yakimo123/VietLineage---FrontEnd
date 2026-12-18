@@ -177,6 +177,7 @@ export type UseBranchGraphControllerOptions = {
   treeId: number;
   enabled: boolean;
   focusMemberId: number | null;
+  selectedMemberId?: number | null;
   overviewDepth?: number;
   expandDepth?: number;
   maxNodes?: number;
@@ -196,6 +197,7 @@ export function useBranchGraphController({
   treeId,
   enabled,
   focusMemberId,
+  selectedMemberId = null,
   overviewDepth = DEFAULT_BRANCH_OVERVIEW_DEPTH,
   expandDepth = DEFAULT_BRANCH_EXPAND_DEPTH,
   maxNodes = DEFAULT_BRANCH_MAX_NODES,
@@ -330,8 +332,8 @@ export function useBranchGraphController({
   stateRef.current = effectiveState;
 
   const projected = useMemo(
-    () => (effectiveState ? projectBranchCanvas(effectiveState) : null),
-    [effectiveState],
+    () => (effectiveState ? projectBranchCanvas(effectiveState, selectedMemberId) : null),
+    [effectiveState, selectedMemberId],
   );
   projectedRef.current = projected;
 
