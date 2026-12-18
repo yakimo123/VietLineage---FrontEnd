@@ -587,7 +587,9 @@ export function PlanForm({
 }: Omit<Props, 'trees'> & { item: ImportRequest }) {
   const manifest = item.manifest!;
   const [kind, setKind] = useState<ImportPlan['connection']['type']>(
-    item.plan?.connection.type ?? 'UNRESOLVED',
+    item.plan?.connection.type === 'FOREST'
+      ? 'UNRESOLVED'
+      : (item.plan?.connection.type ?? 'UNRESOLVED'),
   );
   const [customRoot, setCustomRoot] = useState<number | null>(
     item.plan && item.plan.branch.rootSourceMemberId !== item.plan.connection.sourceId
@@ -796,6 +798,7 @@ export function PlanForm({
                   value={evidenceId}
                   defaultChecked={
                     item.plan?.connection.type !== 'UNRESOLVED' &&
+                    item.plan?.connection.type !== 'FOREST' &&
                     item.plan?.connection.evidenceIds.includes(evidenceId)
                   }
                 />{' '}

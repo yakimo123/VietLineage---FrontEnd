@@ -293,6 +293,34 @@
 .import-tree-person.import-person-reused {
   color: #173e2b;
 }
+
+.import-tree-person.import-person-reused {
+  background: linear-gradient(90deg, #fffaf0 0%, #fffaf0 50%, #dcefd4 50%, #dcefd4 100%) !important;
+}
+.import-tree-person:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.import-match-review {
+  margin-block: 20px;
+  padding: 16px;
+  border: 1px solid #c7cdbd;
+  border-radius: 12px;
+  background: #fffaf0;
+}
+.import-match-panel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 16px;
+  border: 0;
+}
+.import-tree-person.import-person-review {
+  border: 3px solid #946022 !important;
+}
+.import-match-panel .card {
+  padding: 16px;
+}
 .import-tree-person.import-person-new .tree-person-copy strong,
 .import-tree-person.import-person-reused .tree-person-copy strong {
   color: #173e2b;
