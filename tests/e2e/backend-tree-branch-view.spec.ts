@@ -99,7 +99,7 @@ function giapSlice() {
   return { nodes, edges };
 }
 
-async function openBranchView(page: Page) {
+async function openBranchView(page: Page, viewport?: { width: number; height: number }) {
   const rec = recording('owner');
   const overview = graph(
     [founder, ...sons, ...grandsons],
@@ -143,6 +143,7 @@ async function openBranchView(page: Page) {
     }),
   });
   await signIn(page, rec);
+  if (viewport) await page.setViewportSize(viewport);
   await go(page, '/tree');
   await expect(page.getByRole('region', { name: 'Phạm vi xem theo chi' })).toBeVisible();
   await expect(page.locator('.api-tree-person')).toHaveCount(4);
@@ -153,6 +154,33 @@ async function drawingBox(page: Page) {
   return { top: box.y, bottom: Math.min(box.y + box.height, 720) };
 }
 
+for (const [width, height, top] of [
+  [1280, 720, 250],
+  [1366, 768, 250],
+  [1093, 614, 300],
+  [1024, 768, 345],
+  [390, 844, 560],
+] as const) {
+  test(`the branch controls leave room for the drawing at ${width}px`, async ({ page }, info) => {
+    await openBranchView(page, { width, height });
+    const canvas = page.locator('.genealogy-scroll');
+    const initialY = (await canvas.boundingBox())!.y;
+    expect(initialY).toBeLessThanOrEqual(top);
+    for (const name of ['Tùy chọn hiển thị', 'Chú thích']) {
+      const control = page.getByRole('button', { name, exact: true });
+      await control.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('.api-tree-popover:popover-open')).toBeVisible();
+      expect((await canvas.boundingBox())!.y).toBe(initialY);
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Escape');
+      await expect(control).toBeFocused();
+    }
+    await expectNoSideScroll(page);
+    await page.screenshot({ path: info.outputPath(`tree-branch-${width}x${height}.png`) });
+  });
+}
+
 test('the branch view leaves the drawing room to read at 1280×720', async ({ page }) => {
   await openBranchView(page);
   const { top, bottom } = await drawingBox(page);
@@ -160,7 +188,7 @@ test('the branch view leaves the drawing room to read at 1280×720', async ({ pa
   await expectNoSideScroll(page);
   await expectPlainWords(page, 'branch view');
   // The depth lists are one link away; the summary line already says the depth.
-  const depth = page.locator('.api-branch-options > summary');
+  const depth = page.getByRole('button', { name: 'Tùy chọn hiển thị' });
   await expect(page.getByLabel('Độ sâu tổng quan theo chi')).toBeHidden();
   await depth.click();
   await expect(page.getByLabel('Độ sâu tổng quan theo chi')).toHaveValue('2');
@@ -202,14 +230,13 @@ test('the branch bar stays two rows high and folds every branch back with one ac
   await page.getByRole('button', { name: 'Mở Chi Giáp' }).click();
   await expect(page.getByRole('button', { name: 'Thu gọn Chi Giáp' })).toBeVisible();
   await expect(page.locator('.api-tree-person')).toHaveCount(36);
-  const summary = page.locator('.api-branch-scope-summary');
-  await expect(summary).toContainText('Đang mở 1 chi');
   const bar = page.getByRole('region', { name: 'Phạm vi xem theo chi' });
+  await expect(bar).toContainText('1 chi đang mở');
   // Two rows: the summary, then the shortcuts with the moves between branches.
   const rows = await bar.evaluate((element) => element.getBoundingClientRect().height);
   expect(rows).toBeLessThanOrEqual(96);
-  await bar.locator('summary').click();
+  await bar.getByRole('button', { name: 'Tùy chọn hiển thị' }).click();
   await bar.getByRole('button', { name: 'Thu gọn tất cả chi' }).click();
   await expect(page.locator('.api-tree-person')).toHaveCount(4);
-  await expect(summary).not.toContainText('Đang mở');
+  await expect(bar).not.toContainText('chi đang mở');
 });

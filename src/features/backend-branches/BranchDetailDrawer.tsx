@@ -172,6 +172,15 @@ export function BranchDetailDrawer({
   });
 
   const branch = detail.data;
+  const grantBlocker = !branch
+    ? null
+    : branch.status !== 'ACTIVE'
+      ? 'Khôi phục chi trước khi cấp quyền.'
+      : !branch.headUserId
+        ? 'Bổ nhiệm trưởng chi trước khi cấp quyền.'
+        : !branch.rootMemberId
+          ? 'Chọn người gốc của chi trước khi cấp quyền.'
+          : null;
   const rootPerson = branch?.rootMemberId
     ? people.find((item) => item.id === branch.rootMemberId)
     : undefined;
@@ -389,37 +398,53 @@ export function BranchDetailDrawer({
             {owner && (
               <section className="api-branch-section" aria-label="Quyền quản lý trưởng chi">
                 <h4>Quyền quản lý trưởng chi</h4>
-                <p>
-                  Cho phép trưởng chi sửa gia phả, tạo sự kiện và gửi thông báo trong phạm vi chi
-                  được giao.
-                </p>
-                <Badge tone={branch.managementEnabled ? 'green' : 'neutral'}>
-                  {branch.managementEnabled ? 'Đã cấp quyền' : 'Chưa cấp quyền'}
-                </Badge>
                 {branch.managementEnabled === undefined ? (
-                  <p>Tính năng cấp quyền trưởng chi đang hoàn thiện.</p>
+                  <div className="api-branch-item-actions">
+                    <span>Chưa xác định được quyền quản lý của trưởng chi.</span>
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      disabled={detail.isFetching}
+                      onClick={() => void detail.refetch()}
+                    >
+                      {detail.isFetching ? 'Đang tải…' : 'Tải lại'}
+                    </button>
+                  </div>
                 ) : (
-                  <button
-                    type="button"
-                    className="button button-secondary"
-                    disabled={
-                      managementMutation.isPending ||
-                      appointMutation.isPending ||
-                      lifecycleMutation.isPending ||
-                      (!branch.managementEnabled &&
-                        (!branch.headUserId || !branch.rootMemberId || branch.status !== 'ACTIVE'))
-                    }
-                    onClick={() => managementMutation.mutate(branch)}
-                  >
-                    {managementMutation.isPending
-                      ? 'Đang lưu…'
-                      : branch.managementEnabled
-                        ? 'Thu hồi quyền quản lý'
-                        : 'Cấp quyền quản lý'}
-                  </button>
+                  <>
+                    <div className="api-branch-item-actions">
+                      <Badge tone={branch.managementEnabled ? 'green' : 'neutral'}>
+                        {branch.managementEnabled ? 'Đã cấp quyền' : 'Chưa cấp quyền'}
+                      </Badge>
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        disabled={
+                          managementMutation.isPending ||
+                          appointMutation.isPending ||
+                          lifecycleMutation.isPending ||
+                          (!branch.managementEnabled && !!grantBlocker)
+                        }
+                        onClick={() => managementMutation.mutate(branch)}
+                      >
+                        {managementMutation.isPending
+                          ? 'Đang lưu…'
+                          : branch.managementEnabled
+                            ? 'Thu hồi quyền quản lý'
+                            : 'Cấp quyền quản lý'}
+                      </button>
+                    </div>
+                    <div>
+                      {grantBlocker ??
+                        (branch.managementEnabled
+                          ? 'Trưởng chi có thể tạo và sửa sự kiện của chi này trong mục Sự kiện.'
+                          : 'Sau khi được cấp quyền, trưởng chi có thể tạo và sửa sự kiện của chi này.')}
+                    </div>
+                    <small className="muted">
+                      Khi đổi trưởng chi hoặc đổi gốc chi, chủ dòng họ cần cấp lại quyền.
+                    </small>
+                  </>
                 )}
-                {!branch.headUserId && <p>Bổ nhiệm trưởng chi trước khi cấp quyền.</p>}
-                <p>Khi đổi trưởng chi hoặc đổi gốc chi, chủ dòng họ cần cấp lại quyền.</p>
                 {managementMutation.isError && (
                   <WorkspaceProblem
                     error={managementMutation.error}

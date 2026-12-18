@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -50,7 +50,9 @@ import {
 } from './queries';
 import { SuccessionAccountField } from './SuccessionAccountField';
 import { SuccessionRequestDetailPanel } from './SuccessionRequestDetailPanel';
+import { SuccessionCasePage } from './SuccessionCasePage';
 import './api-succession.css';
+import { formatCommitteeDay } from '@/features/backend-admin/committee-text';
 
 const successionTabs = [
   { key: 'requests', label: 'Hồ sơ chuyển giao' },
@@ -67,7 +69,21 @@ function parsePositiveParam(value: string | null): number | null {
 }
 
 export function ApiSuccessionPage() {
-  const { isOwner } = useActiveClan();
+  const { clanId, isOwner } = useActiveClan();
+  const [params] = useSearchParams();
+  const planId = parsePositiveParam(params.get('openPlanId'));
+  const branchId = parsePositiveParam(params.get('branchId'));
+  const requestId = parsePositiveParam(params.get('requestId'));
+  if (planId && !requestId)
+    return (
+      <OpenNotifiedPlan
+        key={`${clanId}:${planId}:${branchId}`}
+        planId={planId}
+        branchId={branchId}
+      />
+    );
+  if (requestId && isOwner !== true)
+    return <SuccessionCasePage key={`${clanId}:${requestId}`} requestId={requestId} />;
   if (isOwner !== true) {
     return (
       <EmptyState
@@ -77,6 +93,67 @@ export function ApiSuccessionPage() {
     );
   }
   return <ApiSuccessionPageContent />;
+}
+
+function OpenNotifiedPlan({ planId, branchId }: { planId: number; branchId: number | null }) {
+  const { clan, clanId, userId, isOwner } = useActiveClan();
+  const navigate = useNavigate();
+  const [, setParams] = useSearchParams();
+  const planQuery = useSuccessionDesignation(clanId, branchId, true);
+  const directory = useSuccessionAccountDirectory(clanId, false, []);
+  const plan = planQuery.data;
+  const accepted =
+    plan &&
+    !plan.revoked &&
+    plan.id === planId &&
+    (plan.branchId ?? null) === branchId &&
+    (plan.primaryUserId === directory.me
+      ? plan.primaryAccepted
+      : plan.backupUserId === directory.me && plan.backupAccepted);
+  return (
+    <div className="api-succession-page">
+      <header className="api-succession-header">
+        <div>
+          <h1>Mở hồ sơ chuyển giao</h1>
+          <p>{clan.name}</p>
+        </div>
+        <Link className="button button-secondary" to="/notifications">
+          Về Thông báo
+        </Link>
+      </header>
+      {!planQuery.isFetchedAfterMount && !planQuery.isError ? (
+        <WorkspaceSkeleton rows={2} label="Đang kiểm tra chỉ định…" />
+      ) : planQuery.isError ? (
+        <WorkspaceProblem
+          error={planQuery.error}
+          scope="chỉ định kế nhiệm"
+          retry={() => void planQuery.refetch()}
+        />
+      ) : accepted ? (
+        <OpenSuccessionRequestDialog
+          clanId={clanId}
+          userId={userId}
+          me={directory.me}
+          isOwner={isOwner === true}
+          branches={[]}
+          initialBranchId={branchId}
+          initialPlan={plan}
+          notifiedCandidateId={directory.me}
+          options={directory.options}
+          labelOf={directory.labelOf}
+          onClose={() => void navigate('/notifications', { replace: true })}
+          onCreated={(created) =>
+            setParams({ clanId: String(clanId), requestId: String(created.id) }, { replace: true })
+          }
+        />
+      ) : (
+        <EmptyState
+          title="Chỉ định không còn khả dụng"
+          description="Hãy kiểm tra lại thông báo và phản hồi chỉ định hiện tại."
+        />
+      )}
+    </div>
+  );
 }
 
 function ApiSuccessionPageContent() {
@@ -95,6 +172,15 @@ function ApiSuccessionPageContent() {
       : 'requests';
 
   const tabGlide = useGlide<HTMLDivElement>(tab);
+  const keyboardTarget = useRef<TabKey | null>(null);
+  useEffect(() => {
+    if (keyboardTarget.current !== tab) return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(`succession-tab-${tab}`)?.focus({ preventScroll: true });
+      keyboardTarget.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [tab]);
   const [requestPage, setRequestPage] = useState(0);
   const [noticePage, setNoticePage] = useState(0);
   const [scopeFilter, setScopeFilter] = useState<string>('all');
@@ -186,8 +272,11 @@ function ApiSuccessionPageContent() {
     if (next === null || event.ctrlKey || event.altKey || event.metaKey) return;
     event.preventDefault();
     const target = successionTabs[next]!;
-    chooseTab(target.key);
-    requestAnimationFrame(() => document.getElementById(`succession-tab-${target.key}`)?.focus());
+    document.getElementById(`succession-tab-${target.key}`)?.focus({ preventScroll: true });
+    if (target.key !== tab) {
+      keyboardTarget.current = target.key;
+      chooseTab(target.key);
+    }
   };
 
   const handleOwnershipChanged = () => {
@@ -215,9 +304,8 @@ function ApiSuccessionPageContent() {
           </div>
           <h1>Kế nhiệm & chuyển giao dự phòng</h1>
           <p>
-            Thiết lập người kế nhiệm trước hoặc mở hồ sơ chuyển giao quyền chủ dòng họ và chức danh
-            đứng đầu chi với minh chứng riêng tư, 2 xác nhận độc lập từ hội đồng và 14 ngày chờ phản
-            đối.
+            Bản chỉ định ghi trước người kế nhiệm. Hồ sơ ghi lại đề nghị chuyển giao và minh chứng
+            riêng tư. Hội đồng đương nhiệm kiểm tra hồ sơ trước thời hạn phản đối 14 ngày.
           </p>
         </div>
         <div className="inline-actions">
@@ -258,7 +346,7 @@ function ApiSuccessionPageContent() {
           </strong>
           <small>
             {council.currentTerm
-              ? `${council.currentTerm.termName} (${council.currentTerm.termStartDate} – ${council.currentTerm.termEndDate})`
+              ? `${council.currentTerm.termName} (${formatCommitteeDay(council.currentTerm.termStartDate)} – ${formatCommitteeDay(council.currentTerm.termEndDate)})`
               : 'Chưa có nhiệm kỳ đương nhiệm'}
           </small>
         </article>
@@ -274,7 +362,7 @@ function ApiSuccessionPageContent() {
 
       <div
         ref={tabGlide.ref}
-        className="admin-status-tabs api-succession-tabs"
+        className="api-succession-tabs"
         role="tablist"
         aria-label="Khu vực kế nhiệm và chuyển giao dự phòng"
       >
@@ -1322,6 +1410,7 @@ function OpenSuccessionRequestDialog({
   branches,
   initialBranchId,
   initialPlan,
+  notifiedCandidateId,
   options,
   labelOf,
   onClose,
@@ -1334,6 +1423,7 @@ function OpenSuccessionRequestDialog({
   branches: readonly ClanBranchOption[];
   initialBranchId: number | null;
   initialPlan?: SuccessionPlan | null;
+  notifiedCandidateId?: number;
   options: readonly KnownClanAccount[];
   labelOf: (userId?: number | null) => KnownClanAccount;
   onClose: () => void;
@@ -1353,7 +1443,9 @@ function OpenSuccessionRequestDialog({
 
   const [usePlanMode, setUsePlanMode] = useState<boolean>(true);
   const [manualPlanId, setManualPlanId] = useState<string>('');
-  const [candidateUserId, setCandidateUserId] = useState<number | null>(null);
+  const [candidateUserId, setCandidateUserId] = useState<number | null>(
+    notifiedCandidateId ?? null,
+  );
   const [triggerType, setTriggerType] = useState<SuccessionTrigger>('UNREACHABLE');
   const [description, setDescription] = useState('');
 
@@ -1437,7 +1529,7 @@ function OpenSuccessionRequestDialog({
           <select
             className="select"
             value={branchId === null ? 'clan' : String(branchId)}
-            disabled={createMutation.isPending}
+            disabled={createMutation.isPending || notifiedCandidateId !== undefined}
             onChange={(event) => {
               const next = event.target.value === 'clan' ? null : Number(event.target.value);
               setBranchId(next);
@@ -1445,6 +1537,9 @@ function OpenSuccessionRequestDialog({
             }}
           >
             <option value="clan">Chủ dòng họ (toàn hệ thống)</option>
+            {notifiedCandidateId !== undefined && branchId !== null && (
+              <option value={branchId}>Chức danh đứng đầu chi được chỉ định</option>
+            )}
             {branches
               .filter((b) => Boolean(b.headUserId))
               .map((branch) => (
@@ -1467,7 +1562,7 @@ function OpenSuccessionRequestDialog({
               <select
                 className="select"
                 value={selectedPlanNomineeId ?? ''}
-                disabled={createMutation.isPending}
+                disabled={createMutation.isPending || notifiedCandidateId !== undefined}
                 onChange={(event) => setCandidateUserId(Number(event.target.value))}
               >
                 {livePlan.primaryAccepted && (

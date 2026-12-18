@@ -31,6 +31,7 @@ import {
 import { ApiError } from '@/shared/api/client';
 import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { RelationshipSaveNotice } from '@/features/backend-genealogy/RelationshipReview';
+import { CrossTreeLinks } from '@/features/backend-genealogy/CrossTreeLinks';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import { MemberMediaSection } from '@/features/backend-heritage/MemberMediaSection';
 import { ProfileShareDialog } from '@/features/backend-profile-share/ProfileShareButton';
@@ -230,9 +231,10 @@ export function ApiMemberDetailPage() {
 }
 
 function MemberProfile({ member, treeId }: { member: NativeMember; treeId: number }) {
-  const { clan, tree, isOwner, canManageMemberProfiles, refresh } = useActiveClan();
+  const { clan, tree, trees, isOwner, canManageMemberProfiles, refresh } = useActiveClan();
   const owner = isOwner === true;
   const warm = useMemberIntent();
+  const { hash } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   // Only the owner can open an archived profile; its family links are kept but left out of the tree.
   const facts = useTreeFacts(treeId, member.archived);
@@ -261,6 +263,13 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
     if (shareRequested) setShareOpen(true);
   }, [shareRequested]);
   useEffect(() => {
+    if (hash !== '#cross-tree-links') return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById('cross-tree-links')?.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hash, member.id, tab]);
+  useEffect(() => {
     if (searchParams.get('tab') !== 'story') return;
     const frame = requestAnimationFrame(() => {
       document
@@ -280,6 +289,12 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
   );
   const derived = facts.facts?.generations.of.get(member.id);
   const generation = member.generationLevel ?? derived;
+  const relativeGeneration = (id: number) => {
+    const other = facts.facts?.generations.of.get(id);
+    if (other === undefined || derived === undefined || generation === undefined) return null;
+    const adjusted = generation + other - derived;
+    return adjusted > 0 ? `Đời ${adjusted}` : null;
+  };
   const parents = relatives.filter(
     (item) => item.label.startsWith('Cha') || item.label.startsWith('Mẹ'),
   );
@@ -329,9 +344,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                 {compact
                   ? lifeYears(relative.node)
                   : [
-                      facts.facts?.generations.of.get(relative.node.id)
-                        ? `Đời ${facts.facts.generations.of.get(relative.node.id)}`
-                        : null,
+                      relativeGeneration(relative.node.id),
                       lifeYears(relative.node),
                       relative.node.archived ? 'Đã lưu trữ' : null,
                     ]
@@ -708,6 +721,9 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                 </h2>
                 {relativeCards()}
               </section>
+              {trees.length > 1 && !member.archived && (
+                <CrossTreeLinks member={member} treeId={treeId} tree={facts} />
+              )}
             </div>
             <aside className="member-detail-aside">
               <section className="card member-section member-facts">

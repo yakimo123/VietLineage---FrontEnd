@@ -337,14 +337,14 @@ fieldset:disabled .privacy-visibility-option {
   gap: 8px;
   margin: 18px 0 0;
 }
-.api-settings-danger {
+.api-settings-page .api-settings-danger {
   border-color: rgb(116 20 23 / 24%);
   background: linear-gradient(180deg, #fffdf9 0%, #fdf7f5 100%);
 }
 .api-settings-danger .privacy-section-heading h2 {
   color: var(--danger);
 }
-.api-settings-danger-icon {
+span.api-settings-danger-icon {
   background: var(--danger-soft);
   color: var(--danger);
 }

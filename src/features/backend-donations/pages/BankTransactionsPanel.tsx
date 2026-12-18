@@ -165,8 +165,8 @@ export function BankTransactionsPanel({
                     {item.content ? `Nội dung: ${item.content}` : 'Không có nội dung chuyển khoản'}
                   </span>
                   <small>
-                    {credit ? 'Tiền vào' : 'Tiền ra'} · {formatServerDateTime(item.bankOccurredAt)}{' '}
-                    ·{' '}
+                    {credit ? 'Tiền vào' : 'Tiền ra'} ·{' '}
+                    {formatServerDateTime(item.bankOccurredAt, 'vietnam')} ·{' '}
                     <span className={`sepay-transaction-status is-${item.status.toLowerCase()}`}>
                       {statusLabels[item.status]}
                     </span>

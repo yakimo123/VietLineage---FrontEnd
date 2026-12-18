@@ -21,6 +21,7 @@ import {
 import { Badge, SavedMark } from '@/shared/ui';
 import { ApiError, isServiceOutage, isUnavailableFeature } from '@/shared/api/client';
 import { checkImage, uploadImage } from '@/shared/api/image-upload';
+import { readImageFile } from '@/shared/lib/image-file';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { useSession } from '@/features/auth/session';
 import { passwordSchema } from '@/features/auth/schemas';
@@ -200,7 +201,7 @@ function ProfileSection({
   });
   const choose = async (file?: File) => {
     if (!file) return;
-    const issue = checkImage(file, 'USER_AVATAR');
+    const issue = file.size ? checkImage(file, 'USER_AVATAR') : null;
     if (issue) {
       setProblem(issue);
       return;
@@ -208,6 +209,7 @@ function ProfileSection({
     setProblem('');
     setUploading(true);
     try {
+      await readImageFile(file);
       setAvatar(await uploadImage(file, 'USER_AVATAR'));
     } catch (error) {
       setProblem(

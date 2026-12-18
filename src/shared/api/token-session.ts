@@ -11,6 +11,7 @@ type TokenSession = TokenPair & { epoch: number; expiresAt: number; cookieAccoun
 let epoch = 0;
 let current: TokenSession | null = null;
 export const API_SESSION_ENDED = 'vietlineage:api-session-ended';
+export type SessionEndReason = 'cleared' | 'expired';
 
 /** Access tokens and any fallback refresh tokens stay in memory. */
 export function beginTokenSession(tokens: TokenPair, cookieAccount?: string) {
@@ -47,9 +48,10 @@ export function endSharedCookieSession(currentAccount: string | null) {
   if (current?.cookieAccount && current.cookieAccount !== currentAccount)
     endTokenSession(current.epoch);
 }
-export function endTokenSession(expectedEpoch = epoch) {
+export function endTokenSession(expectedEpoch = epoch, reason: SessionEndReason = 'cleared') {
   if (epoch !== expectedEpoch) return;
   current = null;
   epoch += 1;
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event(API_SESSION_ENDED));
+  if (typeof window !== 'undefined')
+    window.dispatchEvent(new CustomEvent(API_SESSION_ENDED, { detail: reason }));
 }

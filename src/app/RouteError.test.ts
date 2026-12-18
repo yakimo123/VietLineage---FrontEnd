@@ -10,6 +10,7 @@ describe('RouteError chunk load detection (N1)', () => {
     ).toBe(true);
     expect(isChunkLoadError(new Error('Importing a module script failed.'))).toBe(true);
     expect(isChunkLoadError(new Error('ChunkLoadError: Loading chunk 12 failed'))).toBe(true);
+    expect(isChunkLoadError(new Error('Unable to preload CSS for /assets/events.css'))).toBe(true);
     expect(isChunkLoadError(new Error('Normal application error'))).toBe(false);
   });
 });

@@ -290,7 +290,7 @@ function EntryDetail({
       <dl className="finance-cash-facts">
         <div>
           <dt>Ngày giờ</dt>
-          <dd>{formatServerDateTime(entry.occurredAt) ?? 'Chưa rõ'}</dd>
+          <dd>{formatServerDateTime(entry.occurredAt, 'vietnam') ?? 'Chưa rõ'}</dd>
         </div>
         <div>
           <dt>Người ghi</dt>

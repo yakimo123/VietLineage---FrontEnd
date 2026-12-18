@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, Search, UserRound, X } from 'lucide-react';
 import { Avatar } from '@/shared/ui';
 import type { BackendNode } from '@/features/backend-workspace/model';
@@ -81,6 +81,13 @@ export function MemberPicker({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
+  const cancelClose = () => window.clearTimeout(closeTimer.current);
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimer.current = window.setTimeout(() => setOpen(false), 120);
+  };
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
   const selected = people.find((node) => node.id === value) ?? null;
   const matches = useMemo(() => {
     const blocked = new Set(exclude);
@@ -112,11 +119,13 @@ export function MemberPicker({
       .slice(0, 8);
   }, [people, exclude, query, prefer, generations, search, variant]);
   const choose = (node: BackendNode | null) => {
+    cancelClose();
     onChange(node?.id ?? null);
     setQuery('');
     setOpen(false);
   };
   const openPicker = () => {
+    cancelClose();
     // Choosing an option or pressing Escape leaves focus on the input. A later click must
     // reopen it too; relying only on focus leaves the card variant closed and read-only.
     if (!open) {
@@ -216,8 +225,9 @@ export function MemberPicker({
               readOnly={!open}
               onFocus={openPicker}
               onClick={openPicker}
-              onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+              onBlur={scheduleClose}
               onChange={(event) => {
+                cancelClose();
                 setQuery(event.target.value);
                 search?.onQuery(event.target.value);
                 setActive(0);
@@ -262,8 +272,9 @@ export function MemberPicker({
             value={open ? query : (selected?.fullName ?? '')}
             onFocus={openPicker}
             onClick={openPicker}
-            onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+            onBlur={scheduleClose}
             onChange={(event) => {
+              cancelClose();
               setQuery(event.target.value);
               setActive(0);
               setOpen(true);
@@ -303,8 +314,9 @@ export function MemberPicker({
           value={open ? query : (selected?.fullName ?? '')}
           onFocus={openPicker}
           onClick={openPicker}
-          onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+          onBlur={scheduleClose}
           onChange={(event) => {
+            cancelClose();
             setQuery(event.target.value);
             search?.onQuery(event.target.value);
             setActive(0);

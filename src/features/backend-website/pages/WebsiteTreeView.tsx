@@ -23,9 +23,12 @@ import { filterTreeGraph } from '@/features/backend-genealogy/tree-filter';
 import { ApiFamilyCanvas, memberDomId } from '@/features/backend-genealogy/ApiFamilyCanvas';
 import { TreeDirectoryView } from '@/features/backend-genealogy/TreeDirectoryView';
 import { TreeKinshipBar } from '@/features/backend-genealogy/TreeKinshipBar';
+import type { BackendEdge } from '@/features/backend-workspace/model';
 import { WebsiteMemberView } from './WebsiteMemberView';
 import '@/features/genealogy/genealogy.css';
 import '@/features/backend-genealogy/api-tree.css';
+
+const noEdges: BackendEdge[] = [];
 
 export function WebsiteTreeView({
   memberId,
@@ -42,7 +45,7 @@ export function WebsiteTreeView({
   const trees =
     selectedTreeIds === null
       ? clanTrees
-      : clanTrees.filter((item) => selectedTreeIds.includes(item.id));
+      : selectedTreeIds.flatMap((id) => clanTrees.filter((item) => item.id === id));
   const tree = trees.find((item) => item.id === currentTree?.id) ?? trees[0];
   const treeId = tree?.id;
   const graph = useTreeGraph(treeId, null);
@@ -479,6 +482,7 @@ export function WebsiteTreeView({
             userId={userId}
             treeId={treeId}
             nodes={sortedNodes}
+            edges={graph.data?.edges ?? noEdges}
             generations={numbered}
             fromId={kinshipFrom}
             toId={kinshipTo}

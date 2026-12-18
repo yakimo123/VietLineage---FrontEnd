@@ -66,7 +66,11 @@ export function useClanBranches(trees: readonly BackendTree[]) {
   }, [queries, trees]);
 }
 
-export function useSuccessionDesignation(clanId: number, branchId: number | null) {
+export function useSuccessionDesignation(
+  clanId: number,
+  branchId: number | null,
+  freshOnMount = false,
+) {
   const { userId } = useApiClan();
   return useQuery({
     queryKey: successionKeys.designation(userId, clanId, branchId),
@@ -82,6 +86,7 @@ export function useSuccessionDesignation(clanId: number, branchId: number | null
     },
     retry: false,
     staleTime: 15_000,
+    refetchOnMount: freshOnMount ? 'always' : true,
   });
 }
 
@@ -95,12 +100,17 @@ export function useSuccessionRequests(clanId: number, page = 0, size = 20) {
   });
 }
 
-export function useSuccessionRequestDetail(clanId: number, requestId: number | null) {
+export function useSuccessionRequestDetail(
+  clanId: number,
+  requestId: number | null,
+  freshOnMount = false,
+) {
   const { userId } = useApiClan();
   return useQuery({
     queryKey: successionKeys.request(userId, clanId, requestId ?? 0),
     queryFn: ({ signal }) => successionRepository.requestDetail(clanId, requestId!, signal),
     enabled: requestId !== null && requestId > 0,
+    refetchOnMount: freshOnMount ? 'always' : true,
     retry: false,
     staleTime: 10_000,
   });

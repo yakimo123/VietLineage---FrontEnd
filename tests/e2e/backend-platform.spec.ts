@@ -41,7 +41,7 @@ test('platform admin creates, edits and disables a website theme', async ({ page
       return route.fulfill({ status: 200, json: envelope(200, theme) });
     },
   });
-  await page.getByRole('tab', { name: 'Theme website', exact: true }).click();
+  await page.getByRole('tab', { name: 'Mẫu trang dòng họ', exact: true }).click();
   await expect(page.getByRole('table', { name: 'Danh sách theme website' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('website-themes-1280x720.png') });
   await page.getByRole('button', { name: 'Tạo theme', exact: true }).click();
@@ -600,7 +600,7 @@ test('a confirmed administrator reads the figures and locks an account with a re
 
 test('clans show their plan, the catalogue and the log are worded plainly', async ({ page }) => {
   const { traffic, errors } = await openConsole(page);
-  await page.getByRole('tab', { name: 'Dòng họ' }).click();
+  await page.getByRole('tab', { name: 'Dòng họ', exact: true }).click();
   await page.getByRole('button', { name: 'Xem Dòng họ Lê Đình', exact: true }).click();
   const clan = page.getByRole('dialog', { name: 'Dòng họ Lê Đình' });
   await expect(clan).toContainText('Mã dòng họLEDINH');
@@ -635,7 +635,9 @@ test('clans show their plan, the catalogue and the log are worded plainly', asyn
   await expect(page.locator('.api-platform-table tbody tr')).toContainText([
     'Đổi trạng thái tài khoản',
   ]);
-  await page.getByLabel('Từ ngày').fill('2026-10-01');
+  await page.getByLabel('Từ ngày: ngày', { exact: true }).fill('01');
+  await page.getByLabel('Từ ngày: tháng', { exact: true }).fill('10');
+  await page.getByLabel('Từ ngày: năm', { exact: true }).fill('2026');
   await expect
     .poll(() =>
       traffic.calls
@@ -834,11 +836,11 @@ test('a plan is created with a checked code and changed through a preview', asyn
   await edit.getByLabel('Giá (đồng)').fill('3000');
   await edit.getByLabel('Lý do thay đổi').selectOption('PRICING_UPDATE');
   await edit.getByRole('button', { name: 'Xem trước thay đổi' }).click();
-  await expect(edit.getByRole('alert')).toHaveText('Gói đang bán cần giá từ 5 000 ₫.');
+  await expect(edit.getByRole('alert')).toHaveText('Gói đang bán cần giá từ 5 000 đ.');
   await edit.getByLabel('Giá (đồng)').fill('15000');
   await edit.getByRole('button', { name: 'Xem trước thay đổi' }).click();
   const review = edit.locator('.api-platform-review');
-  await expect(review).toContainText('Giá12.000 ₫ → 15.000 ₫');
+  await expect(review).toContainText('Giá12.000 đ → 15.000 đ');
   await expect(review).toContainText('Chỉ áp dụng cho đơn mua mới');
   await edit.getByRole('button', { name: 'Lưu gói' }).click();
   await expect(
@@ -852,7 +854,7 @@ test('a plan is created with a checked code and changed through a preview', asyn
     saleEnabled: true,
     reasonCode: 'PRICING_UPDATE',
   });
-  await expect(page.getByRole('table', { name: 'Các gói', exact: true })).toContainText('15.000 ₫');
+  await expect(page.getByRole('table', { name: 'Các gói', exact: true })).toContainText('15.000 đ');
 
   // An older price comes back through the same review.
   await page.getByRole('button', { name: 'Lịch sử gói Gói 30 ngày' }).click();
@@ -860,7 +862,7 @@ test('a plan is created with a checked code and changed through a preview', asyn
   const rows = history.locator('.api-platform-history li');
   await expect(rows).toHaveCount(2);
   await rows.nth(1).getByRole('button', { name: 'Đưa về lần sửa này' }).click();
-  await expect(history.locator('.api-platform-review')).toContainText('Giá15.000 ₫ → 10.000 ₫');
+  await expect(history.locator('.api-platform-review')).toContainText('Giá15.000 đ → 10.000 đ');
   await history.getByRole('button', { name: 'Xác nhận đưa về' }).click();
   await expect(
     page.getByRole('status').filter({ hasText: 'Đã đưa gói về lần sửa đã chọn.' }),
@@ -1002,7 +1004,7 @@ for (const target of ['settings', 'plan'] as const) {
       await opener.click();
       await review();
       await expect(dialog.locator('.api-platform-review')).toContainText(
-        settings ? '120 →' : '18.000 ₫ →',
+        settings ? '120 →' : '18.000 đ →',
       );
       expect(traffic.writes.at(-1)!.body).toMatchObject({ version: settings ? 4 : 3 });
       expect(traffic.writes.some((call) => call.method === 'PATCH')).toBe(false);
@@ -1063,7 +1065,7 @@ test('invalid catalogue rows stay readable without hiding valid plans or inventi
   const history = page.getByRole('dialog', { name: 'Gói LEGACY_NULL', exact: true });
   await expect(history).toContainText('Điều khoản hiện tại của gói chưa hợp lệ');
   await expect(history.locator('.api-platform-history li')).toHaveCount(1);
-  await expect(history).toContainText('Giá: 12.000 ₫');
+  await expect(history).toContainText('Giá: 12.000 đ');
   await expect(history.getByRole('button', { name: 'Đưa về lần sửa này' })).toHaveCount(0);
   await expect(history.getByText('Đang dùng', { exact: true })).toHaveCount(0);
   expect(traffic.writes).toHaveLength(0);
@@ -1073,7 +1075,7 @@ test('invalid catalogue rows stay readable without hiding valid plans or inventi
   await editor.getByLabel('Giá (đồng)').fill('15000');
   await editor.getByLabel('Lý do thay đổi').selectOption('PRICING_UPDATE');
   await editor.getByRole('button', { name: 'Xem trước thay đổi' }).click();
-  await expect(editor.locator('.api-platform-review')).toContainText('Giá12.000 ₫ → 15.000 ₫');
+  await expect(editor.locator('.api-platform-review')).toContainText('Giá12.000 đ → 15.000 đ');
   expect(traffic.writes.map((call) => [call.method, call.path])).toEqual([
     ['POST', '/admin/subscription-plans/1/preview'],
   ]);

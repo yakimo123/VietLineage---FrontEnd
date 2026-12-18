@@ -74,16 +74,24 @@ test('previews four weekly dates, preserves form across tabs and creates only fr
     },
   });
   const name = dialog.getByRole('textbox', { name: 'Tên sự kiện' });
-  const date = dialog.getByLabel('Ngày bắt đầu (dương lịch)');
+  const date = dialog.getByLabel('Ngày bắt đầu (dương lịch): ngày', { exact: true });
   const time = dialog.getByLabel('Giờ Việt Nam', { exact: true });
   const interval = dialog.getByRole('spinbutton', { name: 'Khoảng cách giữa các kỳ' });
   const preview = dialog.getByRole('button', { name: 'Xem trước lịch' });
   const create = dialog.getByRole('button', { name: /Tạo (?:\d+ )?bản nháp/ });
-  await expect(date).toHaveValue('2027-01-04');
+  await expect(date).toHaveValue('04');
   await name.fill('Họp họ đầu năm');
-  await date.fill('2027-01-10');
+  const month = dialog.getByLabel('Ngày bắt đầu (dương lịch): tháng', { exact: true });
+  await month.fill('02');
+  await date.fill('31');
+  await expect(dialog.getByText('Ngày này không có trên lịch.')).toBeVisible();
+  await expect(preview).toBeDisabled();
+  await month.fill('01');
+  await date.fill('10');
   await time.fill('08:15');
-  await dialog.getByLabel('Sinh bản nháp đến ngày').fill('2027-03-01');
+  await dialog.getByLabel('Sinh bản nháp đến ngày: ngày', { exact: true }).fill('01');
+  await dialog.getByLabel('Sinh bản nháp đến ngày: tháng', { exact: true }).fill('03');
+  await dialog.getByLabel('Sinh bản nháp đến ngày: năm', { exact: true }).fill('2027');
   const createTab = dialog.getByRole('tab', { name: 'Tạo chuỗi mới' });
   const listTab = dialog.getByRole('tab', { name: 'Chuỗi đã tạo (0)' });
   await createTab.focus();
@@ -173,13 +181,13 @@ test('only shows the fields for the chosen lunar and end rules, with useful empt
   await expect(dialog.getByLabel('Ngày 30 âm khi tháng thiếu')).toBeVisible();
   await expect(dialog.getByText(/Mỗi 1 năm âm lịch/)).toBeVisible();
   await end.selectOption('UNTIL_DATE');
-  await expect(dialog.getByLabel('Ngày kết thúc')).toBeVisible();
+  await expect(dialog.getByLabel('Ngày kết thúc: ngày', { exact: true })).toBeVisible();
   await expect(dialog.getByRole('spinbutton', { name: 'Số lần' })).toHaveCount(0);
   await pattern.selectOption('WEEKLY');
   await expect(dialog.getByLabel('Nếu mốc gốc là tháng nhuận')).toHaveCount(0);
   await expect(dialog.getByLabel('Ngày 30 âm khi tháng thiếu')).toHaveCount(0);
   await end.selectOption('NEVER');
-  await expect(dialog.getByLabel('Ngày kết thúc')).toHaveCount(0);
+  await expect(dialog.getByLabel('Ngày kết thúc: ngày', { exact: true })).toHaveCount(0);
   await dialog.getByRole('textbox', { name: 'Tên sự kiện' }).fill('Lịch không có kỳ trong khoảng');
   const preview = dialog.getByRole('button', { name: 'Xem trước lịch' });
   await preview.click();
@@ -267,7 +275,9 @@ test('a generate conflict refreshes the series before the user retries', async (
     },
   });
   await dialog.getByRole('tab', { name: 'Chuỗi đã tạo (1)' }).click();
-  await dialog.getByLabel('Sinh thêm đến ngày').fill('2027-03-01');
+  await dialog.getByLabel('Sinh thêm đến ngày: ngày', { exact: true }).fill('01');
+  await dialog.getByLabel('Sinh thêm đến ngày: tháng', { exact: true }).fill('03');
+  await dialog.getByLabel('Sinh thêm đến ngày: năm', { exact: true }).fill('2027');
   const generate = dialog.getByRole('button', { name: 'Sinh thêm kỳ' });
   await generate.click();
   await expect(dialog.getByRole('alert')).toContainText(

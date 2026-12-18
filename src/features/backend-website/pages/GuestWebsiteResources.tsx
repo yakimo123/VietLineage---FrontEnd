@@ -123,30 +123,22 @@ export function GuestWebsiteResources({
     setViewing(null);
   }, [albumId]);
   if (kind === 'events') {
-    if (events.isPending) return <WorkspaceSkeleton rows={2} label="Đang tải sự kiện…" />;
-    if (events.isError) {
-      if (isMissingResource(events.error)) {
-        if (optional) return null;
-        return (
-          <section className="api-clan-site-block" aria-label="Sự kiện dòng họ">
-            <h2 className="api-clan-site-brush">Sự kiện dòng họ</h2>
-            <p className="api-clan-site-note">Chưa có sự kiện nào được chia sẻ.</p>
-          </section>
-        );
-      }
-      return (
-        <WorkspaceProblem
-          error={events.error}
-          scope="sự kiện"
-          retry={() => void events.refetch()}
-        />
-      );
-    }
+    const missing = isMissingResource(events.error);
+    if (optional && missing) return null;
     const now = vietnamWallClock(new Date());
     return (
       <section className="api-clan-site-block" aria-label="Sự kiện dòng họ">
         <h2 className="api-clan-site-brush">Sự kiện dòng họ</h2>
-        {events.data.length ? (
+        {events.isPending ? (
+          <WorkspaceSkeleton rows={2} label="Đang tải sự kiện…" />
+        ) : events.isError && !missing ? (
+          <WorkspaceProblem
+            error={events.error}
+            scope="sự kiện"
+            retry={() => void events.refetch()}
+            compact
+          />
+        ) : !missing && events.data?.length ? (
           <ol className="api-clan-timeline">
             {events.data.map((event) => {
               const date = eventDateParts(event.startTime);
@@ -158,7 +150,9 @@ export function GuestWebsiteResources({
                   <article className="api-clan-event">
                     <small>{typeLabel}</small>
                     <h3>{event.name}</h3>
-                    {event.description && <p>{event.description}</p>}
+                    {event.description && (
+                      <p className="api-clan-event-about">{event.description}</p>
+                    )}
                   </article>
                   <p className="api-clan-date">
                     {date ? (
@@ -186,15 +180,11 @@ export function GuestWebsiteResources({
     );
   }
   if (albumId !== null) {
-    if (detail.isPending) return <WorkspaceSkeleton rows={2} label="Đang tải album…" />;
-    if (detail.isError)
-      return (
-        <WorkspaceProblem error={detail.error} scope="album" retry={() => void detail.refetch()} />
-      );
-    const first = detail.data.pages[0];
-    const images = detail.data.pages
-      .flatMap((page) => page.images.content)
-      .filter((image) => image.url);
+    const first = detail.data?.pages[0];
+    const name =
+      first?.name ?? albums.data?.find((album) => album.id === albumId)?.name ?? 'Album dòng họ';
+    const images =
+      detail.data?.pages.flatMap((page) => page.images.content).filter((image) => image.url) ?? [];
     return (
       <>
         <section
@@ -214,42 +204,55 @@ export function GuestWebsiteResources({
               Tất cả album
             </button>
           </div>
-          <h2 className="api-clan-site-brush">{first.name}</h2>
-          {first.description && <p className="api-clan-site-note">{first.description}</p>}
-          {images.length ? (
-            <div className="api-clan-site-posts api-clan-site-album-grid">
-              {images.map((image, index) => (
-                <button
-                  className="api-clan-site-photo"
-                  type="button"
-                  key={image.id}
-                  aria-label={`Xem ảnh ${index + 1}${image.caption ? `: ${image.caption}` : ''}`}
-                  onClick={() => setViewing(index)}
-                >
-                  <img src={image.url!} alt={image.caption || first.name} loading="lazy" />
-                  {image.caption && (
-                    <span className="api-clan-site-photo-caption">{image.caption}</span>
-                  )}
-                </button>
-              ))}
-            </div>
+          <h2 className="api-clan-site-brush">{name}</h2>
+          {detail.isPending ? (
+            <WorkspaceSkeleton rows={2} label="Đang tải album…" />
+          ) : detail.isError ? (
+            <WorkspaceProblem
+              error={detail.error}
+              scope="album"
+              retry={() => void detail.refetch()}
+              compact
+            />
           ) : (
-            <p className="api-clan-site-note">Album chưa có ảnh có thể chia sẻ.</p>
-          )}
-          {detail.hasNextPage && (
-            <button
-              className="button button-secondary"
-              type="button"
-              disabled={detail.isFetchingNextPage}
-              onClick={() => void detail.fetchNextPage()}
-            >
-              {detail.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm ảnh'}
-            </button>
+            <>
+              {first?.description && <p className="api-clan-site-note">{first.description}</p>}
+              {images.length ? (
+                <div className="api-clan-site-posts api-clan-site-album-grid">
+                  {images.map((image, index) => (
+                    <button
+                      className="api-clan-site-photo"
+                      type="button"
+                      key={image.id}
+                      aria-label={`Xem ảnh ${index + 1}${image.caption ? `: ${image.caption}` : ''}`}
+                      onClick={() => setViewing(index)}
+                    >
+                      <img src={image.url!} alt={image.caption || name} loading="lazy" />
+                      {image.caption && (
+                        <span className="api-clan-site-photo-caption">{image.caption}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="api-clan-site-note">Album chưa có ảnh có thể chia sẻ.</p>
+              )}
+              {detail.hasNextPage && (
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  disabled={detail.isFetchingNextPage}
+                  onClick={() => void detail.fetchNextPage()}
+                >
+                  {detail.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm ảnh'}
+                </button>
+              )}
+            </>
           )}
         </section>
-        {viewing !== null && images[viewing] && (
+        {detail.isSuccess && viewing !== null && images[viewing] && (
           <GuestAlbumViewer
-            albumName={first.name}
+            albumName={name}
             images={images}
             index={viewing}
             onIndex={setViewing}
@@ -259,25 +262,21 @@ export function GuestWebsiteResources({
       </>
     );
   }
-  if (albums.isPending) return <WorkspaceSkeleton rows={2} label="Đang tải album…" />;
-  if (albums.isError) {
-    if (isMissingResource(albums.error)) {
-      if (optional) return null;
-      return (
-        <section className="api-clan-site-block" aria-label="Album dòng họ">
-          <h2 className="api-clan-site-brush">Album dòng họ</h2>
-          <p className="api-clan-site-note">Chưa có album nào được chia sẻ.</p>
-        </section>
-      );
-    }
-    return (
-      <WorkspaceProblem error={albums.error} scope="album" retry={() => void albums.refetch()} />
-    );
-  }
+  const missing = isMissingResource(albums.error);
+  if (optional && missing) return null;
   return (
     <section className="api-clan-site-block" aria-label="Album dòng họ">
       <h2 className="api-clan-site-brush">Album dòng họ</h2>
-      {albums.data.length ? (
+      {albums.isPending ? (
+        <WorkspaceSkeleton rows={2} label="Đang tải album…" />
+      ) : albums.isError && !missing ? (
+        <WorkspaceProblem
+          error={albums.error}
+          scope="album"
+          retry={() => void albums.refetch()}
+          compact
+        />
+      ) : !missing && albums.data?.length ? (
         <div className="api-clan-album-list">
           {albums.data.map((album) => (
             <button

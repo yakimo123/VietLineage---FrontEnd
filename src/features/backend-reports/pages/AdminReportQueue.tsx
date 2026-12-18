@@ -48,7 +48,7 @@ type QueueRow = {
   reasonCode?: string | null;
 };
 
-const when = (value?: string | null) => formatServerDateTime(value) ?? 'chưa rõ thời gian';
+const when = (value?: string | null) => formatServerDateTime(value, 'utc') ?? 'chưa rõ thời gian';
 
 function AdminQueueCard({
   item,

@@ -182,6 +182,7 @@ export function TreeExcelDialog({
 
         <section className="tree-excel-import" aria-labelledby={ids + '-import'}>
           <h3 id={ids + '-import'}>Nhập từ Excel</h3>
+          <p className="muted">Lưu thẳng vào cây (chỉ chủ dòng họ).</p>
           {imported && (
             <div className="notice tree-excel-done" role="status">
               <CircleCheck size={18} aria-hidden="true" />
@@ -311,7 +312,7 @@ export function TreeExcelDialog({
                   {checked.warnings.some((warning) =>
                     warning.startsWith('HISTORICAL_PARTNERSHIP_ATTESTATION_REQUIRED:'),
                   )
-                    ? 'Tôi đã đối chiếu nguồn, xác nhận các hôn phối lịch sử nêu trên đã xảy ra và đồng ý nhập đúng tệp này. Cảnh báo quan hệ vẫn được giữ.'
+                    ? 'Đây là dữ liệu cũ, tôi đã kiểm lại các hôn phối nêu trên và đồng ý nhập tệp này.'
                     : 'Tôi đã xem kết quả và muốn thêm những người này vào cây.'}
                 </label>
                 <button

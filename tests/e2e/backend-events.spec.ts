@@ -667,27 +667,33 @@ test('reminders stay one inbox for every clan; one is marked read and the in-app
   let read = false;
   const reads: Call[] = [];
   const traffic = await serve(page, rec, {
-    'GET /notifications': (route, call) => {
+    'GET /notifications/inbox': (route, call) => {
       reads.push(call);
       return route.fulfill({
-        json: envelope(
-          200,
-          paged(
+        json: envelope(200, {
+          unreadCount: read ? 0 : 1,
+          ...paged(
             [
               {
                 id: 80,
-                eventId: 1,
-                title: 'Event reminder',
+                sourceId: 80,
+                category: 'EVENT',
+                clanId: 3,
+                clanName: rec.meta.clan,
+                referenceType: 'EVENT',
+                referenceId: 1,
+                kind: 'MEMORIAL',
+                title: 'Giỗ cụ Lê Đình Thuận',
                 status: read ? 'READ' : 'SENT',
                 createdAt: '2026-10-21T19:00:00',
               },
             ],
-            12,
+            20,
           ),
-        ),
+        }),
       });
     },
-    'POST /notifications/80/read': async (route, call) => {
+    'POST /notifications/inbox/80/read': async (route, call) => {
       expect(call.body).toBeNull();
       read = true;
       await route.fulfill({ status: 204 });
@@ -705,12 +711,13 @@ test('reminders stay one inbox for every clan; one is marked read and the in-app
   await item.getByRole('button', { name: 'Đánh dấu đã đọc' }).click();
   await expect(page.getByText('Đã đánh dấu đã đọc.')).toBeVisible();
   await expect(item.getByText('Chưa đọc')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cài đặt nhắc lịch', exact: true }).click();
   await page.getByRole('switch', { name: /Ngày giỗ/ }).uncheck();
   await page.getByRole('button', { name: 'Lưu cài đặt' }).click();
   await expect(page.getByText('Đã lưu cài đặt thông báo.')).toBeVisible();
   const writes = traffic.writes.map((call) => ({ path: call.path, body: call.body }));
   expect(writes).toEqual([
-    { path: '/notifications/80/read', body: null },
+    { path: '/notifications/inbox/80/read', body: null },
     { path: '/notifications/preferences/MEMORIAL', body: { channel: 'IN_APP', enabled: false } },
   ]);
   // The inbox is the account's, never narrowed to the clan on screen.
@@ -839,6 +846,7 @@ test('a giỗ is only for someone who has died: a living person is refused befor
   await expect(page.getByRole('alert')).toContainText(
     'Nguyễn Thị Mai đang được ghi là còn sống. Người được giỗ cần là người đã mất',
   );
+  await expect(person).toBeFocused();
   expect(traffic.writes).toEqual([]);
 });
 
@@ -848,22 +856,80 @@ test('publishing refuses missing honoree, past dates, and missing start time (N4
   const traffic = await serve(page, rec, {});
   await signIn(page, rec);
   await go(page, '/events/new');
-  await page.getByLabel('Tên sự kiện *', { exact: true }).fill('Giỗ thử nghiệm');
+  const name = page.getByRole('textbox', { name: /^Tên sự kiện/ });
+  await page.getByRole('button', { name: 'Lưu nháp', exact: true }).click();
+  await expect(name).toBeFocused();
+  await name.fill('Giỗ thử nghiệm');
   await fillDay(page, 'Ngày bắt đầu', '2001-01-01');
   await page.getByRole('button', { name: 'Tạo và công bố', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Hãy chọn người được giỗ');
 
   const person = page.getByRole('combobox', { name: 'Người được giỗ (người đã mất)' });
+  await expect(person).toBeFocused();
   await person.click();
   await person.fill('Lê Đình Thuận');
   await page.getByRole('option', { name: /Lê Đình Thuận/ }).click();
   await page.getByRole('button', { name: 'Tạo và công bố', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Không thể công bố sự kiện có ngày đã qua');
+  await expect(page.getByLabel('Ngày bắt đầu: ngày', { exact: true })).toBeFocused();
 
   await fillDay(page, 'Ngày bắt đầu', '2027-05-01');
   await page.getByRole('button', { name: 'Tạo và công bố', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Cần chọn giờ bắt đầu trước khi công bố.');
+  await expect(page.getByLabel('Giờ bắt đầu', { exact: true })).toBeFocused();
   expect(traffic.writes).toEqual([]);
+});
+
+test('an incomplete day or new place name is focused and never sent', async ({ page }) => {
+  const traffic = await serve(page, rec, {});
+  await signIn(page, rec);
+  await go(page, '/events/new');
+  await page.getByLabel('Tên sự kiện *', { exact: true }).fill('Họp họ thử');
+  const start = page.getByLabel('Ngày bắt đầu: ngày', { exact: true });
+  await start.fill('7');
+  const save = page.getByRole('button', { name: 'Lưu nháp', exact: true });
+  await save.press('Enter');
+  await expect(start).toBeFocused();
+  await expect(page.getByText('Hãy nhập ngày bắt đầu hợp lệ.')).toBeVisible();
+  await start.clear();
+  await page.getByLabel('Địa điểm', { exact: true }).selectOption('new');
+  await save.click();
+  await expect(page.getByRole('textbox', { name: /^Tên địa điểm/ })).toBeFocused();
+  await expect(page.getByRole('alert')).toContainText('Tên địa điểm cần ít nhất 2 ký tự.');
+  expect(traffic.writes).toEqual([]);
+});
+
+test('an expired session keeps the event draft and requires a separate save after reauthentication', async ({
+  page,
+}) => {
+  let saves = 0;
+  const title = 'Nháp sự kiện khi hết phiên';
+  const saved = { ...recordedEvent, id: 21, name: title, status: 'DRAFT' };
+  const traffic = await serve(page, rec, {
+    ...eventServer(saved).handlers,
+    'POST /clans/3/events': (route, call) =>
+      ++saves === 1 ? answer(401, null)(route, call) : answer(201, saved)(route, call),
+    'POST /auth/refresh': answer(401, null),
+  });
+  await signIn(page, rec);
+  await go(page, '/events/new');
+  const name = page.locator('#event-name');
+  await name.fill(title);
+  await page.getByRole('button', { name: 'Lưu nháp', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Phiên đăng nhập đã hết hạn' });
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/\/events\/new$/);
+  await dialog.getByLabel('Mật khẩu', { exact: true }).fill('test-password');
+  await dialog.getByRole('button', { name: 'Đăng nhập lại', exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(name).toHaveValue(title);
+  await expect(name).toBeVisible();
+  expect(traffic.writes.filter(({ path }) => path === '/clans/3/events')).toHaveLength(1);
+  await page.getByRole('button', { name: 'Lưu nháp', exact: true }).click();
+  await expect(page).toHaveURL(/\/events\/21\?saved=1$/);
+  expect(traffic.writes.filter(({ path }) => path === '/clans/3/events')[1]?.body).toMatchObject({
+    name: title,
+  });
 });
 
 test('an end before the start is named first and as a date and time, not only a time (V6-5)', async ({
@@ -886,6 +952,7 @@ test('an end before the start is named first and as a date and time, not only a 
     'aria-invalid',
     'true',
   );
+  await expect(page.getByLabel('Ngày kết thúc: ngày', { exact: true })).toBeFocused();
   expect(traffic.writes).toEqual([]);
 });
 

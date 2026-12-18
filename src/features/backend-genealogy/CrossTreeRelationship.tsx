@@ -1,14 +1,15 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError } from '@/shared/api/client';
+import { Link } from 'react-router-dom';
 import { parentKindTexts, partnershipTexts } from '@/features/backend-members/labels';
-import { walkOf } from '@/features/backend-members/kinship-text';
 import { backendWorkspaceRepository } from '@/features/backend-workspace/repository';
 import type { BackendNode, ClanMember } from '@/features/backend-workspace/model';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
-import type { NativeRelationship } from './model';
+import type { NativeRelationship, RelationshipInput } from './model';
 import { RecordDialog } from './records/RecordsDialogs';
 import { genealogyRepository } from './repository';
+import { HistoricalRecordFields } from './RelationshipReview';
+import { emptyHistory, historyFields, relationshipSavedSummary } from './relationship-review';
 import '@/features/family-records/family-records.css';
 
 type Tree = { id: number; name: string };
@@ -189,11 +190,25 @@ export function CrossTreeRelationship({
   person: BackendNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   return (
     <>
-      <button className="button button-secondary" type="button" onClick={() => setOpen(true)}>
+      <button
+        className="button button-secondary"
+        type="button"
+        onClick={() => {
+          setNotice(null);
+          setOpen(true);
+        }}
+      >
         Nối quan hệ giữa hai cây
       </button>
+      {notice !== null && (
+        <p role="status">
+          Đã nối quan hệ. {notice}{' '}
+          <Link to={`/members/${person.id}#cross-tree-links`}>Xem liên kết</Link>
+        </p>
+      )}
       {open && (
         <CrossTreeDialog
           userId={userId}
@@ -203,6 +218,10 @@ export function CrossTreeRelationship({
           trees={trees}
           person={person}
           onClose={() => setOpen(false)}
+          onSaved={(result) => {
+            setNotice(relationshipSavedSummary(result));
+            setOpen(false);
+          }}
         />
       )}
     </>
@@ -217,6 +236,7 @@ function CrossTreeDialog({
   trees,
   person,
   onClose,
+  onSaved,
 }: {
   userId: string;
   clanId: number;
@@ -225,6 +245,7 @@ function CrossTreeDialog({
   trees: readonly Tree[];
   person: BackendNode;
   onClose: () => void;
+  onSaved: (result: NativeRelationship) => void;
 }) {
   const client = useQueryClient();
   const lock = useRef(false);
@@ -235,7 +256,8 @@ function CrossTreeDialog({
   const [partnership, setPartnership] = useState<Partnership>('ACTIVE');
   const [otherParent, setOtherParent] = useState<ClanMember | null>(null);
   const [note, setNote] = useState('');
-  const [verify, setVerify] = useState(false);
+  const [history, setHistory] = useState(emptyHistory);
+  const reconfirmHistory = () => setHistory((current) => ({ ...current, confirmed: false }));
   const targets = trees.filter((tree) => tree.id !== treeId);
   const spouse = direction === 'SPOUSE';
   const needsOtherParent = !spouse && parentKind === 'BIOLOGICAL';
@@ -251,7 +273,7 @@ function CrossTreeDialog({
     mutationFn: async () => {
       if (!target || !valid) throw new Error('Hãy chọn đủ hồ sơ và ghi căn cứ trước khi lưu.');
       await genealogyRepository.member(treeId, person.id);
-      return genealogyRepository.createClanRelationship(clanId, {
+      const input: RelationshipInput = {
         fromMemberId: spouse ? person.id : parent!.id,
         toMemberId: spouse ? target.member.id : child!.id,
         relationshipType: spouse ? 'SPOUSE' : 'PARENT_CHILD',
@@ -262,38 +284,20 @@ function CrossTreeDialog({
         visibility: 'MEMBERS_ONLY',
         status: 'ACCEPTED',
         sourceNote: note.trim(),
+      };
+      return genealogyRepository.createClanRelationship(clanId, {
+        ...input,
+        ...(spouse ? historyFields(history, input) : {}),
       });
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       void client.invalidateQueries({ queryKey: ['api', userId] });
+      onSaved(result);
     },
     onSettled: () => {
       lock.current = false;
     },
   });
-  const result = useQuery({
-    queryKey: ['api', userId, 'cross-tree-verification', clanId, mutation.data?.id],
-    queryFn: ({ signal }) =>
-      backendWorkspaceRepository.clanKinship(
-        clanId,
-        treeId,
-        {
-          fromMemberId: person.id,
-          toMemberId: target!.member.id,
-          asOf: '',
-        },
-        signal,
-      ),
-    enabled: verify && mutation.isSuccess && target !== null,
-    retry: false,
-  });
-  const resolvedPath = result.data?.relations.flatMap((relation) => relation.paths)[0];
-  const path =
-    resolvedPath && result.data
-      ? walkOf(resolvedPath)
-          .map((id) => result.data.pathNodes.find((node) => node.id === id)?.fullName)
-          .filter(Boolean)
-      : [];
   const confirmation =
     target &&
     (spouse
@@ -325,6 +329,9 @@ function CrossTreeDialog({
           >
             Đóng
           </button>
+          {mutation.isError && (
+            <WorkspaceProblem compact error={mutation.error} scope="quan hệ giữa hai cây" />
+          )}
           {!mutation.isSuccess && (
             <button
               type="submit"
@@ -343,43 +350,6 @@ function CrossTreeDialog({
       </p>
       {targets.length === 0 ? (
         <p role="status">Dòng họ cần có thêm một cây gia phả để chọn điểm nối.</p>
-      ) : mutation.isSuccess ? (
-        <>
-          <p role="status">
-            <strong>Đã nối quan hệ.</strong> {confirmation}
-          </p>
-          <p>
-            {person.fullName} · {treeName} ↔ {target?.member.fullName} · {target?.treeName}
-          </p>
-          {!verify && (
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={() => setVerify(true)}
-            >
-              Kiểm tra đường quan hệ
-            </button>
-          )}
-          {verify &&
-            (result.isPending ? (
-              <p role="status">Đang tra đường quan hệ…</p>
-            ) : result.isError ? (
-              <WorkspaceProblem
-                compact
-                error={result.error}
-                scope="đường quan hệ"
-                retry={() => void result.refetch()}
-              />
-            ) : (
-              <p role="status">
-                {result.data?.status === 'AMBIGUOUS' &&
-                  'Chưa xác định được một cách xưng hô duy nhất. '}
-                {path.length > 1
-                  ? path.join(' → ')
-                  : 'Chưa tìm được đường quan hệ trong phạm vi tra cứu.'}
-              </p>
-            ))}
-        </>
       ) : (
         <>
           <TreePersonField
@@ -391,6 +361,7 @@ function CrossTreeDialog({
             onChange={(entry) => {
               setTarget(entry);
               setOtherParent(null);
+              reconfirmHistory();
             }}
             excluded={[person.id]}
             disabled={mutation.isPending}
@@ -403,6 +374,7 @@ function CrossTreeDialog({
               onChange={(event) => {
                 setDirection(event.target.value as Direction);
                 setOtherParent(null);
+                reconfirmHistory();
               }}
             >
               <option value="SPOUSE">Hai người là vợ chồng</option>
@@ -415,7 +387,10 @@ function CrossTreeDialog({
               Tình trạng hôn phối
               <select
                 value={partnership}
-                onChange={(event) => setPartnership(event.target.value as Partnership)}
+                onChange={(event) => {
+                  setPartnership(event.target.value as Partnership);
+                  reconfirmHistory();
+                }}
                 disabled={mutation.isPending}
               >
                 {Object.entries(partnershipTexts).map(([value, label]) => (
@@ -481,7 +456,10 @@ function CrossTreeDialog({
               maxLength={2000}
               required
               disabled={mutation.isPending}
-              onChange={(event) => setNote(event.target.value)}
+              onChange={(event) => {
+                setNote(event.target.value);
+                reconfirmHistory();
+              }}
             />
           </label>
           {confirmation && (
@@ -489,15 +467,13 @@ function CrossTreeDialog({
               <strong>Quan hệ sẽ thêm:</strong> {confirmation} ({target?.treeName})
             </p>
           )}
-          {mutation.isError &&
-            (mutation.error instanceof ApiError && mutation.error.status === 409 ? (
-              <p role="alert">
-                Quan hệ bị trùng hoặc mâu thuẫn với dữ liệu hiện có. Kiểm tra lại hai hồ sơ trước
-                khi lưu.
-              </p>
-            ) : (
-              <WorkspaceProblem compact error={mutation.error} scope="quan hệ giữa hai cây" />
-            ))}
+          {spouse && (
+            <HistoricalRecordFields
+              value={history}
+              onChange={setHistory}
+              disabled={mutation.isPending}
+            />
+          )}
         </>
       )}
     </RecordDialog>

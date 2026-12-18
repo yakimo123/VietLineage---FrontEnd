@@ -80,9 +80,6 @@
   gap: 8px;
   margin-top: auto;
 }
-.api-tree-delete {
-  color: var(--danger);
-}
 .api-tree-list-note {
   margin: 16px 0 0;
   font-size: 13px;

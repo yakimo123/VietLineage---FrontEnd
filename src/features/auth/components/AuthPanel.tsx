@@ -76,6 +76,7 @@ export function PasswordField({
         <LockKeyhole className="auth-field-icon" size={18} aria-hidden="true" />
         <input
           id={name}
+          name={name}
           className="input"
           type={visible ? 'text' : 'password'}
           value={value}

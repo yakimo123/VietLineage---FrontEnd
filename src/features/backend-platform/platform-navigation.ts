@@ -16,6 +16,6 @@ export const platformSections = [
   { key: 'subscription', label: 'Gói dịch vụ', icon: CreditCard },
   { key: 'payments', label: 'Thanh toán', icon: Receipt },
   { key: 'restoration', label: 'Phục hồi ảnh AI', icon: Sparkles },
-  { key: 'themes', label: 'Theme website', icon: Palette },
+  { key: 'themes', label: 'Mẫu trang dòng họ', icon: Palette },
   { key: 'audit', label: 'Nhật ký', icon: Activity },
 ] as const;

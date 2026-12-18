@@ -194,7 +194,7 @@ function MembersDirectory({ treeId }: { treeId: number }) {
                 </select>
               </label>
             )}
-            {canManageMemberProfiles && (
+            {owner && (
               <>
                 <PlanLimit kind="members" />
                 <Link className="button button-primary" to="/members/new">
@@ -206,6 +206,9 @@ function MembersDirectory({ treeId }: { treeId: number }) {
           </>
         }
       />
+      {!owner && canManageMemberProfiles && (
+        <p className="notice">Chủ dòng họ thêm người mới. Bạn có thể sửa hồ sơ đã có.</p>
+      )}
       <section className="api-kpi-strip" aria-label="Thống kê thành viên">
         <button
           type="button"
@@ -377,7 +380,7 @@ function MembersDirectory({ treeId }: { treeId: number }) {
             title="Gia phả chưa có thành viên"
             description="Bổ sung hồ sơ đầu tiên để bắt đầu kết nối các thế hệ."
             action={
-              canManageMemberProfiles ? (
+              owner ? (
                 <Link className="button button-primary" to="/members/new">
                   <Plus size={17} />
                   Thêm thành viên

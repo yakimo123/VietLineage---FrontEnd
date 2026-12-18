@@ -76,36 +76,37 @@ export function TreeScopeNavigator({
         >
           <GitBranch size={16} aria-hidden="true" /> Các chi
         </button>
-        <nav aria-label="Vị trí trong cây" className="tree-reading-trail">
-          <button type="button" onClick={() => onScope({ kind: 'overview' })}>
-            {treeName}
-          </button>
-          {trail.map((branch) => (
-            <span key={branch.id}>
-              <ChevronRight size={14} aria-hidden="true" />
-              <button
-                type="button"
-                aria-current={branch.id === current?.id ? 'location' : undefined}
-                onClick={() => onScope({ kind: 'branch', id: branch.id })}
-              >
-                {branch.name}
-              </button>
-            </span>
-          ))}
-          {scope.kind === 'member' && (
-            <span>
-              <ChevronRight size={14} aria-hidden="true" />
-              <strong>Cây con{rootName ? ` từ ${rootName}` : ''}</strong>
-            </span>
-          )}
-          {scope.kind === 'branch' && !current && (
-            <span>
-              <ChevronRight size={14} aria-hidden="true" />
-              <strong>Chi đang chọn</strong>
-            </span>
-          )}
-          {scope.kind === 'overview' && <small>Tổng quan</small>}
-        </nav>
+        {scope.kind !== 'overview' && (
+          <nav aria-label="Vị trí trong cây" className="tree-reading-trail">
+            <button type="button" onClick={() => onScope({ kind: 'overview' })}>
+              {treeName}
+            </button>
+            {trail.map((branch) => (
+              <span key={branch.id}>
+                <ChevronRight size={14} aria-hidden="true" />
+                <button
+                  type="button"
+                  aria-current={branch.id === current?.id ? 'location' : undefined}
+                  onClick={() => onScope({ kind: 'branch', id: branch.id })}
+                >
+                  {branch.name}
+                </button>
+              </span>
+            ))}
+            {scope.kind === 'member' && (
+              <span>
+                <ChevronRight size={14} aria-hidden="true" />
+                <strong>Cây con{rootName ? ` từ ${rootName}` : ''}</strong>
+              </span>
+            )}
+            {scope.kind === 'branch' && !current && (
+              <span>
+                <ChevronRight size={14} aria-hidden="true" />
+                <strong>Chi đang chọn</strong>
+              </span>
+            )}
+          </nav>
+        )}
         <div className="tree-reading-return">
           {onBack && (
             <button type="button" className="text-link" onClick={onBack}>
@@ -137,12 +138,6 @@ export function TreeScopeNavigator({
           )}
         </div>
       </div>
-      {scope.kind !== 'overview' && (
-        <p className="tree-reading-context">
-          Đang xem riêng {scope.kind === 'branch' ? 'một chi' : 'một cây con'}. Phân cấp chi không
-          thay thế đường nối cha mẹ – con; phần ngoài phạm vi chưa được hiển thị.
-        </p>
-      )}
       {open && (
         <aside
           className="tree-branch-directory"

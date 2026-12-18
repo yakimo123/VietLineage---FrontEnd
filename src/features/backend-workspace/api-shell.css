@@ -839,20 +839,20 @@
 }
 
 /* N15 / 720p density for the server-connected dashboard only (keeps mock visual baseline untouched). */
-.api-dashboard-page {
+div.api-dashboard-page {
   gap: 14px;
 }
 @media (min-width: 961px) {
-  .api-dashboard-page .page-heading {
+  div.api-dashboard-page .page-heading {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
   }
-  .api-dashboard-page .page-heading .inline-actions {
+  div.api-dashboard-page .page-heading .inline-actions {
     flex-wrap: nowrap;
   }
 }
-.api-dashboard-page .page-heading h1 {
+div.api-dashboard-page .page-heading h1 {
   font-size: 28px;
 }
 .api-dashboard-page .dashboard-stats {

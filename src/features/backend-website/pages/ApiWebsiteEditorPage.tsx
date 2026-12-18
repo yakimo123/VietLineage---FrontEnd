@@ -71,6 +71,12 @@ function ManagerPosts() {
   const site = useManagedWebsite(clanId);
   const [message, setMessage] = useState('');
   if (site.isPending) return <WorkspaceSkeleton rows={4} label="Đang tải bài viết…" />;
+  if (site.data === null)
+    return (
+      <p className="notice" role="status">
+        Dòng họ chưa có trang. Chủ dòng họ cần tạo trang trước.
+      </p>
+    );
   if (!site.data)
     return (
       <WorkspaceProblem

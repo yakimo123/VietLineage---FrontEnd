@@ -207,7 +207,7 @@ export function PlanTab({
   const level = rank[current.state];
   const editable = owner && !cancelled;
   const tracks = editable && current.state !== 'SETTLED';
-  const approvedAt = formatServerDateTime(current.approvedAt);
+  const approvedAt = formatServerDateTime(current.approvedAt, 'vietnam');
   return (
     <section className="card event-detail-section finance-plan" aria-label="Kế hoạch & dự toán">
       <div className="finance-plan-head">

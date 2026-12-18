@@ -94,6 +94,7 @@ export function activateBackendIdentity(user: AuthUser) {
 async function serverLogin(
   path: '/auth/login' | '/auth/google' | '/auth/google/link',
   body: object,
+  expectedUserId?: string,
 ) {
   const startingEpoch = tokenSessionEpoch();
   const sessionCookie = usesSameOriginAuth();
@@ -108,6 +109,8 @@ async function serverLogin(
   if (startingEpoch !== tokenSessionEpoch())
     throw new ApiError('Phiên tài khoản đã thay đổi. Hãy đăng nhập lại.', 401);
   const user = backendIdentity(result.user);
+  if (expectedUserId !== undefined && user.id !== expectedUserId)
+    throw new ApiError('Hãy đăng nhập lại bằng đúng tài khoản đang chỉnh sửa.', 401);
   pending.set(user, tokenPairSchema.parse(result));
   return user;
 }
@@ -147,19 +150,21 @@ async function restoreCookieIdentity(account: string, startingEpoch: number) {
   }
 }
 export const backendAuth = {
-  async login(input: LoginInput) {
-    return serverLogin('/auth/login', { email: input.identifier, password: input.password }).catch(
-      (error: unknown) => {
-        // Login is refused with 403 until the email is verified (or the account is disabled).
-        if (error instanceof ApiError && error.status === 403)
-          throw new ApiError(
-            'Tài khoản chưa xác minh email hoặc đang tạm khóa. Hãy xác minh email bằng mã OTP rồi đăng nhập lại.',
-            403,
-            error.errorCode,
-          );
-        throw error;
-      },
-    );
+  async login(input: LoginInput, expectedUserId?: string) {
+    return serverLogin(
+      '/auth/login',
+      { email: input.identifier, password: input.password },
+      expectedUserId,
+    ).catch((error: unknown) => {
+      // Login is refused with 403 until the email is verified (or the account is disabled).
+      if (error instanceof ApiError && error.status === 403)
+        throw new ApiError(
+          'Tài khoản chưa xác minh email hoặc đang tạm khóa. Hãy xác minh email bằng mã OTP rồi đăng nhập lại.',
+          403,
+          error.errorCode,
+        );
+      throw error;
+    });
   },
   googleLogin(idToken: string) {
     return serverLogin('/auth/google', { idToken: googleIdTokenSchema.parse(idToken) });

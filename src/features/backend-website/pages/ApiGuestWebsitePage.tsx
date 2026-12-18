@@ -32,8 +32,8 @@ import { GuestWebsiteTree } from './GuestWebsiteTree';
 import { paragraphs, readingMinutes, summaryOf } from './website-text';
 import './api-website.css';
 
-const dateOnly = (value?: string | null) => formatServerDateTime(value)?.split(' · ')[0];
-const timeOnly = (value?: string | null) => formatServerDateTime(value)?.split(' · ')[1];
+const dateOnly = (value?: string | null) => formatServerDateTime(value, 'utc')?.split(' · ')[0];
+const timeOnly = (value?: string | null) => formatServerDateTime(value, 'utc')?.split(' · ')[1];
 const CLAN_ATMOSPHERE: Partial<Record<string, HeritageAtmosphereVariant>> = {
   RONG_MAY: 'clan-parchment',
   RONG_PHUONG: 'clan-crimson',
@@ -276,7 +276,7 @@ export function ApiGuestWebsitePage() {
     updated.delete('album');
     if (next !== 'home') updated.set('tab', next);
     else updated.delete('tab');
-    setParams(updated, { replace: true, preventScrollReset: true });
+    setParams(updated, { preventScrollReset: true });
   };
   const selectAlbum = (id: number | null) => {
     const updated = new URLSearchParams(params);

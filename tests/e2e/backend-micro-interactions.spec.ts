@@ -282,6 +282,18 @@ test('a pressed button still answers over its whole resting box, so an edge pres
   await expect(page).toHaveURL(/\/members\/new$/);
 });
 
+test('member visibility explains who can see a profile on a shared tree', async ({ page }) => {
+  await open(page, '/members/9/edit');
+  await expect(page.getByRole('switch', { name: /Hiển thị với thành viên dòng họ/ })).toBeVisible();
+  await expect(
+    page.getByText(
+      'Tắt để chỉ quản trị viên dòng họ xem được hồ sơ này. Khi bật, khách cũng xem được nếu cây này được mở cho khách trên trang dòng họ.',
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(page.getByText(/Không liên quan tới việc công khai trên Internet/)).toHaveCount(0);
+});
+
 test('a checkbox draws its tick once it is checked, at the size it always had', async ({
   page,
 }) => {
@@ -319,6 +331,7 @@ test('a notification switch knob stretches under the finger and slides with a li
   page,
 }) => {
   await open(page, '/notifications');
+  await page.getByRole('button', { name: 'Cài đặt nhắc lịch', exact: true }).click();
   const toggle = page.locator('.notification-preference input[role="switch"]').first();
   const knob = (property: string) =>
     toggle.evaluate(

@@ -450,9 +450,9 @@ test('hasMore from the server is visibly marked as a partial tree even without l
   await loginApi(page);
   await chooseMainClan(page);
   await expect(page.locator('.api-tree-person')).toHaveCount(6);
-  await expect(page.locator('.genealogy-note')).toContainText('Sơ đồ chỉ hiển thị một phần cây.');
+  await expect(page.getByRole('status').filter({ hasText: 'Còn phần chưa tải' })).toBeVisible();
   await expect(page.locator('.genealogy-page-heading')).toContainText(
-    '6 người đang hiển thị · còn phần chưa tải',
+    '6 người đang hiển thị · Còn phần chưa tải',
   );
   expect(state.unknown).toEqual([]);
 });

@@ -1,5 +1,5 @@
 /* Real-data additions on top of the Stitch donations layout (donations.css). */
-.api-donations-page {
+div.api-donations-page {
   gap: 16px;
 }
 .api-donations-page .page-heading h1 {
@@ -334,7 +334,7 @@
   gap: 10px;
   padding-top: 2px;
 }
-.api-text-danger {
+button.api-text-danger {
   color: var(--danger);
 }
 .api-fund-card {

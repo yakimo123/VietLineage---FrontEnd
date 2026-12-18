@@ -270,7 +270,7 @@ export function BankHubPanel({
                 <div className="sepay-confirmation" role="status">
                   <p>
                     Phiên liên kết trước vẫn đang chờ hoàn tất. Hạn chờ:{' '}
-                    {formatServerDateTime(pendingUntil)} (giờ Việt Nam).
+                    {formatServerDateTime(pendingUntil, 'utc')} (giờ Việt Nam).
                   </p>
                   {!hosted && (
                     <p>

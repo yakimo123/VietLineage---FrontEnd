@@ -42,7 +42,7 @@
   gap: 28px;
   margin: 0;
 }
-.api-website-status dd {
+section.api-website-status dd {
   font-size: 18px;
 }
 
@@ -1293,6 +1293,7 @@ button.api-clan-site-post {
   color: #7a5634;
   font-size: 14px;
   text-align: center;
+  white-space: pre-line;
 }
 /* Events timeline: the date on the left, a dot on the line, what and where on the right. */
 .api-clan-timeline {
@@ -1428,6 +1429,13 @@ button.api-clan-site-post {
 .api-clan-event p svg {
   flex: none;
   color: var(--cs-red);
+}
+/* What the owner wrote about the event, on the lines it was typed on. */
+.api-clan-event .api-clan-event-about {
+  display: block;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 /* Cinnabar footer between gold frets, with the round dragon medallion on its top edge. */
 .api-clan-site-foot {
@@ -3849,7 +3857,8 @@ html:has(.api-site-stage.is-full) {
   color: #fff0c2;
 }
 .api-clan-site.is-look-co-trang .api-clan-site-intro-text .button-secondary,
-.api-clan-site.is-look-co-trang .api-clan-site-block > .button-secondary {
+.api-clan-site.is-look-co-trang .api-clan-site-block > .button-secondary,
+.api-clan-site.is-look-co-trang .api-clan-guest-back {
   border-color: #b8893b;
   background: rgb(26 6 10 / 78%);
   color: #fff0c2;
@@ -3858,6 +3867,7 @@ html:has(.api-site-stage.is-full) {
 .api-clan-site.is-look-co-trang .api-clan-event,
 .api-clan-site.is-look-co-trang .api-clan-date,
 .api-clan-site.is-look-co-trang .api-clan-site-empty,
+.api-clan-site.is-look-co-trang .api-clan-site-photo,
 .api-clan-site.is-look-co-trang .api-site-article {
   border-color: #b8893b;
   background: rgb(24 5 9 / 90%);
@@ -3877,7 +3887,10 @@ html:has(.api-site-stage.is-full) {
   color: #f2c46d;
 }
 .api-clan-site.is-look-co-trang .api-clan-site-post p,
-.api-clan-site.is-look-co-trang .api-clan-guest-photo-card figcaption,
+.api-clan-site.is-look-co-trang .api-clan-site-photo-caption,
+.api-clan-site.is-look-co-trang .api-post-media-figure figcaption,
+.api-clan-site.is-look-co-trang .api-post-media-fallback,
+.api-clan-site.is-look-co-trang .api-post-media-loading,
 .api-clan-site.is-look-co-trang .api-clan-event p,
 .api-clan-site.is-look-co-trang .api-clan-date span,
 .api-clan-site.is-look-co-trang .api-clan-site-empty p,
@@ -3888,6 +3901,15 @@ html:has(.api-site-stage.is-full) {
 }
 .api-clan-site.is-look-co-trang .api-clan-event small {
   color: #f2c46d;
+}
+/* The board behind a post's cover shows until the picture is there: lacquer, like the article. */
+.api-clan-site.is-look-co-trang .api-post-cover {
+  background: #180509;
+}
+/* The notes sit straight on the page: light on the lacquer, their usual brown once a saved
+   background colour has replaced it. */
+.api-clan-site.is-look-co-trang:not(.has-saved-background) .api-clan-site-note {
+  color: #f0dfbe;
 }
 .api-clan-site.is-look-co-trang .api-clan-event-dot {
   border-color: #f2c46d;
@@ -4662,7 +4684,7 @@ html:has(.api-site-stage.is-full) {
   background: rgb(255 253 247 / 86%);
   box-shadow: 0 10px 26px rgb(80 44 10 / 8%);
 }
-.api-clan-tree-scroll {
+div.api-clan-tree-scroll {
   display: flex;
   height: clamp(420px, calc(100vh - 235px), 680px);
   padding: 20px;
@@ -4680,15 +4702,32 @@ html:has(.api-site-stage.is-full) {
 }
 
 /* N10b: Compact ceremonial header strip on non-home Website tabs (Phả đồ / Sự kiện / Bài viết)
-   so the family tree begins near the top of a 1280×720 screen while keeping Trang chủ grand. */
-.api-clan-site.is-subtab-screen .api-clan-site-head {
+   so the family tree begins near the top of a 1280×720 screen while keeping Trang chủ grand. Only
+   the banner gets lower: its width, its frets, the way its dragons face and the whole menu stay as
+   Trang chủ draws them, so nothing else moves when the reader changes tabs. */
+.api-clan-site.is-subtab-screen:not(.is-look-default, .is-look-heritage) .api-clan-site-head {
   gap: 4px;
-  padding: 6px 16px 0;
+}
+/* The looks whose banner is a framed card, standing off the top edge. */
+.api-clan-site.is-subtab-screen:is(.is-look-garden, .is-look-co-trang) .api-clan-site-head {
+  padding-block: 8px 0;
 }
 .api-clan-site.is-subtab-screen .api-clan-site-banner.is-compact {
   min-height: 0 !important;
   padding: 6px 68px !important;
-  background-position: center;
+}
+/* The two looks with a scroll have the tallest header, so here the scroll takes its phone size. */
+.api-clan-site.is-subtab-screen:is(.is-look-rong-phuong, :not([class*='is-look-']))
+  .api-clan-site-banner.is-compact {
+  gap: 4px;
+}
+.api-clan-site.is-subtab-screen:is(.is-look-rong-phuong, :not([class*='is-look-']))
+  .api-clan-site-plaque {
+  border-width: 18px 41px;
+}
+/* Room under the scroll for the fret along the band's lower edge. */
+.api-clan-site.is-subtab-screen.is-look-rong-phuong .api-clan-site-banner.is-compact {
+  padding-bottom: 18px !important;
 }
 .api-clan-site.is-subtab-screen .api-clan-site-banner.is-compact::before,
 .api-clan-site.is-subtab-screen .api-clan-site-banner.is-compact::after {
@@ -4698,10 +4737,18 @@ html:has(.api-site-stage.is-full) {
 }
 .api-clan-site.is-subtab-screen .api-clan-site-banner.is-compact::before {
   left: 14px !important;
-  transform: translateY(-50%) !important;
+  transform: translateY(-50%) scaleX(-1) !important;
 }
 .api-clan-site.is-subtab-screen .api-clan-site-banner.is-compact::after {
   right: 14px !important;
+  transform: translateY(-50%) !important;
+}
+/* Rồng phượng's one drawing faces right; Cổ trang has its own drawing for each side. */
+.api-clan-site.is-subtab-screen:is(.is-look-rong-phuong, .is-look-co-trang)
+  .api-clan-site-banner.is-compact::before {
+  transform: translateY(-50%) !important;
+}
+.api-clan-site.is-subtab-screen.is-look-rong-phuong .api-clan-site-banner.is-compact::after {
   transform: translateY(-50%) scaleX(-1) !important;
 }
 .api-clan-site.is-subtab-screen .api-clan-site-caption::before,
@@ -4726,15 +4773,11 @@ html:has(.api-site-stage.is-full) {
   margin: 0 !important;
   line-height: 1.25 !important;
 }
-.api-clan-site.is-subtab-screen .api-clan-site-menu {
-  padding-top: 2px;
-  padding-bottom: 4px;
-  gap: 10px;
+.api-clan-site.is-subtab-screen:is(.is-look-default, .is-look-heritage) .api-clan-site-menu {
+  padding-block: 8px;
 }
-.api-clan-site.is-subtab-screen .api-clan-site-menu a {
-  min-height: 32px !important;
-  padding: 3px 16px !important;
-  font-size: 16px !important;
+.api-clan-site.is-subtab-screen.is-look-co-trang .api-clan-site-menu {
+  padding-top: 4px;
 }
 .api-clan-tree-hint {
   margin: 0;
@@ -5267,7 +5310,7 @@ html:has(.api-site-stage.is-full) {
   margin: 0 0 24px;
   overflow: hidden;
   border-radius: 12px;
-  background: #f3efe6;
+  background: #faf7f0;
 }
 .api-post-cover img {
   display: block;
@@ -5316,7 +5359,9 @@ html:has(.api-site-stage.is-full) {
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: 12px;
+  /* A light card in every look, so its lettering is dark in every look too. */
   background: #faf7f0;
+  color: var(--ink);
 }
 .api-post-file-meta {
   display: flex;
@@ -5340,13 +5385,84 @@ html:has(.api-site-stage.is-full) {
   color: var(--muted);
   font-size: 12px;
 }
+/* Section 3 of the page editor: a titled group of choices each for trees, events and albums. */
+.api-selection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.api-selection p,
+.api-selection-group > .checkbox-row {
+  margin: 0;
+}
+.api-selection > p + p {
+  margin-top: -12px;
+}
 .api-selection-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
   min-width: 0;
   max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.api-selection-group > legend {
+  margin-bottom: 10px;
+  padding: 0;
+  color: var(--green);
+  font-size: 16px;
+  font-weight: 700;
+}
+/* The chosen items in the order readers see them, one per line with its two order buttons. */
+.api-selection-order {
+  padding: 12px 8px 4px 14px;
+  border-radius: 10px;
+  background: var(--green-soft);
+}
+.api-selection-order > strong {
+  color: var(--green);
+  font-size: 13px;
+}
+.api-selection-order ol {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: place;
+}
+.api-selection-order li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 6px 0;
+  font-size: 14px;
+  counter-increment: place;
+}
+.api-selection-order li + li {
+  border-top: 1px solid var(--border);
+}
+.api-selection-order li::before {
+  content: counter(place) '.';
+  flex: none;
+  min-width: 20px;
+  color: var(--muted);
+}
+.api-selection-order li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.api-selection-order .icon-button {
+  width: 36px;
+  height: 36px;
+}
+.api-selection-order .icon-button:hover:not(:disabled) {
+  background: var(--surface);
 }
 .api-selection-item {
   min-width: 0;
-  margin: 12px 0;
   padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -5688,7 +5804,7 @@ html:has(.api-site-stage.is-full) {
   border-color: var(--cs-gold);
   background: var(--tree-focus-bg);
 }
-.api-clan-tree-section .tree-person > .avatar {
+.api-clan-tree-section button.tree-person > .avatar {
   background: var(--tree-avatar);
   color: var(--tree-avatar-ink);
 }
@@ -5698,7 +5814,10 @@ html:has(.api-site-stage.is-full) {
 .api-clan-tree-section .tree-person:not(.tree-person--focus) .tree-person-copy > span {
   color: var(--tree-card-muted);
 }
-.api-clan-tree-section .tree-person-copy i {
+.api-clan-tree-section
+  .tree-person:not(.tree-person--focus)
+  .tree-person-copy
+  i:not(.tree-status-deceased) {
   background: var(--tree-card-ink);
 }
 .api-clan-tree-section .tree-lineage {
@@ -5707,7 +5826,7 @@ html:has(.api-site-stage.is-full) {
 .api-clan-tree-section .tree-lineage--selected {
   stroke: var(--tree-line-selected);
 }
-.api-clan-tree-section .tree-marriage-line {
+.api-clan-tree-section path.tree-marriage-line {
   stroke: var(--tree-marriage);
 }
 .api-clan-tree-section .tree-spouse-divider {
@@ -5717,7 +5836,7 @@ html:has(.api-site-stage.is-full) {
 .api-clan-tree-section .api-tree-heart {
   background: var(--tree-heart-bg);
 }
-.api-clan-tree-section .api-tree-heart {
+.api-clan-tree-section span.api-tree-heart {
   color: var(--tree-marriage);
 }
 .api-clan-tree-section .api-guest-tree-member {
@@ -5935,7 +6054,7 @@ html:has(.api-site-stage.is-full) {
     linear-gradient(var(--cs-red), var(--cs-red)) left top / 100% 14px no-repeat;
 }
 .api-clan-site:not([class*='is-look-']).is-subtab-screen .api-clan-site-menu {
-  padding-top: 22px;
+  padding-top: 20px;
 }
 .api-clan-site:not([class*='is-look-']) .api-guest-tab-stage:has(> .api-clan-site-intro)::before {
   content: '';

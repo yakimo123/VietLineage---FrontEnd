@@ -1,6 +1,16 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
-Cập nhật **12/12/2026**: đồng bộ main và bàn giao kiểm tra quan hệ trên `codex/fe-relationship-validation-sync-20261212`; xem mục cuối về BE đi kèm và kết quả kiểm thử.
+Cập nhật **17/12/2026**: Chi tiết chi hiển thị hướng dẫn theo quyền thực tế và cho tải lại khi chưa rõ trạng thái. Xem mục cuối.
+
+Cập nhật **17/12/2026**: Chủ chọn toàn họ hoặc một chi, trưởng chi được chọn sẵn phạm vi trên nhánh `codex/event-branch-ui-20261217`; xem mục cuối.
+
+Cập nhật **17/12/2026**: Claude và Codex hoàn tất 7 sửa đổi của trang dòng họ. Duy yêu cầu soát và chạy đủ CI trước khi đưa 20 commit lên `main`. Xem mục cuối.
+
+Cập nhật **16/12/2026**: Claude soát phần vòng 8 của Codex và Antigravity, sửa thêm ba lỗi, đưa lên `main` thành 20 commit. Hùng cần deploy. Xem mục cuối.
+
+Cập nhật **13/12/2026**: hộp thư cá nhân chung và phản hồi kế nhiệm tại chỗ trên `codex/personal-notifications-20261213`; `/succession` vẫn chỉ owner. Xem mục cuối.
+
+Cập nhật **13/12/2026**: pull FE main tới `50efc9c`, giữ thay đổi thông báo và đẩy hộp thư cá nhân trên `codex/personal-notifications-20261213`; BE cùng nhánh. Xem mục cuối.
 
 Cập nhật **12/12/2026**. L5 (cây thu gọn, chế độ theo chi) đã kiểm lại trên máy Duy và đẩy lên `main`. Việc tiếp: dữ liệu mẫu 6–10 đời, rà soát xưng hô, màn nhập cây/nhập chi. Xem mục cuối.
 
@@ -3525,3 +3535,203 @@ Dùng MemberPicker của màn tạo sự kiện cho người nguồn, người �
 Thẻ xem trước dùng avatar, màu nền, kiểu chữ của cây gốc; người gốc chi có viền vàng và nhãn Gốc chi. Ngày sinh lấy từ dữ kiện được chia sẻ. Đã sửa lỗi suy luận kiểu ở bảng tra ngày sinh trong PreviewTree. Edge 1280×720 với H2 riêng đạt 2/2 ca nhập cây và chi qua hai tài khoản; ảnh merged-tree.png và kịch bản nằm trong playwright-report/imports-h2. Local 5175 đăng nhập thành công cả hai phía. Typecheck sau sửa, lint, 1561 unit tests, build API/mock và check:api-build đạt. Format toàn repo còn báo 1011 file; kiểm tra riêng 3 file xem trước với end-of-line auto đạt. Chưa deploy.
 ## 18/12/2026 — Trưởng chi chỉnh sửa gia phả đúng phạm vi
 Backend main 68d00fe có BranchGenealogyController và PUT management. Chủ dòng họ tạo/neo chi, bổ nhiệm, bật/tắt quyền như trước. Thành viên mở Gia phả → Chi được giao; lọc theo treeId, headUserId và grant ACTIVE. BranchEditor trong trang chi được giao và drawer sơ đồ sửa họ tên và thêm con nuôi có nguồn xác nhận qua endpoint chi với version hồ sơ/cây; BE kiểm tra membership và phạm vi độc quyền. Bản demo local H2 mới ở 5189, proxy 18089; bản cũ 5175 dùng BE khác. Test main BranchManagementIntegrationTest 7/7 và live Edge H2 hai tài khoản 1/1 (tạo chi con, bổ nhiệm, cấp quyền, sửa, thêm con, thu hồi). Chưa deploy.
+## 13/12/2026 — Hộp thư cá nhân chung và phản hồi kế nhiệm
+
+- Checkout `D:/do an/VietLineage---FrontEnd`, pull main `4369744` → `50efc9c` (21 commit quan hệ liên cây); BE main `67e6f3d`. Push BE commit `3c90916` dưới `codex/personal-notifications-20261213`; FE cùng nhánh đang chờ push.
+- `/notifications` dùng endpoint mới `GET /notifications/inbox`, hợp nhất sự kiện, đóng góp và kế nhiệm; lọc trạng thái/loại/clan/tìm tiêu đề hoặc tên clan/sắp xếp và phân trang trên server. Không lọc chỉ các trang đã tải, không tự giới hạn theo clan đang chọn. Menu/bell đếm cả ba nguồn. Cài đặt reminder chuyển vào hộp thoại. Màu/font Stitch hiện có giữ nguyên.
+- Chỉ định chính/dự phòng phản hồi ngay trong SuccessionNoticeDialog, không mở `/succession`. Guard owner-only của trang kế nhiệm giữ nguyên. Kiểm đúng plan/scope/current nominee; lỗi version/quyền đọc lại chi tiết, ẩn nút nếu không còn nominee. Request progress chỉ hiện trạng thái/deadline, không evidence/reason hoặc nút quản lý. Consent không chuyển owner ngay.
+- Mark read theo item hoặc trang hiện tại: chỉ đổi sau acknowledgement; giữ phản hồi và animation có reduced-motion; bulk lỗi một phần báo số đã thành công, retry chỉ mục còn unread. Session epoch chặn request tiếp theo sau đổi account; cache theo user. Thay nhanh các bộ lọc không làm mất lựa chọn trước.
+- Navigation sự kiện và donation kiểm quyền đọc hiện tại; giữ refundRequestId/issueId và logic campaign cancellation/donor history. API mới trả createdAt UTC Z, tránh đoán timezone theo loại. Không silent fallback khi BE chưa có endpoint.
+- Verification: đủ7gate đã chạy. typecheck/lint PASS, Vitest **1565/1565 trong176files**, build/build:mock/check:api-build PASS. Sau khi pull FE 21 commit: typecheck/lint, 1.565 unit test, build/build:mock/check:api-build PASS; format:check mặc định báo1003files do CRLF; `prettier --check --end-of-line auto .` PASS, check riêng file thay đổi PASS, không format cả repo. Live script bổ sung eslint PASS.
+- Browser API contracts: **30PASS/2SKIP** (skip2 demo capture chủ động) trong personal-inbox/succession/notification-feedback; thêm inbox journey backend-events **2/2PASS** desktop/mobile. Tổng32PASS, không phải full CI suite. Bao gồm primary/backup, đồng ý/rút lại, conflict/reassigned nominee, progress-only, owner-page guard, bộ lọc/paging, batch partial, giảm chuyển động, ẩn dữ liệu khi mất quyền. Đã xem ảnh desktop1280×720 và mobile.
+- BE `mvn clean install` focused source cuối **83/83PASS**, gồm live `PersonalInboxBrowserIT`: FE thật/normal login/HTTP/H2 riêng, lưu consent/withdraw thật, read notice, không đổi owner, chặn owner page và timestamp. Script `tests/support/personal-inbox-live.mjs`, artifacts BE `target/personal-inbox-live/{result.json,inbox-1280.png,designation-accepted-1280.png}`. Không chặn API bằng fixtures trong lượt live, không chạm production; server Vite5184 được tắt sau chạy.
+- Full BE suite đã thử rồi dừng sau nhiều lỗi nền/môi trường; snapshot813tests,26failures,9errors,2skipped: migration count50/51, PostgreSQL test15458 không chạy và donation schema/concurrency. Không tuyên bố full suite hoặc PostgreSQL PASS. Chi tiết trong BE memory.md. No migration cho tính năng này; phải đưa BE lên trước FE.
+- Hợp đồng/hướng dẫn: FE `docs/personal-notifications-ui.md`, BE `docs/personal-notifications.md` (đã link từ docs/frontend/10-notification.md).
+
+## 12/12/2026 — Claude (máy Duy): dữ liệu mẫu 6–10 đời trên H2, rà soát xưng hô
+
+- Duy yêu cầu: làm tiếp 3 việc đã chọn ở chat cloud: dữ liệu mẫu 6–10 đời, rà soát xưng hô, màn hợp nhất cây/nhập chi. Commit/push: chưa.
+- Dữ liệu mẫu: nạp 3 tệp Excel hư cấu ở `CAP/du-lieu-mau-2026-12-12/` vào H2 riêng (jar `44b5c34`) bằng `CAP/VietLineage-Plan-2026-12-10/h2/seed-sample.mjs`. Kết quả:
+
+  | Họ          | Người | Quan hệ | Đời | Ngày giỗ 2026 |
+  | ----------- | ----- | ------- | --- | ------------- |
+  | Nguyễn Đình | 462   | 760     | 10  | 256           |
+  | Trần Văn    | 259   | 426     | 8   | 122           |
+  | Lê Quang    | 130   | 216     | 6   | 41            |
+  - Mỗi tệp có 3 cảnh báo chung của bản xem trước Excel.
+  - Ảnh cây 10 đời ở 1280×720 nằm trong thư mục `anh/` của thư mục dữ liệu mẫu.
+  - Chưa nạp vào Docker hay website thật.
+
+- Rà soát xưng hô:
+  - Báo cáo ở `docs/kinship-review-2026-12-12.md`.
+  - Dữ liệu thử: 57 người hư cấu, 61 cặp × 4 cài đặt = 244 lượt hỏi BE trên H2, bằng script `h2/kinship-family.mjs`.
+- Đã đổi (chưa commit):
+  - `src/features/backend-members/kinship-text.ts`:
+    - anh chị em dâu rể hiện "chị dâu, anh rể, em chồng, anh vợ…" thay cho "vợ của anh", "em của chồng";
+    - thêm `pastOnlyByDeath`: bỏ chữ "(theo quan hệ trước đây)" khi lý do duy nhất là có người trên đường nối đã mất; vẫn giữ khi ly hôn, hủy hôn, kết thúc, có ngày kết thúc hoặc thiếu cạnh;
+    - thêm `generationGap`: "Đời 3 → Đời 4 (xuống 1 đời)".
+  - `TreeKinshipBar.tsx` (thêm prop `edges`), `ApiTreePage.tsx`, `WebsiteTreeView.tsx`, `ApiRelationshipPage.tsx`: dùng các hàm trên.
+  - `src/features/backend-settings/kinship-catalog.ts`: chữ "Mặc định" của 12 mục dâu rể khớp chữ mới.
+  - Test:
+    - `kinship-text.test.ts`: thêm 17 ca, sửa 2 ca cũ đang giữ "vợ của anh";
+    - `kinship-terms.test.ts`: thêm 1 ca;
+    - `tests/e2e/backend-tree-explore.spec.ts`: thêm 2 ca dùng dữ liệu ghi sẵn (Hòa đã mất, vợ là Mai), đỏ trên code cũ và xanh sau khi sửa.
+- Kiểm tra:
+  - 7 cổng đạt, unit 1.553/1.553. Format đạt sau khi định dạng lại 2 tệp.
+  - Playwright như CI cho 5 tệp xưng hô: 59/59. Hai ca mới: 2/2.
+  - Chạy thật trên H2 ở 1280×720: hiện "Thím", "Chị dâu, em chồng", không còn "trước đây".
+- Còn dở / rủi ro:
+  - Các mục BE B1–B5 trong báo cáo: Duy gửi Phong. B1 là miền Trung chưa có từ cho chồng của cô/dì.
+  - App mobile vẫn hiện chữ của BE.
+  - Khi chạy esbuild bằng `npx`, npm đã tự tải `esbuild@0.28.2` vào bộ nhớ đệm npx (không đổi `package.json` hay lockfile).
+- Bước tiếp theo:
+  1. Màn nhập cây/nhập chi cho `/api/v1/genealogy-imports`, theo tài liệu `docs/genealogy-imports-api.md` của BE `44b5c34`. Thử thật trên H2 với hai chủ dòng họ giả.
+  2. Duy duyệt rồi nói "push" cho gói xưng hô.
+- Ghi chú cho màn nhập cây (đã đọc BE `44b5c34`, chưa viết code):
+  - Đầu vào là các record trong `GenealogyImportCommands.java`.
+  - Đầu ra là `GenealogyImportResponse` và `GenealogyImportPreviewResponse`. Response chỉ có ID dòng họ và ID cây, không có tên.
+  - `blockers` là mã chữ in hoa, có khi kèm `:id` (ví dụ `IDENTITY_EVIDENCE_REQUIRED:2001`). FE cần bảng câu tiếng Việt cho từng mã; danh sách mã nằm trong `GenealogyImportPlanning.java`.
+  - Chủ dòng họ B chỉ xem được dòng họ mình sở hữu hoặc đang tham gia (`GET /clans`). Để B chọn dòng họ nhận, nên cho chọn trong danh sách đó và cho nhập mã số dòng họ; màn của A hiện mã số dòng họ để gửi cho B.
+  - Dùng lại hồ sơ có sẵn (`SAME_PERSON`) hay nối cha/con (`PARENT_CHILD`) đều cần ID tư liệu (evidence). Không có tư liệu thì chỉ đi được đường "tất cả là người mới" + `UNRESOLVED` + tạo chi mới.
+
+## 15/12/2026 — Codex: C1 vòng 8, thông tin gia đình trên cây
+
+- Bản làm việc riêng tại `C:/Users/USER/.codex/worktrees/round8-codex/VietLineage---FrontEnd`, gốc `a78fd8e`. Đã chép gói xưng hô 12/12 và áp `va-test-do-san.patch` ở đó. Repo FE gốc còn nguyên trạng, chưa commit/push. Thư mục UI do Claude chuẩn bị riêng.
+- Bảng gia đình dùng toàn cây khi dữ liệu đủ, hoặc đọc `FAMILY depth=1` riêng cho người đang mở bảng. Tách trạng thái tải, lỗi, phản hồi giới hạn và chưa ghi nhận. Người thân ngoài hình vẽ dẫn tới hồ sơ. Số vợ/chồng ở nút thao tác dùng dữ liệu mới khi có. Hộp thêm con vẫn dùng toàn cây cho phần kiểm tra quan hệ.
+- Thay đổi C1: `ApiTreePage.tsx`, `panel-family.ts`, `panel-family.test.ts`, `backend-tree-panel-family.spec.ts` và chỉnh đúng một điều kiện ở `backend-tree-reading-scope.spec.ts` để cấm tải cả cây trong chế độ Theo chi.
+- Playwright: 4 ca ban đầu đỏ trên nền cũ, gồm thiếu liên kết con ở Theo chi và cha/mẹ ở Hậu duệ. Bộ C1 cuối 6/6 xanh, gồm mất mạng, thử lại, giới hạn và lưu hôn phối bằng API giả lập. Hồi quy diện rộng 126 đạt, 1 bỏ qua, 3 đỏ; cả 3 đã qua ở lượt kiểm lại đúng ca với một worker. Ca thử lại trước đó bắt nhầm trạng thái lỗi của người gốc và nay kiểm theo tiêu đề đúng người.
+- Chờ Claude soát C1 trước khi ghép và chuyển C2. API giả lập, chưa nghiệm thu thao tác ghi với H2 ở lượt này.
+- Bảy cổng FE đều đạt trên bản cuối: typecheck, lint, Prettier toàn repo với `--end-of-line auto`, 1.584 unit test, build API, build mock và kiểm tra tách bản dựng API.
+
+## 15/12/2026 — Codex: C2–C5 vòng 8
+
+- FE ở `C:/Users/USER/.codex/worktrees/round8-codex/VietLineage---FrontEnd`, gốc `a78fd8e`. Đợt 0 và C1 có trong cùng worktree, C1 kiểm lại 6/6. Chưa commit/push. Kế hoạch gốc ở `CAP/VietLineage-Plan-2026-12-14/codex/`.
+- C2: ứng viên chính/dự phòng vào từ hộp thư để mở và tiếp nhận hồ sơ. Hội đồng mở từng hồ sơ để xác nhận theo quyền. Thành viên thường chỉ thấy tiến độ, không đọc căn cứ. Giữ lối quản lý danh sách của chủ dòng họ và chuyển đúng dòng họ từ liên kết thông báo.
+- C3: bắt buộc khai báo múi giờ của trường. Nhật ký, bảng điều khiển và nền tảng chuyển UTC sang giờ Việt Nam, lọc theo ngày Việt Nam. Giờ phiếu thu và các trường tài chính đã theo giờ Việt Nam được hiển thị đúng giờ nhập.
+- C4: hồ sơ ở hai cây hiện liên kết hai chiều. Chủ dòng họ sửa trạng thái hôn nhân và xác nhận gỡ. Báo đúng lỗi cận huyết, tải lại quan hệ khi trùng phiên bản, dùng số đời hồ sơ đang xem để tính số đời người thân.
+- C5: hoàn tất 12 chỉnh sửa trong kế hoạch. Tạm giới hạn tạo thành viên cho chủ dòng họ vì BE H2 `68d00fe` còn chặn Quản lý ở kiểm tra hạn mức. Quản lý vẫn sửa hồ sơ. Kiểm tra lại quyền tạo người khi BE đổi.
+- Kiểm tra: 7 cổng FE đạt, 1.586 unit. Nhóm unit ngày giờ/phiếu thu/đóng góp đạt 104/104 ở mỗi múi giờ UTC và Asia/Ho_Chi_Minh. Playwright báo 147 đạt, 1 ca chụp demo bỏ qua, sau đó 50/50 cho các tệp vừa soát lại. Lượt C2/C4 cuối 13/13, gồm ca bị thu hồi quyền hội đồng và ca trùng phiên bản khi sửa liên kết. MemberPicker lặp 20/20. Các lượt có ca trùng nhau.
+- Spring Boot H2 riêng dùng dữ liệu giả: C2 đã kiểm mở, tiếp nhận, tải minh chứng, hai thành viên hội đồng xác nhận đến kỳ phản đối và xác nhận API ẩn căn cứ với thành viên thường. C4 đã kiểm tạo quan hệ, xem ở cả hai hồ sơ, đổi ly hôn và gỡ, giữ nguyên các cạnh gia đình ban đầu. C4 dùng tài khoản thử đã xác thực vì hộp thư OTP của H2 không gửi được ở lượt này. Đã dừng H2.
+- Phạm vi nghiệm thu: đã chạy các ca desktop liên quan và kiểm giao diện nối cây 1280×720. Một số mục C5 được kiểm bằng hồi quy và ca thêm sau khi sửa. Chưa kiểm trên website thật. Bước kế tiếp là soát diff chung với phần A1–A5 khi ghép hai worktree.
+
+## 15/12/2026 — Codex: A1–A5 vòng 8
+
+- A1–A5 và C1–C5 nằm chung trong worktree `C:/Users/USER/.codex/worktrees/round8-codex/VietLineage---FrontEnd`, gốc `a78fd8e`. Chưa commit/push. Kế hoạch gốc ở `CAP/VietLineage-Plan-2026-12-14/antigravity/`.
+- A1–A2: tiêu đề cây co vừa màn hình, bỏ lệch kiểu giữa bản dev và build. Các chi vào thanh công cụ. Tùy chọn và chú thích mở nổi, đóng bằng Esc hoặc bấm ra ngoài. Dòng báo tải một phần ở ngay dưới tiêu đề. Giữ các nút về phạm vi cây khi đang tải để vẫn chuyển được chi.
+- A3: thẻ Kế nhiệm có CSS riêng, ngày nhiệm kỳ hiển thị theo ngày/tháng/năm, 4 mốc xét duyệt xếp theo chiều rộng. Hộp thư đưa tin lên cao hơn, có “Lọc thêm” và xác nhận trước khi từ chối/rút đồng ý.
+- A4: xử lý 7 trang ở 1024, đưa xóa cây vào menu, ghi vai Quản lý theo capability, đổi nhãn mẫu trang và ký hiệu tiền, ghi rõ tổng đóng góp chưa gồm thu tiền mặt.
+- A5: dùng ô ngày tiếng Việt ở nhật ký, nhiệm kỳ, định kỳ, nền tảng và hẹn đóng thu. Hẹn đóng thu giữ đến giây, chặn ngày đang nhập dở. Có lối về ở 404, hồ sơ, sự kiện và chi không tồn tại. Sửa câu trong hộp Excel.
+- Kiểm trình duyệt dev: 318 đạt, 5 ca bỏ qua theo cấu hình, 1 ca hẹn đóng thu dùng sai câu báo trong test. Đã chỉnh kiểm đúng cảnh báo dưới ô, chạy lại 1/1 và kiểm payload. Bản build: 59 ca đạt, ca giữ tiêu điểm thẻ Kế nhiệm sau phím mũi tên đạt ở lượt build lại (1/1). Ảnh cây ở 1280×720, 1366×768, 1093×614, 1024×768, 390×844 và 7 trang bố cục ở `test-results/a-final-build/`. Ảnh Kế nhiệm cuối ở `test-results/a-tab-focus/`.
+- Bảy cổng FE đều đạt. Typecheck, lint, Prettier với `--end-of-line auto`, 1.586/1.586 unit, build API, build mock, kiểm tra bản dựng API. Lint/format được kiểm lại trên các tệp sửa sau lượt chạy chung. `git diff --check` sạch.
+- H2 riêng: 2/2 trên bản ghép. Thử hủy từ chối khi chưa gửi, mở/tiếp nhận hồ sơ và hai người hội đồng xác nhận. Thử tạo, sửa, gỡ liên kết hai cây. Đã dừng H2. Chưa thử website thật.
+
+## 16/12/2026 — Codex + Antigravity: Đợt 6 vòng 8 và chốt kiểm chứng worktree `round8-codex`
+
+- Tiếp quản phần hoàn tất kiểm chứng và bàn giao sau khi Codex chạm giới hạn lượt dùng trong worktree `C:/Users/USER/.codex/worktrees/round8-codex/VietLineage---FrontEnd` (gốc `a78fd8e`, tổng 145 tệp thay đổi/mới gồm Đợt 0, C1–C5, A1–A5 và Đợt 6; chưa commit/push, repo FE gốc và BE giữ nguyên).
+- Đã đổi ở Đợt 6 (Codex triển khai; Antigravity siết thêm chờ tải trang ở `backend-css-order.spec.ts`):
+  - Hết phiên đăng nhập giữ bản nháp: `ReauthenticateDialog.tsx`, `session.tsx`, `backend-auth.ts`, `token-session.ts`, `client.ts`, `auth.css`, `LoginPage.tsx`, `AuthPanel.tsx`, `App.tsx` — mở hộp thoại đăng nhập lại ngay trên trang khi 401, giữ nội dung đang gõ và yêu cầu bấm lưu riêng sau khi xác thực lại.
+  - Form sự kiện và tài chính: `ApiEventFormPage.tsx`, `PlaceFields.tsx`, `api-events.css` đưa tiêu điểm về ô lỗi đầu tiên và giữ nút lưu/công bố trong tầm nhìn; `SettlementPanel.tsx` cập nhật câu xác nhận đóng thu/quyết toán (sửa lúc `00:06:22`, sau lượt 7 cổng trước của Codex).
+  - Thành viên: `member-guards.ts`, `member-guards.test.ts`, `ApiMemberFormPage.tsx` thêm cảnh báo cận huyết khi chọn hôn phối trùng cha/mẹ ở form tạo mới, đồng thời bổ sung `role="alert"` và nút “Thử lại” khi đọc lại hồ sơ sửa bị 404.
+  - Dọn 34 cặp CSS xung đột thứ tự nạp ở 13 cặp tệp ngoài trang cây (`api-requests.css`, `api-admin.css`, `api-members.css`, `api-shell.css`, `api-donations.css`, `api-account.css`, `api-records.css`, `personal-notifications.css`, `kinship-overrides.css`, `api-settings.css`, `api-website.css`, `ApiPermissionsPage.tsx`). Trong quá trình kiểm chứng 3 worker, phát hiện `tests/e2e/backend-css-order.spec.ts` có thể đo khi tuyến lazy còn đang hiện `.page-loading` (`Đang mở trang…`) làm bỏ sót `api-admin.css`; đã bổ sung chờ hết `.page-loading`/skeleton và thấy tiêu đề trang trước khi quét xung đột CSS.
+- Kiểm chứng cuối trên đúng mã nguồn hiện tại (sau mốc `00:06:22`):
+  - Đủ 7 cổng FE và `git diff --check` đều PASS: `typecheck`, `lint`, `prettier --check . --end-of-line auto`, Vitest **1.587/1.587 (177 tệp)**, `build`, `build:mock`, `check:api-build`.
+  - Playwright Chromium (0 retry):
+    - Bản dev (`ci-like.config.ts`): tổng **339 đạt / 4 bỏ qua (opt-in) / 0 lỗi** qua 35 tệp spec phủ toàn bộ C1–C5, A1–A5 và Đợt 6 (gồm `backend-css-order.spec.ts` **7/7** sau khi siết chờ tải trang, 5 spec Đợt 6 + recovery **53/53**, lô A 14 spec cây/kế nhiệm/thông báo/múi giờ/nối cây/1024 **106/106**, lô B 15 spec C5/website/tương phản/nền tảng/chi/quyền/workspace/auth **173/173**).
+    - Bản build (`ban-build.config.ts`): 5 spec Đợt 6 + recovery đạt **53 đạt / 2 bỏ qua / 0 lỗi**; lượt bản build trước đó của Codex sau mốc `00:06:22` (`round8-delivery-build-browser.log`, gồm sự kiện, hộp thư, kế nhiệm, cây, độ rộng 1024, tương phản website) đạt **86 đạt / 2 bỏ qua / 0 lỗi**.
+    - H2 trực tiếp (`round8-stage6-event-live.spec.ts`, cổng `18081`): **1/1 đạt** (tạo nháp sự kiện → giả lập 401 hết phiên → đăng nhập lại cùng tài khoản giữ nguyên nháp → lưu nháp thật và xác nhận đọc lại `DRAFT` từ H2).
+  - Đã dừng sạch cụm H2 thử nghiệm (`18081`, `18082`, `18083`) bằng `CAP/VietLineage-Audit-2026-12-14/h2/Stop-H2.ps1`; xác nhận chỉ còn Docker BE `18080` hoạt động bình thường.
+- Còn dở / ngoài phạm vi:
+  - Phần Mobile Đợt 6 (`P1-19`, `P1-20`, `P1-21`) đã được tách sang worktree riêng `C:/Users/USER/.codex/worktrees/round8-codex/VietLineageMB` (gốc `dc2e9e0`, **255/255** Flutter test, `app-debug.apk` build đạt, 0 lỗi `flutter analyze` trên 14 tệp sửa/mới); 8 tệp mobile chưa commit sẵn có ở `CAP/VietLineageMB` giữ nguyên không đụng tới.
+  - Các mục BE (`P0-5`, `P0-7`, `P0-8`, `P0-9`, `P1-1..3`, `P1-8`, `P1-12..13`, `P1-15..16`) vẫn chờ Phong/Hùng theo `GUI_PHONG_HUNG.md`; chưa dựng lại Docker demo và chưa thử trên web thật/điện thoại thật.
+  - Chưa commit/push/deploy; giữ nguyên hai worktree chờ Claude soát và Duy quyết định.
+
+## 16/12/2026 — Claude: soát vòng 8, sửa 3 lỗi, đưa lên `main` thành 20 commit
+
+- Duy yêu cầu 16/12: "check lại oke hết ko lỗi gì thì push lên git 20 commit". Đẩy thẳng `main`, nối sau `a78fd8e`. Cả 20 commit đều là việc thật, mỗi commit một chủ đề, không có commit rỗng. Bộ kiểm tra đầy đủ chỉ chạy ở trạng thái của commit cuối.
+- Đã đọc hết diff của Codex và Antigravity (145 tệp) theo bản giao C1–C5, A1–A5 và Đợt 6. Không bài test cũ nào bị hạ điều kiện.
+- Ba lỗi tìm được, đã sửa kèm bài test (đỏ trước, xanh sau):
+  1. `src/features/auth/ReauthenticateDialog.tsx`, `auth.css`: hết phiên khi trang đang mở một hộp thoại (ví dụ Tạo album) thì hộp đăng nhập lại bị khóa, không gõ được mật khẩu. Hộp mở bằng `showModal()` vẫn là hộp đang hoạt động của trình duyệt dù trang đã ẩn, và nó khóa mọi thứ bên ngoài. Nay hộp đăng nhập lại cũng là `<dialog>` mở bằng `showModal()`, nên đứng trên hộp kia. Chrome đóng hộp ở lần bấm Esc thứ hai mà không hỏi, nên `onClose` mở lại. Câu báo sai mật khẩu nói cả trường hợp tài khoản bị khóa, vì BE trả cùng một mã 401.
+  2. `src/features/backend-genealogy/CrossTreeLinks.tsx`: `GET /clans/{id}/relationships` trả mọi quan hệ của dòng họ. Người thân **cùng cây** mà đọc hồ sơ bị lỗi thì hiện là "Người ở cây bạn không có quyền xem", kèm nút "Gỡ liên kết". Nay bỏ qua người đã có trong cây đang xem, và không gọi hồ sơ từng người thân nữa.
+  3. `src/app/RouteError.tsx`: trên bản build, trang tải tệp CSS trước tệp mã. Rớt mạng đúng lúc đó thì lỗi là "Unable to preload CSS", không khớp mẫu cũ, nên hiện "Có lỗi khi hiển thị trang này" thay vì tự tải lại một lần. Nay nhận cả câu này. Trường hợp vừa deploy bản mới thì vốn đã tự tải lại đúng, và nay có bài test giữ.
+- Chỉnh nhỏ:
+  - `tree-scope.css`: ở 1280 khi dòng họ có hai cây, dòng chữ dưới tiêu đề bị ép thành 3–5 dòng ngắn. Nay phần chữ giữ ít nhất 200 px, thiếu chỗ thì cụm nút xuống hàng. `backend-tree-header-width.spec.ts` kiểm thêm điều này.
+  - `AdminFrame.tsx`: Quản lý mở trang của chủ dòng họ không còn bị gọi là "thành viên".
+  - Nút tải ảnh hiện "Đang kiểm tra ảnh…" trong lúc đọc tệp.
+  - Tám tệp bài trình duyệt chưa có trong CI đã vào `.github/workflows/ci.yml`.
+- Kiểm tra trên đúng bản cuối:
+  - 7 cổng đạt: `typecheck`, `lint`, `prettier --check --end-of-line auto .`, unit **1.587/1.587** (177 tệp), `build`, `build:mock`, `check:api-build`.
+  - Danh sách bài API của CI: **627 đạt, 8 bỏ qua (chỉ chạy khi bật cờ), 0 đỏ** (587 + 40 của nhóm encoder).
+  - Bộ mock desktop: **316 đạt, 0 đỏ**.
+  - 19 tệp bài về bố cục và các trang vừa đổi, chạy trên bản build: **169 đạt, 2 bỏ qua, 0 đỏ**.
+  - Chạy thật trên H2 riêng (BE `68d00fe`, tài khoản giả): **8/8** với chủ họ, quản lý, thành viên, người kế nhiệm và hai người hội đồng. Lượt này chạy trước hai chỉnh nhỏ cuối về bề rộng tiêu đề và câu chữ.
+  - Đã hỏi H2 để đối chiếu múi giờ: `approvedAt`, `receivedAt`, `reportedAt` của tài chính là giờ Việt Nam; `recordedAt`, `createdAt`, `joinedAt` là UTC. Khớp với cách FE đang khai.
+- Còn dở / rủi ro:
+  - Repo do Hùng giữ: commit của Duy không tự lên web, Hùng phải deploy. CI chỉ chạy khi hạn mức Actions còn.
+  - Các lỗi BE của vòng 8 (P0-5, P0-7, P0-8, P0-9, P1-1…P1-3, P1-8, P1-12, P1-13, P1-15) vẫn chờ Phong/Hùng. Khi BE cho Quản lý thêm người, mở lại nút "Thêm thành viên" ở `ApiAppLayout.tsx`, `ApiMembersPage.tsx`, `ApiMemberFormPage.tsx`, `ApiTreePage.tsx`.
+  - Ở 1024 px, bảng thông tin người nằm dưới sơ đồ. Bấm vào một người thì như không có gì xảy ra cho tới khi cuộn xuống. Bố cục này có từ trước.
+  - Trang nền tảng còn chữ "Tạo theme", "Danh sách theme website" trong mục "Mẫu trang dòng họ".
+  - Hết phiên rồi mở thêm một tab mới thì tab cũ mất chữ đang gõ. Đây là cách làm có từ trước để bảo vệ tài khoản dùng chung máy.
+- Bước tiếp theo:
+  1. Hùng deploy rồi xem lại trên web thật: trang cây khi dòng họ có hai cây, giờ ở nhật ký, hồ sơ chuyển giao mở từ hộp thư bằng tài khoản kế nhiệm.
+  2. Phần mobile của vòng 8 còn ở `C:/Users/USER/.codex/worktrees/round8-codex/VietLineageMB`, chưa commit.
+
+## 17/12/2026 — Claude: sửa 5 chỗ hiển thị của trang dòng họ (chưa commit)
+
+- Duy yêu cầu 17/12: hỏi trang dòng họ có bị lỗi không, rồi "Sửa luôn" năm chỗ hiển thị Claude nêu ra. Chưa commit, chưa push. Code ở worktree `CAP/VietLineage-Fix-2026-12-17/fe`, nhánh local `fix/clan-site-display-20261217`, gốc `origin/main` `6d854ff`. `node_modules` ở đó là đường nối sang thư mục FE của Duy: gỡ bằng `cmd /c rmdir`, không xóa đệ quy.
+- Đã đổi, đều trong `src/features/backend-website/pages/`:
+  1. **Mục "3. Nội dung hiển thị"** (`WebsiteSelectionEditor.tsx`, `api-website.css`): bỏ khung viền thô, danh sách "Thứ tự hiện trên trang" có nút mũi tên đúng kiểu, nút Lưu không dính khung. Khách nay nhận đúng thứ tự chủ họ xếp; trước đây khách nhận thứ tự tick ô. `WebsiteTreeView.tsx`: ô chọn phả đồ của thành viên cũng theo thứ tự đó.
+  2. **Mẫu Cổ trang sơn son** (`api-website.css`): chú thích ảnh, mô tả album, tên tệp PDF và khung "Đang tải ảnh…" đọc được; nút "Tất cả album" và thẻ ảnh cùng tông tối.
+  3. **Xuống dòng** (`GuestWebsiteResources.tsx`, `api-website.css`): mô tả sự kiện và mô tả album giữ đúng từng dòng đã gõ.
+  4. **Câu chữ**: chân khung xem trước (`SitePreview.tsx`) nay trùng câu ở chân trang thật, không còn nói chỉ thành viên xem được; lời nhắc đăng bài đầu tiên (`ApiWebsitePage.tsx:490`) chỉ đúng chỗ.
+  5. **Đầu trang ở các mục con khi đã đăng nhập** (`api-website.css`, khối "N10b"): chỉ băng tên họ thấp đi; chữ, cỡ và chỗ của menu giữ như Trang chủ. Cùng khối này: băng rộng bằng Trang chủ, hết sọc trắng giữa băng và menu (Mặc định, Truyền thống), rồng quay mặt vào trong (Rồng mây, Cổ trang), hồi văn của Rồng phượng nằm ở mép dưới. Phả đồ vẫn hiện trọn 8 thẻ đầu ở 1280×720.
+- Bài test (đỏ trên code cũ, xanh trên code mới): `backend-clan-website.spec.ts` thêm 3 bài và kiểm xuống dòng, lời nhắc; `backend-website-theme-contrast.spec.ts` kiểm thêm chữ trong bài viết, album, ảnh bìa đang tải và tải hỏng, menu và băng tên họ giống Trang chủ ở cả 6 mẫu, 8 thẻ trọn.
+- Kiểm tra trên đúng bản cuối:
+  - 7 cổng đạt: `typecheck`, `lint`, `prettier --check --end-of-line auto .`, unit **1.587/1.587**, `build`, `build:mock`, `check:api-build`.
+  - Nhóm `session-commerce-website` của CI cộng `backend-css-order`, trên máy chủ code như CI: **150 đạt, 2 bỏ qua, 0 đỏ**.
+  - Sáu tệp bài về trang dòng họ, chạy trên bản build: **66 đạt**. Bài đầu của `backend-css-order` đỏ ở đó vì nó đọc `style[data-vite-dev-id]`, thứ chỉ máy chủ code mới có.
+  - Chạy thật trên H2 riêng (BE `68d00fe`, tài khoản giả): lưu thứ tự cây, sự kiện, album rồi đọc lại bằng chủ họ và khách; chỉ chia sẻ 2 trong 3 album; mô tả sự kiện nhiều dòng; bài viết có ảnh ở mẫu Cổ trang. Đều đúng.
+- Codex 19:26–19:34 cùng ngày: Duy nhờ làm tiếp lúc Claude hết lượt. Codex chỉ kiểm lại, không sửa code; 7 cổng đạt, 51/51 trên máy chủ code. Bài thử thật của Codex đỏ vì chọn nhầm ô (máy chủ xếp album mới nhất lên đầu), không phải lỗi app.
+- Còn dở / rủi ro:
+  - Chưa chạy trọn danh sách API của CI và bộ mock. Phải chạy trước khi push.
+  - Thứ tự của khách đã lưu trước bản này chỉ đổi khi chủ họ lưu lại mục 3.
+  - Có từ trước, **giao Codex**: khung báo lỗi và khung chờ của Sự kiện, Album, Phả đồ phía khách trải sát hai mép màn hình và dính nhau (`GuestWebsiteResources.tsx:126, 191, 264`, `GuestWebsiteTree.tsx:79`). Đây là thứ khách thấy khi trang bị chặn vì đông người. Tab Album của thành viên cũng vậy (`WebsiteAlbums.tsx:28`). Đã đo trên bản build: cách mép 0 px; bọc vào khung `api-clan-site-block` thì cách 104 px ở 1280 và 17 px ở 390.
+  - Có từ trước, **giao Codex**: `backend-members/ApiMemberFormPage.tsx:1796` ghi công tắc "Hiển thị với thành viên dòng họ" là "Không liên quan tới việc công khai trên Internet". Thật ra khi công tắc bật, khách xem được hồ sơ đó trong cây đã chia sẻ (BE `GuestWebsiteResourcesService.visibleMembers`).
+  - Có từ trước, nhẹ: ảnh trong bài tải hỏng không có nút thử lại; ở điện thoại, hồi văn trên menu (Rồng mây) và nền menu (Truyền thống) hẹp hơn trang.
+  - BE chờ Phong/Hùng: `WebsiteAccessLimiter` đếm 30 yêu cầu mỗi phút theo địa chỉ kết nối, mà sau máy trung gian thì mọi khách chung một địa chỉ, nên đông người là trang khách báo bận.
+- Bước tiếp theo:
+  1. Codex làm hai việc trong `CAP/VietLineage-Fix-2026-12-17/GIAO-CODEX.md`, ngay trong worktree này, không đụng git.
+  2. Claude soát phần của Codex so với bản sao ở `CAP/VietLineage-Fix-2026-12-17/ban-sao-claude`.
+  3. Duy nói "push": chạy trọn bộ CI tại máy, commit bằng tiếng Anh dưới tên Duy, nối thẳng vào `main`.
+
+## 17/12/2026 — Codex: khung chờ, khung lỗi và câu riêng tư của trang dòng họ
+
+- Worktree `CAP/VietLineage-Fix-2026-12-17/fe`, nhánh `fix/clan-site-display-20261217`, gốc `6d854ff`. Hoàn thành hai việc trong `GIAO-CODEX.md` trên bản sửa của Claude. Chưa commit, chưa push.
+- `GuestWebsiteResources.tsx`, `GuestWebsiteTree.tsx`, `WebsiteAlbums.tsx` dùng khung và tiêu đề của từng mục cho trạng thái chờ và lỗi. Album chi tiết giữ nút “Tất cả album”, dùng tên album từ danh sách nếu có. Giữ cách xử lý 404/503 và các lời gọi API hiện có. `ApiMemberFormPage.tsx` giải thích khách có thể xem hồ sơ nếu bật công tắc và cây được mở cho khách.
+- Sáu bài hồi quy đã tái hiện lỗi trên bản trước sửa. Khách thiếu trạng thái tải trong mục Sự kiện ở cả bốn cấu hình, thành viên thiếu tiêu đề Album khi API trả 500 và form thiếu câu chú thích mới. Sau sửa, **84/84** bài Chromium trong bảy spec đạt trên máy chủ code và **40/40** bài trong hai spec Website dòng họ đạt trên bản build. Test khách mô phỏng API 429 và tải chậm, đo lề và kiểm tra nút “Thử lại”. Đã xem ảnh Trang chủ và Album ở cả 1280×720 và 390×844 cho mẫu Mặc định và Cổ trang sơn son. Ảnh lưu ở `playwright-report/local/codex-dec17-visual`.
+- Bảy cổng đều đạt. `typecheck`, `lint`, `prettier --check --end-of-line auto .`, unit **1.587/1.587**, `build`, `build:mock`, `check:api-build`. Đã tắt H2 riêng còn chạy từ lượt trước, hai thay đổi này chỉ hiển thị nên kiểm thử bằng dữ liệu API mô phỏng.
+- Chưa chạy trọn bộ CI. Giới hạn lượt truy cập thực tế vẫn thuộc BE. Bước tiếp theo là Claude soát diff ở worktree này.
+
+## 17/12/2026 — Codex: soát 7 mục Website dòng họ trước khi đưa lên main
+
+- Phạm vi gồm bố cục và thứ tự nội dung, tương phản Cổ trang sơn son, xuống dòng, câu chữ bản xem trước và bài viết, menu các tab, khung chờ/lỗi, chú thích riêng tư trên hồ sơ.
+- Phát hiện thứ tự đã lưu có thể quay về bản cũ khi GET trả chậm. `WebsiteSelectionEditor.tsx` dùng ngay thứ tự và phiên bản từ PUT thành công, rồi mới tải lại. Test giữ GET đang chờ bắt lỗi trên bản cũ và xác nhận hai lần lưu liên tiếp trên bản mới. H2 riêng qua **1/1** bài, lưu đúng phiên bản, thứ tự và danh sách album cho khách. Đã tắt H2.
+- Chạy ma trận trong `.github/workflows/ci.yml` trên Windows. Mười nhóm API **636 đạt, 8 bỏ qua** sau khi chạy lại nhóm Website đã sửa. Bốn shard mock **316 đạt, 673 bỏ qua theo chế độ**. Bảy cổng đạt, gồm **1.587/1.587 unit**. Bản build cuối qua **24/24** bài kiểm Website liên quan. Log nằm ở `playwright-report/local/full-ci-dec17`.
+- Git gốc `6d854ff`, worktree `CAP/VietLineage-Fix-2026-12-17/fe`. Theo yêu cầu của Duy, đợt này gồm 20 commit có nội dung, dùng một lần push fast-forward lên `origin/main`. Lỗi giới hạn yêu cầu thực tế vẫn thuộc BE.
+
+## 17/12/2026 — UI sự kiện theo chi và thông báo
+
+- Nhánh codex/event-branch-ui-20261217 đã đồng bộ main tới e9654bd. Giữ kiểm tra phiên đăng nhập và xử lý focus của form từ main.
+- Form tạo chọn Toàn dòng họ hoặc chi ACTIVE có gốc; nút Giao trưởng chi phụ trách điền người phụ trách. Đổi chi xóa tham chiếu người/người phụ trách trước đó. Sau lưu khóa phạm vi; repository loại branchId khỏi PATCH. Schema đọc giữ branchId; danh sách/chi tiết/xem trước hiện đúng phạm vi.
+- Trưởng chi chỉ mở thao tác của chi ACTIVE có managementEnabled=true, headUserId khớp và gốc khả dụng. Query theo account/clan/các cây, tải đủ trang, lỗi không dùng dữ liệu quyền cũ. Backend vẫn kiểm quyền cuối. Không mở thêm quyền media/tài chính/địa điểm/chuỗi định kỳ. API responsible-candidates vẫn chỉ quyền sự kiện dòng họ nên trưởng chi không tự chọn người phụ trách qua UI này.
+- Công bố riêng với gửi thông báo. Nút Gửi thông báo chỉ sau PUBLISHED, giữ idempotencyKey/eventVersion qua retry trong phiên; hiện Đã xếp hàng, không khẳng định đã phát. Nội dung giải thích đúng người nhận theo chi, liên kết CONFIRMED, membership/account ACTIVE và preferences. Worker chưa được bật trên runtime đang dùng. Chi không đổi sau tạo.
+- Trưởng chi quản lý một chi được chọn sẵn chi đó và khóa ô phạm vi. Nếu có nhiều chi, ưu tiên chi đầu tiên trong cây hiện tại rồi đến chi được cấp quyền đầu tiên. Chỉ đổi giữa các chi có quyền.
+- Đã thêm tests/e2e/backend-event-branches.spec.ts vào CI và bổ sung danh sách chi trống vào hai bộ dữ liệu kiểm thử cũ. Hướng dẫn tại docs/event-branch-ui.md.
+- Sau khi đồng bộ main, Vitest đạt 1.589/1.589, Playwright riêng sự kiện theo chi đạt 5/5. Typecheck, lint, build, build:mock và check:api-build đạt. Prettier đạt trên bản LF của Git, format:check trên Windows báo CRLF.
+- BE giữ nguyên. Maven clean install trên H2 đạt 30/30 ca của BranchEventIntegrationTest và NotificationReminderIntegrationTest. Chưa chạy toàn bộ BE, PostgreSQL hoặc worker gửi thông báo thực tế.
+- Chrome qua HTTP đến H2 tạm đã kiểm tra lại chủ dòng họ và trưởng chi tạo sự kiện, tải lại đúng chi và khóa phạm vi khi sửa. Xem tests/support/BranchUiLive.java và tests/support/event-branch-live.mjs.
+
+## 17/12/2026 — Quyền quản lý trưởng chi trong chi tiết chi
+
+- Bỏ hai thông báo tạm trong phần chủ họ xem. Hiện hướng dẫn tạo và sửa sự kiện, lý do chưa thể cấp quyền hoặc nút Tải lại nếu API thiếu managementEnabled. Giữ nguyên quyền và kiểm tra phiên bản khi cấp hoặc thu hồi.
+- Hai kiểm thử Playwright phát hiện lỗi trước khi sửa và đạt sau khi sửa. Đã xem giao diện ở 1280 × 720. Kiểm thử Chrome qua HTTP với H2 riêng xác nhận thu hồi, cấp lại, tải lại đúng trạng thái và tạo sự kiện theo chi bằng cả hai tài khoản thử.
+- Vitest đạt 1.589/1.589. Typecheck, lint, build, build:mock và check:api-build đều đạt.

@@ -11,9 +11,18 @@ import {
   OFFLINE_SESSION_KEY,
 } from './api/offline-accounts';
 import type { AuthUser } from './schemas';
-import { activateBackendIdentity } from './api/backend-auth';
-import { API_SESSION_ENDED, endSharedCookieSession } from '@/shared/api/token-session';
-import { SESSION_ACCOUNT_HINT_KEY, sessionAccountHint } from '@/shared/api/session-cookie';
+import { activateBackendIdentity, backendAuth } from './api/backend-auth';
+import {
+  API_SESSION_ENDED,
+  endSharedCookieSession,
+  tokenSessionEpoch,
+  type SessionEndReason,
+} from '@/shared/api/token-session';
+import {
+  SESSION_ACCOUNT_HINT_KEY,
+  sessionAccountHint,
+  setSessionAccountHint,
+} from '@/shared/api/session-cookie';
 
 // Local build flag lets the bundler remove the offline branch before generating chunks.
 const isMockMode = import.meta.env.VITE_DATA_MODE !== 'api';
@@ -23,6 +32,9 @@ type SessionContext = {
   session: Session | null;
   isLoading: boolean;
   restoreError: boolean;
+  needsReauthentication: boolean;
+  reauthenticate: (password: string) => Promise<void>;
+  discardExpiredSession: () => void;
   retryRestore: () => void;
   signOut: () => Promise<void>;
   refreshSession: () => Promise<void>;
@@ -41,6 +53,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const version = useRef(0);
   const [isLoading, setIsLoading] = useState(!isMockMode);
   const [restoreError, setRestoreError] = useState(false);
+  const [needsReauthentication, setNeedsReauthentication] = useState(false);
+  const expiredIdentity = useRef<AuthUser | null>(null);
   const [restoreAttempt, setRestoreAttempt] = useState(0);
   const retryRestore = useCallback(() => {
     setRestoreError(false);
@@ -58,6 +72,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       )
         queryClient.clear();
       identity.current = user ?? undefined;
+      expiredIdentity.current = null;
+      setNeedsReauthentication(false);
       version.current += 1;
       setRestoreError(false);
       setSession(sessionFor(user));
@@ -80,6 +96,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       user = await authApi.me();
     } catch (error) {
+      if (expiredIdentity.current) throw error;
       if (startingVersion !== version.current)
         throw new Error(
           'Phiên tài khoản đã thay đổi. Kết quả kiểm tra phiên trước không được áp dụng.',
@@ -97,11 +114,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [updateSession]);
   useEffect(() => {
     if (isMockMode) return;
-    const ended = () => updateSession(null);
+    const ended = (event: Event) => {
+      if ((event as CustomEvent<SessionEndReason>).detail === 'expired' && identity.current) {
+        expiredIdentity.current = identity.current;
+        version.current += 1;
+        setNeedsReauthentication(true);
+      } else updateSession(null);
+    };
     // Signing out in another tab clears the shared account hint (storage events reach other tabs only).
     const shared = (event: StorageEvent) => {
-      if (event.key === null || event.key === SESSION_ACCOUNT_HINT_KEY)
+      if (event.key === null || event.key === SESSION_ACCOUNT_HINT_KEY) {
+        if (expiredIdentity.current && sessionAccountHint() !== expiredIdentity.current.id)
+          updateSession(null);
         endSharedCookieSession(sessionAccountHint());
+      }
     };
     window.addEventListener(API_SESSION_ENDED, ended);
     window.addEventListener('storage', shared);
@@ -109,6 +135,36 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       window.removeEventListener(API_SESSION_ENDED, ended);
       window.removeEventListener('storage', shared);
     };
+  }, [updateSession]);
+  const reauthenticate = useCallback(
+    async (password: string) => {
+      const expected = expiredIdentity.current;
+      if (!expected) return;
+      const startingVersion = version.current;
+      const epoch = tokenSessionEpoch();
+      const user = await backendAuth.login(
+        { identifier: expected.email, password, remember: false },
+        expected.id,
+      );
+      if (
+        expiredIdentity.current !== expected ||
+        version.current !== startingVersion ||
+        tokenSessionEpoch() !== epoch
+      )
+        return;
+      activateBackendIdentity(user);
+      // Keep successful reads for the same account while retrying any interrupted reads.
+      void queryClient.refetchQueries({
+        type: 'active',
+        predicate: (query) => query.state.status === 'error',
+      });
+      updateSession(user);
+    },
+    [queryClient, updateSession],
+  );
+  const discardExpiredSession = useCallback(() => {
+    if (expiredIdentity.current?.id === sessionAccountHint()) setSessionAccountHint(null);
+    updateSession(null);
   }, [updateSession]);
   useEffect(() => {
     if (isMockMode) return;
@@ -162,7 +218,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [queryClient, updateSession]);
   return (
     <Context.Provider
-      value={{ session, isLoading, restoreError, retryRestore, signIn, signOut, refreshSession }}
+      value={{
+        session,
+        isLoading,
+        restoreError,
+        needsReauthentication,
+        reauthenticate,
+        discardExpiredSession,
+        retryRestore,
+        signIn,
+        signOut,
+        refreshSession,
+      }}
     >
       {children}
     </Context.Provider>

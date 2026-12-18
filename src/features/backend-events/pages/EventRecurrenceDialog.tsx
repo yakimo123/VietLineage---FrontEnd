@@ -1,3 +1,4 @@
+import { DayField } from '@/features/backend-common/DateTimeField';
 import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -90,6 +91,7 @@ export function EventRecurrenceDialog({ onClose }: { onClose: () => void }) {
   const valid =
     parsed.success &&
     date >= today &&
+    date <= '2098-12-31' &&
     through >= date &&
     through <= '2098-12-31' &&
     (end !== 'UNTIL_DATE' || (until >= date && until <= '2098-12-31'));
@@ -391,18 +393,13 @@ export function EventRecurrenceDialog({ onClose }: { onClose: () => void }) {
                   ))}
                 </select>
               </label>
-              <label>
-                Ngày bắt đầu (dương lịch)
-                <input
-                  className="input"
-                  type="date"
-                  min={today}
-                  max="2098-12-31"
-                  value={date}
-                  required
-                  onChange={(event) => setDate(event.target.value)}
-                />
-              </label>
+              <DayField
+                label="Ngày bắt đầu (dương lịch)"
+                min={today}
+                max="2098-12-31"
+                value={date}
+                onChange={setDate}
+              />
               <label>
                 Giờ Việt Nam
                 <input
@@ -532,29 +529,23 @@ export function EventRecurrenceDialog({ onClose }: { onClose: () => void }) {
                 </label>
               )}
               {end === 'UNTIL_DATE' && (
-                <label>
-                  Ngày kết thúc
-                  <input
-                    className="input"
-                    type="date"
-                    min={date}
-                    max="2098-12-31"
-                    value={until}
-                    onChange={(event) => setUntil(event.target.value)}
-                  />
-                </label>
+                <DayField
+                  label="Ngày kết thúc"
+                  min={date}
+                  max="2098-12-31"
+                  value={until}
+                  onChange={setUntil}
+                />
               )}
               <div className="recurrence-field recurrence-wide-field">
-                <label htmlFor={id + '-through'}>Sinh bản nháp đến ngày</label>
-                <input
+                <DayField
+                  label="Sinh bản nháp đến ngày"
                   id={id + '-through'}
-                  className="input"
-                  type="date"
                   min={date}
                   max="2098-12-31"
                   value={through}
-                  aria-describedby={id + '-through-hint'}
-                  onChange={(event) => setThrough(event.target.value)}
+                  describedBy={id + '-through-hint'}
+                  onChange={setThrough}
                 />
                 <p id={id + '-through-hint'}>
                   Chỉ tạo các kỳ đến ngày này, tối đa 100 kỳ mỗi lượt. Có thể sinh thêm sau.
@@ -767,21 +758,19 @@ export function EventRecurrenceDialog({ onClose }: { onClose: () => void }) {
               <>
                 <div className="recurrence-extend">
                   <div className="recurrence-field">
-                    <label htmlFor={id + '-extend'}>Sinh thêm đến ngày</label>
                     <p id={id + '-extend-hint'}>
                       Chọn mốc rồi bấm Sinh thêm kỳ ở chuỗi cần tạo bản nháp.
                     </p>
                   </div>
-                  <input
+                  <DayField
+                    label="Sinh thêm đến ngày"
                     id={id + '-extend'}
-                    className="input"
-                    type="date"
                     min={today}
                     max="2098-12-31"
                     value={extendThrough}
                     disabled={busy}
-                    aria-describedby={id + '-extend-hint'}
-                    onChange={(event) => setExtendThrough(event.target.value)}
+                    describedBy={id + '-extend-hint'}
+                    onChange={setExtendThrough}
                   />
                 </div>
                 {list.data.content.map((series) => (
@@ -805,6 +794,7 @@ export function EventRecurrenceDialog({ onClose }: { onClose: () => void }) {
                             className="button button-secondary"
                             disabled={
                               manageBlocked ||
+                              extendThrough < today ||
                               extendThrough < series.startDate ||
                               extendThrough > '2098-12-31'
                             }

@@ -502,7 +502,7 @@ function InvitationCard({
         ? 'Bạn đã từ chối lời mời này.'
         : !pending
           ? 'Lời mời đã hết hạn. Hãy xin quản trị viên gửi mã mới.'
-          : `Mời ${invitation.inviteeEmail} tham gia với tư cách thành viên · hết hạn ${formatServerDateTime(invitation.expiredAt) ?? 'sau 7 ngày'}`;
+          : `Mời ${invitation.inviteeEmail} tham gia với tư cách thành viên · hết hạn ${formatServerDateTime(invitation.expiredAt, 'utc') ?? 'sau 7 ngày'}`;
   return (
     <section
       className="join-clan-result api-join-invite"

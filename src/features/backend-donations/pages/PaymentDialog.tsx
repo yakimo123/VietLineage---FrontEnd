@@ -221,7 +221,9 @@ export function PaymentDialog({ id, onClose }: { id: number; onClose: () => void
             />
           )}
           {instruction.expiresAt && (
-            <p>Hiệu lực đến {formatServerDateTime(instruction.expiresAt)} (giờ Việt Nam).</p>
+            <p>
+              Hiệu lực đến {formatServerDateTime(instruction.expiresAt, 'vietnam')} (giờ Việt Nam).
+            </p>
           )}
           <p role="status">
             {!expired && now < started + 35 * 60_000

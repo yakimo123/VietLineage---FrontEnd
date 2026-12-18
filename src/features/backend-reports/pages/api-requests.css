@@ -222,7 +222,7 @@
 }
 
 /* N10: 720p density for /requests so first request/proposal card sits above the fold */
-.api-requests-page {
+div.api-requests-page {
   gap: 12px;
 }
 .api-requests-page .page-heading {
@@ -232,40 +232,40 @@
 .api-requests-page .page-heading h1 {
   font-size: 26px;
 }
-.api-requests-page .requests-intro {
+div.api-requests-page .requests-intro {
   padding: 10px 14px;
   gap: 10px;
 }
-.api-requests-page .requests-intro strong {
+div.api-requests-page .requests-intro strong {
   font-size: 13px;
 }
-.api-requests-page .requests-intro p {
+div.api-requests-page .requests-intro p {
   font-size: 12.5px;
   line-height: 1.45;
 }
-.api-requests-page .requests-metrics {
+div.api-requests-page .requests-metrics {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.api-requests-page .requests-metrics > .card {
+div.api-requests-page .requests-metrics > .card {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 6px 14px;
   border-radius: 999px;
 }
-.api-requests-page .requests-metrics > .card > span {
+div.api-requests-page .requests-metrics > .card > span {
   font-size: 12.5px;
 }
-.api-requests-page .requests-metrics > .card > strong {
+div.api-requests-page .requests-metrics > .card > strong {
   margin: 0;
   font-size: 15px;
 }
-.api-requests-page .requests-metrics > .card > small {
+div.api-requests-page .requests-metrics > .card > small {
   display: none;
 }
-.api-requests-page .requests-workspace {
+div.api-requests-page .requests-workspace {
   padding: 12px 14px;
   gap: 10px;
 }

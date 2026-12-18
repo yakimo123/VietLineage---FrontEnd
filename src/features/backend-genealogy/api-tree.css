@@ -1,5 +1,7 @@
 /* Server family graph drawn with the Stitch tree look (cards, hearts, lineage lines). */
-.api-tree-canvas {
+/* The tag name in “div.”, “button.” rules below is deliberate: genealogy.css styles the same element
+   with one class, and which file loads last differs between the dev server and the built site. */
+div.api-tree-canvas {
   position: relative;
   flex: none;
   min-width: 0;
@@ -115,24 +117,101 @@
 .api-tree-page .api-tree-reading > summary {
   font-size: var(--text-12, 12px);
 }
-.api-tree-legend-bar {
-  border-bottom: 1px solid #e5ddce;
-  background: #f9f6ef;
-}
-.api-tree-legend-toggle {
-  display: none;
-  width: 100%;
+.api-tree-display-bar,
+.api-tree-scope-status {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
-  border: 0;
-  background: transparent;
-  color: #4f5d54;
-  font: inherit;
-  font-size: var(--text-12, 12px);
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
+  gap: 4px 12px;
+  font-size: var(--text-12);
+}
+.api-tree-display-bar {
+  min-height: 32px;
+  padding: 3px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.api-tree-display-bar > .api-tree-legend-bar {
+  margin-inline-start: auto;
+}
+.api-tree-display-bar .text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: inherit;
+}
+.api-tree-popover {
+  inset: auto 16px 16px auto;
+  margin: 0;
+  padding: 14px;
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(410px, 65dvh);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-secondary);
+  box-shadow: var(--shadow-dialog);
+}
+.api-tree-popover .genealogy-legend {
+  overflow: visible;
+}
+.api-tree-popover .api-tree-reading-note {
+  position: static;
+  width: auto;
+}
+.api-tree-popover:has(.api-tree-reading[open]) {
+  max-height: calc(100dvh - 48px);
+}
+.api-tree-page .genealogy-search .api-picker-list {
+  min-width: min(280px, calc(100vw - 48px));
+}
+@media (min-width: 1280px) {
+  .api-tree-page .genealogy-canvas-actions .api-tree-scope:not(.api-tree-depth) select {
+    min-width: 104px;
+    max-width: 110px;
+  }
+  .api-tree-page .genealogy-toolbar .tree-reading-location > .button {
+    padding-inline: 8px;
+  }
+  .api-tree-page .genealogy-toolbar .genealogy-canvas-actions {
+    gap: 4px;
+  }
+  .api-tree-page
+    .genealogy-toolbar
+    .genealogy-canvas-actions
+    :is(.button, .genealogy-fit, .genealogy-center) {
+    padding-inline: 6px;
+  }
+  .api-tree-page .genealogy-toolbar .genealogy-zoom > button {
+    width: 25px;
+  }
+  .api-tree-page .genealogy-toolbar :is(.tree-fullscreen, .genealogy-center) {
+    min-width: 32px;
+  }
+}
+@media (max-width: 640px) {
+  .api-tree-page .genealogy-toolbar > .genealogy-search {
+    flex: 1 1 180px;
+    width: auto;
+  }
+  .api-tree-page .genealogy-toolbar > .genealogy-canvas-actions {
+    flex: 1 1 100%;
+  }
+  .api-tree-page .genealogy-toolbar .api-tree-scope:not(.api-tree-depth) select {
+    width: 138px;
+    min-width: 0;
+  }
+  .api-tree-page .genealogy-toolbar .genealogy-canvas-actions {
+    gap: 4px;
+  }
+  .api-tree-page .genealogy-toolbar .api-tree-tools .more-actions-trigger {
+    padding-inline: 6px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1279px) {
+  .api-tree-page:not(:fullscreen) .api-tree-heading-add {
+    display: none;
+  }
 }
 .api-tree-page .genealogy-legend {
   gap: 4px 12px;
@@ -193,6 +272,7 @@
    Wrapping is always allowed, so a second scope list can never push a control off the card. */
 .api-tree-page .genealogy-workspace {
   container: tree-workspace / inline-size;
+  overflow: visible;
 }
 .api-tree-page .genealogy-toolbar {
   flex-wrap: wrap;
@@ -213,16 +293,16 @@
   white-space: nowrap;
 }
 @container tree-workspace (max-width: 1200px) {
-  .genealogy-clan-label {
+  .api-tree-page .genealogy-clan-label {
     display: none;
   }
 }
-@container tree-workspace (max-width: 860px) {
+@container tree-workspace (max-width: 720px) {
   .api-tree-page .genealogy-search {
     flex-basis: 100%;
     max-width: none;
   }
-  .genealogy-canvas-actions {
+  .api-tree-page .genealogy-canvas-actions {
     flex-wrap: wrap;
     margin-left: 0;
   }
@@ -247,17 +327,6 @@
   color: #012d1d;
 }
 @container tree-workspace (max-width: 700px) {
-  .api-tree-legend-toggle {
-    display: flex;
-    padding: 5px 10px;
-  }
-  .api-tree-legend-bar:not(.is-open) .genealogy-legend {
-    display: none;
-  }
-  .api-tree-legend-bar.is-open .genealogy-legend {
-    padding-top: 4px;
-    border-top: 1px dashed #e5ddce;
-  }
   .api-tree-page .genealogy-toolbar {
     padding: 8px 10px;
     gap: 6px 8px;
@@ -276,11 +345,11 @@
   .api-tree-page .genealogy-canvas-hint {
     display: none;
   }
-  .genealogy-body {
+  .api-tree-page .genealogy-body {
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
   }
-  .genealogy-member-panel {
+  .api-tree-page .genealogy-member-panel {
     border-top: 1px solid #d8cebc;
     border-left: 0;
   }
@@ -331,12 +400,16 @@
   width: auto;
   height: auto;
 }
-.api-tree-person {
+button.api-tree-person {
   position: absolute;
   z-index: 1;
   box-sizing: border-box;
   min-height: 0;
   overflow: hidden;
+}
+/* One pixel less than the other cards: the chosen card has a border one pixel thicker. */
+div.api-tree-canvas .tree-person--focus {
+  padding: calc(12px * var(--card-scale, 1) - 1px);
 }
 .api-tree-person .tree-person-copy strong {
   display: -webkit-box;
@@ -390,7 +463,7 @@
   stroke-dasharray: 6 5;
 }
 /* Someone drawn in full elsewhere on the tree: a lighter card that leads to them. */
-.api-tree-reference {
+button.api-tree-reference {
   position: absolute;
   z-index: 1;
   box-sizing: border-box;
@@ -400,7 +473,7 @@
   background: rgb(251 248 241 / 72%);
   box-shadow: none;
 }
-.api-tree-reference > .avatar {
+button.api-tree-reference > .avatar {
   background: #ece5d6;
   color: #6b6455;
 }
@@ -464,7 +537,7 @@
   border-top: 3px solid var(--gold-accent);
   border-radius: 2px;
 }
-.genealogy-legend > span.api-legend-alive > b {
+.api-tree-page .genealogy-legend > span.api-legend-alive > b {
   background: #012d1d;
 }
 /* Dòng trực hệ: gold ink from the chosen person up to the founder, over the usual lines. */
@@ -656,8 +729,8 @@
   margin-bottom: 12px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .api-tree-person,
-  .api-tree-reference {
+  button.api-tree-person,
+  button.api-tree-reference {
     transition:
       background-color var(--motion-selection) ease-out,
       border-color var(--motion-selection) ease-out,

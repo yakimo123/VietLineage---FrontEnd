@@ -71,7 +71,7 @@ export const itemNameOf = (plan: Plan, itemId: number) =>
   plan.items.find((item) => item.id === itemId)?.name ?? 'Hạng mục không còn trong dự toán';
 /** A description fits a message or a file label without carrying all of its 2000 characters. */
 export const shortOf = (text: string) => (text.length > 60 ? `${text.slice(0, 59)}…` : text);
-const when = (value?: string | null) => formatServerDateTime(value) ?? 'Chưa rõ';
+const when = (value?: string | null) => formatServerDateTime(value, 'vietnam') ?? 'Chưa rõ';
 const reasonLabelOf: Record<ExpenseState, string> = {
   DRAFT: 'Lý do bị từ chối lần trước',
   SUBMITTED: 'Lý do bị từ chối lần trước',

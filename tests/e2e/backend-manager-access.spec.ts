@@ -25,17 +25,16 @@ for (const manager of [true, false]) {
         }),
     });
     await signIn(page, rec);
+    await expect(
+      page
+        .locator('aside.desktop-sidebar')
+        .getByText(manager ? 'Quản lý dòng họ' : 'Thành viên dòng họ', { exact: true }),
+    ).toBeVisible();
     await go(page, '/members/new');
+    await expect(page.getByText('Chủ dòng họ thêm người mới', { exact: true })).toBeVisible();
     if (manager) {
-      await expect(page.getByLabel('Họ và tên *', { exact: true })).toBeVisible();
-      await expect(
-        page.getByRole('heading', { name: 'Quan hệ gia đình', exact: true }),
-      ).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Quản lý bài viết', exact: true })).toBeVisible();
     } else {
-      await expect(
-        page.getByText('Chủ dòng họ hoặc quản lý được thêm hồ sơ', { exact: true }),
-      ).toBeVisible();
       await expect(page.getByRole('link', { name: 'Quản lý bài viết', exact: true })).toHaveCount(
         0,
       );
@@ -43,14 +42,14 @@ for (const manager of [true, false]) {
     await go(page, '/events/new');
     if (manager) {
       await expect(
-        page.getByText('Chủ dòng họ hoặc quản lý được tạo và sửa sự kiện', { exact: true }),
+        page.getByText('Bạn chưa có quyền quản lý sự kiện này', { exact: true }),
       ).toHaveCount(0);
       await expect(
         page.getByRole('button', { name: 'Quản lý địa điểm', exact: true }),
       ).toBeDisabled();
     } else {
       await expect(
-        page.getByText('Chủ dòng họ hoặc quản lý được tạo và sửa sự kiện', { exact: true }),
+        page.getByText('Bạn chưa có quyền quản lý sự kiện này', { exact: true }),
       ).toBeVisible();
     }
     if (manager) {
@@ -59,7 +58,11 @@ for (const manager of [true, false]) {
         page
           .locator('aside.desktop-sidebar')
           .getByRole('link', { name: 'Thêm thành viên', exact: true }),
-      ).toHaveAttribute('href', '/members/new');
+      ).toHaveCount(0);
+      await go(page, '/members');
+      await expect(
+        page.getByText('Chủ dòng họ thêm người mới. Bạn có thể sửa hồ sơ đã có.'),
+      ).toBeVisible();
       await go(page, '/website/edit');
       await expect(
         page.getByRole('heading', { name: 'Quản lý bài viết', exact: true }),
@@ -74,5 +77,6 @@ for (const manager of [true, false]) {
     await expect(
       page.getByText('Khu vực dành cho quản trị viên dòng họ', { exact: true }),
     ).toBeVisible();
+    await expect(page.getByText('đang là thành viên')).toHaveCount(0);
   });
 }

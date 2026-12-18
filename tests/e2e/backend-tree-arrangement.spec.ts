@@ -371,11 +371,11 @@ test('desktop editor controls and menu fit projector and desktop widths', async 
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
     if (width >= 1280) {
-      // One toolbar row from 1280 px: the legend starts right under it, no second row of tools.
+      // The display-controls row starts immediately below the toolbar.
       const toolbar = (await page.locator('.genealogy-toolbar').boundingBox())!;
-      const legend = (await page.locator('.genealogy-legend').boundingBox())!;
+      const displayBar = (await page.locator('.api-tree-display-bar').boundingBox())!;
       expect(toolbar.height).toBeLessThan(80);
-      expect(Math.abs(legend.y - (toolbar.y + toolbar.height))).toBeLessThan(2);
+      expect(Math.abs(displayBar.y - (toolbar.y + toolbar.height))).toBeLessThan(2);
     }
     await page.getByRole('button', { name: 'Thao tác với Nguyễn Văn Khải', exact: true }).click();
     await expect(page.getByRole('menu', { name: 'Nguyễn Văn Khải', exact: true })).toBeVisible();

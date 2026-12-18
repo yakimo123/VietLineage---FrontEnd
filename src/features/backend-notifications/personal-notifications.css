@@ -1,0 +1,123 @@
+.personal-inbox {
+  display: grid;
+  gap: 8px;
+}
+.personal-inbox-panel {
+  padding: 16px;
+  min-width: 0;
+}
+.personal-inbox-title h1 {
+  margin: 0 0 8px;
+  color: var(--green);
+  font-size: var(--text-32);
+}
+.personal-inbox-heading,
+.personal-inbox-heading p,
+.personal-inbox-search > div,
+.personal-inbox-pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.personal-inbox-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.personal-inbox-heading p {
+  margin: 0;
+}
+.personal-inbox-search {
+  min-width: 0;
+}
+.personal-inbox-search input {
+  flex: 1;
+  min-width: 0;
+}
+.personal-inbox-filters {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.personal-inbox-advanced {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-block: 8px 0;
+}
+.personal-inbox-filters > label,
+.personal-inbox-advanced > label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.personal-inbox-extra {
+  margin-top: 8px;
+  font-size: var(--text-12);
+}
+.personal-inbox-extra summary {
+  width: fit-content;
+  color: var(--success);
+  cursor: pointer;
+}
+.personal-inbox input,
+.personal-inbox select {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface, #fffdf7);
+  color: inherit;
+  font: inherit;
+}
+p.personal-inbox-count {
+  margin: 8px 0;
+}
+.personal-inbox-list {
+  display: grid;
+  gap: 12px;
+}
+.personal-inbox .notification-item {
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+.personal-inbox .notification-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.personal-inbox .notification-meta {
+  flex-wrap: wrap;
+}
+.personal-inbox .notification-item-actions {
+  flex-wrap: wrap;
+}
+.personal-inbox-pager {
+  justify-content: center;
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+.personal-inbox-empty {
+  padding: 40px 12px;
+  text-align: center;
+}
+@media (max-width: 700px) {
+  .personal-inbox-panel {
+    padding: 16px;
+  }
+  .personal-inbox-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .personal-inbox-search {
+    grid-column: 1 / -1;
+  }
+  .personal-inbox-search > div {
+    align-items: stretch;
+  }
+  .personal-inbox .notification-symbol {
+    display: none;
+  }
+  .personal-inbox .notification-item {
+    padding: 16px;
+  }
+}

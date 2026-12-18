@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route, type TestInfo } from '@playwright/test';
 import { answer, envelope, go, paged, recording, serve, signIn } from '../support/stitch-replay';
 import { websiteThemes } from '../support/website-themes';
 
@@ -41,8 +41,14 @@ const recoloured = {
 const slug = 'ho-le';
 const base = `/api/v1/public/clan-websites/${slug}`;
 const postTitle = 'Thư mời dự lễ giỗ cụ tổ năm 2026';
+const postPhoto = 'Con cháu dâng hương tại nhà thờ họ';
+const postFile = 'Chương trình lễ giỗ.pdf';
+const albumPhoto = 'Cổng nhà thờ họ sau khi sửa';
 
 async function serveGuestSite(page: Page, theme: (typeof themes)[number]) {
+  await page.route('https://album.test/**', (route) =>
+    route.fulfill({ path: 'public/assets/ceremony-01.jpg' }),
+  );
   await page.route('**/api/v1/**', (route) => {
     const { pathname } = new URL(route.request().url());
     const json = (data: unknown) => route.fulfill({ json: envelope(200, data) });
@@ -75,6 +81,12 @@ async function serveGuestSite(page: Page, theme: (typeof themes)[number]) {
         excerpt: 'Kính mời bà con con cháu về nhà thờ họ dâng hương tưởng niệm.',
         content: 'Kính gửi toàn thể con cháu nội ngoại dòng họ Lê.',
         publishedAt: '2026-11-20T08:00:00Z',
+        coverAssetId: 30,
+        blocks: [
+          { type: 'TEXT', text: 'Kính gửi toàn thể con cháu nội ngoại dòng họ Lê.' },
+          { type: 'IMAGE', assetId: 31, caption: postPhoto },
+          { type: 'FILE', assetId: 32, fileName: postFile, fileSize: 240_000 },
+        ],
       });
     if (pathname === `${base}/events`)
       return json([
@@ -89,7 +101,20 @@ async function serveGuestSite(page: Page, theme: (typeof themes)[number]) {
         },
       ]);
     if (pathname === `${base}/albums`)
-      return json([{ id: 7, name: 'Lễ giỗ tổ 2025', description: 'Ảnh lễ giỗ năm trước' }]);
+      return json([
+        { id: 7, name: 'Lễ giỗ tổ 2025', description: 'Ảnh lễ giỗ năm trước' },
+        { id: 8, name: 'Nhà thờ họ', description: null },
+      ]);
+    if (pathname === `${base}/albums/8`)
+      return json({
+        id: 8,
+        name: 'Nhà thờ họ',
+        description: null,
+        images: {
+          content: [{ id: 9, caption: albumPhoto, url: 'https://album.test/cong-nha-tho.jpg' }],
+          last: true,
+        },
+      });
     if (pathname === `${base}/albums/7`)
       return json({
         id: 7,
@@ -148,8 +173,10 @@ async function serveGuestSite(page: Page, theme: (typeof themes)[number]) {
 
 /**
  * Text whose WCAG contrast against the colour behind it is too low (4.5:1, or 3:1 for large
- * text). Over a colour-only gradient every stop is measured and the worst one counts; text over
- * a picture, or over two gradients, is skipped: its contrast cannot be computed here.
+ * text). Over a colour-only gradient every stop is measured and the worst one counts. Text over a
+ * picture is measured against the solid colour declared under that picture: it stands for the
+ * picture's own tone, and it is what shows while the picture loads. Text over a picture with no
+ * such colour, or over two gradients, is skipped: its contrast cannot be computed here.
  */
 const unreadableText = (page: Page) =>
   page.evaluate(() => {
@@ -211,6 +238,11 @@ const unreadableText = (page: Page) =>
       let painted = false;
       for (let node: Element | null = element; node; node = node.parentElement) {
         const own = getComputedStyle(node);
+        const under = parse(own.backgroundColor);
+        if (own.backgroundImage.includes('url(') && under && under[3] >= 1) {
+          layers.push(under);
+          break;
+        }
         if (own.backgroundImage !== 'none') {
           const colours = [
             ...own.backgroundImage.matchAll(/rgba?\([^)]*\)|color\(srgb [^)]*\)/g),
@@ -337,11 +369,32 @@ for (const theme of [...themes, recoloured]) {
     await site.getByRole('button', { name: /Lễ giỗ tổ 2025/ }).click();
     await expect(site.getByText('Album chưa có ảnh có thể chia sẻ.')).toBeVisible();
     await record('album');
+    await site.getByRole('button', { name: 'Tất cả album' }).click();
+    await site.getByRole('button', { name: /Nhà thờ họ/ }).click();
+    await expect(site.getByText(albumPhoto)).toBeVisible();
+    await record('album-photos');
     await openTab('Bài viết');
     await record('posts');
+    // The cover is still on its way, then fails: its box stands on a light board in every look.
+    const cover: Route[] = [];
+    await page.route(`**${base}/posts/le-gio-to-2026/media/30/**`, (route) => {
+      cover.push(route);
+    });
     await site.getByRole('link', { name: postTitle }).first().click();
     await expect(page.getByRole('heading', { level: 1, name: postTitle })).toBeVisible();
+    const article = site.locator('.api-site-article');
+    await expect(article.getByText(postPhoto)).toBeVisible();
+    await expect(article.getByText('Chưa tải được ảnh này.')).toBeVisible();
+    await expect(article.getByText(postFile)).toBeVisible();
+    await expect(article.getByText('Đang tải ảnh…')).toBeVisible();
     await record('article');
+    await Promise.all(
+      cover.map((route) =>
+        route.fulfill({ status: 404, json: envelope(404, null, 'RESOURCE_NOT_FOUND') }),
+      ),
+    );
+    await expect(article.getByText('Chưa tải được ảnh này.')).toHaveCount(2);
+    await record('article-cover-failed');
 
     expect(found).toEqual({});
   });
@@ -377,6 +430,7 @@ for (const theme of [...themes, recoloured]) {
 
     await record('home');
     await expectMenuOnOneLine(page);
+    const [homeMenu, homeBanner] = [await menuPills(page), await bannerDrawing(site)];
     await openTab('Phả đồ');
     const person = site.locator('.api-clan-tree-section .api-tree-person').first();
     await expect(person).toBeVisible();
@@ -384,6 +438,20 @@ for (const theme of [...themes, recoloured]) {
     const slimHeader = site.locator('.api-clan-site-banner.is-compact');
     await expect(slimHeader).toBeVisible();
     await expect(slimHeader).not.toHaveCSS('background-image', /mai-dinh/);
+    // What the slim header is for: the founders and their children's families, eight cards, are
+    // whole on a 1280×720 screen before any scrolling.
+    await expect
+      .poll(() =>
+        site
+          .locator('.api-clan-tree-section .api-tree-person')
+          .evaluateAll(
+            (cards) =>
+              cards.filter(
+                (card) => card.getBoundingClientRect().bottom + window.scrollY <= innerHeight,
+              ).length,
+          ),
+      )
+      .toBeGreaterThanOrEqual(8);
     // Departed members are on the canvas, so the reading check below covers their cards.
     await expect(
       site.locator('.api-clan-tree-section .tree-person.is-deceased').first(),
@@ -402,10 +470,55 @@ for (const theme of [...themes, recoloured]) {
     await record('events');
     await openTab('Bài viết');
     await record('posts');
+    // The banner is lower on the other tabs; the rest of the header is the home page's.
+    expect(await menuPills(page)).toEqual(homeMenu);
+    expect(await bannerDrawing(site)).toEqual(homeBanner);
 
     expect(found).toEqual({});
   });
 }
+
+/** Each menu pill as drawn: lettering, size and sideways place. */
+const menuPills = (page: Page) =>
+  page
+    .getByRole('navigation', { name: 'Mục trang dòng họ' })
+    .getByRole('link')
+    .evaluateAll((links) =>
+      links.map((link) => {
+        const box = link.getBoundingClientRect();
+        return {
+          label: link.textContent,
+          font: getComputedStyle(link).fontSize,
+          width: Math.round(box.width),
+          height: Math.round(box.height),
+          left: Math.round(box.left),
+        };
+      }),
+    );
+
+/**
+ * The header banner as drawn: how far it stays from each side of the clan page, whether it touches
+ * the menu, which way its two dragons face (-1: the picture is mirrored) and where the fret along
+ * its edge runs.
+ */
+const bannerDrawing = (site: Locator) =>
+  site.evaluate((page) => {
+    const banner = page.querySelector('.api-clan-site-banner')!;
+    const [outer, inner, menu] = [page, banner, page.querySelector('.api-clan-site-menu')!].map(
+      (node) => node.getBoundingClientRect(),
+    );
+    const own = getComputedStyle(banner);
+    return {
+      insets: [Math.round(inner!.left - outer!.left), Math.round(outer!.right - inner!.right)],
+      touchesMenu: Math.max(menu!.top - inner!.bottom, inner!.top - menu!.bottom) < 1,
+      dragons: ['::before', '::after'].map((side) => {
+        const { display, transform } = getComputedStyle(banner, side);
+        if (display === 'none') return null;
+        return transform === 'none' ? 1 : Math.sign(new DOMMatrix(transform).a);
+      }),
+      fret: own.backgroundImage.includes('hoi-van') ? own.backgroundPosition.split(',')[0] : null,
+    };
+  });
 
 type LookFacts = { pictures: string[]; menuFont: string; darkPage: boolean };
 /**

@@ -93,7 +93,7 @@ export function ReportTab({
   const data = report.data;
   const held = data.bank.refundReserved + data.cash.refundReserved + expenseHeld(data);
   const settled = current.state === 'SETTLED';
-  const countedAt = formatServerDateTime(data.reportedAt);
+  const countedAt = formatServerDateTime(data.reportedAt, 'vietnam');
   const leftTone = budgetTone(data.balance);
   return (
     <section

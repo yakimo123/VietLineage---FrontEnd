@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import { z } from 'zod';
 import { apiDataRequest } from '@/shared/api/client';
 import { pageSchema } from '@/features/backend-workspace/model';
@@ -27,12 +28,16 @@ const empty: Choice = {
   guestAlbumIds: [],
   guestTreeIds: [],
 };
+/** Guests read the shared items in the order they are sent, so they get the owner's order too. */
+const inOrder = (ids: number[], shared: number[]) => ids.filter((id) => shared.includes(id));
 
 export function WebsiteSelectionEditor({ version }: { version: number }) {
   const { clanId, userId, trees } = useActiveClan();
   const client = useQueryClient();
+  const selectionKey = ['api', userId, 'website-selection', clanId] as const;
+  const currentSelectionKey = [...selectionKey, version];
   const selected = useQuery({
-    queryKey: ['api', userId, 'website-selection', clanId, version],
+    queryKey: currentSelectionKey,
     queryFn: ({ signal }) => backendWebsiteRepository.selection(clanId, signal),
     retry: false,
   });
@@ -71,14 +76,18 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
         draft.treeIds,
         draft.eventIds,
         draft.albumIds,
-        draft.guestEventIds,
-        draft.guestAlbumIds,
-        draft.guestTreeIds,
+        inOrder(draft.eventIds, draft.guestEventIds),
+        inOrder(draft.albumIds, draft.guestAlbumIds),
+        inOrder(draft.treeIds, draft.guestTreeIds),
       ),
-    onSuccess: () => {
+    onSuccess: async (saved) => {
+      await client.cancelQueries({ queryKey: selectionKey });
+      client.setQueryData(currentSelectionKey, saved);
+      // Refreshing the website can advance the version used in the selection key.
+      client.setQueryData([...selectionKey, saved.version], saved);
       setChanged(false);
       void client.invalidateQueries({ queryKey: ['api', userId, 'website', clanId] });
-      void client.invalidateQueries({ queryKey: ['api', userId, 'website-selection', clanId] });
+      void client.invalidateQueries({ queryKey: selectionKey });
       void client.invalidateQueries({ queryKey: ['api', userId, 'site-selection', clanId] });
     },
   });
@@ -138,7 +147,7 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
     },
   ];
   return (
-    <div>
+    <div className="api-selection">
       <p className="muted">
         Chọn nội dung cho thành viên. Với cây gia phả, sự kiện và album, bạn có thể cho khách xem
         riêng từng mục.
@@ -237,32 +246,37 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
               </p>
             )}
             {draft[kind].length > 1 && (
-              <ol>
-                {draft[kind].map((id, index) => {
-                  const item = items.find((candidate) => candidate.id === id);
-                  return (
-                    <li key={id}>
-                      {item?.name ?? `Mục #${id}`}{' '}
-                      <button
-                        type="button"
-                        disabled={index === 0 || save.isPending}
-                        onClick={() => move(kind, index, -1)}
-                        aria-label={`Đưa ${item?.name ?? id} lên`}
-                      >
-                        ↑
-                      </button>{' '}
-                      <button
-                        type="button"
-                        disabled={index === draft[kind].length - 1 || save.isPending}
-                        onClick={() => move(kind, index, 1)}
-                        aria-label={`Đưa ${item?.name ?? id} xuống`}
-                      >
-                        ↓
-                      </button>
-                    </li>
-                  );
-                })}
-              </ol>
+              <div className="api-selection-order">
+                <strong id={`selection-order-${kind}`}>Thứ tự hiện trên trang</strong>
+                <ol aria-labelledby={`selection-order-${kind}`}>
+                  {draft[kind].map((id, index) => {
+                    const item = items.find((candidate) => candidate.id === id);
+                    return (
+                      <li key={id}>
+                        <span>{item?.name ?? `Mục #${id}`}</span>
+                        <button
+                          type="button"
+                          className="icon-button"
+                          disabled={index === 0 || save.isPending}
+                          onClick={() => move(kind, index, -1)}
+                          aria-label={`Đưa ${item?.name ?? id} lên`}
+                        >
+                          <ArrowUp size={16} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-button"
+                          disabled={index === draft[kind].length - 1 || save.isPending}
+                          onClick={() => move(kind, index, 1)}
+                          aria-label={`Đưa ${item?.name ?? id} xuống`}
+                        >
+                          <ArrowDown size={16} aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
             )}
           </fieldset>
         );
@@ -276,15 +290,17 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
           retry={() => save.mutate()}
         />
       )}
-      {save.isSuccess && !changed && <p role="status">Đã lưu nội dung hiển thị.</p>}
-      <button
-        type="button"
-        className="button button-primary"
-        disabled={!changed || !selected.data || save.isPending}
-        onClick={() => save.mutate()}
-      >
-        {save.isPending ? 'Đang lưu…' : 'Lưu nội dung hiển thị'}
-      </button>
+      <div className="inline-actions">
+        <button
+          type="button"
+          className="button button-primary"
+          disabled={!changed || !selected.data || save.isPending}
+          onClick={() => save.mutate()}
+        >
+          {save.isPending ? 'Đang lưu…' : 'Lưu nội dung hiển thị'}
+        </button>
+        {save.isSuccess && !changed && <span role="status">Đã lưu nội dung hiển thị.</span>}
+      </div>
     </div>
   );
 }

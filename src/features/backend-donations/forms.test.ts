@@ -224,6 +224,25 @@ const campaignDraft: CampaignDraft = {
   closesAt: '',
 };
 describe('campaign draft/patch rules', () => {
+  it('rejects an expired end date only when starting a new campaign', () => {
+    const oldDates = { opensAt: '2020-01-01T08:00', closesAt: '2020-01-02T08:00' };
+    expect(() => buildCampaignBody({ ...campaignDraft, ...oldDates }, null)).toThrow(
+      'Ngày kết thúc đợt quyên góp mới phải ở tương lai.',
+    );
+    const current = campaignSchema.parse({
+      id: 1,
+      clanId: 2,
+      version: 3,
+      status: 'DRAFT',
+      name: campaignDraft.name,
+      currency: 'VND',
+      opensAt: '2020-01-01T08:00:00',
+      closesAt: '2020-01-02T08:00:00',
+    });
+    expect(
+      buildCampaignBody({ ...campaignDraft, ...oldDates, name: 'Tên đã sửa' }, current),
+    ).toEqual({ name: 'Tên đã sửa', expectedVersion: 3 });
+  });
   it('allows DRAFT before configuring a fund or opening information', () => {
     expect(buildCampaignBody(campaignDraft, null)).toMatchObject({
       name: 'Quỹ học bổng',

@@ -85,6 +85,7 @@ jobs:
               tests/e2e/backend-role-contract.spec.ts
               tests/e2e/backend-kinship-settings.spec.ts
               tests/e2e/backend-subscription.spec.ts
+              tests/e2e/backend-round8-validation.spec.ts
             tree-export-encoder: 'false'
           - suite: session-commerce-website
             files: >-
@@ -94,6 +95,7 @@ jobs:
               tests/e2e/backend-website-artwork.spec.ts
               tests/e2e/backend-website-theme-contrast.spec.ts
               tests/e2e/backend-events.spec.ts
+              tests/e2e/backend-event-branches.spec.ts
               tests/e2e/backend-event-finance.spec.ts
               tests/e2e/backend-event-anniversaries.spec.ts
               tests/e2e/backend-event-invitation.spec.ts
@@ -117,11 +119,16 @@ jobs:
               tests/e2e/backend-approval-feedback.spec.ts
               tests/e2e/backend-content-feedback.spec.ts
               tests/e2e/backend-notification-feedback.spec.ts
+              tests/e2e/backend-personal-inbox.spec.ts
+              tests/e2e/backend-time-zone.spec.ts
             tree-export-encoder: 'false'
           - suite: calendar-timeline
             files: >-
               tests/e2e/backend-calendar-motion.spec.ts
               tests/e2e/backend-timeline-motion.spec.ts
+              tests/e2e/backend-css-order.spec.ts
+              tests/e2e/backend-tree-header-width.spec.ts
+              tests/e2e/backend-width-1024.spec.ts
             tree-export-encoder: 'false'
           - suite: phase4
             files: >-
@@ -147,6 +154,8 @@ jobs:
               tests/e2e/backend-tree-quick-add.spec.ts
               tests/e2e/backend-tree-quick-add-safety.spec.ts
               tests/e2e/backend-tree-quick-add-unnamed.spec.ts
+              tests/e2e/backend-cross-tree-links.spec.ts
+              tests/e2e/backend-tree-panel-family.spec.ts
             tree-export-encoder: 'false'
           - suite: heritage
             files: >-

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BackendGraph, BackendNode } from '@/features/backend-workspace/model';
 import {
   descendantIdsOf,
+  draftSpouseBloodRelation,
   ineligibleSpouseIds,
   isAllowedParentGender,
   parentGenderError,
@@ -111,5 +112,19 @@ describe('member-guards (CN2 / N5)', () => {
         graph: sampleGraph,
       }),
     ).toThrow('không thể chọn làm Cha');
+  });
+
+  it('detects blood relation through recorded ancestors of a draft member', () => {
+    const graph = {
+      ...sampleGraph,
+      edges: sampleGraph.edges.map((edge) =>
+        edge.type === 'PARENT_CHILD' ? { ...edge, kind: 'BIOLOGICAL' as const } : edge,
+      ),
+    };
+    expect(draftSpouseBloodRelation(graph, [3, null], 1)).toBe('PROHIBITED_DIRECT_BLOOD');
+    expect(draftSpouseBloodRelation(graph, [3, null], 4)).toBe('PROHIBITED_THREE_GENERATIONS');
+    expect(draftSpouseBloodRelation(graph, [3, null], 6)).toBeNull();
+    expect(draftSpouseBloodRelation(sampleGraph, [3, null], 1)).toBeNull();
+    expect(draftSpouseBloodRelation(null, [3, null], 3)).toBe('PROHIBITED_DIRECT_BLOOD');
   });
 });

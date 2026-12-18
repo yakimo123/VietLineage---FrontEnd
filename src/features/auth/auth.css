@@ -668,3 +668,27 @@
   cursor: default;
   opacity: 0.6;
 }
+.info-dialog.reauthenticate-dialog {
+  width: min(480px, calc(100vw - 32px));
+}
+.info-dialog.reauthenticate-dialog::backdrop {
+  background: #15251e;
+}
+.info-dialog .reauthenticate-google,
+.info-dialog.reauthenticate-dialog .field-error {
+  margin: 0;
+  font-size: 13px;
+}
+.info-dialog.reauthenticate-dialog .field-error {
+  color: var(--danger);
+}
+.reauthenticate-dialog form {
+  display: grid;
+  gap: 14px;
+}
+.reauthenticate-dialog .dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}

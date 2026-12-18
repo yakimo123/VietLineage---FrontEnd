@@ -469,7 +469,7 @@ export function AccessCodes({ site, link }: { site: BackendWebsite; link: string
     code,
     state: codeState(code, Date.now(), endedAt),
   }));
-  const until = formatServerDateTime(fresh?.expiresAt);
+  const until = formatServerDateTime(fresh?.expiresAt, 'utc');
   const invitation = fresh
     ? `Mời bạn xem trang dòng họ “${site.title}”: ${link}\nMã truy cập: ${fresh.code}\nMã dùng được ${fresh.maxUses} lần${until ? `, đến ${until}` : ''}.`
     : '';
@@ -585,7 +585,9 @@ export function AccessCodes({ site, link }: { site: BackendWebsite; link: string
                   <span>
                     Đã dùng {code.usedCount ?? 0}/{code.maxUses ?? '—'} lượt
                   </span>
-                  {code.expiresAt && <span> · hạn {formatServerDateTime(code.expiresAt)}</span>}
+                  {code.expiresAt && (
+                    <span> · hạn {formatServerDateTime(code.expiresAt, 'utc')}</span>
+                  )}
                 </small>
                 {state === 'active' ? (
                   <button

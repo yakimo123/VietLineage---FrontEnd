@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { MapPin } from 'lucide-react';
 import { locationLabels } from '../model';
 import { EventLocationMap } from './EventLocationMap';
@@ -19,12 +20,15 @@ const audience: Record<PlaceDraft['visibility'], string> = {
 export function PlaceFields({
   place,
   onChange,
+  nameError,
   extended = false,
 }: {
   place: PlaceDraft;
   onChange: (next: PlaceDraft) => void;
+  nameError?: string;
   extended?: boolean;
 }) {
+  const nameErrorId = useId();
   const set = <K extends keyof PlaceDraft>(key: K, value: PlaceDraft[K]) =>
     onChange({ ...place, [key]: value });
   const types = Object.keys(locationLabels) as PlaceDraft['locationType'][];
@@ -61,9 +65,16 @@ export function PlaceFields({
             className="input"
             maxLength={255}
             value={place.name}
+            aria-invalid={Boolean(nameError)}
+            aria-describedby={nameError ? nameErrorId : undefined}
             placeholder="Ví dụ: Nhà thờ họ Lê Đình"
             onChange={(input) => set('name', input.target.value)}
           />
+          {nameError && (
+            <span className="field-error" id={nameErrorId} role="alert">
+              {nameError}
+            </span>
+          )}
         </label>
         <label className="field">
           Loại địa điểm

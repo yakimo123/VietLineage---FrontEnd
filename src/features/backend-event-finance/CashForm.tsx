@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import { vietnamWallClock } from '@/features/backend-events/model';
-import { checkCashDraft, type CashDraft, type CashInput } from './model';
+import { cashDateWarning, checkCashDraft, type CashDraft, type CashInput } from './model';
 import { financeProblem, needsReload } from './finance-text';
 import { eventFinanceRepository as repository } from './repository';
 import { useAssigneeOptions } from './queries';
@@ -32,6 +32,7 @@ export function CashForm({
   clanId,
   eventId,
   planVersion,
+  approvedAt,
   reloading,
   reload,
   onClose,
@@ -41,6 +42,7 @@ export function CashForm({
   eventId: number;
   /** The plan as last read; a receipt carries the plan's version. */
   planVersion: number;
+  approvedAt?: string | null;
   reloading: boolean;
   reload: () => void;
   onClose: () => void;
@@ -54,7 +56,8 @@ export function CashForm({
   const accounts = useAssigneeOptions(clanId);
   const options = accounts.data?.pages.flatMap((page) => page.content) ?? [];
   const now = vietnamWallClock(new Date());
-  const checked = checkCashDraft(draft, now);
+  const checked = checkCashDraft(draft, now, approvedAt);
+  const dateWarning = cashDateWarning(draft.receivedAt, approvedAt);
   const problems = tried && !checked.ok ? checked.problems : {};
   const save = useMutation({
     mutationFn: (input: CashInput) => repository.createCash(clanId, eventId, planVersion, input),
@@ -200,6 +203,9 @@ export function CashForm({
             onChange={(value) => set('receivedAt', value)}
           />
           {problem('receivedAt')}
+          {dateWarning && !dateWarning.tooEarly && (
+            <small role="status">{dateWarning.message}</small>
+          )}
         </div>
         <label className="field finance-cash-wide" htmlFor={`${formId}-note`}>
           Ghi chú *

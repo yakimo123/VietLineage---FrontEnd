@@ -189,6 +189,7 @@ export function apiAppRoutes() {
       <Route path="/families/:familySlug/join" element={<Navigate to="/join" replace />} />
       <Route path="/administration/public-page" element={<WebsiteEditorMoved />} />
       <Route path="/heritage/restore" element={<RestorationMoved />} />
+      <Route path="/settings" element={<Navigate to="/settings/privacy" replace />} />
       <Route path="/platform" element={<ApiPlatformPage />} />
       <Route element={<ApiAppLayout />}>
         {framedScreens.map(([path, Screen]) => (

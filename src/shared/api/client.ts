@@ -420,13 +420,11 @@ async function refresh(expectedEpoch: number, failedToken: string) {
           error instanceof ApiError &&
           ([401, 403].includes(error.status) || (session.cookieAccount && error.status === 400))
         ) {
-          if (
-            session.cookieAccount &&
-            tokenSessionEpoch() === expectedEpoch &&
-            sessionAccountHint() === session.cookieAccount
-          )
-            setSessionAccountHint(null);
-          endTokenSession(expectedEpoch);
+          if (tokenSessionEpoch() !== expectedEpoch) throw error;
+          const sessionReplaced =
+            session.cookieAccount && sessionAccountHint() !== session.cookieAccount;
+          if (session.cookieAccount && !sessionReplaced) setSessionAccountHint(null);
+          endTokenSession(expectedEpoch, sessionReplaced ? 'cleared' : 'expired');
         }
         throw error;
       }
@@ -458,7 +456,7 @@ export async function apiRequest<T>(
     if (!retrySession || retrySession.epoch !== startingEpoch)
       throw new ApiError(staleMessage, 401);
     response = await transport(path, options, retrySession.accessToken);
-    if (response.status === 401) endTokenSession(startingEpoch);
+    if (response.status === 401) endTokenSession(startingEpoch, 'expired');
   }
   if (session && tokenSessionEpoch() !== startingEpoch) throw new ApiError(staleMessage, 401);
   const result = await decode(response, schema);

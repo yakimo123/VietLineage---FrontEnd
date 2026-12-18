@@ -237,9 +237,11 @@ test('links two trees in one clan and preserves both existing family edges', asy
   );
   await dialog.getByRole('button', { name: 'Lưu quan hệ' }).click();
   expect((await saved).status()).toBe(201);
-  await expect(dialog.getByText('Đã nối quan hệ.')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Kiểm tra đường quan hệ' }).click();
-  await expect(dialog).toContainText('Nguyễn Văn Bình → Nguyễn Bảo Chi');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Xem liên kết' })).toHaveAttribute(
+    'href',
+    `/members/${binh.id}#cross-tree-links`,
+  );
   const after = await lookup(an.id, dung.id);
   // The seeded adoptive edges omit parent roles. The server can still return the path when
   // the vocabulary resolver cannot assign a single kinship term to it.
@@ -265,10 +267,40 @@ test('links two trees in one clan and preserves both existing family edges', asy
     .fill('Hồ sơ kết hôn hư cấu để thử qua hai cây.');
   await expect(dialog).toContainText('Vũ Thu Hà và Phạm Minh An là vợ chồng.');
   await dialog.getByRole('button', { name: 'Lưu quan hệ' }).click();
-  await expect(dialog.getByText('Đã nối quan hệ.')).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Xem liên kết' })).toHaveAttribute(
+    'href',
+    `/members/${ha.id}#cross-tree-links`,
+  );
   const spousePath = await lookup(ha.id, minh.id);
   expect(spousePath.pathEdges).toHaveLength(1);
   expect(spousePath.pathNodes.map(({ id }) => id)).toEqual(
     expect.arrayContaining([ha.id, minh.id]),
   );
+
+  await page.getByRole('link', { name: 'Xem liên kết' }).click();
+  const links = page.getByRole('region', { name: 'Liên kết với cây khác' });
+  await expect(links.getByRole('link', { name: 'Phạm Minh An' })).toBeVisible();
+  const status = links.getByLabel('Tình trạng hôn nhân');
+  const changed = page.waitForResponse(
+    (res) => res.request().method() === 'PATCH' && res.url().includes('/relationships/'),
+  );
+  await status.selectOption('DIVORCED');
+  expect((await changed).status()).toBe(200);
+  await expect(links).toContainText('Đã ly hôn');
+  await links.getByRole('link', { name: 'Phạm Minh An' }).click();
+  await expect(links.getByRole('link', { name: 'Vũ Thu Hà' })).toBeVisible();
+  await expect(links).toContainText('Đã ly hôn');
+  await links.getByRole('button', { name: 'Gỡ liên kết' }).click();
+  const removed = page.waitForResponse(
+    (res) => res.request().method() === 'PATCH' && res.url().includes('/relationships/'),
+  );
+  await page
+    .getByRole('dialog', { name: 'Gỡ liên kết giữa hai cây?' })
+    .getByRole('button', { name: 'Gỡ liên kết' })
+    .click();
+  expect((await removed).status()).toBe(200);
+  await expect(links.getByRole('link', { name: 'Vũ Thu Hà' })).toHaveCount(0);
+  await page.goto(`/members/${ha.id}#cross-tree-links`);
+  await expect(links.getByText('Chưa ghi nhận liên kết với cây khác.')).toBeVisible();
 });

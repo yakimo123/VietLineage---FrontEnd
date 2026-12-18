@@ -402,6 +402,44 @@ test('a selected published event appears outside the upcoming window', async ({ 
   expect(traffic.misses).toEqual([]);
 });
 
+test('a member can retry an album load failure inside the album section', async ({ page }) => {
+  const member = recording('member');
+  let failed = true;
+  await serve(page, member, {
+    ...publishedPage(readerPosts),
+    'GET /clans/3/website/content/selection': answer(200, {
+      configured: true,
+      version: 1,
+      treeIds: [],
+      eventIds: [],
+      albumIds: [77],
+    }),
+    'GET /clans/3/media-albums': (route) =>
+      failed
+        ? route.fulfill({ status: 500, json: envelope(500, null, 'INTERNAL_ERROR') })
+        : route.fulfill({
+            json: envelope(200, paged([{ id: 77, clanId: 3, name: 'Ảnh họp họ' }], 100)),
+          }),
+  });
+  await signIn(page, member);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await go(page, '/website?tab=albums');
+  const section = page.getByRole('region', { name: 'Album dòng họ', exact: true });
+  await expect(section.getByRole('heading', { name: 'Album dòng họ', exact: true })).toBeVisible();
+  const problem = section.locator('.workspace-problem');
+  await expect(problem).toBeVisible();
+  expect(
+    await problem.evaluate((node) => {
+      const site = node.closest('.api-clan-site')!.getBoundingClientRect();
+      const content = node.getBoundingClientRect();
+      return Math.min(content.left - site.left, site.right - content.right);
+    }),
+  ).toBeGreaterThanOrEqual(40);
+  failed = false;
+  await problem.getByRole('button', { name: 'Thử lại' }).click();
+  await expect(section.getByRole('link', { name: /Ảnh họp họ/ })).toBeVisible();
+});
+
 test('a member reads the clan page laid out like a clan home page, with the next events and days left', async ({
   page,
 }) => {
@@ -770,8 +808,12 @@ test('the owner edits from the clan page; empty news and events say so, and a fa
   ).toHaveAttribute('href', '/website/edit');
   const news = page.getByRole('region', { name: 'Tin tức dòng họ' });
   await expect(news.getByText('Chưa có bài viết nào')).toBeVisible();
+  // The advice names the place as the sidebar writes it.
   await expect(
-    news.getByText('Đăng bài đầu tiên ở mục Trang dòng họ trong khu quản trị.'),
+    page.locator('aside.desktop-sidebar').getByRole('link', { name: 'Tùy chỉnh trang' }),
+  ).toHaveAttribute('href', '/website/edit');
+  await expect(
+    news.getByText('Vào “Tùy chỉnh trang”, mục Bài viết, để đăng bài đầu tiên.'),
   ).toBeVisible();
   const calendar = page.getByRole('region', { name: 'Sự kiện sắp tới' });
   const problem = calendar.getByRole('alert');
@@ -1273,6 +1315,8 @@ test('a theme change that fails says so, reloads the page and never pretends it 
 });
 
 test('public guests see only shared events and albums on the clan page', async ({ page }) => {
+  const agenda = 'Họp tại nhà thờ\n8 giờ: dâng hương\n9 giờ: bàn việc họ';
+  const albumNote = 'Kỷ niệm năm 2026\nẢnh do bác Hai chụp';
   await page.route('**/api/v1/public/clan-websites/le12**', (route) => {
     const { pathname } = new URL(route.request().url());
     const base = '/api/v1/public/clan-websites/le12';
@@ -1292,7 +1336,7 @@ test('public guests see only shared events and albums on the clan page', async (
           {
             id: 4,
             name: 'Ngày họp họ',
-            description: 'Họp tại nhà thờ',
+            description: agenda,
             type: 'CLAN_MEETING',
             startTime: '2026-12-20T09:00:00',
             endTime: null,
@@ -1315,7 +1359,7 @@ test('public guests see only shared events and albums on the clan page', async (
         json: envelope(200, {
           id: 7,
           name: 'Ảnh họp họ',
-          description: 'Kỷ niệm năm 2026',
+          description: albumNote,
           images: { content: [{ id: 9, caption: 'Nhà thờ họ', url: null }], last: true },
         }),
       });
@@ -1324,8 +1368,11 @@ test('public guests see only shared events and albums on the clan page', async (
   await page.goto('/families/le12');
   await expect(page.getByRole('heading', { name: 'Ngày họp họ' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Ảnh họp họ' })).toBeVisible();
+  // Lines the owner typed one under the other are read one under the other.
+  expect(await page.getByText('8 giờ: dâng hương').innerText()).toBe(agenda);
   await page.getByRole('button', { name: /Ảnh họp họ/ }).click();
   await expect(page.getByText('Album chưa có ảnh có thể chia sẻ.')).toBeVisible();
+  expect(await page.getByText('Ảnh do bác Hai chụp').innerText()).toBe(albumNote);
 });
 
 test('owner can choose a guest tree and guests can open the shared phả đồ', async ({
@@ -1555,6 +1602,11 @@ test('public guest website (/families/:slug) renders saved themes (CO_TRANG, GAR
   await expect(themed.getByRole('heading', { name: 'Lời nói đầu' })).toBeVisible();
   expect(await themed.evaluate((el) => el.scrollTop)).toBe(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+  await page.goBack();
+  await expect(themed.getByRole('heading', { name: 'Bài viết của dòng họ' })).toBeVisible();
+  await page.goForward();
+  await expect(themed.getByRole('heading', { name: 'Lời nói đầu' })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(themed).toBeVisible();
@@ -1937,6 +1989,154 @@ test('section 3 selection save error shows save failure title instead of load fa
   const alert = section.getByRole('alert');
   await expect(alert).toContainText('Chưa lưu được nội dung hiển thị');
   expect(traffic.misses).toEqual([]);
+});
+
+test('the live preview of a public page closes with the line the clan page closes with', async ({
+  page,
+}) => {
+  await serve(page, rec, {
+    ...publishedPage([]),
+    'GET /clans/3/website': answer(200, {
+      ...recordedSite,
+      visibility: 'PUBLIC',
+      isPublished: true,
+    }),
+  });
+  await signIn(page, rec);
+  await go(page, '/website');
+  const line = await page.locator('.api-clan-site-foot small').innerText();
+  await go(page, '/website/edit');
+  const footer = page.getByLabel('Bản xem trước trang dòng họ').locator('footer');
+  await expect(footer).toContainText(line);
+  await expect(footer).not.toContainText('Chỉ thành viên');
+});
+
+test('section 3 keeps its groups apart, and its order buttons decide what readers see first', async ({
+  page,
+}, testInfo) => {
+  const first = 'Giỗ tổ năm 2025';
+  const second = 'Cấp Giấy chứng nhận đủ điều kiện buôn bán thuốc bảo vệ thực vật';
+  const server = siteServer();
+  let selection = {
+    configured: true,
+    version: recordedSite.version,
+    treeIds: [3],
+    eventIds: [],
+    albumIds: [77, 78],
+    guestTreeIds: [],
+    guestEventIds: [],
+    guestAlbumIds: [77, 78],
+  };
+  const saved: unknown[] = [];
+  let releaseSelection = () => {};
+  const selectionRefetched = new Promise<void>((resolve) => {
+    releaseSelection = resolve;
+  });
+  await serve(page, rec, {
+    'GET /clans/3/website': server.read,
+    'GET /clans/3/website/selection': async (route) => {
+      if (saved.length) await selectionRefetched;
+      return route.fulfill({ json: envelope(200, selection) });
+    },
+    'PUT /clans/3/website/selection': (route, call) => {
+      saved.push(call.body);
+      if ((call.body as { version: number }).version !== selection.version)
+        return route.fulfill({ status: 409, json: envelope(409, null, 'VERSION_CONFLICT') });
+      selection = {
+        ...selection,
+        ...(call.body as typeof selection),
+        version: selection.version + 1,
+      };
+      return route.fulfill({ json: envelope(200, selection) });
+    },
+    'GET /clans/3/media-albums': answer(
+      200,
+      paged(
+        [
+          { id: 77, clanId: 3, name: first },
+          { id: 78, clanId: 3, name: second },
+        ],
+        100,
+      ),
+    ),
+  });
+  await signIn(page, rec);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await go(page, '/website/edit');
+  const section = page.locator('.public-editor-section', { hasText: 'Nội dung hiển thị' });
+  const albums = section.getByRole('group', { name: 'Album ảnh' });
+  const order = albums.getByRole('listitem');
+  await expect(order).toHaveText([first, second]);
+  await section.screenshot({ path: testInfo.outputPath('section-3-1280.png') });
+
+  // No group touches the next one, and the save button does not sit on the last group's edge.
+  const gaps = await section.evaluate((node) => {
+    const groups = [...node.querySelectorAll('fieldset')].map((box) => box.getBoundingClientRect());
+    const save = [...node.querySelectorAll('button')].at(-1)!.getBoundingClientRect();
+    return [...groups.slice(1), save].map((box, index) => box.top - groups[index]!.bottom);
+  });
+  expect(gaps).toHaveLength(3);
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(16);
+
+  const raise = albums.getByRole('button', { name: `Đưa ${second} lên` });
+  const size = (await raise.boundingBox())!;
+  expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(32);
+  await raise.click();
+  await expect(order).toHaveText([second, first]);
+  await expect(raise).toBeDisabled();
+  const save = section.getByRole('button', { name: 'Lưu nội dung hiển thị' });
+  const confirmation = section.getByText('Đã lưu nội dung hiển thị.');
+  try {
+    await save.click();
+    await expect(confirmation).toBeVisible();
+    // Guests get the same order as members.
+    expect(saved).toMatchObject([{ albumIds: [78, 77], guestAlbumIds: [78, 77] }]);
+    await expect(order).toHaveText([second, first]);
+    // The successful save is authoritative even while the follow-up GET is still pending.
+    await expect(raise).toBeDisabled();
+    await albums.getByRole('button', { name: `Đưa ${second} xuống` }).click();
+    await save.click();
+    await expect(confirmation).toBeVisible();
+    expect(saved[1]).toMatchObject({ version: recordedSite.version + 1, albumIds: [77, 78] });
+  } finally {
+    releaseSelection();
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoSideScroll(page);
+  await section.screenshot({ path: testInfo.outputPath('section-3-390.png') });
+});
+
+test('members pick among the chosen trees in the order the owner gave them', async ({ page }) => {
+  const member = recording('member');
+  const trees = (
+    member.reads['/family-trees?clanId=3&page=0&size=50']!.body as {
+      data: { content: { id: number; name: string }[] };
+    }
+  ).data.content;
+  const branch = { ...trees[0]!, id: 33, name: 'Gia phả chi thứ' };
+  await serve(page, member, {
+    ...publishedPage(readerPosts),
+    'GET /family-trees': (route, call) =>
+      route.fulfill(
+        call.query.get('clanId') === '3'
+          ? { json: envelope(200, paged([...trees, branch], 50)) }
+          : { json: member.reads[`/family-trees?${call.query}`]!.body },
+      ),
+    'GET /clans/3/website/content/selection': answer(200, {
+      configured: true,
+      version: 1,
+      treeIds: [branch.id, trees[0]!.id],
+      eventIds: [],
+      albumIds: [],
+    }),
+  });
+  await signIn(page, member);
+  await go(page, '/website?tab=tree');
+  await expect(page.getByRole('combobox', { name: 'Chọn phả đồ' }).getByRole('option')).toHaveText([
+    branch.name,
+    trees[0]!.name,
+  ]);
 });
 
 test('long album names and guest visibility stay on separate rows on mobile', async ({ page }) => {

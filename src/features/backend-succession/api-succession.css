@@ -119,9 +119,38 @@
 }
 
 .api-succession-tabs {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.api-succession-tabs > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  padding: 6px 12px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.api-succession-tabs > button[aria-selected='true'] {
+  border-bottom-color: var(--success);
+  color: var(--success);
+  font-weight: 700;
+}
+
+.api-succession-tabs > button > span {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--text-secondary);
+  font-size: var(--text-12);
 }
 
 .api-succession-toolbar {
@@ -243,7 +272,7 @@
 
 .api-succession-steps {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   list-style: none;
   margin: 0;
@@ -251,7 +280,8 @@
 }
 
 .api-succession-step {
-  padding: 12px 14px;
+  padding: 10px;
+  overflow-wrap: anywhere;
   border-radius: 12px;
   border: 1px solid rgba(23, 45, 36, 0.12);
   background: #faf6eb;
@@ -547,10 +577,22 @@
   padding-top: 8px;
 }
 
+@media (max-width: 1099px) {
+  .api-succession-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1024px) {
   .api-succession-split,
   .api-succession-designation-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 619px) {
+  .api-succession-steps {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

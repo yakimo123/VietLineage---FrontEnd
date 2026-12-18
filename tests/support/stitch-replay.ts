@@ -118,6 +118,9 @@ export async function serve(
     if (method !== 'GET' && !nameCheck.test(path)) traffic.writes.push(call);
     const handler = handlers[`${method} ${path}${url.search}`] ?? handlers[`${method} ${path}`];
     if (handler) return handler(route, call);
+    // Historic fixtures predate the unified inbox; feature tests supply their own recipient data.
+    if (method === 'GET' && path === '/notifications/inbox')
+      return route.fulfill({ status: 200, json: envelope(200, { ...paged([]), unreadCount: 0 }) });
     // The older recordings predate clan heritage profiles.
     const heritage = /^\/clans\/(\d+)\/heritage-profile$/.exec(path);
     if (method === 'GET' && heritage && reads.has(`/clans/${heritage[1]}`))

@@ -82,8 +82,12 @@ test('owner records a committee term at 1280×720', async ({ page }, testInfo) =
   await page.getByRole('button', { name: 'Tạo nhiệm kỳ', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Tạo nhiệm kỳ', exact: true });
   await dialog.getByLabel('Tên nhiệm kỳ', { exact: true }).fill('Khóa I');
-  await dialog.getByLabel('Ngày bắt đầu', { exact: true }).fill('2026-01-01');
-  await dialog.getByLabel('Ngày kết thúc', { exact: true }).fill('2030-12-31');
+  await dialog.getByLabel('Ngày bắt đầu: ngày', { exact: true }).fill('01');
+  await dialog.getByLabel('Ngày bắt đầu: tháng', { exact: true }).fill('01');
+  await dialog.getByLabel('Ngày bắt đầu: năm', { exact: true }).fill('2026');
+  await dialog.getByLabel('Ngày kết thúc: ngày', { exact: true }).fill('31');
+  await dialog.getByLabel('Ngày kết thúc: tháng', { exact: true }).fill('12');
+  await dialog.getByLabel('Ngày kết thúc: năm', { exact: true }).fill('2030');
   await dialog.getByRole('button', { name: 'Lưu nhiệm kỳ' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText('Khóa I', { exact: true }).first()).toBeVisible();
@@ -95,7 +99,9 @@ test('owner records a committee term at 1280×720', async ({ page }, testInfo) =
     .getByRole('combobox', { name: 'Hồ sơ gia phả của người giữ chức' })
     .fill('Quân');
   await appointment.getByRole('option', { name: /Nguyễn Minh Quân/ }).click();
-  await appointment.getByLabel('Bắt đầu đảm nhiệm', { exact: true }).fill('2026-02-01');
+  await appointment.getByLabel('Bắt đầu đảm nhiệm: ngày', { exact: true }).fill('01');
+  await appointment.getByLabel('Bắt đầu đảm nhiệm: tháng', { exact: true }).fill('02');
+  await appointment.getByLabel('Bắt đầu đảm nhiệm: năm', { exact: true }).fill('2026');
   await appointment.getByRole('button', { name: 'Lưu chức vụ', exact: true }).click();
   await expect(appointment).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: 'Đã ghi nhận chức vụ.' })).toBeVisible();

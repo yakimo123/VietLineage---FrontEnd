@@ -56,7 +56,7 @@ function settingsBody(version: number, terms: SettingsTerms, change: Change, ack
   };
 }
 
-/** A plan's terms as the server checks them: whole VND, sale only from 5 000 ₫. */
+/** A plan's terms as the server checks them: whole VND, sale only from 5 000 đ. */
 export function planTermsProblem(terms: PlanTerms) {
   if (!terms.name.trim()) return 'Nhập tên gói.';
   if (terms.name.trim().length > 255) return 'Tên gói tối đa 255 ký tự.';
@@ -64,7 +64,7 @@ export function planTermsProblem(terms: PlanTerms) {
   const price = terms.price ?? 0;
   if (!Number.isInteger(price) || price <= 0 || price > 9_999_999_999)
     return 'Giá là số tiền nguyên, lớn hơn 0 đồng.';
-  if (terms.saleEnabled && price < 5000) return 'Gói đang bán cần giá từ 5 000 ₫.';
+  if (terms.saleEnabled && price < 5000) return 'Gói đang bán cần giá từ 5 000 đ.';
   if (!Number.isInteger(terms.durationDays) || terms.durationDays < 1 || terms.durationDays > 3650)
     return 'Thời hạn từ 1 đến 3 650 ngày.';
   for (const value of [terms.maxTrees, terms.maxMembers, terms.maxRetroRestorations])

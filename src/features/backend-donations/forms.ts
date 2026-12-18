@@ -1,4 +1,5 @@
 import { pathId, parseMoney, apiVersion, type FinancialAction, type Campaign } from './model';
+import { vietnamWallClock } from '@/shared/lib/vietnam-time';
 /** True when text contains ASCII control characters (U+0000–U+001F, U+007F). */
 export function hasControlCharacter(value: string) {
   for (const char of value) {
@@ -196,6 +197,8 @@ export function buildCampaignBody(draft: CampaignDraft, current: Campaign | null
   };
   if (fields.closesAt && (!fields.opensAt || fields.closesAt <= fields.opensAt))
     throw new Error('Thời điểm kết thúc phải sau thời điểm bắt đầu.');
+  if (!current && fields.closesAt && fields.closesAt <= vietnamWallClock(new Date()))
+    throw new Error('Ngày kết thúc đợt quyên góp mới phải ở tương lai.');
   const body: Record<string, unknown> = current ? { expectedVersion: current.version } : {};
   for (const [key, value] of Object.entries(fields)) {
     const previous = current?.[key as keyof Campaign] ?? null;

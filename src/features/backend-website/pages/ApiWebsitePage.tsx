@@ -55,7 +55,7 @@ import { WebsitePostContent } from './WebsitePostContent';
 import { backendWebsiteRepository as repository } from '../repository';
 import './api-website.css';
 
-const dateOnly = (value?: string | null) => formatServerDateTime(value)?.split(' · ')[0];
+const dateOnly = (value?: string | null) => formatServerDateTime(value, 'utc')?.split(' · ')[0];
 const pad = (value: number) => String(value).padStart(2, '0');
 /** Under the heading while the page cannot be shown yet (not published, or not loaded). */
 const sitePurpose = 'Đọc lời giới thiệu, xem phả đồ và tin tức chung của dòng họ.';
@@ -487,7 +487,7 @@ function PostsGrid({
             title="Chưa có bài viết nào"
             description={
               isOwner
-                ? 'Đăng bài đầu tiên ở mục Trang dòng họ trong khu quản trị.'
+                ? 'Vào “Tùy chỉnh trang”, mục Bài viết, để đăng bài đầu tiên.'
                 : 'Ban quản trị chưa đăng bài viết nào. Hãy quay lại sau nhé.'
             }
           />

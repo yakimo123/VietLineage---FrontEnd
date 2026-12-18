@@ -182,7 +182,7 @@ export function WebsitePosts({
                   </h3>
                   <p>
                     {post.status === 'PUBLISHED' && post.publishedAt
-                      ? `Đăng lúc ${formatServerDateTime(post.publishedAt)}`
+                      ? `Đăng lúc ${formatServerDateTime(post.publishedAt, 'utc')}`
                       : post.status === 'HIDDEN'
                         ? `${site.visibility === 'PRIVATE' ? 'Thành viên' : 'Người xem trang'} không thấy bài này cho tới khi đăng lại.`
                         : 'Chỉ quản trị viên thấy bản nháp.'}

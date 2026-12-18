@@ -48,6 +48,8 @@ import {
 } from './event-facts';
 import { useEventDetail, useLocations } from './queries';
 import { EventGallery, MemberReminderNote, ReminderCard } from './EventSections';
+import { EventBranchLabel, useEventBranches } from './EventBranchField';
+import { EventAnnouncement } from './EventAnnouncement';
 import { EventLocationMap } from './EventLocationMap';
 import { EventInvitationDialog } from './EventInvitationDialog';
 import '@/features/events/events.css';
@@ -70,10 +72,11 @@ export function ApiEventDetailPage() {
   // The timeline on the information tab reads the plan itself (shared with the finance tabs):
   // opened straight from a link, nothing has loaded it yet, and an unread plan is not "chờ mở thu".
   const plan = useEventPlan(clanId, eventId ?? 0, eventId !== null && isOwner !== undefined);
-  const owner = canManageEvents === true;
+  const access = useEventBranches(canManageEvents === false);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const detail = useEventDetail(clanId, eventId);
+  const owner = access.canEdit(detail.data?.branchId);
   const locations = useLocations(clanId);
   const people = useTreeFacts(tree?.id);
   // Check linked profile visibility before publication or manual invitation sharing.
@@ -243,7 +246,7 @@ export function ApiEventDetailPage() {
           <div className="event-detail-topline">
             <span className="event-scope-pill">
               <Users size={14} aria-hidden="true" />
-              Phạm vi: {clan.name}
+              Phạm vi: <EventBranchLabel branchId={event.branchId} />
             </span>
             {owner && event.status !== 'CANCELLED' && (
               <div className="inline-actions">
@@ -544,10 +547,13 @@ export function ApiEventDetailPage() {
                   </div>
                   <div>
                     <dt>Phạm vi</dt>
-                    <dd>Thành viên {clan.name}</dd>
+                    <dd>
+                      <EventBranchLabel branchId={event.branchId} />
+                    </dd>
                   </div>
                 </dl>
               </section>
+              {owner && <EventAnnouncement key={`${event.id}:${event.version}`} event={event} />}
               {owner ? (
                 <ReminderCard
                   clanId={clanId}
@@ -560,7 +566,7 @@ export function ApiEventDetailPage() {
               <EventGallery
                 clanId={clanId}
                 event={event}
-                owner={owner}
+                owner={canManageEvents === true}
                 onChanged={() => void detail.refetch()}
               />
             </div>

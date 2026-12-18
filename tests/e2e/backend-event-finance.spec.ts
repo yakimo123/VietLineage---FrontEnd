@@ -1395,8 +1395,16 @@ test('the owner adds to an approved budget and can schedule or close collection 
   const close = settlement.getByRole('button', { name: 'Đóng thu', exact: true });
   await expect(close).toBeEnabled();
   await schedule.getByRole('button', { name: 'Hẹn giờ đóng thu' }).click();
-  await schedule.locator('input[type=datetime-local]').fill(cutoff.slice(0, 16));
+  const [cutoffDate, cutoffTime] = cutoff.split('T');
+  const [year, month, day] = cutoffDate!.split('-');
   await schedule.getByLabel('Lý do', { exact: true }).fill('Chốt tiền trước buổi giỗ');
+  await schedule.getByLabel('Ngày giờ đóng thu (giờ Việt Nam): ngày').fill(day!);
+  await schedule.getByRole('button', { name: 'Lưu hạn đóng thu' }).click();
+  await expect(schedule.getByText('Nhập đủ ngày, tháng và năm (dd/mm/yyyy).')).toBeVisible();
+  expect(traffic.writes.map((call) => call.path)).toEqual([`${base}/budget`]);
+  await schedule.getByLabel('Ngày giờ đóng thu (giờ Việt Nam): tháng').fill(month!);
+  await schedule.getByLabel('Ngày giờ đóng thu (giờ Việt Nam): năm').fill(year!);
+  await schedule.getByLabel('Ngày giờ đóng thu (giờ Việt Nam): giờ').fill(cutoffTime!);
   await schedule.getByRole('button', { name: 'Lưu hạn đóng thu' }).click();
   await expect(page.getByText('Đã lưu hạn đóng thu.')).toBeVisible();
   await expect(schedule).toContainText('02/11/2026');

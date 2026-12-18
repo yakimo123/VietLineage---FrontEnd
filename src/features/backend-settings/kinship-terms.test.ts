@@ -25,6 +25,12 @@ describe('regional address words', () => {
     expect(defaultTerm('CENTRAL', 'MATERNAL_OLDER_SISTER_SPOUSE')).toBeNull();
     expect(defaultTerm('SOUTHERN', 'MATERNAL_OLDER_SISTER_SPOUSE')).toBe('dượng');
   });
+  it('shows the sibling-in-law words the lookup shows', () => {
+    expect(defaultTerm('NORTHERN', 'OLDER_BROTHER_WIFE')).toBe('chị dâu');
+    expect(defaultTerm('SOUTHERN', 'YOUNGER_SISTER_HUSBAND')).toBe('em rể');
+    expect(defaultTerm('CENTRAL', 'HUSBAND_YOUNGER_SISTER')).toBe('em chồng');
+    expect(defaultTerm('NORTHERN', 'WIFE_OLDER_SISTER')).toBe('chị vợ');
+  });
   it('lists every term once and validates custom words', () => {
     const terms = termGroups.flatMap((group) => group.terms.map((item) => item.term));
     expect(new Set(terms).size).toBe(16);
