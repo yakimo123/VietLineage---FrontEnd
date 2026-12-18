@@ -24,12 +24,22 @@ async function openEvent(
   page: Page,
   role: 'owner' | 'member' = 'owner',
   overrides: Record<string, unknown> = {},
+  memberOverrides: Record<string, unknown> = {},
 ) {
   const rec = recording(role);
+  const memberPath = '/family-members/' + recorded.relatedMemberId;
   const traffic = await serve(page, rec, {
     [`GET ${path}`]: answer(200, { ...recorded, ...overrides }),
     [`GET ${path}/media`]: answer(200, paged([], 12)),
     [`GET ${path}/notification-rules`]: answer(200, []),
+    ...(rec.reads[memberPath]
+      ? {
+          [`GET ${memberPath}`]: answer(200, {
+            ...(rec.reads[memberPath].body as { data: Record<string, unknown> }).data,
+            ...memberOverrides,
+          }),
+        }
+      : {}),
   });
   await signIn(page, rec);
   await go(page, '/events/1');
@@ -392,3 +402,35 @@ test('an owner sees why the invitation is unavailable when linked data cannot be
   expect(Math.abs(editBox!.height - triggerBox!.height)).toBeLessThanOrEqual(1);
   await expect(page.getByRole('dialog', { name: 'Tạo thư mời sự kiện' })).toHaveCount(0);
 });
+
+for (const scenario of [
+  { label: 'ordinary archive', importedToTreeId: null, visibility: 'MEMBERS_ONLY', allowed: false },
+  {
+    label: 'retained import history',
+    importedToTreeId: 18,
+    visibility: 'MEMBERS_ONLY',
+    allowed: true,
+  },
+  {
+    label: 'restricted import history',
+    importedToTreeId: 18,
+    visibility: 'RESTRICTED',
+    allowed: false,
+  },
+]) {
+  test(`an existing event invitation respects ${scenario.label}`, async ({ page }) => {
+    await openEvent(
+      page,
+      'owner',
+      {},
+      {
+        archived: true,
+        importedToTreeId: scenario.importedToTreeId,
+        visibility: scenario.visibility,
+      },
+    );
+    const button = page.getByRole('button', { name: 'Tạo thư mời', exact: true });
+    if (scenario.allowed) await expect(button).toBeEnabled();
+    else await expect(button).toBeDisabled();
+  });
+}

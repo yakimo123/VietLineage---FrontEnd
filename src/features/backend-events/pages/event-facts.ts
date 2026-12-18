@@ -114,17 +114,23 @@ export function locationLine(location?: ServerLocation) {
 }
 
 /**
- * Why other members would not see an event once it is published. BE cc80755 shows a member an
- * event only when its linked profile is visible to members (not hidden, not archived) and its
+ * Why other members would not see an event once it is published. The linked profile must be
+ * visible to members; a historical profile retained by an import remains valid for its existing event. Its
  * place is not kept for the owner (`EventReadRepositoryImpl.visible`); reminders follow the same
  * rule. Null when nothing hides it, or while the profile or place is not known.
  */
 export function publishHiddenReason(
-  member: { visibility: 'MEMBERS_ONLY' | 'RESTRICTED'; archived: boolean } | undefined,
+  member:
+    | {
+        visibility: 'MEMBERS_ONLY' | 'RESTRICTED';
+        archived: boolean;
+        importedToTreeId?: number | null;
+      }
+    | undefined,
   location: Pick<ServerLocation, 'visibility'> | undefined,
 ) {
   const reasons = [
-    member?.archived
+    member?.archived && !member.importedToTreeId
       ? 'gắn với hồ sơ đang lưu trữ'
       : member?.visibility === 'RESTRICTED' && 'gắn với hồ sơ chỉ quản trị viên xem',
     location?.visibility === 'PRIVATE' && 'ở địa điểm chỉ chủ dòng họ xem',
