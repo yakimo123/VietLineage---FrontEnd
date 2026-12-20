@@ -57,11 +57,10 @@ export function GuestWebsiteTree({
   useEffect(() => {
     if (memberId !== null) detailRef.current?.scrollIntoView({ block: 'start' });
   }, [memberId]);
-  // Open each tree fitted to the frame width with the member view's readable floor (P1-12),
-  // scrolled to its middle, instead of its top-left corner at a fixed 85%.
   const scrollRef = useRef<HTMLDivElement>(null);
   const fittedRef = useRef<string | null>(null);
   const selectedId = selected?.id;
+  const founder = generations?.founder?.id;
   useEffect(() => {
     const box = scrollRef.current;
     if (!layout || !box || box.clientWidth <= 0) return;
@@ -70,11 +69,26 @@ export function GuestWebsiteTree({
     fittedRef.current = key;
     const fit = Math.max(0.68, Math.min(1, (box.clientWidth - 40) / layout.width));
     setZoom(Math.floor(fit * 100) / 100);
-    const frame = requestAnimationFrame(() =>
-      box.scrollTo({ left: (box.scrollWidth - box.clientWidth) / 2, top: 0 }),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [layout, selectedId]);
+    const frame = requestAnimationFrame(() => {
+      const first =
+        box.querySelector<HTMLElement>('[data-person-id="' + founder + '"]') ??
+        box.querySelector<HTMLElement>('[data-person-id]');
+      const rect = first?.getBoundingClientRect();
+      box.scrollTo({
+        left: rect
+          ? box.scrollLeft +
+            rect.left -
+            box.getBoundingClientRect().left +
+            (rect.width - box.clientWidth) / 2
+          : 0,
+        top: 0,
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      fittedRef.current = null;
+    };
+  }, [layout, selectedId, founder]);
 
   return (
     <section

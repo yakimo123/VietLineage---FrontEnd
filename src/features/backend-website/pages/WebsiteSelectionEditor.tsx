@@ -1,3 +1,4 @@
+import { useMemberTotal } from '@/features/backend-genealogy/queries';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp } from 'lucide-react';
@@ -9,6 +10,30 @@ import { useActiveClan } from '@/features/backend-workspace/clan-context';
 import { backendEventsRepository } from '@/features/backend-events/repository';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import { backendWebsiteRepository } from '../repository';
+
+function LivingNotice({ treeId, name }: { treeId: number; name: string }) {
+  const alive = useMemberTotal(treeId, { lifeStatus: 'ALIVE' });
+  const young = useMemberTotal(treeId, {
+    lifeStatus: 'ALIVE',
+    birthYearFrom: new Date().getFullYear() - 17,
+  });
+  return (
+    <p role="status">
+      <strong>{name}</strong> ·{' '}
+      {alive.isPending || young.isPending ? (
+        'Đang kiểm tra hồ sơ…'
+      ) : alive.data == null || young.data == null ? (
+        'Chưa đếm được hồ sơ. Hãy kiểm tra quyền riêng tư trên cây trước khi chia sẻ.'
+      ) : (
+        <>
+          Cây có {alive.data} hồ sơ đang sống, trong đó {young.data} người dưới 18 tuổi tính theo
+          năm sinh. Số liệu toàn cây, gồm cả hồ sơ riêng tư. Người thiếu năm sinh không được tính
+          vào nhóm tuổi.
+        </>
+      )}
+    </p>
+  );
+}
 
 const album = z.object({ id: serverId, clanId: serverId, name: z.string() });
 type Kind = 'treeIds' | 'eventIds' | 'albumIds';
@@ -56,6 +81,7 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
     retry: false,
   });
   const [draft, setDraft] = useState<Choice>(empty);
+  const [consent, setConsent] = useState('');
   const [changed, setChanged] = useState(false);
   useEffect(() => {
     if (!selected.data || changed) return;
@@ -68,6 +94,9 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
       guestTreeIds: selected.data.guestTreeIds,
     });
   }, [selected.data, changed]);
+  const newlyShared = draft.guestTreeIds.filter((id) => !selected.data?.guestTreeIds.includes(id));
+  const consentKey = JSON.stringify([clanId, selected.data?.version, newlyShared]);
+  const consentNeeded = newlyShared.length > 0 && consent !== consentKey;
   const save = useMutation({
     mutationFn: () =>
       backendWebsiteRepository.saveSelection(
@@ -92,6 +121,7 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
     },
   });
   const toggle = (kind: Kind, id: number) => {
+    setConsent('');
     setChanged(true);
     setDraft((old) => ({
       ...old,
@@ -110,6 +140,7 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
     }));
   };
   const toggleGuest = (kind: 'guestTreeIds' | 'guestEventIds' | 'guestAlbumIds', id: number) => {
+    setConsent('');
     setChanged(true);
     setDraft((old) => ({
       ...old,
@@ -119,6 +150,7 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
     }));
   };
   const move = (kind: Kind, index: number, step: number) => {
+    setConsent('');
     setChanged(true);
     setDraft((old) => {
       const ids = [...old[kind]];
@@ -239,6 +271,28 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
                   </div>
                 ))
               : !missingIds.length && <p className="muted">Chưa có nội dung để chọn.</p>}
+            {kind === 'treeIds' && newlyShared.length > 0 && (
+              <div className="api-decision-summary">
+                <strong>Kiểm tra trước khi cho khách xem</strong>
+                {newlyShared.map((id) => (
+                  <LivingNotice
+                    key={id}
+                    treeId={id}
+                    name={trees.find((t) => t.id === id)?.name ?? 'Cây đã chọn'}
+                  />
+                ))}
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={!consentNeeded}
+                    disabled={save.isPending}
+                    onChange={(e) => setConsent(e.target.checked ? consentKey : '')}
+                  />
+                  Tôi đã có sự đồng ý của người đang sống hoặc người đại diện trước khi chia sẻ hồ
+                  sơ với khách.
+                </label>
+              </div>
+            )}
             {kind === 'treeIds' && draft.guestTreeIds.length > 0 && (
               <p className="muted">
                 Khách được truy cập trang sẽ xem được cả hồ sơ người đang sống, tên, quan hệ, ngày
@@ -287,14 +341,14 @@ export function WebsiteSelectionEditor({ version }: { version: number }) {
           title="Chưa lưu được nội dung hiển thị"
           scope="nội dung trang"
           compact
-          retry={() => save.mutate()}
+          retry={consentNeeded ? undefined : () => save.mutate()}
         />
       )}
       <div className="inline-actions">
         <button
           type="button"
           className="button button-primary"
-          disabled={!changed || !selected.data || save.isPending}
+          disabled={consentNeeded || !changed || !selected.data || save.isPending}
           onClick={() => save.mutate()}
         >
           {save.isPending ? 'Đang lưu…' : 'Lưu nội dung hiển thị'}

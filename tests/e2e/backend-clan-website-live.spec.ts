@@ -133,6 +133,9 @@ test('the owner invites, publishes the clan page and a post; the invitee joins, 
   await postRow(page, 'Ngày đoàn viên đã chỉnh sửa')
     .getByRole('button', { name: 'Ẩn bài' })
     .click();
+  const hide = page.getByRole('dialog').filter({ hasText: 'Ẩn bài viết khỏi trang dòng họ?' });
+  await hide.getByRole('button', { name: 'Ẩn bài', exact: true }).click();
+  await expect(hide).toHaveCount(0);
   await publishPost(page, 'Ngày đoàn viên đã chỉnh sửa', true);
   await uiLogout(page);
 
@@ -177,7 +180,7 @@ test('the owner invites, publishes the clan page and a post; the invitee joins, 
   await page
     .getByRole('row')
     .filter({ hasText: memberEmail })
-    .getByRole('button', { name: `Mở thông tin ${memberEmail}`, exact: true })
+    .getByRole('button', { name: /^Mở thông tin / })
     .click();
   const role = page.getByRole('combobox', { name: 'Vai trò trong dòng họ', exact: true });
   await role.selectOption({ label: 'Quản lý dòng họ' });

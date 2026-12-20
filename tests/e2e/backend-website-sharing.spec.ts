@@ -498,6 +498,16 @@ test('taking the page down ends the codes given out so far, and the list says so
   const earlier = codes.locator('.api-code-list > li').filter({ hasText: 'Mã #4' });
   await expect(earlier).toContainText('Đang dùng');
   await expect(earlier).toContainText('Đã dùng 3/20 lượt');
+  const title = page.getByLabel(/^Tên trang/);
+  const original = await title.inputValue();
+  await title.fill('Đổi tên trang đang dùng mã');
+  await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
+  const edit = page.getByRole('dialog', { name: 'Lưu và xuất bản lại?' });
+  await expect(edit).toContainText('Mã truy cập đã cấp sẽ hết hiệu lực');
+  await expect(edit.getByRole('button', { name: 'Lưu và xuất bản lại' })).toBeDisabled();
+  await edit.getByRole('button', { name: 'Để sau' }).click();
+  expect(writes(server)).toEqual([]);
+  await title.fill(original);
   await page.getByRole('button', { name: 'Gỡ xuất bản' }).click();
   const ask = page.getByRole('dialog', { name: 'Gỡ xuất bản trang dòng họ?' });
   await expect(ask).toContainText('Mã truy cập đã cấp sẽ hết hiệu lực.');
