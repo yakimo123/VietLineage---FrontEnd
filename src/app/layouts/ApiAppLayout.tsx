@@ -1,3 +1,4 @@
+import { useUserActivity } from '@/features/backend-succession/use-user-activity';
 import { Link, useLocation } from 'react-router-dom';
 import { GitBranch, Globe2, KeyRound, PenLine, Plus, ServerCog } from 'lucide-react';
 import { useSession } from '@/features/auth/session';
@@ -23,6 +24,7 @@ const developingPaths = new Set<string>();
 const groupOf: Record<string, string> = {
   '/trees': 'Gia phả',
   '/branches': 'Gia phả',
+  '/genealogy-imports': 'Gia phả',
   '/members': 'Gia phả',
   '/relationships': 'Gia phả',
   '/family-records': 'Gia phả',
@@ -90,10 +92,16 @@ export function apiNavigation(
           { to: '/branches', label: isOwner ? 'Quản lý chi' : 'Chi được giao', icon: GitBranch },
         ];
   const afterTree = withBranches.findIndex((item) => item.to === '/family-records') + 1;
+  if (isOwner)
+    withBranches.splice(afterTree, 0, {
+      to: '/genealogy-imports',
+      label: 'Nhập cây hoặc chi',
+      icon: GitBranch,
+    });
   const withWebsite = [
-    ...withBranches.slice(0, afterTree),
+    ...withBranches.slice(0, afterTree + (isOwner ? 1 : 0)),
     ...websiteItems(isOwner, canManagePosts),
-    ...withBranches.slice(afterTree),
+    ...withBranches.slice(afterTree + (isOwner ? 1 : 0)),
   ];
   const beforeSettings = withWebsite.findIndex((item) => item.to === '/settings/privacy');
   const withSuccession =
@@ -150,6 +158,7 @@ function ScopedLayout() {
     tree,
     userId,
   } = useApiClan();
+  const activityFailed = useUserActivity(userId);
   const personalUnread = useQuery({
     queryKey: ['api', userId, 'personal-inbox', 'unread-count'],
     queryFn: async ({ signal }) =>
@@ -225,7 +234,17 @@ function ScopedLayout() {
                 : 'Thành viên dòng họ'
               : 'Tài khoản VietLineage'
         }
-        sidebarLead={<ClanSwitcher />}
+        sidebarLead={
+          <>
+            <ClanSwitcher />
+            {activityFailed && owner && (
+              <p role="alert">
+                Chưa ghi nhận được hoạt động. Kiểm tra kết nối hoặc vào Kế nhiệm dòng họ để xác nhận
+                bạn vẫn đang quản lý.
+              </p>
+            )}
+          </>
+        }
         sidebarAction={(close) =>
           owner && (
             <Link

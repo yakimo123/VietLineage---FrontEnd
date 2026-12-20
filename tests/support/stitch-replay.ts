@@ -115,9 +115,31 @@ export async function serve(
       body: request.postData() ? (request.postDataJSON() as unknown) : null,
     };
     traffic.calls.push(call);
-    if (method !== 'GET' && !nameCheck.test(path)) traffic.writes.push(call);
+    // Activity pulses remain in calls, separately from business mutations.
+    if (method !== 'GET' && !nameCheck.test(path) && path !== '/users/me/activity')
+      traffic.writes.push(call);
     const handler = handlers[`${method} ${path}${url.search}`] ?? handlers[`${method} ${path}`];
     if (handler) return handler(route, call);
+    if (method === 'POST' && path === '/users/me/activity') return route.fulfill({ status: 204 });
+    const inactivity = /^\/clans\/(\d+)\/inactivity-succession$/.exec(path);
+    if (method === 'GET' && inactivity)
+      return route.fulfill({
+        status: 200,
+        json: envelope(200, {
+          clanId: Number(inactivity[1]),
+          canManage: true,
+          version: 0,
+          ownerId: null,
+          candidateId: null,
+          inactiveDays: null,
+          graceDays: null,
+          status: 'NONE',
+          lastActivityAt: null,
+          warningAt: null,
+          transferAfter: null,
+          acceptedAt: null,
+        }),
+      });
     // Historic fixtures predate the unified inbox; feature tests supply their own recipient data.
     if (method === 'GET' && path === '/notifications/inbox')
       return route.fulfill({ status: 200, json: envelope(200, { ...paged([]), unreadCount: 0 }) });

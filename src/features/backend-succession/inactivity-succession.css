@@ -1,0 +1,34 @@
+.inactivity-succession-panel {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+}
+.inactivity-succession-panel h2,
+.inactivity-succession-panel p {
+  margin: 0;
+}
+.inactivity-succession-panel form {
+  display: grid;
+  gap: 16px;
+}
+.inactivity-succession-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.inactivity-consent {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+}
+.inactivity-succession-panel form > button {
+  justify-self: start;
+}
+@media (max-width: 640px) {
+  .inactivity-succession-panel {
+    padding: 16px;
+  }
+  .inactivity-succession-fields {
+    grid-template-columns: 1fr;
+  }
+}
