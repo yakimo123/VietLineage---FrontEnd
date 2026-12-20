@@ -46,6 +46,7 @@ import {
 } from '@/features/backend-genealogy/relationship-review';
 import {
   ConsanguinityPanel,
+  useMarriageCheck,
   HistoricalRecordFields,
 } from '@/features/backend-genealogy/RelationshipReview';
 import { familyOf } from '@/features/backend-genealogy/family-layout';
@@ -223,6 +224,7 @@ function profilePayload(
 ): ProfilePayload {
   const fullName = withoutDirectionMarks(draft.fullName).trim();
   if (!fullName) throw new Error('Hãy nhập họ và tên.');
+  if (!/\p{L}/u.test(fullName)) throw new Error('Họ tên cần có ít nhất một chữ cái.');
   const gender = draft.gender;
   if (!gender) throw new Error(GENDER_MISSING);
   let generationLevel: number | null;
@@ -479,7 +481,11 @@ export function ApiMemberEditPage() {
     return (
       <EmptyState
         title="Hồ sơ đang được lưu trữ"
-        description="Khôi phục hồ sơ ở trang chi tiết trước khi chỉnh sửa."
+        description={
+          profile.data.importedToTreeId
+            ? 'Hồ sơ đã chuyển sang dòng họ khác. Chỉ có thể xem lịch sử.'
+            : 'Khôi phục hồ sơ ở trang chi tiết trước khi chỉnh sửa.'
+        }
         action={
           <Link className="button button-primary" to={`/members/${memberId}`}>
             Về hồ sơ
@@ -753,6 +759,23 @@ function MemberForm({
           draft.spouseId,
         )
       : null;
+  const marriage = useMarriageCheck(
+    treeId,
+    member?.id ?? null,
+    draft.spouseId,
+    Boolean(member && draft.spouseId),
+  );
+  const marriageBlocked =
+    draft.spouseId && draft.spouseHistory?.enabled
+      ? !isOwner || !draft.spouseHistory.confirmed || !draft.spouseHistory.reason.trim()
+      : Boolean(
+          draftMarriageRisk ||
+          (marriage.valid &&
+            (marriage.query.isError ||
+              marriage.query.isPending ||
+              marriage.query.isFetching ||
+              marriage.query.data?.status.startsWith('PROHIBITED_'))),
+        );
   const draftMarriageMessage = draftMarriageRisk ? relationshipReviewText(draftMarriageRisk) : '';
   const spouseExclude = useMemo(
     () =>
@@ -816,7 +839,8 @@ function MemberForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (submitting.current || photo.state === 'uploading' || blocked || recovery) return;
+    if (submitting.current || photo.state === 'uploading' || blocked || marriageBlocked || recovery)
+      return;
     setError('');
     setMerged('');
     let payload: ProfilePayload;
@@ -1210,7 +1234,7 @@ function MemberForm({
         : {
             eyebrow: 'ĐỀ XUẤT CHỈNH SỬA',
             title: 'Đề xuất cập nhật hồ sơ',
-            description: `Thay đổi cho hồ sơ ${member!.fullName} sẽ được gửi tới quản trị viên dòng họ xét duyệt trước khi áp dụng.`,
+            description: `Thay đổi cho hồ sơ ${member!.fullName} sẽ được gửi tới chủ dòng họ xét duyệt trước khi áp dụng.`,
           };
 
   return (
@@ -1748,7 +1772,13 @@ function MemberForm({
                     />
                   )}
                   {member && draft.spouseId && (
-                    <ConsanguinityPanel treeId={treeId} fromId={member.id} toId={draft.spouseId} />
+                    <ConsanguinityPanel
+                      auto
+                      people={people}
+                      treeId={treeId}
+                      fromId={member.id}
+                      toId={draft.spouseId}
+                    />
                   )}
                   {(draft.fatherId || draft.motherId || draft.spouseId) && (
                     <label className="field">
@@ -1795,8 +1825,8 @@ function MemberForm({
                 <span>
                   <strong>Hiển thị với thành viên dòng họ</strong>
                   <small>
-                    Tắt để chỉ quản trị viên dòng họ xem được hồ sơ này. Khi bật, khách cũng xem
-                    được nếu cây này được mở cho khách trên trang dòng họ.
+                    Tắt để chỉ chủ dòng họ xem được hồ sơ này. Khi bật, khách cũng xem được nếu cây
+                    này được mở cho khách trên trang dòng họ.
                   </small>
                 </span>
                 <input
@@ -1916,7 +1946,12 @@ function MemberForm({
               className="button button-primary"
               type="submit"
               disabled={
-                busy || photo.state === 'uploading' || blocked || genderBlocked || Boolean(recovery)
+                busy ||
+                photo.state === 'uploading' ||
+                blocked ||
+                marriageBlocked ||
+                genderBlocked ||
+                Boolean(recovery)
               }
             >
               {mode === 'propose' ? <Send size={17} /> : <Save size={17} />}

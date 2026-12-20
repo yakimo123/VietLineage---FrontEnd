@@ -113,6 +113,18 @@ test('a spouse is recorded with the marriage state and its dates, checked before
   const terms = page.getByRole('group', { name: 'Hôn phối với Lê Đình Hòa' });
   await expect(terms).toBeVisible();
   await expect(terms.getByLabel('Tình trạng hôn nhân')).toHaveValue('ACTIVE');
+  // A historical marriage requires a reason and explicit confirmation for these exact facts.
+  const history = page.getByLabel('Ghi nhận sự kiện đã xảy ra', { exact: true });
+  const save = page.getByRole('button', { name: 'Lưu thành viên' });
+  await history.check();
+  await page.getByLabel('Lý do ghi nhận lịch sử').fill('Đối chiếu sổ họ');
+  await expect(save).toBeDisabled();
+  await page.getByLabel('Tôi xác nhận sự kiện đã xảy ra và đã đối chiếu nguồn').check();
+  await expect(save).toBeEnabled();
+  await page.getByLabel('Nguồn thông tin quan hệ *').fill('Bản sao sổ họ');
+  await expect(save).toBeDisabled();
+  await history.uncheck();
+  await expect(save).toBeEnabled();
   // Only an ended marriage asks for its end.
   await expect(terms.getByRole('group', { name: /Ngày ly hôn/ })).toHaveCount(0);
   await terms.getByLabel('Tình trạng hôn nhân').selectOption('DIVORCED');
@@ -438,7 +450,7 @@ test('a temporary parent that cannot be archived either is linked from the profi
   await page.getByRole('button', { name: 'Lưu thay đổi' }).click();
   await expect(page).toHaveURL(/\/members\/7\?updated=1&relationIssues=1&tempLeft=77$/);
   const notice = page.getByRole('status').filter({ hasText: 'chưa lưu trữ được' });
-  await expect(notice).toContainText('1 quan hệ gia đình chưa nối được');
+  await expect(notice).toContainText('1 quan hệ chưa được ghi nhận');
   await expect(notice.getByRole('link', { name: 'mở hồ sơ tạm' })).toHaveAttribute(
     'href',
     '/members/77',

@@ -128,7 +128,7 @@ test('real BE blocks new sibling partnership; owner history persists with warnin
   const picker = page.getByRole('combobox', { name: 'Vợ/chồng', exact: true });
   await picker.fill(sister.fullName);
   await page.getByRole('option', { name: new RegExp(sister.fullName) }).click();
-  await page.getByRole('button', { name: 'Kiểm tra quan hệ trước khi lưu' }).click();
+  await expect(page.getByRole('button', { name: 'Lưu thay đổi', exact: true })).toBeDisabled();
   await expect(
     page.getByText('Hai người có họ trong phạm vi ba đời.', { exact: true }),
   ).toBeVisible();

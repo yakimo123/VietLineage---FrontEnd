@@ -332,15 +332,6 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
           </div>
         </div>
       </form>
-      {submitted && !same && (
-        <ConsanguinityPanel
-          treeId={treeId}
-          fromId={requestedFrom}
-          toId={requestedTo}
-          people={facts.graph.nodes}
-          auto
-        />
-      )}
       <div className="relationship-output" aria-live="polite">
         {same && from ? (
           <section className="relationship-result card">
@@ -535,6 +526,18 @@ function TwoPeople({ facts, treeId }: { facts: Facts; treeId: number }) {
           </div>
         )}
       </div>
+      {submitted && !same && (
+        <details className="card">
+          <summary>Kiểm tra quan hệ gia đình</summary>
+          <ConsanguinityPanel
+            treeId={treeId}
+            fromId={requestedFrom}
+            toId={requestedTo}
+            people={facts.graph.nodes}
+            auto
+          />
+        </details>
+      )}
     </>
   );
 }

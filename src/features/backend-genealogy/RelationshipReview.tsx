@@ -121,6 +121,31 @@ export function RelationshipWarnings({ relationship }: { relationship: NativeRel
   );
 }
 
+export function useMarriageCheck(
+  treeId: number,
+  fromId: number | null,
+  toId: number | null,
+  enabled: boolean,
+) {
+  const { userId } = useApiClan();
+
+  const valid =
+    Number.isSafeInteger(fromId) &&
+    Number.isSafeInteger(toId) &&
+    (fromId ?? 0) > 0 &&
+    (toId ?? 0) > 0 &&
+    fromId !== toId;
+  const query = useQuery({
+    queryKey: ['api', userId, 'consanguinity', treeId, fromId, toId],
+    queryFn: ({ signal }) => repository.consanguinity(treeId, fromId!, toId!, signal),
+    enabled: valid && enabled,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+  });
+
+  return { valid, query };
+}
 export function ConsanguinityPanel({
   treeId,
   fromId,
@@ -134,22 +159,8 @@ export function ConsanguinityPanel({
   people?: BackendNode[];
   auto?: boolean;
 }) {
-  const { userId } = useApiClan();
   const [requested, setRequested] = useState(false);
-  const valid =
-    Number.isSafeInteger(fromId) &&
-    Number.isSafeInteger(toId) &&
-    (fromId ?? 0) > 0 &&
-    (toId ?? 0) > 0 &&
-    fromId !== toId;
-  const query = useQuery({
-    queryKey: ['api', userId, 'consanguinity', treeId, fromId, toId],
-    queryFn: ({ signal }) => repository.consanguinity(treeId, fromId!, toId!, signal),
-    enabled: valid && (requested || auto),
-    retry: false,
-    staleTime: 0,
-    gcTime: 0,
-  });
+  const { valid, query } = useMarriageCheck(treeId, fromId, toId, requested || auto);
   if (!valid) return null;
   const result = query.isError || query.isFetching ? undefined : query.data;
   const name = (id: number) =>
@@ -190,6 +201,15 @@ export function ConsanguinityPanel({
               ? 'Chưa tìm thấy bằng chứng cấm trong phần dữ liệu được phép xem. Đây không phải xác nhận đủ điều kiện kết hôn.'
               : relationshipReviewText(result.status)}
           </p>
+          {result.status.startsWith('PROHIBITED_') && auto && (
+            <p>
+              {name(fromId!)} và {name(toId!)}
+              {result.commonAncestorId != null
+                ? ' có chung tổ tiên ' + name(result.commonAncestorId)
+                : ''}
+              . Không thể ghi nhận hôn phối mới.
+            </p>
+          )}
           {result.limitReached && <p>Chưa kiểm tra hết dữ liệu quan hệ; cần xem xét thêm.</p>}
           {result.commonAncestorId != null && (
             <details>

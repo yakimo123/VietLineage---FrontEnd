@@ -287,7 +287,7 @@ test('member visibility explains who can see a profile on a shared tree', async 
   await expect(page.getByRole('switch', { name: /Hiển thị với thành viên dòng họ/ })).toBeVisible();
   await expect(
     page.getByText(
-      'Tắt để chỉ quản trị viên dòng họ xem được hồ sơ này. Khi bật, khách cũng xem được nếu cây này được mở cho khách trên trang dòng họ.',
+      'Tắt để chỉ chủ dòng họ xem được hồ sơ này. Khi bật, khách cũng xem được nếu cây này được mở cho khách trên trang dòng họ.',
       { exact: true },
     ),
   ).toBeVisible();
