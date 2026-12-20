@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Avatar } from '@/shared/ui';
 import '@/features/genealogy/genealogy.css';
 import {
@@ -24,6 +25,7 @@ export function ImportSteps({ step }: { step: number }) {
 }
 
 export function PreviewTree({ preview, item }: { preview: ImportPreview; item: ImportRequest }) {
+  const [zoom, setZoom] = useState(1);
   const projection = preview.projection;
   if (!projection?.members?.length) return <p role="status">Chưa có sơ đồ dự kiến để xác nhận.</p>;
   const shared = new Map(item.manifest?.targetPeople.map((p) => [p.id, p.fullName]));
@@ -73,11 +75,32 @@ export function PreviewTree({ preview, item }: { preview: ImportPreview; item: I
       <figcaption>
         <strong>Cây gia phả sau khi nhập</strong>
         <p>Hồ sơ và quan hệ dự kiến trong phạm vi hai bên chia sẻ.</p>
+        <div className="inline-actions">
+          <button
+            className="button button-secondary"
+            type="button"
+            disabled={zoom <= 0.25}
+            onClick={() => setZoom(zoom - 0.25)}
+          >
+            Thu nhỏ
+          </button>
+          <button className="button button-ghost" type="button" onClick={() => setZoom(1)}>
+            {zoom * 100}%
+          </button>
+          <button
+            className="button button-secondary"
+            type="button"
+            disabled={zoom >= 2}
+            onClick={() => setZoom(zoom + 0.25)}
+          >
+            Phóng to
+          </button>
+        </div>
       </figcaption>
       <div tabIndex={0} className="import-graph-scroll">
         <svg
-          width={width}
-          height={height}
+          width={width * zoom}
+          height={height * zoom}
           viewBox={`${left} 0 ${width} ${height}`}
           role="img"
           aria-label="Sơ đồ cây gia phả sau khi nhập"

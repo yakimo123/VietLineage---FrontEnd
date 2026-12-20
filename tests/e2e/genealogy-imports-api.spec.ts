@@ -231,6 +231,7 @@ for (const scope of ['branch', 'tree']) {
       'GET /clans?page=0&size=50': answer(200, paged([targetClan], 50)),
       'GET /clans/4': answer(200, targetClan),
       'GET /clans/4/members?page=0&size=1': answer(200, paged([], 1)),
+      'GET /family-trees/40/evidence': answer(200, paged([])),
       'GET /family-trees?clanId=4&page=0&size=50': answer(200, paged([targetTree], 50)),
       'GET /family-trees/40/branches': answer(200, paged([])),
       'GET /clans/4/family-members': answer(
@@ -336,11 +337,18 @@ for (const scope of ['branch', 'tree']) {
       await sender.getByRole('button', { name: 'Làm mới đề nghị' }).click();
       await sender.getByRole('button', { name: 'Tạo bản xem trước' }).click();
       await sender.getByLabel('Tôi đã đối chiếu bản xem trước này').check();
-      await sender.getByRole('button', { name: 'Xác nhận phía gửi' }).click();
+      const confirmSource = sender.getByRole('button', { name: 'Xác nhận phía gửi' });
+      await expect(confirmSource).toBeDisabled();
+      await expect(sender.getByText(/2 hồ sơ.*không thể khôi phục/)).toBeVisible();
+      await sender
+        .getByLabel(/Nhập tên cây nguồn/)
+        .fill(await sender.getByTestId('source-tree-name').innerText());
+      await confirmSource.click();
       await expect(sender.getByText(/Bên gửi: Đã xác nhận/)).toBeVisible();
       await expect(sender.getByRole('button', { name: 'Thực hiện nhập' })).toHaveCount(0);
       await receiver.getByRole('button', { name: 'Làm mới đề nghị' }).click();
       await receiver.getByLabel('Tôi đồng ý nhập vào cây nhận').check();
+      receiver.once('dialog', (dialog) => dialog.accept());
       await receiver.getByRole('button', { name: 'Thực hiện nhập' }).click();
       await expect(receiver.getByRole('link', { name: 'Mở chi sau nhập' })).toHaveAttribute(
         'href',

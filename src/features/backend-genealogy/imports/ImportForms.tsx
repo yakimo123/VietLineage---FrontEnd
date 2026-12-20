@@ -37,16 +37,6 @@ type Send = (action: () => Promise<ImportRequest>) => void;
 type Props = { clanId: number; trees: BackendTree[]; busy: boolean; send: Send };
 const text = (form: FormData, key: string) => String(form.get(key) ?? '').trim();
 const number = (form: FormData, key: string) => Number(text(form, key));
-function ids(form: FormData, key: string) {
-  return [
-    ...new Set(
-      text(form, key)
-        .split(/[,\s]+/)
-        .filter(Boolean)
-        .map(Number),
-    ),
-  ];
-}
 function fields(form: FormData) {
   return shareFields.filter((field) => field === 'fullName' || form.has(field));
 }
@@ -77,20 +67,6 @@ function Fields({ selected = defaultFields }: { selected?: readonly string[] }) 
         </label>
       ))}
     </fieldset>
-  );
-}
-function Ids({ name, label, value }: { name: string; label: string; value?: number[] }) {
-  return (
-    <label className="field">
-      {label}
-      <input
-        className="input"
-        name={name}
-        defaultValue={value?.join(', ')}
-        pattern="[1-9][0-9]*(\s*,\s*[1-9][0-9]*)*"
-        placeholder="Ví dụ 12, 34"
-      />
-    </label>
   );
 }
 function useBranches(treeId: number, scope: string) {
@@ -425,6 +401,14 @@ export function TargetSharing({
   const [treeId, setTreeId] = useState(item.targetTreeId ?? 0);
   const [term, setTerm] = useState('');
   const [selected, setSelected] = useState(item.manifest?.targetPeople ?? []);
+  const evidence = useQuery({
+    queryKey: ['genealogy-import-target-evidence', clanId, treeId],
+    enabled: treeId > 0 && selected.length > 0,
+    gcTime: 0,
+    retry: false,
+    queryFn: ({ signal }) => pages((page) => genealogyRepository.evidence(treeId, page, signal)),
+  });
+  const choices = evidence.data?.filter((e) => selected.some((p) => p.id === e.memberId)) ?? [];
   const matches = useQuery({
     queryKey: ['genealogy-import-target-members', clanId, treeId],
     enabled: treeId > 0,
@@ -441,11 +425,18 @@ export function TargetSharing({
       className="genealogy-import-form"
       onSubmit={(event) =>
         submit(event, (form) => {
+          if (
+            !treeId ||
+            !selected.length ||
+            evidence.isFetching ||
+            (evidence.isError && item.manifest?.targetDisclosure?.evidenceIds.length)
+          )
+            return;
           const draft: TargetDisclosure = {
             targetTreeId: treeId,
             memberIds: selected.map((p) => p.id),
             fields: fields(form),
-            evidenceIds: ids(form, 'evidence'),
+            evidenceIds: form.getAll('evidence').map(Number),
           };
           send(() => genealogyImports.discloseTarget(item, clanId, draft));
         })
@@ -503,16 +494,46 @@ export function TargetSharing({
             item.manifest?.targetDisclosure?.fields ?? item.manifest?.sourceDisclosure.fields
           }
         />
-        <Ids
-          name="evidence"
-          label="Mã tư liệu đích cho phép đối chiếu"
-          value={item.manifest?.targetDisclosure?.evidenceIds}
-        />
+        {selected.length > 0 && (
+          <fieldset className="genealogy-import-options">
+            <legend>Tư liệu đích cho phép đối chiếu</legend>
+            {evidence.isPending ? (
+              <p role="status">Đang tìm tư liệu…</p>
+            ) : evidence.isError ? (
+              <WorkspaceProblem
+                compact
+                error={evidence.error}
+                retry={() => void evidence.refetch()}
+              />
+            ) : !choices.length ? (
+              <p>Chưa có tư liệu gắn với hồ sơ đã chọn.</p>
+            ) : (
+              choices.map((e) => (
+                <label key={e.id} className="import-choice-row">
+                  <input
+                    name="evidence"
+                    type="checkbox"
+                    value={e.id}
+                    defaultChecked={item.manifest?.targetDisclosure?.evidenceIds.includes(e.id)}
+                  />
+                  {e.title} · {selected.find((p) => p.id === e.memberId)?.fullName}
+                </label>
+              ))
+            )}
+          </fieldset>
+        )}
         <label className="field">
           <input required type="checkbox" /> Tôi đồng ý cho chủ dòng họ nguồn đối chiếu các hồ sơ và
           dữ kiện trên.
         </label>
-        <button className="button button-primary" disabled={!selected.length}>
+        <button
+          className="button button-primary"
+          disabled={
+            !selected.length ||
+            evidence.isFetching ||
+            (evidence.isError && Boolean(item.manifest?.targetDisclosure?.evidenceIds.length))
+          }
+        >
           Lưu chia sẻ đích
         </button>
       </fieldset>

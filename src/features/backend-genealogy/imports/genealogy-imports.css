@@ -1,3 +1,15 @@
+.import-warning {
+  border: 1px solid #c88b80;
+  background: #fff5f1;
+  color: #862e24;
+  padding: 16px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.import-warning input {
+  margin-top: 8px;
+  width: 100%;
+}
 .genealogy-import-page,
 .genealogy-import-panel,
 .genealogy-import-form fieldset {

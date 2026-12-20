@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeading, EmptyState } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
-import { useActiveClan } from '@/features/backend-workspace/clan-context';
+import { useActiveClan, useClanDirectory } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { NewImport, PlanForm, SourceSharing, TargetSharing } from './ImportForms';
 import {
@@ -28,6 +28,50 @@ const connectionText = {
   UNRESOLVED: 'Chưa rõ quan hệ',
 };
 const errors: Record<string, string> = {
+  ACTIVE_BRANCH_UNDER_ARCHIVED_PARENT: 'Cần khôi phục chi cha trước khi nhập chi con.',
+  ARCHIVED_BRANCH_ROOT_IN_USE: 'Hồ sơ gốc đang thuộc một chi đã lưu trữ.',
+  BRANCH_LIMIT_REACHED: 'Cây nhận đã đạt giới hạn số chi.',
+  BRANCH_NAME_REQUIRED: 'Hãy nhập tên chi sau khi chuyển.',
+  BRANCH_ROOT_ALREADY_USED: 'Người được chọn đã là gốc của một chi khác.',
+  BRANCH_ROOT_NOT_DESCENDANT: 'Gốc chi phải là hậu duệ của gốc chi cha.',
+  BRANCH_ROOT_OUTSIDE_SCOPE: 'Người gốc nằm ngoài phạm vi đã chia sẻ.',
+  COMMITTEE_REFERENCE_REQUIRES_RESOLUTION:
+    'Hãy xử lý các thành viên hội đồng liên quan trước khi nhập.',
+  CONNECTION_EVIDENCE_REQUIRED: 'Hãy chọn tư liệu làm căn cứ cho điểm nối.',
+  CONNECTION_OUTSIDE_DISCLOSURE: 'Điểm nối nằm ngoài các hồ sơ hai bên đã chia sẻ.',
+  CROSS_CLAN_IMPORT_REQUIRED: 'Chỉ có thể chuyển giữa hai dòng họ khác nhau.',
+  DEPENDENCY_DECISIONS_REQUIRED: 'Cần đối chiếu cách xử lý dữ liệu liên quan.',
+  EMPTY_SOURCE_SCOPE: 'Không còn hồ sơ trong phạm vi chuyển.',
+  EVENT_REFERENCE_REQUIRES_RESOLUTION: 'Cần xử lý các sự kiện đang gắn với hồ sơ nguồn.',
+  HERITAGE_REFERENCE_REQUIRES_RESOLUTION: 'Hãy kiểm tra tư liệu gắn với các hồ sơ nguồn.',
+  IDENTITY_CONNECTION_UNCONFIRMED: 'Cần xác nhận hai hồ sơ là cùng một người.',
+  IMPORT_ALREADY_ACCEPTED: 'Đề nghị đã được tiếp nhận. Hãy tải lại.',
+  IMPORT_BRANCH_HIERARCHY_UNRESOLVED: 'Hãy xác định thứ tự chi cha và chi con.',
+  IMPORT_DUPLICATE_LIMIT: 'Có quá nhiều hồ sơ trùng. Hãy thu hẹp phạm vi chuyển.',
+  IMPORT_INVENTORY_LIMIT: 'Dữ liệu quá lớn. Hãy chuyển từng chi nhỏ hơn.',
+  IMPORT_PLAN_REQUIRED: 'Hãy lưu kế hoạch trước khi tạo bản xem trước.',
+  IMPORT_SOURCE_BRANCH_UNANCHORED: 'Cần chọn gốc chi nguồn còn hoạt động.',
+  INVALID_CONNECTION: 'Kiểm tra lại hai hồ sơ tại điểm nối.',
+  INVALID_EXISTING_BRANCH: 'Chi nhận đã chọn không còn phù hợp.',
+  INVALID_MEMBER_DECISION: 'Kiểm tra lại cách ghép các hồ sơ.',
+  INVALID_PARENT_CONNECTION: 'Hãy kiểm tra hướng nối cha mẹ và con.',
+  INVALID_TARGET_PARENT_BRANCH: 'Chi cha ở cây nhận không hợp lệ.',
+  INVALID_TARGET_VISIBILITY: 'Phạm vi xem hồ sơ ở cây nhận không hợp lệ.',
+  INVITATION_NOT_ACCEPTED: 'Bên nhận cần tiếp nhận đề nghị trước.',
+  NAVIGATION_LINK_REQUIRES_RESOLUTION: 'Cần xử lý các liên kết giữa những cây liên quan.',
+  OPEN_CHANGE_PROPOSALS: 'Còn đề xuất chỉnh sửa chưa xử lý.',
+  OPEN_PRIVACY_REQUESTS: 'Còn yêu cầu riêng tư chưa xử lý.',
+  RELATIONSHIP_FACT_CONFLICT: 'Thông tin quan hệ ở hai cây chưa khớp.',
+  SIBLING_ORDER_CONFLICT: 'Thứ tự anh chị em ở hai cây chưa khớp.',
+  SIBLING_ORDER_CYCLE: 'Thứ tự anh chị em tạo thành vòng lặp.',
+  SOURCE_BRANCH_ROOT_EXCLUDED: 'Không thể loại người gốc khỏi chi nguồn.',
+  TARGET_DISCLOSURE_REQUIRED: 'Bên nhận cần chia sẻ hồ sơ để đối chiếu.',
+  TARGET_MEMBER_UNAVAILABLE: 'Hồ sơ đích không còn khả dụng.',
+  TARGET_OWNER_REQUIRED: 'Chỉ chủ dòng họ nhận mới thực hiện được bước này.',
+  UNDISCLOSED_FIELD_DECISION: 'Chỉ có thể chọn dữ liệu đã chia sẻ.',
+  UNRESOLVED_ORIGIN_NOTE_REQUIRED: 'Hãy ghi nguồn cho quan hệ chưa rõ.',
+  UNRESOLVED_SOURCE_RELATIONSHIPS: 'Còn quan hệ nguồn chưa được xử lý.',
+
   IMPORT_PREVIEW_STALE:
     'Dữ liệu đã thay đổi. Hãy làm mới đề nghị, tạo bản xem trước và xác nhận lại.',
   IMPORT_PREVIEW_BLOCKED: 'Bản xem trước còn vấn đề cần xử lý.',
@@ -69,10 +113,15 @@ export function ApiGenealogyImportsPage() {
     return <WorkspaceSkeleton label="Đang kiểm tra quyền chủ dòng họ…" />;
   if (!scope.isOwner)
     return (
-      <EmptyState
-        title="Trang dành cho chủ dòng họ"
-        description="Chỉ chủ hiện tại của dòng họ mới tham gia nhập gia phả."
-      />
+      <>
+        <EmptyState
+          title="Trang dành cho chủ dòng họ"
+          description="Chỉ chủ hiện tại của dòng họ mới tham gia nhập gia phả."
+        />
+        <Link className="button button-secondary" to="/dashboard">
+          Về bảng điều khiển
+        </Link>
+      </>
     );
   return <ImportInbox key={scope.userId + ':' + scope.clanId} clanId={scope.clanId} />;
 }
@@ -80,6 +129,7 @@ export function ApiGenealogyImportsPage() {
 function ImportInbox({ clanId }: { clanId: number }) {
   const { userId, clan, trees } = useActiveClan();
   const client = useQueryClient();
+  const { clans } = useClanDirectory();
   const [page, setPage] = useState(0);
   const [selected, select] = useState(0);
   const [creating, setCreating] = useState(() =>
@@ -151,9 +201,12 @@ function ImportInbox({ clanId }: { clanId: number }) {
                 aria-pressed={selected === item.id}
                 onClick={() => select(item.id)}
               >
-                #{item.id} · {item.sourceClanId === clanId ? 'Đã gửi đến' : 'Nhận từ'} dòng họ #
-                {item.sourceClanId === clanId ? item.targetClanId : item.sourceClanId} ·{' '}
-                {statusText[item.status]}
+                #{item.id} · {item.sourceClanId === clanId ? 'Đã gửi đến' : 'Nhận từ'}{' '}
+                {clans.find(
+                  (c) =>
+                    c.id === (item.sourceClanId === clanId ? item.targetClanId : item.sourceClanId),
+                )?.name ?? 'dòng họ đối tác'}{' '}
+                · {statusText[item.status]}
               </button>
             </li>
           ))}
@@ -201,7 +254,10 @@ function ImportDetail({
   summary?: ImportRequest;
   reloadInbox: () => void;
 }) {
-  const { userId, trees } = useActiveClan();
+  const { userId, trees, clan } = useActiveClan();
+  const { clans } = useClanDirectory();
+  const clanLabel = (id: number) =>
+    id === clanId ? clan.name : (clans.find((c) => c.id === id)?.name ?? 'Dòng họ đối tác');
   const client = useQueryClient();
   const query = useQuery({
     queryKey: ['api', userId, 'genealogy-import', clanId, importId],
@@ -209,11 +265,13 @@ function ImportDetail({
     queryFn: ({ signal }) => genealogyImports.detail(importId, clanId, signal),
   });
   const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [typedTree, setTypedTree] = useState('');
   const [reviewed, setReviewed] = useState(false);
   const [executeAccepted, setExecuteAccepted] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   function invalidatePreview() {
     setPreview(null);
+    setTypedTree('');
     setReviewed(false);
     setExecuteAccepted(false);
   }
@@ -278,7 +336,10 @@ function ImportDetail({
     preview && preview.hash === active.previewHash && preview.version <= active.version
       ? preview
       : null;
+  const treeName = trees.find((tree) => tree.id === active.sourceTreeId)?.name.trim();
+  const sourceConfirmed = target || (!!treeName && typedTree.trim() === treeName);
   const mayConfirm =
+    sourceConfirmed &&
     !!currentPreview?.projection?.members?.length &&
     !!currentPreview.executable &&
     reviewed &&
@@ -297,6 +358,7 @@ function ImportDetail({
   async function checkedCommand(execute: boolean) {
     const latest = await genealogyImports.detail(importId, clanId);
     if (
+      !sourceConfirmed ||
       !mutable ||
       !currentPreview?.executable ||
       !reviewed ||
@@ -327,8 +389,8 @@ function ImportDetail({
       />
       <h2 id="genealogy-import-detail">Đề nghị #{active.id}</h2>
       <p>
-        Dòng họ #{active.sourceClanId} → #{active.targetClanId} · {statusText[active.status]} · Bạn
-        là bên {target ? 'nhận' : 'gửi'}
+        {clanLabel(active.sourceClanId)} → {clanLabel(active.targetClanId)} ·{' '}
+        {statusText[active.status]} · Bạn là bên {target ? 'nhận' : 'gửi'}
       </p>
       <button
         type="button"
@@ -434,6 +496,30 @@ function ImportDetail({
             <>
               <PreviewTree preview={currentPreview} item={active} />
               <PreviewSummary preview={currentPreview} />
+              {!target && currentPreview.executable && !active.sourceConfirmed && (
+                <div className="import-warning" role="alert">
+                  <strong>Chuyển hẳn dữ liệu khỏi cây nguồn</strong>
+                  <p>
+                    {currentPreview.sourcePeople} hồ sơ và {currentPreview.branches} chi trong phạm
+                    vi chuyển sẽ bị lưu trữ tại nguồn. Sau khi bên nhận thực hiện nhập, bạn không
+                    thể khôi phục hay chỉnh sửa các hồ sơ này tại đây.
+                  </p>
+                  {treeName ? (
+                    <label>
+                      Nhập tên cây nguồn để xác nhận chuyển:{' '}
+                      <strong data-testid="source-tree-name">{treeName}</strong>
+                      <input
+                        className="input"
+                        autoComplete="off"
+                        value={typedTree}
+                        onChange={(e) => setTypedTree(e.target.value)}
+                      />
+                    </label>
+                  ) : (
+                    <p>Chưa xác định được cây nguồn. Hãy tải lại danh sách cây.</p>
+                  )}
+                </div>
+              )}
               {currentPreview.executable && (
                 <label>
                   <input
@@ -469,7 +555,14 @@ function ImportDetail({
                       type="button"
                       className="button button-primary"
                       disabled={busy || !mayExecute}
-                      onClick={() => send(() => checkedCommand(true))}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            'Thực hiện nhập và khóa hồ sơ ở cây nguồn? Bên gửi không thể hoàn tác.',
+                          )
+                        )
+                          send(() => checkedCommand(true));
+                      }}
                     >
                       Thực hiện nhập
                     </button>
@@ -499,7 +592,7 @@ function ImportDetail({
                 onChange={(event) => setCancelReason(event.target.value)}
               />
             </label>
-            <button className="button button-secondary" disabled={busy || !cancelReason.trim()}>
+            <button className="button button-danger" disabled={busy || !cancelReason.trim()}>
               Xác nhận hủy
             </button>
           </form>
@@ -541,7 +634,15 @@ function PreviewSummary({ preview }: { preview: ImportPreview }) {
           <p>Cần xử lý trước khi xác nhận</p>
           <ul>
             {preview.blockers.map((blocker, index) => (
-              <li key={index}>{errors[blocker.split(':')[0]] ?? blocker}</li>
+              <li key={index}>
+                {errors[blocker.split(':')[0]] ??
+                  (/^[A-Z_]+(:|$)/.test(blocker)
+                    ? 'Có dữ liệu chưa hợp lệ. Hãy kiểm tra phạm vi và bản đối chiếu.'
+                    : blocker)}
+                {blocker.startsWith('TARGET_WEBSITE_DISCLOSURE') && (
+                  <Link to="/website/edit"> Mở tùy chỉnh trang dòng họ</Link>
+                )}
+              </li>
             ))}
           </ul>
         </div>
