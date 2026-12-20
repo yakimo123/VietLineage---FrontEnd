@@ -1,3 +1,5 @@
+import { useQuery } from '@tanstack/react-query';
+import { backendWebsiteRepository } from '@/features/backend-website/repository';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -195,6 +197,13 @@ export function UploadDialog({
   /** Called after each batch, with how many pictures were added. */
   onUploaded: (added: number) => void;
 }) {
+  const { userId } = useActiveClan();
+  const sharing = useQuery({
+    queryKey: ['api', userId, 'site-selection', clanId],
+    queryFn: ({ signal }) => backendWebsiteRepository.contentSelection(clanId, signal),
+    retry: false,
+    staleTime: 0,
+  });
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [caption, setCaption] = useState('');
   const [problem, setProblem] = useState('');
@@ -332,8 +341,9 @@ export function UploadDialog({
         <p className="api-heritage-privacy">
           <ShieldCheck size={16} aria-hidden="true" />
           <span>
-            Ảnh được lưu trong kho riêng tư. Thành viên dòng họ được cấp đường dẫn xem có thời hạn;
-            hãy tránh chia sẻ đường dẫn này cho người ngoài.
+            {sharing.data?.guestAlbumIds.includes(albumId)
+              ? 'Album này được chọn cho khách xem. Ảnh tải lên có thể hiện ngay trên trang dòng họ mà không qua duyệt.'
+              : 'Nếu album được chia sẻ với khách, ảnh có thể hiện ngay trên trang dòng họ. Chỉ tải lên ảnh bạn được phép chia sẻ.'}
           </span>
         </p>
         {problem && (

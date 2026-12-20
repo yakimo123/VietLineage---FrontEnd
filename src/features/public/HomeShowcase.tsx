@@ -33,12 +33,12 @@ const whyItems = [
   {
     icon: FileCheck2,
     title: 'Nhiều thế hệ đóng góp có kiểm duyệt',
-    text: 'Không phụ thuộc vào một người ghi chép. Thành viên gửi đề xuất bổ sung kèm tư liệu để Ban quản trị đối chiếu và phê duyệt.',
+    text: 'Không phụ thuộc vào một người ghi chép. Thành viên gửi đề xuất chỉnh sửa để chủ dòng họ đối chiếu và phê duyệt.',
   },
   {
     icon: ShieldCheck,
     title: 'Bảo vệ người còn sống',
-    text: 'Phân tách rạch ròi nội bộ dòng họ và trang công khai. Thông tin người đang sống chỉ chia sẻ khi có kiểm soát và đồng thuận.',
+    text: 'Khi chia sẻ cây với khách, hồ sơ người đang sống cũng có thể hiển thị. Đặt hồ sơ ở chế độ Riêng tư để ẩn khỏi trang khách.',
   },
 ] as const;
 
@@ -79,10 +79,10 @@ export const showcaseTabs: {
     eyebrow: 'CỘNG TÁC HAI CHIỀU',
     title: 'Cả dòng họ cùng góp sức, dữ liệu gốc luôn chuẩn xác',
     summary:
-      'Thay vì chỉ một người nhập liệu đơn lẻ, mỗi thành viên liên kết hồ sơ cá nhân, gửi đề xuất chỉnh sửa hoặc phản ánh sai sót kèm nguồn tư liệu để Chủ họ duyệt.',
+      'Thay vì chỉ một người nhập liệu đơn lẻ, mỗi thành viên liên kết hồ sơ cá nhân, gửi đề xuất chỉnh sửa hoặc phản ánh sai sót để chủ dòng họ xem xét.',
     bullets: [
       'Hàng chờ phê duyệt tách rõ đề xuất cập nhật hồ sơ và báo cáo sai sót',
-      'Đính kèm nguồn tư liệu đối chiếu (gia phả cũ, sắc phong, giấy tờ)',
+      'Mô tả căn cứ chỉnh sửa trong nội dung đề xuất',
       'Nhật ký hoạt động ghi lại ai sửa, ai duyệt và thời điểm thực hiện',
     ],
     cta: 'Xem quy trình duyệt',
@@ -659,7 +659,7 @@ export function HomeOwnershipMatrix() {
           </li>
           <li>
             <Check size={16} aria-hidden="true" />
-            Không tự ý công khai dữ liệu thành viên đang sống nếu thiếu xác nhận đồng thuận.
+            Hãy xin phép trước khi chia sẻ và đặt hồ sơ cần bảo vệ ở chế độ Riêng tư.
           </li>
           <li>
             <Check size={16} aria-hidden="true" />
@@ -678,7 +678,7 @@ const faqItems = [
   },
   {
     q: 'Thông tin cá nhân của người còn sống có bị công khai ra ngoài không?',
-    a: 'Không. Toàn bộ hồ sơ gia phả mặc định nằm trong không gian nội bộ dòng họ. Khi cần chia sẻ website dòng họ ra ngoài, Chủ họ có thể chọn chế độ bảo vệ bằng mã truy cập giới hạn thời gian và lượt dùng; việc chia sẻ thẻ hồ sơ người còn sống yêu cầu xác nhận đồng thuận.',
+    a: 'Có thể. Nếu chủ dòng họ cho khách xem cây, các hồ sơ không đặt Riêng tư có thể hiện tên, năm sinh và quan hệ gia đình. Chia sẻ thẻ hồ sơ riêng lẻ có bước xác nhận đồng thuận đối với người đang sống.',
   },
   {
     q: 'Nhiều con cháu cùng bổ sung thông tin có sợ làm sai lệch gia phả gốc không?',

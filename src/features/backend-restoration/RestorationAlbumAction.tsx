@@ -82,8 +82,8 @@ function AlbumPicker({
         }}
       >
         <p>
-          Người có quyền xem album sẽ xem được bản phục hồi. Ảnh gốc vẫn riêng tư; thao tác này
-          không dùng thêm lượt AI.
+          Nếu album được mở cho khách, bản phục hồi có thể xuất hiện ngay trên trang dòng họ mà
+          không qua duyệt. Ảnh gốc vẫn riêng tư. Lưu vào album không dùng thêm lượt AI.
         </p>
         <label>
           Tìm album

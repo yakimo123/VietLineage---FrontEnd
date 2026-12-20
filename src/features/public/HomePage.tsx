@@ -200,7 +200,7 @@ export function HomePage() {
                   <span>Đa nhánh · Đa thế hệ</span>
                 </li>
                 <li>
-                  <strong>Phê duyệt 2 chiều</strong>
+                  <strong>Duyệt đề xuất</strong>
                   <span>Cộng tác &amp; kiểm chứng</span>
                 </li>
               </ul>
