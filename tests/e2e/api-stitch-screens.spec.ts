@@ -296,6 +296,7 @@ test('owner: every Stitch screen opens with the clan data in plain words', async
   const problems = watchConsole(page);
   await signIn(page, rec);
   const sidebar = page.locator('aside.desktop-sidebar');
+  await sidebar.getByRole('button', { name: 'Quản lý', exact: true }).click();
   await expect(sidebar.getByRole('link', { name: 'Quản trị dòng họ', exact: true })).toBeVisible();
   for (const screen of ownerScreens) {
     await go(page, screen);
@@ -347,13 +348,54 @@ test('member: the same screens open, while owner tools stay hidden without owner
   await expect(page.getByRole('tab', { name: /Hồ sơ trùng/ })).toHaveCount(0);
   for (const screen of ['/administration', '/administration/permissions']) {
     await go(page, screen);
-    await expect(page.getByText('Khu vực dành cho quản trị viên dòng họ')).toBeVisible();
+    await expect(page.getByText('Khu vực dành cho chủ dòng họ')).toBeVisible();
     await expect(page.locator('main form')).toHaveCount(0);
   }
   expect(traffic.misses, 'reads without a recorded reply').toEqual([]);
   expect(traffic.unauthorized, 'reads without the session token').toEqual([]);
   expect(traffic.writes.map((write) => `${write.method} ${write.path}`)).toEqual([]);
   expect(problems).toEqual([]);
+});
+
+test('archive waits for branch verification and blocks a branch root', async ({ page }) => {
+  const rec = recording('owner');
+  let loads = 0;
+  const traffic = await serve(page, rec, {
+    'GET /family-trees/3/branches': async (route) => {
+      if (!loads++) return route.fulfill({ status: 503, json: envelope(503, null, 'UNAVAILABLE') });
+      await route.fulfill({
+        json: envelope(
+          200,
+          paged([
+            {
+              id: 14,
+              treeId: 3,
+              version: 0,
+              name: 'Chi gốc',
+              rootMemberId: 9,
+              parentBranchId: null,
+              status: 'ACTIVE',
+              headUserId: null,
+              managementEnabled: false,
+              leadershipVersion: 0,
+            },
+          ]),
+        ),
+      });
+    },
+  });
+  await signIn(page, rec);
+  await go(page, '/members/9');
+  await page.getByRole('tab', { name: 'Hồ sơ', exact: true }).click();
+  await page.getByRole('button', { name: 'Lưu trữ hồ sơ' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Lưu trữ hồ sơ?' });
+  await expect(dialog).toContainText('Chưa kiểm tra được các chi');
+  const archive = dialog.getByRole('button', { name: 'Lưu trữ', exact: true });
+  await expect(archive).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Thử lại' }).click();
+  await expect(dialog).toContainText('Chi gốc');
+  await expect(archive).toBeDisabled();
+  expect(traffic.writes).toEqual([]);
 });
 
 test('a confirmation opened from a styled section still reads like every other dialog', async ({
@@ -978,6 +1020,16 @@ test('a proposal sent in parts never sends the accepted part twice', async ({ pa
   const traffic = await serve(page, rec, {
     [`GET ${graphKey}`]: (route) =>
       route.fulfill({ json: envelope(200, { ...graph, nodes: [...graph.nodes, husband] }) }),
+    'GET /family-trees/3/consanguinity?fromMemberId=16&toMemberId=30': answer(200, {
+      treeId: 3,
+      graphVersion: 1,
+      fromMemberId: 16,
+      toMemberId: 30,
+      status: 'UNDETERMINED',
+      fromPath: [16],
+      toPath: [30],
+      limitReached: false,
+    }),
     // Her profile page lists sources; none were recorded for her.
     'GET /family-trees/3/evidence?memberId=16&page=0&size=20': answer(200, paged([])),
     'POST /family-trees/3/proposals': async (route, call) => {
@@ -1012,8 +1064,8 @@ test('a proposal sent in parts never sends the accepted part twice', async ({ pa
   await page.getByLabel('Lý do chỉnh sửa *').fill('Theo sổ hộ khẩu và giấy đăng ký kết hôn.');
   await page.getByRole('button', { name: /Gửi đề xuất/ }).click();
   await expect(page).toHaveURL(/\/members\/16\?proposed=1&relationIssues=1$/);
-  await expect(page.locator('.members-notice[role="status"]')).toContainText(
-    'Đã gửi đề xuất để quản trị viên dòng họ xét duyệt. Hồ sơ chỉ thay đổi sau khi được duyệt. 1 quan hệ gia đình chưa gửi được — hãy thử gửi lại.',
+  await expect(page.locator('.notice[role="status"]')).toContainText(
+    'Đã gửi đề xuất để chủ dòng họ xét duyệt. Hồ sơ chỉ thay đổi sau khi được duyệt. 1 quan hệ gia đình chưa gửi được — hãy thử gửi lại.',
   );
   expect(proposals).toHaveLength(2);
   expect(proposals[0]).toMatchObject({
@@ -1203,6 +1255,8 @@ test('owner screens keep content text at 12 px or more and the named grey text a
     await go(page, screen);
     await expect(page.locator('main h1').first()).toBeVisible();
     await page.waitForLoadState('networkidle');
+    if (screen === '/tree')
+      await expect(page.locator('.api-tree-tools .more-actions-trigger')).toBeVisible();
     const found = await textUnder12px(page);
     if (found.length) small[screen] = found;
   }

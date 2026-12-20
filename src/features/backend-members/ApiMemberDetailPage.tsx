@@ -1,3 +1,5 @@
+import { useAllTreeBranches } from '@/features/backend-branches/queries';
+import { useSuccessionAccountDirectory as useBranchDirectory } from '@/features/backend-succession/queries';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -205,7 +207,7 @@ export function ApiMemberDetailPage() {
           scope="hồ sơ này"
           description={
             problemKind(profile.error) === 'missing'
-              ? 'Hồ sơ có thể đã bị xóa, đang được lưu trữ hoặc chỉ quản trị viên dòng họ được xem.'
+              ? 'Hồ sơ có thể đã bị xóa, đang được lưu trữ hoặc chỉ chủ dòng họ được xem.'
               : undefined
           }
           // A profile that is gone does not come back by trying again; the link above leads back (V9).
@@ -288,7 +290,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
     [facts.facts, member.id],
   );
   const derived = facts.facts?.generations.of.get(member.id);
-  const generation = member.generationLevel ?? derived;
+  const generation = derived ?? member.generationLevel ?? undefined;
   const relativeGeneration = (id: number) => {
     const other = facts.facts?.generations.of.get(id);
     if (other === undefined || derived === undefined || generation === undefined) return null;
@@ -424,8 +426,8 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
         </span>
       </div>
       {(created || updated || proposed) && (
-        <div className="members-notice" role="status">
-          {proposed && !created && !updated ? (
+        <div className={relationIssues ? 'notice' : 'members-notice'} role="status">
+          {relationIssues ? null : proposed && !created && !updated ? (
             <ShieldCheck size={18} aria-hidden="true" />
           ) : (
             <SavedMark size={19} />
@@ -437,9 +439,9 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                 : 'Đã thêm thành viên vào cây gia phả.'
               : updated
                 ? relationIssues
-                  ? `Đã lưu hồ sơ. ${relationIssues} quan hệ gia đình chưa nối được — hãy thử lại.`
+                  ? `Đã lưu hồ sơ. ${relationIssues} quan hệ chưa được ghi nhận. Hãy kiểm tra các điều kiện của quan hệ.`
                   : 'Đã cập nhật hồ sơ.'
-                : `Đã gửi ${proposed === '1' ? 'đề xuất' : `${proposed} đề xuất`} để quản trị viên dòng họ xét duyệt. Hồ sơ chỉ thay đổi sau khi được duyệt.${relationIssues ? ` ${relationIssues} quan hệ gia đình chưa gửi được — hãy thử gửi lại.` : ''}`}
+                : `Đã gửi ${proposed === '1' ? 'đề xuất' : `${proposed} đề xuất`} để chủ dòng họ xét duyệt. Hồ sơ chỉ thay đổi sau khi được duyệt.${relationIssues ? ` ${relationIssues} quan hệ gia đình chưa gửi được — hãy thử gửi lại.` : ''}`}
             {tempLeft && (
               <>
                 {' '}
@@ -459,7 +461,7 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
               Hồ sơ này đã liên kết với tài khoản của bạn.{' '}
               {owner
                 ? 'Bạn có thể cập nhật trực tiếp.'
-                : 'Bạn có thể gửi đề xuất cập nhật để quản trị viên dòng họ xét duyệt.'}
+                : 'Bạn có thể gửi đề xuất cập nhật để chủ dòng họ xét duyệt.'}
             </p>
           </div>
         </section>
@@ -809,6 +811,13 @@ function OwnerTools({
   const location = useLocation();
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const roots = useAllTreeBranches(treeId, 'ACTIVE', open && !member.archived);
+  const affected = roots.data?.filter((branch) => branch.rootMemberId === member.id) ?? [];
+  const directory = useBranchDirectory(
+    useActiveClan().clanId,
+    affected.some((branch) => branch.headUserId !== null),
+    [],
+  );
   const command = member.archived ? 'restore' : 'archive';
   const lifecycleBlockReason = memberLifecycleBlockReason(member);
   const mutation = useMutation({
@@ -875,6 +884,16 @@ function OwnerTools({
     if (open && !dialog.current?.open) dialog.current?.showModal();
     if (!open && dialog.current?.open) dialog.current.close();
   }, [open]);
+  if (member.importedToTreeId)
+    return (
+      <section className="card member-section" id="member-management">
+        <h2>Hồ sơ đã chuyển</h2>
+        <p>
+          Đã chuyển sang cây số {member.importedToTreeId} của dòng họ nhận. Chỉ có thể xem lịch sử
+          tại đây, không thể sửa hay khôi phục.
+        </p>
+      </section>
+    );
   return (
     <>
       <section ref={section} id="member-management" className="card member-section api-owner-tools">
@@ -972,8 +991,40 @@ function OwnerTools({
         <p>
           {member.archived
             ? `${member.fullName} sẽ hiện lại trong danh sách thành viên và trên cây gia phả, cùng các quan hệ đã ghi.`
-            : `${member.fullName} sẽ ẩn khỏi danh sách thành viên và cây gia phả, kèm các đường nối tới cha mẹ, vợ/chồng và con của người này. Hồ sơ và quan hệ vẫn được giữ; khôi phục thì hiện lại. Sự kiện giỗ gắn với người này (nếu có) cũng sẽ ẩn khỏi lịch của thành viên.`}
+            : `${member.fullName} sẽ ẩn khỏi danh sách thành viên. Trên cây có thể còn thẻ lưu trữ để giữ đường nối gia đình. Hồ sơ và quan hệ vẫn được giữ; khôi phục thì hiện lại. Sự kiện giỗ gắn với người này (nếu có) cũng sẽ ẩn khỏi lịch của thành viên.`}
         </p>
+        {!member.archived &&
+          (roots.isError ? (
+            <p role="alert">
+              Chưa kiểm tra được các chi phụ thuộc. Hãy kiểm tra lại trước khi lưu trữ để tránh làm
+              mất quyền của trưởng chi.
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => void roots.refetch()}
+              >
+                Thử lại
+              </button>
+            </p>
+          ) : roots.isPending ? (
+            <p role="status">Đang kiểm tra các chi…</p>
+          ) : (
+            affected.length > 0 && (
+              <div role="alert">
+                <strong>Hồ sơ này là gốc chi. Hãy đổi gốc trước để tránh mất quyền quản lý.</strong>
+                <ul>
+                  {affected.map((branch) => (
+                    <li key={branch.id}>
+                      {branch.name} ·{' '}
+                      {branch.headUserId
+                        ? directory.labelOf(branch.headUserId).name
+                        : 'Chưa có trưởng chi'}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          ))}
         {mutation.isError && (
           <WorkspaceProblem
             error={mutation.error}
@@ -999,7 +1050,10 @@ function OwnerTools({
           <button
             type="button"
             className="button button-primary"
-            disabled={mutation.isPending}
+            disabled={
+              mutation.isPending ||
+              (!member.archived && (!roots.isSuccess || roots.isFetching || affected.length > 0))
+            }
             onClick={() => mutation.mutate()}
           >
             {mutation.isPending ? 'Đang xử lý…' : member.archived ? 'Khôi phục' : 'Lưu trữ'}

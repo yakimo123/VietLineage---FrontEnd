@@ -135,6 +135,7 @@ export const memberDetailSchema = z.object({
   id: idSchema,
   version: versionSchema,
   familyTreeId: idSchema,
+  importedToTreeId: idSchema.nullish(),
   fullName: z.string(),
   avatarUrl: optionalText,
   gender: genderSchema,
