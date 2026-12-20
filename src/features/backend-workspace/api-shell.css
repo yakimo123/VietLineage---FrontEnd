@@ -1,3 +1,36 @@
+/* Keep the decision controls reachable on short screens, including nested forms. */
+dialog[open]:is(.admin-dialog, .api-confirm-dialog, .requests-dialog) {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  scroll-padding-block: 84px;
+}
+dialog[open]:is(.admin-dialog, .api-confirm-dialog, .requests-dialog)
+  :is(.admin-dialog-heading, .requests-dialog-top),
+dialog.api-confirm-dialog[open] > h2 {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface);
+  padding-block: 10px;
+  box-shadow: 0 5px 7px -7px #012d1d55;
+}
+dialog[open]:is(.admin-dialog, .api-confirm-dialog, .requests-dialog, .api-panel-dialog)
+  :is(
+    .admin-footer-actions,
+    .dialog-actions,
+    .requests-dialog-actions,
+    .api-succession-actions:last-child,
+    form > .inline-actions:last-child
+  ),
+dialog .branch-profile-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background-color: var(--surface);
+  box-shadow: 0 -6px 9px -9px #012d1d80;
+  padding-block: 12px;
+  flex-shrink: 0;
+}
 /* Server-connected additions to the Stitch frame: clan scope, honest states, small markers. */
 
 /* Sidebar note under a nav label (“Đang hoàn thiện”): the label keeps its full words and the

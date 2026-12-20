@@ -241,7 +241,7 @@ function ShareForm({
             phả, mã sẽ ngừng hoạt động nếu hồ sơ thay đổi (kể cả sửa nhỏ); khi đó cần tạo lại liên
             kết.
           </p>
-          <div className="inline-actions">
+          <div className="inline-actions dialog-actions">
             <button
               className="button button-primary"
               disabled={busy || !fields.length || (!!needsConsent && !consent)}
