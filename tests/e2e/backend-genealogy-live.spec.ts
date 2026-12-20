@@ -84,7 +84,7 @@ const parentOf = (
   treeId: number,
   parent: Member,
   child: Member,
-  parentRole: 'FATHER' | 'MOTHER',
+  mother: Member,
 ) =>
   call(
     request,
@@ -95,7 +95,8 @@ const parentOf = (
       toMemberId: child.id,
       relationshipType: 'PARENT_CHILD',
       parentageKind: 'BIOLOGICAL',
-      parentRole,
+      parentRole: 'FATHER',
+      otherParentId: mother.id,
       sourceNote: 'Dữ liệu giả kiểm thử quan hệ',
       status: 'ACCEPTED',
     },
@@ -120,6 +121,7 @@ test('the owner records a year-only profile with a mother; a member proposes, th
   await uiLogin(page, fixture.ownerEmail, password, fixture.clan.name);
   await go(page, '/members/new');
   await page.getByLabel('Họ và tên *', { exact: true }).fill('Nguyễn Mới — kiểm thử UI');
+  await page.getByLabel(/^Giới tính/).selectOption('FEMALE');
   await page.getByLabel('Ngày sinh: năm').fill('2000');
   await page.getByRole('button', { name: 'Thêm tên gọi khác' }).click();
   await page.locator('.api-alias-row').getByLabel('Tên', { exact: true }).fill('Bí danh thử');
@@ -127,9 +129,12 @@ test('the owner records a year-only profile with a mother; a member proposes, th
   await mother.click();
   await mother.fill('Trần Mẹ');
   await page.getByRole('option', { name: /Trần Mẹ — hồ sơ thử/ }).click();
+  await page.getByRole('checkbox', { name: /^Cha chưa rõ tên/ }).check();
   const creating = page.waitForResponse(
     (r) =>
-      new URL(r.url()).pathname === '/api/v1/family-members' && r.request().method() === 'POST',
+      new URL(r.url()).pathname === '/api/v1/family-members' &&
+      r.request().method() === 'POST' &&
+      r.request().postDataJSON().fullName === 'Nguyễn Mới — kiểm thử UI',
   );
   await page.getByRole('button', { name: 'Lưu thành viên' }).click();
   const created = ((await (await creating).json()) as { data: Member }).data;
@@ -277,8 +282,22 @@ test('sources, a self-confirmed account link, birth order, tree rules and an era
     { familyTreeId: tree.id, fullName: 'Nguyễn Em — hồ sơ thử', lifeStatus: 'ALIVE', names: [] },
     owner.accessToken,
   );
-  await parentOf(request, owner, tree.id, father, child, 'FATHER');
-  await parentOf(request, owner, tree.id, father, sibling, 'FATHER');
+  await call(
+    request,
+    '/family-trees/' + tree.id + '/relationships',
+    'POST',
+    {
+      fromMemberId: father.id,
+      toMemberId: fixture.mother.id,
+      relationshipType: 'SPOUSE',
+      partnershipState: 'ACTIVE',
+      sourceNote: 'Dữ liệu giả kiểm thử quan hệ',
+      status: 'ACCEPTED',
+    },
+    owner.accessToken,
+  );
+  await parentOf(request, owner, tree.id, father, child, fixture.mother);
+  await parentOf(request, owner, tree.id, father, sibling, fixture.mother);
   const read = <T>(path: string) => call<T>(request, path, 'GET', undefined, owner.accessToken);
   await uiLogin(page, fixture.ownerEmail, password, fixture.clan.name);
 
@@ -332,15 +351,22 @@ test('sources, a self-confirmed account link, birth order, tree rules and an era
     expect.objectContaining({ olderMemberId: child.id, youngerMemberId: sibling.id }),
   );
 
-  // Family rules for kinship words and leap-month anniversaries.
+  // The vocabulary editor must preserve the existing leap-month anniversary policy.
+  const before = await read<{ version: number }>('/family-trees/' + tree.id);
+  await call(
+    request,
+    '/family-trees/' + tree.id + '/settings',
+    'PATCH',
+    {
+      expectedVersion: before.version,
+      anniversaryLeapPolicy: 'LEAP_ONLY',
+    },
+    owner.accessToken,
+  );
   await go(page, '/settings/privacy');
   await page
     .getByRole('radiogroup', { name: 'Từ ngữ theo vùng miền' })
     .getByRole('radio', { name: 'Miền Nam' })
-    .click();
-  await page
-    .getByRole('radiogroup', { name: 'Giỗ tháng nhuận' })
-    .getByText('Chỉ làm vào tháng nhuận')
     .click();
   await page.getByRole('button', { name: 'Lưu quy ước' }).click();
   await expect(page.getByText(/Đã lưu quy ước/)).toBeVisible();

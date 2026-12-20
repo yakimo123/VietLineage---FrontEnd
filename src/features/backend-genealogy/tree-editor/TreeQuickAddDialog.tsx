@@ -257,6 +257,7 @@ export function TreeQuickAddDialog({
   const build = (memberId: number, name: string, unnamedId = UNSAVED) => {
     const fullName = withoutDirectionMarks(draft.fullName).trim();
     if (!fullName) throw new Error('Hãy nhập họ và tên.');
+    if (!/\p{L}/u.test(fullName)) throw new Error('Họ tên cần có ít nhất một chữ cái.');
     const sourceNote = draft.relationSource.trim();
     if (relation && !sourceNote) throw new Error('Hãy ghi nguồn thông tin cho quan hệ gia đình.');
     const alias = draft.alias.trim();
@@ -286,6 +287,10 @@ export function TreeQuickAddDialog({
         );
       if (!draft.role)
         throw new Error(`Hãy chọn ${child.person.fullName} là cha hay mẹ của người con.`);
+      if (branch && biological && needsParentChoice)
+        throw new Error(
+          'Con ruột cần đủ cha và mẹ. Hãy chọn người còn lại hoặc nhờ chủ dòng họ bổ sung hồ sơ.',
+        );
       if (needsParentChoice)
         throw new Error(
           `Hãy chọn ${otherRole === 'MOTHER' ? 'mẹ' : 'cha'} của người con, hoặc chọn “${biological ? 'Chưa rõ tên' : 'Chưa rõ'}”.`,
@@ -448,7 +453,9 @@ export function TreeQuickAddDialog({
       if (!isCurrent()) return;
       setError(
         cause instanceof ApiError && cause.status === 403
-          ? 'Tài khoản không còn quyền thêm hồ sơ vào cây này.'
+          ? branch
+            ? 'Không thể thêm con trong phạm vi chi được giao. Hãy kiểm tra quyền quản lý chi và hồ sơ của cả cha lẫn mẹ, hoặc nhờ chủ dòng họ hỗ trợ.'
+            : 'Tài khoản không còn quyền thêm hồ sơ vào cây này.'
           : cause instanceof Error
             ? cause.message
             : 'Chưa lưu được hồ sơ. Vui lòng thử lại.',

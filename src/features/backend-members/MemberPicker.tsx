@@ -15,6 +15,14 @@ export function foldVietnamese(text: string) {
     .trim();
 }
 
+export function rankMemberName(name: string, query: string) {
+  const value = foldVietnamese(name),
+    term = foldVietnamese(query).trim().replace(/\s+/g, ' ');
+  if (!term || value === term) return 0;
+  if (value.startsWith(term)) return 1;
+  if (value.includes(' ' + term)) return 2;
+  return 3;
+}
 export function personDetails(node: BackendNode, generation?: number) {
   return [generation ? `Đời thứ ${generation}` : null, lifeYears(node)].filter(Boolean).join(' · ');
 }
@@ -97,7 +105,8 @@ export function MemberPicker({
         .map((id) => byId.get(id))
         .filter((node): node is BackendNode =>
           Boolean(node && !blocked.has(node.id) && !node.archived),
-        );
+        )
+        .sort((a, b) => rankMemberName(a.fullName, query) - rankMemberName(b.fullName, query));
     }
     const folded = foldVietnamese(query);
     const words = folded.split(/\s+/).filter(Boolean);
@@ -108,6 +117,10 @@ export function MemberPicker({
         return words.every((word) => name.includes(word));
       })
       .sort((a, b) => {
+        if (folded) {
+          const rank = rankMemberName(a.fullName, folded) - rankMemberName(b.fullName, folded);
+          if (rank) return rank;
+        }
         if (!folded && prefer) {
           const order = Number(!prefer(a)) - Number(!prefer(b));
           if (order) return order;

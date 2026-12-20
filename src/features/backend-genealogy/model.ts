@@ -258,7 +258,12 @@ export const evidenceFileSchema = z.object({
 export const memberCreateSchema = z
   .object({
     familyTreeId: serverId,
-    fullName: z.string().trim().min(1).max(255),
+    fullName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(255)
+      .regex(/\p{L}/u, 'Họ tên cần có ít nhất một chữ cái.'),
     gender: z.enum(['MALE', 'FEMALE', 'OTHER', 'UNKNOWN']).nullish(),
     lifeStatus: z.enum(['ALIVE', 'DECEASED', 'UNKNOWN', 'MISSING']),
     visibility: visibilitySchema,
