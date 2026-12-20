@@ -30,6 +30,20 @@ const categories = {
   DONATION: 'Đóng góp',
   SUCCESSION: 'Kế nhiệm',
 };
+// Collapse duplicate succession updates within the current server page only.
+export function groupNotices(items: PersonalNotice[]) {
+  const groups = new Map<string, PersonalNotice[]>();
+  for (const item of items) {
+    const key =
+      item.category === 'SUCCESSION'
+        ? [item.category, item.clanId, item.referenceType, item.referenceId].join(':')
+        : [item.category, item.id].join(':');
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
+  }
+  return [...groups.values()];
+}
 export function inboxQuery(params: URLSearchParams) {
   const query = new URLSearchParams({
     page: '0',
@@ -385,7 +399,9 @@ function Inbox() {
               </div>
             ) : (
               <div ref={listRef} className="personal-inbox-list" data-notification-results>
-                {notices.data.content.map((notice) => {
+                {groupNotices(notices.data.content).map((group) => {
+                  const unread = group.filter((n) => n.status !== 'READ');
+                  const notice = unread[0] ?? group[0]!;
                   const Icon =
                     notice.category === 'EVENT'
                       ? CalendarDays
@@ -422,6 +438,21 @@ function Inbox() {
                               : 'Xem trạng thái và thời hạn chuyển giao.'}
                           </p>
                         )}
+                        {group.length > 1 && (
+                          <details>
+                            <summary>
+                              {group.length} cập nhật trên trang này · {unread.length} chưa đọc
+                            </summary>
+                            <ul>
+                              {group.map((n) => (
+                                <li key={n.id}>
+                                  {formatVietnamDateTime(n.createdAt, 'utc')} · {n.title} ·{' '}
+                                  {n.status === 'READ' ? 'Đã đọc' : 'Chưa đọc'}
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
                         <div className="notification-item-actions">
                           <button
                             className="button button-secondary"
@@ -434,9 +465,11 @@ function Inbox() {
                             <button
                               className="button button-ghost"
                               disabled={read.isPending || open.isPending}
-                              onClick={() => read.mutate([notice.id])}
+                              onClick={() => read.mutate(unread.map((n) => n.id))}
                             >
-                              Đánh dấu đã đọc
+                              {unread.length > 1
+                                ? 'Đánh dấu đã đọc cả ' + unread.length + ' tin'
+                                : 'Đánh dấu đã đọc'}
                             </button>
                           )}
                         </div>

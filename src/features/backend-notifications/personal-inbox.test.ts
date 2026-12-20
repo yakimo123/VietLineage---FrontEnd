@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { inboxQuery } from './PersonalNotificationsPage';
+import { inboxQuery, groupNotices } from './PersonalNotificationsPage';
 import { nomineeChoice } from './SuccessionNoticeDialog';
-import { inboxSchema } from './repository';
+import { inboxSchema, type PersonalNotice } from './repository';
 const plan = {
   id: 10,
   version: 3,
@@ -35,6 +35,32 @@ describe('personal inbox', () => {
       q: 'hello',
       sort: 'oldest',
     });
+  });
+  it('groups only succession updates on this page for the same clan and record, keeping all IDs', () => {
+    const notice: PersonalNotice = {
+      id: 1,
+      sourceId: 1,
+      clanId: 7,
+      clanName: 'A',
+      referenceType: 'PLAN',
+      referenceId: 2,
+      kind: 'SUCCESSION_UPDATE',
+      title: 'Kế nhiệm',
+      status: 'SENT',
+      createdAt: '2026-01-01',
+      category: 'SUCCESSION',
+    };
+    const event: PersonalNotice = { ...notice, category: 'EVENT', id: 5 };
+    expect(
+      groupNotices([
+        notice,
+        { ...notice, id: 2, clanId: 8 },
+        { ...notice, id: 3, referenceType: 'REQUEST' },
+        { ...notice, id: 4, status: 'READ' },
+        event,
+        { ...event, id: 6 },
+      ]).map((g) => g.map((n) => n.id)),
+    ).toEqual([[1, 4], [2], [3], [5], [6]]);
   });
   it('bounds forged query values before requesting the inbox', () => {
     const query = inboxQuery(

@@ -1,3 +1,4 @@
+import { usePersonalUnread } from '@/features/backend-notifications/use-personal-unread';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueries, useQuery } from '@tanstack/react-query';
@@ -136,6 +137,7 @@ export function ApiDashboardPage() {
       ? 'pending'
       : 'success';
   const generations = graph.data ? generationTotal(graph.data) : undefined;
+  const totalUnread = usePersonalUnread(userId).data;
   const unread = inbox.data?.content.filter((item) => item.status !== 'READ') ?? [];
   const personal = link.data
     ? graph.data?.nodes.find((node) => node.id === link.data!.memberId)
@@ -242,11 +244,11 @@ export function ApiDashboardPage() {
         actionLabel: 'Mở sự kiện',
       });
     }
-    if (unread.length > 0) {
+    if ((totalUnread ?? unread.length) > 0) {
       items.push({
         key: 'unread-inbox',
         icon: Bell,
-        title: `${unread.length}${inbox.data?.last ? '' : '+'} thông báo chưa đọc`,
+        title: `${totalUnread ?? unread.length}${totalUnread == null && !inbox.data?.last ? '+' : ''} thông báo chưa đọc`,
         description: 'Lời nhắc sự kiện và cập nhật mới từ các dòng họ bạn tham gia.',
         to: '/notifications',
         actionLabel: 'Mở thông báo',
@@ -262,6 +264,7 @@ export function ApiDashboardPage() {
     proposals.data,
     graph.data,
     upcoming.data,
+    totalUnread,
     unread.length,
     inbox.data?.last,
   ]);
@@ -616,7 +619,7 @@ export function ApiDashboardPage() {
                   ? 'Đang tìm hồ sơ gia phả liên kết với tài khoản…'
                   : owner
                     ? 'Tài khoản của bạn chưa gắn với hồ sơ cá nhân trong cây gia phả này.'
-                    : 'Chưa có hồ sơ gia phả liên kết với tài khoản này. Quản trị viên dòng họ có thể gửi đề nghị liên kết để bạn xác nhận.'}
+                    : 'Chưa có hồ sơ gia phả liên kết với tài khoản này. Chủ dòng họ có thể gửi đề nghị liên kết để bạn xác nhận.'}
               </p>
             )}
             {personal && lineage.people.length === 1 && (
