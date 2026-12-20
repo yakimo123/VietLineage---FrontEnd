@@ -1,3 +1,4 @@
+import { InactivitySuccessionPanel } from '@/features/backend-succession/InactivitySuccessionPanel';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -102,6 +103,14 @@ export function SuccessionNoticeDialog({
           />
         ) : (
           <>
+            {plan &&
+              !plan.branchId &&
+              [String(plan.holderUserId), String(plan.primaryUserId)].includes(userId) && (
+                <InactivitySuccessionPanel
+                  clanId={notice.clanId}
+                  owner={String(plan.holderUserId) === userId}
+                />
+              )}
             {plan && (
               <>
                 <p>

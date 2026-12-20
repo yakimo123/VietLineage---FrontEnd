@@ -29,6 +29,42 @@ const fields = [
 ];
 const node = { ...target, archived: false, gender: 'MALE', lifeStatus: 'UNKNOWN' };
 
+test('copies only the receive code and explains same-clan rejection', async ({ page, context }) => {
+  const rec = recording('owner');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await serve(page, rec, {
+    'GET /genealogy-imports': answer(200, paged([])),
+    'POST /genealogy-imports/receive-links': answer(200, {
+      token: 'test-receive-code',
+      expiresAt: '2099-01-01T00:00:00Z',
+    }),
+    'POST /genealogy-imports/receive-links/resolve': async (route) => {
+      await route.fulfill({
+        status: 400,
+        json: {
+          status: 400,
+          errorCode: 'RECEIVE_CODE_SAME_CLAN',
+          message: 'Receive code could not be resolved',
+        },
+      });
+    },
+  });
+  await signIn(page, rec);
+  await go(page, base);
+  await page.getByRole('button', { name: 'Tạo mã nhận gia phả' }).click();
+  await expect(page.getByLabel('Mã nhận gia phả', { exact: true })).toHaveValue(
+    'test-receive-code',
+  );
+  await page.getByRole('button', { name: 'Sao chép mã', exact: true }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('test-receive-code');
+  await page.getByRole('button', { name: 'Gửi đề nghị mới' }).click();
+  await page.getByLabel('Dán mã nhận').fill('test-receive-code');
+  await page.getByRole('button', { name: 'Kiểm tra dòng họ nhận' }).click();
+  await expect(page.getByRole('alert')).toContainText('chính dòng họ nhận');
+  await expect(page.getByRole('alert')).toContainText('RECEIVE_CODE_SAME_CLAN');
+  await expect(page.getByRole('alert')).not.toContainText('Chưa tải được nội dung này');
+});
+
 for (const scope of ['branch', 'tree']) {
   test(`two owners review the same preview before importing a ${scope}`, async ({
     page: sender,
@@ -258,7 +294,7 @@ for (const scope of ['branch', 'tree']) {
       await sender.getByRole('button', { name: 'Gửi đề nghị mới' }).click();
       await sender.getByLabel('Cây nguồn').selectOption('3');
       if (scope === 'branch') await sender.getByLabel('Phạm vi nguồn').selectOption('11');
-      await sender.getByLabel('Dán mã hoặc liên kết nhận').fill('signed-receive-link');
+      await sender.getByLabel('Dán mã nhận').fill('signed-receive-link');
       await sender.getByRole('button', { name: 'Kiểm tra dòng họ nhận' }).click();
       await sender.getByLabel('Tôi xác nhận đúng dòng họ nhận.').check();
       await sender.getByLabel('Gia phả mẫu (Nguyễn Phúc An)').check();

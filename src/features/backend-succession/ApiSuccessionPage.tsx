@@ -1,3 +1,4 @@
+import { InactivitySuccessionPanel } from './InactivitySuccessionPanel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -326,6 +327,7 @@ function ApiSuccessionPageContent() {
         </div>
       </header>
 
+      <InactivitySuccessionPanel clanId={clanId} owner />
       {pageFeedback && (
         <div className="api-succession-banner is-success" role="status">
           <div className="api-succession-banner-body">
