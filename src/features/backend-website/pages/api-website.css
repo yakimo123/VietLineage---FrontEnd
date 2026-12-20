@@ -6162,3 +6162,18 @@ div.api-clan-tree-scroll {
     display: none;
   }
 }
+.api-guest-member-share-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.api-guest-member-share {
+  display: grid;
+  gap: 14px;
+}
+.api-guest-member-share > img {
+  max-width: 100%;
+  justify-self: center;
+}

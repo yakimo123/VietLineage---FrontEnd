@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { GitFork, Minus, Plus } from 'lucide-react';
 import { ApiFamilyCanvas } from '@/features/backend-genealogy/ApiFamilyCanvas';
@@ -8,6 +9,7 @@ import { treeGenerations } from '@/features/backend-genealogy/generations';
 import { formatGenealogyDate, lifeStatusLabels } from '@/features/backend-workspace/model';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { backendWebsiteRepository as repository } from '../repository';
+import { GuestMemberShareDialog } from './GuestMemberShareDialog';
 import '@/features/genealogy/genealogy.css';
 import '@/features/backend-genealogy/api-tree.css';
 
@@ -15,13 +17,30 @@ export function GuestWebsiteTree({
   slug,
   token,
   reading,
+  shareable,
 }: {
   slug: string;
   token?: string;
   reading: number;
+  shareable: boolean;
 }) {
-  const [treeId, setTreeId] = useState<number | null>(null);
-  const [memberId, setMemberId] = useState<number | null>(null);
+  const [params, setParams] = useSearchParams();
+  const [sharing, setSharing] = useState(false);
+  const positiveId = (value: string | null) =>
+    value && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : null;
+  const treeId = positiveId(params.get('tree'));
+  const memberId = positiveId(params.get('member'));
+  const invalidTarget =
+    (params.has('tree') && treeId === null) ||
+    (params.has('member') && (memberId === null || treeId === null));
+  const openMember = (id: number) => {
+    if (!selected) return;
+    const next = new URLSearchParams(params);
+    next.set('tab', 'tree');
+    next.set('tree', String(selected.id));
+    next.set('member', String(id));
+    setParams(next, { preventScrollReset: true });
+  };
   const [zoom, setZoom] = useState(0.85);
   const detailRef = useRef<HTMLDivElement>(null);
   const trees = useQuery({
@@ -29,7 +48,8 @@ export function GuestWebsiteTree({
     queryFn: ({ signal }) => repository.publicTrees(slug, token, signal),
     retry: false,
   });
-  const selected = trees.data?.find((tree) => tree.id === treeId) ?? trees.data?.[0];
+  const selected =
+    treeId === null ? trees.data?.[0] : trees.data?.find((tree) => tree.id === treeId);
   const graph = useQuery({
     queryKey: ['guest-tree-graph', slug, selected?.id, reading],
     queryFn: ({ signal }) => repository.publicTreeGraph(slug, selected!.id, token, signal),
@@ -40,7 +60,7 @@ export function GuestWebsiteTree({
     queryKey: ['guest-tree-member', slug, selected?.id, memberId, reading],
     queryFn: ({ signal }) =>
       repository.publicTreeMember(slug, selected!.id, memberId!, token, signal),
-    enabled: Boolean(selected && memberId),
+    enabled: Boolean(selected && memberId && !invalidTarget),
     retry: false,
   });
   // Trimmed to the drawing so a small tree can sit in the middle of the frame.
@@ -93,8 +113,10 @@ export function GuestWebsiteTree({
               className="select"
               value={selected?.id ?? ''}
               onChange={(event) => {
-                setTreeId(Number(event.target.value));
-                setMemberId(null);
+                const next = new URLSearchParams(params);
+                next.set('tree', event.target.value);
+                next.delete('member');
+                setParams(next, { preventScrollReset: true });
               }}
             >
               {trees.data.map((tree) => (
@@ -115,8 +137,12 @@ export function GuestWebsiteTree({
           retry={() => void trees.refetch()}
           compact
         />
-      ) : !selected ? (
-        <p>Chưa có cây gia phả nào được chia sẻ cho khách.</p>
+      ) : invalidTarget || !selected ? (
+        <p role="alert">
+          {invalidTarget || treeId !== null
+            ? 'Phả đồ hoặc hồ sơ trong liên kết không còn được chia sẻ.'
+            : 'Chưa có cây gia phả nào được chia sẻ cho khách.'}
+        </p>
       ) : (
         <>
           <h3>{selected.name}</h3>
@@ -167,7 +193,7 @@ export function GuestWebsiteTree({
                     <ApiFamilyCanvas
                       layout={layout}
                       focusId={memberId}
-                      onSelect={setMemberId}
+                      onSelect={openMember}
                       zoom={zoom}
                       generations={generations?.of ?? null}
                     />
@@ -181,14 +207,28 @@ export function GuestWebsiteTree({
               {member.isPending ? (
                 <p>Đang tải hồ sơ…</p>
               ) : member.isError ? (
-                <WorkspaceProblem
-                  error={member.error}
-                  scope="hồ sơ"
-                  retry={() => void member.refetch()}
-                />
+                <p role="alert">Hồ sơ này không còn được chia sẻ trên trang dòng họ.</p>
               ) : (
                 <>
-                  <h3>{member.data.fullName}</h3>
+                  <div className="api-guest-member-share-heading">
+                    <h3>{member.data.fullName}</h3>
+                    {shareable && (
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        onClick={() => setSharing(true)}
+                      >
+                        Chia sẻ QR người này
+                      </button>
+                    )}
+                  </div>
+                  {shareable && sharing && (
+                    <GuestMemberShareDialog
+                      name={member.data.fullName}
+                      url={`${window.location.origin}/families/${encodeURIComponent(slug)}?tab=tree&tree=${selected.id}&member=${member.data.id}`}
+                      onClose={() => setSharing(false)}
+                    />
+                  )}
                   {member.data.avatarUrl && (
                     <img src={member.data.avatarUrl} alt="" loading="lazy" />
                   )}
@@ -262,7 +302,7 @@ export function GuestWebsiteTree({
                                   type="button"
                                   className="button button-secondary"
                                   key={node.id}
-                                  onClick={() => setMemberId(node.id)}
+                                  onClick={() => openMember(node.id)}
                                 >
                                   {node.fullName}
                                 </button>

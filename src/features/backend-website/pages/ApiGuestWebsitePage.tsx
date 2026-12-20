@@ -609,7 +609,12 @@ export function ApiGuestWebsitePage() {
               />
             )}
             {activeTab === 'tree' && (
-              <GuestWebsiteTree slug={familySlug} token={token} reading={reading} />
+              <GuestWebsiteTree
+                slug={familySlug}
+                token={token}
+                reading={reading}
+                shareable={!token}
+              />
             )}
             {(activeTab === 'home' || activeTab === 'posts') && (
               <section id="bai-viet" className="api-clan-site-block" aria-labelledby="guest-posts">

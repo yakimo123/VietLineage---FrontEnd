@@ -1407,6 +1407,7 @@ test('owner can choose a guest tree and guests can open the shared phả đồ',
   await page.getByRole('button', { name: 'Lưu nội dung hiển thị' }).click();
   await expect.poll(() => saved).toMatchObject({ guestTreeIds: [3] });
 
+  let sharedMemberVisible = true;
   await page.route('**/api/v1/public/clan-websites/le12**', (route) => {
     const pathname = new URL(route.request().url()).pathname;
     const base = '/api/v1/public/clan-websites/le12';
@@ -1450,6 +1451,8 @@ test('owner can choose a guest tree and guests can open the shared phả đồ',
           completeness: 'SCOPE_COMPLETE',
         }),
       });
+    if (pathname === `${base}/trees/3/members/9` && !sharedMemberVisible)
+      return route.fulfill({ status: 404, json: envelope(404, null, 'NOT_FOUND') });
     if (pathname === `${base}/trees/3/members/9`)
       return route.fulfill({
         json: envelope(200, {
@@ -1483,11 +1486,34 @@ test('owner can choose a guest tree and guests can open the shared phả đồ',
   );
   await page.getByRole('button', { name: /Lê Văn A/ }).click();
   await expect(page.getByText('Chuyện đời của ông A')).toBeVisible();
+  await expect(page).toHaveURL(/\/families\/le12\?tab=tree&tree=3&member=9$/);
+  await page.getByRole('button', { name: 'Chia sẻ QR người này' }).click();
+  const share = page.getByRole('dialog', { name: 'Chia sẻ hồ sơ · Lê Văn A' });
+  await expect(share.getByRole('img', { name: 'Mã QR mở hồ sơ Lê Văn A' })).toBeVisible();
+  await expect(share.getByRole('textbox', { name: 'Liên kết hồ sơ' })).toHaveValue(
+    `${new URL(page.url()).origin}/families/le12?tab=tree&tree=3&member=9`,
+  );
+  await expect(share.getByRole('link', { name: 'Tải QR PNG' })).toHaveAttribute(
+    'download',
+    /qr\.png$/,
+  );
+  await share.getByRole('button', { name: 'Đóng' }).click();
+  await page.reload();
+  await expect(page.getByText('Chuyện đời của ông A')).toBeVisible();
   // The guest profile is a label | value table like the member profile, not loose lines.
   const facts = page.locator('.api-guest-tree-member dl > div');
   await expect(facts.filter({ hasText: 'Ngày sinh' }).locator('dd')).toHaveText('01/01/1950');
   await expect(facts.filter({ hasText: 'Giới tính' }).locator('dd')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('guest-tree-1280.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Chia sẻ QR người này' }).click();
+  await expect(page.getByRole('dialog', { name: 'Chia sẻ hồ sơ · Lê Văn A' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole('button', { name: 'Đóng' }).click();
+  sharedMemberVisible = false;
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('Hồ sơ này không còn được chia sẻ');
+  await expect(page.getByRole('button', { name: 'Chia sẻ QR người này' })).toHaveCount(0);
 });
 
 test('public guest website (/families/:slug) renders saved themes (CO_TRANG, GARDEN, RONG_PHUONG, DEFAULT) on landing and article views', async ({
