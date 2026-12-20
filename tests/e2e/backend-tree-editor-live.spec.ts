@@ -249,7 +249,7 @@ test('real registration and test SMTP retain email through OTP verification and 
   );
   await page.getByRole('button', { name: 'Tạo tài khoản', exact: true }).click();
   expect((await registered).status(), 'Real registration status').toBe(201);
-  await page.getByRole('link', { name: 'Tiếp tục xác minh email', exact: true }).click();
+  await expect(page).toHaveURL(/\/verify-email/);
   await expect(page.getByLabel('Địa chỉ email đã đăng ký')).toHaveValue(email);
   await expect(page.getByLabel('Mã xác minh 6 chữ số')).toBeFocused();
   let code = '';

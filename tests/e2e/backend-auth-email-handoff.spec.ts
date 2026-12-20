@@ -41,7 +41,7 @@ async function continueToVerification(page: Page, destination = '/tree') {
   await page.goto(`/register?returnTo=${encodeURIComponent(destination)}`);
   await fillRegistration(page);
   await page.getByRole('button', { name: 'Tạo tài khoản', exact: true }).click();
-  await page.getByRole('link', { name: 'Tiếp tục xác minh email', exact: true }).click();
+  await expect(page).toHaveURL(/\/verify-email\?/);
 }
 
 async function expectNoStoredCredentials(page: Page) {
@@ -189,11 +189,7 @@ test('registration handoff retains only a safe return destination', async ({ pag
   await page.goto('/register?returnTo=https%3A%2F%2Fevil.example');
   await fillRegistration(page);
   await page.getByRole('button', { name: 'Tạo tài khoản', exact: true }).click();
-  await expect(page.getByRole('link', { name: 'Tiếp tục xác minh email' })).toHaveAttribute(
-    'href',
-    '/verify-email',
-  );
-  await page.getByRole('link', { name: 'Tiếp tục xác minh email' }).click();
+  await expect(page).toHaveURL(/\/verify-email$/);
   await expect(page.getByLabel('Địa chỉ email đã đăng ký')).toHaveValue(email);
   expect(await page.evaluate(() => history.state.usr)).toEqual({ flow: 'verify-email', email });
 });

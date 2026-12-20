@@ -180,7 +180,7 @@ test('live UI signup/OTP/login opens real multi-tree genealogy with historic spo
   await page.getByRole('button', { name: 'Tạo tài khoản', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Kiểm tra hộp thư của bạn' })).toBeVisible();
   const otp = await waitForOtp(request, email);
-  await page.getByRole('link', { name: 'Tiếp tục xác minh email', exact: true }).click();
+  await expect(page).toHaveURL(/\/verify-email/);
   await page.getByLabel('Địa chỉ email đã đăng ký').fill(email);
   await page.getByLabel('Mã xác minh 6 chữ số').fill(otp);
   await page.getByRole('button', { name: 'Xác minh email', exact: true }).click();
