@@ -13,6 +13,8 @@
 - Typecheck, lint, build API/mock, `check:api-build`, Prettier cho tệp sửa đạt. Unit repository 9/9 đạt. BE `mvn clean install` H2 tập trung RestorationIntegrationTest 16/16 PASS; chưa chạy PostgreSQL hoặc HTTP live browser cho chức năng mới.
 - Giữ nguyên các thay đổi FE gia phả chi đang có trong cùng checkout; chưa commit/push.
 
+Cập nhật **21/12/2026**: Gói vòng 9 của Codex và Claude lên `main` thành 20 commit theo lời Duy, nối sau `852596e`. Lỗi mất tên gọi khác chờ Hùng sửa BE. Xem mục cuối.
+
 Cập nhật **13/12/2026**: chuyển sửa gia phả của trưởng chi sang cây, dùng chung hộp thoại thêm con với owner. Xem mục cuối.
 
 Cập nhật **17/12/2026**: Chi tiết chi hiển thị hướng dẫn theo quyền thực tế và cho tải lại khi chưa rõ trạng thái. Xem mục cuối.
@@ -3544,12 +3546,17 @@ Branch `feat/donation-notification-deep-links`: API notices now support campaign
 - Typecheck, lint, 1.561/1.561 Vitest, build API/mock và check API isolation đạt. Cổng format mặc định báo CRLF trên các tệp sẵn có; kiểm tra có end-of-line auto chỉ còn AI_HANDOFF.md đã chỉnh từ trước. Chưa push hoặc deploy, chưa chạy toàn manifest browser CI.
 
 ## 18/12/2026 — Form nhập gia phả theo mẫu tạo sự kiện
+
 Dùng MemberPicker của màn tạo sự kiện cho người nguồn, người đích và gốc chi. Phạm vi lựa chọn lấy từ manifest đã chia sẻ. Các trường dùng input/select/textarea chung, danh sách loại trừ có avatar và tư liệu có tên chủ hồ sơ. Đã cập nhật locator ở contract test. Hai ca Edge H2 nhập cây/chi bằng hai tài khoản đạt, kiểm tra bố cục 1280×720 ở biểu mẫu nguồn. Chưa deploy.
 
 ## 18/12/2026 — Xác minh cây xem trước sau nhập
+
 Thẻ xem trước dùng avatar, màu nền, kiểu chữ của cây gốc; người gốc chi có viền vàng và nhãn Gốc chi. Ngày sinh lấy từ dữ kiện được chia sẻ. Đã sửa lỗi suy luận kiểu ở bảng tra ngày sinh trong PreviewTree. Edge 1280×720 với H2 riêng đạt 2/2 ca nhập cây và chi qua hai tài khoản; ảnh merged-tree.png và kịch bản nằm trong playwright-report/imports-h2. Local 5175 đăng nhập thành công cả hai phía. Typecheck sau sửa, lint, 1561 unit tests, build API/mock và check:api-build đạt. Format toàn repo còn báo 1011 file; kiểm tra riêng 3 file xem trước với end-of-line auto đạt. Chưa deploy.
+
 ## 18/12/2026 — Trưởng chi chỉnh sửa gia phả đúng phạm vi
+
 Backend main 68d00fe có BranchGenealogyController và PUT management. Chủ dòng họ tạo/neo chi, bổ nhiệm, bật/tắt quyền như trước. Thành viên mở Gia phả → Chi được giao; lọc theo treeId, headUserId và grant ACTIVE. BranchEditor trong trang chi được giao và drawer sơ đồ sửa họ tên và thêm con nuôi có nguồn xác nhận qua endpoint chi với version hồ sơ/cây; BE kiểm tra membership và phạm vi độc quyền. Bản demo local H2 mới ở 5189, proxy 18089; bản cũ 5175 dùng BE khác. Test main BranchManagementIntegrationTest 7/7 và live Edge H2 hai tài khoản 1/1 (tạo chi con, bổ nhiệm, cấp quyền, sửa, thêm con, thu hồi). Chưa deploy.
+
 ## 13/12/2026 — Hộp thư cá nhân chung và phản hồi kế nhiệm
 
 - Checkout `D:/do an/VietLineage---FrontEnd`, pull main `4369744` → `50efc9c` (21 commit quan hệ liên cây); BE main `67e6f3d`. Push BE commit `3c90916` dưới `codex/personal-notifications-20261213`; FE cùng nhánh đang chờ push.
@@ -3760,7 +3767,6 @@ Backend main 68d00fe có BranchGenealogyController và PUT management. Chủ dò
 - Quyền BE hiện tại: chủ dòng họ quản lý cấu trúc cây/nhánh và thao tác cần quyền owner; Clan Manager được sửa thông tin hồ sơ theo API dành riêng và quản lý sự kiện toàn họ; trưởng chi được giao quyền chỉ sửa dữ liệu thành viên/quan hệ trong phạm vi chi độc quyền, đang hoạt động và dữ liệu hiển thị cho thành viên, đồng thời quản lý sự kiện trong chi. API vẫn kiểm ACL; sự kiện khóa phạm vi sau khi tạo.
 - Kiểm tra: unit **1.589/1.589**, typecheck, lint, `build`, `build:mock`, `check:api-build`, `git diff --check` và Prettier cho workflow mới đều đạt. `format:check` toàn repo báo sẵn `AI_HANDOFF.md` chưa đúng Prettier trên `main`; không format lại tệp bàn giao lịch sử. Chưa chạy Vercel CLI vì checkout chưa liên kết project và cần ba Actions secrets.
 
-
 ## 13/12/2026 — Chuyển chỉnh sửa chi sang cây gia phả
 
 - Gỡ form Chỉnh sửa gia phả trong chi khỏi Chi được giao và BranchDetailDrawer. Link xem chi mở scopeBranch. Trưởng chi được cấp quyền thao tác từ nút trên người hoặc menu cây. Sửa tên giữ chức năng form cũ, đọc lại version hồ sơ. Thêm con dùng TreeQuickAddDialog chung owner, POST endpoint chi lưu hồ sơ và quan hệ trong cùng transaction. BE giữ kiểm tra phạm vi độc quyền, grant và version. FE dừng tại gốc chi khác, không cấp quyền từ phối ngẫu, vẫn đi qua nút lưu trữ đến hậu duệ.
@@ -3777,6 +3783,7 @@ Backend main 68d00fe có BranchGenealogyController và PUT management. Chủ dò
 - Kết quả source cuối gồm typecheck/lint/build/build:mock/check:api-build PASS, Vitest 1599/1599, Chromium replay 3/3. Prettier tệp sửa PASS. format:check toàn repo vướng CRLF 1055 tệp; end-of-line auto còn AI_HANDOFF có sẵn. Chưa chạy toàn bộ browser contract hoặc live browser với BE.
 - BE focused clean install H2 25/25 PASS, không đổi schema ở source cuối. Chưa PostgreSQL native, full BE hoặc deploy. Không claim lỗi website đang chạy đã được sửa.
 - Người dùng làm rõ muốn owner chọn ngưỡng không hoạt động để chuyển giao, yêu cầu báo kế hoạch. Đã gỡ toàn bộ panel/API/migration thử nghiệm hẹn giờ khỏi source. Chưa triển khai cơ chế không hoạt động, giữ nguyên kế nhiệm dự phòng 14 ngày. Chưa commit/push.
+
 ## 19/12/2026 — Tự chuyển quyền theo thời gian không hoạt động
 
 - BE `codex/receive-code-ownership-schedule-20261219` (tên nhánh cũ, đã bỏ toàn bộ code hẹn ngày/giờ); FE `codex/receive-code-errors-20261219` tại worktree main-sync-20261219. Không sửa checkout FE cũ; chưa commit/push/deploy.
@@ -3800,3 +3807,42 @@ Backend main 68d00fe có BranchGenealogyController và PUT management. Chủ dò
 - Hai lỗi còn lại ngoài phần sửa đều tái hiện trên checkout gốc **fd834a9** tại `G:/fpt/ky 9/VietLineage/tmp/inactivity-fe-baseline`: `backend-kinship-settings.spec.ts:183` tràn ngang sau khi đổi viewport 390px; `backend-workspace.spec.ts:128` nút genealogy-fit bị ép 29px tại 1093px. Log baseline-kinship.log/baseline-workspace.log và ảnh/trace nằm trong checkout đối chiếu. Không sửa các màn này trong tác vụ kế nhiệm.
 - BE JDK22/Maven3.9.12 `mvn clean install` H2 UTC **45/45**, 0 failure/error/skip; JaCoCo gate bỏ qua cho selection: inactivity integration13 + HTTP3 + succession24 + direct transfer5. Regression xác nhận PENDING qua 100 ngày không tự chuyển, consent một lần rồi chuyển sau 30+7, rollback người nhận không hợp lệ, chặn người nhận cũ và version cũ. Chưa full BE/PostgreSQL cho bản sửa này.
 - Chrome thật 1280x720 + FE thật + HTTP/H2 riêng bắt đầu chưa có chỉ định: owner chọn người nhận và 45/5, gửi, reload giữ dữ liệu; nominee chỉ có một thao tác đồng ý, owner check-in, nominee rút đồng ý; DB xác nhận DISABLED và owner không đổi. Đã xem ảnh không tràn ngang. Artifacts BE `target/inactivity-live`, build log `target/inactivity-single-consent-build.log`. H2 và Vite thử nghiệm đóng sau bài kiểm tra; không dùng DB vận hành.
+
+## 20/12/2026 — FE vòng 9, P0 và P1
+
+- Thư mục `VietLineage-Fix-2026-12-19/fe`, HEAD tách rời tại `5131bc2`. Chưa commit, chưa push. Đối chiếu mục 6.3–6.4 của `../../VietLineage-Audit-2026-12-19/BAO_CAO_SOI_LOI_VONG9.md`.
+- P0-1 đến P0-6. Ẩn lối nhập nhanh, yêu cầu nhập tên cây và xác nhận hậu quả ở luồng chuyển. Đồng bộ quyền trên giao diện, cảnh báo về người sống và ảnh trong album công khai, làm rõ sự kiện hủy, khôi phục kiểu hộp thoại chi và kế nhiệm.
+- P1. Sửa định dạng và test cỡ chữ. Kiểm tra gốc chi trước khi lưu trữ, chặn duyệt hồ sơ không hợp lệ, phân biệt hôn phối mới với ghi nhận lịch sử có xác nhận. Cải thiện tìm người, liên kết cây, tính đời, phóng thu, cây khách, tra xưng hô, vai trò và sửa hồ sơ theo chi. Gom menu, giữ lối vào Quan hệ & tư liệu, sửa hộp thoại, OTP, số chưa đọc, kế nhiệm, thông báo sự kiện, nội dung trang chủ và nhắc về giới hạn thu chi. Giữ cảnh báo đăng lại website và thêm test.
+- Kiểm tra cục bộ trên Windows, Node 24, Chromium. 1.597 unit test đạt. Ma trận CI gồm 10 nhóm API (649 đạt, 8 bỏ qua) và 4 phần mock (316 đạt). Sau sửa xác nhận lịch sử, 27 bài form và quan hệ đạt. Xem ảnh 1280×720, gồm form trưởng chi, thêm con và kế nhiệm. Log ở thư mục cha gồm `gates.log` (typecheck, lint, format:check, test, build, check:api-build, build:mock), `ci/summary.txt` (mock và calendar-timeline), `verify/summary.txt`, `last/summary.txt` (feedback), `final-core/summary.txt` (101), `confirm.log`.
+- 9 luồng bổ sung đạt trên BE `435386b` với H2 riêng và tài khoản giả tạo sẵn, tổng hợp từ `live-121520.log` và hai ca sửa xong ở `live-121839.log`. Bản thử thay bước đăng ký bằng đăng nhập. Chưa xác minh OTP thật, dịch vụ ngoài hoặc bản triển khai. Đã dừng H2.
+- Việc tiếp theo cho BE và triển khai. Cần sao chép hoặc hoàn tác chuyển cây, sửa quyền thêm con ruột, che người sống, duyệt ảnh, báo hủy và quyết toán, đóng phản ánh, chấp thuận gia nhập và rời họ. Còn các dữ liệu và quy tắc cần API như quan hệ nửa huyết thống, thông báo đã gửi, người đóng không tài khoản, lý do từ chối, tên ứng viên, lịch sử thay đổi, phê duyệt độc lập và sửa trang đã xuất bản. P1-2, 8, 20, 21 thuộc BE hoặc môi trường. Chưa thay cấu hình máy chủ hay Docker.
+
+### R2 · Kiểm tra lại form Sửa hồ sơ trong chi
+
+- Chỉ áp dụng cho trưởng chi khi có `branchSave`. Ẩn hai ô phạm vi, tên mới giữ `MEMBERS_ONLY`, loại tên hiển thị bằng tiếng Việt và gửi mã gốc. Nếu có tên hạn chế, khóa cả nhóm Tên khác và bỏ `names` khỏi PATCH để vẫn lưu được quê quán. Giữ nguyên form chủ dòng họ.
+- Khi PATCH trả 403 hoặc 404, form giữ bản nhập và báo lỗi ngay trên hàng nút. Trang cây tải lại quyền chi, khóa Lưu trong lúc kiểm tra và khi quyền đã bị thu hồi. Đã xem ảnh 1280×720 ở `test-results/branch-edit-1280.png`, `branch-alias-1280.png` và `branch-denied-1280.png`.
+- Trước sửa, cả 4 ca mới đều hỏng (`../r2-red.log`). Sau sửa, 7/7 ca trong `backend-branch-tree-editor.spec.ts` đạt, gồm cả 403 và 404. H2 riêng đạt 1/1 luồng lưu tên húy, đọc lại mã và phạm vi, thu hồi quyền trong lúc sửa rồi kiểm tra bản nhập. Kịch bản dùng tài khoản thử tạo sẵn, đã dừng H2.
+- Bản cuối đạt 7/7 bước, gồm typecheck, lint, format:check (bản sao LF), test (1.597 đạt, 0 hỏng, 0 bỏ qua), build, check:api-build và build:mock. Xem `../final-r2/gates.log`.
+- Đã chạy lại toàn bộ bằng `../second.cjs` với `SET=final-r2`. 10 nhóm API có 653 đạt, 0 hỏng, 8 bỏ qua. 4 phần mock có 316 đạt, 0 hỏng, 690 bỏ qua theo chế độ chạy. Tổng 969 đạt, 0 hỏng, 698 lượt bỏ qua, 0 flaky. Kết quả tại `C:\Users\USER\Documents\CAP\VietLineage-Fix-2026-12-19\final-r2\summary.txt`.
+- Đối chiếu 1.127 tệp trước và sau lượt chạy trọn bộ, không có thay đổi. Sau đó chỉ bổ sung mục bàn giao này. Giữ HEAD `5131bc2`, chưa commit, chưa push, chờ Claude kiểm lại.
+
+## Claude — 21/12/2026 (vòng 9, R3): form "Sửa hồ sơ trong chi"
+
+- Duy yêu cầu: "bạn làm luôn đi, codex hết token rồi". Commit/push: Duy cho push ("push lên 20 commit giống đợt trước đi"), cả gói vòng 9 lên `main` thành 20 commit nối sau `852596e`. Làm đủ 6 mục của `../../VietLineage-Audit-2026-12-19/kiem-lai-R2/LENH_SUA_R3_CHO_CODEX.md`.
+- Đã đổi:
+  - `MemberEditor.tsx`: hồ sơ đã có tên khác thì trưởng chi không sửa được nhóm này và PATCH không gửi `names`. BE giấu ghi nguồn với trưởng chi nhưng ghi đè cả mảng, nên gửi lại là mất ghi nguồn. Hồ sơ chưa có tên thì vẫn thêm được. Loại tên cũ `NICKNAME` không còn chặn lưu các ô khác.
+  - `BranchTreeEditorDialog.tsx`, `ApiTreePage.tsx`: form đã mở thì không bị thay hay đóng khi đọc lại bị lỗi. Lỗi 500 vẫn lưu được. Lỗi 403, 404, hồ sơ ra khỏi chi hoặc chưa đọc được quyền thì khóa Lưu, hiện "Chưa xác nhận được quyền sửa hồ sơ này." và nút "Kiểm tra lại". Thêm tên bị 403 thì báo bỏ tên vừa thêm. Lần đọc đầu bị 403, 404 vẫn đóng hộp thoại như cũ.
+  - Khác lệnh R3 một chỗ: đọc lại bị 403, 404 thì khóa Lưu ngay, người dùng bấm "Kiểm tra lại" mới đọc lại quyền. Gọi tự động trong effect dễ thành vòng lặp vì hàm truyền vào đổi sau mỗi lần vẽ.
+  - `ui.tsx`: `ResultError` không in JSON của zod, ưu tiên câu tiếng Việt có sẵn trong schema.
+  - `api-shell.css`: thêm kiểu cho `.bg-alias`, `.bg-check`, `.bg-error` chỉ trong `.api-branch-tree-editor`.
+  - `backend-branch-tree-editor.spec.ts`: dữ liệu giống BE thật (không có tên `RESTRICTED`, `sourceNote` luôn `null`), từ 7 lên 16 ca.
+- Kiểm tra:
+  - Test viết trước: 10/14 ca đỏ trên code R2. Lượt xanh đầu còn 1 ca đỏ do test đo lệch 0,39 px, đã nới thành 0,5 px. Bản cuối 16/16. Hai ca thêm sau (lần đọc đầu bị từ chối, hồ sơ ra khỏi chi) chưa chạy trên code R2, chỉ kiểm bằng cách làm hỏng code. Cố tình làm hỏng 18 chỗ, test bắt đủ 18.
+  - 7 bước trên bản sao LF đều đạt, unit 1.597/1.597.
+  - BE `435386b` với H2 riêng: 4/4 ca mới (ghi nguồn còn nguyên, tên bị hạn chế không mất, thu hồi rồi mở lại quyền, thêm tên khi chưa có tên) và 1/1 ca R2. Bài đo Quản lý hỏng một lượt vì script gán sai mã vai trò, sửa script rồi chạy được. Đã dừng H2. Ảnh 1280×720 đã xem.
+  - Gộp thử `main` `852596e` trong bản sao riêng, giữ ẩn menu "Nhập cây hoặc chi" theo lời Duy: 7 bước đạt, unit 1.611/1.611, 10 nhóm API 666 đạt và 8 bỏ qua, 4 phần mock 316 đạt và 703 bỏ qua theo chế độ chạy, 0 hỏng, 0 chạy lại. Bản đưa lên giống hệt bản gộp thử này, trừ `AI_HANDOFF.md`.
+  - Log, ảnh, bài thử và bản gộp thử nằm ở `../../VietLineage-Audit-2026-12-19/kiem-lai-R3/`.
+- Còn dở / rủi ro:
+  - Lỗi có sẵn, chưa sửa: Quản lý thêm một tên ở form hồ sơ chính (`ApiMemberFormPage.tsx`) thì BE trả 200, tên `RESTRICTED` của chủ dòng họ bị xóa hẳn và ghi nguồn cũ bị trống. Đã đo trên H2 bằng `claude-manager.spec.ts`. Thành viên đề xuất thêm tên rồi chủ dòng họ duyệt cũng vậy, đo qua API ngày 20/12 bằng `claude-proposal.spec.ts`. Gốc lỗi là `replaceNames` trong `FamilyMemberServiceImpl.java` của BE.
+  - Mã sửa hồ sơ của BE không đổi từ `435386b` đến `e1bed62`, nhưng chưa chạy thử trên `e1bed62` và trên web thật.
+- Bước tiếp theo: Duy chốt 21/12 "Chờ Hùng sửa BE", nên FE không khóa phần tên khác với Quản lý và thành viên đề xuất. Tin gửi Hùng đã soạn ở `../../VietLineage-Audit-2026-12-19/kiem-lai-R3/GUI_HUNG_TEN_GOI_KHAC.md`. Hùng sửa xong thì chạy lại `claude-manager.spec.ts` và `claude-proposal.spec.ts` trên H2, rồi mở lại phần tên khác cho trưởng chi. Mở web thật xem đã có bản mới chưa, chưa có thì nhờ Hùng deploy.
