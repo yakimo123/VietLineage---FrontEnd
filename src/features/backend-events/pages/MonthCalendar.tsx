@@ -185,13 +185,15 @@ export function MonthCalendar({
                       key={event.id}
                       to={`/events/${event.id}`}
                       {...intentProps(() => warm(event.id))}
-                      title={event.name}
-                      aria-label={`${event.name} · ${calendarDayLabel(key)}${startsToday && event.startTime ? ` · ${event.startTime.slice(11, 16)}` : ''}`}
+                      title={event.status === 'CANCELLED' ? 'Đã hủy · ' + event.name : event.name}
+                      aria-label={`${event.status === 'CANCELLED' ? 'Đã hủy · ' : ''}${event.name} · ${calendarDayLabel(key)}${startsToday && event.startTime ? ` · ${event.startTime.slice(11, 16)}` : ''}`}
                     >
                       <strong>
-                        {startsToday && event.startTime
-                          ? event.startTime.slice(11, 16)
-                          : 'Tiếp diễn'}
+                        {event.status === 'CANCELLED'
+                          ? 'Đã hủy'
+                          : startsToday && event.startTime
+                            ? event.startTime.slice(11, 16)
+                            : 'Tiếp diễn'}
                       </strong>
                       <span>{event.name}</span>
                     </Link>

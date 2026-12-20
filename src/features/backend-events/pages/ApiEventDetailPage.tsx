@@ -315,7 +315,7 @@ export function ApiEventDetailPage() {
               <SavedMark size={18} /> Đã lưu sự kiện.
               {/* V6-6: say whether members can already see it. */}
               {event.status === 'PUBLISHED'
-                ? ' Sự kiện đang công bố: thành viên dòng họ đã thấy.'
+                ? ' Sự kiện đang công bố: thành viên có quyền xem có thể mở sự kiện.'
                 : event.status === 'DRAFT'
                   ? ' Đây là bản nháp: thành viên chưa thấy cho tới khi công bố.'
                   : ''}

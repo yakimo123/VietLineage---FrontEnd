@@ -131,6 +131,7 @@ test('a real owner creates, publishes and merges a stale edit on the Stitch scre
 
   // Reminder choices belong to the account and are saved as the in-app channel only.
   await go(page, '/notifications');
+  await page.getByRole('button', { name: 'Cài đặt nhắc lịch', exact: true }).click();
   await page.getByRole('switch', { name: /Ngày giỗ/ }).uncheck();
   await page.getByRole('button', { name: 'Lưu cài đặt' }).click();
   await expect(page.getByText('Đã lưu cài đặt thông báo.')).toBeVisible();

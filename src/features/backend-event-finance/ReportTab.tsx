@@ -107,11 +107,18 @@ export function ReportTab({
             Báo cáo thu chi
           </h2>
           <div className="finance-plan-badges">
-            <Badge tone={stateTone[current.state]}>{planStateLabels[current.state]}</Badge>
+            <Badge tone={stateTone[current.state]}>
+              {event.status === 'CANCELLED' && current.state === 'FUNDRAISING'
+                ? 'Sự kiện đã hủy'
+                : planStateLabels[current.state]}
+            </Badge>
             <Badge tone="neutral">Tiền mặt &amp; Chuyển khoản</Badge>
           </div>
         </div>
       </div>
+      {current.approvedById != null && current.createdById === current.approvedById && (
+        <p className="notice">Người lập dự toán cũng là người phê duyệt dự toán này.</p>
+      )}
       <p className="finance-plan-purpose">
         Đã thu bao nhiêu, đã chi bao nhiêu và còn lại bao nhiêu cho “{data.eventName}”, theo các
         khoản đã xác nhận. Phiếu chờ xác nhận chưa được cộng; khoản chi đã duyệt chỉ giữ tiền, ghi

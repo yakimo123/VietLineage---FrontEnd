@@ -1,10 +1,9 @@
-import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
 import { backendEventsRepository } from '../repository';
 import type { ServerEvent } from '../model';
 export function EventAnnouncement({ event }: { event: ServerEvent }) {
-  const [key] = useState(() => crypto.randomUUID());
+  const key = `event_${event.clanId}_${event.id}_v${event.version}`;
   const send = useMutation({
     mutationFn: () => backendEventsRepository.announce(event.clanId, event.id, event.version, key),
     retry: false,
@@ -26,7 +25,14 @@ export function EventAnnouncement({ event }: { event: ServerEvent }) {
           type="button"
           className="button button-secondary"
           disabled={send.isPending || send.isSuccess}
-          onClick={() => send.mutate()}
+          onClick={() => {
+            if (
+              window.confirm(
+                'Gửi thông báo sự kiện đến các thành viên đủ điều kiện? Mỗi phiên bản sự kiện chỉ gửi một lần.',
+              )
+            )
+              send.mutate();
+          }}
         >
           {send.isPending
             ? 'Đang xếp hàng…'
@@ -37,10 +43,7 @@ export function EventAnnouncement({ event }: { event: ServerEvent }) {
       )}
       {event.status === 'DRAFT' && <p>Công bố sự kiện trước khi gửi thông báo.</p>}
       {send.isSuccess && (
-        <p role="status">
-          Đã xếp hàng xử lý, chưa xác nhận người nhận đã nhận. Hệ thống kiểm tra lại quyền và tùy
-          chọn nhận trước khi phát.
-        </p>
+        <p role="status">Hệ thống đã nhận yêu cầu gửi. Chưa có số liệu xác nhận người nhận.</p>
       )}
       {send.isError && <WorkspaceProblem error={send.error} compact scope="gửi thông báo" />}
     </section>

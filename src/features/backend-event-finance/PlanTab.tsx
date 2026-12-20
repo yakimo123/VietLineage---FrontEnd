@@ -217,7 +217,11 @@ export function PlanTab({
             {current.name}
           </h2>
           <div className="finance-plan-badges">
-            <Badge tone={stateTone[current.state]}>{planStateLabels[current.state]}</Badge>
+            <Badge tone={stateTone[current.state]}>
+              {event.status === 'CANCELLED' && current.state === 'FUNDRAISING'
+                ? 'Sự kiện đã hủy'
+                : planStateLabels[current.state]}
+            </Badge>
             <Badge tone="neutral">Tiền mặt &amp; Chuyển khoản</Badge>
           </div>
         </div>

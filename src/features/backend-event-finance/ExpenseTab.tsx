@@ -84,7 +84,9 @@ export function ExpenseTab({
           </h2>
           <div className="finance-plan-badges">
             <Badge tone={current.state === 'FUNDRAISING' ? 'green' : 'neutral'}>
-              {planStateLabels[current.state]}
+              {event.status === 'CANCELLED' && current.state === 'FUNDRAISING'
+                ? 'Sự kiện đã hủy'
+                : planStateLabels[current.state]}
             </Badge>
           </div>
         </div>

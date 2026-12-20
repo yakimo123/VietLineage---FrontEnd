@@ -80,6 +80,7 @@ test('branch announcements retain the idempotency key after network failure and 
 }) => {
   let tries = 0;
   const keys: string[] = [];
+  page.on('dialog', (dialog) => dialog.accept());
   await serve(page, rec, {
     'GET /family-trees/3/branches': answer(200, paged([branch], 100)),
     'GET /clans/3/events/1': answer(200, { ...existing, branchId: 14, status: 'PUBLISHED' }),
@@ -105,6 +106,11 @@ test('branch announcements retain the idempotency key after network failure and 
   ).toBeDisabled();
   expect(keys).toHaveLength(2);
   expect(keys[0]).toBe(keys[1]);
+  await go(page, '/dashboard');
+  await go(page, '/events/1');
+  await send.click();
+  await expect.poll(() => keys.length).toBe(3);
+  expect(keys[2]).toBe(keys[0]);
 });
 
 for (const granted of [true, false]) {

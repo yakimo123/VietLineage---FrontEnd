@@ -212,7 +212,6 @@ function EventsDirectory() {
     return (monthEvents.data?.content ?? []).filter((event) => {
       if (status === 'upcoming' || status === 'ongoing' || status === 'past')
         if (event.status !== 'PUBLISHED' || timeState(event, now) !== status) return false;
-      if (status === 'all' && event.status === 'CANCELLED') return false;
       if (!words.length) return true;
       const text = foldVietnamese(
         `${event.name} ${event.locationId ? (locations.data?.byId.get(event.locationId)?.name ?? '') : ''}`,
@@ -377,9 +376,7 @@ function EventsDirectory() {
           </span>
           <strong>
             {count(
-              monthEvents.isError
-                ? undefined
-                : monthEvents.data?.content.filter((event) => event.status !== 'CANCELLED').length,
+              monthEvents.isError ? undefined : monthEvents.data?.content.length,
               loadingMonth,
             )}
           </strong>

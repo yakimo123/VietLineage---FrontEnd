@@ -131,6 +131,10 @@ export function CashForm({
         }}
       >
         {account('donorId', 'Người đóng góp')}
+        <small>
+          Hiện chỉ ghi nhận được người đóng góp có tài khoản trong dòng họ. Không chọn người khác để
+          ghi thay.
+        </small>
         {account('collectedById', 'Người nhận tiền')}
         <p className="muted finance-cash-wide">
           Danh sách gồm tài khoản đang hoạt động trong dòng họ. Người nộp chưa có tài khoản hoặc chỉ
