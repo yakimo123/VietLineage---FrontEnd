@@ -769,6 +769,17 @@ function TreeWorkspace({
   const selected = nodes?.find((node) => node.id === focusId);
   const branchRoots =
     editableBranches.data?.flatMap((b) => (b.rootMemberId ? [b.rootMemberId] : [])) ?? [];
+  const branchGrantActive =
+    branchEdit &&
+    editableBranches.isSuccess &&
+    !editableBranches.isFetching &&
+    editableBranches.data.some(
+      (b) =>
+        b.id === branchEdit.branch.id &&
+        b.status === 'ACTIVE' &&
+        b.managementEnabled === true &&
+        String(b.headUserId) === userId,
+    );
   const selectedBranches =
     !owner && selected && graph.data && editableBranches.isSuccess && !editableBranches.isFetching
       ? editableBranches.data.filter(
@@ -1626,7 +1637,6 @@ function TreeWorkspace({
             <>
               <MoreActions text="Quản lý" icon={<GitBranch size={15} aria-hidden="true" />}>
                 <PlanLimit kind="members" />
-                <Link to={`/genealogy-imports?clanId=${clan?.id}`}>Nhập cây hoặc chi</Link>
                 {branchProbe.data?.supported !== false && (
                   <button
                     type="button"
@@ -1641,7 +1651,7 @@ function TreeWorkspace({
               </MoreActions>
             </>
           )}
-          {profileWriter && (
+          {owner && (
             <button
               type="button"
               className="button button-primary api-tree-heading-add"
@@ -2544,7 +2554,10 @@ function TreeWorkspace({
                       <p className="api-tree-bloodline-note">
                         <i aria-hidden="true" />
                         <span>
-                          Nét vàng là dòng trực hệ tới <strong>{lineTop.fullName}</strong>
+                          {numbered?.joined.has(selected.id)
+                            ? 'Đây là người kết hôn vào dòng họ. Nét vàng đi qua người phối ngẫu tới'
+                            : 'Nét vàng là dòng trực hệ tới'}{' '}
+                          <strong>{lineTop.fullName}</strong>
                           {lineTop.id === numbered?.founder?.id ? ', người đứng đầu cây' : ''}.
                         </span>
                       </p>
@@ -2914,16 +2927,9 @@ function TreeWorkspace({
         ancestorPreview === selected.id && (
           <AncestorPreviewDialog member={selected} onClose={() => setAncestorPreview(null)} />
         )}
+      {/* Keep the open profile draft mounted while rechecking the grant. */}
       {branchEdit &&
-        editableBranches.isSuccess &&
-        !editableBranches.isFetching &&
-        editableBranches.data.some(
-          (b) =>
-            b.id === branchEdit.branch.id &&
-            b.status === 'ACTIVE' &&
-            b.managementEnabled === true &&
-            String(b.headUserId) === userId,
-        ) &&
+        (branchEdit.mode === 'rename' || branchGrantActive) &&
         (branchEdit.mode === 'adoptive-child' &&
         graph.data &&
         selected?.id === branchEdit.memberId ? (
@@ -2961,6 +2967,8 @@ function TreeWorkspace({
           <BranchTreeEditorDialog
             key={`${branchEdit.branch.id}:${branchEdit.memberId}:${branchEdit.mode}`}
             {...branchEdit}
+            grantActive={!!branchGrantActive}
+            onSaveDenied={() => void editableBranches.refetch()}
             branchRoots={branchRoots}
             userId={userId}
             onClose={() => setBranchEdit(null)}
@@ -2976,7 +2984,7 @@ function TreeWorkspace({
             }}
           />
         ))}
-      {((profileWriter && addingMember) || (owner && quickAdd && relative && graph.data)) && (
+      {((owner && addingMember) || (owner && quickAdd && relative && graph.data)) && (
         <TreeQuickAddDialog
           key={addingMember ? 'member' : `${quickAdd?.mode.kind}:${relative?.id}`}
           treeId={treeId}
@@ -3234,7 +3242,7 @@ function NoTree({ owner, clanName }: { owner: boolean; clanName: string }) {
       ) : (
         <EmptyState
           title="Dòng họ chưa có cây gia phả"
-          description="Quản trị viên dòng họ sẽ tạo cây gia phả và thêm hồ sơ các đời. Bạn có thể quay lại sau."
+          description="Chủ dòng họ sẽ tạo cây gia phả và thêm hồ sơ các đời. Bạn có thể quay lại sau."
         />
       )}
     </div>

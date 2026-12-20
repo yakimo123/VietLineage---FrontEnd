@@ -31,6 +31,51 @@ dialog .branch-profile-actions {
   padding-block: 12px;
   flex-shrink: 0;
 }
+dialog .branch-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  border-top: 1px solid var(--border);
+  padding-bottom: 0;
+}
+dialog .branch-profile-actions > .bg-error {
+  flex-basis: 100%;
+}
+.api-branch-tree-editor-form.bg-editor fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.api-branch-tree-editor-form.bg-editor .bg-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+}
+.api-branch-tree-editor-form.bg-editor .bg-fields > :first-child {
+  grid-column: 1/-1;
+}
+.api-branch-tree-editor .api-panel-dialog-body {
+  scroll-padding-bottom: 75px;
+}
+.api-branch-tree-editor-form .bg-fields,
+.api-branch-tree-editor-form fieldset {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.api-branch-tree-editor-form label {
+  display: grid;
+  gap: 6px;
+}
+.api-branch-tree-editor-form :is(input:not([type='checkbox']), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  padding: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
 /* Server-connected additions to the Stitch frame: clan scope, honest states, small markers. */
 
 /* Sidebar note under a nav label (“Đang hoàn thiện”): the label keeps its full words and the

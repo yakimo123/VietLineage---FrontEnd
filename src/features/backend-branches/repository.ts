@@ -114,13 +114,13 @@ export const branchesRepository = {
     if (result.familyTreeId !== branch.treeId) throw Error('Phản hồi hồ sơ không khớp cây.');
     return result;
   },
-  async renameInBranch(
+  async patchInBranch(
     branch: FamilyBranch,
     memberId: number,
-    fullName: string,
+    changes: Partial<MemberCreate>,
     expectedVersion: number,
   ) {
-    const body = memberPatchSchema.parse({ fullName, expectedVersion });
+    const body = memberPatchSchema.parse({ ...changes, expectedVersion });
     const result = await apiDataRequest(
       '/family-trees/' +
         resourceId(branch.treeId) +

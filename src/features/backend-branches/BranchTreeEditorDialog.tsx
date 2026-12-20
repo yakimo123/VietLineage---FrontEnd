@@ -1,3 +1,5 @@
+import { useConfirmNavigation } from '@/shared/lib/use-unsaved-changes';
+import { MemberEditor } from '@/features/backend-genealogy/MemberEditor';
 import { useEffect, useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/shared/api/client';
@@ -19,6 +21,8 @@ export function BranchTreeEditorDialog({
   onClose,
   onSaved,
   onDenied,
+  onSaveDenied,
+  grantActive,
 }: {
   branch: FamilyBranch;
   branchRoots: readonly number[];
@@ -28,6 +32,8 @@ export function BranchTreeEditorDialog({
   onClose: () => void;
   onSaved: () => void;
   onDenied: () => void;
+  onSaveDenied: () => void;
+  grantActive: boolean;
 }) {
   const client = useQueryClient();
   const formId = useId();
@@ -72,9 +78,7 @@ export function BranchTreeEditorDialog({
         throw Error('Vui lòng tải lại hồ sơ trong chi.');
       const fullName = name.trim();
       if (!fullName) throw Error('Vui lòng nhập họ tên.');
-      if (mode === 'rename') {
-        return branchesRepository.renameInBranch(branch, memberId, fullName, profile.data.version);
-      }
+
       const note = sourceNote.trim();
       if (!note) throw Error('Vui lòng nhập nguồn xác nhận quan hệ.');
       return branchesRepository.addChildInBranch(
@@ -94,6 +98,7 @@ export function BranchTreeEditorDialog({
     },
   });
 
+  const confirmDiscard = useConfirmNavigation();
   const title = mode === 'rename' ? 'Sửa hồ sơ trong chi' : 'Thêm con nuôi trong chi';
   const subtitle = profile.data ? `${profile.data.fullName} · ${branch.name}` : branch.name;
   const loading = graph.isPending || (inScope && profile.isPending);
@@ -110,26 +115,28 @@ export function BranchTreeEditorDialog({
       subtitle={subtitle}
       busy={save.isPending}
       className="api-branch-tree-editor"
-      onClose={onClose}
+      onClose={mode === 'rename' ? () => confirmDiscard(onClose) : onClose}
       footer={
-        <>
-          <button
-            type="button"
-            className="button button-secondary"
-            disabled={save.isPending}
-            onClick={onClose}
-          >
-            Hủy
-          </button>
-          <button
-            type="submit"
-            form={formId}
-            className="button button-primary"
-            disabled={!canSave || save.isPending || profile.isFetching || graph.isFetching}
-          >
-            {save.isPending ? 'Đang lưu…' : 'Lưu trên cây'}
-          </button>
-        </>
+        mode !== 'rename' && (
+          <>
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={save.isPending}
+              onClick={onClose}
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              form={formId}
+              className="button button-primary"
+              disabled={!canSave || save.isPending || profile.isFetching || graph.isFetching}
+            >
+              {save.isPending ? 'Đang lưu…' : 'Lưu trên cây'}
+            </button>
+          </>
+        )
       }
     >
       {loading ? (
@@ -143,6 +150,36 @@ export function BranchTreeEditorDialog({
         </p>
       ) : profile.isError ? (
         <WorkspaceProblem error={profile.error} retry={() => void profile.refetch()} />
+      ) : profile.data && mode === 'rename' ? (
+        <MemberEditor
+          key={memberId}
+          treeId={branch.treeId}
+          member={profile.data}
+          onCancel={onClose}
+          onSaved={() => {
+            void client.invalidateQueries({ queryKey: ['api', userId] });
+            onSaved();
+          }}
+          branchSaveDisabled={!grantActive}
+          branchSave={async (changes, version) => {
+            if (!grantActive || !inScope || profile.isFetching || graph.isFetching)
+              throw Error('Vui lòng kiểm tra lại phạm vi chi.');
+            try {
+              return await branchesRepository.patchInBranch(branch, memberId, changes, version);
+            } catch (error) {
+              if (error instanceof ApiError && [403, 404].includes(error.status)) {
+                onSaveDenied();
+                throw new Error(
+                  error.status === 403
+                    ? 'Bạn không được phép lưu thay đổi này. Nội dung vừa nhập vẫn được giữ lại.'
+                    : 'Không thể lưu vì không tìm thấy hồ sơ trong chi. Nội dung vừa nhập vẫn được giữ lại.',
+                  { cause: error },
+                );
+              }
+              throw error;
+            }
+          }}
+        />
       ) : profile.data ? (
         <form
           id={formId}
@@ -153,7 +190,7 @@ export function BranchTreeEditorDialog({
           }}
         >
           <label className="field">
-            {mode === 'rename' ? 'Họ tên trên hồ sơ' : 'Họ tên người con nuôi'}
+            {'Họ tên người con nuôi'}
             <input
               className="input"
               name="name"
@@ -181,7 +218,7 @@ export function BranchTreeEditorDialog({
           {save.isError && (
             <WorkspaceProblem
               error={save.error}
-              scope={mode === 'rename' ? 'hồ sơ trong chi' : 'người con nuôi'}
+              scope="người con nuôi"
               compact
               retry={() => {
                 save.reset();

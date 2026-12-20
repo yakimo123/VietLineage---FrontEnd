@@ -75,7 +75,7 @@ export function BranchEditor({
           graph.data.graph.version,
           String(form.get('sourceNote') ?? ''),
         );
-      return branchesRepository.renameInBranch(branch, id, name, profile.data.version);
+      return branchesRepository.patchInBranch(branch, id, { fullName: name }, profile.data.version);
     },
     onSuccess: async (person) => {
       setMessage(adding ? 'Đã thêm người con trong chi.' : 'Đã lưu hồ sơ trong chi.');

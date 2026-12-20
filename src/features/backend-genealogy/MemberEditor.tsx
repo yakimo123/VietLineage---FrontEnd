@@ -3,7 +3,15 @@ import type { FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useUnsavedChanges } from '@/shared/lib/use-unsaved-changes';
 import { genealogyRepository as repository } from './repository';
-import { changedFields, labels, memberCreateSchema, nameTypes } from './model';
+import {
+  changedFields,
+  labels,
+  memberCreateSchema,
+  nameTypeLabels,
+  nameTypes,
+  nameTypeLabel,
+  isNameType,
+} from './model';
 import type { AliasDraft, MemberCreate, NativeMember } from './model';
 import { DateEditor, validateGenealogyDate } from './DateEditor';
 import { Notice, Options, ResultError } from './ui';
@@ -52,16 +60,24 @@ export function MemberEditor({
   member,
   onSaved,
   onCancel,
+  branchSave,
+  branchSaveDisabled = false,
 }: {
   treeId: number;
   member?: NativeMember;
   onSaved: () => void;
   onCancel: () => void;
+  branchSaveDisabled?: boolean;
+  branchSave?: (changes: Partial<MemberCreate>, version: number) => Promise<NativeMember>;
 }) {
   const [original] = useState(member);
   const [initial] = useState(() => memberDraft(member, treeId));
+  const namesLocked =
+    !!branchSave && initial.names.some((alias) => alias.visibility !== 'MEMBERS_ONLY');
   const [draft, setDraft] = useState(initial);
-  const [mode, setMode] = useState<'direct' | 'proposal'>(member ? 'proposal' : 'direct');
+  const [mode, setMode] = useState<'direct' | 'proposal'>(
+    member && !branchSave ? 'proposal' : 'direct',
+  );
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [localError, setLocalError] = useState<Error>();
@@ -69,12 +85,16 @@ export function MemberEditor({
     setDraft((old) => ({ ...old, [key]: value }));
   const mutation = useMutation({
     mutationFn: async () => {
-      const valid = memberCreateSchema.parse(draft);
+      // A protected alias may use a legacy type that isn't valid for new names.
+      const valid = memberCreateSchema.parse(namesLocked ? { ...draft, names: [] } : draft);
       [valid.birthDate, valid.deathDate, valid.deathAnniversary].forEach(validateGenealogyDate);
       if (!original) return repository.createMember(valid);
       const fields = changedFields(initial, valid);
       delete fields.familyTreeId;
+      if (branchSave) delete fields.visibility;
+      if (namesLocked) delete fields.names;
       if (!Object.keys(fields).length) throw new Error('Chưa có thay đổi.');
+      if (branchSave) return branchSave(fields, original.version);
       const payload = { ...fields, expectedVersion: original.version };
       return mode === 'direct'
         ? repository.patchMember(treeId, original.id, payload)
@@ -98,6 +118,7 @@ export function MemberEditor({
   });
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (branchSaveDisabled) return;
     setLocalError(undefined);
     if (mode === 'proposal' && !title.trim()) {
       setLocalError(new Error('Cần tiêu đề đề xuất.'));
@@ -107,30 +128,35 @@ export function MemberEditor({
   };
   return (
     <form
-      className="bg-card bg-editor"
+      className={branchSave ? 'bg-card bg-editor api-branch-tree-editor-form' : 'bg-card bg-editor'}
       onSubmit={submit}
       aria-label={member ? 'Chỉnh sửa hồ sơ từ máy chủ' : 'Tạo hồ sơ gia phả'}
     >
-      <div className="bg-section-title">
-        <h3>{member ? `Chỉnh sửa: ${member.fullName}` : 'Thêm người vào cây'}</h3>
-        <button
-          className="button button-secondary"
-          type="button"
-          onClick={() => guard.confirmDiscard(onCancel)}
-          disabled={mutation.isPending}
-        >
-          Hủy
-        </button>
-      </div>
-      <Notice>
-        {member
-          ? `Đang chỉnh phiên bản ${member.version}. Chỉ gửi trường đã thay đổi; ngày âm, năm chưa rõ và tên khác được giữ riêng.`
-          : 'Tạo hồ sơ trực tiếp là quyền của chủ sở hữu trên BE. Đăng ký tài khoản và hồ sơ gia phả là hai đối tượng khác nhau.'}
-      </Notice>
+      {!branchSave && (
+        <>
+          {' '}
+          <div className="bg-section-title">
+            <h3>{member ? `Chỉnh sửa: ${member.fullName}` : 'Thêm người vào cây'}</h3>
+            <button
+              className="button button-secondary"
+              type="button"
+              onClick={() => guard.confirmDiscard(onCancel)}
+              disabled={mutation.isPending}
+            >
+              Hủy
+            </button>
+          </div>
+          <Notice>
+            {member
+              ? `Đang chỉnh phiên bản ${member.version}. Chỉ gửi trường đã thay đổi; ngày âm, năm chưa rõ và tên khác được giữ riêng.`
+              : 'Tạo hồ sơ trực tiếp là quyền của chủ dòng họ trên BE. Đăng ký tài khoản và hồ sơ gia phả là hai đối tượng khác nhau.'}
+          </Notice>
+        </>
+      )}
       <fieldset disabled={mutation.isPending}>
         <div className="bg-fields">
           <label>
-            Họ tên
+            {branchSave ? 'Họ tên trên hồ sơ' : 'Họ tên'}
             <input
               required
               maxLength={255}
@@ -156,15 +182,17 @@ export function MemberEditor({
               <Options values={labels.life} />
             </select>
           </label>
-          <label>
-            Phạm vi hồ sơ
-            <select
-              value={draft.visibility}
-              onChange={(e) => change('visibility', e.target.value as MemberCreate['visibility'])}
-            >
-              <Options values={labels.visibility} />
-            </select>
-          </label>
+          {!branchSave && (
+            <label>
+              Phạm vi hồ sơ
+              <select
+                value={draft.visibility}
+                onChange={(e) => change('visibility', e.target.value as MemberCreate['visibility'])}
+              >
+                <Options values={labels.visibility} />
+              </select>
+            </label>
+          )}
           <label>
             Quê quán
             <input
@@ -209,8 +237,9 @@ export function MemberEditor({
           value={draft.deathAnniversary}
           onChange={(value) => change('deathAnniversary', value)}
         />
-        <fieldset>
+        <fieldset disabled={namesLocked}>
           <legend>Tên khác / húy / hiệu</legend>
+          {namesLocked && <p>Hồ sơ có tên khác chỉ chủ dòng họ được sửa.</p>}
           {draft.names.map((alias, index) => (
             <div className="bg-alias" key={index}>
               <label>
@@ -242,29 +271,38 @@ export function MemberEditor({
                     )
                   }
                 >
+                  {branchSave && !isNameType(alias.nameType) && (
+                    <option value={alias.nameType} disabled>
+                      {nameTypeLabel(alias.nameType)}
+                    </option>
+                  )}
                   {nameTypes.map((n) => (
-                    <option key={n}>{n}</option>
+                    <option key={n} value={n}>
+                      {branchSave ? nameTypeLabels[n] : n}
+                    </option>
                   ))}
                 </select>
               </label>
-              <label>
-                Phạm vi tên
-                <select
-                  value={alias.visibility}
-                  onChange={(e) =>
-                    change(
-                      'names',
-                      draft.names.map((n, i) =>
-                        i === index
-                          ? { ...n, visibility: e.target.value as typeof n.visibility }
-                          : n,
-                      ),
-                    )
-                  }
-                >
-                  <Options values={labels.visibility} />
-                </select>
-              </label>
+              {!branchSave && (
+                <label>
+                  Phạm vi tên
+                  <select
+                    value={alias.visibility}
+                    onChange={(e) =>
+                      change(
+                        'names',
+                        draft.names.map((n, i) =>
+                          i === index
+                            ? { ...n, visibility: e.target.value as typeof n.visibility }
+                            : n,
+                        ),
+                      )
+                    }
+                  >
+                    <Options values={labels.visibility} />
+                  </select>
+                </label>
+              )}
               <label>
                 Ghi nguồn tên
                 <input
@@ -317,13 +355,13 @@ export function MemberEditor({
             onChange={(e) => change('biography', e.target.value || null)}
           />
         </label>
-        {member && (
+        {member && !branchSave && (
           <>
             <label>
               Cách gửi
               <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
-                <option value="proposal">Gửi đề xuất để chủ sở hữu duyệt</option>
-                <option value="direct">Lưu trực tiếp — chỉ chủ sở hữu</option>
+                <option value="proposal">Gửi đề xuất để chủ dòng họ duyệt</option>
+                <option value="direct">Lưu trực tiếp — chỉ chủ dòng họ</option>
               </select>
             </label>
             {mode === 'proposal' && (
@@ -349,14 +387,28 @@ export function MemberEditor({
             )}
           </>
         )}
-        <ResultError error={localError ?? mutation.error} />
-        <button className="button button-primary" type="submit">
-          {mutation.isPending
-            ? 'Đang gửi…'
-            : mode === 'proposal'
-              ? 'Gửi đề xuất'
-              : 'Lưu hồ sơ lên máy chủ'}
-        </button>
+        {!branchSave && <ResultError error={localError ?? mutation.error} />}
+        <div className={branchSave ? 'branch-profile-actions' : undefined}>
+          {branchSave && <ResultError error={localError ?? mutation.error} />}
+          {branchSave && (
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => guard.confirmDiscard(onCancel)}
+            >
+              Hủy
+            </button>
+          )}
+          <button className="button button-primary" type="submit" disabled={branchSaveDisabled}>
+            {mutation.isPending
+              ? 'Đang gửi…'
+              : mode === 'proposal'
+                ? 'Gửi đề xuất'
+                : branchSave
+                  ? 'Lưu trên cây'
+                  : 'Lưu hồ sơ lên máy chủ'}
+          </button>
+        </div>
       </fieldset>
     </form>
   );
