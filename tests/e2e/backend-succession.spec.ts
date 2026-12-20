@@ -181,7 +181,7 @@ test('owner configures primary & backup designation and appoints initial branch 
     .getByRole('link', { name: 'Kế nhiệm dòng họ' })
     .click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Kế nhiệm & chuyển giao dự phòng' }),
+    page.getByRole('heading', { level: 1, name: 'Kế nhiệm khi chủ dòng họ không hoạt động' }),
   ).toBeVisible();
   await expect(page.getByText('Hội đồng nhiệm kỳ đương nhiệm')).toBeVisible();
   await expect(page.getByText('Điều kiện mở thời hạn chờ')).toBeVisible();
@@ -193,9 +193,9 @@ test('owner configures primary & backup designation and appoints initial branch 
 
   await page.getByRole('tab', { name: 'Chỉ định kế nhiệm' }).click();
   await expect(page.getByText('Nhập mã tài khoản thành viên')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Mở hồ sơ chuyển giao' }).first().click();
+  await page.getByRole('button', { name: 'Yêu cầu khôi phục quyền quản lý', exact: true }).click();
   const createDialog = page.getByRole('dialog', {
-    name: 'Mở hồ sơ chuyển giao quyền dự phòng',
+    name: 'Yêu cầu khôi phục quyền quản lý',
   });
   await expect(createDialog.getByText('Nhập mã tài khoản thành viên')).toHaveCount(0);
   await createDialog.getByRole('button', { name: 'Đóng hộp thoại' }).click();

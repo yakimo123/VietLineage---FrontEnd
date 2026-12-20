@@ -6,18 +6,45 @@ import { ApiError } from '@/shared/api/client';
 import { formatVietnamDateTime } from '@/shared/lib/vietnam-time';
 import { inactivityRepository } from './inactivity-repository';
 import './inactivity-succession.css';
+import { SuccessionAccountField } from './SuccessionAccountField';
+import type { KnownClanAccount } from './queries';
 
 export function InactivitySuccessionPanel({
   clanId,
   owner = false,
+  options = [],
+  readOnly = false,
 }: {
   clanId: number;
   owner?: boolean;
+  options?: readonly KnownClanAccount[];
+  readOnly?: boolean;
 }) {
   const { userId } = useApiClan();
-  return <Panel key={userId + ':' + clanId} clanId={clanId} userId={userId} owner={owner} />;
+  return (
+    <Panel
+      key={userId + ':' + clanId}
+      clanId={clanId}
+      userId={userId}
+      owner={owner}
+      options={options}
+      readOnly={readOnly}
+    />
+  );
 }
-function Panel({ clanId, userId, owner }: { clanId: number; userId: string; owner: boolean }) {
+function Panel({
+  clanId,
+  userId,
+  owner,
+  options,
+  readOnly,
+}: {
+  clanId: number;
+  userId: string;
+  owner: boolean;
+  options: readonly KnownClanAccount[];
+  readOnly: boolean;
+}) {
   const client = useQueryClient();
   const key = ['api', userId, 'inactivity-succession', clanId];
   const query = useQuery({
@@ -30,6 +57,9 @@ function Panel({ clanId, userId, owner }: { clanId: number; userId: string; owne
   const [inactiveDays, setInactiveDays] = useState('');
   const [graceDays, setGraceDays] = useState('');
   const [agreed, setAgreed] = useState(false);
+  const [candidateId, setCandidateId] = useState<number | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [draftVersion, setDraftVersion] = useState(0);
   const [notice, setNotice] = useState('');
   const command = useMutation({
     mutationFn: (action: 'configure' | 'accept' | 'withdraw' | 'disable' | 'check-in') => {
@@ -40,7 +70,8 @@ function Panel({ clanId, userId, owner }: { clanId: number; userId: string; owne
           clanId,
           Number(inactiveDays),
           Number(graceDays),
-          version,
+          draftVersion,
+          candidateId!,
         );
       if (action === 'disable') return inactivityRepository.disable(clanId, version);
       if (action === 'check-in') return inactivityRepository.checkIn(clanId);
@@ -49,9 +80,10 @@ function Panel({ clanId, userId, owner }: { clanId: number; userId: string; owne
     onSuccess: (row, action) => {
       client.setQueryData(key, row);
       setAgreed(false);
+      if (action === 'configure') setEditing(false);
       setNotice(
         action === 'configure'
-          ? 'Đã lưu. Người kế nhiệm cần xác nhận các thời hạn này trong hộp thư.'
+          ? 'Đã gửi đề nghị. Người nhận chỉ cần đồng ý một lần trong hộp thư để bắt đầu theo dõi hoạt động.'
           : action === 'check-in'
             ? 'Đã xác nhận bạn đang quản lý. Thời gian không hoạt động được tính lại.'
             : action === 'accept'
@@ -59,12 +91,14 @@ function Panel({ clanId, userId, owner }: { clanId: number; userId: string; owne
               : 'Đã dừng chuyển giao tự động.',
       );
       void client.invalidateQueries({ queryKey: ['api', userId, 'personal-inbox'] });
+      void client.invalidateQueries({ queryKey: ['api', userId, 'succession', clanId] });
     },
     onError: () => {
       void query.refetch();
     },
   });
   const row = query.data;
+  const showForm = !readOnly && (editing || row?.status === 'NONE');
   const active = row && ['PENDING', 'ACTIVE', 'WAITING'].includes(row.status);
   const candidate = row?.candidateId === Number(userId);
   const busy = command.isPending || query.isFetching || query.isError;
@@ -98,8 +132,8 @@ function Panel({ clanId, userId, owner }: { clanId: number; userId: string; owne
     <section className="card inactivity-succession-panel">
       <h2>Chuyển quyền khi chủ dòng họ không hoạt động</h2>
       <p>
-        Chủ dòng họ chọn số ngày không hoạt động và số ngày chờ sau cảnh báo. Quyền sẽ tự chuyển cho
-        người kế nhiệm chính đã đồng ý. Mỗi ngày được tính đủ 24 giờ.
+        Chủ dòng họ chọn người nhận và hai thời hạn trong một đề nghị. Người nhận đồng ý một lần thì
+        hệ thống bắt đầu theo dõi. Mỗi ngày được tính đủ 24 giờ.
       </p>
       <p>
         Đăng nhập hoặc thao tác chủ động trên ứng dụng được tính là hoạt động. Để trang mở hay tự
@@ -114,13 +148,29 @@ function Panel({ clanId, userId, owner }: { clanId: number; userId: string; owne
           <p>
             <strong>{labels[row.status]}</strong>
           </p>
+          {['PENDING', 'ACTIVE', 'WAITING', 'COMPLETED'].includes(row.status) && (
+            <ol className="inactivity-progress" aria-label="Tiến trình kế nhiệm tự động">
+              {(
+                [
+                  ['PENDING', 'Chờ đồng ý'],
+                  ['ACTIVE', 'Theo dõi hoạt động'],
+                  ['WAITING', 'Đã cảnh báo, đang chờ'],
+                  ['COMPLETED', 'Đã chuyển quyền'],
+                ] as const
+              ).map(([status, label]) => (
+                <li key={status} aria-current={row.status === status ? 'step' : undefined}>
+                  {label}
+                </li>
+              ))}
+            </ol>
+          )}
           {row.inactiveDays != null && (
             <p>
               Không hoạt động {row.inactiveDays} ngày → cảnh báo → chờ thêm {row.graceDays} ngày →
               tự chuyển quyền cho tài khoản #{row.candidateId}.
             </p>
           )}
-          {row.lastActivityAt && (
+          {row.lastActivityAt && row.acceptedAt && (
             <p>Mốc tính không hoạt động {formatVietnamDateTime(row.lastActivityAt, 'utc')}.</p>
           )}
           {row.transferAfter && (
@@ -131,16 +181,30 @@ function Panel({ clanId, userId, owner }: { clanId: number; userId: string; owne
           )}
         </>
       )}
-      {owner && row?.canManage && (
+      {owner && row?.canManage && showForm && (
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            if (agreed && valid(inactiveDays) && valid(graceDays)) command.mutate('configure');
+            if (candidateId && agreed && valid(inactiveDays) && valid(graceDays))
+              command.mutate('configure');
           }}
         >
+          <SuccessionAccountField
+            clanId={clanId}
+            label="Người nhận quyền kế nhiệm"
+            value={candidateId}
+            onChange={(id) => {
+              setCandidateId(id);
+              setAgreed(false);
+            }}
+            options={options}
+            excludeUserIds={[Number(userId)]}
+            canSearchByEmail
+            disabled={busy}
+          />
           <div className="inactivity-succession-fields">
             <label className="field">
-              Số ngày không hoạt động
+              Sau bao nhiêu ngày tôi không hoạt động thì cảnh báo?
               <input
                 className="input"
                 type="number"
@@ -157,7 +221,7 @@ function Panel({ clanId, userId, owner }: { clanId: number; userId: string; owne
               />
             </label>
             <label className="field">
-              Số ngày chờ sau cảnh báo
+              Sau cảnh báo, chờ thêm bao nhiêu ngày trước khi chuyển quyền?
               <input
                 className="input"
                 type="number"
@@ -174,6 +238,17 @@ function Panel({ clanId, userId, owner }: { clanId: number; userId: string; owne
               />
             </label>
           </div>
+          <p>
+            Ví dụ: chọn 30 ngày và 7 ngày — sau 30 ngày không hoạt động, hệ thống cảnh báo. Nếu bạn
+            tiếp tục không hoạt động thêm 7 ngày thì quyền được chuyển. Bạn trở lại trước khi chuyển
+            thì thời gian không hoạt động được tính lại.
+          </p>
+          {valid(inactiveDays) && valid(graceDays) && (
+            <p role="status">
+              Đề nghị của bạn: {inactiveDays} ngày không hoạt động → cảnh báo → chờ thêm {graceDays}{' '}
+              ngày → chuyển quyền.
+            </p>
+          )}
           <label className="inactivity-consent">
             <input
               type="checkbox"
@@ -185,25 +260,59 @@ function Panel({ clanId, userId, owner }: { clanId: number; userId: string; owne
           </label>
           <button
             className="button button-primary"
-            disabled={!row || busy || !agreed || !valid(inactiveDays) || !valid(graceDays)}
+            disabled={
+              !row || busy || !candidateId || !agreed || !valid(inactiveDays) || !valid(graceDays)
+            }
           >
-            Lưu cấu hình không hoạt động
+            Gửi đề nghị kế nhiệm
           </button>
+          {editing && (
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={busy}
+              onClick={() => setEditing(false)}
+            >
+              Hủy chỉnh sửa
+            </button>
+          )}
           <p>
-            Đổi thời hạn sẽ yêu cầu người kế nhiệm xác nhận lại. Thời gian bắt đầu tính từ lúc cấu
-            hình được họ chấp nhận.
+            Đổi người nhận hoặc thời hạn sẽ yêu cầu xác nhận lại. Thời gian bắt đầu tính từ lúc
+            người nhận đồng ý đề nghị này.
+          </p>
+          <p className="muted">
+            Đề nghị này thay bản chỉ định kế nhiệm toàn dòng họ bằng người nhận đã chọn, bỏ người dự
+            phòng cũ và làm hồ sơ khôi phục quyền chủ dòng họ đang mở hết hiệu lực.
           </p>
         </form>
       )}
-      {owner && row?.canManage && active && (
+      {owner && row?.canManage && !readOnly && row.status !== 'NONE' && !editing && (
+        <button
+          className="button button-secondary"
+          disabled={busy}
+          onClick={() => {
+            setCandidateId(row.candidateId);
+            setDraftVersion(row.version);
+            setInactiveDays(String(row.inactiveDays ?? ''));
+            setGraceDays(String(row.graceDays ?? ''));
+            setAgreed(false);
+            setEditing(true);
+          }}
+        >
+          Sửa đề nghị
+        </button>
+      )}
+      {owner && row?.canManage && !readOnly && active && (
         <div className="inline-actions">
-          <button
-            className="button button-secondary"
-            disabled={busy}
-            onClick={() => command.mutate('check-in')}
-          >
-            Tôi vẫn đang quản lý
-          </button>
+          {row.status !== 'PENDING' && (
+            <button
+              className="button button-secondary"
+              disabled={busy}
+              onClick={() => command.mutate('check-in')}
+            >
+              Tôi vẫn đang quản lý
+            </button>
+          )}
           <button
             className="button button-secondary"
             disabled={busy}

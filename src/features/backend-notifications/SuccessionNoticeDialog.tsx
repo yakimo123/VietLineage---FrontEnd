@@ -11,6 +11,7 @@ import { statusTexts, type SuccessionPlan } from '@/features/backend-succession/
 import { tokenSessionEpoch } from '@/shared/api/token-session';
 import { formatVietnamDateTime } from '@/shared/lib/vietnam-time';
 import type { PersonalNotice } from './repository';
+import { inactivityRepository } from '@/features/backend-succession/inactivity-repository';
 
 export function nomineeChoice(plan: SuccessionPlan, userId: string) {
   if (plan.revoked) return null;
@@ -59,6 +60,23 @@ export function SuccessionNoticeDialog({
     staleTime: 0,
   });
   const plan = detail.data?.plan;
+  const canReadInactivity = Boolean(
+    plan &&
+    !plan.branchId &&
+    [String(plan.holderUserId), String(plan.primaryUserId)].includes(userId),
+  );
+  const automatic = useQuery({
+    queryKey: ['api', userId, 'inactivity-succession', notice.clanId],
+    queryFn: () => inactivityRepository.get(notice.clanId),
+    enabled: canReadInactivity,
+    retry: false,
+    gcTime: 0,
+  });
+  const automaticPlan =
+    canReadInactivity &&
+    automatic.data?.status !== 'NONE' &&
+    automatic.data?.candidateId === plan?.primaryUserId &&
+    automatic.data?.ownerId === plan?.holderUserId;
   const request = detail.data?.request;
   const choice = plan ? nomineeChoice(plan, userId) : null;
   const respond = useMutation({
@@ -103,15 +121,29 @@ export function SuccessionNoticeDialog({
           />
         ) : (
           <>
-            {plan &&
-              !plan.branchId &&
-              [String(plan.holderUserId), String(plan.primaryUserId)].includes(userId) && (
-                <InactivitySuccessionPanel
-                  clanId={notice.clanId}
-                  owner={String(plan.holderUserId) === userId}
-                />
-              )}
-            {plan && (
+            {canReadInactivity && automatic.isPending && (
+              <p role="status">Đang tải đề nghị kế nhiệm…</p>
+            )}
+            {canReadInactivity && automatic.isError && (
+              <WorkspaceProblem
+                error={automatic.error}
+                retry={() => void automatic.refetch()}
+                compact
+              />
+            )}
+            {plan && automaticPlan && (
+              <InactivitySuccessionPanel
+                clanId={notice.clanId}
+                owner={String(plan.holderUserId) === userId}
+                readOnly={String(plan.holderUserId) === userId}
+              />
+            )}
+            {automaticPlan && String(plan?.holderUserId) === userId && (
+              <Link className="button button-secondary" to={`/succession?clanId=${notice.clanId}`}>
+                Quản lý đề nghị kế nhiệm
+              </Link>
+            )}
+            {plan && !automaticPlan && (!canReadInactivity || automatic.isSuccess) && (
               <>
                 <p>
                   {plan.revoked
