@@ -76,6 +76,53 @@ dialog .branch-profile-actions > .bg-error {
   background: var(--surface);
   color: var(--ink);
 }
+/* The tree page does not load genealogy.css, where the profile form keeps these three groups. */
+.api-branch-tree-editor .bg-alias {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  align-items: end;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.api-branch-tree-editor .bg-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 400;
+}
+.api-branch-tree-editor .bg-check input {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+  accent-color: var(--green);
+}
+.api-branch-tree-editor .bg-error {
+  padding: 12px 14px;
+  border: 1px solid #d6a297;
+  border-radius: 10px;
+  background: #fff4ef;
+  color: #7a3024;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.api-branch-tree-editor .bg-error p {
+  margin: 4px 0 0;
+  color: inherit;
+}
+.api-branch-tree-editor .branch-profile-recheck {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.6;
+}
 /* Server-connected additions to the Stitch frame: clan scope, honest states, small markers. */
 
 /* Sidebar note under a nav label (“Đang hoàn thiện”): the label keeps its full words and the

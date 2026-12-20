@@ -62,18 +62,22 @@ export function MemberEditor({
   onCancel,
   branchSave,
   branchSaveDisabled = false,
+  branchRecheck,
 }: {
   treeId: number;
   member?: NativeMember;
   onSaved: () => void;
   onCancel: () => void;
   branchSaveDisabled?: boolean;
+  /** Set while the grant or the scope is unconfirmed; the draft stays open meanwhile. */
+  branchRecheck?: () => void;
   branchSave?: (changes: Partial<MemberCreate>, version: number) => Promise<NativeMember>;
 }) {
   const [original] = useState(member);
   const [initial] = useState(() => memberDraft(member, treeId));
-  const namesLocked =
-    !!branchSave && initial.names.some((alias) => alias.visibility !== 'MEMBERS_ONLY');
+  // BE hides alias sources from a branch head, and a save with `names` replaces every stored
+  // alias: sending the stored ones back would erase those sources.
+  const namesLocked = !!branchSave && initial.names.length > 0;
   const [draft, setDraft] = useState(initial);
   const [mode, setMode] = useState<'direct' | 'proposal'>(
     member && !branchSave ? 'proposal' : 'direct',
@@ -239,7 +243,7 @@ export function MemberEditor({
         />
         <fieldset disabled={namesLocked}>
           <legend>Tên khác / húy / hiệu</legend>
-          {namesLocked && <p>Hồ sơ có tên khác chỉ chủ dòng họ được sửa.</p>}
+          {namesLocked && <p>Hồ sơ đã có tên khác. Chỉ chủ dòng họ được sửa phần này.</p>}
           {draft.names.map((alias, index) => (
             <div className="bg-alias" key={index}>
               <label>
@@ -390,6 +394,14 @@ export function MemberEditor({
         {!branchSave && <ResultError error={localError ?? mutation.error} />}
         <div className={branchSave ? 'branch-profile-actions' : undefined}>
           {branchSave && <ResultError error={localError ?? mutation.error} />}
+          {branchRecheck && (
+            <p className="branch-profile-recheck" role="status">
+              Chưa xác nhận được quyền sửa hồ sơ này.
+              <button type="button" className="button button-secondary" onClick={branchRecheck}>
+                Kiểm tra lại
+              </button>
+            </p>
+          )}
           {branchSave && (
             <button
               type="button"

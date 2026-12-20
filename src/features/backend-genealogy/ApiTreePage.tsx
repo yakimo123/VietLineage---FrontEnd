@@ -2968,7 +2968,8 @@ function TreeWorkspace({
             key={`${branchEdit.branch.id}:${branchEdit.memberId}:${branchEdit.mode}`}
             {...branchEdit}
             grantActive={!!branchGrantActive}
-            onSaveDenied={() => void editableBranches.refetch()}
+            grantChecking={editableBranches.isFetching}
+            onRecheckGrant={() => void editableBranches.refetch()}
             branchRoots={branchRoots}
             userId={userId}
             onClose={() => setBranchEdit(null)}

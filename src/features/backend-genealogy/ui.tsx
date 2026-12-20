@@ -1,5 +1,15 @@
 import type { ReactNode } from 'react';
+import { ZodError } from 'zod';
 import { ApiError } from '@/shared/api/client';
+/** A ZodError's own message is a JSON dump; of its rules, only ours are written in Vietnamese. */
+function reason(error: unknown) {
+  if (error instanceof ZodError)
+    return (
+      error.issues.find((issue) => /[À-ỹ]/.test(issue.message))?.message ??
+      'Hãy kiểm tra lại thông tin vừa nhập rồi thử lại.'
+    );
+  return error instanceof Error ? error.message : 'Vui lòng thử lại.';
+}
 export function ResultError({ error }: { error: unknown }) {
   if (!error) return null;
   const conflict = error instanceof ApiError && error.status === 409;
@@ -13,7 +23,7 @@ export function ResultError({ error }: { error: unknown }) {
             ? 'Máy chủ chưa cho phép thao tác'
             : 'Chưa thực hiện được'}
       </strong>
-      <p>{error instanceof Error ? error.message : 'Vui lòng thử lại.'}</p>
+      <p>{reason(error)}</p>
       {conflict && (
         <p>
           Bản nhập được giữ nguyên. Hủy chỉnh sửa và tải lại dữ liệu để đối chiếu; không tự ghi đè.

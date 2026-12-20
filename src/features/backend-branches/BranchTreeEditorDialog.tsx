@@ -21,8 +21,9 @@ export function BranchTreeEditorDialog({
   onClose,
   onSaved,
   onDenied,
-  onSaveDenied,
+  onRecheckGrant,
   grantActive,
+  grantChecking,
 }: {
   branch: FamilyBranch;
   branchRoots: readonly number[];
@@ -32,8 +33,9 @@ export function BranchTreeEditorDialog({
   onClose: () => void;
   onSaved: () => void;
   onDenied: () => void;
-  onSaveDenied: () => void;
+  onRecheckGrant: () => void;
   grantActive: boolean;
+  grantChecking: boolean;
 }) {
   const client = useQueryClient();
   const formId = useId();
@@ -65,12 +67,22 @@ export function BranchTreeEditorDialog({
 
   const name = draftName ?? (mode === 'rename' ? (profile.data?.fullName ?? '') : '');
 
+  const denied = [graph.error, profile.error].some(
+    (error) => error instanceof ApiError && [403, 404].includes(error.status),
+  );
+  // The profile is read only for someone in the branch. Once its form is open, a re-read that fails
+  // or no longer finds them locks Save; it never takes the draft off the screen.
+  const editing = mode === 'rename' ? profile.data : undefined;
+  const saveLocked = !grantActive || !inScope || denied;
+  const checking = grantChecking || graph.isFetching || profile.isFetching;
+  const recheck = () => {
+    onRecheckGrant();
+    void graph.refetch();
+    void profile.refetch();
+  };
   useEffect(() => {
-    const denied = [graph.error, profile.error].some(
-      (error) => error instanceof ApiError && [403, 404].includes(error.status),
-    );
-    if (denied) onDenied();
-  }, [graph.error, profile.error, onDenied]);
+    if (denied && !editing) onDenied();
+  }, [denied, editing, onDenied]);
 
   const save = useMutation({
     mutationFn: async () => {
@@ -139,40 +151,31 @@ export function BranchTreeEditorDialog({
         )
       }
     >
-      {loading ? (
-        <WorkspaceSkeleton rows={3} label="Đang kiểm tra phạm vi chi…" />
-      ) : graph.isError ? (
-        <WorkspaceProblem error={graph.error} retry={() => void graph.refetch()} />
-      ) : !inScope ? (
-        <p className="notice" role="alert">
-          Hồ sơ này không nằm trong phạm vi chi được giao hoặc dữ liệu cây đã thay đổi. Hãy tải lại
-          cây gia phả.
-        </p>
-      ) : profile.isError ? (
-        <WorkspaceProblem error={profile.error} retry={() => void profile.refetch()} />
-      ) : profile.data && mode === 'rename' ? (
+      {editing ? (
         <MemberEditor
           key={memberId}
           treeId={branch.treeId}
-          member={profile.data}
+          member={editing}
           onCancel={onClose}
           onSaved={() => {
             void client.invalidateQueries({ queryKey: ['api', userId] });
             onSaved();
           }}
-          branchSaveDisabled={!grantActive}
+          branchSaveDisabled={saveLocked || checking}
+          branchRecheck={saveLocked && !checking ? recheck : undefined}
           branchSave={async (changes, version) => {
-            if (!grantActive || !inScope || profile.isFetching || graph.isFetching)
-              throw Error('Vui lòng kiểm tra lại phạm vi chi.');
+            if (saveLocked || checking) throw Error('Vui lòng kiểm tra lại phạm vi chi.');
             try {
               return await branchesRepository.patchInBranch(branch, memberId, changes, version);
             } catch (error) {
               if (error instanceof ApiError && [403, 404].includes(error.status)) {
-                onSaveDenied();
+                onRecheckGrant();
                 throw new Error(
-                  error.status === 403
-                    ? 'Bạn không được phép lưu thay đổi này. Nội dung vừa nhập vẫn được giữ lại.'
-                    : 'Không thể lưu vì không tìm thấy hồ sơ trong chi. Nội dung vừa nhập vẫn được giữ lại.',
+                  error.status === 404
+                    ? 'Không thể lưu vì không tìm thấy hồ sơ trong chi. Nội dung vừa nhập vẫn được giữ lại.'
+                    : 'names' in changes
+                      ? 'Hồ sơ này có thể có tên khác chỉ chủ dòng họ được sửa. Hãy bỏ tên vừa thêm rồi lưu lại. Nội dung vừa nhập vẫn được giữ lại.'
+                      : 'Bạn không được phép lưu thay đổi này. Nội dung vừa nhập vẫn được giữ lại.',
                   { cause: error },
                 );
               }
@@ -180,6 +183,17 @@ export function BranchTreeEditorDialog({
             }
           }}
         />
+      ) : loading ? (
+        <WorkspaceSkeleton rows={3} label="Đang kiểm tra phạm vi chi…" />
+      ) : graph.isError && !graph.data ? (
+        <WorkspaceProblem error={graph.error} retry={() => void graph.refetch()} />
+      ) : !inScope ? (
+        <p className="notice" role="alert">
+          Hồ sơ này không nằm trong phạm vi chi được giao hoặc dữ liệu cây đã thay đổi. Hãy tải lại
+          cây gia phả.
+        </p>
+      ) : profile.isError && !profile.data ? (
+        <WorkspaceProblem error={profile.error} retry={() => void profile.refetch()} />
       ) : profile.data ? (
         <form
           id={formId}
