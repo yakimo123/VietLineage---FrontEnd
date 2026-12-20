@@ -1,3 +1,7 @@
+import { useQueries } from '@tanstack/react-query';
+import { useActiveClan } from '@/features/backend-workspace/clan-context';
+import { genealogyRepository } from './repository';
+import { memberProfileQuery } from '@/features/backend-members/member-query';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -31,6 +35,43 @@ export function TreeNavigationPanel({
   memberIds: number[];
   owner: boolean;
 }) {
+  const { trees } = useActiveClan();
+  const relations = useQuery({
+    queryKey: ['api', userId, 'clan-relationships', clanId],
+    queryFn: ({ signal }) => genealogyRepository.listClanRelationships(clanId, signal),
+    enabled: trees.length > 1,
+    staleTime: 30000,
+    retry: false,
+  });
+  const visible = new Set(memberIds);
+  const related = [
+    ...new Set(
+      (relations.data ?? [])
+        .filter(
+          (r) =>
+            r.status === 'ACCEPTED' && (r.fromMemberId === memberId || r.toMemberId === memberId),
+        )
+        .map((r) => (r.fromMemberId === memberId ? r.toMemberId : r.fromMemberId))
+        .filter((id) => !visible.has(id)),
+    ),
+  ];
+  const profiles = useQueries({
+    queries: related.map((id) => ({
+      ...memberProfileQuery(userId, id),
+      staleTime: 30000,
+      retry: false,
+    })),
+  });
+  const other = profiles.flatMap((p) =>
+    p.data &&
+    !p.data.archived &&
+    p.data.familyTreeId !== treeId &&
+    trees.some((t) => t.id === p.data?.familyTreeId)
+      ? [p.data]
+      : [],
+  );
+  const checking = relations.isFetching || profiles.some((p) => p.isFetching);
+  const failed = relations.isError || profiles.some((p) => p.isError);
   const client = useQueryClient();
   const links = useQuery({
     queryKey: ['tree-navigation', userId, treeId, memberIds],
@@ -146,6 +187,30 @@ export function TreeNavigationPanel({
       <h3>
         <Link2 size={17} aria-hidden="true" /> Gia phả liên kết
       </h3>
+      {other.map((p) => (
+        <Link
+          key={p.id}
+          className="api-tree-navigation-item"
+          to={'/tree?clanId=' + clanId + '&treeId=' + p.familyTreeId + '&focus=' + p.id}
+        >
+          Nối với {p.fullName} ở cây {trees.find((t) => t.id === p.familyTreeId)?.name}
+        </Link>
+      ))}
+      {checking && <p role="status">Đang kiểm tra quan hệ giữa các cây…</p>}
+      {failed && (
+        <p>
+          Chưa đọc đủ quan hệ giữa các cây.{' '}
+          <button
+            type="button"
+            onClick={() => {
+              void relations.refetch();
+              profiles.filter((p) => p.isError).forEach((p) => void p.refetch());
+            }}
+          >
+            Thử lại
+          </button>
+        </p>
+      )}
       {links.isPending && <p role="status">Đang tải liên kết…</p>}
       {links.isError && (
         <p role="alert">
@@ -156,31 +221,29 @@ export function TreeNavigationPanel({
         </p>
       )}
       {links.isSuccess &&
-        (mine.length ? (
-          mine.map((link) => (
-            <div className="api-tree-navigation-item" key={link.id}>
-              <Link
-                className="button button-secondary"
-                to={`/linked-trees/${link.id}?from=${memberId}`}
-              >
-                {link.label} <ArrowUpRight size={15} aria-hidden="true" />
-              </Link>
-              <small>{link.targetTreeName}</small>
-              {owner && (
-                <button
-                  type="button"
-                  className="button button-ghost"
-                  disabled={busy}
-                  onClick={() => askRevoke(link, 'mine')}
+        (mine.length
+          ? mine.map((link) => (
+              <div className="api-tree-navigation-item" key={link.id}>
+                <Link
+                  className="button button-secondary"
+                  to={`/linked-trees/${link.id}?from=${memberId}`}
                 >
-                  Thu hồi
-                </button>
-              )}
-            </div>
-          ))
-        ) : (
-          <p>Chưa có liên kết từ hồ sơ này.</p>
-        ))}
+                  {link.label} <ArrowUpRight size={15} aria-hidden="true" />
+                </Link>
+                <small>{link.targetTreeName}</small>
+                {owner && (
+                  <button
+                    type="button"
+                    className="button button-ghost"
+                    disabled={busy}
+                    onClick={() => askRevoke(link, 'mine')}
+                  >
+                    Thu hồi
+                  </button>
+                )}
+              </div>
+            ))
+          : !checking && !failed && !other.length && <p>Chưa có liên kết từ hồ sơ này.</p>)}
       {owner && (
         <>
           {received.isError && (

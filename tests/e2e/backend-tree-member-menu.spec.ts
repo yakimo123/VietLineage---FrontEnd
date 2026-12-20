@@ -251,7 +251,7 @@ test('a child added in the box is linked to both parents and shown on the tree',
     parentRole: 'FATHER',
     parentageKind: 'BIOLOGICAL',
     otherParentId: 12,
-    sourceNote: 'Quản trị viên dòng họ ghi nhận',
+    sourceNote: 'Chủ dòng họ ghi nhận',
   });
   await expect(
     page.getByRole('status').filter({ hasText: 'Đã thêm thành viên vào cây gia phả.' }),
@@ -451,6 +451,7 @@ test('switching trees closes the old menu and removes its old member actions', a
   const graphKey = Object.keys(rec.reads).find((key) => key.startsWith('/family-trees/3/graph?'))!;
   const graph = (rec.reads[graphKey]!.body as { data: Record<string, unknown> }).data;
   const { traffic, errors } = await openTree(page, 'owner', {
+    'GET /clans/3/relationships': answer(200, paged([], 100)),
     'GET /family-trees': (route, call) => {
       if (call.query.get('clanId') === '3')
         return answer(200, paged([...treePage.content, second], 50))(route, call);

@@ -228,6 +228,8 @@ export async function stitchContracts(page: Page, owner = false): Promise<Stitch
       if (!state.owner) return deny(route, 403);
       return reply(route, pagination(Number(membersMatch[1]) === 1 ? [membership] : []));
     }
+    if (path === '/clans/1/relationships' && method === 'GET')
+      return reply(route, pagination([], 100));
     if (path === '/clans/1/roles') return reply(route, roles);
     if (path === '/clans/1/committee-terms' && method === 'GET')
       return reply(route, committeeTerms);
