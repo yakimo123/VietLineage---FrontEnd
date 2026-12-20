@@ -91,7 +91,7 @@ export type BackendMembership = z.infer<typeof membershipSchema>;
 export type BackendInvitation = z.infer<typeof invitationSchema>;
 export type BackendAccount = z.infer<typeof accountSchema>;
 export const roleLabels: Record<z.infer<typeof roleCode>, string> = {
-  CLAN_ADMINISTRATOR: 'Quản trị dòng họ',
+  CLAN_ADMINISTRATOR: 'Chủ dòng họ',
   CLAN_MANAGER: 'Quản lý dòng họ',
   CLAN_MEMBER: 'Thành viên dòng họ',
 };

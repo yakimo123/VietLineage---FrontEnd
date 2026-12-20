@@ -58,7 +58,7 @@ test('forged administrator login role cannot open protected forms when owner-onl
   await loginApi(page, '/administration/permissions');
   await chooseMainClan(page);
   await expect(
-    page.getByRole('heading', { name: 'Khu vực dành cho quản trị viên dòng họ', exact: true }),
+    page.getByRole('heading', { name: 'Khu vực dành cho chủ dòng họ', exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mời thành viên', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Lưu quyền', exact: true })).toHaveCount(0);

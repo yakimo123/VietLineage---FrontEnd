@@ -28,7 +28,7 @@ export function BackendClanCreate({
     <section className="bc-card" key={identity}>
       <h3>Tạo không gian dòng họ</h3>
       <p className="bc-help">
-        Tài khoản tạo sẽ được máy chủ ghi nhận là chủ sở hữu. Không tạo quyền từ tên role trên FE.
+        Tài khoản tạo sẽ được máy chủ ghi nhận là chủ dòng họ. Không tạo quyền từ tên role trên FE.
       </p>
       <form
         className="bc-form"
@@ -95,7 +95,7 @@ export function BackendClanPanel({
   return (
     <div className="bc-panel">
       <div className="bc-notice">
-        Chỉ chủ sở hữu được quản trị thành viên và vai trò. Tên vai trò không tự cấp quyền này. Tài
+        Chỉ chủ dòng họ được quản trị thành viên và vai trò. Tên vai trò không tự cấp quyền này. Tài
         khoản tham gia và hồ sơ trong cây gia phả là hai loại thông tin riêng.
       </div>
       {detail.isPending && <BackendPending />}
@@ -549,7 +549,7 @@ function TransferOwnership({ clan, onDone }: { clan: BackendClan; onDone: () => 
       <div className="bc-card bc-danger-zone">
         <p className="bc-help">
           Sau khi bàn giao, tài khoản hiện tại sẽ được gán vai trò <strong>Quản trị viên</strong> và
-          mất quyền chủ sở hữu. Hành động <strong>không thể hoàn tác</strong> từ giao diện này.
+          mất quyền chủ dòng họ. Hành động <strong>không thể hoàn tác</strong> từ giao diện này.
         </p>
         <form
           className="bc-form"
@@ -746,7 +746,7 @@ export function BackendInvitationPanel({
         tự tạo liên kết hồ sơ gia phả.
       </p>
       <p className="bc-help">
-        Sau khi tham gia, chủ sở hữu có thể gán vai trò cho bạn. Nhận lời mời không tự biến tài
+        Sau khi tham gia, chủ dòng họ có thể gán vai trò cho bạn. Nhận lời mời không tự biến tài
         khoản thành quản trị viên.
       </p>
       <form className="bc-form" onSubmit={lookup}>

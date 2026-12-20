@@ -16,7 +16,7 @@ describe('a clan title says what it lets a person do in this version (round 7, P
   it('keeps a plain member to reading and sending, under the same names', () => {
     expect(roleHint('CLAN_MEMBER')).toMatch(/gửi đề xuất chỉnh sửa và phản ánh/);
     expect(roleText('CLAN_MANAGER')).toBe('Quản lý dòng họ');
-    expect(roleText('CLAN_ADMINISTRATOR')).toBe('Quản trị dòng họ');
+    expect(roleText('CLAN_ADMINISTRATOR')).toBe('Chủ dòng họ');
     expect(roleHint('UNKNOWN_TITLE')).toBe('');
   });
 });

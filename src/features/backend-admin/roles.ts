@@ -1,8 +1,5 @@
-const roleTexts: Record<string, string> = {
-  CLAN_ADMINISTRATOR: 'Quản trị dòng họ',
-  CLAN_MANAGER: 'Quản lý dòng họ',
-  CLAN_MEMBER: 'Thành viên dòng họ',
-};
+import { roleLabels } from '../backend-clan/model';
+const roleTexts: Record<string, string> = roleLabels;
 /**
  * What each title lets a person do in this version. The server checks permissions.
  * CLAN_ADMINISTRATOR is reserved for the current clan owner; the server confirms ownership.

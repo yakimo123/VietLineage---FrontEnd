@@ -14,7 +14,7 @@ export function BackendError({ error }: { error: unknown }) {
           {error instanceof ZodError
             ? 'Thông tin chưa hợp lệ. Kiểm tra lại độ dài, mã và các trường bắt buộc.'
             : error instanceof ApiError && error.status === 403
-              ? 'Tài khoản của bạn chưa có quyền thực hiện thao tác này. Hãy liên hệ quản trị viên dòng họ nếu cần.'
+              ? 'Tài khoản của bạn chưa có quyền thực hiện thao tác này. Hãy liên hệ chủ dòng họ nếu cần.'
               : error instanceof Error
                 ? error.message
                 : 'Không thể thực hiện. Vui lòng thử lại.'}
