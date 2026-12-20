@@ -106,7 +106,7 @@ export const locationLabels = {
 export const visibilityLabels = {
   PUBLIC: 'Công khai (tài khoản đăng nhập)',
   MEMBERS_ONLY: 'Thành viên dòng họ',
-  PRIVATE: 'Riêng chủ sở hữu',
+  PRIVATE: 'Riêng chủ dòng họ',
 };
 export const locationInputSchema = z
   .object({

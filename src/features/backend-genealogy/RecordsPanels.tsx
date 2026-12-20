@@ -78,7 +78,7 @@ export function MembersPanel(scope: GenealogyScope) {
             })
           }
         >
-          Thêm hồ sơ — chủ sở hữu
+          Thêm hồ sơ — chủ dòng họ
         </button>
       </div>
       <form
@@ -252,7 +252,7 @@ export function MembersPanel(scope: GenealogyScope) {
                 </Notice>
               )}
               <details>
-                <summary>Lưu trữ hồ sơ — chỉ chủ sở hữu</summary>
+                <summary>Lưu trữ hồ sơ — chỉ chủ dòng họ</summary>
                 <Notice>
                   {memberLifecycleBlockReason(detail.data) ??
                     'Lưu trữ là thao tác có thể khôi phục, không xóa vĩnh viễn. Các quan hệ có thể bị ẩn khỏi graph; xác nhận sau khi đã đối chiếu đúng mã người.'}
@@ -452,7 +452,7 @@ function ProposalDetail({
           </details>
           {result.data.status === 'PENDING' && (
             <fieldset disabled={mutation.isPending}>
-              <legend>Quyết định — chỉ chủ sở hữu</legend>
+              <legend>Quyết định — chỉ chủ dòng họ</legend>
               <label>
                 Lý do quyết định
                 <textarea

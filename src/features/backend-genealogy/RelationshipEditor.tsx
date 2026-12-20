@@ -339,9 +339,9 @@ export function RelationshipEditor({
         <label>
           Cách gửi
           <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
-            <option value="proposal">Đề xuất để chủ sở hữu duyệt</option>
+            <option value="proposal">Đề xuất để chủ dòng họ duyệt</option>
             <option value="direct" disabled={!isOwner}>
-              Lưu trực tiếp — chỉ chủ sở hữu
+              Lưu trực tiếp — chỉ chủ dòng họ
             </option>
           </select>
         </label>

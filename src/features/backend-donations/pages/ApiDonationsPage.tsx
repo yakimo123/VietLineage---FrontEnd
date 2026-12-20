@@ -522,7 +522,7 @@ export function ApiDonationsPage() {
                       description={
                         owner
                           ? 'Bấm “Tạo đợt đóng góp” ở góc trên để mở đợt đầu tiên, ghi rõ mục đích và tài khoản nhận của dòng họ.'
-                          : 'Khi quản trị viên dòng họ mở một đợt đóng góp, đợt đó sẽ hiện ở đây.'
+                          : 'Khi chủ dòng họ mở một đợt đóng góp, đợt đó sẽ hiện ở đây.'
                       }
                     />
                   </div>
@@ -727,8 +727,8 @@ export function ApiDonationsPage() {
                 <p className="donation-ledger-footnote">
                   <LockKeyhole size={14} aria-hidden="true" />
                   {owner
-                    ? 'Chỉ quản trị viên dòng họ xem được toàn bộ sổ. Xem giao dịch ngân hàng để xử lý các khoản cần đối chiếu.'
-                    : 'Chỉ bạn và quản trị viên dòng họ xem được các khoản đóng góp của bạn.'}
+                    ? 'Chỉ chủ dòng họ xem được toàn bộ sổ. Xem giao dịch ngân hàng để xử lý các khoản cần đối chiếu.'
+                    : 'Chỉ bạn và chủ dòng họ xem được các khoản đóng góp của bạn.'}
                 </p>
               </section>
             </div>

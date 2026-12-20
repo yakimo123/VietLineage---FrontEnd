@@ -574,7 +574,7 @@ function TreeMaintenance({
       <div className="native-stack">
         <p className="bw-help">
           Một dòng họ có thể có nhiều cây. Quyền tạo/xóa vẫn được backend kiểm tra; giao diện không
-          tự cấp quyền chủ sở hữu.
+          tự cấp quyền chủ dòng họ.
         </p>
         <form
           className="native-form"
@@ -697,9 +697,9 @@ function BackendAvailability() {
       <div className="native-card">
         <h3>Quyền truy cập & chính sách vận hành</h3>
         <p>
-          Backend hiện phân quyền theo chủ sở hữu và thành viên. Không tự quy đổi Clan Manager thành
-          chủ dòng họ. Chia sẻ website, tiếp nhận phản ánh, ngân hàng và chứng từ có thể bị khóa bởi
-          chính sách máy chủ.
+          Backend hiện phân quyền theo chủ dòng họ và thành viên. Không tự quy đổi Clan Manager
+          thành chủ dòng họ. Chia sẻ website, tiếp nhận phản ánh, ngân hàng và chứng từ có thể bị
+          khóa bởi chính sách máy chủ.
         </p>
       </div>
       <div className="native-card">

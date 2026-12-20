@@ -160,7 +160,7 @@ export function ApiFamilyRecordsPage() {
             description={
               isOwner
                 ? 'Hãy tạo cây gia phả đầu tiên ở trang Cây gia phả.'
-                : 'Quản trị viên dòng họ chưa tạo cây gia phả nào.'
+                : 'Chủ dòng họ chưa tạo cây gia phả nào.'
             }
           />
         </div>
@@ -1263,8 +1263,8 @@ function PrivacyTab({
         </p>
         {!owner && !mine && (
           <p className="muted">
-            Chỉ chính người trong hồ sơ (đã liên kết tài khoản) hoặc quản trị viên dòng họ mới gửi
-            được yêu cầu này.
+            Chỉ chính người trong hồ sơ (đã liên kết tài khoản) hoặc chủ dòng họ mới gửi được yêu
+            cầu này.
           </p>
         )}
       </div>
@@ -1305,7 +1305,7 @@ function PrivacyTab({
                     quan cần xem lại.
                   </p>
                 )}
-                {item.status === 'PENDING' && <p>Đang chờ quản trị viên dòng họ xem xét.</p>}
+                {item.status === 'PENDING' && <p>Đang chờ chủ dòng họ xem xét.</p>}
                 {owner && item.status !== 'COMPLETED' && (
                   <div className="fr-proposal-footer">
                     <button

@@ -349,7 +349,7 @@ function LinksSection({ onDone }: { onDone: (text: string) => void }) {
       <SectionHeading
         icon={<Link2 size={21} aria-hidden="true" />}
         title="Hồ sơ của bạn trong gia phả"
-        text="Quản trị viên dòng họ có thể liên kết tài khoản với hồ sơ của bạn; liên kết chỉ có hiệu lực khi bạn xác nhận."
+        text="Chủ dòng họ có thể liên kết tài khoản với hồ sơ của bạn; liên kết chỉ có hiệu lực khi bạn xác nhận."
       />
       {!clan ? (
         <p className="muted">Chọn một dòng họ ở thanh bên để xem các liên kết hồ sơ.</p>
@@ -423,7 +423,7 @@ function TreeLinks({
             <Link to="/administration/permissions">Thành viên &amp; phân quyền</Link>.
           </>
         ) : (
-          'Nếu bạn có tên trong cây, hãy nhờ quản trị viên dòng họ gửi liên kết.'
+          'Nếu bạn có tên trong cây, hãy nhờ chủ dòng họ gửi liên kết.'
         )}
       </p>
     );

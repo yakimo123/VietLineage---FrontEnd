@@ -80,8 +80,8 @@ export function ApiSettingsPage() {
         <div className="privacy-demo-notice">
           <Info size={18} aria-hidden="true" />
           <p>
-            Bạn đang xem các quy ước do quản trị viên dòng họ thiết lập. Nếu thấy chưa đúng với gia
-            đình mình, hãy gửi phản ánh để quản trị viên điều chỉnh.
+            Bạn đang xem các quy ước do chủ dòng họ thiết lập. Nếu thấy chưa đúng với gia đình mình,
+            hãy gửi phản ánh để quản trị viên điều chỉnh.
           </p>
         </div>
       )}
@@ -465,14 +465,14 @@ function TransferOwnershipSection({ onHanded }: { onHanded: (to: string) => void
         </span>
         <div>
           <h2>Bàn giao quyền chủ dòng họ</h2>
-          <p>Chuyển giao quyền chủ sở hữu cho một thành viên khác đang hoạt động trong dòng họ.</p>
+          <p>Chuyển giao quyền chủ dòng họ cho một thành viên khác đang hoạt động trong dòng họ.</p>
         </div>
       </div>
 
       {!open ? (
         <div className="api-transfer-collapsed">
           <p className="muted">
-            Chỉ thực hiện thao tác này khi bạn muốn chuyển giao toàn bộ quyền chủ sở hữu và điều
+            Chỉ thực hiện thao tác này khi bạn muốn chuyển giao toàn bộ quyền chủ dòng họ và điều
             hành dòng họ cho người kế nhiệm.
           </p>
           <button
@@ -487,9 +487,9 @@ function TransferOwnershipSection({ onHanded }: { onHanded: (to: string) => void
         <div className="api-transfer-stack">
           <div className="api-transfer-warning" role="note">
             <p>
-              <strong>Lưu ý quan trọng:</strong> Sau khi bàn giao thành công, quyền chủ sở hữu dòng
-              họ <strong>{clan.name}</strong> sẽ thuộc về tài khoản nhận bàn giao và bạn sẽ không
-              thể tự hoàn tác thao tác này.
+              <strong>Lưu ý quan trọng:</strong> Sau khi bàn giao thành công, quyền chủ dòng họ{' '}
+              <strong>{clan.name}</strong> sẽ thuộc về tài khoản nhận bàn giao và bạn sẽ không thể
+              tự hoàn tác thao tác này.
             </p>
           </div>
 
@@ -912,8 +912,7 @@ function TreeSettingsForm({
         )}
         {!owner && (
           <p className="muted api-settings-readonly">
-            <Badge tone="neutral">Chỉ xem</Badge> Quản trị viên dòng họ thay đổi được các quy ước
-            này.
+            <Badge tone="neutral">Chỉ xem</Badge> Chủ dòng họ thay đổi được các quy ước này.
           </p>
         )}
       </section>

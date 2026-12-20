@@ -155,7 +155,7 @@ function EvidenceEditor({
         </label>
         <ResultError error={mutation.error} />
         <button type="submit" className="button button-primary">
-          Lưu nguồn — chủ sở hữu
+          Lưu nguồn — chủ dòng họ
         </button>
       </fieldset>
     </form>
@@ -248,7 +248,7 @@ function EvidenceFile({
             }
             onClick={() => mutation.mutate('upload')}
           >
-            Tải & verify — chủ sở hữu
+            Tải & verify — chủ dòng họ
           </button>
           {evidence.fileState === 'UPLOAD_ISSUED' && (
             <button

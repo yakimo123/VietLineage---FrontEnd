@@ -500,8 +500,7 @@ export function PrivacyRequestDialog({
   const [agreed, setAgreed] = useState(false);
   const send = useMutation({
     mutationFn: () => repository.requestPrivacy(treeId, person.id, reason.trim()),
-    onSuccess: () =>
-      onSaved('Đã gửi yêu cầu. Quản trị viên dòng họ sẽ xem xét trước khi xóa thông tin.'),
+    onSuccess: () => onSaved('Đã gửi yêu cầu. Chủ dòng họ sẽ xem xét trước khi xóa thông tin.'),
   });
   return (
     <RecordDialog

@@ -110,7 +110,7 @@ export function WorkspaceProblem({
   const description =
     customDescription ??
     (kind === 'denied'
-      ? 'Mỗi dòng họ tự quản lý quyền truy cập. Hãy nhờ quản trị viên dòng họ thêm bạn làm thành viên.'
+      ? 'Mỗi dòng họ tự quản lý quyền truy cập. Hãy nhờ chủ dòng họ thêm bạn làm thành viên.'
       : kind === 'missing'
         ? 'Có thể dữ liệu đã bị xóa, hoặc bạn chưa là thành viên của dòng họ này.'
         : kind === 'outage'

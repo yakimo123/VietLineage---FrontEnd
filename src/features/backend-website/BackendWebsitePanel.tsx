@@ -30,7 +30,7 @@ export function BackendWebsitePanel({ clanId, identity }: { clanId: number; iden
   return (
     <div className="bc-panel">
       <div className="bc-notice">
-        Không gian kể chuyện của dòng họ. Chủ sở hữu quản lý nội dung; thành viên đọc những bài đã
+        Không gian kể chuyện của dòng họ. Chủ dòng họ quản lý nội dung; thành viên đọc những bài đã
         xuất bản trong phạm vi được cấp quyền.
         <details>
           <summary>Phạm vi chia sẻ hiện có</summary>
@@ -118,7 +118,7 @@ function WebsiteCreate({ clanId, onCreated }: { clanId: number; onCreated: () =>
     <section className="bc-card">
       <h3>Đề nghị tạo website dòng họ</h3>
       <p className="bc-help">
-        404 có thể do chưa có website hoặc chưa được cấp quyền. Máy chủ vẫn kiểm tra chủ sở hữu khi
+        404 có thể do chưa có website hoặc chưa được cấp quyền. Máy chủ vẫn kiểm tra chủ dòng họ khi
         tạo. Website mới luôn là bản nháp nội bộ.
       </p>
       <form

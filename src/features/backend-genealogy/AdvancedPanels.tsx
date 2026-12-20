@@ -42,7 +42,7 @@ export function AccountLinksPanel(scope: GenealogyScope) {
     <div className="bg-stack">
       <h3>Liên kết tài khoản ↔ hồ sơ</h3>
       <Notice>
-        Chủ sở hữu đề nghị liên kết. Chỉ tài khoản đích xác nhận cho chính mình; nhận lời mời dòng
+        Chủ dòng họ đề nghị liên kết. Chỉ tài khoản đích xác nhận cho chính mình; nhận lời mời dòng
         họ không đồng nghĩa đã liên kết hồ sơ, và không tự cấp quyền thêm cây.
       </Notice>
       <form
@@ -53,7 +53,7 @@ export function AccountLinksPanel(scope: GenealogyScope) {
         }}
       >
         <fieldset disabled={mutation.isPending}>
-          <legend>Đề nghị liên kết — chủ sở hữu</legend>
+          <legend>Đề nghị liên kết — chủ dòng họ</legend>
           <div className="bg-fields">
             <label>
               Mã hồ sơ gia phả
@@ -224,7 +224,7 @@ export function PrivacyPanel(scope: GenealogyScope) {
     <div className="bg-stack">
       <h3>Quyền riêng tư hồ sơ</h3>
       <Notice>
-        Yêu cầu cần chủ sở hữu hoặc liên kết tự thân đã xác nhận. Xử lý gỡ định danh là thao tác
+        Yêu cầu cần chủ dòng họ hoặc liên kết tự thân đã xác nhận. Xử lý gỡ định danh là thao tác
         không thể hoàn tác bằng FE; đồ thị và dữ liệu tuân thủ có thể được giữ lại. Không được gọi
         trạng thái chờ / manual review là hoàn tất.
       </Notice>
@@ -318,7 +318,7 @@ export function PrivacyPanel(scope: GenealogyScope) {
           }}
         >
           <fieldset disabled={process.isPending || submit.isPending}>
-            <legend>Xử lý yêu cầu #{record.id} — chủ sở hữu</legend>
+            <legend>Xử lý yêu cầu #{record.id} — chủ dòng họ</legend>
             <p>
               Hồ sơ #{record.memberId}; request v{record.version}; hồ sơ v{record.memberVersion}.
               Kiểm tra các bản sao, liên kết, bằng chứng và phạm vi trước khi tiếp tục.
@@ -404,7 +404,7 @@ export function SiblingOrdersPanel(scope: GenealogyScope) {
       <h3>Thứ bậc anh chị em có nguồn</h3>
       <Notice>
         Thứ bậc được ghi trong cùng một nhóm cha/mẹ, không tự suy từ cách xưng hô hoặc năm sinh chưa
-        rõ. Ghi trực tiếp thuộc quyền chủ sở hữu.
+        rõ. Ghi trực tiếp thuộc quyền chủ dòng họ.
       </Notice>
       <form
         className="bg-card"
@@ -611,7 +611,7 @@ function SettingsForm({
       }}
     >
       <fieldset disabled={mutation.isPending}>
-        <legend>Chỉnh quy tắc — chủ sở hữu · v{tree.version}</legend>
+        <legend>Chỉnh quy tắc — chủ dòng họ · v{tree.version}</legend>
         <div className="bg-fields">
           {settings.map((s) => (
             <label key={s.field}>

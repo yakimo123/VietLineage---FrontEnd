@@ -83,7 +83,7 @@ function Reports({
         {(
           [
             ['mine', 'Phản ánh của tôi'],
-            ['queue', 'Hàng đợi chủ sở hữu'],
+            ['queue', 'Hàng đợi chủ dòng họ'],
             ['create', 'Gửi phản ánh'],
           ] as const
         ).map(([key, label]) => (
@@ -117,7 +117,7 @@ function Reports({
           <p>
             {tab === 'mine'
               ? 'Danh sách phản ánh cá nhân trên toàn tài khoản của bạn.'
-              : 'Chỉ chủ sở hữu dòng họ mới có quyền mở hàng đợi phản ánh này.'}
+              : 'Chỉ chủ dòng họ mới có quyền mở hàng đợi phản ánh này.'}
           </p>
           <label>
             Lọc trạng thái
@@ -357,7 +357,7 @@ function CreateReportForm({ clanId, saved }: { clanId: number; saved: () => Prom
             checked={concernsOwner}
             onChange={(event) => setConcernsOwner(event.target.checked)}
           />
-          Phản ánh có liên quan đến chủ sở hữu dòng họ
+          Phản ánh có liên quan đến chủ dòng họ
         </label>
         <p>
           Gửi lại cùng nội dung sẽ không tạo phản ánh trùng lặp. Phản ánh không tự động thực hiện
@@ -413,7 +413,7 @@ function ReportViewer({
             {reasonLabels[data.submittedContent.reasonCode] ?? data.submittedContent.reasonCode}
           </p>
           <p style={{ whiteSpace: 'pre-wrap' }}>{data.submittedContent.description}</p>
-          <p>Liên quan chủ sở hữu: {data.submittedContent.concernsOwner ? 'Có' : 'Không'}</p>
+          <p>Liên quan chủ dòng họ: {data.submittedContent.concernsOwner ? 'Có' : 'Không'}</p>
         </div>
       )}
       {data.outcomeCode && <p>Kết quả: {outcomeLabels[data.outcomeCode]}</p>}

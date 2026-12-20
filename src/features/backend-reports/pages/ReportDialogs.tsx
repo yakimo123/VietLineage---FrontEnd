@@ -244,7 +244,7 @@ export function ReportDialog({
       icon={<Flag size={24} />}
       eyebrow="Cùng gìn giữ thông tin chính xác"
       title="Gửi phản ánh"
-      intro="Báo điều bạn thấy chưa đúng để quản trị viên dòng họ kiểm tra. Phản ánh không tự sửa hồ sơ hay cây gia phả."
+      intro="Báo điều bạn thấy chưa đúng để chủ dòng họ kiểm tra. Phản ánh không tự sửa hồ sơ hay cây gia phả."
       busy={send.isPending}
       onClose={() => (closed ? exit.requestClose() : confirmDiscard(exit.requestClose))}
     >
@@ -414,7 +414,7 @@ export function ReportDialog({
             }
             description={
               closed
-                ? 'Kênh tiếp nhận phản ánh của VietLineage chưa được phê duyệt nên phản ánh chưa thể gửi. Chưa có gì được ghi lại; bạn có thể báo trực tiếp với quản trị viên dòng họ.'
+                ? 'Kênh tiếp nhận phản ánh của VietLineage chưa được phê duyệt nên phản ánh chưa thể gửi. Chưa có gì được ghi lại; bạn có thể báo trực tiếp với chủ dòng họ.'
                 : uncertain(send.error)
                   ? 'Kết nối bị gián đoạn hoặc hệ thống đang bận nên chưa nhận được xác nhận. Hãy bấm “Gửi phản ánh” lại: lần gửi lặp được nhận ra nên phản ánh không bị ghi hai lần.'
                   : sendProblem(send.error)

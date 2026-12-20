@@ -92,7 +92,7 @@ export function ApiTreeListPage() {
           description={
             owner
               ? 'Lập cây đầu tiên, rồi thêm hồ sơ các đời và nối quan hệ cha mẹ, hôn phối.'
-              : 'Quản trị viên dòng họ sẽ lập cây gia phả. Khi có cây, bạn sẽ thấy ở đây.'
+              : 'Chủ dòng họ sẽ lập cây gia phả. Khi có cây, bạn sẽ thấy ở đây.'
           }
           action={
             owner ? (

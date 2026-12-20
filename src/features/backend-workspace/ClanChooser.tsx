@@ -155,7 +155,7 @@ export function ClanOnboarding({ compact = false }: { compact?: boolean }) {
           <KeyRound size={22} />
         </span>
         <strong>Nhập mã lời mời</strong>
-        <small>Quản trị viên dòng họ gửi mã mời tới email của bạn.</small>
+        <small>Chủ dòng họ gửi mã mời tới email của bạn.</small>
       </Link>
       <Link className="clan-onboarding-card" to="/join?tab=create">
         <span className="clan-onboarding-icon" aria-hidden="true">

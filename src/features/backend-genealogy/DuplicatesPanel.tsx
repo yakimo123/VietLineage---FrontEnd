@@ -52,8 +52,8 @@ export function DuplicatesPanel(scope: GenealogyScope) {
     <div className="bg-stack">
       <h3>Rà soát hồ sơ có thể trùng</h3>
       <Notice>
-        Chỉ chủ sở hữu được rà soát. Điểm xếp hạng không phải xác suất cùng người; cùng tên không đủ
-        để hợp nhất. Xác nhận gợi ý và hợp nhất là hai thao tác tách biệt, luôn cần đối chiếu dữ
+        Chỉ chủ dòng họ được rà soát. Điểm xếp hạng không phải xác suất cùng người; cùng tên không
+        đủ để hợp nhất. Xác nhận gợi ý và hợp nhất là hai thao tác tách biệt, luôn cần đối chiếu dữ
         kiện.
       </Notice>
       <form
@@ -237,7 +237,7 @@ function MergePanel({
   });
   return (
     <section className="bg-card bg-danger-zone">
-      <h4>Hợp nhất thủ công — chủ sở hữu</h4>
+      <h4>Hợp nhất thủ công — chủ dòng họ</h4>
       <Notice>
         Đích giữ lại: #{targetId}. Nguồn được hợp nhất: #{sourceId}. Mặc định giữ trường của đích;
         không tự chọn ưu tiên từ tên giống nhau. Chỉ tiếp tục nếu bản dự kiến đúng và các xung đột

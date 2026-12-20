@@ -88,4 +88,4 @@ export function EventPagination({
   );
 }
 export const ownerNote =
-  'Chỉ chủ sở hữu dòng họ mới có quyền quản lý mục này; hệ thống kiểm tra quyền trên từng thao tác.';
+  'Chỉ chủ dòng họ mới có quyền quản lý mục này; hệ thống kiểm tra quyền trên từng thao tác.';

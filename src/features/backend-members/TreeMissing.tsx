@@ -14,7 +14,7 @@ export function TreeMissing({ title, description }: { title: string; description
         description={
           isOwner
             ? 'Tạo cây gia phả đầu tiên rồi bổ sung hồ sơ thành viên.'
-            : 'Quản trị viên dòng họ chưa tạo cây gia phả. Nội dung sẽ xuất hiện khi cây được tạo.'
+            : 'Chủ dòng họ chưa tạo cây gia phả. Nội dung sẽ xuất hiện khi cây được tạo.'
         }
         action={
           isOwner ? (

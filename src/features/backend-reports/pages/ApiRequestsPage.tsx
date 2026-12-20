@@ -357,7 +357,7 @@ function ProposalCard({
         </div>
       )}
       <div className="requests-card-footer">
-        <span>Chỉ bạn và quản trị viên dòng họ thấy đề xuất này.</span>
+        <span>Chỉ bạn và chủ dòng họ thấy đề xuất này.</span>
         {memberTarget && (
           <Link className="button button-secondary" to={`/members/${memberTarget}`}>
             Xem hồ sơ

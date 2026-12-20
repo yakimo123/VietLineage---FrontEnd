@@ -98,7 +98,7 @@ function ScopedGenealogy(props: GenealogyScope) {
       </div>
       <p className="bg-footer">
         Quyền đọc/ghi do BE kiểm tra cho mỗi yêu cầu. Vai trò trên giao diện không thay thế quyền
-        chủ sở hữu; không có dữ liệu mẫu thay thế khi máy chủ từ chối.
+        chủ dòng họ; không có dữ liệu mẫu thay thế khi máy chủ từ chối.
       </p>
     </section>
   );

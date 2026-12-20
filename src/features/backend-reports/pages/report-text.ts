@@ -63,7 +63,7 @@ export function availabilityNote(value: Availability) {
   if (value === 'TARGET_UNAVAILABLE')
     return 'Nội dung được phản ánh không còn hiển thị (có thể đã được xóa hoặc ẩn).';
   if (value === 'REVIEW_UNAVAILABLE')
-    return 'Quản trị viên dòng họ đang tạm ngưng nên phản ánh sẽ được xem xét sau.';
+    return 'Chủ dòng họ đang tạm ngưng nên phản ánh sẽ được xem xét sau.';
   return null;
 }
 

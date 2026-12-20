@@ -162,7 +162,7 @@ test('a code that is mistyped, unknown or meant for another account says what to
   await check.click();
   await expect(input).toHaveValue('AAAAAAAAAAAA');
   await expect(problem).toHaveText(
-    'Không tìm thấy lời mời với mã này. Kiểm tra lại từng ký tự hoặc xin mã mới từ quản trị viên dòng họ.',
+    'Không tìm thấy lời mời với mã này. Kiểm tra lại từng ký tự hoặc xin mã mới từ chủ dòng họ.',
   );
   await input.fill('BBBBBBBBBBBB');
   await check.click();
@@ -199,7 +199,7 @@ test('a refused join keeps the invitation; declining it sends one answer and say
   await dialog.getByRole('checkbox').check();
   await dialog.getByRole('button', { name: 'Xác nhận tham gia', exact: true }).click();
   await expect(dialog.getByRole('alert')).toHaveText(
-    'Lời mời đã hết hạn hoặc đã được dùng. Hãy xin quản trị viên dòng họ gửi mã mới.',
+    'Lời mời đã hết hạn hoặc đã được dùng. Hãy xin chủ dòng họ gửi mã mới.',
   );
   await expect(page).toHaveURL(/\/join\?code=/);
   await dialog.getByRole('button', { name: 'Đóng hộp thoại', exact: true }).click();
@@ -207,7 +207,7 @@ test('a refused join keeps the invitation; declining it sends one answer and say
 
   await found.getByRole('button', { name: 'Từ chối lời mời', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Đã từ chối lời mời.' })).toHaveText(
-    'Đã từ chối lời mời. Quản trị viên dòng họ có thể gửi lời mời mới khi cần.',
+    'Đã từ chối lời mời. Chủ dòng họ có thể gửi lời mời mới khi cần.',
   );
   await expect(found).toHaveCount(0);
   expect(writes(traffic.writes)).toEqual([

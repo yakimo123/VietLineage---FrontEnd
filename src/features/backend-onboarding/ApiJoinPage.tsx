@@ -58,13 +58,13 @@ type DialogKind = 'accept' | 'create' | null;
 
 function inviteProblem(error: unknown, email: string) {
   if (error instanceof ApiError && error.status === 404)
-    return 'Không tìm thấy lời mời với mã này. Kiểm tra lại từng ký tự hoặc xin mã mới từ quản trị viên dòng họ.';
+    return 'Không tìm thấy lời mời với mã này. Kiểm tra lại từng ký tự hoặc xin mã mới từ chủ dòng họ.';
   if (error instanceof ApiError && error.status === 403)
     return `Lời mời này không dành cho tài khoản ${email}. Hãy đăng nhập bằng đúng email đã được mời.`;
   if (error instanceof ApiError && error.status === 409)
     return 'Tài khoản của bạn đã có trong dòng họ này (đang hoạt động hoặc đang chờ xác nhận).';
   if (error instanceof ApiError && error.status === 400)
-    return 'Lời mời đã hết hạn hoặc đã được dùng. Hãy xin quản trị viên dòng họ gửi mã mới.';
+    return 'Lời mời đã hết hạn hoặc đã được dùng. Hãy xin chủ dòng họ gửi mã mới.';
   return error instanceof Error ? error.message : 'Chưa kiểm tra được mã mời. Vui lòng thử lại.';
 }
 
@@ -98,7 +98,7 @@ function JoinScreen() {
     mutationFn: (value: string) => backendClanRepository.respondInvitation(value, 'decline'),
     onSuccess: () => {
       lookup.reset();
-      setNotice('Đã từ chối lời mời. Quản trị viên dòng họ có thể gửi lời mời mới khi cần.');
+      setNotice('Đã từ chối lời mời. Chủ dòng họ có thể gửi lời mời mới khi cần.');
     },
   });
   const checkCode = (value: string) => {
@@ -249,8 +249,8 @@ function JoinScreen() {
               </span>
               <h2>Tham gia bằng mã mời</h2>
               <p>
-                Quản trị viên dòng họ gửi mã gồm 12 chữ và số tới email <strong>{email}</strong>.
-                Nhập mã để xem lời mời.
+                Chủ dòng họ gửi mã gồm 12 chữ và số tới email <strong>{email}</strong>. Nhập mã để
+                xem lời mời.
               </p>
             </div>
             <form

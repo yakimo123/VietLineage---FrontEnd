@@ -14,7 +14,7 @@ export type PartnershipState = NonNullable<RelationshipInput['partnershipState']
 export type ParentageKind = NonNullable<RelationshipInput['parentageKind']>;
 export type ParentRole = 'FATHER' | 'MOTHER';
 
-export const DEFAULT_RELATION_SOURCE = 'Quản trị viên dòng họ ghi nhận';
+export const DEFAULT_RELATION_SOURCE = 'Chủ dòng họ ghi nhận';
 
 export const partnershipStates: PartnershipState[] = [
   'ACTIVE',
