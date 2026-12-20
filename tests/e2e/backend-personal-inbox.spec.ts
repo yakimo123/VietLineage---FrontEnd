@@ -189,7 +189,7 @@ test('an accepted backup opens a case from the notice without changing the candi
   await go(page, '/notifications');
   await page.getByRole('button', { name: 'Xem chi tiết', exact: true }).click();
   await page.getByRole('link', { name: 'Mở hồ sơ chuyển giao' }).click();
-  const form = page.getByRole('dialog', { name: 'Mở hồ sơ chuyển giao quyền dự phòng' });
+  const form = page.getByRole('dialog', { name: 'Yêu cầu khôi phục quyền quản lý' });
   await expect(page.getByRole('dialog')).toHaveCount(1);
   await expect(form.getByLabel('Chọn người kế nhiệm theo chỉ định')).toHaveValue(String(me));
   await expect(form.getByLabel('Chọn người kế nhiệm theo chỉ định')).toBeDisabled();

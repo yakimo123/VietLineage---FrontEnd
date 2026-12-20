@@ -35,13 +35,20 @@ async function request(clanId: number, suffix = '', options?: RequestInit) {
 }
 export const inactivityRepository = {
   get: (clanId: number) => request(clanId),
-  configure: (clanId: number, inactiveDays: number, graceDays: number, expectedVersion: number) =>
+  configure: (
+    clanId: number,
+    inactiveDays: number,
+    graceDays: number,
+    expectedVersion: number,
+    candidateUserId: number,
+  ) =>
     request(clanId, '', {
       method: 'PUT',
       body: JSON.stringify({
         inactiveDays: days.parse(inactiveDays),
         graceDays: days.parse(graceDays),
         expectedVersion: version.parse(expectedVersion),
+        candidateUserId: id.parse(candidateUserId),
       }),
     }),
   consent: (clanId: number, accept: boolean, expectedVersion: number) =>

@@ -1,6 +1,8 @@
 # Kế nhiệm do không hoạt động
 
-Owner mở **Quản lý → Kế nhiệm dòng họ** (`/succession`). Panel **Chuyển quyền khi chủ dòng họ không hoạt động** nhận hai số ngày nguyên 1–36.500, không điền mặc định. Owner phải chỉ định người kế nhiệm chính toàn họ và người nhận đồng ý chỉ định trước. Lưu thời hạn yêu cầu thêm một lần đồng ý riêng của người nhận qua **Thông báo → Xem chi tiết**.
+Owner mở **Quản lý → Kế nhiệm dòng họ** (`/succession`), chọn người nhận và nhập hai số ngày nguyên 1–36.500, rồi bấm **Gửi đề nghị kế nhiệm**. Không cần tạo chỉ định và chờ chấp nhận trước. Người nhận đọc đề nghị trong **Thông báo → Xem chi tiết**, đồng ý một lần. Chủ họ quản lý ở trang Kế nhiệm; thông báo của chủ họ chỉ xem và dẫn về trang này.
+
+Biểu mẫu giải thích hai thời hạn bằng ví dụ 30 + 7 ngày. Có tiến trình, sửa đề nghị, tắt và check-in sau khi đã được chấp nhận. Bàn giao trực tiếp dẫn tới Cài đặt; hồ sơ xét duyệt đặt dưới tiêu đề **Khôi phục quyền quản lý qua hội đồng**. Gửi lại thay bản chỉ định toàn họ, bỏ backup cũ và vô hiệu hóa hồ sơ khôi phục đang mở; biểu mẫu nêu rõ điều này.
 
 Trình tự: đồng ý cấu hình → theo dõi hoạt động → đủ số ngày không hoạt động thì cảnh báo → chờ đủ số ngày đã chọn → tự chuyển quyền nếu vẫn hợp lệ. Owner trở lại hủy thời gian chờ. Có nút check-in và tắt; người nhận được rút đồng ý. Đổi thời hạn cần đồng ý lại. Thời hạn phản đối 14 ngày trong hồ sơ kế nhiệm cũ không thay đổi.
 

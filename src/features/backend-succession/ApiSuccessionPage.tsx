@@ -303,31 +303,23 @@ function ApiSuccessionPageContent() {
             <i aria-hidden="true">•</i>
             <span>{clan.name}</span>
           </div>
-          <h1>Kế nhiệm & chuyển giao dự phòng</h1>
+          <h1>Kế nhiệm khi chủ dòng họ không hoạt động</h1>
           <p>
-            Bản chỉ định ghi trước người kế nhiệm. Hồ sơ ghi lại đề nghị chuyển giao và minh chứng
-            riêng tư. Hội đồng đương nhiệm kiểm tra hồ sơ trước thời hạn phản đối 14 ngày.
+            Gửi người nhận đề nghị cùng hai thời hạn. Khi họ đồng ý, hệ thống theo dõi hoạt động và
+            tự chuyển quyền nếu bạn vắng mặt qua cả hai thời hạn.
           </p>
-        </div>
-        <div className="inline-actions">
-          <button
-            type="button"
-            className="button button-primary"
-            onClick={() =>
-              setOpenCreateModal({
-                open: true,
-                initialBranchId: tab === 'designation' ? selectedScopeBranchId : null,
-                initialPlan: tab === 'designation' ? designationQuery.data : undefined,
-              })
-            }
-          >
-            <Plus size={17} aria-hidden="true" />
-            Mở hồ sơ chuyển giao
-          </button>
         </div>
       </header>
 
-      <InactivitySuccessionPanel clanId={clanId} owner />
+      <InactivitySuccessionPanel clanId={clanId} owner options={directory.options} />
+      <p className="muted">
+        Muốn bàn giao ngay khi vẫn đang quản lý?{' '}
+        <Link to="/settings/privacy#transfer-ownership">
+          Bàn giao trực tiếp trong Cài đặt dòng họ
+        </Link>
+        . Phần khôi phục bên dưới dành cho trường hợp cần hội đồng xét duyệt và có thời hạn phản đối
+        14 ngày.
+      </p>
       {pageFeedback && (
         <div className="api-succession-banner is-success" role="status">
           <div className="api-succession-banner-body">
@@ -337,6 +329,23 @@ function ApiSuccessionPageContent() {
         </div>
       )}
 
+      <h2>Khôi phục quyền quản lý qua hội đồng</h2>
+      <div className="inline-actions">
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={() =>
+            setOpenCreateModal({
+              open: true,
+              initialBranchId: tab === 'designation' ? selectedScopeBranchId : null,
+              initialPlan: tab === 'designation' ? designationQuery.data : undefined,
+            })
+          }
+        >
+          <Plus size={17} aria-hidden="true" />
+          Yêu cầu khôi phục quyền quản lý
+        </button>
+      </div>
       <section className="api-succession-policy-strip" aria-label="Tóm tắt quy tắc kế nhiệm">
         <article className="card api-succession-metric">
           <span>
@@ -1518,7 +1527,7 @@ function OpenSuccessionRequestDialog({
   });
 
   return (
-    <AdminDialog title="Mở hồ sơ chuyển giao quyền dự phòng" onClose={onClose}>
+    <AdminDialog title="Yêu cầu khôi phục quyền quản lý" onClose={onClose}>
       <form
         className="api-succession-form"
         onSubmit={(event) => {

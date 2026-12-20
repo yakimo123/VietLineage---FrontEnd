@@ -34,12 +34,26 @@ test('owner sets explicit days, reloads, sees a warning, checks in and disables'
   const rec = recording('owner');
   let row: Record<string, unknown> = { ...empty };
   await serve(page, rec, {
+    'GET /clans/3/member-candidates': answer(200, {
+      userId: 2,
+      fullName: 'Người nhận thử nghiệm',
+      email: 'nominee@example.test',
+      alreadyMember: true,
+      membershipStatus: 'ACTIVE',
+      roleId: null,
+      roleName: null,
+    }),
     ['GET ' + base]: async (route) => {
       await route.fulfill({ json: envelope(200, row) });
     },
     'GET /clans/3/succession/requests': answer(200, paged([])),
     ['PUT ' + base]: async (route, call) => {
-      expect(call.body).toEqual({ inactiveDays: 45, graceDays: 5, expectedVersion: 0 });
+      expect(call.body).toEqual({
+        inactiveDays: 45,
+        graceDays: 5,
+        expectedVersion: 0,
+        candidateUserId: 2,
+      });
       row = { ...enabled, ownerId: rec.meta.user.id };
       await route.fulfill({ json: envelope(200, row) });
     },
@@ -63,11 +77,14 @@ test('owner sets explicit days, reloads, sees a warning, checks in and disables'
   await signIn(page, rec);
   await go(page, '/succession');
   const panel = page.locator('.inactivity-succession-panel');
-  await expect(panel.getByRole('button', { name: 'Lưu cấu hình không hoạt động' })).toBeDisabled();
-  await panel.getByLabel('Số ngày không hoạt động').fill('45');
-  await panel.getByLabel('Số ngày chờ sau cảnh báo').fill('5');
+  await expect(panel.getByRole('button', { name: 'Gửi đề nghị kế nhiệm' })).toBeDisabled();
+  await panel.getByLabel('Sau bao nhiêu ngày tôi không hoạt động thì cảnh báo?').fill('45');
+  await panel.getByLabel('Sau cảnh báo, chờ thêm bao nhiêu ngày trước khi chuyển quyền?').fill('5');
+  await panel.getByLabel('Nhập email thành viên để tra cứu').fill('nominee@example.test');
+  await panel.getByRole('button', { name: 'Tìm email', exact: true }).click();
+  await expect(panel.getByLabel('Người nhận quyền kế nhiệm')).toHaveValue('2');
   await panel.getByRole('checkbox').check();
-  await panel.getByRole('button', { name: 'Lưu cấu hình không hoạt động' }).click();
+  await panel.getByRole('button', { name: 'Gửi đề nghị kế nhiệm' }).click();
   await expect(panel).toContainText('Chờ người kế nhiệm đồng ý');
   await go(page, '/dashboard');
   row = {
@@ -119,7 +136,7 @@ test('nominee explicitly accepts and withdraws automatic transfer from inbox', a
       holderUserId: 1,
       primaryUserId: rec.meta.user.id,
       backupUserId: null,
-      primaryAccepted: true,
+      primaryAccepted: false,
       backupAccepted: false,
       revoked: false,
       requiredConfirmations: 2,
@@ -140,7 +157,8 @@ test('nominee explicitly accepts and withdraws automatic transfer from inbox', a
   await page.getByRole('button', { name: 'Xem chi tiết', exact: true }).click();
   const panel = page.locator('.inactivity-succession-panel');
   await expect(panel).toContainText('45 ngày');
-  await expect(panel.getByRole('button', { name: 'Lưu cấu hình không hoạt động' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Đồng ý chỉ định', exact: true })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Gửi đề nghị kế nhiệm' })).toHaveCount(0);
   await panel.getByRole('button', { name: 'Đồng ý nhận quyền tự động', exact: true }).click();
   await expect(panel).toContainText('Đang theo dõi hoạt động');
   await panel
