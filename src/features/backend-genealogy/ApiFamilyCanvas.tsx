@@ -455,7 +455,7 @@ export function ApiFamilyCanvas({
               type="button"
               data-motion-key={`p:${node.id}`}
               data-person-id={node.id}
-              className={`tree-person api-tree-person${focused ? ' tree-person--focus' : ''}${
+              className={`tree-person api-tree-person${zoom < 0.7 ? ' is-name-only' : ''}${focused ? ' tree-person--focus' : ''}${
                 deceased ? ' is-deceased' : ''
               }${node.archived ? ' is-archived' : ''}${isKinshipA ? ' is-kinship-a' : ''}${isKinshipB ? ' is-kinship-b' : ''}${
                 related.has(node.id) ? ' is-related' : ''
@@ -466,12 +466,18 @@ export function ApiFamilyCanvas({
                 left: x,
                 top: y,
                 width: cardWidth,
+                ...(zoom < 0.7
+                  ? ({
+                      '--compact-name': Math.min((cardHeight - 10) / 2.2, 12 / zoom) + 'px',
+                    } as React.CSSProperties)
+                  : {}),
                 height: cardHeight,
                 ...vars({
                   ...(growing ? { row: depth } : {}),
                   ...(lineOrder !== undefined ? { 'bloodline-order': lineOrder } : {}),
                 }),
               }}
+              title={zoom < 0.7 ? node.fullName : undefined}
               aria-pressed={focused}
               onClick={() => {
                 onSelect(node.id);

@@ -317,6 +317,8 @@ test('a tree too large to read opens on three generations and the reader’s own
   await expect(branch('Mở nhánh của Trần Văn Nhánh 7: 30 người')).toBeVisible();
   // The minimap shows where the window is on the whole drawing.
   const minimap = page.locator('.api-tree-minimap');
+  await expect(minimap).toBeHidden();
+  await page.getByRole('button', { name: 'Mở bản đồ cây' }).click();
   await expect(minimap).toBeVisible();
   const mapBox = (await minimap.boundingBox())!;
   expect([Math.round(mapBox.width), Math.round(mapBox.height)]).toEqual([160, 100]);
@@ -430,7 +432,7 @@ test('a wide tree that folding would barely shorten opens whole, as on the Họ 
   await expect(page.getByRole('button', { name: 'Thu gọn về 3 đời đầu', exact: true })).toHaveCount(
     0,
   );
-  await expect(page.locator('.api-tree-minimap')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mở bản đồ cây' })).toBeVisible();
   expect(traffic.writes).toEqual([]);
   expect(traffic.misses).toEqual([]);
 });

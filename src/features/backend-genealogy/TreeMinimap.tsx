@@ -41,8 +41,24 @@ export function TreeMinimap({
   focusId: number | null;
 }) {
   const [view, setView] = useState<View | null>(null);
-  const [userExpanded, setUserExpanded] = useState<boolean | null>(null);
-  const expanded = userExpanded ?? layout.people.length >= 16;
+  const preference = 'vietlineage:minimap';
+  const [userExpanded, setExpanded] = useState<boolean | null>(() => {
+    try {
+      const value = localStorage.getItem(preference);
+      return value === 'open' ? true : value === 'closed' ? false : null;
+    } catch {
+      return null;
+    }
+  });
+  const setUserExpanded = (value: boolean) => {
+    setExpanded(value);
+    try {
+      localStorage.setItem(preference, value ? 'open' : 'closed');
+    } catch {
+      /* unavailable in private sessions */
+    }
+  };
+  const expanded = userExpanded ?? (window.innerHeight >= 800 && layout.people.length >= 16);
   useEffect(() => {
     const host = viewport.current;
     if (!host) return;

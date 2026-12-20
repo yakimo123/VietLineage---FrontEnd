@@ -1,3 +1,23 @@
+.api-tree-canvas .api-tree-person.is-name-only {
+  padding: 4px;
+  justify-content: center;
+  text-align: center;
+  gap: 0;
+}
+.api-tree-person.is-name-only > :not(.tree-person-copy):not(.api-tree-kinship-tag),
+.api-tree-person.is-name-only .tree-person-copy > :not(strong) {
+  display: none;
+}
+.api-tree-canvas .api-tree-person.is-name-only .tree-person-copy strong {
+  font-size: var(--compact-name);
+  line-height: 1.1;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
 /* Server family graph drawn with the Stitch tree look (cards, hearts, lineage lines). */
 /* The tag name in “div.”, “button.” rules below is deliberate: genealogy.css styles the same element
    with one class, and which file loads last differs between the dev server and the built site. */
@@ -899,6 +919,10 @@ button.api-tree-reference > .avatar {
   width: 100%;
   font-size: 12px;
 }
+.api-tree-page .genealogy-fit,
+.api-tree-page .genealogy-center {
+  min-width: 32px;
+}
 /* “Công cụ” matches the zoom and fit buttons beside it (one toolbar row at 1280×720). */
 .api-tree-tools .more-actions-trigger {
   min-height: 34px;
@@ -908,7 +932,7 @@ button.api-tree-reference > .avatar {
   border-radius: 5px;
   background: white;
   color: #012d1d;
-  font-size: 11px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .api-tree-tools .more-actions-trigger[aria-expanded='true'] {
