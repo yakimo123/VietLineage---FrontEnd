@@ -230,6 +230,10 @@ test('an expired session is renewed over an open dialog, which keeps its text', 
   await page.route('**/api/v1/clans/3/media-albums', (route) =>
     route.request().method() === 'POST' && ++saves === 1 ? refuse(route) : route.fallback(),
   );
+  await page
+    .locator('aside.desktop-sidebar')
+    .getByRole('button', { name: 'Hoạt động dòng họ', exact: true })
+    .click();
   await page.getByRole('link', { name: 'Thư viện di sản', exact: true }).click();
   await page.getByRole('button', { name: 'Tạo album' }).first().click();
   const album = page.getByRole('dialog', { name: 'Tạo album' });
@@ -270,6 +274,10 @@ test('the owner creates an album and adds a picture through signed storage only'
   page,
 }, testInfo) => {
   const { state, traffic, errors } = await open(page, 'owner', { albums: false });
+  await page
+    .locator('aside.desktop-sidebar')
+    .getByRole('button', { name: 'Hoạt động dòng họ', exact: true })
+    .click();
   await page.getByRole('link', { name: 'Thư viện di sản', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Thư viện di sản', exact: true })).toBeVisible();
   await expect(page.getByText('Thư viện chưa có album nào')).toBeVisible();
@@ -421,6 +429,10 @@ test('a member reads and adds pictures but cannot manage the album or others’ 
   page,
 }) => {
   const { traffic, errors } = await open(page, 'member');
+  await page
+    .locator('aside.desktop-sidebar')
+    .getByRole('button', { name: 'Hoạt động dòng họ', exact: true })
+    .click();
   await page.getByRole('link', { name: 'Thư viện di sản', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Tạo album' })).toHaveCount(0);
   await page.getByRole('link', { name: /Giỗ tổ năm 2026/ }).click();

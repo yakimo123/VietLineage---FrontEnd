@@ -101,6 +101,7 @@ export function StitchShell({
   supportText,
   beforeMain,
   outletKey,
+  compactNavigation = false,
   showDonationBell = false,
   unreadNotificationCount,
   children,
@@ -117,6 +118,7 @@ export function StitchShell({
   beforeMain?: ReactNode;
   /** Remounts the routed page when its data scope changes (account, clan). */
   outletKey?: string;
+  compactNavigation?: boolean;
   showDonationBell?: boolean;
   unreadNotificationCount?: number;
   /** Replaces the routed page, e.g. while a server scope is still being chosen. */
@@ -127,6 +129,7 @@ export function StitchShell({
   const [logoutError, setLogoutError] = useState('');
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, string>>({});
+  const [openedGroup, openGroup] = useState<{ key: string; label: string | null } | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const menuRef = useRef<HTMLDialogElement>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -180,7 +183,7 @@ export function StitchShell({
     if (!nav || !glide || !active || !from || from.top === active.offsetTop || !motionAllowed())
       return;
     return glideNavigation(nav, glide, from, active);
-  }, [pathname, navigationKey, collapsedGroups]);
+  }, [pathname, navigationKey, collapsedGroups, openedGroup]);
   useEffect(() => {
     const active = sidebarRef.current?.querySelector<HTMLElement>(
       'nav .nav-item.active:not([hidden] .nav-item)',
@@ -293,8 +296,11 @@ export function StitchShell({
               !inactive &&
               (pathname === to || pathname.startsWith(`${to}/`) || matchesActiveOn(activeOn)),
           );
-          const expanded =
-            !(label in collapsedGroups) || (current && collapsedGroups[label] !== locationKey);
+          const expanded = compactNavigation
+            ? openedGroup?.key === locationKey
+              ? openedGroup.label === label
+              : current || (pathname === '/dashboard' && label === 'Gia phả')
+            : !(label in collapsedGroups) || (current && collapsedGroups[label] !== locationKey);
           return (
             <div className="sidebar-group" key={label}>
               <button
@@ -304,12 +310,14 @@ export function StitchShell({
                 aria-controls={panelId}
                 data-current={current}
                 onClick={() =>
-                  setCollapsedGroups((previous) => {
-                    const next = { ...previous };
-                    if (expanded) next[label] = locationKey;
-                    else delete next[label];
-                    return next;
-                  })
+                  compactNavigation
+                    ? openGroup({ key: locationKey, label: expanded ? null : label })
+                    : setCollapsedGroups((previous) => {
+                        const next = { ...previous };
+                        if (expanded) next[label] = locationKey;
+                        else delete next[label];
+                        return next;
+                      })
                 }
               >
                 {label}

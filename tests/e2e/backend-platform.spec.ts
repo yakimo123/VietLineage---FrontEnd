@@ -523,6 +523,10 @@ async function openConsole(page: Page, extra: Record<string, Handler> = {}) {
   await signIn(page, rec);
   await page
     .locator('aside.desktop-sidebar')
+    .getByRole('button', { name: 'Hệ thống', exact: true })
+    .click();
+  await page
+    .locator('aside.desktop-sidebar')
     .getByRole('link', { name: 'Quản trị hệ thống', exact: true })
     .click();
   await expect(page.getByRole('heading', { name: 'Quản trị hệ thống', exact: true })).toBeVisible();
@@ -679,7 +683,9 @@ test('an account the server does not confirm sees no console', async ({ page }) 
   const traffic = await serve(page, rec, { 'GET /me/subscription-orders': answer(200, paged([])) });
   await signIn(page, rec);
   await expect(
-    page.locator('aside.desktop-sidebar').getByRole('link', { name: 'Quản trị hệ thống' }),
+    page
+      .locator('aside.desktop-sidebar')
+      .getByRole('link', { name: 'Quản trị hệ thống', includeHidden: true }),
   ).toHaveCount(0);
   await go(page, '/platform');
   await expect(page.getByText('Bạn chưa có quyền quản trị hệ thống')).toBeVisible();

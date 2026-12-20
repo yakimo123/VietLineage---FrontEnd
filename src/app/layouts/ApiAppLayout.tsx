@@ -1,9 +1,12 @@
 import { useUserActivity } from '@/features/backend-succession/use-user-activity';
-import { Link, useLocation } from 'react-router-dom';
-import { GitBranch, Globe2, KeyRound, PenLine, Plus, ServerCog } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { GitBranch, Globe2, KeyRound, PenLine, ServerCog } from 'lucide-react';
 import { useSession } from '@/features/auth/session';
-import { useQuery } from '@tanstack/react-query';
-import { personalInboxRepository } from '@/features/backend-notifications/repository';
+import { useQueries } from '@tanstack/react-query';
+import { usePersonalUnread } from '@/features/backend-notifications/use-personal-unread';
+import { branchKeys } from '@/features/backend-branches/queries';
+import { branchesRepository } from '@/features/backend-branches/repository';
+import { roleLabels } from '@/features/backend-clan/model';
 import { PageSkeleton } from '@/shared/ui';
 import { ApiClanProvider, useApiClan } from '@/features/backend-workspace/clan-context';
 import {
@@ -65,6 +68,7 @@ export function apiNavigation(
   isOwner: boolean,
   platformAdmin = false,
   canManagePosts = false,
+  assigned = false,
 ): ShellNavItem[] {
   const listed = stitchNavigation
     .filter((item) => item.to !== '/administration' || isOwner)
@@ -81,27 +85,23 @@ export function apiNavigation(
     );
   const afterTreesItem = listed.findIndex((item) => item.to === '/trees') + 1;
   const withBranches =
-    afterTreesItem > 0
-      ? [
-          ...listed.slice(0, afterTreesItem),
-          { to: '/branches', label: isOwner ? 'Quản lý chi' : 'Chi được giao', icon: GitBranch },
-          ...listed.slice(afterTreesItem),
-        ]
-      : [
-          ...listed,
-          { to: '/branches', label: isOwner ? 'Quản lý chi' : 'Chi được giao', icon: GitBranch },
-        ];
+    !isOwner && !assigned
+      ? listed
+      : afterTreesItem > 0
+        ? [
+            ...listed.slice(0, afterTreesItem),
+            { to: '/branches', label: isOwner ? 'Quản lý chi' : 'Chi được giao', icon: GitBranch },
+            ...listed.slice(afterTreesItem),
+          ]
+        : [
+            ...listed,
+            { to: '/branches', label: isOwner ? 'Quản lý chi' : 'Chi được giao', icon: GitBranch },
+          ];
   const afterTree = withBranches.findIndex((item) => item.to === '/family-records') + 1;
-  if (isOwner)
-    withBranches.splice(afterTree, 0, {
-      to: '/genealogy-imports',
-      label: 'Nhập cây hoặc chi',
-      icon: GitBranch,
-    });
   const withWebsite = [
-    ...withBranches.slice(0, afterTree + (isOwner ? 1 : 0)),
+    ...withBranches.slice(0, afterTree),
     ...websiteItems(isOwner, canManagePosts),
-    ...withBranches.slice(afterTree + (isOwner ? 1 : 0)),
+    ...withBranches.slice(afterTree),
   ];
   const beforeSettings = withWebsite.findIndex((item) => item.to === '/settings/privacy');
   const withSuccession =
@@ -156,29 +156,41 @@ function ScopedLayout() {
     canManageMemberProfiles,
     clanId,
     tree,
+    trees,
     userId,
   } = useApiClan();
   const activityFailed = useUserActivity(userId);
-  const personalUnread = useQuery({
-    queryKey: ['api', userId, 'personal-inbox', 'unread-count'],
-    queryFn: async ({ signal }) =>
-      (
-        await personalInboxRepository.list(
-          new URLSearchParams({ size: '1', status: 'UNREAD' }),
-          signal,
-        )
-      ).unreadCount,
-    enabled: Boolean(session),
-    retry: false,
-    refetchInterval: 30000,
-    refetchOnWindowFocus: true,
+  const personalUnread = usePersonalUnread(userId, Boolean(session));
+  const branchQueries = useQueries({
+    queries: trees.map((t) => ({
+      queryKey: branchKeys.allOfTree(userId, t.id, 'ACTIVE'),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        branchesRepository.listAll(t.id, 'ACTIVE', signal),
+      enabled: isOwner === false && state === 'ready',
+      retry: false,
+      staleTime: 15000,
+    })),
   });
+  const assigned = branchQueries
+    .flatMap((q) => q.data ?? [])
+    .filter((b) => b.status === 'ACTIVE' && String(b.headUserId) === userId);
+  const managed = assigned.filter((b) => b.managementEnabled && b.rootMemberId);
+  const head = assigned.find((b) => b.treeId === tree?.id) ?? assigned[0];
   const owner = isOwner === true;
   const manager = canManageMemberProfiles || canManageEvents || canManagePosts;
   const platformAdmin = Boolean(usePlatformAdmin().data);
   const clanRequired = clanId === null && state !== 'loading';
   // The page to read sits above its editor in the URL: only the editor is lit while editing.
-  const navigation = apiNavigation(owner, platformAdmin, canManagePosts === true).map((item) => {
+  const navigation = apiNavigation(
+    owner,
+    platformAdmin,
+    canManagePosts === true,
+    managed.length > 0,
+  ).map((item) => {
+    if (item.to === '/branches' && !owner && managed.length) {
+      const active = managed.find((b) => b.treeId === tree?.id) ?? managed[0]!;
+      return { ...item, to: '/branches?treeId=' + active.treeId, activeOn: ['/branches'] };
+    }
     const isPersonalItem = personalPaths.some(
       (path) => item.to === path || item.to.startsWith(`${path}/`),
     );
@@ -203,9 +215,6 @@ function ScopedLayout() {
         ? 'Trung tâm xử lý'
         : resolved.title;
   const pageIdentity = pathname === '/relationships' ? `${pathname}:${title}` : pathname;
-  const addOnTree = owner && pathname === '/tree' && state === 'ready' && Boolean(tree);
-  const addParams = new URLSearchParams(search);
-  addParams.set('addMember', '1');
   const personal = personalPaths.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
@@ -227,12 +236,14 @@ function ScopedLayout() {
         outletKey={`${session?.user.id ?? ''}:${personal ? 'personal' : (clanId ?? '')}`}
         accountRole={
           owner
-            ? 'Quản trị dòng họ'
-            : clan
-              ? manager
-                ? 'Quản lý dòng họ'
-                : 'Thành viên dòng họ'
-              : 'Tài khoản VietLineage'
+            ? roleLabels.CLAN_ADMINISTRATOR
+            : head
+              ? 'Trưởng chi · ' + head.name
+              : clan
+                ? manager
+                  ? 'Quản lý dòng họ'
+                  : 'Thành viên dòng họ'
+                : 'Tài khoản VietLineage'
         }
         sidebarLead={
           <>
@@ -245,20 +256,7 @@ function ScopedLayout() {
             )}
           </>
         }
-        sidebarAction={(close) =>
-          owner && (
-            <Link
-              className="button button-primary full-width sidebar-add"
-              to={addOnTree ? { pathname, search: addParams.toString() } : '/members/new'}
-              replace={addOnTree}
-              preventScrollReset={addOnTree}
-              onClick={close}
-            >
-              <Plus size={20} />
-              Thêm thành viên
-            </Link>
-          )
-        }
+        compactNavigation
         supportText={
           <>
             <p>

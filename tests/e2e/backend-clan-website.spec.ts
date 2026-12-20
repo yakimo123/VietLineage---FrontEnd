@@ -112,14 +112,20 @@ test('a save refused as stale keeps the draft, says why and publishes nothing', 
   const sidebar = page.locator('aside.desktop-sidebar');
   await expect(sidebar.getByRole('button', { name: 'Website dòng họ' })).toBeVisible();
   const websiteLink = sidebar.getByRole('link', { name: 'Tùy chỉnh trang', exact: true });
+  await expect(websiteLink).toBeHidden();
+  await sidebar.getByRole('button', { name: 'Website dòng họ' }).click();
   await websiteLink.click();
   await expect(page).toHaveURL(/\/website\/edit$/);
   await expect(websiteLink).toHaveAttribute('aria-current', 'page');
-  for (const other of ['Trang dòng họ', 'Quản trị dòng họ'])
-    await expect(sidebar.getByRole('link', { name: other, exact: true })).not.toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+  await expect(sidebar.getByRole('button', { name: 'Quản lý', exact: true })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  for (const other of ['Trang dòng họ', 'Quản trị dòng họ']) {
+    await expect(
+      sidebar.getByRole('link', { name: other, exact: true, includeHidden: true }),
+    ).not.toHaveAttribute('aria-current', 'page');
+  }
   await expect(page.getByRole('navigation', { name: 'Chức năng quản trị' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Tùy chỉnh trang dòng họ' })).toBeVisible();
   const title = page.getByLabel(/^Tên trang/);
@@ -588,9 +594,7 @@ test('a member reads the clan page laid out like a clan home page, with the next
   expect(traffic.writes).toEqual([]);
   // The editor and its address check stay the owner's: a member opening it asks nothing.
   await go(page, '/website/edit');
-  await expect(
-    page.getByRole('heading', { name: 'Khu vực dành cho quản trị viên dòng họ' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Khu vực dành cho chủ dòng họ' })).toBeVisible();
   expect(traffic.calls.filter((call) => call.path.endsWith('/suggest-slug'))).toEqual([]);
 });
 
@@ -1404,6 +1408,8 @@ test('owner can choose a guest tree and guests can open the shared phả đồ',
   await go(page, '/website/edit');
   const group = page.getByRole('group', { name: 'Cây gia phả' });
   await group.getByRole('checkbox', { name: 'Cho khách xem trên trang công khai' }).check();
+  await expect(page.getByRole('button', { name: 'Lưu nội dung hiển thị' })).toBeDisabled();
+  await group.getByLabel(/Tôi đã có sự đồng ý/).check();
   await page.getByRole('button', { name: 'Lưu nội dung hiển thị' }).click();
   await expect.poll(() => saved).toMatchObject({ guestTreeIds: [3] });
 

@@ -97,6 +97,7 @@ test('the sidebar highlight glides to the chosen item, which then lights up itse
 }) => {
   await open(page);
   const nav = sidebar(page);
+  await nav.getByRole('button', { name: 'Quản lý', exact: true }).click();
   const offsets = await nav.evaluate((element) =>
     Object.fromEntries(
       [...element.querySelectorAll<HTMLElement>('.nav-item')].map((item) => [
@@ -209,6 +210,7 @@ test('with reduced motion the frame changes without any movement', async ({ page
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await open(page, 300);
   await played(page);
+  await sidebar(page).getByRole('button', { name: 'Quản lý', exact: true }).click();
   await sidebar(page).getByRole('link', { name: 'Gói dịch vụ', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Gói hiện tại' })).toBeVisible();
   await page.getByRole('button', { name: 'Mua gói này' }).click();

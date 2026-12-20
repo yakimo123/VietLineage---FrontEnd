@@ -32,6 +32,10 @@ for (const manager of [true, false]) {
     ).toBeVisible();
     await go(page, '/members/new');
     await expect(page.getByText('Chủ dòng họ thêm người mới', { exact: true })).toBeVisible();
+    await page
+      .locator('aside.desktop-sidebar')
+      .getByRole('button', { name: 'Website dòng họ', exact: true })
+      .click();
     if (manager) {
       await expect(page.getByRole('link', { name: 'Quản lý bài viết', exact: true })).toBeVisible();
     } else {
@@ -74,9 +78,7 @@ for (const manager of [true, false]) {
       await expect(page.getByRole('button', { name: 'Chọn ảnh bìa', exact: true })).toBeDisabled();
     }
     await go(page, '/administration/permissions');
-    await expect(
-      page.getByText('Khu vực dành cho quản trị viên dòng họ', { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText('Khu vực dành cho chủ dòng họ', { exact: true })).toBeVisible();
     await expect(page.getByText('đang là thành viên')).toHaveCount(0);
   });
 }

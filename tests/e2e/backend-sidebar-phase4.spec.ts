@@ -103,7 +103,11 @@ test('sidebar groups collapse by keyboard and can be reopened without losing nav
   await expect(group).toHaveAttribute('aria-expanded', 'false');
   await expect(group).toBeFocused();
   await expect(tree).toHaveCount(0);
-  await expect(sidebar.getByRole('link', { name: 'Quản trị dòng họ' })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: 'Quản trị dòng họ' })).toBeHidden();
+  await expect(sidebar.getByRole('button', { name: 'Quản lý', exact: true })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
   await group.press('Enter');
   await expect(group).toHaveAttribute('aria-expanded', 'true');
   await tree.click();
@@ -120,6 +124,10 @@ test('a keyboard choice remains focused, readable and reachable after its highli
   await signIn(page, rec);
   await page.evaluate(() => document.fonts.ready);
   const sidebar = page.locator('aside.desktop-sidebar');
+  await page
+    .locator('aside.desktop-sidebar')
+    .getByRole('button', { name: 'Hoạt động dòng họ', exact: true })
+    .click();
   const choice = sidebar.getByRole('link', { name: 'Thư viện di sản', exact: true });
   await choice.focus();
   await choice.press('Enter');
@@ -143,6 +151,10 @@ test('turning on reduced motion stops a running sidebar glide immediately', asyn
   await client.send('Animation.enable');
   await client.send('Animation.setPlaybackRate', { playbackRate: 0.05 });
   const nav = page.locator('aside.desktop-sidebar nav');
+  await page
+    .locator('aside.desktop-sidebar')
+    .getByRole('button', { name: 'Hoạt động dòng họ', exact: true })
+    .click();
   const glide = nav.locator('.nav-glide');
   await nav.getByRole('link', { name: 'Thư viện di sản', exact: true }).click();
   await expect

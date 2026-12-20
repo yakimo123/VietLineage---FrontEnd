@@ -211,6 +211,10 @@ test('the owner sends an old picture: ticket, signed store without the session, 
   const { state, traffic, errors } = await open(page, 'owner');
   await page
     .locator('aside.desktop-sidebar')
+    .getByRole('button', { name: 'Hoạt động dòng họ', exact: true })
+    .click();
+  await page
+    .locator('aside.desktop-sidebar')
     .getByRole('link', { name: 'Phục hồi ảnh AI', exact: true })
     .click();
   await expect(page).toHaveURL(/\/restoration$/);
@@ -282,6 +286,10 @@ test('a chosen picture not sent yet is not lost silently when the owner leaves t
 }) => {
   const { traffic, errors } = await open(page, 'owner');
   const sidebar = page.locator('aside.desktop-sidebar');
+  await page
+    .locator('aside.desktop-sidebar')
+    .getByRole('button', { name: 'Hoạt động dòng họ', exact: true })
+    .click();
   await sidebar.getByRole('link', { name: 'Phục hồi ảnh AI', exact: true }).click();
   await expect(page).toHaveURL(/\/restoration$/);
   await expect(page.getByRole('heading', { name: 'Phục hồi ảnh AI', exact: true })).toBeVisible();
@@ -534,6 +542,10 @@ test('an active member opens restoration and submits a private request using sha
   page,
 }) => {
   const { traffic, errors } = await open(page, 'member');
+  await page
+    .locator('aside.desktop-sidebar')
+    .getByRole('button', { name: 'Hoạt động dòng họ', exact: true })
+    .click();
   await expect(
     page
       .locator('aside.desktop-sidebar')

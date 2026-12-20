@@ -136,6 +136,10 @@ test('keyboard focus wears the same gold ring on links, fields and buttons', asy
   // A sidebar link reached with the keyboard.
   await page
     .getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Quản lý', exact: true })
+    .click();
+  await page
+    .getByRole('navigation', { name: 'Điều hướng chính' })
     .getByRole('link', { name: 'Gói dịch vụ', exact: true })
     .focus();
   await page.keyboard.press('Shift+Tab');

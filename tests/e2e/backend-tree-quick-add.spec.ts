@@ -117,10 +117,12 @@ test('the tree add shortcuts open one dialog and the first profile appears witho
   await box.getByRole('button', { name: 'Bỏ và đóng' }).click();
   await expect(box).toHaveCount(0);
 
-  await page
-    .locator('aside.desktop-sidebar')
-    .getByRole('link', { name: 'Thêm thành viên' })
-    .click();
+  await expect(
+    page
+      .locator('aside.desktop-sidebar')
+      .getByRole('link', { name: 'Thêm thành viên', includeHidden: true }),
+  ).toHaveCount(0);
+  await actions.last().click();
   await expect(box).toBeVisible();
   await box.getByRole('button', { name: 'Hủy' }).click();
   await expect(box).toHaveCount(0);

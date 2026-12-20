@@ -292,6 +292,10 @@ test('with reduced motion no view transition is started at all', async ({ page }
   await expect(person).toBeVisible();
   await page
     .getByRole('navigation', { name: 'Điều hướng chính' })
+    .getByRole('button', { name: 'Hoạt động dòng họ' })
+    .click();
+  await page
+    .getByRole('navigation', { name: 'Điều hướng chính' })
     .getByRole('link', { name: 'Sự kiện dòng họ' })
     .click();
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
