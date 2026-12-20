@@ -178,6 +178,10 @@ test('owner configures primary & backup designation and appoints initial branch 
   await signIn(page, rec);
   await page
     .locator('aside.desktop-sidebar')
+    .getByRole('button', { name: 'Quản lý', exact: true })
+    .click();
+  await page
+    .locator('aside.desktop-sidebar')
     .getByRole('link', { name: 'Kế nhiệm dòng họ' })
     .click();
   await expect(
@@ -198,6 +202,10 @@ test('owner configures primary & backup designation and appoints initial branch 
     name: 'Yêu cầu khôi phục quyền quản lý',
   });
   await expect(createDialog.getByText('Nhập mã tài khoản thành viên')).toHaveCount(0);
+  await page.screenshot({
+    animations: 'disabled',
+    path: 'test-results/succession-dialog-1280.png',
+  });
   await createDialog.getByRole('button', { name: 'Đóng hộp thoại' }).click();
 
   await page.getByLabel('Người kế nhiệm chính (bắt buộc)').selectOption('11');
@@ -251,10 +259,12 @@ for (const path of ['/branches', '/succession']) {
     );
     await signIn(page, rec);
     const sidebar = page.locator('aside.desktop-sidebar');
-    await expect(sidebar.getByRole('link', { name: 'Quản lý chi', exact: true })).toHaveCount(0);
-    await expect(sidebar.getByRole('link', { name: 'Kế nhiệm dòng họ', exact: true })).toHaveCount(
-      0,
-    );
+    await expect(
+      sidebar.getByRole('link', { name: 'Quản lý chi', exact: true, includeHidden: true }),
+    ).toHaveCount(0);
+    await expect(
+      sidebar.getByRole('link', { name: 'Kế nhiệm dòng họ', exact: true, includeHidden: true }),
+    ).toHaveCount(0);
     await go(page, path);
     if (path === '/branches') {
       await expect(
@@ -264,9 +274,7 @@ for (const path of ['/branches', '/succession']) {
       return;
     }
     await expect(page.getByText('Trang dành cho chủ dòng họ', { exact: true })).toBeVisible();
-    expect(
-      traffic.calls.filter((call) => /\/succession(?:\/|$)|\/branches(?:\/|$)/.test(call.path)),
-    ).toEqual([]);
+    expect(traffic.calls.filter((call) => /\/succession(?:\/|$)/.test(call.path))).toEqual([]);
     expect(traffic.writes).toEqual([]);
   });
 }

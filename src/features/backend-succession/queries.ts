@@ -277,7 +277,7 @@ export function useSuccessionAccountDirectory(
       }
       return {
         userId: targetId,
-        name: `Thành viên dòng họ (#${targetId})`,
+        name: `Tài khoản số ${targetId} (chưa có tên để đối chiếu)`,
         unknown: true,
       };
     };

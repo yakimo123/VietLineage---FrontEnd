@@ -243,7 +243,7 @@ export function BranchDetailDrawer({
                 <dt>Người gốc neo chi</dt>
                 <dd>
                   {branch.rootMemberId === null
-                    ? 'Chưa có điểm neo khả dụng'
+                    ? 'Tạm dừng · Hồ sơ gốc chưa khả dụng'
                     : (rootPerson?.fullName ?? `Hồ sơ thành viên #${branch.rootMemberId}`)}
                 </dd>
               </div>
@@ -262,8 +262,8 @@ export function BranchDetailDrawer({
             </dl>
             {branch.rootMemberId === null && (
               <p className="muted" style={{ margin: 0, fontSize: '0.84rem' }}>
-                Chi này hiện chưa có điểm neo khả dụng (chưa gán người gốc hoặc hồ sơ gốc không còn
-                khả dụng), nên chưa hiển thị nút mở rộng trên sơ đồ.
+                Quyền quản lý theo chi tạm dừng. Hãy kiểm tra xem hồ sơ gốc đã lưu trữ hay chưa được
+                chọn.
               </p>
             )}
 
@@ -296,7 +296,6 @@ export function BranchDetailDrawer({
                     ? directory.labelOf(branch.headUserId).name
                     : 'Chưa bổ nhiệm trưởng chi'}
                 </strong>{' '}
-                <span className="muted">(đợt chức danh #{branch.leadershipVersion})</span>
               </p>
               <small className="muted">
                 Chức danh trưởng chi là tài khoản thành viên đại diện cho chi; không tự cấp quyền

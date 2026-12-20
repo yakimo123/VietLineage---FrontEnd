@@ -472,7 +472,7 @@ test('tree with anchored active branch auto-opens in 6-generation branch view an
   // Must send leadershipVersion (2), NEVER branch.version (5)!
   expect(appointCalls).toEqual([{ expectedVersion: 2, candidateUserId: 90 }]);
   await expect(drawer.getByText('Nguyễn Đình Minh Quân')).toBeVisible();
-  await expect(drawer.getByText(/đợt chức danh #3/)).toBeVisible();
+  await expect(drawer.getByText(/đợt chức danh/i)).toHaveCount(0);
 
   await drawer.getByRole('button', { name: 'Đóng hộp thoại' }).click();
   const visibleCopy = await page.locator('main').innerText();
@@ -748,6 +748,7 @@ test('dedicated sidebar tab /branches manages branches across trees, archives/re
   // Create a sub-branch directly from the dedicated /branches page
   await page.getByRole('button', { name: 'Tạo chi mới' }).click();
   const createDialog = page.getByRole('dialog', { name: /Tạo chi mới/ });
+  await expect(createDialog).toHaveCSS('border-radius', '12px');
   await createDialog.getByLabel(/Tên chi/).fill('Chi thứ hai');
   await createDialog.getByLabel(/Chi cha trong cùng cây/).selectOption('14');
   await createDialog.getByRole('button', { name: 'Tạo chi' }).click();

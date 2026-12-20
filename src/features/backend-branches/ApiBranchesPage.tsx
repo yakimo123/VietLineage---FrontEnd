@@ -89,7 +89,12 @@ function AssignedBranches() {
       ) : rows.isPending ? (
         <p>Đang tải chi được giao…</p>
       ) : !assigned?.length ? (
-        <p>Bạn chưa được cấp quyền chỉnh sửa chi trong cây này.</p>
+        <>
+          <p>Bạn chưa được cấp quyền chỉnh sửa chi trong cây này.</p>
+          <Link className="button button-secondary" to="/dashboard">
+            Về bảng điều khiển
+          </Link>
+        </>
       ) : (
         <section className="card api-branch-section">
           <h2>Chi bạn quản lý</h2>
@@ -297,9 +302,6 @@ function ApiBranchesPageContent() {
         actions={
           activeTree ? (
             <>
-              <Link className="button button-secondary" to={`/genealogy-imports?clanId=${clan.id}`}>
-                Nhập cây hoặc chi
-              </Link>
               <Link className="button button-secondary" to={treePath(clan.id, activeTree.id)}>
                 Mở phả đồ
                 <ArrowRight size={16} aria-hidden="true" />
@@ -331,7 +333,7 @@ function ApiBranchesPageContent() {
           description={
             owner
               ? 'Hãy lập cây gia phả trước, sau đó quay lại đây để tạo và quản lý các chi trong cây.'
-              : 'Quản trị viên dòng họ chưa lập cây gia phả cho dòng họ này.'
+              : 'Chủ dòng họ chưa lập cây gia phả cho dòng họ này.'
           }
           action={
             <Link className="button button-primary" to="/trees">
@@ -504,7 +506,7 @@ function ApiBranchesPageContent() {
                             <dt>Điểm neo trên cây</dt>
                             <dd>
                               {branch.rootMemberId === null
-                                ? 'Chưa có điểm neo khả dụng'
+                                ? 'Tạm dừng · Hồ sơ gốc chưa khả dụng'
                                 : rootPerson
                                   ? `${rootPerson.fullName}${rootGeneration ? ` (Đời ${rootGeneration})` : ''}`
                                   : `Hồ sơ thành viên #${branch.rootMemberId}`}

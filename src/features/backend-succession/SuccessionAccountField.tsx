@@ -43,7 +43,7 @@ export function SuccessionAccountField({
 
   const merged =
     value !== null && !excluded.has(value) && !baseMerged.some((item) => item.userId === value)
-      ? [...baseMerged, { userId: value, name: `Thành viên dòng họ (#${value})` }]
+      ? [...baseMerged, { userId: value, name: `Tài khoản số ${value} (chưa có tên để đối chiếu)` }]
       : baseMerged;
 
   const [email, setEmail] = useState('');

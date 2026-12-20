@@ -157,7 +157,7 @@ export function BranchManagerDrawer({
                       Điểm neo:{' '}
                       <strong>
                         {branch.rootMemberId === null
-                          ? 'Chưa có điểm neo khả dụng'
+                          ? 'Tạm dừng · Hồ sơ gốc chưa khả dụng'
                           : (rootPerson?.fullName ?? `Hồ sơ #${branch.rootMemberId}`)}
                       </strong>
                     </span>

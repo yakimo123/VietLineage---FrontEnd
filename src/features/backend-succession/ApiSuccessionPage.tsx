@@ -87,10 +87,16 @@ export function ApiSuccessionPage() {
     return <SuccessionCasePage key={`${clanId}:${requestId}`} requestId={requestId} />;
   if (isOwner !== true) {
     return (
-      <EmptyState
-        title="Trang dành cho chủ dòng họ"
-        description="Bạn cần là chủ dòng họ đang chọn để truy cập trang này."
-      />
+      <>
+        {' '}
+        <EmptyState
+          title="Trang dành cho chủ dòng họ"
+          description="Bạn cần là chủ dòng họ đang chọn để truy cập trang này."
+        />
+        <Link className="button button-secondary" to="/dashboard">
+          Về bảng điều khiển
+        </Link>
+      </>
     );
   }
   return <ApiSuccessionPageContent />;
@@ -1239,9 +1245,6 @@ function BranchesSection({
                     {branch.headUserId ? labelOf(branch.headUserId).name : 'Chưa bổ nhiệm'}
                   </strong>
                 </span>
-                <span>
-                  Đợt chức danh chi: <strong>#{branch.leadershipVersion}</strong>
-                </span>
               </div>
               <div className="api-succession-actions">
                 <Link
@@ -1743,9 +1746,9 @@ function AppointBranchHeadDialog({
       >
         <p className="muted" style={{ margin: 0 }}>
           Chủ dòng họ bổ nhiệm thành viên đang hoạt động (đã xác minh email) giữ chức danh đứng đầu
-          chi thuộc cây <strong>{branch.treeName}</strong>. Thao tác này tăng đợt chức danh của chi,
-          thu hồi bản chỉ định cũ và làm các hồ sơ chuyển giao đang mở của chi hết hiệu lực, nhưng
-          không thay đổi chủ dòng họ hay quyền tài khoản hệ thống.
+          chi thuộc cây <strong>{branch.treeName}</strong>. Thao tác này cập nhật người giữ chức
+          danh của chi, thu hồi bản chỉ định cũ và làm các hồ sơ chuyển giao đang mở của chi hết
+          hiệu lực, nhưng không thay đổi chủ dòng họ hay quyền tài khoản hệ thống.
         </p>
 
         <SuccessionAccountField
