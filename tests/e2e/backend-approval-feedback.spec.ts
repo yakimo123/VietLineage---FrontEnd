@@ -87,7 +87,7 @@ async function watchRows(page: Page) {
   });
 }
 
-async function open(page: Page, count = 3) {
+async function open(page: Page, count = 3, unavailable = false) {
   const errors = watchConsole(page);
   const rec = recording('owner');
   const state: {
@@ -117,6 +117,11 @@ async function open(page: Page, count = 3) {
       });
     },
   };
+  if (unavailable) {
+    Object.assign(state.rows[0]!, { targetId: 9 });
+    handlers['GET /family-members/9'] = (route) =>
+      route.fulfill({ status: 404, json: envelope(404, null, 'RESOURCE_NOT_FOUND') });
+  }
   for (const initial of state.rows) {
     handlers[`GET /family-trees/3/proposals/${initial.id}`] = async (route) => {
       const current = state.rows.find((row) => row.id === initial.id)!;
@@ -199,6 +204,15 @@ async function decide(page: Page, decision: 'approve' | 'reject' = 'approve') {
     .click();
   return dialog;
 }
+
+test('unavailable profile prevents approval without disabling feedback', async ({ page }) => {
+  const { traffic } = await open(page, 1, true);
+  const row = rows(page).first();
+  await expect(row.getByRole('button', { name: 'Thử lại' })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Phê duyệt', exact: true })).toBeDisabled();
+  await expect(row.getByRole('button', { name: 'Từ chối', exact: true })).toBeEnabled();
+  expect(traffic.writes).toEqual([]);
+});
 
 test('a delayed confirmed review removes the pending row and moves visible survivors in a long list', async ({
   page,

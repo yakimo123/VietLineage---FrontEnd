@@ -381,6 +381,7 @@ function ProposalApprovals({
               senderName={names.nameOf(proposal.proposerId).name}
               nameOf={nameOf}
               genderOf={genderOf}
+              archived={(id) => facts.facts?.byId.get(id)?.archived === true}
               onDecide={setChosen}
             />
           ))
@@ -566,6 +567,7 @@ function ProposalCard({
   senderName,
   nameOf,
   genderOf,
+  archived,
   onDecide,
 }: {
   treeId: number;
@@ -574,6 +576,7 @@ function ProposalCard({
   senderName: string;
   nameOf: (id: number) => string;
   genderOf: (id: number) => string | null | undefined;
+  archived: (id: number) => boolean;
   onDecide: (chosen: Chosen) => void;
 }) {
   const { userId } = useActiveClan();
@@ -598,6 +601,11 @@ function ProposalCard({
         : null;
   const focusId =
     memberTarget ?? (relationFacts?.toMemberId ? Number(relationFacts.toMemberId) : undefined);
+  const archivedTarget =
+    member.data?.archived ||
+    (memberTarget && archived(memberTarget)) ||
+    (relationFacts &&
+      [relationFacts.fromMemberId, relationFacts.toMemberId].some((id) => archived(Number(id))));
   const target = focusId ? nameOf(focusId) : proposal.title;
   const sentence = relationFacts ? relationSentence(relationFacts, nameOf, genderOf) : undefined;
   const changes = !payload
@@ -707,6 +715,9 @@ function ProposalCard({
         </div>
         {pending ? (
           <div className="inline-actions">
+            {Boolean(archivedTarget) && (
+              <p role="status">Hồ sơ đã lưu trữ. Khôi phục hồ sơ trước khi phê duyệt.</p>
+            )}
             <button
               className="button button-ghost"
               type="button"
@@ -730,7 +741,12 @@ function ProposalCard({
             <button
               className="button button-primary"
               type="button"
-              disabled={detail.isPending}
+              disabled={
+                !detail.isSuccess ||
+                Boolean(archivedTarget) ||
+                Boolean(memberTarget && (!member.isSuccess || member.isFetching)) ||
+                (proposal.action === 'PATCH_RELATIONSHIP' && !relationship.isSuccess)
+              }
               onClick={() =>
                 onDecide({ proposal, decision: 'APPROVED', target, summary: sentence })
               }
