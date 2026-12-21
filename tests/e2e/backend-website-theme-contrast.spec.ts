@@ -137,7 +137,8 @@ async function serveGuestSite(page: Page, theme: (typeof themes)[number]) {
         deathAnniversary: null,
         dateOfBirth: '1950-03-02',
         dateOfDeath: null,
-        biography: 'Trưởng chi thứ hai, giữ gia phả của họ.',
+        biography:
+          'Tiêu đề: Người giữ gia phả\n\n1. Tuổi thơ bên sông (1950 – 1968)\nLớn lên ở quê ngoại.\n\n2. Trưởng chi thứ hai (1968 – nay)\nGiữ gia phả của họ.',
         hometown: 'Thanh Hóa',
         avatarUrl: null,
         generationLevel: 1,
@@ -366,7 +367,7 @@ async function expectThemedShareDialog(
   const qr = dialog.getByRole('img', { name: 'Mã QR mở hồ sơ Lê Văn A' });
   await expect(qr).toBeVisible();
   await expect(dialog.getByLabel('Đường dẫn hồ sơ')).toHaveValue(
-    new RegExp(`/shared/profiles/${shareToken}\\?mau=${lookOf(code)}$`),
+    new RegExp(`/shared/profiles/${shareToken}\\?mau=${lookOf(code)}&ho=${slug}$`),
   );
   const heading = await dialog.locator('.api-panel-dialog-head').evaluate((head) => {
     const title = getComputedStyle(head.querySelector('h2')!);
@@ -421,6 +422,47 @@ async function expectThemedShareDialog(
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(opener).toBeFocused();
+}
+
+/** The profile under the public tree is the shared sheet: portrait, name, facts, dated chapters. */
+async function expectSheetUnderTree(
+  page: Page,
+  site: Locator,
+  record: (view: string) => Promise<void>,
+) {
+  const panel = site.locator('.api-guest-tree-member');
+  await expect(panel.locator('.shared-profile-portrait')).toHaveText('VA');
+  await expect(panel.getByRole('heading', { level: 3 })).toHaveCount(1);
+  await expect(panel.getByText('Người giữ gia phả', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Tiêu đề:')).toHaveCount(0);
+  await expect(panel.getByRole('heading', { level: 5 })).toHaveText([
+    '1950 – 1968 Tuổi thơ bên sông',
+    '1968 – nay Trưởng chi thứ hai',
+  ]);
+  // Cổ trang's petals (z-index 3) fall behind the words.
+  expect(Number(await panel.evaluate((node) => getComputedStyle(node).zIndex))).toBeGreaterThan(3);
+  for (const size of [
+    { width: 360, height: 740 },
+    { width: 390, height: 844 },
+    { width: 1280, height: 720 },
+  ]) {
+    await page.setViewportSize(size);
+    const [overflow, sheet, face] = await panel.evaluate(async (root) => {
+      await document.fonts.ready;
+      const box = (part: string) => root.querySelector(part)!.getBoundingClientRect();
+      const [paper, portrait] = [box('.shared-sheet'), box('.shared-profile-portrait')];
+      return [
+        document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        { middle: paper.x + paper.width / 2, width: paper.width },
+        portrait.x + portrait.width / 2,
+      ] as const;
+    });
+    expect(overflow).toBeLessThanOrEqual(0);
+    // A line of a life story stays short enough to read on a wide screen.
+    expect(sheet.width).toBeLessThanOrEqual(780);
+    expect(Math.abs(sheet.middle - face)).toBeLessThan(2);
+    await record(`tree-member-${size.width}`);
+  }
 }
 
 /** The profile a shared code opens; `gone` answers like a link that was withdrawn. */
@@ -533,6 +575,93 @@ for (const theme of themes) {
   });
 }
 
+test('a printed code follows the clan to its new look, and keeps its own once the site is closed', async ({
+  page,
+}) => {
+  await serveSharedProfile(page);
+  let answerWith: (typeof themes)[number] | null = themes.find(({ code }) => code === 'CO_TRANG')!;
+  await page.route(`**${base}`, (route) =>
+    answerWith
+      ? route.fulfill({
+          json: envelope(200, {
+            slug,
+            title: 'Dòng họ Lê',
+            description: 'Lời giới thiệu',
+            theme: answerWith.code,
+            themeConfiguration: answerWith.configuration,
+          }),
+        })
+      : route.fulfill({ status: 404, json: envelope(404, null, 'RESOURCE_NOT_FOUND') }),
+  );
+  const link = `/shared/profiles/${shareToken}?mau=rong-may&ho=${slug}`;
+  const site = page.locator('.api-clan-site');
+  const name = page.getByRole('heading', { level: 1, name: /Minh Khai/ });
+  await page.goto(link);
+  await expect(name).toBeVisible();
+  await expect(site).toHaveAttribute('data-theme', 'CO_TRANG');
+  await expect(site).toHaveClass(/is-look-co-trang/);
+
+  answerWith = themes.find(({ code }) => code === 'GARDEN')!;
+  await page.reload();
+  await expect(name).toBeVisible();
+  await expect(site).toHaveAttribute('data-theme', 'GARDEN');
+
+  answerWith = null;
+  await page.reload();
+  await expect(name).toBeVisible();
+  await expect(site).toHaveAttribute('data-theme', 'RONG_MAY');
+});
+
+test('a code made on a site opened with an access code does not name that site', async ({
+  page,
+}) => {
+  await serveGuestSite(page, themes[0]!);
+  await page.route('**/api/v1/**', (route) => {
+    const request = route.request();
+    if (request.method() === 'POST' && new URL(request.url()).pathname === `${base}/access`)
+      return route.fulfill({
+        json: envelope(200, {
+          accessToken: 'reading-window-1',
+          expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+        }),
+      });
+    return request.headers()['x-website-access-token']
+      ? route.fallback()
+      : route.fulfill({ status: 404, json: envelope(404, null, 'RESOURCE_NOT_FOUND') });
+  });
+  await page.goto(`/families/${slug}?tab=tree&member=9`);
+  await page.getByLabel('Mã truy cập').fill('B'.repeat(43));
+  await page.getByRole('button', { name: 'Mở trang', exact: true }).click();
+  await page.getByRole('button', { name: 'Chia sẻ hồ sơ Lê Văn A' }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'Chia sẻ hồ sơ' }).getByLabel('Đường dẫn hồ sơ'),
+  ).toHaveValue(new RegExp(`/shared/profiles/${shareToken}\\?mau=${lookOf(themes[0]!.code)}$`));
+});
+
+test('a profile opened after switching tabs still stands in front of the falling petals', async ({
+  page,
+}) => {
+  await serveGuestSite(
+    page,
+    themes.find(({ code }) => code === 'CO_TRANG')!,
+  );
+  await page.goto(`/families/${slug}`);
+  const site = page.locator('.api-clan-site');
+  await page
+    .getByRole('navigation', { name: 'Mục trang dòng họ' })
+    .getByRole('link', { name: 'Phả đồ', exact: true })
+    .click();
+  await site
+    .getByRole('button', { name: /Lê Văn A/ })
+    .first()
+    .click();
+  await expect(site.locator('.api-guest-tree-member h3')).toHaveText('Lê Văn A');
+  // A transform left over from the tab's entrance would hold the profile in a layer below them.
+  const stage = site.locator('.api-guest-tab-stage');
+  await expect(stage).toHaveClass(/is-animated/);
+  await expect(stage).toHaveCSS('transform', 'none');
+});
+
 test('a shared link with no look, or one this app does not draw, opens the common page', async ({
   page,
 }) => {
@@ -581,6 +710,7 @@ for (const theme of [...themes, recoloured]) {
         .locator('dd'),
     ).toHaveText('02/03/1950');
     await record('tree-member');
+    await expectSheetUnderTree(page, site, record);
     await expectThemedShareDialog(page, site, theme.code, record);
     await openTab('Sự kiện');
     await record('events');
