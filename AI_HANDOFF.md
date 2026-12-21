@@ -13,7 +13,7 @@
 - Typecheck, lint, build API/mock, `check:api-build`, Prettier cho tệp sửa đạt. Unit repository 9/9 đạt. BE `mvn clean install` H2 tập trung RestorationIntegrationTest 16/16 PASS; chưa chạy PostgreSQL hoặc HTTP live browser cho chức năng mới.
 - Giữ nguyên các thay đổi FE gia phả chi đang có trong cùng checkout; chưa commit/push.
 
-Cập nhật **21/12/2026**: Chia sẻ hồ sơ trên phả đồ khách mở thành popup theo mẫu website, đã lên `main`. Xem mục cuối.
+Cập nhật **21/12/2026**: Trang hồ sơ mở từ mã QR của website dòng họ theo đúng mẫu (`?mau=`), đã lên `main`. Xem mục cuối.
 
 Cập nhật **13/12/2026**: chuyển sửa gia phả của trưởng chi sang cây, dùng chung hộp thoại thêm con với owner. Xem mục cuối.
 
@@ -3896,3 +3896,16 @@ Backend main 68d00fe có BranchGenealogyController và PUT management. Chủ dò
 - Kiểm tra: Playwright API replay: theme-contrast 15/15, clan-website 30/30, website-sharing 8/8, profile-share 7/7. Trên bản LF: typecheck, lint, format:check, unit 1614/1614, build, check:api-build, build:mock đạt. Đã xem ảnh 6 mẫu ở 1280, 390 và 4 mẫu ở 360 với tên dài.
 - Còn dở / rủi ro: chưa thử với BE thật và chưa quét QR bằng điện thoại. Trang `/shared/profiles/:token` mở từ mã vẫn theo giao diện chung, chưa theo mẫu của dòng họ.
 - Bước tiếp theo: quét thử mã QR bằng điện thoại trên web thật.
+
+## Claude — 21/12/2026: Trang hồ sơ mở từ mã QR theo mẫu dòng họ
+
+- Duy yêu cầu: "sửa luôn trang mở ra khi quét QR theo mẫu dòng họ". Commit/push: Duy cho push thẳng `main` ngày 21/12.
+- BE cố ý không trả dòng họ hay mẫu trong `/public/profiles/:token`, nên liên kết tự mang tên mẫu: `/shared/profiles/<token>?mau=rong-may`. Không kèm tên hay địa chỉ dòng họ.
+- Đã đổi:
+  - `backend-website/model.ts`: `sharedProfileTheme` chỉ nhận 6 mẫu có sẵn; tên lạ thì mở giao diện chung.
+  - `GuestWebsiteTree.tsx`, `ApiGuestWebsitePage.tsx`: popup gắn `?mau=` vào liên kết và mã QR.
+  - `PublicProfilePage.tsx`, `profile-share.css`: có mẫu thì vẽ banner và nền của mẫu, thẻ hồ sơ lấy màu `--tree-*`; cả lúc đang tải, lỗi và hết hạn.
+  - `backend-website-theme-contrast.spec.ts`, `backend-clan-website.spec.ts`: 6 mẫu ở 360/390/1280, tương phản, không tràn ngang, liên kết hết hạn, mẫu lạ.
+- Kiểm tra: Playwright API replay: theme-contrast 22/22, clan-website và website-sharing 38/38, profile-share 7/7. Trên bản LF: typecheck, lint, format:check, unit 1614/1614, build, check:api-build, build:mock đạt.
+- Còn dở / rủi ro: mã QR đã tải hoặc in trước bản này vẫn mở giao diện chung. Liên kết tạo trong khu quản trị (nút "Chia sẻ hồ sơ" ở trang thành viên) chưa theo mẫu. Mẫu bị quản trị viên đổi màu thì trang này dùng màu gốc của mẫu. Chưa thử BE thật và chưa quét bằng điện thoại.
+- Bước tiếp theo: quét thử mã QR mới bằng điện thoại trên web thật.
