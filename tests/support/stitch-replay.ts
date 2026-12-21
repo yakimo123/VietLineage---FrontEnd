@@ -1,3 +1,4 @@
+import { emptyPresentation } from './tree-presentation';
 import { readFileSync } from 'node:fs';
 import { expect, type Page, type Route } from '@playwright/test';
 
@@ -120,6 +121,14 @@ export async function serve(
       traffic.writes.push(call);
     const handler = handlers[`${method} ${path}${url.search}`] ?? handlers[`${method} ${path}`];
     if (handler) return handler(route, call);
+    const presentation = /^\/family-trees\/(\d+)\/presentation$/.exec(path);
+    if (method === 'GET' && presentation)
+      return route.fulfill({
+        json: envelope(
+          200,
+          emptyPresentation(Number(presentation[1]), url.searchParams.get('view')),
+        ),
+      });
     if (method === 'POST' && path === '/users/me/activity') return route.fulfill({ status: 204 });
     const inactivity = /^\/clans\/(\d+)\/inactivity-succession$/.exec(path);
     if (method === 'GET' && inactivity)

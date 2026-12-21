@@ -1,4 +1,4 @@
-import { TREE_FONTS } from '../tree-editor/tree-appearance';
+import { TREE_ART, TREE_FONTS } from '../tree-editor/tree-appearance';
 import {
   buildTreeScene,
   exportBounds,
@@ -51,7 +51,12 @@ async function fontBytes(input: TreeSceneInput, signal: AbortSignal): Promise<Fo
 }
 
 async function rasterDataUrl(url: string, signal: AbortSignal) {
-  if (!url.startsWith('blob:')) throw new Error('Nguồn ảnh nền không được hỗ trợ.');
+  if (
+    !url.startsWith('blob:') &&
+    !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(url) &&
+    !Object.values(TREE_ART).some((entry) => entry.url === url)
+  )
+    throw new Error('Nguồn ảnh nền không được hỗ trợ.');
   const response = await fetch(url, { signal, credentials: 'omit' });
   if (!response.ok) throw new Error('Không đọc được ảnh nền. Chọn lại ảnh hoặc bỏ ảnh nền.');
   const blob = await response.blob();
@@ -71,7 +76,17 @@ export async function prepareTreeScene(input: TreeSceneInput, signal: AbortSigna
   ensureActive(signal);
   const family = TREE_FONTS[input.appearance.font].family;
   const fontCss = `@font-face{font-family:'${family}';src:url(data:font/ttf;base64,${fonts.regular}) format('truetype');font-weight:400}@font-face{font-family:'${family}';src:url(data:font/ttf;base64,${fonts.bold}) format('truetype');font-weight:700}`;
-  return { ...input, imageDataUrl, fontCss };
+  const artImages = await Promise.all(
+    (input.appearance.decorations ?? []).map(async (item) => {
+      const url = await rasterDataUrl(TREE_ART[item.art].url, signal);
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      ensureActive(signal);
+      return { id: item.id, url, ratio: image.naturalHeight / image.naturalWidth };
+    }),
+  );
+  return { ...input, imageDataUrl, fontCss, artImages };
 }
 
 async function scenePng(input: TreeSceneInput, scale: number, signal: AbortSignal) {

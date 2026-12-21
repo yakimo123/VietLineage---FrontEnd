@@ -12,6 +12,7 @@ import {
   type TreeAppearance,
 } from './tree-appearance';
 import './tree-appearance.css';
+import { TreeArtEditor } from './TreeArtEditor';
 
 const COLOR_PRESETS = [
   { hex: '#f5f0e6', label: 'Kem cổ điển' },
@@ -24,13 +25,16 @@ const COLOR_PRESETS = [
 
 export function TreeAppearancePanel({
   value,
+  version,
   onApply,
   onClose,
 }: {
   value: TreeAppearance;
-  onApply: (appearance: TreeAppearance) => void;
+  version: number;
+  onApply: (appearance: TreeAppearance, expectedVersion: number) => void | Promise<void>;
   onClose: () => void;
 }) {
+  const [expectedVersion] = useState(version);
   const [draft, setDraft] = useState<TreeAppearance>(() => ({ ...value }));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -57,28 +61,35 @@ export function TreeAppearancePanel({
     <dialog
       ref={ref}
       className="tree-appearance-dialog"
+      aria-busy={busy}
+      inert={busy}
       aria-labelledby={titleId}
       onKeyDown={cycleDialogFocus}
       {...exit.exitProps}
       onCancel={(event) => {
         event.preventDefault();
-        exit.requestClose();
+        if (!busy) exit.requestClose();
       }}
       onClick={(event) => {
-        if (isDialogBackdropClick(event)) exit.requestClose();
+        if (!busy && isDialogBackdropClick(event)) exit.requestClose();
       }}
     >
       <header>
         <div>
-          <p className="eyebrow">Theo cách của bạn</p>
+          <p className="eyebrow">Dành cho mọi người xem cây</p>
           <h2 id={titleId}>Giao diện cây</h2>
         </div>
-        <button className="icon-button" aria-label="Đóng giao diện cây" onClick={exit.requestClose}>
+        <button
+          className="icon-button"
+          aria-label="Đóng giao diện cây"
+          disabled={busy}
+          onClick={exit.requestClose}
+        >
           <X size={20} />
         </button>
       </header>
       <p className="muted">
-        Chỉ áp dụng trên thiết bị này, giữ đến khi bạn đăng xuất. Thông tin gia đình không thay đổi.
+        Khi bạn lưu, mọi người có quyền xem cây này sẽ thấy giao diện, họa tiết và ảnh nền đã chọn.
       </p>
       <div
         className="tree-appearance-preview"
@@ -174,6 +185,7 @@ export function TreeAppearancePanel({
           </select>
         </label>
       </div>
+      <TreeArtEditor value={draft} onChange={(items) => update('decorations', items)} />
       <label className="tree-background-upload">
         <ImagePlus size={18} />
         <span>{busy ? 'Đang đọc ảnh…' : 'Chọn ảnh nền từ máy'}</span>
@@ -207,7 +219,7 @@ export function TreeAppearancePanel({
         />
       </label>
       <small className="muted">
-        PNG/JPEG/WebP, tối đa 8 MB. Ảnh chỉ dùng trên máy này và không tự tải lên dòng họ.
+        PNG/JPEG/WebP, tối đa 8 MB. Ảnh sẽ được tải lên máy chủ khi bạn lưu giao diện.
       </small>
       {draft.imageUrl && (
         <div className="tree-background-options">
@@ -234,6 +246,7 @@ export function TreeAppearancePanel({
       )}
       <footer>
         <button
+          disabled={busy}
           className="button button-ghost"
           onClick={() => setDraft({ ...DEFAULT_TREE_APPEARANCE })}
         >
@@ -241,21 +254,33 @@ export function TreeAppearancePanel({
           Khôi phục mặc định
         </button>
         <div>
-          <button className="button button-secondary" onClick={exit.requestClose}>
+          <button className="button button-secondary" disabled={busy} onClick={exit.requestClose}>
             Hủy
           </button>
           <button
             className="button button-primary"
             disabled={busy}
-            onClick={() => {
-              if (localImage.current && draft.imageUrl !== localImage.current)
-                URL.revokeObjectURL(localImage.current);
-              localImage.current = null;
-              onApply(draft);
-              exit.requestClose();
+            onClick={async () => {
+              setBusy(true);
+              setError('');
+              try {
+                await onApply(draft, expectedVersion);
+                if (localImage.current) URL.revokeObjectURL(localImage.current);
+                localImage.current = null;
+                exit.requestClose();
+              } catch (error) {
+                if (alive.current)
+                  setError(
+                    error instanceof Error
+                      ? error.message
+                      : 'Chưa lưu được giao diện. Hãy thử lại.',
+                  );
+              } finally {
+                if (alive.current) setBusy(false);
+              }
             }}
           >
-            Áp dụng
+            {busy ? 'Đang lưu…' : 'Lưu giao diện'}
           </button>
         </div>
       </footer>

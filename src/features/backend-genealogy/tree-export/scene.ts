@@ -20,6 +20,7 @@ export type TreeSceneInput = {
   bounds?: ExportBounds;
   exportedAt?: Date;
   imageDataUrl?: string;
+  artImages?: { id: string; url: string; ratio: number }[];
   fontCss?: string;
   pageLabel?: string;
   print?: PrintDecoration;
@@ -322,7 +323,16 @@ export function buildTreeScene(input: TreeSceneInput) {
       400,
       input.partial ? ink.warning : ink.muted,
     );
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><title>${escapeXml(input.title)}</title><style>${input.fontCss ?? ''}</style><defs><pattern id="tree-dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.7" fill="#879881" opacity="0.32"/></pattern><clipPath id="tree-crop"><rect x="${padding}" y="${header}" width="${bounds.width}" height="${bounds.height}"/></clipPath></defs>${background}${image}${dots}${bands}${print ? printBorder(width, height) : ''}<g font-family="${escapeXml(family)}">${heading}${print ? printVerses(print, width, height) : ''}<g clip-path="url(#tree-crop)"><g transform="translate(${padding - bounds.x},${header - bounds.y})">${connectors}${hearts}${rings}${people.map((p) => personCard(p.node, p.x, p.y)).join('')}${references.map((p) => personCard(p.node, p.x, p.y, p)).join('')}</g></g>${footer}</g></svg>`;
+  const artwork = (appearance.decorations ?? [])
+    .map((item) => {
+      const asset = input.artImages?.find((image) => image.id === item.id);
+      if (!asset) return '';
+      const w = (bounds.width * item.size) / 100;
+      const h = w * asset.ratio;
+      return `<image href="${escapeXml(asset.url)}" x="${padding + ((bounds.width - w) * item.x) / 100}" y="${header + ((bounds.height - h) * item.y) / 100}" width="${w}" height="${h}" clip-path="url(#tree-crop)"/>`;
+    })
+    .join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><title>${escapeXml(input.title)}</title><style>${input.fontCss ?? ''}</style><defs><pattern id="tree-dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.7" fill="#879881" opacity="0.32"/></pattern><clipPath id="tree-crop"><rect x="${padding}" y="${header}" width="${bounds.width}" height="${bounds.height}"/></clipPath></defs>${background}${image}${dots}${artwork}${bands}${print ? printBorder(width, height) : ''}<g font-family="${escapeXml(family)}">${heading}${print ? printVerses(print, width, height) : ''}<g clip-path="url(#tree-crop)"><g transform="translate(${padding - bounds.x},${header - bounds.y})">${connectors}${hearts}${rings}${people.map((p) => personCard(p.node, p.x, p.y)).join('')}${references.map((p) => personCard(p.node, p.x, p.y, p)).join('')}</g></g>${footer}</g></svg>`;
   return { svg, width, height, bounds, peopleCount: ids.size };
 }
 

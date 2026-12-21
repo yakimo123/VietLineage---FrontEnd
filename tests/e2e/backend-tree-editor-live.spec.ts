@@ -36,7 +36,7 @@ async function closeMemberMenu(page: Page) {
   if (await page.getByRole('menu').count()) await page.keyboard.press('Escape');
 }
 
-test.describe('real tree data and personal editing tools', () => {
+test.describe('real tree data and shared editing tools', () => {
   test('real H2 menu, exact union parentage, arrangement, appearance and PNG/PDF preserve server facts', async ({
     browser,
   }, testInfo) => {
@@ -59,7 +59,7 @@ test.describe('real tree data and personal editing tools', () => {
         if (!path.startsWith('/api/v1/')) return;
         if (
           request.method() !== 'GET' &&
-          !['/api/v1/auth/login', '/api/v1/auth/logout'].includes(path)
+          !['/api/v1/auth/login', '/api/v1/auth/logout', '/api/v1/users/me/activity'].includes(path)
         )
           writes.push(`${request.method()} ${path}`);
         if (path.endsWith('/graph')) graphReads += 1;
@@ -113,7 +113,7 @@ test.describe('real tree data and personal editing tools', () => {
       await grip.focus();
       await grip.press('Shift+ArrowDown');
       await expect.poll(() => topOf(child)).toBeGreaterThan(originalTop + 10);
-      await expect(page.getByRole('status').filter({ hasText: 'Đã sắp xếp vị trí' })).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: 'Đã đổi vị trí' })).toBeVisible();
       await expect(page.getByRole('menu')).toHaveCount(0);
       await page.getByRole('button', { name: 'Hoàn tác vị trí', exact: true }).click();
       await expect.poll(() => topOf(child)).toBe(originalTop);
@@ -146,7 +146,7 @@ test.describe('real tree data and personal editing tools', () => {
       await appearance.getByLabel('Họa tiết', { exact: true }).selectOption('plain');
       await appearance.getByLabel('Phông chữ', { exact: true }).selectOption('noto-serif');
       await appearance.getByLabel('Cỡ chữ', { exact: true }).selectOption('18');
-      await appearance.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+      await appearance.getByRole('button', { name: 'Lưu giao diện', exact: true }).click();
       await expect(appearance).toHaveCount(0);
       await expect
         .poll(() => child.evaluate((el) => parseFloat((el as HTMLElement).style.width)))
@@ -194,7 +194,13 @@ test.describe('real tree data and personal editing tools', () => {
         graphs.every((current) => current === originalGraph),
         'Presentation actions preserve real server graph facts',
       ).toBe(true);
-      expect(writes, 'No presentation mutations or invented endpoints').toEqual([]);
+      const presentationPut = expect.stringMatching(
+        /^PUT \/api\/v1\/family-trees\/\d+\/presentation$/,
+      );
+      expect(writes, 'Only layout and appearance are saved').toEqual([
+        presentationPut,
+        presentationPut,
+      ]);
       expect(errors).toEqual([]);
       await testInfo.attach('live-tree-editor-evidence', {
         body: Buffer.from(

@@ -1,5 +1,11 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
+## 21/12/2026 — Giao diện cây và bố cục dùng chung
+
+- Cần backend VietLineage `7c897c9` và migration của profile đang dùng. GET/PUT `/family-trees/{treeId}/presentation` lưu giao diện chung cho cây và vị trí theo chế độ xem. Chủ họ dùng Công cụ → Giao diện cây → Lưu giao diện hoặc Sắp xếp bố cục → Xong sắp xếp. Thành viên xem lại sau khi mở cây. Gặp xung đột phiên bản, hủy chỉnh sửa và mở lại để nhận bản mới.
+- Ảnh nền tải lên khi lưu. Họa tiết dùng tài nguyên có sẵn và được đưa vào ảnh xuất. Không tự tải dữ liệu cũ của trình duyệt lên máy chủ.
+- Đã kiểm tra Chrome với H2 và hai tài khoản ở hai phiên độc lập. Chủ họ lưu Long phụng và kéo thẻ, trưởng chi nhìn thấy đúng hình và vị trí, không có công cụ sửa. Typecheck, lint, 1.616 unit test, build API và mock, check:api-build đều qua. Playwright chạy lại 29/29 tình huống liên quan sau khi cập nhật dữ liệu kiểm thử API, gồm 13 tình huống bố cục và giao diện.
+
 ## 13/12/2026 — Liên kết nhận cây/chi giữa hai dòng họ
 
 - Bỏ ô yêu cầu ID số người nhận. Chủ họ đích tạo và sao chép liên kết nhận 7 ngày. Chủ nguồn mở/dán liên kết, kiểm tra tên/mã và tick xác nhận người nhận; nút gửi khóa khi chưa xác nhận. Sửa liên kết xóa người nhận cũ. Fragment giữ mã khi quay lại sau đăng nhập. Tài liệu docs/genealogy-receive-links.md.

@@ -1,3 +1,4 @@
+import { emptyPresentation } from '../support/tree-presentation';
 import { expect, test, type Page } from '@playwright/test';
 import {
   answer,
@@ -47,11 +48,30 @@ const graph = {
     ]),
   ],
 };
-async function open(page: Page, options: { partial?: boolean; denied?: () => boolean } = {}) {
+async function open(
+  page: Page,
+  options: { partial?: boolean; conflict?: boolean; denied?: () => boolean } = {},
+) {
   const rec = recording('owner'),
     errors = watchConsole(page);
   const profile = (rec.reads['/family-members/9']!.body as { data: object }).data;
+  const views = new Map<string, { version: number; value: unknown }>();
   const traffic = await serve(page, rec, {
+    'GET /family-trees/3/presentation': (route, call) => {
+      const view = call.query.get('view')!;
+      const saved = views.get(view) ?? emptyPresentation(3, view);
+      return route.fulfill({ json: envelope(200, { treeId: 3, ...saved }) });
+    },
+    'PUT /family-trees/3/presentation': (route, call) => {
+      const view = call.query.get('view')!;
+      const body = call.body as { expectedVersion: number; value: unknown };
+      const version = views.get(view)?.version ?? 0;
+      if (options.conflict || body.expectedVersion !== version)
+        return route.fulfill({ status: 409, json: envelope(409, null, 'VERSION_CONFLICT') });
+      const saved = { version: version + 1, value: body.value };
+      views.set(view, saved);
+      return route.fulfill({ json: envelope(200, { treeId: 3, ...saved }) });
+    },
     'GET /me/subscription-orders': answer(200, paged([])),
     'GET /family-trees/3/sibling-orders': answer(200, paged([], 100)),
     'GET /family-trees/3/graph': (route) =>
@@ -76,7 +96,7 @@ async function open(page: Page, options: { partial?: boolean; denied?: () => boo
   await go(page, '/tree');
   await expect(page.locator('.api-tree-person')).toHaveCount(4);
   await page.evaluate(() => document.fonts.ready);
-  return { traffic, errors, rec };
+  return { traffic, errors, rec, views };
 }
 const position = (page: Page, id = 12) =>
   page.locator(`#api-tree-member-${id}`).evaluate((element) => ({
@@ -114,7 +134,7 @@ test('keyboard arrangement reroutes the existing family and supports undo redo r
   expect(errors).toEqual([]);
 });
 
-test('arrangement and appearance stay across screens and end with the account session', async ({
+test('arrangement and appearance survive reload and returning to the same account', async ({
   page,
 }) => {
   const { traffic, errors, rec } = await open(page);
@@ -133,7 +153,7 @@ test('arrangement and appearance stay across screens and end with the account se
   await expect(page.getByRole('button', { name: 'Công cụ', exact: true })).toBeFocused();
   await openTreeTool(page, 'Giao diện cây');
   await page.getByLabel('Màu nền cây').fill('#203a2c');
-  await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  await page.getByRole('button', { name: 'Lưu giao diện', exact: true }).click();
   // Cards may still be fading in after a screen change; compare once they are drawn.
   const settled = async () => {
     await expect.poll(async () => (await position(page)).width).toBeGreaterThan(0);
@@ -145,7 +165,7 @@ test('arrangement and appearance stay across screens and end with the account se
       .evaluate((element) => getComputedStyle(element).backgroundColor);
   await expect.poll(background).toBe('rgb(32, 58, 44)');
 
-  // Another screen and back, in the same tab: the personal drawing is still there.
+  // Another screen and back, in the same tab: the shared drawing is still there.
   await go(page, '/members/12');
   await expect(page.locator('main h1').first()).toBeVisible();
   await go(page, '/tree');
@@ -156,7 +176,7 @@ test('arrangement and appearance stay across screens and end with the account se
   await expect(page.getByRole('button', { name: 'Tự sắp xếp', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Xong sắp xếp', exact: true }).click();
 
-  // Signing out ends it, even without reloading the tab.
+  // The same account keeps its shared saved drawing after signing in again.
   await page.locator('aside.desktop-sidebar').getByRole('button', { name: 'Đăng xuất' }).click();
   await expect(page).not.toHaveURL(/\/tree/);
   await go(page, '/login');
@@ -171,9 +191,16 @@ test('arrangement and appearance stay across screens and end with the account se
   if (await clan.isVisible().catch(() => false)) await clan.click();
   await go(page, '/tree');
   await expect(page.locator('.api-tree-person')).toHaveCount(4);
-  expect(await settled()).toEqual(before);
-  await expect.poll(background).not.toBe('rgb(32, 58, 44)');
-  expect(traffic.writes).toEqual([]);
+  expect(await settled()).toEqual(moved);
+  await expect.poll(background).toBe('rgb(32, 58, 44)');
+  await page.reload();
+  await signIn(page, rec);
+  await go(page, '/tree');
+  await expect(page.locator('.api-tree-person')).toHaveCount(4);
+  expect(await settled()).toEqual(moved);
+  expect(traffic.writes.map((call) => [call.method, call.path])).toEqual(
+    Array(2).fill(['PUT', '/family-trees/3/presentation']),
+  );
   expect(errors).toEqual([]);
 });
 
@@ -217,7 +244,7 @@ test('appearance grows cards and changes only the tree font while preserving the
   const dialog = page.getByRole('dialog', { name: 'Giao diện cây', exact: true });
   await dialog.getByLabel('Cỡ chữ', { exact: true }).selectOption('18');
   await dialog.getByLabel('Phông chữ', { exact: true }).selectOption('noto-serif');
-  await dialog.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Lưu giao diện', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect((await position(page)).width / before.width).toBeCloseTo(18 / 14, 2);
   expect(
@@ -230,10 +257,12 @@ test('appearance grows cards and changes only the tree font while preserving the
   ).toBe(shellBackground);
   await openTreeTool(page, 'Giao diện cây');
   await dialog.getByRole('button', { name: 'Khôi phục mặc định', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Lưu giao diện', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   expect(await position(page)).toEqual(before);
-  expect(traffic.writes).toEqual([]);
+  expect(traffic.writes.map((call) => [call.method, call.path])).toEqual(
+    Array(2).fill(['PUT', '/family-trees/3/presentation']),
+  );
   expect(errors).toEqual([]);
 });
 
@@ -277,7 +306,7 @@ test('PDF downloads from the tree dialog with Vietnamese font and local backgrou
     ),
   });
   await expect(appearance.getByRole('button', { name: 'Bỏ ảnh nền' })).toBeVisible();
-  await appearance.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  await appearance.getByRole('button', { name: 'Lưu giao diện', exact: true }).click();
   await expect(appearance).toHaveCount(0);
   await openTreeTool(page, 'Xuất sơ đồ');
   const dialog = page.getByRole('dialog', { name: 'Xuất sơ đồ gia phả', exact: true });
@@ -289,7 +318,9 @@ test('PDF downloads from the tree dialog with Vietnamese font and local backgrou
   ]);
   expect(download.suggestedFilename()).toMatch(/\.pdf$/);
   await download.saveAs(testInfo.outputPath('tree-from-ui.pdf'));
-  expect(traffic.writes).toEqual([]);
+  expect(traffic.writes.map((call) => [call.method, call.path])).toEqual(
+    Array(1).fill(['PUT', '/family-trees/3/presentation']),
+  );
   expect(errors).toEqual([]);
 });
 
@@ -343,7 +374,7 @@ test('custom dark background retains visible family lines and restores the defau
   await openTreeTool(page, 'Giao diện cây');
   const appearance = page.getByRole('dialog', { name: 'Giao diện cây', exact: true });
   await appearance.getByLabel('Màu nền cây', { exact: true }).fill('#012d1d');
-  await appearance.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  await appearance.getByRole('button', { name: 'Lưu giao diện', exact: true }).click();
   await expect(appearance).toHaveCount(0);
   // Applying appearance commits separately from closing its dialog. Read settled CSS.
   await expect(page.locator('.genealogy-scroll')).toHaveCSS('background-color', 'rgb(1, 45, 29)');
@@ -356,7 +387,9 @@ test('custom dark background retains visible family lines and restores the defau
   expect(colors.line).not.toBe(colors.bg);
   expect(colors.marriage).not.toBe(colors.bg);
   await page.screenshot({ path: testInfo.outputPath('tree-dark-background.png'), fullPage: true });
-  expect(traffic.writes).toEqual([]);
+  expect(traffic.writes.map((call) => [call.method, call.path])).toEqual(
+    Array(1).fill(['PUT', '/family-trees/3/presentation']),
+  );
   expect(errors).toEqual([]);
 });
 
@@ -383,4 +416,93 @@ test('desktop editor controls and menu fit projector and desktop widths', async 
     await page.keyboard.press('Escape');
   }
   expect(errors).toEqual([]);
+});
+
+test('saved dragon artwork and its position survive reloading the tree', async ({ page }) => {
+  const { rec } = await open(page);
+  await openTreeTool(page, 'Giao diện cây');
+  const dialog = page.getByRole('dialog', { name: 'Giao diện cây', exact: true });
+  await dialog.getByRole('button', { name: 'Thêm Long phụng', exact: true }).click();
+  await dialog.getByLabel('Vị trí ngang').focus();
+  await page.keyboard.press('End');
+  await dialog.getByLabel('Kích thước hình').focus();
+  await page.keyboard.press('End');
+  await dialog.getByRole('button', { name: 'Lưu giao diện', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await signIn(page, rec);
+  await go(page, '/tree');
+  await expect(page.locator('.api-tree-person')).toHaveCount(4);
+  await expect(page.getByRole('region', { name: 'Sơ đồ gia phả', exact: true })).toHaveCSS(
+    'background-image',
+    /long-phung.webp/,
+  );
+  await openTreeTool(page, 'Giao diện cây');
+  await dialog.getByRole('button', { name: '1. Long phụng', exact: true }).click();
+  await expect(dialog.getByLabel('Vị trí ngang')).toHaveValue('100');
+  await expect(dialog.getByLabel('Kích thước hình')).toHaveValue('60');
+  await page.screenshot({ path: 'test-results/tree-art-saved.png' });
+  await dialog.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await openTreeTool(page, 'Xuất sơ đồ');
+  const exported = page.getByRole('dialog', { name: 'Xuất sơ đồ gia phả', exact: true });
+  await expect(exported.getByRole('img')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await exported.getByRole('button', { name: 'Tải ảnh PNG', exact: true }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.png$/);
+});
+
+test('a blocked save keeps the artwork draft open and reports the failure', async ({ page }) => {
+  await open(page, { conflict: true });
+  await openTreeTool(page, 'Giao diện cây');
+  const dialog = page.getByRole('dialog', { name: 'Giao diện cây', exact: true });
+  await dialog.getByRole('button', { name: 'Thêm Rồng vàng', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Lưu giao diện', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Chưa lưu được');
+  await expect(dialog.getByRole('button', { name: 'Điều chỉnh Rồng vàng' })).toBeVisible();
+});
+
+test('another account sees the shared art and card offsets but cannot edit either', async ({
+  page,
+  browser,
+}) => {
+  const { views } = await open(page);
+  await openTreeTool(page, 'Giao diện cây');
+  await page.getByRole('button', { name: 'Thêm Rồng vàng', exact: true }).click();
+  await page.getByRole('button', { name: 'Lưu giao diện', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await openTreeTool(page, 'Sắp xếp bố cục');
+  const before = await position(page);
+  await page
+    .getByRole('button', { name: 'Di chuyển Nguyễn Gia Bảo', exact: true })
+    .press('Shift+ArrowDown');
+  await page.getByRole('button', { name: 'Xong sắp xếp', exact: true }).click();
+  await expect(page.getByText('Đã lưu bố cục cho mọi người xem cây.')).toBeVisible();
+  const moved = await position(page);
+  expect(moved.y).toBeGreaterThan(before.y);
+
+  const viewer = await browser.newPage({
+    reducedMotion: 'reduce',
+    baseURL: new URL(page.url()).origin,
+  });
+  try {
+    const rec = recording('member');
+    const traffic = await serve(viewer, rec, {
+      'GET /family-trees/3/graph': answer(200, graph),
+      'GET /family-trees/3/sibling-orders': answer(200, paged([], 100)),
+      'GET /family-trees/3/presentation': (route, call) => {
+        const saved = views.get(call.query.get('view')!);
+        return route.fulfill({ json: envelope(200, { treeId: 3, ...saved }) });
+      },
+    });
+    await signIn(viewer, rec);
+    await go(viewer, '/tree');
+    await expect(viewer.locator('.genealogy-scroll')).toHaveCSS('background-image', /rong\.webp/);
+    await expect.poll(async () => (await position(viewer)).y).toEqual(moved.y);
+    await viewer.getByRole('button', { name: 'Công cụ', exact: true }).click();
+    for (const name of ['Sắp xếp bố cục', 'Giao diện cây'])
+      await expect(viewer.getByRole('button', { name, exact: true })).toHaveCount(0);
+    expect(traffic.writes).toEqual([]);
+  } finally {
+    await viewer.close();
+  }
 });
