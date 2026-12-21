@@ -345,3 +345,52 @@
     grid-template-columns: 1fr;
   }
 }
+/* ---------- A profile opened from a shared code, in the look of the clan page it came from ----------
+   The page's own banner on top, then one card in the look's paper and ink (--tree-*). */
+.api-clan-tree-section.shared-profile-stage {
+  display: block;
+  padding: clamp(16px, 3vw, 32px) clamp(12px, 3vw, 24px) 40px;
+}
+.shared-profile-stage .shared-profile-page {
+  width: min(100%, 760px);
+  margin: 0 auto;
+}
+.shared-profile-stage :is(.shared-profile-card, .api-guest-state, .shared-profile-loading) {
+  border: 1px solid var(--tree-card-border);
+  border-top: 3px solid var(--gold-accent);
+  background: var(--tree-card);
+  color: var(--tree-card-ink);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 14%);
+}
+.shared-profile-stage .shared-profile-header {
+  background: transparent;
+}
+/* The banner already says what this page is. */
+.shared-profile-stage :is(.shared-profile-identity .eyebrow, .shared-profile-caption) {
+  display: none;
+}
+.shared-profile-stage
+  :is(.shared-profile-card h1, .shared-profile-biography h2, .api-guest-state h1) {
+  color: var(--tree-card-ink);
+}
+.shared-profile-stage :is(.shared-profile-facts dd, .shared-profile-biography p) {
+  color: var(--tree-card-ink);
+}
+.shared-profile-stage :is(.shared-profile-facts dt, .api-guest-state p, .shared-profile-loading) {
+  color: var(--tree-card-muted);
+}
+.shared-profile-stage :is(.shared-profile-portrait, .shared-profile-loading-portrait) {
+  border-color: var(--tree-card-border);
+  background: var(--tree-avatar);
+  color: var(--tree-avatar-ink);
+}
+.shared-profile-stage :is(.shared-profile-body, .shared-profile-biography) {
+  border-color: var(--tree-card-border);
+}
+/* Up to four short facts share one line where there is room. */
+.shared-profile-stage .shared-profile-facts {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+.shared-profile-stage .shared-profile-note {
+  color: var(--tree-muted);
+}

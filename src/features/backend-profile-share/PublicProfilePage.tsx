@@ -1,14 +1,17 @@
 import { useEffect } from 'react';
 import { LockKeyhole } from 'lucide-react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ApiGuestLayout } from '@/features/backend-common/ApiGuestLayout';
 import { ApiError } from '@/shared/api/client';
+import { sharedProfileTheme, themePresentation } from '@/features/backend-website/model';
+import '@/features/backend-website/pages/api-website.css';
 import { profileShareRepository } from './repository';
 import { ProfileCard } from './ProfileCard';
 
 export function PublicProfilePage() {
   const { token = '' } = useParams();
+  const theme = sharedProfileTheme(useSearchParams()[0].get('mau'));
   const valid = /^[A-Za-z0-9_-]{43}$/.test(token);
   useEffect(() => {
     const tags = ['robots', 'referrer'].map((name) => {
@@ -31,8 +34,8 @@ export function PublicProfilePage() {
     refetchOnWindowFocus: 'always',
   });
   const unavailable = !valid || (profile.error instanceof ApiError && profile.error.status === 404);
-  return (
-    <ApiGuestLayout>
+  const content = (
+    <>
       {unavailable ? (
         <section className="card api-guest-state">
           <h1>Liên kết không còn khả dụng</h1>
@@ -65,6 +68,25 @@ export function PublicProfilePage() {
           </p>
         </div>
       )}
+    </>
+  );
+  if (!theme) return <ApiGuestLayout>{content}</ApiGuestLayout>;
+  return (
+    <ApiGuestLayout immersive dark={theme === 'CO_TRANG'}>
+      <div
+        className={`${themePresentation(theme).className} is-guest-site is-shared-profile`}
+        data-theme={theme}
+      >
+        <header className="api-clan-site-head">
+          <div className="api-clan-site-banner">
+            <span className="api-clan-site-corners" aria-hidden="true" />
+            <p className="api-clan-site-caption">TRANG DÒNG HỌ</p>
+            <p className="api-clan-site-plaque">Hồ sơ gia phả</p>
+          </div>
+        </header>
+        {/* The tree section carries every look's card colours (--tree-*). */}
+        <div className="api-clan-tree-section shared-profile-stage">{content}</div>
+      </div>
     </ApiGuestLayout>
   );
 }

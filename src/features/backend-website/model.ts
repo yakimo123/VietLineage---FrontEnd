@@ -113,6 +113,12 @@ const themeLooks: Record<string, string> = {
 };
 export const themeLook = (code: string | null | undefined) =>
   code ? (themeLooks[code] ?? null) : null;
+/**
+ * The theme a shared profile's link names (`?mau=rong-may`). The server answers a shared profile
+ * without its clan on purpose, so the link carries the look alone and never says whose site it is.
+ */
+export const sharedProfileTheme = (look: string | null) =>
+  Object.keys(themeLooks).find((code) => themeLooks[code] === look) ?? null;
 const themeLabels: Record<string, string> = {
   DEFAULT: 'Mặc định',
   HERITAGE: 'Truyền thống',
