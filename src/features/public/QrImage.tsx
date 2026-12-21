@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 
-export function useQrImage(value: string) {
+/** `dark` is the colour of the code's modules, as #RRGGBB; keep it dark, phones read the contrast. */
+export function useQrImage(value: string, dark = '#012D1D') {
   const [result, setResult] = useState({ value: '', image: '', error: '' });
   useEffect(() => {
     let mounted = true;
@@ -9,7 +10,7 @@ export function useQrImage(value: string) {
       width: 384,
       margin: 4,
       errorCorrectionLevel: 'M',
-      color: { dark: '#012D1D', light: '#FFFFFF' },
+      color: { dark, light: '#FFFFFF' },
     })
       .then((image) => {
         if (mounted) setResult({ value, image, error: '' });
@@ -21,7 +22,7 @@ export function useQrImage(value: string) {
     return () => {
       mounted = false;
     };
-  }, [value]);
+  }, [value, dark]);
   return result.value === value ? result : { value, image: '', error: '' };
 }
 
