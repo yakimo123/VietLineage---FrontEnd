@@ -5496,6 +5496,17 @@ div.api-clan-tree-scroll {
   margin: 0 0 0.75rem;
 }
 
+.api-guest-tree-member-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.api-guest-tree-member-heading .button {
+  flex: none;
+}
+
 .api-guest-tree-member p {
   margin: 0.35rem 0;
 }
@@ -5503,6 +5514,7 @@ div.api-clan-tree-scroll {
 .api-guest-tree-member .api-guest-tree-bio {
   margin-top: 0.9rem;
   line-height: 1.6;
+  white-space: pre-wrap;
 }
 
 .api-guest-tree-member h4 {

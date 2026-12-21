@@ -10,6 +10,8 @@ import { formatGenealogyDate, lifeStatusLabels } from '@/features/backend-worksp
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { backendWebsiteRepository as repository } from '../repository';
 import { useQrImage } from '@/features/public/QrImage';
+import { shareUrl } from '@/features/backend-profile-share/repository';
+import { biographyText } from '@/features/backend-profile-share/biography-text';
 import '@/features/genealogy/genealogy.css';
 import '@/features/backend-genealogy/api-tree.css';
 
@@ -43,12 +45,8 @@ export function GuestWebsiteTree({
     setShareLink('');
     setParams(next, { replace: true, preventScrollReset: true });
   };
-  const openShare = (selectedTreeId: number, selectedMemberId: number) => {
-    const url = new URL(window.location.pathname, window.location.origin);
-    url.searchParams.set('tab', 'tree');
-    url.searchParams.set('tree', String(selectedTreeId));
-    url.searchParams.set('member', String(selectedMemberId));
-    setShareLink(url.href);
+  const openShare = (path: string) => {
+    setShareLink(shareUrl(path));
     setShareStatus('');
   };
   const copyShare = async () => {
@@ -243,7 +241,19 @@ export function GuestWebsiteTree({
                 />
               ) : (
                 <>
-                  <h3>{member.data.fullName}</h3>
+                  <div className="api-guest-tree-member-heading">
+                    <h3>{member.data.fullName}</h3>
+                    {member.data.sharePath && (
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        aria-label={`Chia sẻ hồ sơ ${member.data.fullName}`}
+                        onClick={() => openShare(member.data.sharePath!)}
+                      >
+                        <Share2 size={16} aria-hidden="true" /> Chia sẻ
+                      </button>
+                    )}
+                  </div>
                   {member.data.avatarUrl && (
                     <img src={member.data.avatarUrl} alt="" loading="lazy" />
                   )}
@@ -297,7 +307,7 @@ export function GuestWebsiteTree({
                     )}
                   </dl>
                   {member.data.biography && (
-                    <p className="api-guest-tree-bio">{member.data.biography}</p>
+                    <p className="api-guest-tree-bio">{biographyText(member.data.biography)}</p>
                   )}
                   {family &&
                     (
@@ -326,15 +336,6 @@ export function GuestWebsiteTree({
                           </div>
                         ),
                     )}
-                  <div className="inline-actions">
-                    <button
-                      type="button"
-                      className="button button-secondary"
-                      onClick={() => selected && openShare(selected.id, memberId)}
-                    >
-                      <Share2 size={16} aria-hidden="true" /> Chia sẻ hồ sơ
-                    </button>
-                  </div>
                   {shareLink && (
                     <section className="card" aria-label="Chia sẻ hồ sơ công khai">
                       <h4>Chia sẻ hồ sơ công khai</h4>

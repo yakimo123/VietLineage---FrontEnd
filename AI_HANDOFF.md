@@ -3869,3 +3869,18 @@ Backend main 68d00fe có BranchGenealogyController và PUT management. Chủ dò
 
 - Bấm Chia sẻ hồ sơ sẽ hiện QR và đường dẫn, có nút sao chép. Liên kết mở toàn bộ thông tin hồ sơ mà khách được phép xem.
 - Typecheck, lint, build API/mock, check:api-build và 1612/1612 unit đạt. Format toàn repo còn 1044 tệp theo định dạng nền; chưa kiểm tra trình duyệt.
+
+## Codex — 16/12/2026: Mở trang nhập cây/chi từ menu Gia phả
+
+- Trang `/genealogy-imports` đã có API mode cho chủ dòng họ nhưng thiếu mục điều hướng. Thêm **Gia phả → Nhập cây hoặc chi** ngay sau Quản lý chi; thành viên không phải chủ không thấy mục này. Trang có phần **Nhận gia phả từ dòng họ khác → Tạo mã nhận gia phả** và nút **Gửi đề nghị mới** cho chủ nguồn.
+- `api-navigation.test.ts` kiểm tra vị trí/quyền; `genealogy-imports-api.spec.ts` mở trang bằng menu thật trước khi thử mã nhận và nhập chi/cây. Typecheck, lint, unit 1.613/1.613, build API/mock, check:api-build, Prettier ba tệp sửa và Playwright Chromium API 3/3 đạt. `format:check` toàn repo còn 1.042 tệp nền.
+- Chỉ sửa `ApiAppLayout.tsx`, `api-navigation.test.ts`, `genealogy-imports-api.spec.ts` và mục bàn giao này. Các tệp ProfileCard/website/biography-text xuất hiện dirty trong lúc chạy thuộc công việc khác, không sửa hay hoàn tác. Chưa commit/push/deploy.
+
+## 16/12/2026 — Sửa chia sẻ hồ sơ trên phả đồ khách
+
+- Nút Chia sẻ nằm góc phải đầu thẻ người. QR và link dùng /shared/profiles/{token} do BE trả, không còn URL mở lại tab cây. Tiểu sử hiển thị dòng và mục đánh số rõ hơn, kể cả dữ liệu có ký tự xuống dòng escape.
+- BE cần triển khai trước FE. BE H2 focused 45/45 PASS. FE Vitest 1614/1614, typecheck, lint, build API/mock, check:api-build và Playwright Chromium API 1280x720 2/2 PASS. Chưa chạy PostgreSQL và chưa kiểm tra bản deploy thật.
+
+## 16/12/2026 — Menu nhập cây hoặc chi
+
+- Chủ họ thấy liên kết Nhập cây hoặc chi ngay sau Quản lý chi trong menu Gia phả. Kiểm tra điều hướng desktop và mobile bằng Playwright API replay 2/2 đạt. Vitest 1614/1614, typecheck, lint, build API/mock, check:api-build đạt. Chưa kiểm tra live backend cho thay đổi điều hướng này.

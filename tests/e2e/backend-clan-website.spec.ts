@@ -1472,6 +1472,7 @@ test('owner can choose a guest tree and guests can open the shared phả đồ',
           avatarUrl: null,
           generationLevel: 1,
           otherNames: [],
+          sharePath: `/shared/profiles/${'A'.repeat(43)}`,
         }),
       });
     return route.fulfill({ status: 404, json: envelope(404, null, 'UNEXPECTED_TEST_REQUEST') });
@@ -1493,6 +1494,15 @@ test('owner can choose a guest tree and guests can open the shared phả đồ',
   const facts = page.locator('.api-guest-tree-member dl > div');
   await expect(facts.filter({ hasText: 'Ngày sinh' }).locator('dd')).toHaveText('01/01/1950');
   await expect(facts.filter({ hasText: 'Giới tính' }).locator('dd')).toBeVisible();
+  const shareButton = page.getByRole('button', { name: 'Chia sẻ hồ sơ Lê Văn A' });
+  await expect(shareButton).toBeVisible();
+  const heading = page.locator('.api-guest-tree-member-heading');
+  await expect(heading).toContainText('Lê Văn A');
+  await shareButton.click();
+  await expect(page.getByRole('img', { name: 'QR liên kết hồ sơ công khai' })).toBeVisible();
+  await expect(page.getByLabel('Đường dẫn hồ sơ')).toHaveValue(
+    `http://127.0.0.1:5173/shared/profiles/${'A'.repeat(43)}`,
+  );
   await page.screenshot({ path: testInfo.outputPath('guest-tree-1280.png') });
 });
 

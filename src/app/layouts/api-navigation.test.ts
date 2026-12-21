@@ -51,6 +51,15 @@ describe('server-connected sidebar', () => {
     ).toBe('Chi được giao');
   });
 
+  it('shows cross-clan tree and branch import after branch management for owners', () => {
+    expect(inGroup(true, 'Gia phả').slice(0, 3)).toEqual([
+      ['Cây gia phả', '/trees'],
+      ['Quản lý chi', '/branches'],
+      ['Nhập cây hoặc chi', '/genealogy-imports'],
+    ]);
+    expect(apiNavigation(false).some((item) => item.to === '/genealogy-imports')).toBe(false);
+  });
+
   it('no longer files the website under administration or its old address', () => {
     for (const owner of [true, false]) {
       const items = apiNavigation(owner);
