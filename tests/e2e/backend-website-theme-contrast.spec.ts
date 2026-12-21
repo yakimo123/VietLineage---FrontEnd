@@ -139,6 +139,7 @@ async function serveGuestSite(page: Page, theme: (typeof themes)[number]) {
         avatarUrl: null,
         generationLevel: 1,
         otherNames: [],
+        sharePath: `/shared/profiles/${'A'.repeat(43)}`,
       });
     if (pathname === `${base}/trees/3/graph`)
       return json({
@@ -325,6 +326,100 @@ async function expectMenuOnOneLine(page: Page) {
   expect(new Set(tops).size).toBe(1);
 }
 
+/** What the share dialog's heading borrows from each look's own banner. */
+const shareOrnaments: Record<string, string> = {
+  HERITAGE: 'stitch-hero-temple.jpg',
+  RONG_PHUONG: 'rong-phuong/cuon-thu.svg',
+  RONG_MAY: 'rong-may/cuon-thu-do.svg',
+  CO_TRANG: 'co-trang/mai-dinh.webp',
+};
+
+/**
+ * Sharing a profile opens a dialog over the page, not a section under the profile, and the dialog
+ * wears the look: its banner's ornament on top, and the code in the look's own dark colour.
+ */
+async function expectThemedShareDialog(
+  page: Page,
+  site: Locator,
+  code: string,
+  record: (view: string) => Promise<void>,
+) {
+  const opener = site.getByRole('button', { name: 'Chia sẻ hồ sơ Lê Văn A' });
+  // The button wears the look's chip colours, not the app's white button on dark lacquer.
+  const [painted, chip] = await opener.evaluate((button) => {
+    const probe = document.createElement('i');
+    probe.style.backgroundColor = 'var(--tree-chip)';
+    button.parentElement!.append(probe);
+    const colours = [button, probe].map((node) => getComputedStyle(node).backgroundColor);
+    probe.remove();
+    return colours;
+  });
+  expect(painted).toBe(chip);
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Chia sẻ hồ sơ' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('Dòng họ Lê')).toBeVisible();
+  await expect(dialog.getByText('Lê Văn A', { exact: true })).toBeVisible();
+  const qr = dialog.getByRole('img', { name: 'Mã QR mở hồ sơ Lê Văn A' });
+  await expect(qr).toBeVisible();
+  await expect(dialog.getByLabel('Đường dẫn hồ sơ')).toHaveValue(
+    new RegExp(`/shared/profiles/${'A'.repeat(43)}$`),
+  );
+  const heading = await dialog.locator('.api-panel-dialog-head').evaluate((head) => {
+    const title = getComputedStyle(head.querySelector('h2')!);
+    return `${getComputedStyle(head).backgroundImage} ${title.borderImageSource}`;
+  });
+  expect(heading).toContain(shareOrnaments[code] ?? 'gradient');
+  // A phone camera needs plain white under the code, whatever the look's paper is.
+  await expect(qr.locator('..')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  const modules = await qr.evaluate((image: HTMLImageElement) => {
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [image.naturalWidth, image.naturalHeight];
+    const paint = canvas.getContext('2d')!;
+    paint.drawImage(image, 0, 0);
+    const { data } = paint.getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < data.length; i += 4)
+      if (data[i]! + data[i + 1]! + data[i + 2]! < 380)
+        return '#' + [0, 1, 2].map((n) => data[i + n]!.toString(16).padStart(2, '0')).join('');
+    return '';
+  });
+  expect(modules).toBe(
+    await site
+      .locator('.api-clan-tree-section')
+      .evaluate((section) => getComputedStyle(section).getPropertyValue('--tree-focus-bg').trim()),
+  );
+  await record('share');
+  for (const size of [
+    { width: 360, height: 740 },
+    { width: 390, height: 844 },
+    { width: 1280, height: 720 },
+  ]) {
+    await page.setViewportSize(size);
+    const box = (await dialog.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+    // Nothing is cut off: the code, the link and the buttons are seen without scrolling.
+    expect(
+      await dialog
+        .locator('.api-panel-dialog-body')
+        .evaluate((body) =>
+          Math.max(body.scrollHeight - body.clientHeight, body.scrollWidth - body.clientWidth),
+        ),
+    ).toBeLessThanOrEqual(1);
+    // The title and the code sit on the card's middle line.
+    for (const part of [dialog.getByRole('heading', { name: 'Chia sẻ hồ sơ' }), qr]) {
+      const inner = (await part.boundingBox())!;
+      expect(Math.abs(inner.x + inner.width / 2 - (box.x + box.width / 2))).toBeLessThan(2);
+    }
+    if (size.width === 390) await record('share-390');
+  }
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+}
+
 for (const theme of [...themes, recoloured]) {
   test(`the ${theme.name} theme keeps every clan page text readable with its saved colours`, async ({
     page,
@@ -362,6 +457,7 @@ for (const theme of [...themes, recoloured]) {
         .locator('dd'),
     ).toHaveText('02/03/1950');
     await record('tree-member');
+    await expectThemedShareDialog(page, site, theme.code, record);
     await openTab('Sự kiện');
     await record('events');
     await openTab('Album');

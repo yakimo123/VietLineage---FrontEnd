@@ -1499,10 +1499,23 @@ test('owner can choose a guest tree and guests can open the shared phả đồ',
   const heading = page.locator('.api-guest-tree-member-heading');
   await expect(heading).toContainText('Lê Văn A');
   await shareButton.click();
-  await expect(page.getByRole('img', { name: 'QR liên kết hồ sơ công khai' })).toBeVisible();
-  await expect(page.getByLabel('Đường dẫn hồ sơ')).toHaveValue(
-    `http://127.0.0.1:5173/shared/profiles/${'A'.repeat(43)}`,
+  // The code and link open over the page, not as one more section under the profile.
+  const share = page.getByRole('dialog', { name: 'Chia sẻ hồ sơ' });
+  await expect(share.getByRole('img', { name: 'Mã QR mở hồ sơ Lê Văn A' })).toBeVisible();
+  const link = `http://127.0.0.1:5173/shared/profiles/${'A'.repeat(43)}`;
+  await expect(share.getByLabel('Đường dẫn hồ sơ')).toHaveValue(link);
+  await expect(share.getByRole('link', { name: 'Tải mã QR về máy' })).toHaveAttribute(
+    'download',
+    'ho-so-chia-se-qr.png',
   );
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await share.getByRole('button', { name: 'Sao chép' }).click();
+  await expect(share.getByRole('button', { name: 'Đã sao chép' })).toBeVisible();
+  await expect(share.getByRole('status')).toHaveText('Đã sao chép liên kết.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  await share.getByRole('button', { name: 'Đóng' }).click();
+  await expect(share).toBeHidden();
+  await expect(shareButton).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath('guest-tree-1280.png') });
 });
 

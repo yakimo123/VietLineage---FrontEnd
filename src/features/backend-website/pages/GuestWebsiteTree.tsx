@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Copy, GitFork, Minus, Plus, Share2 } from 'lucide-react';
+import { Check, Copy, Download, GitFork, Minus, Plus, Share2 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiFamilyCanvas } from '@/features/backend-genealogy/ApiFamilyCanvas';
 import { drawingWidth, familyOf, layoutFamily } from '@/features/backend-genealogy/family-layout';
 import { labels } from '@/features/backend-genealogy/model';
 import { treeGenerations } from '@/features/backend-genealogy/generations';
 import { formatGenealogyDate, lifeStatusLabels } from '@/features/backend-workspace/model';
+import { PanelDialog } from '@/features/backend-workspace/PanelDialog';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { backendWebsiteRepository as repository } from '../repository';
-import { useQrImage } from '@/features/public/QrImage';
+import { copyPublicLink, useQrImage } from '@/features/public/QrImage';
 import { shareUrl } from '@/features/backend-profile-share/repository';
 import { biographyText } from '@/features/backend-profile-share/biography-text';
 import '@/features/genealogy/genealogy.css';
@@ -21,41 +22,104 @@ function positiveId(value: string | null): number | null {
   return Number.isSafeInteger(id) ? id : null;
 }
 
+/**
+ * The code and link of one shared profile, over the page. It is mounted inside the tree section, so
+ * it wears the clan look's --tree-* colours; its heading is drawn like that look's banner.
+ */
+function GuestShareDialog({
+  clan,
+  name,
+  link,
+  ink,
+  onClose,
+}: {
+  clan: string;
+  name: string;
+  link: string;
+  /** The look's own dark colour, for the code itself. */
+  ink?: string;
+  onClose: () => void;
+}) {
+  const qr = useQrImage(link, ink);
+  const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
+  return (
+    <PanelDialog className="api-guest-share" eyebrow={clan} title="Chia sẻ hồ sơ" onClose={onClose}>
+      <p className="api-guest-share-name">{name}</p>
+      <div className="api-guest-share-code">
+        {qr.image ? (
+          <img src={qr.image} width={208} height={208} alt={`Mã QR mở hồ sơ ${name}`} />
+        ) : (
+          <p role="status">{qr.error || 'Đang tạo mã QR…'}</p>
+        )}
+      </div>
+      <p>Mở camera điện thoại và quét mã</p>
+      <div className="api-guest-share-link">
+        <input
+          aria-label="Đường dẫn hồ sơ"
+          readOnly
+          value={link}
+          onFocus={(event) => event.currentTarget.select()}
+        />
+        <button
+          type="button"
+          onClick={() =>
+            void copyPublicLink(link)
+              .then(() => setCopied('yes'))
+              .catch(() => setCopied('no'))
+          }
+        >
+          {copied === 'yes' ? (
+            <Check size={16} aria-hidden="true" />
+          ) : (
+            <Copy size={16} aria-hidden="true" />
+          )}
+          {copied === 'yes' ? 'Đã sao chép' : 'Sao chép'}
+        </button>
+      </div>
+      <p className={copied === 'no' ? undefined : 'sr-only'} role="status">
+        {copied === 'yes' && 'Đã sao chép liên kết.'}
+        {copied === 'no' && 'Hãy chọn và sao chép liên kết trong ô phía trên.'}
+      </p>
+      {qr.image && (
+        <a className="api-guest-share-save" href={qr.image} download="ho-so-chia-se-qr.png">
+          <Download size={16} aria-hidden="true" /> Tải mã QR về máy
+        </a>
+      )}
+    </PanelDialog>
+  );
+}
+
 export function GuestWebsiteTree({
   slug,
+  clan,
   token,
   reading,
 }: {
   slug: string;
+  /** The clan page's title. */
+  clan: string;
   token?: string;
   reading: number;
 }) {
   const [params, setParams] = useSearchParams();
   const treeId = positiveId(params.get('tree'));
   const memberId = positiveId(params.get('member'));
-  const [shareStatus, setShareStatus] = useState('');
   const [shareLink, setShareLink] = useState('');
-  const qr = useQrImage(shareLink);
+  const sectionRef = useRef<HTMLElement>(null);
+  const [shareInk, setShareInk] = useState<string>();
+  const openShare = (path: string) => {
+    const look = sectionRef.current && getComputedStyle(sectionRef.current);
+    const dark = look?.getPropertyValue('--tree-focus-bg').trim() ?? '';
+    setShareInk(/^#[0-9a-f]{6}$/i.test(dark) ? dark : undefined);
+    setShareLink(shareUrl(path));
+  };
   const selectMember = (id: number | null) => {
     const next = new URLSearchParams(params);
     next.set('tab', 'tree');
     if (id === null) next.delete('member');
     else next.set('member', String(id));
-    setShareStatus('');
     setShareLink('');
     setParams(next, { replace: true, preventScrollReset: true });
-  };
-  const openShare = (path: string) => {
-    setShareLink(shareUrl(path));
-    setShareStatus('');
-  };
-  const copyShare = async () => {
-    try {
-      await navigator.clipboard.writeText(shareLink);
-      setShareStatus('Đã sao chép liên kết hồ sơ.');
-    } catch {
-      setShareStatus('Hãy chọn và sao chép liên kết bên dưới.');
-    }
   };
   const [zoom, setZoom] = useState(0.85);
   const detailRef = useRef<HTMLDivElement>(null);
@@ -127,6 +191,7 @@ export function GuestWebsiteTree({
 
   return (
     <section
+      ref={sectionRef}
       className="api-clan-site-block api-clan-tree-section"
       aria-label="Cây gia phả công khai"
     >
@@ -145,7 +210,6 @@ export function GuestWebsiteTree({
                 const next = new URLSearchParams(params);
                 next.set('tree', event.target.value);
                 next.delete('member');
-                setShareStatus('');
                 setShareLink('');
                 setParams(next, { replace: true, preventScrollReset: true });
               }}
@@ -336,49 +400,18 @@ export function GuestWebsiteTree({
                           </div>
                         ),
                     )}
-                  {shareLink && (
-                    <section className="card" aria-label="Chia sẻ hồ sơ công khai">
-                      <h4>Chia sẻ hồ sơ công khai</h4>
-                      <p>QR mở hồ sơ với toàn bộ thông tin được phép hiển thị trên website.</p>
-                      {qr.image ? (
-                        <img
-                          src={qr.image}
-                          width={200}
-                          height={200}
-                          alt="QR liên kết hồ sơ công khai"
-                        />
-                      ) : (
-                        <p role="status">{qr.error || 'Đang tạo mã QR…'}</p>
-                      )}
-                      <label>
-                        Đường dẫn hồ sơ
-                        <input
-                          className="input"
-                          readOnly
-                          value={shareLink}
-                          onFocus={(event) => event.currentTarget.select()}
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        className="button button-secondary"
-                        onClick={() => void copyShare()}
-                      >
-                        <Copy size={16} aria-hidden="true" /> Sao chép liên kết
-                      </button>
-                      <button
-                        type="button"
-                        className="button button-secondary"
-                        onClick={() => setShareLink('')}
-                      >
-                        Đóng
-                      </button>
-                    </section>
-                  )}
-                  {shareStatus && <p role="status">{shareStatus}</p>}
                 </>
               )}
             </div>
+          )}
+          {shareLink && member.data && (
+            <GuestShareDialog
+              clan={clan}
+              name={member.data.fullName}
+              link={shareLink}
+              ink={shareInk}
+              onClose={() => setShareLink('')}
+            />
           )}
         </>
       )}
