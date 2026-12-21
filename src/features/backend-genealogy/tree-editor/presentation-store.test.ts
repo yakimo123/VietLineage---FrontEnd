@@ -1,30 +1,21 @@
-import { describe, expect, it, vi } from 'vitest';
-import { beginTokenSession, endTokenSession } from '@/shared/api/token-session';
-import { readPresentation, writePresentation } from './presentation-store';
+import { describe, expect, it } from 'vitest';
+import { branchLayoutScope, presentationKey } from './presentation-store';
 
-const tokens = {
-  accessToken: 'fictional-access',
-  refreshToken: 'fictional-refresh',
-  tokenType: 'Bearer' as const,
-  expiresIn: 60,
-};
-
-describe('personal tree presentation kept in memory', () => {
-  it('stays for the account session and releases its image when the session ends', () => {
-    beginTokenSession(tokens);
-    const dispose = vi.fn();
-    writePresentation('appearance:7:3', { imageUrl: 'blob:local-background' }, dispose);
-    expect(readPresentation('appearance:7:3')).toEqual({ imageUrl: 'blob:local-background' });
-    endTokenSession();
-    expect(readPresentation('appearance:7:3')).toBeUndefined();
-    expect(dispose).toHaveBeenCalledWith({ imageUrl: 'blob:local-background' });
+describe('shared tree presentation', () => {
+  it('addresses the same branch layout regardless of the order in which branches opened', () => {
+    const ids = [22, 3];
+    expect(branchLayoutScope('overview', 2, 3, ids)).toEqual(
+      branchLayoutScope('overview', 2, 3, [3, 22]),
+    );
+    expect(ids).toEqual([22, 3]);
+    expect(branchLayoutScope('branch:3', 2, 3, ids)).not.toEqual(
+      branchLayoutScope('overview', 2, 3, ids),
+    );
   });
-
-  it('never carries one sign-in’s arrangement into the next', () => {
-    beginTokenSession(tokens);
-    writePresentation('arrangement:7:3:all::20', { present: { 'p:12': { x: 288, y: 272 } } });
-    expect(readPresentation('arrangement:7:3:all::20')).toBeDefined();
-    beginTokenSession(tokens);
-    expect(readPresentation('arrangement:7:3:all::20')).toBeUndefined();
+  it('isolates response caches across accounts, trees and views', () => {
+    const key = presentationKey(7, 3, 'appearance');
+    expect(key).not.toEqual(presentationKey(8, 3, 'appearance'));
+    expect(key).not.toEqual(presentationKey(7, 4, 'appearance'));
+    expect(key).not.toEqual(presentationKey(7, 3, 'layout:all:s:all'));
   });
 });

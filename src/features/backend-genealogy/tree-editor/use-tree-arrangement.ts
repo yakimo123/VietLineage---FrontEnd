@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { FamilyLayout } from '../family-layout';
 import {
   arrangeFamilyLayout,
@@ -8,7 +8,8 @@ import {
   type Placements,
   type Point,
 } from './tree-arrangement';
-import { usePresentation, writePresentation } from './presentation-store';
+import { z } from 'zod';
+import { useSharedPresentation } from './presentation-store';
 
 /**
  * How far each moved card sits from its automatic place. Kept as offsets, not absolute points, so
@@ -31,30 +32,61 @@ function draw(base: FamilyLayout, offsets: Offsets) {
   return result;
 }
 
-/**
- * Card positions for one tree view. They stay in memory for this account session (until sign-out
- * or a reload), survive visits to other screens and are re-applied when the tree data changes.
- * Presentation only: it never issues a mutation.
- */
-export function useTreeArrangement(base: FamilyLayout | null, scope: string) {
-  const key = `arrangement:${scope}`;
-  const history = usePresentation<History>(key, EMPTY);
+const offsetsSchema = z.record(z.string(), z.object({ x: z.number(), y: z.number() }));
+
+export function useTreeArrangement(
+  base: FamilyLayout | null,
+  userId: string | number,
+  treeId: number,
+  view: string,
+) {
+  const shared = useSharedPresentation(userId, treeId, view, offsetsSchema, Boolean(base));
+  const [draft, setDraft] = useState<{ view: string; version: number; history: History } | null>(
+    null,
+  );
+  const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
-  const result = base ? draw(base, history.present) : null;
-  // Positions kept from before a data change may no longer fit (a new child took the spot).
+  if (draft && draft.view !== view) {
+    setDraft(null);
+    setNotice('');
+  }
+  const active = draft?.view === view ? draft : null;
+  const saved = shared.data?.value ?? EMPTY.present;
+  const current = active?.history ?? { ...EMPTY, present: saved };
+  const result = base ? draw(base, current.present) : null;
   const stale = Boolean(result?.problem);
   const layout = result && !stale ? result.layout : base;
-  useEffect(() => {
-    if (!stale) return;
-    writePresentation(key, EMPTY);
-    setNotice('Cây vừa thay đổi nên đã dùng lại bố cục tự động.');
-  }, [stale, key]);
+  const history = stale ? EMPTY : current;
   const save = (next: History, message: string) => {
-    writePresentation(key, next);
+    if (saving || !shared.data) return;
+    setDraft({ view, version: active?.version ?? shared.data.version, history: next });
     setNotice(message);
   };
+  const cancel = () => {
+    setDraft(null);
+    setNotice('');
+  };
+  const finish = async () => {
+    if (saving || !shared.ready) return false;
+    if (!active) {
+      cancel();
+      return true;
+    }
+    setSaving(true);
+    try {
+      await shared.save(history.present, active.version);
+      setDraft(null);
+      setNotice('Đã lưu bố cục cho mọi người xem cây.');
+      return true;
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Chưa lưu được bố cục.');
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
   const move = (card: CardKey, point: Point) => {
-    if (!base || !layout || stale) return;
+    if (!base || !layout || saving) return;
     const previous = layoutCards(layout).find((item) => item.key === card);
     const origin = layoutCards(base).find((item) => item.key === card);
     if (!previous || !origin || (previous.x === point.x && previous.y === point.y)) return;
@@ -71,7 +103,7 @@ export function useTreeArrangement(base: FamilyLayout | null, scope: string) {
     }
     save(
       { past: [...history.past, history.present].slice(-40), present, future: [] },
-      'Đã sắp xếp vị trí trong phiên này.',
+      'Đã đổi vị trí. Chọn “Xong sắp xếp” để lưu.',
     );
   };
   const undo = () => {
@@ -114,6 +146,12 @@ export function useTreeArrangement(base: FamilyLayout | null, scope: string) {
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
     changed: !stale && Object.keys(history.present).length > 0,
-    notice,
+    ready: shared.ready,
+    failed: shared.failed,
+    retry: shared.retry,
+    saving,
+    cancel,
+    finish,
+    notice: stale ? 'Cây đã thay đổi nên đang dùng bố cục tự động.' : notice,
   };
 }

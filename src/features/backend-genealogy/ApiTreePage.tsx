@@ -86,6 +86,7 @@ import { TreeMemberMenu } from './tree-editor/TreeMemberMenu';
 import { TreeQuickAddDialog } from './tree-editor/TreeQuickAddDialog';
 import { AncestorPreviewDialog } from './tree-editor/AncestorPreviewDialog';
 import { CHILD_NEEDS_PARTNER, spouseFirst, type QuickAdd } from './tree-editor/tree-member-actions';
+import { branchLayoutScope } from './tree-editor/presentation-store';
 import { useTreeArrangement } from './tree-editor/use-tree-arrangement';
 import { scaleFamilyLayout } from './tree-editor/tree-arrangement';
 import {
@@ -711,12 +712,24 @@ function TreeWorkspace({
     ? `${readingKey}:${branchOverviewDepth}:${branchExpandDepth}:${branchCanvas.projected?.openBranchIds.join(',') ?? ''}:${branchCanvas.projected?.graph.nodes.length ?? 0}:${branchCanvas.projected?.graph.edges.length ?? 0}`
     : '';
   const scopeKey = `${userId}:${treeId}:${scopeMode}:${scope?.focusMemberId ?? ''}:${depth}:${branchSliceKey}:${filterKey}:${graph.data?.version ?? ''}`;
-  const appearanceState = useTreeAppearance(`${userId}:${treeId}`);
+  const appearanceState = useTreeAppearance(userId, treeId, !!graph.data && !graph.isError);
   const appearance = appearanceState.appearance;
-  // Kept across data refreshes: positions are re-applied to the new drawing.
+  // The same view must resolve to the same layout across accounts and graph revisions.
+  const layoutScope = inBranchMode
+    ? branchLayoutScope(
+        readingKey,
+        branchOverviewDepth,
+        branchExpandDepth,
+        branchCanvas.projected?.openBranchIds ?? [],
+      )
+    : scopeMode === 'all'
+      ? 'all'
+      : [scopeMode, scope?.focusMemberId, depth].join(':');
   const arrangement = useTreeArrangement(
     autoLayout,
-    `${userId}:${treeId}:${scopeMode}:${scope?.focusMemberId ?? ''}:${depth}:${branchSliceKey}:${filterKey}`,
+    userId,
+    treeId,
+    'layout:' + layoutScope + ':' + filterKey,
   );
   const layout = useMemo(
     () =>
@@ -1590,6 +1603,7 @@ function TreeWorkspace({
                   aria-pressed={viewMode === 'directory'}
                   onClick={() => {
                     setMenu(null);
+                    arrangement.cancel();
                     setArranging(false);
                     setViewMode('directory');
                   }}
@@ -1884,22 +1898,25 @@ function TreeWorkspace({
                 icon={<SlidersHorizontal size={15} aria-hidden="true" />}
                 disabled={updating}
               >
-                {!arranging && (
-                  <button type="button" onClick={() => arrange(true)}>
+                {owner && !arranging && (
+                  <button type="button" disabled={!arrangement.ready} onClick={() => arrange(true)}>
                     <Move size={15} aria-hidden="true" />
                     Sắp xếp bố cục
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenu(null);
-                    setDialog({ kind: 'appearance', scope: scopeKey });
-                  }}
-                >
-                  <Palette size={15} aria-hidden="true" />
-                  Giao diện cây
-                </button>
+                {owner && (
+                  <button
+                    type="button"
+                    disabled={!appearanceState.ready}
+                    onClick={() => {
+                      setMenu(null);
+                      setDialog({ kind: 'appearance', scope: scopeKey });
+                    }}
+                  >
+                    <Palette size={15} aria-hidden="true" />
+                    Giao diện cây
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={cardDragging}
@@ -2260,12 +2277,26 @@ function TreeWorkspace({
           <p className="sr-only" role="status" aria-atomic="true">
             Đang chọn: {selected?.fullName ?? 'Chưa chọn thành viên'}
           </p>
-          {arranging && (
+          {(appearanceState.failed || arrangement.failed) && (
+            <p className="api-tree-arrangement-notice" role="alert">
+              Chưa tải được giao diện hoặc bố cục đã lưu.{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  if (appearanceState.failed) void appearanceState.retry();
+                  if (arrangement.failed) void arrangement.retry();
+                }}
+              >
+                Thử lại
+              </button>
+            </p>
+          )}
+          {owner && arranging && (
             <div className="api-tree-arrangement-bar">
               <p>
                 Kéo tay nắm để đặt thẻ theo lưới; thả để cập nhật đường nối. Dùng phím mũi tên khi
                 chọn tay nắm (Shift để dịch nhanh). Giữ cha mẹ phía trên con; quan hệ gia đình được
-                giữ nguyên. Bố cục chỉ lưu trên máy này đến khi đăng xuất.
+                giữ nguyên. Chọn “Xong sắp xếp” để lưu bố cục này cho mọi người xem cây.
               </p>
               <div className="api-tree-editor-tools" role="group" aria-label="Sắp xếp bố cục">
                 <button
@@ -2273,7 +2304,7 @@ function TreeWorkspace({
                   className="button button-ghost"
                   aria-label="Hoàn tác vị trí"
                   title="Hoàn tác vị trí"
-                  disabled={!arrangement.canUndo || updating}
+                  disabled={!arrangement.canUndo || updating || arrangement.saving}
                   onClick={arrangement.undo}
                 >
                   <Undo2 size={15} />
@@ -2283,7 +2314,7 @@ function TreeWorkspace({
                   className="button button-ghost"
                   aria-label="Làm lại vị trí"
                   title="Làm lại vị trí"
-                  disabled={!arrangement.canRedo || updating}
+                  disabled={!arrangement.canRedo || updating || arrangement.saving}
                   onClick={arrangement.redo}
                 >
                   <Redo2 size={15} />
@@ -2291,7 +2322,7 @@ function TreeWorkspace({
                 <button
                   type="button"
                   className="button button-ghost"
-                  disabled={!arrangement.changed || updating}
+                  disabled={!arrangement.changed || updating || arrangement.saving}
                   onClick={arrangement.reset}
                 >
                   <RotateCcw size={15} />
@@ -2299,16 +2330,29 @@ function TreeWorkspace({
                 </button>
                 <button
                   type="button"
-                  className="button button-primary"
-                  disabled={updating}
+                  className="button button-ghost"
+                  disabled={arrangement.saving}
                   onClick={() => {
+                    arrangement.cancel();
+                    arrange(false);
+                    toolsButton.current?.focus();
+                  }}
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  className="button button-primary"
+                  disabled={updating || arrangement.saving || !arrangement.ready}
+                  onClick={async () => {
+                    if (!(await arrangement.finish())) return;
                     arrange(false);
                     // The bar goes away; focus returns to where arranging began.
                     toolsButton.current?.focus();
                   }}
                 >
                   <Check size={15} />
-                  Xong sắp xếp
+                  {arrangement.saving ? 'Đang lưu…' : 'Xong sắp xếp'}
                 </button>
               </div>
             </div>
@@ -2453,9 +2497,9 @@ function TreeWorkspace({
                           growing={growing}
                           onMenu={openMenu}
                           menuId={menu?.id ?? null}
-                          arranging={arranging && !updating}
+                          arranging={owner && arranging && !updating && !arrangement.saving}
                           onDragState={setCardDragging}
-                          connectorHalo={!!appearance.imageUrl}
+                          connectorHalo={!!appearance.imageUrl || !!appearance.decorations?.length}
                           interactionScope={scopeKey}
                           kinshipPair={kinshipPair}
                           branches={inBranchMode ? null : (foldView?.branches ?? null)}
@@ -3043,9 +3087,12 @@ function TreeWorkspace({
         graph.isSuccess &&
         !updating &&
         layout &&
+        owner &&
+        appearanceState.data &&
         dialog.kind === 'appearance' && (
           <TreeAppearancePanel
             value={appearance}
+            version={appearanceState.data.version}
             onApply={appearanceState.applyAppearance}
             onClose={() => setDialog(null)}
           />

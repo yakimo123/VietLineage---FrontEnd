@@ -1,13 +1,37 @@
 import type { CSSProperties } from 'react';
 import { z } from 'zod';
-import { readPresentation, usePresentation, writePresentation } from './presentation-store';
+import { useSharedPresentation } from './presentation-store';
+
+export const TREE_ART = {
+  dragon: { label: 'Rồng vàng', url: '/assets/website-themes/rong-phuong/rong.webp' },
+  phoenix: { label: 'Long phụng', url: '/assets/website-themes/co-trang/long-phung.webp' },
+  emerald: { label: 'Rồng xanh', url: '/assets/website-themes/rong-may/rong-xanh.webp' },
+  pearl: { label: 'Rồng chầu ngọc', url: '/assets/website-themes/rong-may/rong-tron.webp' },
+} as const;
+export const treeArtSchema = z.object({
+  id: z.string().min(1).max(80),
+  art: z.enum(['dragon', 'phoenix', 'emerald', 'pearl']),
+  x: z.number().finite().min(0).max(100),
+  y: z.number().finite().min(0).max(100),
+  size: z.number().finite().min(5).max(60),
+});
+export type TreeArt = z.infer<typeof treeArtSchema>;
 
 export const treeAppearanceSchema = z.object({
   backgroundColor: z.string().regex(/^#[0-9a-f]{6}$/i),
   pattern: z.enum(['dots', 'plain']),
   font: z.enum(['be-vietnam', 'noto-serif']),
   fontSize: z.union([z.literal(14), z.literal(16), z.literal(18)]),
-  imageUrl: z.string().startsWith('blob:').optional(),
+  imageUrl: z
+    .string()
+    .max(12_000_000)
+    .refine(
+      (value) =>
+        value.startsWith('blob:') ||
+        /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value),
+    )
+    .optional(),
+  decorations: z.array(treeArtSchema).max(6).optional(),
   imageOpacity: z.number().min(0.05).max(0.5),
 });
 export type TreeAppearance = z.infer<typeof treeAppearanceSchema>;
@@ -82,6 +106,12 @@ export function treeAppearanceStyle(value: TreeAppearance): CSSProperties {
   const [r, g, b] = [1, 3, 5].map((start) =>
     parseInt(value.backgroundColor.slice(start, start + 2), 16),
   );
+  const art = value.decorations ?? [];
+  const baseImage = value.imageUrl
+    ? `linear-gradient(rgba(${r},${g},${b},${1 - value.imageOpacity}),rgba(${r},${g},${b},${1 - value.imageOpacity})),url("${value.imageUrl}")`
+    : value.pattern === 'dots'
+      ? 'radial-gradient(#72877638 0.8px, transparent 0.8px)'
+      : 'none';
   return {
     ...{
       '--tree-lineage-ink': ink.lineage,
@@ -98,32 +128,41 @@ export function treeAppearanceStyle(value: TreeAppearance): CSSProperties {
     fontFamily: treeFontFamily(value),
     fontSize: value.fontSize,
     backgroundColor: value.backgroundColor,
-    backgroundImage: value.imageUrl
-      ? `linear-gradient(rgba(${r},${g},${b},${1 - value.imageOpacity}),rgba(${r},${g},${b},${1 - value.imageOpacity})),url("${value.imageUrl}")`
-      : value.pattern === 'dots'
-        ? 'radial-gradient(#72877638 0.8px, transparent 0.8px)'
-        : 'none',
-    backgroundSize: value.imageUrl ? 'cover' : '20px 20px',
-    backgroundPosition: 'center',
+    backgroundImage: [...art.map((item) => `url("${TREE_ART[item.art].url}")`), baseImage].join(
+      ',',
+    ),
+    backgroundSize: [
+      ...art.map((item) => `${item.size}% auto`),
+      value.imageUrl ? 'cover,cover' : '20px 20px',
+    ].join(','),
+    backgroundPosition: [
+      ...art.map((item) => `${item.x}% ${item.y}%`),
+      value.imageUrl ? 'center,center' : 'center',
+    ].join(','),
+    backgroundRepeat: [
+      ...art.map(() => 'no-repeat'),
+      value.imageUrl ? 'no-repeat,no-repeat' : 'repeat',
+    ].join(','),
   };
 }
 
-/** Kept in memory for this account session and tree, across screens; never stored or uploaded. */
-export function useTreeAppearance(scopeKey: string) {
-  const key = `appearance:${scopeKey}`;
-  const appearance = usePresentation<TreeAppearance>(key, DEFAULT_TREE_APPEARANCE);
-  const save = (next: TreeAppearance) => {
-    const previous = readPresentation<TreeAppearance>(key)?.imageUrl;
-    if (previous && previous !== next.imageUrl) URL.revokeObjectURL(previous);
-    writePresentation(key, next, (value) => {
-      if (value.imageUrl) URL.revokeObjectURL(value.imageUrl);
-    });
-  };
-  return {
-    appearance,
-    applyAppearance: (next: TreeAppearance) => save(treeAppearanceSchema.parse(next)),
-    resetAppearance: () => save({ ...DEFAULT_TREE_APPEARANCE }),
-  };
+export function useTreeAppearance(userId: string | number, treeId: number, enabled: boolean) {
+  const shared = useSharedPresentation(userId, treeId, 'appearance', treeAppearanceSchema, enabled);
+  async function applyAppearance(input: TreeAppearance, expectedVersion: number) {
+    const next = treeAppearanceSchema.parse(input);
+    if (next.imageUrl?.startsWith('blob:')) {
+      const response = await fetch(next.imageUrl);
+      const blob = await response.blob();
+      next.imageUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('Không đọc được ảnh nền để lưu.'));
+        reader.readAsDataURL(blob);
+      });
+    }
+    await shared.save({ ...next, decorations: next.decorations ?? [] }, expectedVersion);
+  }
+  return { ...shared, appearance: shared.data?.value ?? DEFAULT_TREE_APPEARANCE, applyAppearance };
 }
 
 /** Sniff bytes as well as MIME: user-provided SVG/HTML is never a background. */

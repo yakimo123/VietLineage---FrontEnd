@@ -1,3 +1,4 @@
+import { emptyPresentation } from './tree-presentation';
 import { expect, type Page, type Route } from '@playwright/test';
 
 /** Fictional intercepted contracts only: no request reaches a live backend. */
@@ -296,6 +297,9 @@ export async function stitchContracts(page: Page, owner = false): Promise<Stitch
     // Account names for the owner's admin pages (N6-7); these fixtures name no extra accounts.
     if (method === 'GET' && /^\/clans\/\d+\/events\/responsible-candidates$/.test(path))
       return reply(route, pagination([]));
+    const presentation = /^\/family-trees\/(\d+)\/presentation$/.exec(path);
+    if (method === 'GET' && presentation)
+      return reply(route, emptyPresentation(Number(presentation[1]), url.searchParams.get('view')));
     const graphMatch = /^\/family-trees\/(\d+)\/graph$/.exec(path);
     if (graphMatch) {
       const treeId = Number(graphMatch[1]);
