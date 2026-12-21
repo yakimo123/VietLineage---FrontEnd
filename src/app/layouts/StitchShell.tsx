@@ -118,6 +118,7 @@ export function StitchShell({
   beforeMain?: ReactNode;
   /** Remounts the routed page when its data scope changes (account, clan). */
   outletKey?: string;
+  /** Starts with only the current page's group open. */
   compactNavigation?: boolean;
   showDonationBell?: boolean;
   unreadNotificationCount?: number;
@@ -128,8 +129,9 @@ export function StitchShell({
   const [showInfo, setShowInfo] = useState(false);
   const [logoutError, setLogoutError] = useState('');
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, string>>({});
-  const [openedGroup, openGroup] = useState<{ key: string; label: string | null } | null>(null);
+  /** Groups the reader opened or closed, or whose page was opened; each keeps its own state. */
+  const [groupsOpen, setGroupsOpen] = useState<Record<string, boolean>>({});
+  const [revealedFor, setRevealedFor] = useState('');
   const dialogRef = useRef<HTMLDialogElement>(null);
   const menuRef = useRef<HTMLDialogElement>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -183,7 +185,7 @@ export function StitchShell({
     if (!nav || !glide || !active || !from || from.top === active.offsetTop || !motionAllowed())
       return;
     return glideNavigation(nav, glide, from, active);
-  }, [pathname, navigationKey, collapsedGroups, openedGroup]);
+  }, [pathname, navigationKey, groupsOpen]);
   useEffect(() => {
     const active = sidebarRef.current?.querySelector<HTMLElement>(
       'nav .nav-item.active:not([hidden] .nav-item)',
@@ -223,6 +225,22 @@ export function StitchShell({
     const items = groups.get(item.group);
     if (items) items.push(item);
     else groups.set(item.group, [item]);
+  }
+  const isCurrentGroup = (items: ShellNavItem[]) =>
+    items.some(
+      ({ to, inactive, activeOn }) =>
+        !inactive &&
+        (pathname === to || pathname.startsWith(`${to}/`) || matchesActiveOn(activeOn)),
+    );
+  // Arriving on a page opens its group and leaves the others as they were.
+  const pageGroup = [...groups].find(([label, items]) => label && isCurrentGroup(items))?.[0];
+  const arrival = `${locationKey}|${pageGroup ?? ''}`;
+  if (arrival !== revealedFor) {
+    setRevealedFor(arrival);
+    if (pageGroup) setGroupsOpen((previous) => ({ ...previous, [pageGroup]: true }));
+    // The dashboard belongs to no group: the tree's opens there once, until the reader closes it.
+    else if (compactNavigation && pathname === '/dashboard')
+      setGroupsOpen((previous) => ({ 'Gia phả': true, ...previous }));
   }
   const sidebarContent = (surface: 'desktop' | 'mobile') => (
     <>
@@ -291,16 +309,7 @@ export function StitchShell({
           );
           if (!label) return links;
           const panelId = `${surface}-nav-group-${index}`;
-          const current = items.some(
-            ({ to, inactive, activeOn }) =>
-              !inactive &&
-              (pathname === to || pathname.startsWith(`${to}/`) || matchesActiveOn(activeOn)),
-          );
-          const expanded = compactNavigation
-            ? openedGroup?.key === locationKey
-              ? openedGroup.label === label
-              : current || (pathname === '/dashboard' && label === 'Gia phả')
-            : !(label in collapsedGroups) || (current && collapsedGroups[label] !== locationKey);
+          const expanded = groupsOpen[label] ?? !compactNavigation;
           return (
             <div className="sidebar-group" key={label}>
               <button
@@ -308,17 +317,8 @@ export function StitchShell({
                 className="sidebar-group-toggle"
                 aria-expanded={expanded}
                 aria-controls={panelId}
-                data-current={current}
-                onClick={() =>
-                  compactNavigation
-                    ? openGroup({ key: locationKey, label: expanded ? null : label })
-                    : setCollapsedGroups((previous) => {
-                        const next = { ...previous };
-                        if (expanded) next[label] = locationKey;
-                        else delete next[label];
-                        return next;
-                      })
-                }
+                data-current={isCurrentGroup(items)}
+                onClick={() => setGroupsOpen((previous) => ({ ...previous, [label]: !expanded }))}
               >
                 {label}
                 <ChevronDown size={16} aria-hidden="true" />

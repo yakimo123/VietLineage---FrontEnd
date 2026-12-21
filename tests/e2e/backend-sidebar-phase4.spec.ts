@@ -115,6 +115,44 @@ test('sidebar groups collapse by keyboard and can be reopened without losing nav
   await expect(tree).toHaveAttribute('aria-current', 'page');
 });
 
+test('a sidebar group stays the way the reader left it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rec = recording('owner');
+  await serve(page, rec, library);
+  await signIn(page, rec);
+  const sidebar = page.locator('aside.desktop-sidebar');
+  const group = (name: string) => sidebar.getByRole('button', { name, exact: true });
+  const isOpen = (name: string, open: boolean) =>
+    expect(group(name), name).toHaveAttribute('aria-expanded', String(open));
+
+  // Only the group in use starts open, so the list stays short.
+  await isOpen('Gia phả', true);
+  await isOpen('Hoạt động dòng họ', false);
+
+  // Opening one group leaves the others alone.
+  await group('Hoạt động dòng họ').click();
+  await group('Quản lý').click();
+  for (const name of ['Gia phả', 'Hoạt động dòng họ', 'Quản lý']) await isOpen(name, true);
+
+  // So does going to another page, from the opened group or outside every group.
+  await sidebar.getByRole('link', { name: 'Thư viện di sản', exact: true }).click();
+  await expect(page).toHaveURL(/\/heritage$/);
+  for (const name of ['Gia phả', 'Hoạt động dòng họ', 'Quản lý']) await isOpen(name, true);
+  await sidebar.getByRole('link', { name: 'Bảng điều khiển', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  for (const name of ['Gia phả', 'Hoạt động dòng họ', 'Quản lý']) await isOpen(name, true);
+
+  // A group the reader closes stays closed, until a page inside it is opened.
+  await group('Gia phả').click();
+  await isOpen('Gia phả', false);
+  await sidebar.getByRole('link', { name: 'Thư viện di sản', exact: true }).click();
+  await expect(page).toHaveURL(/\/heritage$/);
+  await isOpen('Gia phả', false);
+  await go(page, '/trees');
+  await isOpen('Gia phả', true);
+  await isOpen('Quản lý', true);
+});
+
 test('a keyboard choice remains focused, readable and reachable after its highlight settles', async ({
   page,
 }) => {
