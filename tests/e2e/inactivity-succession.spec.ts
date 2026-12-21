@@ -21,13 +21,13 @@ const enabled = {
   version: 2,
   ownerId: 1,
   candidateId: 2,
-  inactiveDays: 45,
-  graceDays: 5,
+  inactiveDays: 38,
+  graceDays: 7,
   status: 'PENDING',
   lastActivityAt: '2026-12-19T00:00:00Z',
 };
 
-test('owner sets explicit days, reloads, sees a warning, checks in and disables', async ({
+test('owner sets one transfer deadline, reloads, sees a warning, checks in and disables', async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -49,8 +49,7 @@ test('owner sets explicit days, reloads, sees a warning, checks in and disables'
     'GET /clans/3/succession/requests': answer(200, paged([])),
     ['PUT ' + base]: async (route, call) => {
       expect(call.body).toEqual({
-        inactiveDays: 45,
-        graceDays: 5,
+        transferDays: 45,
         expectedVersion: 0,
         candidateUserId: 2,
       });
@@ -78,8 +77,10 @@ test('owner sets explicit days, reloads, sees a warning, checks in and disables'
   await go(page, '/succession');
   const panel = page.locator('.inactivity-succession-panel');
   await expect(panel.getByRole('button', { name: 'Gửi đề nghị kế nhiệm' })).toBeDisabled();
-  await panel.getByLabel('Sau bao nhiêu ngày tôi không hoạt động thì cảnh báo?').fill('45');
-  await panel.getByLabel('Sau cảnh báo, chờ thêm bao nhiêu ngày trước khi chuyển quyền?').fill('5');
+  await panel.getByLabel('Sau bao nhiêu ngày không hoạt động thì chuyển quyền?').fill('45');
+  await expect(
+    panel.getByText('cảnh báo qua ứng dụng và email trước 7 ngày.', { exact: false }),
+  ).toBeVisible();
   await panel.getByLabel('Nhập email thành viên để tra cứu').fill('nominee@example.test');
   await panel.getByRole('button', { name: 'Tìm email', exact: true }).click();
   await expect(panel.getByLabel('Người nhận quyền kế nhiệm')).toHaveValue('2');
@@ -93,10 +94,10 @@ test('owner sets explicit days, reloads, sees a warning, checks in and disables'
     status: 'WAITING',
     acceptedAt: '2026-12-19T00:00:00Z',
     warningAt: '2026-12-20T00:00:00Z',
-    transferAfter: '2026-12-25T00:00:00Z',
+    transferAfter: '2026-12-27T00:00:00Z',
   };
   await go(page, '/succession');
-  await expect(panel).toContainText('Đang trong thời gian chờ');
+  await expect(panel).toContainText('Đã cảnh báo, đang chờ chuyển giao');
   await panel.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('inactivity-1280.png'), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);

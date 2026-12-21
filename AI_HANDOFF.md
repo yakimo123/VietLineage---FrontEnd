@@ -3846,3 +3846,26 @@ Backend main 68d00fe có BranchGenealogyController và PUT management. Chủ dò
   - Lỗi có sẵn, chưa sửa: Quản lý thêm một tên ở form hồ sơ chính (`ApiMemberFormPage.tsx`) thì BE trả 200, tên `RESTRICTED` của chủ dòng họ bị xóa hẳn và ghi nguồn cũ bị trống. Đã đo trên H2 bằng `claude-manager.spec.ts`. Thành viên đề xuất thêm tên rồi chủ dòng họ duyệt cũng vậy, đo qua API ngày 20/12 bằng `claude-proposal.spec.ts`. Gốc lỗi là `replaceNames` trong `FamilyMemberServiceImpl.java` của BE.
   - Mã sửa hồ sơ của BE không đổi từ `435386b` đến `e1bed62`, nhưng chưa chạy thử trên `e1bed62` và trên web thật.
 - Bước tiếp theo: Duy chốt 21/12 "Chờ Hùng sửa BE", nên FE không khóa phần tên khác với Quản lý và thành viên đề xuất. Tin gửi Hùng đã soạn ở `../../VietLineage-Audit-2026-12-19/kiem-lai-R3/GUI_HUNG_TEN_GOI_KHAC.md`. Hùng sửa xong thì chạy lại `claude-manager.spec.ts` và `claude-proposal.spec.ts` trên H2, rồi mở lại phần tên khác cho trưởng chi. Mở web thật xem đã có bản mới chưa, chưa có thì nhờ Hùng deploy.
+
+## Codex — 16/12/2026: Đơn giản hóa trang Kế nhiệm dòng họ
+
+- `/succession` của chủ họ chỉ còn luồng chuyển quyền khi chủ họ không hoạt động và liên kết bàn giao trực tiếp trong Cài đặt. Bookmark `?tab=designation` cũng vào màn hình này. Xóa giao diện hội đồng, tab chỉ định/chức danh/thông báo và mã React chỉ dùng cho giao diện đó.
+- Liên kết `?requestId=` từ thông báo mở thẳng trang chi tiết hồ sơ cho cả chủ họ; `?openPlanId=` vẫn xử lý thông báo chỉ định đã gửi. Không sửa BE.
+- FE: typecheck, lint, unit 1.611/1.611, build API/mock, check:api-build đạt. Playwright Chromium contract replay 19/19 đạt, gồm màn hình chính 1280×720 và 390×844, liên kết hồ sơ cũ và hộp thư. Đã xem ảnh chụp 1280/390. `format:check` toàn repo còn báo 1.049 tệp sẵn có; ba tệp sửa đạt Prettier riêng. Chưa kiểm trên web triển khai, chưa commit/push.
+
+## Codex — 16/12/2026: Một mốc chuyển quyền và email cảnh báo
+
+- `/succession` chỉ nhập số ngày không hoạt động trước khi chuyển quyền (8–36.500). BE nhận `transferDays`, tự cảnh báo in-app và xếp email cho chủ họ trước mốc chuyển quyền ít nhất 7 ngày. Người nhận vẫn đồng ý một lần trước khi bắt đầu tính. Cấu hình cũ hiển thị đúng thời hạn cũ và chỉ chuyển sang mốc 7 ngày khi chủ họ sửa đề nghị.
+- FE đổi repository, biểu mẫu, mô tả và bài thử; BE giữ cột `inactiveDays`/`graceDays`, thêm input `transferDays`, email cảnh báo sau commit. Không migration. API cũ vẫn nhận hai mốc để tương thích client cũ. Xem BE `docs/inactivity-succession-api.md`.
+- FE typecheck, lint, unit 1.612/1.612, build API/mock, check:api-build đạt. Playwright Chromium API replay 18 ca đạt; một ca nhãn trạng thái cũ được sửa và chạy lại 1/1 đạt. Đã xem ảnh 1280/390. Prettier tệp sửa đạt; `format:check` toàn repo còn 1.045 tệp nền.
+- BE Maven clean install H2 tập trung 24 ca chạy đạt, 1 ca browser bỏ qua theo cờ. Lượt bật Chrome thật + HTTP/H2 3/3 đạt, `target/inactivity-live/browser.log` ghi PASS. Chưa thử email Resend thật, PostgreSQL hoặc website triển khai. Hàng đợi email hiện trong bộ nhớ, provider lỗi sau commit có thể làm email không đến; thông báo in-app vẫn lưu. Chưa commit/push.
+
+## 16/12/2026 — Chia sẻ hồ sơ trên phả đồ khách
+
+- Thêm nút chia sẻ dưới thẻ người trên phả đồ khách. Liên kết mở đúng cây và hồ sơ qua tham số URL; nếu clipboard bị chặn, hiển thị liên kết để sao chép. Không đưa mã truy cập vào URL, khách trang có mã vẫn phải nhập mã.
+- Typecheck, lint, build, build:mock, check:api-build và 1.612/1.612 unit test đạt. format:check toàn repo báo 1.044 tệp; tệp sửa đạt Prettier với end-of-line auto. Chưa kiểm tra trình duyệt hoặc website triển khai thật.
+
+## 16/12/2026 — QR chia sẻ hồ sơ trên website khách
+
+- Bấm Chia sẻ hồ sơ sẽ hiện QR và đường dẫn, có nút sao chép. Liên kết mở toàn bộ thông tin hồ sơ mà khách được phép xem.
+- Typecheck, lint, build API/mock, check:api-build và 1612/1612 unit đạt. Format toàn repo còn 1044 tệp theo định dạng nền; chưa kiểm tra trình duyệt.

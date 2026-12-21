@@ -26,7 +26,7 @@ export const inactivitySchema = z.object({
 });
 const id = z.number().int().positive();
 const version = z.number().int().nonnegative();
-const days = z.number().int().min(1).max(36500);
+const transferDays = z.number().int().min(8).max(36500);
 const base = (clanId: number) => `/clans/${id.parse(clanId)}/inactivity-succession`;
 async function request(clanId: number, suffix = '', options?: RequestInit) {
   const row = await apiDataRequest(base(clanId) + suffix, inactivitySchema, options);
@@ -37,16 +37,14 @@ export const inactivityRepository = {
   get: (clanId: number) => request(clanId),
   configure: (
     clanId: number,
-    inactiveDays: number,
-    graceDays: number,
+    daysUntilTransfer: number,
     expectedVersion: number,
     candidateUserId: number,
   ) =>
     request(clanId, '', {
       method: 'PUT',
       body: JSON.stringify({
-        inactiveDays: days.parse(inactiveDays),
-        graceDays: days.parse(graceDays),
+        transferDays: transferDays.parse(daysUntilTransfer),
         expectedVersion: version.parse(expectedVersion),
         candidateUserId: id.parse(candidateUserId),
       }),

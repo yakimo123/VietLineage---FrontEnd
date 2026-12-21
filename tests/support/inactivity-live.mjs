@@ -60,10 +60,7 @@ try {
   await owner.goto(origin + '/succession');
   const ownerPanel = owner.locator('.inactivity-succession-panel');
   await expect(ownerPanel).toContainText('Chưa bật');
-  await ownerPanel.getByLabel('Sau bao nhiêu ngày tôi không hoạt động thì cảnh báo?').fill('45');
-  await ownerPanel
-    .getByLabel('Sau cảnh báo, chờ thêm bao nhiêu ngày trước khi chuyển quyền?')
-    .fill('5');
+  await ownerPanel.getByLabel('Sau bao nhiêu ngày không hoạt động thì chuyển quyền?').fill('45');
   await ownerPanel.getByLabel('Nhập email thành viên để tra cứu').fill(input.candidateEmail);
   await ownerPanel.getByRole('button', { name: 'Tìm email', exact: true }).click();
   await expect(ownerPanel.getByLabel('Người nhận quyền kế nhiệm')).toHaveValue(/^[1-9]\d*$/);
@@ -71,7 +68,7 @@ try {
   await ownerPanel.getByRole('button', { name: 'Gửi đề nghị kế nhiệm' }).click();
   await expect(ownerPanel).toContainText('Chờ người kế nhiệm đồng ý');
   await owner.reload();
-  await expect(ownerPanel).toContainText('Không hoạt động 45 ngày');
+  await expect(ownerPanel).toContainText('chuyển quyền sau 45 ngày');
   await ownerPanel.scrollIntoViewIfNeeded();
   await owner.screenshot({
     path: path.join(input.artifacts, 'owner-configured-1280.png'),
@@ -84,7 +81,7 @@ try {
   await candidate.goto(origin + '/notifications');
   await candidate.getByRole('button', { name: 'Xem chi tiết', exact: true }).first().click();
   const candidatePanel = candidate.locator('.inactivity-succession-panel');
-  await expect(candidatePanel).toContainText('Không hoạt động 45 ngày');
+  await expect(candidatePanel).toContainText('chuyển quyền sau 45 ngày');
   await expect(candidate.getByRole('button', { name: 'Đồng ý chỉ định', exact: true })).toHaveCount(
     0,
   );
