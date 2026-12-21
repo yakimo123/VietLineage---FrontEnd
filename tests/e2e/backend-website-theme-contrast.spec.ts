@@ -445,8 +445,9 @@ async function serveSharedProfile(page: Page, gone = false) {
             month: 3,
             day: 2,
           },
-          hometown: 'Thanh Hóa',
-          biography: 'Giữ gia phả của họ và dạy con cháu nếp nhà.',
+          hometown: 'Xã Vĩnh Lộc, huyện Vĩnh Lộc, tỉnh Thanh Hóa',
+          biography:
+            'Tiêu đề: Một đời giữ nếp nhà\n\n1. Tuổi thơ bên sông (1950 – 1968)\nLớn lên ở quê ngoại.\n\n2. Về làm dâu họ Lê (1968 – nay)\nGiữ gia phả của họ và dạy con cháu nếp nhà.',
         },
       }),
     });
@@ -461,17 +462,36 @@ for (const theme of themes) {
     const { found, record } = readingChecks(page, testInfo, `shared-${theme.code}`);
     await page.goto(`/shared/profiles/${shareToken}?mau=${lookOf(theme.code)}`);
     const site = page.locator(`.api-clan-site[data-theme="${theme.code}"]`);
-    const name = site.getByRole('heading', { level: 1, name: /Minh Khai/ });
+    // The banner carries the person's name, as the clan page's banner carries the clan's.
+    const name = site.locator('.api-clan-site-banner h1');
+    const sheet = site.locator('.shared-sheet');
+    const portrait = sheet.locator('.shared-profile-portrait');
     for (const size of [
       { width: 360, height: 740 },
       { width: 390, height: 844 },
       { width: 1280, height: 720 },
     ]) {
       await page.setViewportSize(size);
-      await expect(name).toBeVisible();
+      await expect(name).toHaveText('Công Tằng Tôn Nữ Nguyễn Thị Hoàng Minh Khai');
+      await expect(portrait).toHaveText('MK');
       // The reader sees whose profile it is without scrolling past the banner.
-      const box = (await name.boundingBox())!;
-      expect(box.y + box.height).toBeLessThan(size.height);
+      // Measured in one go once the fonts are in: a late font can still rewrap a long name.
+      const [box, face, paper] = await site.evaluate(async (root) => {
+        await document.fonts.ready;
+        return ['.api-clan-site-banner h1', '.shared-profile-portrait', '.shared-sheet'].map(
+          (part) => root.querySelector(part)!.getBoundingClientRect().toJSON() as DOMRect,
+        ) as [DOMRect, DOMRect, DOMRect];
+      });
+      expect(face.y + face.height).toBeLessThan(size.height);
+      // The portrait sits on the sheet's upper edge, on its middle line, clear of the name.
+      expect(Math.abs(face.x + face.width / 2 - (paper.x + paper.width / 2))).toBeLessThan(2);
+      expect(Math.abs(face.y + face.height / 2 - paper.y)).toBeLessThan(4);
+      expect(face.y).toBeGreaterThan(box.y + box.height);
+      // The facts keep one line beside each other, or one line each on a phone: none is orphaned.
+      const rows = await sheet
+        .locator('.shared-profile-facts > div')
+        .evaluateAll((facts) => facts.map((fact) => Math.round(fact.getBoundingClientRect().top)));
+      expect(new Set(rows).size).toBe(size.width > 480 ? 1 : 3);
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -479,22 +499,28 @@ for (const theme of themes) {
       ).toBeLessThanOrEqual(0);
       await record(`profile-${size.width}`);
     }
-    // The card is painted with the look's own paper and ink.
-    const [paper, ink] = await site.locator('.shared-profile-card').evaluate((card) => {
+    // The sheet is painted with the look's own paper and ink, in front of the falling petals.
+    const colours = await sheet.evaluate((paper) => {
       const probe = document.createElement('i');
       probe.style.color = 'var(--tree-card-ink)';
       probe.style.backgroundColor = 'var(--tree-card)';
-      card.append(probe);
-      const title = card.querySelector('h1')!;
+      paper.append(probe);
+      const own = getComputedStyle(probe);
       const pairs = [
-        [getComputedStyle(card).backgroundColor, getComputedStyle(probe).backgroundColor],
-        [getComputedStyle(title).color, getComputedStyle(probe).color],
+        [getComputedStyle(paper).backgroundColor, own.backgroundColor],
+        [getComputedStyle(paper.querySelector('dd')!).color, own.color],
       ];
       probe.remove();
       return pairs;
     });
-    expect(paper![0]).toBe(paper![1]);
-    expect(ink![0]).toBe(ink![1]);
+    for (const [painted, look] of colours) expect(painted).toBe(look);
+    // The life story reads as a title and dated chapters, not as one block of text.
+    await expect(sheet.getByText('Một đời giữ nếp nhà', { exact: true })).toBeVisible();
+    await expect(sheet.getByText('Tiêu đề:')).toHaveCount(0);
+    await expect(sheet.getByRole('heading', { level: 3 })).toHaveText([
+      '1950 – 1968 Tuổi thơ bên sông',
+      '1968 – nay Về làm dâu họ Lê',
+    ]);
     // The link names a look, never the clan: nothing but the profile itself is asked for.
     expect(new Set(asked)).toEqual(new Set([`/api/v1/public/profiles/${shareToken}`]));
 

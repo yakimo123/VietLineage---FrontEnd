@@ -8,6 +8,7 @@ import { sharedProfileTheme, themePresentation } from '@/features/backend-websit
 import '@/features/backend-website/pages/api-website.css';
 import { profileShareRepository } from './repository';
 import { ProfileCard } from './ProfileCard';
+import { ProfileSheet } from './ProfileSheet';
 
 export function PublicProfilePage() {
   const { token = '' } = useParams();
@@ -58,7 +59,7 @@ export function PublicProfilePage() {
         </div>
       ) : (
         <div className="shared-profile-page">
-          <ProfileCard profile={profile.data} />
+          {theme ? <ProfileSheet profile={profile.data} /> : <ProfileCard profile={profile.data} />}
           <p className="shared-profile-note">
             <LockKeyhole size={16} aria-hidden="true" />
             <span>
@@ -71,6 +72,7 @@ export function PublicProfilePage() {
     </>
   );
   if (!theme) return <ApiGuestLayout>{content}</ApiGuestLayout>;
+  const opened = unavailable || profile.isError ? undefined : profile.data;
   return (
     <ApiGuestLayout immersive dark={theme === 'CO_TRANG'}>
       <div
@@ -80,8 +82,14 @@ export function PublicProfilePage() {
         <header className="api-clan-site-head">
           <div className="api-clan-site-banner">
             <span className="api-clan-site-corners" aria-hidden="true" />
-            <p className="api-clan-site-caption">TRANG DÒNG HỌ</p>
-            <p className="api-clan-site-plaque">Hồ sơ gia phả</p>
+            <p className="api-clan-site-caption">{opened ? 'HỒ SƠ GIA PHẢ' : 'TRANG DÒNG HỌ'}</p>
+            {opened ? (
+              <h1 className="api-clan-site-plaque">
+                {opened.fields.fullName || 'Hồ sơ được chia sẻ'}
+              </h1>
+            ) : (
+              <p className="api-clan-site-plaque">Hồ sơ gia phả</p>
+            )}
           </div>
         </header>
         {/* The tree section carries every look's card colours (--tree-*). */}
