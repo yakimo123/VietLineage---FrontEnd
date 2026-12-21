@@ -11,8 +11,10 @@ import { PanelDialog } from '@/features/backend-workspace/PanelDialog';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
 import { backendWebsiteRepository as repository } from '../repository';
 import { copyPublicLink, useQrImage } from '@/features/public/QrImage';
+import { Avatar } from '@/shared/ui';
 import { shareUrl } from '@/features/backend-profile-share/repository';
-import { biographyText } from '@/features/backend-profile-share/biography-text';
+import { LifeStory } from '@/features/backend-profile-share/LifeStory';
+import '@/features/backend-profile-share/profile-share.css';
 import '@/features/genealogy/genealogy.css';
 import '@/features/backend-genealogy/api-tree.css';
 
@@ -297,17 +299,26 @@ export function GuestWebsiteTree({
             </>
           )}
           {memberId !== null && (
-            <div ref={detailRef} className="card api-guest-tree-member" aria-live="polite">
+            <div
+              ref={detailRef}
+              className="api-guest-tree-member shared-sheet-scope"
+              aria-live="polite"
+            >
               {member.isPending ? (
-                <p>Đang tải hồ sơ…</p>
+                <p className="card api-guest-tree-member-state">Đang tải hồ sơ…</p>
               ) : member.isError ? (
-                <WorkspaceProblem
-                  error={member.error}
-                  scope="hồ sơ"
-                  retry={() => void member.refetch()}
-                />
+                <div className="card api-guest-tree-member-state">
+                  <WorkspaceProblem
+                    error={member.error}
+                    scope="hồ sơ"
+                    retry={() => void member.refetch()}
+                  />
+                </div>
               ) : (
-                <>
+                <article className="shared-sheet">
+                  <div className="shared-profile-portrait">
+                    <Avatar name={member.data.fullName} src={member.data.avatarUrl} />
+                  </div>
                   <div className="api-guest-tree-member-heading">
                     <h3>{member.data.fullName}</h3>
                     {member.data.sharePath && (
@@ -321,11 +332,7 @@ export function GuestWebsiteTree({
                       </button>
                     )}
                   </div>
-                  {member.data.avatarUrl && (
-                    <img src={member.data.avatarUrl} alt="" loading="lazy" />
-                  )}
-                  {/* The same label | value table as the member profile, not loose lines. */}
-                  <dl className="api-clan-member-dl">
+                  <dl className="shared-profile-facts is-wrapping">
                     {member.data.otherNames.length > 0 && (
                       <div>
                         <dt>Tên khác</dt>
@@ -343,7 +350,7 @@ export function GuestWebsiteTree({
                     {member.data.generationLevel != null && (
                       <div>
                         <dt>Đời thứ</dt>
-                        <dd>Đời thứ {member.data.generationLevel}</dd>
+                        <dd>{member.data.generationLevel}</dd>
                       </div>
                     )}
                     <div>
@@ -373,37 +380,44 @@ export function GuestWebsiteTree({
                       </div>
                     )}
                   </dl>
-                  {member.data.biography && (
-                    <p className="api-guest-tree-bio">{biographyText(member.data.biography)}</p>
-                  )}
                   {family &&
-                    (
-                      [
-                        ['Cha mẹ', family.parents],
-                        ['Phu thê', family.partners],
-                        ['Con cái', family.children],
-                      ] as const
-                    ).map(
-                      ([title, people]) =>
-                        people.length > 0 && (
-                          <div key={title}>
-                            <h4>{title}</h4>
-                            <div className="inline-actions">
-                              {people.map(({ node }) => (
-                                <button
-                                  type="button"
-                                  className="button button-secondary"
-                                  key={node.id}
-                                  onClick={() => selectMember(node.id)}
-                                >
-                                  {node.fullName}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        ),
+                    family.parents.length + family.partners.length + family.children.length > 0 && (
+                      <div className="shared-sheet-kin">
+                        {(
+                          [
+                            ['Cha mẹ', family.parents],
+                            ['Phu thê', family.partners],
+                            ['Con cái', family.children],
+                          ] as const
+                        ).map(
+                          ([title, people]) =>
+                            people.length > 0 && (
+                              <div key={title}>
+                                <h4>{title}</h4>
+                                <div className="inline-actions">
+                                  {people.map(({ node }) => (
+                                    <button
+                                      type="button"
+                                      className="button button-secondary"
+                                      key={node.id}
+                                      onClick={() => selectMember(node.id)}
+                                    >
+                                      {node.fullName}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            ),
+                        )}
+                      </div>
                     )}
-                </>
+                  {member.data.biography?.trim() && (
+                    <section className="shared-sheet-story">
+                      <h4>Tiểu sử</h4>
+                      <LifeStory text={member.data.biography} chapterAs="h5" />
+                    </section>
+                  )}
+                </article>
               )}
             </div>
           )}

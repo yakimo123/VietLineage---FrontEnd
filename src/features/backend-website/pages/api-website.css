@@ -4852,6 +4852,8 @@ div.api-clan-tree-scroll {
   gap: 14px;
 }
 .api-clan-member-portrait {
+  position: relative;
+  z-index: 4;
   display: grid;
   justify-items: center;
   gap: 14px;
@@ -4931,6 +4933,9 @@ div.api-clan-tree-scroll {
   background: rgb(255 253 247 / 95%);
   color: #24231f;
   box-shadow: 0 8px 22px rgb(80 44 10 / 7%);
+  /* Above Cổ trang's falling petals: they drift behind the profile being read. */
+  position: relative;
+  z-index: 4;
 }
 .api-clan-member-card h3 {
   margin: 0 0 14px;
@@ -4985,21 +4990,19 @@ div.api-clan-tree-scroll {
   background: #fff9ec;
 }
 .api-clan-member-bio {
+  --tree-card-ink: #012d1d;
+  --tree-card-muted: #6b5b43;
+  --tree-card-border: #d9cba9;
+  --sheet-text: #414844;
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid #e5ddce;
 }
-.api-clan-member-bio h4 {
-  margin: 0 0 6px;
+.api-clan-member-bio > h4 {
+  margin: 0 0 14px;
   color: #012d1d;
-  font-size: 14px;
-}
-.api-clan-member-bio p {
-  margin: 0;
-  color: #414844;
-  font-size: 14px;
-  line-height: 1.75;
-  white-space: pre-line;
+  font-size: 16px;
+  text-align: center;
 }
 .api-clan-member-empty {
   margin: 12px 0;
@@ -5120,7 +5123,7 @@ div.api-clan-tree-scroll {
     }
   }
   .api-guest-tab-stage.is-animated {
-    animation: clan-tab-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: clan-tab-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
   /* Twin dragons breathe softly on RONG_MAY & RONG_PHUONG without altering their transform matrix. */
   .api-clan-site:not(.is-look-default):not(.is-look-heritage):not(.is-look-garden):not(
@@ -5486,57 +5489,15 @@ div.api-clan-tree-scroll {
 }
 /* Keep the opened guest profile in view below the sticky clan navigation. */
 .api-guest-tree-member {
-  margin-top: 1rem;
-  padding: 1.5rem 1.75rem;
-  border-radius: 18px;
+  width: min(100%, 780px);
+  margin: 1.5rem auto 0;
   scroll-margin-top: 6rem;
 }
 
-.api-guest-tree-member h3 {
-  margin: 0 0 0.75rem;
-}
-
-.api-guest-tree-member-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.api-guest-tree-member-heading .button {
-  flex: none;
-}
-
-.api-guest-tree-member p {
-  margin: 0.35rem 0;
-}
-
-.api-guest-tree-member .api-guest-tree-bio {
-  margin-top: 0.9rem;
-  line-height: 1.6;
-  white-space: pre-wrap;
-}
-
-.api-guest-tree-member h4 {
-  margin: 1.1rem 0 0.5rem;
-}
-
-.api-guest-tree-member > img {
-  width: 5rem;
-  height: 5rem;
-  margin-bottom: 0.75rem;
-  object-fit: cover;
-  border-radius: 50%;
-}
-
-.api-guest-tree-member .inline-actions {
-  gap: 8px;
-  margin-top: 0.15rem;
-}
-
-.api-guest-tree-member .inline-actions .button {
-  min-height: 36px;
-  padding: 6px 14px;
+.api-guest-tree-member-state {
+  margin: 0;
+  padding: 1.5rem 1.75rem;
+  border-radius: 18px;
 }
 
 /* ---------- Guest album: large, clickable pictures ----------
@@ -5851,17 +5812,10 @@ div.api-clan-tree-scroll {
 .api-clan-tree-section span.api-tree-heart {
   color: var(--tree-marriage);
 }
-.api-clan-tree-section .api-guest-tree-member {
+.api-clan-tree-section .api-guest-tree-member-state {
   border-color: var(--tree-card-border);
   background: var(--tree-card);
   color: var(--tree-card-ink);
-}
-.api-clan-tree-section .api-guest-tree-member h3,
-.api-clan-tree-section .api-guest-tree-member h4 {
-  color: var(--tree-ink);
-}
-.api-clan-tree-section .api-guest-tree-member p {
-  color: var(--tree-card-muted);
 }
 .api-clan-tree-section .api-guest-tree-member .button {
   border-color: var(--tree-card-border);
@@ -5871,15 +5825,6 @@ div.api-clan-tree-scroll {
 .api-clan-tree-section .api-guest-tree-member .button:hover {
   border-color: var(--gold-accent);
   background: var(--tree-card-hover);
-}
-.api-clan-tree-section .api-guest-tree-member .api-clan-member-dl > div {
-  border-bottom-color: color-mix(in srgb, var(--tree-card-ink) 14%, transparent);
-}
-.api-clan-tree-section .api-guest-tree-member .api-clan-member-dl dt {
-  color: var(--tree-card-muted);
-}
-.api-clan-tree-section .api-guest-tree-member .api-clan-member-dl dd {
-  color: var(--tree-card-ink);
 }
 
 /* Light themes: match the cards and chips the clan page already draws in that look. */
