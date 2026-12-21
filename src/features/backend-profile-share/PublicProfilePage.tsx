@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { LockKeyhole } from 'lucide-react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ApiGuestLayout } from '@/features/backend-common/ApiGuestLayout';
 import { ApiError } from '@/shared/api/client';
 import { sharedProfileTheme, themePresentation } from '@/features/backend-website/model';
+import { backendWebsiteRepository } from '@/features/backend-website/repository';
 import '@/features/backend-website/pages/api-website.css';
 import { profileShareRepository } from './repository';
 import { ProfileCard } from './ProfileCard';
@@ -12,7 +13,6 @@ import { ProfileSheet } from './ProfileSheet';
 
 export function PublicProfilePage() {
   const { token = '' } = useParams();
-  const theme = sharedProfileTheme(useSearchParams()[0].get('mau'));
   const valid = /^[A-Za-z0-9_-]{43}$/.test(token);
   useEffect(() => {
     const tags = ['robots', 'referrer'].map((name) => {
@@ -34,6 +34,21 @@ export function PublicProfilePage() {
     refetchInterval: 30_000,
     refetchOnWindowFocus: 'always',
   });
+  const [params] = useSearchParams();
+  const clan = params.get('ho');
+  // The clan may have changed its look since the code was printed.
+  const site = useQuery({
+    queryKey: ['shared-profile-site', clan],
+    queryFn: ({ signal }) => backendWebsiteRepository.publicSite(clan!, undefined, signal),
+    enabled: valid && Boolean(clan),
+    retry: false,
+    staleTime: 0,
+    refetchOnWindowFocus: 'always',
+  });
+  const printed = sharedProfileTheme(params.get('mau'));
+  const presentation = site.data
+    ? themePresentation(site.data.theme, site.data.themeConfiguration)
+    : printed && themePresentation(printed);
   const unavailable = !valid || (profile.error instanceof ApiError && profile.error.status === 404);
   const content = (
     <>
@@ -52,14 +67,18 @@ export function PublicProfilePage() {
             Thử lại
           </button>
         </section>
-      ) : profile.isPending ? (
+      ) : profile.isPending || site.isLoading ? (
         <div className="shared-profile-loading" role="status">
           <div className="shared-profile-loading-portrait" aria-hidden="true" />
           <p>Đang mở hồ sơ được chia sẻ…</p>
         </div>
       ) : (
         <div className="shared-profile-page">
-          {theme ? <ProfileSheet profile={profile.data} /> : <ProfileCard profile={profile.data} />}
+          {presentation ? (
+            <ProfileSheet profile={profile.data} />
+          ) : (
+            <ProfileCard profile={profile.data} />
+          )}
           <p className="shared-profile-note">
             <LockKeyhole size={16} aria-hidden="true" />
             <span>
@@ -71,13 +90,15 @@ export function PublicProfilePage() {
       )}
     </>
   );
-  if (!theme) return <ApiGuestLayout>{content}</ApiGuestLayout>;
+  // Not in the link's look first and the clan's a moment later: wait for the one that stays.
+  if (!presentation || site.isLoading) return <ApiGuestLayout>{content}</ApiGuestLayout>;
   const opened = unavailable || profile.isError ? undefined : profile.data;
   return (
-    <ApiGuestLayout immersive dark={theme === 'CO_TRANG'}>
+    <ApiGuestLayout immersive dark={presentation.look === 'co-trang'}>
       <div
-        className={`${themePresentation(theme).className} is-guest-site is-shared-profile`}
-        data-theme={theme}
+        className={`${presentation.className} is-guest-site is-shared-profile`}
+        data-theme={presentation.code}
+        style={presentation.style as CSSProperties | undefined}
       >
         <header className="api-clan-site-head">
           <div className="api-clan-site-banner">
@@ -93,7 +114,9 @@ export function PublicProfilePage() {
           </div>
         </header>
         {/* The tree section carries every look's card colours (--tree-*). */}
-        <div className="api-clan-tree-section shared-profile-stage">{content}</div>
+        <div className="api-clan-tree-section shared-sheet-scope shared-profile-stage">
+          {content}
+        </div>
       </div>
     </ApiGuestLayout>
   );

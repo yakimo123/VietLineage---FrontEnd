@@ -116,7 +116,10 @@ export function GuestWebsiteTree({
     const painted = sectionRef.current && getComputedStyle(sectionRef.current);
     const dark = painted?.getPropertyValue('--tree-focus-bg').trim() ?? '';
     setShareInk(/^#[0-9a-f]{6}$/i.test(dark) ? dark : undefined);
-    setShareLink(`${shareUrl(path)}?mau=${look}`);
+    // A public site also names itself, so the profile keeps wearing the clan's current look. A site
+    // opened with an access code stays unnamed: its address is not for whoever gets the link.
+    const named = token ? '' : `&ho=${encodeURIComponent(slug)}`;
+    setShareLink(`${shareUrl(path)}?mau=${look}${named}`);
   };
   const selectMember = (id: number | null) => {
     const next = new URLSearchParams(params);
