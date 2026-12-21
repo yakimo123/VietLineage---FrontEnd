@@ -13,7 +13,7 @@
 - Typecheck, lint, build API/mock, `check:api-build`, Prettier cho tệp sửa đạt. Unit repository 9/9 đạt. BE `mvn clean install` H2 tập trung RestorationIntegrationTest 16/16 PASS; chưa chạy PostgreSQL hoặc HTTP live browser cho chức năng mới.
 - Giữ nguyên các thay đổi FE gia phả chi đang có trong cùng checkout; chưa commit/push.
 
-Cập nhật **21/12/2026**: Nhóm menu trái không còn tự đóng khi mở nhóm khác hoặc chuyển trang, đã lên `main`. Xem mục cuối.
+Cập nhật **21/12/2026**: Khung hồ sơ trong phả đồ khách vẽ lại theo mẫu; tiểu sử chia chương ở mọi trang hồ sơ; trang mở từ mã QR đổi theo mẫu hiện tại của dòng họ. Đã lên `main`. Xem mục cuối.
 
 Cập nhật **13/12/2026**: chuyển sửa gia phả của trưởng chi sang cây, dùng chung hộp thoại thêm con với owner. Xem mục cuối.
 
@@ -3933,3 +3933,15 @@ Backend main 68d00fe có BranchGenealogyController và PUT management. Chủ dò
 - Kiểm tra: 23 bộ Playwright API replay có đụng menu 229/229; bản mock 14 bộ dùng chung khung menu 83 đạt, 1 bỏ qua. Trên bản LF: typecheck, lint, format:check, unit 1616/1616, build, check:api-build, build:mock đạt.
 - Còn dở / rủi ro: tải lại trang (F5) thì menu về mặc định.
 - Bước tiếp theo: xem lại menu trên web thật.
+
+## Claude — 21/12/2026: Khung hồ sơ trong phả đồ khách, mã QR đổi theo mẫu
+
+- Duy yêu cầu: "chưa chỉnh lại nè… xấu quá, bạn bỏ sót" và "khi tui đổi mẫu, cái hồ sơ qr ko đổi theo". Commit/push: Duy cho push thẳng `main` ngày 21/12.
+- Đã đổi:
+  - `LifeStory.tsx` + `life-story.css` (mới): tiểu sử thành tiêu đề, đoạn mở và các chương có năm. Dùng ở trang QR, phả đồ khách, hồ sơ trên trang dòng họ khi đăng nhập và `ApiMemberDetailPage`.
+  - `GuestWebsiteTree.tsx`: khung thành viên dùng chung tờ `.shared-sheet` với trang QR (ảnh tròn, tên, thông tin, người thân, tiểu sử), rộng tối đa 780px. Biến màu theo mẫu chuyển sang `.shared-sheet-scope`.
+  - Link chia sẻ từ trang công khai thêm `&ho=<slug>`. `PublicProfilePage.tsx` đọc `GET /public/clan-websites/{slug}` để lấy mẫu và màu hiện tại; không đọc được thì dùng `mau` trong link. Trang mở bằng mã truy cập không ghi `ho` vào link.
+  - `api-website.css`: hiệu ứng chuyển tab dùng `backwards` thay `both`, vì `both` để lại transform làm hồ sơ kẹt dưới hoa rơi của Cổ trang.
+- Kiểm tra: Playwright API replay: theme-contrast 25/25; clan-website, sharing, profile-share, guest, duplicate-qr, quick-add 71 đạt, 2 bỏ qua; 6 bộ thành viên 74/74 (chạy hai lượt). Mock 9 bộ thành viên 43 đạt. Trên bản LF: typecheck, lint, format:check, unit 1616/1616, build, check:api-build, build:mock đạt. Đã xem ảnh 6 mẫu ở 1280 và 390.
+- Còn dở / rủi ro: mã QR in trước bản này chỉ có `mau` nên vẫn giữ mẫu cũ, phải lấy mã mới. Chưa quét bằng điện thoại thật. Tiểu sử ở `RecordsPanels`, `BackendWorkspacePage`, `DuplicatesPanel` vẫn là chữ thường.
+- Bước tiếp theo: xem lại trên web thật.
