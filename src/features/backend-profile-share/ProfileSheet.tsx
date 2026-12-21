@@ -1,6 +1,6 @@
 import { Avatar } from '@/shared/ui';
 import type { PublicProfile } from './repository';
-import { biographyStory } from './biography-text';
+import { LifeStory } from './LifeStory';
 import { ProfileFacts } from './ProfileFacts';
 import { SharedPortrait } from './SharedPortrait';
 
@@ -10,30 +10,16 @@ import { SharedPortrait } from './SharedPortrait';
  */
 export function ProfileSheet({ profile }: { profile: PublicProfile }) {
   const f = profile.fields;
-  const story = f.biography ? biographyStory(f.biography) : null;
   return (
     <article className="shared-sheet">
       <SharedPortrait url={f.avatarUrl}>
         <Avatar name={f.fullName ?? ''} />
       </SharedPortrait>
       <ProfileFacts fields={f} />
-      {story && (
+      {f.biography && (
         <section className="shared-sheet-story">
           <h2>Tiểu sử</h2>
-          {story.title && <p className="shared-sheet-lead">{story.title}</p>}
-          {story.opening.map((text, index) => (
-            <p key={index}>{text}</p>
-          ))}
-          {story.chapters.map((chapter, index) => (
-            <section key={index} className="shared-sheet-chapter">
-              <h3>
-                <small>{chapter.years}</small> {chapter.title}
-              </h3>
-              {chapter.paragraphs.map((text, line) => (
-                <p key={line}>{text}</p>
-              ))}
-            </section>
-          ))}
+          <LifeStory text={f.biography} chapterAs="h3" />
         </section>
       )}
       {!Object.keys(f).some((key) => key !== 'fullName' && key !== 'avatarUrl') && (

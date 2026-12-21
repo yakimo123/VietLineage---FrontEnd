@@ -1,0 +1,65 @@
+/* A biography in chapters. It takes the paper and ink of a clan look where there is one (--tree-*,
+   --sheet-text) and the app's own colours elsewhere. */
+.life-story {
+  --story-ink: var(--tree-card-ink, var(--green));
+  --story-muted: var(--tree-card-muted, var(--text-secondary));
+  --story-line: var(--tree-card-border, var(--border));
+  overflow-wrap: anywhere;
+}
+.life-story p:not(.life-story-lead) {
+  max-width: none;
+  margin: 0 0 12px;
+  color: var(--sheet-text, var(--text-secondary));
+  font-size: 16px;
+  line-height: 1.85;
+}
+.life-story .life-story-lead {
+  margin: 0 auto 26px;
+  color: var(--story-ink);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.55;
+  text-align: center;
+  text-wrap: balance;
+}
+/* The chapters hang on one gold thread, a lozenge at each. */
+.life-story .life-story-chapter {
+  position: relative;
+  margin: 0 0 0 6px;
+  padding: 0 0 18px 26px;
+  border-left: 1px solid var(--story-line);
+}
+.life-story .life-story-chapter:last-child {
+  padding-bottom: 0;
+}
+.life-story-chapter::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: -6px;
+  width: 11px;
+  height: 11px;
+  background: var(--gold-accent);
+  transform: rotate(45deg);
+}
+.life-story .life-story-chapter :is(h3, h4, h5) {
+  margin: 0 0 8px;
+  color: var(--story-ink);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.45;
+  text-wrap: balance;
+  text-align: left;
+}
+.life-story .life-story-chapter small {
+  display: block;
+  color: var(--story-muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+@media (max-width: 480px) {
+  .life-story .life-story-chapter {
+    padding-left: 20px;
+  }
+}

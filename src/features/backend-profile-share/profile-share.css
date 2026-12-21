@@ -345,15 +345,19 @@
     grid-template-columns: 1fr;
   }
 }
-/* ---------- A profile opened from a shared code, in the look of the clan page it came from ----------
-   The page's own banner carries the person's name; under it, one sheet of the look's paper and ink
-   (--tree-*) with the portrait on its upper edge. */
-.api-clan-tree-section.shared-profile-stage {
+/* ---------- One person's sheet, in the look of the clan page ----------
+   Used by the page a shared code opens and by the profile under the clan's public tree. */
+.shared-sheet-scope {
   --sheet-text: var(--tree-card-ink);
   --sheet-display: inherit;
   /* Above Cổ trang's falling petals: they drift behind the page being read. */
   position: relative;
   z-index: 4;
+}
+/* ---------- A profile opened from a shared code, in the look of the clan page it came from ----------
+   The page's own banner carries the person's name; under it, one sheet of the look's paper and ink
+   (--tree-*) with the portrait on its upper edge. */
+.api-clan-tree-section.shared-profile-stage {
   display: block;
   padding: 24px clamp(12px, 3vw, 24px) 40px;
 }
@@ -423,7 +427,7 @@
   margin-top: 34px;
 }
 /* The heading sits between two gold rules. */
-.shared-sheet-story > h2 {
+.shared-sheet-story > :is(h2, h4) {
   display: flex;
   align-items: center;
   gap: 18px;
@@ -434,64 +438,15 @@
   font-weight: 700;
   line-height: 1.3;
 }
-.shared-sheet-story > h2::before,
-.shared-sheet-story > h2::after {
+.shared-sheet-story > :is(h2, h4)::before,
+.shared-sheet-story > :is(h2, h4)::after {
   content: '';
   flex: 1;
   height: 1px;
   background: linear-gradient(90deg, transparent, var(--gold-accent));
 }
-.shared-sheet-story > h2::after {
+.shared-sheet-story > :is(h2, h4)::after {
   transform: scaleX(-1);
-}
-.shared-sheet-story p {
-  max-width: none;
-  margin: 0 0 12px;
-  color: var(--sheet-text);
-  font-size: 16px;
-  line-height: 1.85;
-}
-.shared-sheet-story .shared-sheet-lead {
-  margin: 0 auto 26px;
-  color: var(--tree-card-ink);
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.55;
-  text-align: center;
-  text-wrap: balance;
-}
-/* The chapters hang on one gold thread, a lozenge at each. */
-.shared-sheet-chapter {
-  position: relative;
-  padding: 0 0 18px 26px;
-  border-left: 1px solid var(--tree-card-border);
-}
-.shared-sheet-chapter:last-child {
-  padding-bottom: 0;
-}
-.shared-sheet-chapter::before {
-  content: '';
-  position: absolute;
-  top: 5px;
-  left: -6px;
-  width: 11px;
-  height: 11px;
-  background: var(--gold-accent);
-  transform: rotate(45deg);
-}
-.shared-sheet-chapter h3 {
-  margin: 0 0 8px;
-  color: var(--tree-card-ink);
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.45;
-}
-.shared-sheet-chapter h3 small {
-  display: block;
-  color: var(--tree-card-muted);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
 }
 .shared-sheet-empty {
   margin: 28px 0 0;
@@ -502,12 +457,68 @@
   color: var(--tree-muted);
 }
 
+/* Under the clan's tree the sheet also carries the name, the share button and the family. */
+.api-guest-tree-member-heading {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  margin-top: 22px;
+  text-align: center;
+}
+.shared-sheet .api-guest-tree-member-heading h3 {
+  margin: 0;
+  color: var(--tree-card-ink);
+  font-family: var(--sheet-display);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.shared-sheet-kin {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 22px 48px;
+  margin-top: 26px;
+  padding-top: 24px;
+  border-top: 1px solid var(--tree-card-border);
+}
+.shared-sheet .shared-sheet-kin h4 {
+  margin: 0 0 10px;
+  color: var(--tree-card-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: center;
+}
+.shared-sheet-kin .inline-actions {
+  justify-content: center;
+  gap: 8px;
+}
+.shared-sheet-kin .inline-actions .button {
+  min-height: 40px;
+  padding: 6px 16px;
+  border-radius: 999px;
+}
+@media (min-width: 481px) {
+  /* Up to eight facts: rows that stay centred however many there are. */
+  .shared-sheet .shared-profile-facts.is-wrapping {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px 0;
+  }
+  .shared-sheet .shared-profile-facts.is-wrapping > div {
+    min-width: 128px;
+    padding-inline: 16px;
+    border-left: 0;
+  }
+}
+
 /* The three decorated looks: gilded edge with a second fine line inside, titles in script. */
-.api-clan-site:not(.is-look-default, .is-look-heritage, .is-look-garden) .shared-profile-stage {
+.api-clan-site:not(.is-look-default, .is-look-heritage, .is-look-garden) .shared-sheet-scope {
   --sheet-display: var(--cs-script);
 }
 .api-clan-site:not(.is-look-default, .is-look-heritage, .is-look-garden, .is-look-co-trang)
-  .shared-profile-stage {
+  .shared-sheet-scope {
   --sheet-text: #4b2a17;
 }
 .api-clan-site:not(.is-look-default, .is-look-heritage, .is-look-garden) .shared-sheet {
@@ -522,19 +533,27 @@
   border-radius: 5px;
   pointer-events: none;
 }
-.api-clan-site:not(.is-look-default, .is-look-heritage, .is-look-garden) .shared-sheet-story > h2 {
+.api-clan-site:not(.is-look-default, .is-look-heritage, .is-look-garden)
+  .shared-sheet-story
+  > :is(h2, h4) {
   font-size: 32px;
 }
-.api-clan-site.is-look-heritage .shared-profile-stage {
+.api-clan-site.is-look-heritage .shared-sheet-scope {
   --sheet-display: 'Noto Serif', 'Times New Roman', serif;
 }
 
+.api-clan-site:not(.is-look-default, .is-look-heritage, .is-look-garden)
+  .api-guest-tree-member-heading
+  h3 {
+  font-size: 38px;
+}
+
 /* Cream and gold behind the portrait, where the tree's own avatar tint would read as pink. */
-.api-clan-site:not([class*='is-look-']) .shared-profile-stage {
+.api-clan-site:not([class*='is-look-']) .shared-sheet-scope {
   --tree-avatar: #fbe9bd;
 }
 /* Solid lacquer, so no petal shows through behind the words. */
-.api-clan-site.is-look-co-trang .shared-profile-stage {
+.api-clan-site.is-look-co-trang .shared-sheet-scope {
   --tree-card: #2c0e13;
 }
 
@@ -575,8 +594,5 @@
     font-size: 16px;
     text-align: right;
     text-wrap: balance;
-  }
-  .shared-sheet-chapter {
-    padding-left: 20px;
   }
 }
