@@ -13,7 +13,7 @@
 - Typecheck, lint, build API/mock, `check:api-build`, Prettier cho tệp sửa đạt. Unit repository 9/9 đạt. BE `mvn clean install` H2 tập trung RestorationIntegrationTest 16/16 PASS; chưa chạy PostgreSQL hoặc HTTP live browser cho chức năng mới.
 - Giữ nguyên các thay đổi FE gia phả chi đang có trong cùng checkout; chưa commit/push.
 
-Cập nhật **21/12/2026**: Trang hồ sơ mở từ mã QR vẽ lại thành một tờ gia phả theo mẫu, đã lên `main`. Xem mục cuối.
+Cập nhật **21/12/2026**: Nhóm menu trái không còn tự đóng khi mở nhóm khác hoặc chuyển trang, đã lên `main`. Xem mục cuối.
 
 Cập nhật **13/12/2026**: chuyển sửa gia phả của trưởng chi sang cây, dùng chung hộp thoại thêm con với owner. Xem mục cuối.
 
@@ -3921,3 +3921,15 @@ Backend main 68d00fe có BranchGenealogyController và PUT management. Chủ dò
 - Kiểm tra: Playwright API replay: theme-contrast 22/22, clan-website và website-sharing 38/38, profile-share 7/7. Trên bản LF: typecheck, lint, format:check, unit 1616/1616, build, check:api-build, build:mock đạt.
 - Còn dở / rủi ro: chưa quét bằng điện thoại thật. Tiểu sử trong phả đồ khách và trang thành viên vẫn là một khối chữ.
 - Bước tiếp theo: quét thử mã QR bằng điện thoại trên web thật.
+
+## Claude — 21/12/2026: Nhóm menu trái tự đóng
+
+- Duy yêu cầu: "cứ nhấn mục khác mục kia tự đóng rất khó chịu". Commit/push: Duy cho push thẳng `main` ngày 21/12.
+- Nguyên nhân: `5f66a0a` (vòng soi 9, P1-13 "menu quá dài") chỉ nhớ một nhóm đang mở và quên khi chuyển trang.
+- Đã đổi:
+  - `StitchShell.tsx`: mỗi nhóm nhớ riêng trạng thái mở/đóng (`groupsOpen`) trong phiên. Vẫn chỉ mở sẵn nhóm đang dùng; vào một trang thì nhóm chứa trang đó mở ra, nhóm khác giữ nguyên; nhóm người dùng tự đóng thì vẫn đóng.
+  - `global.css`: viền khi chọn nhóm bằng bàn phím nằm trong nút, không bị cắt hai bên.
+  - `backend-sidebar-phase4.spec.ts`: ca mới, đỏ trên code cũ.
+- Kiểm tra: 23 bộ Playwright API replay có đụng menu 229/229; bản mock 14 bộ dùng chung khung menu 83 đạt, 1 bỏ qua. Trên bản LF: typecheck, lint, format:check, unit 1616/1616, build, check:api-build, build:mock đạt.
+- Còn dở / rủi ro: tải lại trang (F5) thì menu về mặc định.
+- Bước tiếp theo: xem lại menu trên web thật.
