@@ -1502,7 +1502,7 @@ test('owner can choose a guest tree and guests can open the shared phả đồ',
   // The code and link open over the page, not as one more section under the profile.
   const share = page.getByRole('dialog', { name: 'Chia sẻ hồ sơ' });
   await expect(share.getByRole('img', { name: 'Mã QR mở hồ sơ Lê Văn A' })).toBeVisible();
-  const link = `http://127.0.0.1:5173/shared/profiles/${'A'.repeat(43)}`;
+  const link = `http://127.0.0.1:5173/shared/profiles/${'A'.repeat(43)}?mau=default`;
   await expect(share.getByLabel('Đường dẫn hồ sơ')).toHaveValue(link);
   await expect(share.getByRole('link', { name: 'Tải mã QR về máy' })).toHaveAttribute(
     'download',

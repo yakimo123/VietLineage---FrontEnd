@@ -39,6 +39,9 @@ const recoloured = {
 };
 
 const slug = 'ho-le';
+const shareToken = 'A'.repeat(43);
+/** How a shared link names the look of the page it was made on. */
+const lookOf = (code: string) => code.toLowerCase().replaceAll('_', '-');
 const base = `/api/v1/public/clan-websites/${slug}`;
 const postTitle = 'Thư mời dự lễ giỗ cụ tổ năm 2026';
 const postPhoto = 'Con cháu dâng hương tại nhà thờ họ';
@@ -139,7 +142,7 @@ async function serveGuestSite(page: Page, theme: (typeof themes)[number]) {
         avatarUrl: null,
         generationLevel: 1,
         otherNames: [],
-        sharePath: `/shared/profiles/${'A'.repeat(43)}`,
+        sharePath: `/shared/profiles/${shareToken}`,
       });
     if (pathname === `${base}/trees/3/graph`)
       return json({
@@ -363,7 +366,7 @@ async function expectThemedShareDialog(
   const qr = dialog.getByRole('img', { name: 'Mã QR mở hồ sơ Lê Văn A' });
   await expect(qr).toBeVisible();
   await expect(dialog.getByLabel('Đường dẫn hồ sơ')).toHaveValue(
-    new RegExp(`/shared/profiles/${'A'.repeat(43)}$`),
+    new RegExp(`/shared/profiles/${shareToken}\\?mau=${lookOf(code)}$`),
   );
   const heading = await dialog.locator('.api-panel-dialog-head').evaluate((head) => {
     const title = getComputedStyle(head.querySelector('h2')!);
@@ -419,6 +422,101 @@ async function expectThemedShareDialog(
   await expect(dialog).toBeHidden();
   await expect(opener).toBeFocused();
 }
+
+/** The profile a shared code opens; `gone` answers like a link that was withdrawn. */
+async function serveSharedProfile(page: Page, gone = false) {
+  const asked: string[] = [];
+  await page.route('**/api/v1/**', (route) => {
+    const { pathname } = new URL(route.request().url());
+    asked.push(pathname);
+    if (gone || pathname !== `/api/v1/public/profiles/${shareToken}`)
+      return route.fulfill({ status: 404, json: envelope(404, null, 'RESOURCE_NOT_FOUND') });
+    return route.fulfill({
+      json: envelope(200, {
+        kind: 'MEMBER',
+        fields: {
+          fullName: 'Công Tằng Tôn Nữ Nguyễn Thị Hoàng Minh Khai',
+          gender: 'FEMALE',
+          birthDate: {
+            calendar: 'SOLAR',
+            precision: 'DAY',
+            qualifier: 'EXACT',
+            year: 1950,
+            month: 3,
+            day: 2,
+          },
+          hometown: 'Thanh Hóa',
+          biography: 'Giữ gia phả của họ và dạy con cháu nếp nhà.',
+        },
+      }),
+    });
+  });
+  return asked;
+}
+
+for (const theme of themes) {
+  test(`the profile a ${theme.name} code opens wears that theme`, async ({ page }, testInfo) => {
+    const asked = await serveSharedProfile(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const { found, record } = readingChecks(page, testInfo, `shared-${theme.code}`);
+    await page.goto(`/shared/profiles/${shareToken}?mau=${lookOf(theme.code)}`);
+    const site = page.locator(`.api-clan-site[data-theme="${theme.code}"]`);
+    const name = site.getByRole('heading', { level: 1, name: /Minh Khai/ });
+    for (const size of [
+      { width: 360, height: 740 },
+      { width: 390, height: 844 },
+      { width: 1280, height: 720 },
+    ]) {
+      await page.setViewportSize(size);
+      await expect(name).toBeVisible();
+      // The reader sees whose profile it is without scrolling past the banner.
+      const box = (await name.boundingBox())!;
+      expect(box.y + box.height).toBeLessThan(size.height);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(0);
+      await record(`profile-${size.width}`);
+    }
+    // The card is painted with the look's own paper and ink.
+    const [paper, ink] = await site.locator('.shared-profile-card').evaluate((card) => {
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--tree-card-ink)';
+      probe.style.backgroundColor = 'var(--tree-card)';
+      card.append(probe);
+      const title = card.querySelector('h1')!;
+      const pairs = [
+        [getComputedStyle(card).backgroundColor, getComputedStyle(probe).backgroundColor],
+        [getComputedStyle(title).color, getComputedStyle(probe).color],
+      ];
+      probe.remove();
+      return pairs;
+    });
+    expect(paper![0]).toBe(paper![1]);
+    expect(ink![0]).toBe(ink![1]);
+    // The link names a look, never the clan: nothing but the profile itself is asked for.
+    expect(new Set(asked)).toEqual(new Set([`/api/v1/public/profiles/${shareToken}`]));
+
+    await page.unroute('**/api/v1/**');
+    await serveSharedProfile(page, true);
+    await page.reload();
+    await expect(site.getByRole('heading', { name: 'Liên kết không còn khả dụng' })).toBeVisible();
+    await record('gone');
+    expect(found).toEqual({});
+  });
+}
+
+test('a shared link with no look, or one this app does not draw, opens the common page', async ({
+  page,
+}) => {
+  await serveSharedProfile(page);
+  for (const query of ['', '?mau=khong-co', '?mau=constructor']) {
+    await page.goto(`/shared/profiles/${shareToken}${query}`);
+    await expect(page.getByRole('heading', { level: 1, name: /Minh Khai/ })).toBeVisible();
+    await expect(page.locator('.api-clan-site')).toHaveCount(0);
+  }
+});
 
 for (const theme of [...themes, recoloured]) {
   test(`the ${theme.name} theme keeps every clan page text readable with its saved colours`, async ({

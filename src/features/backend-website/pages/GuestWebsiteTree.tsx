@@ -92,12 +92,15 @@ function GuestShareDialog({
 export function GuestWebsiteTree({
   slug,
   clan,
+  look,
   token,
   reading,
 }: {
   slug: string;
   /** The clan page's title. */
   clan: string;
+  /** The look the page wears; a profile opened from a shared code wears it too. */
+  look: string;
   token?: string;
   reading: number;
 }) {
@@ -108,10 +111,10 @@ export function GuestWebsiteTree({
   const sectionRef = useRef<HTMLElement>(null);
   const [shareInk, setShareInk] = useState<string>();
   const openShare = (path: string) => {
-    const look = sectionRef.current && getComputedStyle(sectionRef.current);
-    const dark = look?.getPropertyValue('--tree-focus-bg').trim() ?? '';
+    const painted = sectionRef.current && getComputedStyle(sectionRef.current);
+    const dark = painted?.getPropertyValue('--tree-focus-bg').trim() ?? '';
     setShareInk(/^#[0-9a-f]{6}$/i.test(dark) ? dark : undefined);
-    setShareLink(shareUrl(path));
+    setShareLink(`${shareUrl(path)}?mau=${look}`);
   };
   const selectMember = (id: number | null) => {
     const next = new URLSearchParams(params);

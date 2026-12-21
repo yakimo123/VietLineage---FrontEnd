@@ -612,6 +612,7 @@ export function ApiGuestWebsitePage() {
               <GuestWebsiteTree
                 slug={familySlug}
                 clan={site.data.title}
+                look={presentation!.look ?? 'rong-may'}
                 token={token}
                 reading={reading}
               />
