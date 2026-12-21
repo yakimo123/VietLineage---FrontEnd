@@ -727,6 +727,11 @@ button.text-link {
   color: var(--green);
   background: var(--green-soft);
 }
+/* Inside the button: the list clips what sticks out of it. */
+.sidebar-group-toggle:focus-visible {
+  outline-width: 2px;
+  outline-offset: -2px;
+}
 .sidebar-group-toggle[aria-expanded='false'] svg {
   transform: rotate(-90deg);
 }
