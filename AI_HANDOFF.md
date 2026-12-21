@@ -13,7 +13,7 @@
 - Typecheck, lint, build API/mock, `check:api-build`, Prettier cho tệp sửa đạt. Unit repository 9/9 đạt. BE `mvn clean install` H2 tập trung RestorationIntegrationTest 16/16 PASS; chưa chạy PostgreSQL hoặc HTTP live browser cho chức năng mới.
 - Giữ nguyên các thay đổi FE gia phả chi đang có trong cùng checkout; chưa commit/push.
 
-Cập nhật **21/12/2026**: Gói vòng 9 của Codex và Claude lên `main` thành 20 commit theo lời Duy, nối sau `852596e`. Lỗi mất tên gọi khác chờ Hùng sửa BE. Xem mục cuối.
+Cập nhật **21/12/2026**: Chia sẻ hồ sơ trên phả đồ khách mở thành popup theo mẫu website, đã lên `main`. Xem mục cuối.
 
 Cập nhật **13/12/2026**: chuyển sửa gia phả của trưởng chi sang cây, dùng chung hộp thoại thêm con với owner. Xem mục cuối.
 
@@ -3884,3 +3884,15 @@ Backend main 68d00fe có BranchGenealogyController và PUT management. Chủ dò
 ## 16/12/2026 — Menu nhập cây hoặc chi
 
 - Chủ họ thấy liên kết Nhập cây hoặc chi ngay sau Quản lý chi trong menu Gia phả. Kiểm tra điều hướng desktop và mobile bằng Playwright API replay 2/2 đạt. Vitest 1614/1614, typecheck, lint, build API/mock, check:api-build đạt. Chưa kiểm tra live backend cho thay đổi điều hướng này.
+
+## Claude — 21/12/2026: Chia sẻ hồ sơ trên phả đồ khách thành popup theo mẫu website
+
+- Duy yêu cầu: "muốn hiện nó kiểu popup và ui cùng theme với cái mẫu web dòng họ", rồi "làm chỉnh chu đi nhìn thấy kì kì xấu vậy". Commit/push: Duy cho push thẳng `main` ngày 21/12. Làm trên `main` `ef0a1b2`, nhánh cục bộ `fix/guest-share-popup-20261221`.
+- Đã đổi:
+  - `GuestWebsiteTree.tsx`: khung QR cuối thẻ người thành `GuestShareDialog` (dùng lại `PanelDialog`, `useQrImage`, `copyPublicLink`): tên họ, tên người, mã QR, ô liên kết có nút Sao chép, nút Tải mã QR về máy. Nằm trong `.api-clan-tree-section` nên nhận biến màu `--tree-*`. `ApiGuestWebsitePage.tsx` truyền tên trang họ vào.
+  - `QrImage.tsx`: `useQrImage` nhận thêm màu mã, mặc định như cũ; popup lấy màu đậm của mẫu.
+  - `api-website.css`: `.api-guest-share`, đầu thiệp vẽ theo banner từng mẫu (mái đình và song long, cuộn thư và rồng vàng, cuộn thư đỏ và rồng xanh, ảnh đình, nền nhạt); nút trong thẻ người lấy màu của mẫu.
+  - `backend-website-theme-contrast.spec.ts`, `backend-clan-website.spec.ts`: canh hoạ tiết, màu mã QR, độ tương phản, canh giữa, không cắt ở 360/390/1280, sao chép, Esc/Đóng trả tiêu điểm.
+- Kiểm tra: Playwright API replay: theme-contrast 15/15, clan-website 30/30, website-sharing 8/8, profile-share 7/7. Trên bản LF: typecheck, lint, format:check, unit 1614/1614, build, check:api-build, build:mock đạt. Đã xem ảnh 6 mẫu ở 1280, 390 và 4 mẫu ở 360 với tên dài.
+- Còn dở / rủi ro: chưa thử với BE thật và chưa quét QR bằng điện thoại. Trang `/shared/profiles/:token` mở từ mã vẫn theo giao diện chung, chưa theo mẫu của dòng họ.
+- Bước tiếp theo: quét thử mã QR bằng điện thoại trên web thật.
