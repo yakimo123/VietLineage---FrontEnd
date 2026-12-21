@@ -16,6 +16,7 @@ import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspac
 import { familyOf } from '@/features/backend-genealogy/family-layout';
 import { knownBirthYear, knownDeathYear, lifeYears } from '@/features/backend-genealogy/lineage';
 import { labels } from '@/features/backend-genealogy/model';
+import { LifeStory } from '@/features/backend-profile-share/LifeStory';
 import type { TreeGenerations } from '@/features/backend-genealogy/generations';
 
 type MemberTab = 'info' | 'spouses' | 'children';
@@ -219,7 +220,7 @@ export function WebsiteMemberView({
                   {person?.biography?.trim() && (
                     <div className="api-clan-member-bio">
                       <h4>Tiểu sử &amp; Ghi chép</h4>
-                      <p>{person.biography}</p>
+                      <LifeStory text={person.biography} chapterAs="h5" />
                     </div>
                   )}
                 </div>

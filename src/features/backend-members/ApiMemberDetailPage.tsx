@@ -36,6 +36,7 @@ import { RelationshipSaveNotice } from '@/features/backend-genealogy/Relationshi
 import { CrossTreeLinks } from '@/features/backend-genealogy/CrossTreeLinks';
 import { ConfirmDialog } from '@/features/backend-workspace/ConfirmDialog';
 import { MemberMediaSection } from '@/features/backend-heritage/MemberMediaSection';
+import { LifeStory } from '@/features/backend-profile-share/LifeStory';
 import { ProfileShareDialog } from '@/features/backend-profile-share/ProfileShareButton';
 import {
   problemKind,
@@ -706,9 +707,13 @@ function MemberProfile({ member, treeId }: { member: NativeMember; treeId: numbe
                   <BookOpen size={21} />
                   Tiểu sử chi tiết
                 </h2>
-                <p className="member-biography">
-                  {member.biography || 'Câu chuyện của thành viên đang chờ được bổ sung.'}
-                </p>
+                {member.biography?.trim() ? (
+                  <LifeStory text={member.biography} chapterAs="h3" />
+                ) : (
+                  <p className="member-biography">
+                    Câu chuyện của thành viên đang chờ được bổ sung.
+                  </p>
+                )}
                 {!member.archived && (
                   <Link className="members-table-action" to={`/members/${member.id}/edit`}>
                     {canManageMemberProfiles ? 'Bổ sung câu chuyện' : 'Đề xuất bổ sung câu chuyện'}

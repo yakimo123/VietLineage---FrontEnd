@@ -264,6 +264,9 @@
   font-size: 12px;
   white-space: nowrap;
 }
+.life-story + .members-table-action {
+  margin-top: 16px;
+}
 .members-table-action:hover {
   text-decoration: underline;
 }
