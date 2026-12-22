@@ -63,9 +63,8 @@ test('copies only the receive code and explains same-clan rejection', async ({ p
   const importLink = navigation.getByRole('link', { name: 'Nhập cây hoặc chi' });
   await expect(importLink).toHaveAttribute('href', base);
   await importLink.click();
-  await expect(
-    page.getByRole('heading', { name: 'Nhập cây hoặc chi giữa hai dòng họ' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Kết nối gia phả' })).toBeVisible();
+  await page.getByRole('button', { name: 'Nhận gia phả', exact: true }).click();
   await page.getByRole('button', { name: 'Tạo mã nhận gia phả' }).click();
   await expect(page.getByLabel('Mã nhận gia phả', { exact: true })).toHaveValue(
     'test-receive-code',
@@ -85,6 +84,7 @@ for (const scope of ['branch', 'tree']) {
     page: sender,
     browser,
   }) => {
+    test.setTimeout(60000);
     const receiverContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     const receiver = await receiverContext.newPage();
     await sender.setViewportSize({ width: 1280, height: 720 });
@@ -190,7 +190,7 @@ for (const scope of ['branch', 'tree']) {
       ...scoped('SOURCE'),
       'GET /clans/3/family-members': answer(
         200,
-        paged([{ member: { ...node, ...source }, treeId: 3, treeName: 'Cây nguồn' }]),
+        paged([{ member: { ...node, ...source }, treeId: 3, treeName: 'Cây muốn chuyển' }]),
       ),
       'GET /family-trees/3/branches/11/graph': answer(200, {
         branchId: 11,
@@ -308,11 +308,12 @@ for (const scope of ['branch', 'tree']) {
       await signIn(sender, senderRec);
       await go(sender, base);
       await sender.getByRole('button', { name: 'Gửi đề nghị mới' }).click();
-      await sender.getByLabel('Cây nguồn').selectOption('3');
-      if (scope === 'branch') await sender.getByLabel('Phạm vi nguồn').selectOption('11');
+      await sender.getByLabel('Cây muốn chuyển').selectOption('3');
+      if (scope === 'branch') await sender.getByLabel('Bạn muốn chuyển gì?').selectOption('11');
       await sender.getByLabel('Dán mã nhận').fill('signed-receive-link');
       await sender.getByRole('button', { name: 'Kiểm tra dòng họ nhận' }).click();
       await sender.getByLabel('Tôi xác nhận đúng dòng họ nhận.').check();
+      await sender.getByText('Tùy chỉnh thông tin chia sẻ', { exact: true }).click();
       await sender.getByLabel('Gia phả mẫu (Nguyễn Phúc An)').check();
       await sender.getByLabel('Tôi đồng ý chia sẻ phạm vi').check();
       await sender.getByRole('button', { name: 'Gửi đề nghị', exact: true }).click();
@@ -326,31 +327,47 @@ for (const scope of ['branch', 'tree']) {
       await receiver.getByLabel('Tìm hồ sơ trong cây nhận').fill('binh');
       await receiver.getByRole('button', { name: 'Chọn Nguyễn Phúc Bình (#201)' }).click();
       await receiver.getByLabel('Tôi đồng ý cho chủ dòng họ nguồn').check();
-      await receiver.getByRole('button', { name: 'Lưu chia sẻ đích' }).click();
-      await receiver.getByRole('combobox', { name: /Người nguồn làm điểm nối/ }).fill('phuc an');
+      await receiver.getByRole('button', { name: 'Tiếp tục chọn cách ghép' }).click();
+      await receiver.getByRole('combobox', { name: /Người được chuyển/ }).fill('phuc an');
       await receiver.getByRole('option', { name: /Hồ sơ #101$/ }).click();
-      await receiver.getByRole('combobox', { name: /Người đích làm điểm nối/ }).fill('binh');
+      await receiver.getByRole('combobox', { name: /Người trên cây của bạn/ }).fill('binh');
       await receiver.getByRole('option', { name: /Hồ sơ #201$/ }).click();
-      await receiver.getByLabel('Cách nối').selectOption('PARENT_CHILD');
+      await receiver.getByLabel('Hai người này có quan hệ gì?').selectOption('PARENT_CHILD');
       await receiver.getByLabel('Tư liệu #70').check();
-      await receiver.getByLabel('Vai trò ở cây đích').selectOption('FATHER');
+      await receiver.getByLabel('Người trên cây của bạn là').selectOption('FATHER');
       await receiver.getByRole('combobox', { name: /Người gốc của chi sau nhập/ }).fill('cuong');
       await receiver.getByRole('option', { name: /Hồ sơ #102$/ }).click();
       await receiver.getByLabel('Tên chi mới').fill('Chi sau nhập');
       await receiver.getByRole('button', { name: 'Lưu kế hoạch' }).click();
-      await receiver.getByRole('button', { name: 'Tạo bản xem trước' }).click();
       await expect(receiver.getByRole('alert')).toContainText('Cần kiểm tra hồ sơ đang chờ duyệt');
       await expect(receiver.getByRole('button', { name: 'Xác nhận phía nhận' })).toBeDisabled();
       expect(writes).not.toContain('TARGET:confirm');
       blocked = false;
       await receiver.getByRole('button', { name: 'Tạo bản xem trước' }).click();
+      await expect(
+        receiver.getByRole('img', { name: 'Sơ đồ cây gia phả sau khi nhập' }),
+      ).toBeVisible();
+      await receiver.getByRole('button', { name: 'Hồ sơ trước khi ghép', exact: true }).click();
+      await expect(
+        receiver.getByText('Chỉ hiển thị hồ sơ hai bên đã cho phép đối chiếu.'),
+      ).toBeVisible();
+      await receiver.getByRole('button', { name: 'Cây sau khi ghép', exact: true }).click();
+      await expect(
+        receiver.locator('.import-person-new .tree-person-copy strong').first(),
+      ).toHaveCSS('color', 'rgb(23, 62, 43)');
+      await receiver.screenshot({
+        path: 'test-results/import-preview-' + scope + '.png',
+        fullPage: true,
+      });
       await receiver.getByLabel('Tôi đã đối chiếu bản xem trước này').check();
       await receiver.getByRole('button', { name: 'Xác nhận phía nhận' }).click();
       await expect(receiver.getByText(/Bên nhận: Đã xác nhận/)).toBeVisible();
       await expect(receiver.getByRole('button', { name: 'Thực hiện nhập' })).toHaveCount(0);
 
-      await sender.getByRole('button', { name: 'Làm mới đề nghị' }).click();
-      await sender.getByRole('button', { name: 'Tạo bản xem trước' }).click();
+      await expect(sender.getByRole('img', { name: 'Sơ đồ cây gia phả sau khi nhập' })).toBeVisible(
+        { timeout: 20000 },
+      );
+
       await sender.getByLabel('Tôi đã đối chiếu bản xem trước này').check();
       const confirmSource = sender.getByRole('button', { name: 'Xác nhận phía gửi' });
       await expect(confirmSource).toBeDisabled();
@@ -361,9 +378,9 @@ for (const scope of ['branch', 'tree']) {
       await confirmSource.click();
       await expect(sender.getByText(/Bên gửi: Đã xác nhận/)).toBeVisible();
       await expect(sender.getByRole('button', { name: 'Thực hiện nhập' })).toHaveCount(0);
-      await receiver.getByRole('button', { name: 'Làm mới đề nghị' }).click();
+      await expect(receiver.getByText(/Bên gửi: Đã xác nhận/)).toBeVisible({ timeout: 20000 });
       await receiver.getByLabel('Tôi đồng ý nhập vào cây nhận').check();
-      receiver.once('dialog', (dialog) => dialog.accept());
+
       await receiver.getByRole('button', { name: 'Thực hiện nhập' }).click();
       await expect(receiver.getByRole('link', { name: 'Mở chi sau nhập' })).toHaveAttribute(
         'href',
