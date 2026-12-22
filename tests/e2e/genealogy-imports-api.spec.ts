@@ -284,7 +284,7 @@ for (const scope of ['branch', 'tree']) {
             type: 'PARENT_CHILD',
             sourceId: 101,
             targetId: 201,
-            kind: 'ADOPTIVE',
+            kind: 'BIOLOGICAL',
             role: 'FATHER',
             evidenceIds: [70],
           },
@@ -334,8 +334,25 @@ for (const scope of ['branch', 'tree']) {
       await receiver.getByRole('option', { name: /Hồ sơ #101$/ }).click();
       await receiver.getByRole('combobox', { name: /Người trên cây của bạn/ }).fill('binh');
       await receiver.getByRole('option', { name: /Hồ sơ #201$/ }).click();
-      await receiver.getByLabel('Hai người này có quan hệ gì?').selectOption('PARENT_CHILD');
+      await receiver.getByRole('radio', { name: /Cha\/mẹ – con/ }).check();
+      await receiver
+        .getByRole('button', { name: `Chọn ${root.fullName} trên gia phả được gửi` })
+        .click();
+      await expect(
+        receiver.getByRole('status', { name: 'Người gốc của chi sau nhập' }),
+      ).toContainText(root.fullName);
+      await receiver
+        .getByRole('button', { name: `Chọn ${source.fullName} trên gia phả được gửi` })
+        .click();
+      await expect(
+        receiver.getByRole('status', { name: 'Người gốc của chi sau nhập' }),
+      ).toContainText(source.fullName);
+      await expect(
+        receiver.getByRole('img', { name: 'Hai gia phả và hai người được chọn' }),
+      ).toBeVisible();
       await receiver.getByLabel('Tư liệu #70').check();
+      await expect(receiver.getByLabel('Loại cha mẹ – con')).toHaveValue('');
+      await receiver.getByLabel('Loại cha mẹ – con').selectOption('BIOLOGICAL');
       await receiver.getByLabel('Người trên cây của bạn là').selectOption('FATHER');
       const rootSummary = receiver.getByRole('status', { name: 'Người gốc của chi sau nhập' });
       await expect(rootSummary).toContainText(source.fullName);
@@ -361,8 +378,11 @@ for (const scope of ['branch', 'tree']) {
           0,
         );
       }
+      await expect(receiver.getByLabel('Tên chi mới')).toHaveValue(
+        'Chi ' + (scope === 'branch' ? root.fullName : source.fullName),
+      );
       await receiver.getByLabel('Tên chi mới').fill('Chi sau nhập');
-      await receiver.getByRole('button', { name: 'Lưu kế hoạch' }).click();
+      await receiver.getByRole('button', { name: 'Lưu kế hoạch và xem trước' }).click();
       await expect(receiver.getByRole('alert')).toContainText('Cần kiểm tra hồ sơ đang chờ duyệt');
       await expect(receiver.getByRole('button', { name: 'Xác nhận phía nhận' })).toBeDisabled();
       expect(writes).not.toContain('TARGET:confirm');
@@ -371,10 +391,13 @@ for (const scope of ['branch', 'tree']) {
       await expect(
         receiver.getByRole('img', { name: 'Cây đích và cây sắp nhập với vị trí ghép' }),
       ).toBeVisible();
-      await expect(receiver.locator('.import-diagram-connection path')).toHaveCount(1);
-      await expect(receiver.locator('.import-diagram-panel')).toHaveCount(2);
-      await expect(receiver.locator('.import-diagram-edge')).toHaveCount(1);
-      await receiver.locator('.import-diagram-connection').scrollIntoViewIfNeeded();
+      const previewDiagram = receiver.getByRole('img', {
+        name: 'Cây đích và cây sắp nhập với vị trí ghép',
+      });
+      await expect(previewDiagram.locator('.import-diagram-connection path')).toHaveCount(1);
+      await expect(previewDiagram.locator('.import-diagram-panel')).toHaveCount(2);
+      await expect(previewDiagram.locator('.import-diagram-edge')).toHaveCount(1);
+      await previewDiagram.locator('.import-diagram-connection').scrollIntoViewIfNeeded();
       await receiver.screenshot({ path: 'test-results/diagram-' + scope + '.png' });
       await receiver.getByRole('button', { name: 'Cây sau khi ghép', exact: true }).click();
       await expect(

@@ -3,9 +3,10 @@ import '@/features/backend-members/api-members.css';
 import { Avatar } from '@/shared/ui';
 import { Search, FileText } from 'lucide-react';
 import { genealogyRepository } from '../repository';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { formatGenealogyDate } from '@/features/backend-workspace/model';
 import { RecipientPicker } from './ReceiveLink';
+import { DraftConnectionDiagram } from './DraftConnectionDiagram';
 import { useQuery } from '@tanstack/react-query';
 import { branchesRepository } from '@/features/backend-branches/repository';
 import { backendWorkspaceRepository } from '@/features/backend-workspace/repository';
@@ -613,6 +614,19 @@ export function PlanForm({
   const targetIds = new Set(manifest.targetPeople.map((p) => p.id));
   const sourceNames = new Map(manifest.sourcePeople.map((p) => [p.id, p.fullName]));
   const targetNames = new Map(manifest.targetPeople.map((p) => [p.id, p.fullName]));
+  const [nameEdited, setNameEdited] = useState(false);
+  const [branchName, setBranchName] = useState(
+    item.plan && 'name' in item.plan.branch
+      ? item.plan.branch.name
+      : root
+        ? 'Chi ' + (sourceNames.get(root) ?? '')
+        : '',
+  );
+  useEffect(() => {
+    if (!nameEdited && !(item.plan && 'name' in item.plan.branch)) {
+      setBranchName(root ? 'Chi ' + (sourceNames.get(root) ?? '') : '');
+    }
+  }, [root, nameEdited, item.plan]);
   const pairs = candidates.data ?? [];
   const availableEvidence = [
     ...new Set([
@@ -685,7 +699,11 @@ export function PlanForm({
       }
     >
       <fieldset disabled={busy}>
-        <legend>Chọn cách ghép</legend>
+        <legend>Chọn hai người và quan hệ để ghép</legend>
+        <p>
+          Chọn một người ở gia phả của bạn và một người trong gia phả được gửi. Bản minh họa bên
+          dưới thay đổi theo lựa chọn.
+        </p>
         <div className="import-connection" aria-label="Hai người sẽ được ghép">
           <p>
             <strong>{sourceNames.get(from) || 'Chọn người được chuyển'}</strong>
@@ -709,18 +727,50 @@ export function PlanForm({
           value={to}
           onChange={setTo}
         />
-        <label className="field">
-          Hai người này có quan hệ gì?
-          <select
-            className="select"
-            value={kind}
-            onChange={(e) => setKind(e.target.value as typeof kind)}
-          >
-            <option value="UNRESOLVED">Chưa rõ quan hệ</option>
-            <option value="SAME_PERSON">Cùng một người</option>
-            <option value="PARENT_CHILD">Cha/mẹ – con</option>
-          </select>
-        </label>
+        <fieldset className="import-kind-choices">
+          <legend>Hai người này có quan hệ gì?</legend>
+          {(
+            [
+              [
+                'PARENT_CHILD',
+                'Cha/mẹ – con',
+                'Người trên gia phả của bạn là cha hoặc mẹ của người được gửi.',
+              ],
+              [
+                'SAME_PERSON',
+                'Cùng một người',
+                'Hai hồ sơ ghi cùng một người. Dùng lại hồ sơ trên gia phả của bạn.',
+              ],
+              [
+                'UNRESOLVED',
+                'Chưa rõ quan hệ',
+                'Nhập phần được gửi và giữ hai nhánh riêng cho đến khi có căn cứ.',
+              ],
+            ] as const
+          ).map(([value, title, description]) => (
+            <label key={value} className="import-kind-card">
+              <input
+                type="radio"
+                name="connectionKind"
+                value={value}
+                checked={kind === value}
+                onChange={() => setKind(value)}
+              />
+              <span>
+                <strong>{title}</strong>
+                <small>{description}</small>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        <DraftConnectionDiagram
+          item={item}
+          sourceId={from}
+          targetId={to}
+          kind={kind}
+          onSource={setFrom}
+          onTarget={setTo}
+        />
         {kind === 'UNRESOLVED' ? (
           <label className="field">
             Ghi chú quan hệ
@@ -764,16 +814,21 @@ export function PlanForm({
         )}
         {kind === 'PARENT_CHILD' && (
           <>
-            <p>Người đích là cha hoặc mẹ. Người nguồn là con.</p>
+            <p>
+              <strong>{targetNames.get(to) || 'Người trên gia phả của bạn'}</strong> là cha hoặc mẹ
+              của <strong>{sourceNames.get(from) || 'người bên gửi'}</strong>.
+            </p>
             <label className="field">
               Loại cha mẹ – con
               <select
                 className="select"
                 name="parentKind"
-                defaultValue={
-                  item.plan?.connection.type === kind ? item.plan.connection.kind : 'ADOPTIVE'
-                }
+                defaultValue={item.plan?.connection.type === kind ? item.plan.connection.kind : ''}
+                required
               >
+                <option value="" disabled>
+                  Chọn loại quan hệ
+                </option>
                 <option value="ADOPTIVE">Nuôi</option>
                 <option value="BIOLOGICAL">Ruột</option>
                 <option value="LEGAL">Pháp lý</option>
@@ -845,7 +900,11 @@ export function PlanForm({
               name="branchName"
               required
               maxLength={120}
-              defaultValue={item.plan && 'name' in item.plan.branch ? item.plan.branch.name : ''}
+              value={branchName}
+              onChange={(event) => {
+                setNameEdited(true);
+                setBranchName(event.target.value);
+              }}
               placeholder={
                 root ? 'Chi ' + (sourceNames.get(root) ?? '') : 'Nhập tên chi sau khi ghép'
               }
@@ -952,7 +1011,7 @@ export function PlanForm({
             (kind !== 'UNRESOLVED' && !availableEvidence.length)
           }
         >
-          Lưu kế hoạch
+          Lưu kế hoạch và xem trước
         </button>
       </fieldset>
     </form>
