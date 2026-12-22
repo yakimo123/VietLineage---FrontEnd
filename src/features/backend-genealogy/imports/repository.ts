@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { apiDataRequest } from '@/shared/api/client';
-import { genealogyDateSchema, pageSchema } from '@/features/backend-workspace/model';
+import {
+  genealogyDateSchema,
+  pageSchema,
+  relationshipTypeSchema,
+} from '@/features/backend-workspace/model';
 import {
   positiveIdSchema as id,
   nonNegativeVersionSchema as version,
@@ -30,6 +34,13 @@ const person = disclosedProfile.extend({
   id,
   unavailable: z.boolean().optional(),
 });
+const diagramEdge = z.object({
+  id,
+  fromMemberId: id,
+  toMemberId: id,
+  type: relationshipTypeSchema,
+});
+export type ImportDiagramEdge = z.infer<typeof diagramEdge>;
 const pair = z.object({ sourceId: id, targetId: id });
 const connection = z.discriminatedUnion('type', [
   pair.extend({ type: z.literal('UNRESOLVED'), note: z.string().trim().min(1).max(1000) }),
@@ -109,6 +120,8 @@ const request = z.object({
       sourceDisclosure: disclosure,
       targetDisclosure: z.union([disclosure, emptyDocument]).nullish(),
       sourcePeople: z.array(person),
+      sourceEdges: z.array(diagramEdge).optional(),
+      targetEdges: z.array(diagramEdge).optional(),
       targetPeople: z.array(person),
       boundaryRelationships: version,
     })

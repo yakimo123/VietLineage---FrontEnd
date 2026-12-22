@@ -1,3 +1,4 @@
+import { ImportConnectionDiagram } from './ImportConnectionDiagram';
 import { useState } from 'react';
 import { Avatar } from '@/shared/ui';
 import '@/features/genealogy/genealogy.css';
@@ -30,6 +31,7 @@ export function ImportSteps({ step }: { step: number }) {
 export function PreviewTree({ preview, item }: { preview: ImportPreview; item: ImportRequest }) {
   const [zoom, setZoom] = useState(1);
   const [before, setBefore] = useState(false);
+  const [connection, setConnection] = useState(true);
   const projection = preview.projection;
   if (!projection?.members?.length) return <p role="status">Chưa có sơ đồ dự kiến để xác nhận.</p>;
   const shared = new Map(item.manifest?.targetPeople.map((p) => [p.id, p.fullName]));
@@ -80,21 +82,37 @@ export function PreviewTree({ preview, item }: { preview: ImportPreview; item: I
         <button
           type="button"
           className="button button-secondary"
-          aria-pressed={before}
-          onClick={() => setBefore(true)}
+          aria-pressed={connection}
+          onClick={() => setConnection(true)}
+        >
+          Vị trí ghép hai cây
+        </button>
+        <button
+          type="button"
+          className="button button-secondary"
+          aria-pressed={!connection && before}
+          onClick={() => {
+            setBefore(true);
+            setConnection(false);
+          }}
         >
           Hồ sơ trước khi ghép
         </button>
         <button
           type="button"
           className="button button-secondary"
-          aria-pressed={!before}
-          onClick={() => setBefore(false)}
+          aria-pressed={!connection && !before}
+          onClick={() => {
+            setBefore(false);
+            setConnection(false);
+          }}
         >
           Cây sau khi ghép
         </button>
       </div>
-      {before ? (
+      {connection ? (
+        <ImportConnectionDiagram item={item} preview={preview} />
+      ) : before ? (
         <div className="import-before">
           <p>Chỉ hiển thị hồ sơ hai bên đã cho phép đối chiếu.</p>
           {[

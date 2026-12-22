@@ -588,14 +588,17 @@ export function PlanForm({
   const [kind, setKind] = useState<ImportPlan['connection']['type']>(
     item.plan?.connection.type ?? 'UNRESOLVED',
   );
-  const [root, setRoot] = useState(
-    item.plan?.branch.rootSourceMemberId ??
-      (manifest.sourcePeople.length === 1 ? manifest.sourcePeople[0].id : 0),
+  const [customRoot, setCustomRoot] = useState<number | null>(
+    item.plan && item.plan.branch.rootSourceMemberId !== item.plan.connection.sourceId
+      ? item.plan.branch.rootSourceMemberId
+      : null,
   );
+  const [editingRoot, setEditingRoot] = useState(false);
   const [from, setFrom] = useState(
     item.plan?.connection.sourceId ??
       (manifest.sourcePeople.length === 1 ? manifest.sourcePeople[0].id : 0),
   );
+  const root = customRoot ?? from;
   const [to, setTo] = useState(
     item.plan?.connection.targetId ??
       (manifest.targetPeople.length === 1 ? manifest.targetPeople[0].id : 0),
@@ -698,10 +701,7 @@ export function PlanForm({
           label="Người được chuyển"
           people={manifest.sourcePeople}
           value={from}
-          onChange={(id) => {
-            setFrom(id);
-            if (!root) setRoot(id);
-          }}
+          onChange={setFrom}
         />
         <PersonSelect
           label="Người trên cây của bạn"
@@ -795,12 +795,48 @@ export function PlanForm({
             </label>
           </>
         )}
-        <PersonSelect
-          label="Người gốc của chi sau nhập"
-          people={manifest.sourcePeople}
-          value={root}
-          onChange={setRoot}
-        />
+        <div>
+          <p role="status" aria-label="Người gốc của chi sau nhập">
+            Người gốc của chi sau nhập{' '}
+            <strong>{sourceNames.get(root) || 'Chưa chọn người được chuyển'}</strong>.
+          </p>
+          <p className="muted">
+            {customRoot === null
+              ? 'Mặc định dùng người bên gửi vừa chọn. Khi bạn đổi người được chuyển, người gốc sẽ đổi theo.'
+              : 'Đang dùng người gốc bạn chọn riêng.'}
+          </p>
+          <div className="inline-actions">
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={!from}
+              aria-expanded={editingRoot}
+              onClick={() => setEditingRoot(!editingRoot)}
+            >
+              {editingRoot ? 'Đóng chọn người gốc' : 'Đổi người gốc'}
+            </button>
+            {customRoot !== null && (
+              <button
+                type="button"
+                className="button button-ghost"
+                onClick={() => {
+                  setCustomRoot(null);
+                  setEditingRoot(false);
+                }}
+              >
+                Dùng người đang chuyển
+              </button>
+            )}
+          </div>
+          {editingRoot && (
+            <PersonSelect
+              label="Chọn người gốc khác"
+              people={manifest.sourcePeople}
+              value={root}
+              onChange={setCustomRoot}
+            />
+          )}
+        </div>
         {!existing && (
           <label className="field">
             Tên chi mới

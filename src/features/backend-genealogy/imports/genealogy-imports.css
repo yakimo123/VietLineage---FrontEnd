@@ -303,3 +303,64 @@
 .import-tree-person.import-person-reused .tree-person-copy > span {
   color: #465a49;
 }
+
+.import-diagram-panel {
+  fill: #f4f0e7;
+  stroke: #c9c3b5;
+}
+.import-diagram-panel.source {
+  fill: #f1f7ec;
+  stroke: #aebfa3;
+}
+.import-diagram-heading {
+  font:
+    600 14px 'Be Vietnam Pro',
+    sans-serif;
+  fill: #173e2b;
+}
+.import-diagram-edge {
+  fill: none;
+  stroke: #567060;
+  stroke-width: 2;
+}
+.import-diagram-card {
+  fill: #fffaf0;
+  stroke: #8c8b7c;
+  stroke-width: 1.5;
+}
+.import-diagram-card.source {
+  fill: #e0efda;
+  stroke: #337244;
+}
+.import-diagram-card.reused {
+  fill: #e2eef9;
+  stroke: #356887;
+}
+.import-diagram-card.selected {
+  stroke: #946022;
+  stroke-width: 3;
+}
+.import-diagram-person {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  color: #173e2b;
+  font-size: 13px;
+  overflow: hidden;
+  height: 100%;
+  box-sizing: border-box;
+}
+.import-diagram-person strong {
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.import-diagram-person span,
+.import-diagram-person small {
+  font-size: 11px;
+  color: #465849;
+}
+.import-diagram-connection text {
+  font-size: 12px;
+  fill: #65451e;
+}

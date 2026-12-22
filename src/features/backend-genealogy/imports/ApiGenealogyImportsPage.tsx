@@ -532,13 +532,23 @@ function ImportDetail({
                 : 'Kiểm tra sơ đồ và các thay đổi trước khi xác nhận.'}
           </p>
           <p>
-            {connectionText[item.plan.connection.type]}:{' '}
-            {manifest?.sourcePeople.find((p) => p.id === item.plan?.connection.sourceId)
-              ?.fullName || 'Hồ sơ nguồn'}{' '}
-            →{' '}
-            {manifest?.targetPeople.find((p) => p.id === item.plan?.connection.targetId)
-              ?.fullName || 'Hồ sơ đích'}
-            .
+            {connectionText[item.plan.connection.type]}
+            {' · '}
+            {item.plan.connection.type === 'PARENT_CHILD'
+              ? manifest?.targetPeople.find((p) => p.id === item.plan?.connection.targetId)
+                  ?.fullName || 'Người trên cây đích'
+              : manifest?.sourcePeople.find((p) => p.id === item.plan?.connection.sourceId)
+                  ?.fullName || 'Người bên gửi'}
+            {item.plan.connection.type === 'PARENT_CHILD'
+              ? ' → '
+              : item.plan.connection.type === 'SAME_PERSON'
+                ? ' = '
+                : ' · '}
+            {item.plan.connection.type === 'PARENT_CHILD'
+              ? manifest?.sourcePeople.find((p) => p.id === item.plan?.connection.sourceId)
+                  ?.fullName || 'Người bên gửi'
+              : manifest?.targetPeople.find((p) => p.id === item.plan?.connection.targetId)
+                  ?.fullName || 'Người trên cây đích'}
           </p>
           {'note' in item.plan.connection && <p>Ghi chú điểm nối: {item.plan.connection.note}</p>}
           <p>
