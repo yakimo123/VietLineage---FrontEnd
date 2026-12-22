@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { receiveError } from './receive-error';
 import { useMutation } from '@tanstack/react-query';
 import { WorkspaceProblem } from '@/features/backend-workspace/WorkspaceStates';
@@ -77,6 +77,16 @@ export function RecipientPicker({
       return genealogyImports.resolveRecipient(clanId, token);
     },
   });
+  const attempted = useRef('');
+  useEffect(() => {
+    const code = value.trim();
+    if (!code || code === attempted.current || resolve.isPending) return;
+    const timer = setTimeout(() => {
+      attempted.current = code;
+      resolve.mutate();
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [value, resolve]);
   return (
     <div>
       <label className="field">
@@ -88,6 +98,7 @@ export function RecipientPicker({
           disabled={resolve.isPending}
           onChange={(e) => {
             setValue(e.target.value);
+            attempted.current = '';
             resolve.reset();
             setConfirmed(false);
             onSelect(0);
@@ -101,6 +112,7 @@ export function RecipientPicker({
         onClick={() => {
           setConfirmed(false);
           onSelect(0);
+          attempted.current = value.trim();
           resolve.mutate();
         }}
       >

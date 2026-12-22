@@ -1,5 +1,5 @@
 import { ImportSteps, PreviewTree } from './PreviewTree';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageHeading, EmptyState } from '@/shared/ui';
@@ -135,11 +135,13 @@ function ImportInbox({ clanId }: { clanId: number }) {
   const [creating, setCreating] = useState(() =>
     new URLSearchParams(window.location.hash.slice(1)).has('receive'),
   );
+  const [receiving, setReceiving] = useState(false);
   const listKey = ['api', userId, 'genealogy-imports', clanId] as const;
   const list = useQuery({
     queryKey: [...listKey, page],
     gcTime: 0,
     queryFn: ({ signal }) => genealogyImports.list(clanId, page, signal),
+    refetchInterval: 10000,
   });
   const create = useMutation({
     gcTime: 0,
@@ -154,7 +156,7 @@ function ImportInbox({ clanId }: { clanId: number }) {
   return (
     <div className="genealogy-import-page">
       <PageHeading
-        title="Nhập cây hoặc chi giữa hai dòng họ"
+        title="Kết nối gia phả"
         description={clan?.name}
         actions={
           <button
@@ -162,7 +164,9 @@ function ImportInbox({ clanId }: { clanId: number }) {
             className="button button-primary"
             disabled={!trees.length || create.isPending}
             onClick={() => {
+              select(0);
               setCreating(!creating);
+              setReceiving(false);
               create.reset();
             }}
           >
@@ -170,7 +174,36 @@ function ImportInbox({ clanId }: { clanId: number }) {
           </button>
         }
       />
-      <ReceiveLink clanId={clanId} />
+      <p>
+        Chuyển toàn bộ cây hoặc một chi sang dòng họ khác. Phần đã chuyển sẽ được lưu trữ tại dòng
+        họ gửi và chưa thể tự phục hồi.
+      </p>
+      {!creating && !receiving && !selected && (
+        <div className="import-entry">
+          <button type="button" aria-label="Gửi gia phả" onClick={() => setCreating(true)}>
+            <strong>Gửi gia phả</strong>
+            <span>Chọn cây hoặc chi muốn chuyển sang dòng họ khác.</span>
+          </button>
+          <button type="button" aria-label="Nhận gia phả" onClick={() => setReceiving(true)}>
+            <strong>Nhận gia phả</strong>
+            <span>Tạo mã nhận để gửi cho chủ dòng họ bên kia.</span>
+          </button>
+        </div>
+      )}
+      {receiving && (
+        <section className="card genealogy-import-panel">
+          <button type="button" className="button button-ghost" onClick={() => setReceiving(false)}>
+            Quay lại
+          </button>
+          <ReceiveLink clanId={clanId} />
+        </section>
+      )}
+      {!!selected && (
+        <button type="button" className="button button-ghost" onClick={() => select(0)}>
+          Về danh sách đề nghị
+        </button>
+      )}
+
       {creating && (
         <section className="card genealogy-import-panel">
           <ImportSteps step={1} />
@@ -179,57 +212,60 @@ function ImportInbox({ clanId }: { clanId: number }) {
           {create.isError && problem(create.error)}
         </section>
       )}
-      <section className="card genealogy-import-panel">
-        <h2>Đề nghị gửi và nhận</h2>
-        <button
-          type="button"
-          className="button button-secondary"
-          onClick={() => void list.refetch()}
-          disabled={list.isFetching}
-        >
-          Làm mới hộp đề nghị
-        </button>
-        {list.isPending && <WorkspaceSkeleton rows={2} />}
-        {list.isError && problem(list.error, () => void list.refetch())}
-        {list.data && !list.data.content.length && <p>Chưa có đề nghị trên trang này.</p>}
-        <ul className="genealogy-import-list">
-          {list.data?.content.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                className="button button-secondary"
-                aria-pressed={selected === item.id}
-                onClick={() => select(item.id)}
-              >
-                #{item.id} · {item.sourceClanId === clanId ? 'Đã gửi đến' : 'Nhận từ'}{' '}
-                {clans.find(
-                  (c) =>
-                    c.id === (item.sourceClanId === clanId ? item.targetClanId : item.sourceClanId),
-                )?.name ?? 'dòng họ đối tác'}{' '}
-                · {statusText[item.status]}
-              </button>
-            </li>
-          ))}
-        </ul>
-        {page > 0 && (
+      {!creating && !receiving && !selected && (
+        <section className="card genealogy-import-panel">
+          <h2>Đề nghị gửi và nhận</h2>
           <button
             type="button"
             className="button button-secondary"
-            onClick={() => setPage(page - 1)}
+            onClick={() => void list.refetch()}
+            disabled={list.isFetching}
           >
-            Trang trước
+            Làm mới hộp đề nghị
           </button>
-        )}
-        {list.data && !list.data.last && (
-          <button
-            type="button"
-            className="button button-secondary"
-            onClick={() => setPage(page + 1)}
-          >
-            Trang sau
-          </button>
-        )}
-      </section>
+          {list.isPending && <WorkspaceSkeleton rows={2} />}
+          {list.isError && problem(list.error, () => void list.refetch())}
+          {list.data && !list.data.content.length && <p>Chưa có đề nghị trên trang này.</p>}
+          <ul className="genealogy-import-list">
+            {list.data?.content.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  aria-pressed={selected === item.id}
+                  onClick={() => select(item.id)}
+                >
+                  #{item.id} · {item.sourceClanId === clanId ? 'Đã gửi đến' : 'Nhận từ'}{' '}
+                  {clans.find(
+                    (c) =>
+                      c.id ===
+                      (item.sourceClanId === clanId ? item.targetClanId : item.sourceClanId),
+                  )?.name ?? 'dòng họ đối tác'}{' '}
+                  · {statusText[item.status]}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {page > 0 && (
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => setPage(page - 1)}
+            >
+              Trang trước
+            </button>
+          )}
+          {list.data && !list.data.last && (
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => setPage(page + 1)}
+            >
+              Trang sau
+            </button>
+          )}
+        </section>
+      )}
       {selected > 0 && (
         <ImportDetail
           key={selected}
@@ -263,6 +299,8 @@ function ImportDetail({
     queryKey: ['api', userId, 'genealogy-import', clanId, importId],
     gcTime: 0,
     queryFn: ({ signal }) => genealogyImports.detail(importId, clanId, signal),
+    refetchInterval: (q) =>
+      ['INVITED', 'REVIEW'].includes(q.state.data?.status ?? '') ? 10000 : false,
   });
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [typedTree, setTypedTree] = useState('');
@@ -313,6 +351,25 @@ function ImportDetail({
       await refresh();
     },
   });
+  const generated = useRef('');
+  useEffect(() => {
+    const item = query.data;
+    if (
+      query.isError ||
+      !item?.plan ||
+      item.status !== 'REVIEW' ||
+      !item.authorityCurrent ||
+      action.isPending ||
+      generate.isPending ||
+      query.isFetching
+    )
+      return;
+    const key = JSON.stringify([item.plan, item.manifest, item.previewHash]);
+    if (generated.current === key) return;
+    generated.current = key;
+    if (preview?.hash && preview.hash === item.previewHash) return;
+    generate.mutate(item);
+  }, [query.data, query.isError, query.isFetching, action.isPending, generate, preview]);
   const busy = action.isPending || generate.isPending || query.isFetching;
   const item = query.isError ? undefined : query.data;
   const staleSource =
@@ -440,7 +497,7 @@ function ImportDetail({
       {mutable && item?.status === 'REVIEW' && target && (
         <>
           <details open={!manifest?.targetPeople.length}>
-            <summary>Chia sẻ hồ sơ cây nhận</summary>
+            <summary>1. Chọn cây nhận và người để đối chiếu</summary>
             <TargetSharing
               key={JSON.stringify([item.targetTreeId, manifest?.targetDisclosure])}
               item={item}
@@ -452,7 +509,7 @@ function ImportDetail({
           </details>
           {manifest?.targetPeople.length ? (
             <details open={!item.plan}>
-              <summary>Chọn điểm nối và gốc chi</summary>
+              <summary>2. Chọn cách ghép</summary>
               <PlanForm
                 key={JSON.stringify([item.targetTreeId, manifest.targetDisclosure, item.plan])}
                 item={item}
@@ -466,15 +523,32 @@ function ImportDetail({
       )}
       {mutable && item?.status === 'REVIEW' && item.plan && (
         <>
-          <h3>Đối chiếu và xác nhận</h3>
+          <h3>Xem trước và xác nhận</h3>
+          <p role="status">
+            {!active.sourceConfirmed && target
+              ? 'Đang chờ chủ dòng họ gửi xác nhận. Trạng thái tự cập nhật.'
+              : active.sourceConfirmed && !target
+                ? 'Bạn đã xác nhận. Chờ bên nhận hoàn tất.'
+                : 'Kiểm tra sơ đồ và các thay đổi trước khi xác nhận.'}
+          </p>
           <p>
-            {connectionText[item.plan.connection.type]}:{' '}
-            {manifest?.sourcePeople.find((p) => p.id === item.plan?.connection.sourceId)
-              ?.fullName || 'Hồ sơ nguồn'}{' '}
-            →{' '}
-            {manifest?.targetPeople.find((p) => p.id === item.plan?.connection.targetId)
-              ?.fullName || 'Hồ sơ đích'}
-            .
+            {connectionText[item.plan.connection.type]}
+            {' · '}
+            {item.plan.connection.type === 'PARENT_CHILD'
+              ? manifest?.targetPeople.find((p) => p.id === item.plan?.connection.targetId)
+                  ?.fullName || 'Người trên cây đích'
+              : manifest?.sourcePeople.find((p) => p.id === item.plan?.connection.sourceId)
+                  ?.fullName || 'Người bên gửi'}
+            {item.plan.connection.type === 'PARENT_CHILD'
+              ? ' → '
+              : item.plan.connection.type === 'SAME_PERSON'
+                ? ' = '
+                : ' · '}
+            {item.plan.connection.type === 'PARENT_CHILD'
+              ? manifest?.sourcePeople.find((p) => p.id === item.plan?.connection.sourceId)
+                  ?.fullName || 'Người bên gửi'
+              : manifest?.targetPeople.find((p) => p.id === item.plan?.connection.targetId)
+                  ?.fullName || 'Người trên cây đích'}
           </p>
           {'note' in item.plan.connection && <p>Ghi chú điểm nối: {item.plan.connection.note}</p>}
           <p>
@@ -549,20 +623,14 @@ function ImportDetail({
                         checked={executeAccepted}
                         onChange={(event) => setExecuteAccepted(event.target.checked)}
                       />{' '}
-                      Tôi đồng ý nhập vào cây nhận và lưu trữ phần nguồn đã nhập.
+                      Tôi đồng ý nhập vào cây nhận và lưu trữ phần nguồn đã nhập. Bên gửi chưa thể
+                      tự phục hồi.
                     </label>
                     <button
                       type="button"
                       className="button button-primary"
                       disabled={busy || !mayExecute}
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            'Thực hiện nhập và khóa hồ sơ ở cây nguồn? Bên gửi không thể hoàn tác.',
-                          )
-                        )
-                          send(() => checkedCommand(true));
-                      }}
+                      onClick={() => send(() => checkedCommand(true))}
                     >
                       Thực hiện nhập
                     </button>

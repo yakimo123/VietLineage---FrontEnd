@@ -3951,3 +3951,24 @@ Backend main 68d00fe có BranchGenealogyController và PUT management. Chủ dò
 - Kiểm tra: Playwright API replay: theme-contrast 25/25; clan-website, sharing, profile-share, guest, duplicate-qr, quick-add 71 đạt, 2 bỏ qua; 6 bộ thành viên 74/74 (chạy hai lượt). Mock 9 bộ thành viên 43 đạt. Trên bản LF: typecheck, lint, format:check, unit 1616/1616, build, check:api-build, build:mock đạt. Đã xem ảnh 6 mẫu ở 1280 và 390.
 - Còn dở / rủi ro: mã QR in trước bản này chỉ có `mau` nên vẫn giữ mẫu cũ, phải lấy mã mới. Chưa quét bằng điện thoại thật. Tiểu sử ở `RecordsPanels`, `BackendWorkspacePage`, `DuplicatesPanel` vẫn là chữ thường.
 - Bước tiếp theo: xem lại trên web thật.
+
+## 22/12/2026 — Rút gọn luồng kết nối gia phả
+
+- Trang Kết nối gia phả tách gửi, nhận và chi tiết đề nghị, dùng tiến trình 3 giai đoạn. Cây duy nhất tự chọn, mã nhận tự kiểm tra, thông tin cá nhân và loại trừ hồ sơ thu gọn. Bên nhận chọn người qua tìm kiếm hoặc thẻ hồ sơ, xem hai người đang ghép. Tùy chỉnh chi và quyền xem gom riêng.
+- Lưu kế hoạch tự tạo xem trước. Có danh sách hồ sơ trước ghép và sơ đồ sau ghép, nhãn và màu cho hồ sơ mới/dùng lại. Trạng thái đề nghị tự cập nhật 10 giây, dừng khi hoàn tất/hủy. Giữ kiểm tra phiên bản, xác nhận độc lập, tên cây nguồn và đồng ý lưu trữ nguồn trước khi thực hiện. Bỏ hộp xác nhận native trùng với đồng ý đã có.
+- Điều chỉnh so với phác thảo ban đầu theo API hiện có. Chọn người dùng thẻ hồ sơ thay vì bấm trên cây đầy đủ. Bản trước ghép chỉ có hồ sơ đã chia sẻ, tư liệu bên kia vẫn hiện mã do API chưa trả tiêu đề. Chưa thêm phục hồi sau nhập.
+- Đã thử ghi thật trên backend H2 riêng với hai chủ dòng họ, tự kiểm tra mã, tự tạo preview, tự cập nhật hai xác nhận và hoàn tất nhập thành công. Không thay đổi backend hoặc migration. Hướng dẫn demo cập nhật tại docs/genealogy-imports-web-demo.md.
+- Verify cuối phiên. Typecheck, lint, format:check trên bản LF tương đương staged, build API, build mock và check:api-build đều PASS. 182 file unit / 1.616 test PASS. CI Chromium API 688 tình huống gồm 679 PASS ngay, 1 flaky PASS khi retry (bố cục cây, không thuộc luồng nhập), 8 skip theo cấu hình. Cả 3 tình huống genealogy-imports-api PASS ở lượt CI cuối. H2 live với hai phiên Chrome độc lập hoàn tất nhập cây, không intercept API. Chưa triển khai production.
+
+## 22/12/2026 — Tự chọn người gốc khi ghép gia phả
+
+- Người gốc mặc định theo người nguồn đang chọn, cả khi đổi hoặc bỏ chọn người nguồn. Hiển thị tên người gốc và nút Đổi người gốc, chỉ mở bộ chọn khi người dùng yêu cầu. Lựa chọn riêng được giữ khi người nguồn thay đổi. Nút Dùng người đang chuyển trả về chế độ tự chọn. Kế hoạch cũ có người gốc khác người nguồn giữ lựa chọn đã lưu.
+- Playwright xác minh chuyển người nguồn, chọn riêng rồi đổi người nguồn, quay về mặc định, payload rootSourceMemberId và hoàn tất nhập bởi hai chủ họ. Ba tình huống genealogy-imports-api PASS. Không thay đổi API/backend.
+
+## 22/12/2026 — Sơ đồ vị trí ghép giữa hai cây
+
+- Preview mặc định vẽ hai cây riêng trên cùng canvas cuộn/zoom, cây đích bên trái và cây nguồn bên phải giữ cấu trúc quan hệ. Nối ngang đúng cặp trong kế hoạch, cha/mẹ → con từ đích sang nguồn, cùng người nét đứt có nhãn, chưa rõ giữ tách rời. Màu và nhãn phân biệt hồ sơ đích cũ, hồ sơ nhập mới và hồ sơ dùng lại. Vẫn có tab hồ sơ trước ghép và cây sau ghép.
+- Cần BE nhánh codex/import-connection-diagram-20261222 cung cấp manifest.sourceEdges/targetEdges. Chỉ vẽ quan hệ giữa hồ sơ đã được hai bên chia sẻ. BE cũ chưa trả edges sẽ có thông báo, không tự bịa đường quan hệ. Không thêm bộ chọn mới trong sơ đồ.
+- Giữ thay đổi tự chọn người gốc theo người bên gửi, cho đổi và quay về mặc định. BE clean install H2 UTC tập trung 184/184 PASS, 0 failure/error/skip, bỏ gate JaCoCo toàn repo. FE 183 file / 1.619 unit PASS, ba tình huống nhập cây/chi qua hai tài khoản PASS. Xem kết quả CI cuối phiên bên dưới.
+
+- Verify cuối phiên sơ đồ: typecheck, lint, format:check trên staged LF, unit 183 file / 1.619 test, build API, check:api-build và build mock PASS. CI API Chromium 688 tình huống: 679 PASS, 1 flaky PASS khi retry (backend-tree-motion, reduced motion), 8 skip theo cấu hình; cả 3 genealogy-imports-api PASS. Hai phiên Chrome với H2 riêng, không intercept API, kiểm tra hai cây chưa rõ quan hệ không nối giả, tự chọn gốc, hai bên xác nhận và hoàn tất nhập thành công. Đã xem ảnh bố cục 1280×720. Backend fb1147f trên codex/import-connection-diagram-20261222 đã push; cần tích hợp/deploy BE cùng FE để có cấu trúc quan hệ. Chưa triển khai production.

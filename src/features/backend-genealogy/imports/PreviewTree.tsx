@@ -1,3 +1,4 @@
+import { ImportConnectionDiagram } from './ImportConnectionDiagram';
 import { useState } from 'react';
 import { Avatar } from '@/shared/ui';
 import '@/features/genealogy/genealogy.css';
@@ -15,8 +16,11 @@ import type { ImportPreview, ImportRequest } from './repository';
 export function ImportSteps({ step }: { step: number }) {
   return (
     <ol className="import-steps" aria-label="Tiến trình nhập gia phả">
-      {['Đề nghị', 'Tiếp nhận', 'Đối chiếu', 'Xem trước', 'Nhập cây'].map((label, i) => (
-        <li key={label} aria-current={i + 1 === step ? 'step' : undefined}>
+      {['Gửi đề nghị', 'Chọn cách ghép', 'Xem trước và xác nhận'].map((label, i) => (
+        <li
+          key={label}
+          aria-current={i + 1 === (step <= 2 ? 1 : step === 3 ? 2 : 3) ? 'step' : undefined}
+        >
           {i + 1} {label}
         </li>
       ))}
@@ -26,6 +30,8 @@ export function ImportSteps({ step }: { step: number }) {
 
 export function PreviewTree({ preview, item }: { preview: ImportPreview; item: ImportRequest }) {
   const [zoom, setZoom] = useState(1);
+  const [before, setBefore] = useState(false);
+  const [connection, setConnection] = useState(true);
   const projection = preview.projection;
   if (!projection?.members?.length) return <p role="status">Chưa có sơ đồ dự kiến để xác nhận.</p>;
   const shared = new Map(item.manifest?.targetPeople.map((p) => [p.id, p.fullName]));
@@ -72,80 +78,154 @@ export function PreviewTree({ preview, item }: { preview: ImportPreview; item: I
   const height = Math.max(...nodes.map((p) => p.y)) + NODE_HEIGHT + 24;
   return (
     <figure className="import-figure">
-      <figcaption>
-        <strong>Cây gia phả sau khi nhập</strong>
-        <p>Hồ sơ và quan hệ dự kiến trong phạm vi hai bên chia sẻ.</p>
-        <div className="inline-actions">
-          <button
-            className="button button-secondary"
-            type="button"
-            disabled={zoom <= 0.25}
-            onClick={() => setZoom(zoom - 0.25)}
-          >
-            Thu nhỏ
-          </button>
-          <button className="button button-ghost" type="button" onClick={() => setZoom(1)}>
-            {zoom * 100}%
-          </button>
-          <button
-            className="button button-secondary"
-            type="button"
-            disabled={zoom >= 2}
-            onClick={() => setZoom(zoom + 0.25)}
-          >
-            Phóng to
-          </button>
-        </div>
-      </figcaption>
-      <div tabIndex={0} className="import-graph-scroll">
-        <svg
-          width={width * zoom}
-          height={height * zoom}
-          viewBox={`${left} 0 ${width} ${height}`}
-          role="img"
-          aria-label="Sơ đồ cây gia phả sau khi nhập"
+      <div className="inline-actions" role="group" aria-label="So sánh trước và sau">
+        <button
+          type="button"
+          className="button button-secondary"
+          aria-pressed={connection}
+          onClick={() => setConnection(true)}
         >
-          {edges.map((edge, i) => (
-            <path
-              key={i}
-              d={edgePath(
-                edge,
-                positions.get(edge.fromMemberId)!,
-                positions.get(edge.toMemberId)!,
-                i,
-              )}
-              fill="none"
-              stroke="#214f3e"
-              strokeWidth="2"
-            />
-          ))}
-          {nodes.map(({ node, x, y }) => (
-            <g key={node.id}>
-              <rect x={x} y={y} width={NODE_WIDTH} height={NODE_HEIGHT} fill="none" />
-              <foreignObject x={x} y={y} width={NODE_WIDTH} height={NODE_HEIGHT}>
-                <div
-                  className={
-                    'tree-person import-tree-person' +
-                    (node.id === root ? ' tree-person--focus' : '')
-                  }
-                >
-                  <Avatar name={node.fullName} />
-                  <span className="tree-person-copy">
-                    <strong>{node.fullName}</strong>
-                    {births.get(node.id) && (
-                      <span>Sinh {formatGenealogyDate(births.get(node.id))}</span>
-                    )}
-                    <small>
-                      {node.id < 0 ? 'Hồ sơ mới' : 'Hồ sơ ở cây nhận'}
-                      {node.id === root ? ' · Gốc chi' : ''}
-                    </small>
-                  </span>
-                </div>
-              </foreignObject>
-            </g>
-          ))}
-        </svg>
+          Vị trí ghép hai cây
+        </button>
+        <button
+          type="button"
+          className="button button-secondary"
+          aria-pressed={!connection && before}
+          onClick={() => {
+            setBefore(true);
+            setConnection(false);
+          }}
+        >
+          Hồ sơ trước khi ghép
+        </button>
+        <button
+          type="button"
+          className="button button-secondary"
+          aria-pressed={!connection && !before}
+          onClick={() => {
+            setBefore(false);
+            setConnection(false);
+          }}
+        >
+          Cây sau khi ghép
+        </button>
       </div>
+      {connection ? (
+        <ImportConnectionDiagram item={item} preview={preview} />
+      ) : before ? (
+        <div className="import-before">
+          <p>Chỉ hiển thị hồ sơ hai bên đã cho phép đối chiếu.</p>
+          {[
+            ['Bên gửi', item.manifest?.sourcePeople],
+            ['Bên nhận', item.manifest?.targetPeople],
+          ].map(([label, people]) => (
+            <section key={String(label)}>
+              <h4>{String(label)}</h4>
+              <ul>
+                {(
+                  people as NonNullable<ImportRequest['manifest']>['sourcePeople'] | undefined
+                )?.map((p) => (
+                  <li key={p.id}>
+                    {p.fullName || 'Chưa rõ tên'}
+                    {p.birthDate ? ' · ' + formatGenealogyDate(p.birthDate) : ''}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <>
+          <p className="import-legend">
+            <span>● Hồ sơ mới</span>
+            <span>● Hồ sơ dùng lại</span>
+            <span>○ Hồ sơ đã có</span>
+          </p>
+          <figcaption>
+            <strong>Cây gia phả sau khi nhập</strong>
+            <p>Hồ sơ và quan hệ dự kiến trong phạm vi hai bên chia sẻ.</p>
+            <div className="inline-actions">
+              <button
+                className="button button-secondary"
+                type="button"
+                disabled={zoom <= 0.25}
+                onClick={() => setZoom(zoom - 0.25)}
+              >
+                Thu nhỏ
+              </button>
+              <button className="button button-ghost" type="button" onClick={() => setZoom(1)}>
+                {zoom * 100}%
+              </button>
+              <button
+                className="button button-secondary"
+                type="button"
+                disabled={zoom >= 2}
+                onClick={() => setZoom(zoom + 0.25)}
+              >
+                Phóng to
+              </button>
+            </div>
+          </figcaption>
+          <div tabIndex={0} className="import-graph-scroll">
+            <svg
+              width={width * zoom}
+              height={height * zoom}
+              viewBox={`${left} 0 ${width} ${height}`}
+              role="img"
+              aria-label="Sơ đồ cây gia phả sau khi nhập"
+            >
+              {edges.map((edge, i) => (
+                <path
+                  key={i}
+                  d={edgePath(
+                    edge,
+                    positions.get(edge.fromMemberId)!,
+                    positions.get(edge.toMemberId)!,
+                    i,
+                  )}
+                  fill="none"
+                  stroke="#214f3e"
+                  strokeWidth="2"
+                />
+              ))}
+              {nodes.map(({ node, x, y }) => (
+                <g key={node.id}>
+                  <rect x={x} y={y} width={NODE_WIDTH} height={NODE_HEIGHT} fill="none" />
+                  <foreignObject x={x} y={y} width={NODE_WIDTH} height={NODE_HEIGHT}>
+                    <div
+                      className={
+                        'tree-person import-tree-person' +
+                        (node.id < 0
+                          ? ' import-person-new'
+                          : projection.members?.some((p) => p.targetId === node.id && p.sourceId)
+                            ? ' import-person-reused'
+                            : '') +
+                        (node.id === root ? ' tree-person--focus' : '')
+                      }
+                    >
+                      <Avatar name={node.fullName} />
+                      <span className="tree-person-copy">
+                        <strong>{node.fullName}</strong>
+                        {births.get(node.id) && (
+                          <span>Sinh {formatGenealogyDate(births.get(node.id))}</span>
+                        )}
+                        <small>
+                          {node.id < 0
+                            ? 'Hồ sơ mới'
+                            : projection.members?.some((p) => p.targetId === node.id && p.sourceId)
+                              ? 'Hồ sơ dùng lại'
+                              : 'Hồ sơ ở cây nhận'}
+                          {node.id === root ? ' · Gốc chi' : ''}
+                        </small>
+                      </span>
+                    </div>
+                  </foreignObject>
+                </g>
+              ))}
+            </svg>
+          </div>
+        </>
+      )}
     </figure>
   );
 }
