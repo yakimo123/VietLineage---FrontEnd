@@ -95,7 +95,8 @@ export function PreviewDestination({
 }
 
 const explanation: Record<string, string> = {
-  NAME_MATCH: 'Tên hoặc tên khác trùng nhau',
+  NAME_MATCH: 'Tên có dấu hoặc tên khác trùng nhau',
+  NAME_SIMILAR: 'Tên gần giống khi bỏ dấu; chưa đủ căn cứ gộp',
   BIRTH_MATCH: 'Ngày/năm sinh phù hợp',
   DEATH_MATCH: 'Ngày/năm mất phù hợp',
   FAMILY_MATCH: 'Có người thân tương ứng ở hai cây',
@@ -141,6 +142,16 @@ export function PreviewMatching({
       .filter((decision) => decision.sourceId !== selected)
       .map((decision) => decision.targetId),
   );
+  const eligible = rankedSuggestions.filter(
+    (s) =>
+      s.reasons.includes('NAME_MATCH') &&
+      s.conflicts.length === 0 &&
+      !usedTargetIds.has(s.targetId),
+  );
+  const uncertain = rankedSuggestions.filter(
+    (s) => s.reasons.includes('NAME_SIMILAR') || s.conflicts.length > 0,
+  );
+  const uncertainIds = new Set(uncertain.map((s) => s.targetId));
   const pending = review.decisions.filter((decision) => !decision.reviewed);
   const visiblePending = pending
     .filter((decision) => {
@@ -171,6 +182,19 @@ export function PreviewMatching({
       <p role="status">
         {pending.length} hồ sơ cần kiểm tra. Bấm vào thẻ người trên cây để đối chiếu hoặc chọn trong
         danh sách này.
+      </p>
+      <button
+        type="button"
+        className="button button-secondary"
+        disabled={busy}
+        onClick={() => send(() => genealogyImports.draft(item, clanId))}
+      >
+        Đối chiếu lại tên và gợi ý ghép
+      </button>
+      <p>
+        <small>
+          Đối chiếu lại sẽ tính gợi ý theo dữ kiện hiện tại và cần hai bên xác nhận lại cây dự kiến.
+        </small>
       </p>
       {pending.length > 40 && (
         <label className="field">
@@ -282,15 +306,19 @@ export function PreviewMatching({
             Bên gửi · {source.fullName} ·{' '}
             {source.birthDate ? formatGenealogyDate(source.birthDate) : 'Chưa rõ ngày sinh'}
           </p>
-          {rankedSuggestions.slice(0, 1).map((s) => {
+          {eligible.length === 0 && (
+            <p role="status">
+              Chưa có hồ sơ đủ phù hợp để đề xuất gộp. Kiểm tra các tên gần giống bên dưới hoặc giữ
+              thành người riêng.
+            </p>
+          )}
+          {eligible.slice(0, 1).map((s) => {
             const target = targetsById.get(s.targetId);
             return (
               <div className="card" key={s.targetId}>
-                <small>
-                  {s.conflicts.length === 0
-                    ? 'Hồ sơ phù hợp nhất để đối chiếu'
-                    : 'Cần kiểm tra kỹ trước khi gộp'}
-                </small>
+                <p>
+                  <small>Hồ sơ phù hợp nhất để đối chiếu</small>
+                </p>
                 <strong>{target?.fullName}</strong>
                 <p>
                   Bên nhận ·{' '}
@@ -315,10 +343,10 @@ export function PreviewMatching({
               </div>
             );
           })}
-          {rankedSuggestions.length > 1 && (
+          {eligible.length > 1 && (
             <details>
-              <summary>{rankedSuggestions.length - 1} hồ sơ khác cùng tên</summary>
-              {rankedSuggestions.slice(1, 21).map((s) => {
+              <summary>{eligible.length - 1} hồ sơ khác trùng tên</summary>
+              {eligible.slice(1, 21).map((s) => {
                 const target = targetsById.get(s.targetId);
                 return (
                   <div className="card" key={s.targetId}>
@@ -339,9 +367,32 @@ export function PreviewMatching({
                   </div>
                 );
               })}
-              {rankedSuggestions.length > 21 && (
+              {eligible.length > 21 && (
                 <p>Chỉ hiện 20 hồ sơ. Tìm theo tên hoặc năm sinh bên dưới để chọn hồ sơ khác.</p>
               )}
+            </details>
+          )}
+          {uncertain.length > 0 && (
+            <details>
+              <summary>{uncertain.length} hồ sơ gần giống hoặc khác dữ kiện</summary>
+              <p>
+                Những hồ sơ này chưa đủ căn cứ để đề xuất gộp. Kiểm tra lại tên, ngày sinh và người
+                thân trước khi quyết định.
+              </p>
+              {uncertain.slice(0, 20).map((s) => {
+                const target = targetsById.get(s.targetId);
+                return (
+                  <div className="card" key={s.targetId}>
+                    <strong>
+                      {target?.fullName} · #{s.targetId}
+                    </strong>
+                    <p>Bên nhận · {formatGenealogyDate(target?.birthDate)}</p>
+                    <p>
+                      {[...s.reasons, ...s.conflicts].map((r) => explanation[r] ?? r).join(' · ')}
+                    </p>
+                  </div>
+                );
+              })}
             </details>
           )}
           <label className="field">
@@ -363,6 +414,7 @@ export function PreviewMatching({
                 .filter(
                   (p) =>
                     !usedTargetIds.has(p.id) &&
+                    !uncertainIds.has(p.id) &&
                     `${p.fullName} ${formatGenealogyDate(p.birthDate)}`
                       .toLocaleLowerCase('vi')
                       .includes(targetSearch.toLocaleLowerCase('vi')),
@@ -370,7 +422,7 @@ export function PreviewMatching({
                 .slice(0, 30)
                 .map((p) => (
                   <option value={p.id} key={p.id}>
-                    {p.fullName} · {p.birthDate ? formatGenealogyDate(p.birthDate) : `#${p.id}`}
+                    {p.fullName} · {formatGenealogyDate(p.birthDate)} · #{p.id}
                   </option>
                 ))}
             </select>

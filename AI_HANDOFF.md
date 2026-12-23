@@ -4020,3 +4020,9 @@ Backend main 68d00fe có BranchGenealogyController và PUT management. Chủ dò
 - FE dùng `layoutFamily` của trang Cây gia phả cho sơ đồ sau nhập, giữ một thẻ cho mỗi ID đích đã gộp. Chỉ dựng thẻ trong vùng cuộn, giữ bố trí theo hash preview khi chỉ trạng thái xác nhận đổi. Đối chiếu phân biệt hồ sơ trùng tên bằng ngày sinh và ID, ẩn bớt lựa chọn ít phù hợp; tìm kiếm và giới hạn danh sách lớn. Trang chỉ tải lại chi tiết khi API trạng thái gọn báo phiên bản mới.
 - BE thêm `GET /api/v1/genealogy-imports/{id}/status` sau kiểm quyền, trả ID/phiên bản/trạng thái. Lập chỉ mục tên đích và gợi ý/duyệt theo ID nguồn trong phần nhập, tránh quét lặp trên cây lớn. Không sửa phần Cây gia phả hoặc quy tắc nhập.
 - Verify: Maven clean install H2 nhóm nhập 206/206 PASS (bỏ JaCoCo toàn repo); FE typecheck, lint, build API/mock, check:api-build; 184 file/1.625 unit PASS và Playwright Chromium nhập chi/cây 3/3 PASS. Prettier các tệp sửa PASS; kiểm toàn repo còn 1.072 tệp nền. Chưa đo với dữ liệu production, chưa deploy hoặc commit/push.
+
+## 23/12/2026 — Đối chiếu Hương và Hường trong Nhập cây hoặc chi
+
+- BE chỉ gọi NAME_MATCH khi tên có dấu (kể cả tên khác được chia sẻ) trùng sau khi chuẩn hóa chữ hoa và khoảng trắng. Tên chỉ giống khi bỏ dấu được ghi NAME_SIMILAR, không tự đề xuất gộp dù ngày sinh và người thân khớp. Kiểm tra ứng viên trùng của kế hoạch nhập cũng giữ dấu.
+- FE chỉ đưa cặp NAME_MATCH không xung đột vào nhóm gợi ý chính. Cặp gần giống hoặc khác dữ kiện có nhóm giải thích riêng, không có nút gộp trực tiếp. Bên nhận có thể yêu cầu đối chiếu lại kế hoạch cũ; thao tác này làm mới gợi ý và cần hai chủ họ xác nhận lại.
+- Verify: BE Maven clean install H2 tập trung 207/207 PASS (bỏ JaCoCo); FE 1.627/1.627 unit, Playwright nhập 3/3, typecheck/lint, build API/mock và check:api-build đạt. Chưa đo với dữ liệu production, chưa commit/push hoặc triển khai.
