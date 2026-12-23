@@ -150,6 +150,8 @@ for (const scope of ['branch', 'tree']) {
         });
       },
       [`GET ${path}`]: (route) => route.fulfill({ status: 200, json: envelope(200, detail()) }),
+      [`GET ${path}/status`]: (route) =>
+        route.fulfill({ status: 200, json: envelope(200, { id: 91, version, status }) }),
       [`POST ${path}/preview`]: async (route, call) => {
         expect(call.body).toEqual({ expectedVersion: version });
         if (side === 'SOURCE' && stalePreview) {
@@ -399,11 +401,9 @@ for (const scope of ['branch', 'tree']) {
       }
       await expect(
         receiver.getByRole('img', { name: 'Sơ đồ cây gia phả sau khi nhập' }).locator('path'),
-      ).toHaveCount(2);
+      ).toHaveCount(3);
       await expect(receiver.getByRole('button', { name: 'Xác nhận phía nhận' })).toBeDisabled();
-      await receiver
-        .getByRole('button', { name: 'Kiểm tra ' + source.fullName, exact: true })
-        .click();
+      await receiver.getByRole('button', { name: 'Kiểm tra ' + source.fullName }).click();
       await receiver
         .getByRole('button', { name: 'Đúng, cùng một người với ' + target.fullName })
         .click();

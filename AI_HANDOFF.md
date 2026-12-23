@@ -4014,3 +4014,9 @@ Backend main 68d00fe có BranchGenealogyController và PUT management. Chủ dò
 - FE hiển thị số sự kiện giữ ở nguồn trong bản xem trước và sửa thông báo chờ xác nhận. Đề nghị đang đối chiếu có thể tạo lại preview sau khi BE cập nhật.
 - Verify FE typecheck, lint, build API/mock, check:api-build và 183 tệp/1.621 unit PASS. Browser 15 PASS/1 lỗi ảnh vẽ lặp, chạy lại ca đó 1/1 PASS. Prettier tệp sửa PASS, format toàn repo báo 1.072 tệp nền.
 - BE Maven clean install H2 UTC tập trung 341/341 PASS, bỏ gate JaCoCo toàn repo. Chrome HTTP/H2 thật hoàn tất nhập và cập nhật sự kiện ở nguồn. Chưa full BE/PostgreSQL, chưa commit/push/deploy nhánh `codex/import-keep-source-events`.
+
+## 23/12/2026 — Nhập cây hoặc chi: cây xem trước, đối chiếu và tải cây lớn
+
+- FE dùng `layoutFamily` của trang Cây gia phả cho sơ đồ sau nhập, giữ một thẻ cho mỗi ID đích đã gộp. Chỉ dựng thẻ trong vùng cuộn, giữ bố trí theo hash preview khi chỉ trạng thái xác nhận đổi. Đối chiếu phân biệt hồ sơ trùng tên bằng ngày sinh và ID, ẩn bớt lựa chọn ít phù hợp; tìm kiếm và giới hạn danh sách lớn. Trang chỉ tải lại chi tiết khi API trạng thái gọn báo phiên bản mới.
+- BE thêm `GET /api/v1/genealogy-imports/{id}/status` sau kiểm quyền, trả ID/phiên bản/trạng thái. Lập chỉ mục tên đích và gợi ý/duyệt theo ID nguồn trong phần nhập, tránh quét lặp trên cây lớn. Không sửa phần Cây gia phả hoặc quy tắc nhập.
+- Verify: Maven clean install H2 nhóm nhập 206/206 PASS (bỏ JaCoCo toàn repo); FE typecheck, lint, build API/mock, check:api-build; 184 file/1.625 unit PASS và Playwright Chromium nhập chi/cây 3/3 PASS. Prettier các tệp sửa PASS; kiểm toàn repo còn 1.072 tệp nền. Chưa đo với dữ liệu production, chưa deploy hoặc commit/push.

@@ -305,9 +305,23 @@ function ImportDetail({
     queryKey: ['api', userId, 'genealogy-import', clanId, importId],
     gcTime: 0,
     queryFn: ({ signal }) => genealogyImports.detail(importId, clanId, signal),
-    refetchInterval: (q) =>
-      ['INVITED', 'REVIEW'].includes(q.state.data?.status ?? '') ? 10000 : false,
   });
+  const status = useQuery({
+    queryKey: ['api', userId, 'genealogy-import-status', clanId, importId],
+    queryFn: ({ signal }) => genealogyImports.status(importId, signal),
+    enabled: ['INVITED', 'REVIEW'].includes(query.data?.status ?? ''),
+    refetchInterval: 10000,
+  });
+  useEffect(() => {
+    if (
+      status.data &&
+      query.data &&
+      status.data.version > query.data.version &&
+      !query.isFetching
+    ) {
+      void query.refetch();
+    }
+  }, [status.data, query.data, query.isFetching, query.refetch]);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [selectedPerson, setSelectedPerson] = useState<number | null>(null);
   const [typedTree, setTypedTree] = useState('');

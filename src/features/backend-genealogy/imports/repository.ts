@@ -280,6 +280,13 @@ export const genealogyImports = {
       clanId,
     );
   },
+  async status(importId: number, signal?: AbortSignal) {
+    return apiDataRequest(
+      resource(importId) + '/status',
+      z.object({ id, version, status: request.shape.status }),
+      { cache: 'no-store', signal },
+    );
+  },
   async create(
     clanId: number,
     draft: SourceDisclosure & {

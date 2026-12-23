@@ -27,11 +27,13 @@ export function PreviewDestination({
     queryFn: async ({ signal }) => {
       const first = await backendWorkspaceRepository.clanMembers(clanId, '', 0, treeId, signal);
       const rows = [...first.content];
-      for (let page = 1; page < first.totalPages; page++) {
-        rows.push(
-          ...(await backendWorkspaceRepository.clanMembers(clanId, '', page, treeId, signal))
-            .content,
+      for (let start = 1; start < first.totalPages; start += 4) {
+        const pages = await Promise.all(
+          Array.from({ length: Math.min(4, first.totalPages - start) }, (_, offset) =>
+            backendWorkspaceRepository.clanMembers(clanId, '', start + offset, treeId, signal),
+          ),
         );
+        for (const page of pages) rows.push(...page.content);
       }
       return rows.filter((p) => p.treeId === treeId && !p.member.archived).map((p) => p.member.id);
     },
@@ -119,11 +121,35 @@ export function PreviewMatching({
 }) {
   const review = item.plan?.review;
   const [undo, setUndo] = useState<MatchDecision[] | null>(null);
+  const [reviewSearch, setReviewSearch] = useState('');
+  const [targetSearch, setTargetSearch] = useState('');
   if (!review) return null;
   const source = item.manifest?.sourcePeople.find((p) => p.id === selected);
   const decision = review.decisions.find((d) => d.sourceId === selected);
   const suggestions = review.suggestions.filter((s) => s.sourceId === selected);
+  const rankedSuggestions = [...suggestions].sort(
+    (a, b) =>
+      Number(b.conflicts.length === 0) - Number(a.conflicts.length === 0) ||
+      Number(b.suggested) - Number(a.suggested) ||
+      b.reasons.length - a.reasons.length,
+  );
   const targets = item.manifest?.targetPeople.filter((p) => !p.unavailable) ?? [];
+  const targetsById = new Map(targets.map((person) => [person.id, person]));
+  const sourceById = new Map(item.manifest?.sourcePeople.map((person) => [person.id, person]));
+  const usedTargetIds = new Set(
+    review.decisions
+      .filter((decision) => decision.sourceId !== selected)
+      .map((decision) => decision.targetId),
+  );
+  const pending = review.decisions.filter((decision) => !decision.reviewed);
+  const visiblePending = pending
+    .filter((decision) => {
+      const person = sourceById.get(decision.sourceId);
+      return `${person?.fullName ?? ''} ${formatGenealogyDate(person?.birthDate)}`
+        .toLocaleLowerCase('vi')
+        .includes(reviewSearch.toLocaleLowerCase('vi'));
+    })
+    .slice(0, 40);
   const placement = {
     rootSourceMemberId: item.plan?.branch.rootSourceMemberId,
     branchName: item.plan && 'name' in item.plan.branch ? item.plan.branch.name : undefined,
@@ -143,24 +169,35 @@ export function PreviewMatching({
   return (
     <section className="import-match-review" aria-label="Đối chiếu hồ sơ trên cây">
       <p role="status">
-        {review.decisions.filter((d) => !d.reviewed).length} hồ sơ cần kiểm tra. Bấm vào thẻ người
-        trên cây để đối chiếu hoặc chọn trong danh sách này.
+        {pending.length} hồ sơ cần kiểm tra. Bấm vào thẻ người trên cây để đối chiếu hoặc chọn trong
+        danh sách này.
       </p>
+      {pending.length > 40 && (
+        <label className="field">
+          Tìm hồ sơ cần kiểm tra
+          <input
+            className="input"
+            value={reviewSearch}
+            onChange={(event) => setReviewSearch(event.target.value)}
+          />
+        </label>
+      )}
       <div className="inline-actions">
-        {review.decisions
-          .filter((d) => !d.reviewed)
-          .map((d) => (
-            <button
-              type="button"
-              className="button button-secondary"
-              key={d.sourceId}
-              onClick={() => onSelect(d.sourceId)}
-            >
-              Kiểm tra{' '}
-              {item.manifest?.sourcePeople.find((p) => p.id === d.sourceId)?.fullName ||
-                `#${d.sourceId}`}
-            </button>
-          ))}
+        {visiblePending.map((d) => (
+          <button
+            type="button"
+            className="button button-secondary"
+            key={d.sourceId}
+            onClick={() => onSelect(d.sourceId)}
+          >
+            Kiểm tra {sourceById.get(d.sourceId)?.fullName || `#${d.sourceId}`}
+            {' · '}
+            {formatGenealogyDate(sourceById.get(d.sourceId)?.birthDate)}
+          </button>
+        ))}
+        {pending.length > 40 && (
+          <small>Hiển thị tối đa 40 hồ sơ. Tìm theo tên hoặc năm sinh để xem hồ sơ khác.</small>
+        )}
         {undo && (
           <button
             type="button"
@@ -245,10 +282,15 @@ export function PreviewMatching({
             Bên gửi · {source.fullName} ·{' '}
             {source.birthDate ? formatGenealogyDate(source.birthDate) : 'Chưa rõ ngày sinh'}
           </p>
-          {suggestions.map((s) => {
-            const target = targets.find((p) => p.id === s.targetId);
+          {rankedSuggestions.slice(0, 1).map((s) => {
+            const target = targetsById.get(s.targetId);
             return (
               <div className="card" key={s.targetId}>
+                <small>
+                  {s.conflicts.length === 0
+                    ? 'Hồ sơ phù hợp nhất để đối chiếu'
+                    : 'Cần kiểm tra kỹ trước khi gộp'}
+                </small>
                 <strong>{target?.fullName}</strong>
                 <p>
                   Bên nhận ·{' '}
@@ -264,18 +306,53 @@ export function PreviewMatching({
                 <button
                   type="button"
                   className="button button-primary"
-                  disabled={review.decisions.some(
-                    (d) => d.sourceId !== selected && d.targetId === s.targetId,
-                  )}
+                  aria-label={`Đúng, cùng một người với ${target?.fullName} · ${formatGenealogyDate(target?.birthDate)} · #${s.targetId}`}
+                  disabled={usedTargetIds.has(s.targetId)}
                   onClick={() => update(s.targetId)}
                 >
-                  Đúng, cùng một người với {target?.fullName}
+                  Gộp với {target?.fullName} · {formatGenealogyDate(target?.birthDate)}
                 </button>
               </div>
             );
           })}
+          {rankedSuggestions.length > 1 && (
+            <details>
+              <summary>{rankedSuggestions.length - 1} hồ sơ khác cùng tên</summary>
+              {rankedSuggestions.slice(1, 21).map((s) => {
+                const target = targetsById.get(s.targetId);
+                return (
+                  <div className="card" key={s.targetId}>
+                    <strong>
+                      {target?.fullName} · {formatGenealogyDate(target?.birthDate)}
+                    </strong>
+                    {s.conflicts.length > 0 && (
+                      <p>{s.conflicts.map((r) => explanation[r] ?? r).join(' · ')}</p>
+                    )}
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      disabled={usedTargetIds.has(s.targetId)}
+                      onClick={() => update(s.targetId)}
+                    >
+                      Chọn hồ sơ #{s.targetId}
+                    </button>
+                  </div>
+                );
+              })}
+              {rankedSuggestions.length > 21 && (
+                <p>Chỉ hiện 20 hồ sơ. Tìm theo tên hoặc năm sinh bên dưới để chọn hồ sơ khác.</p>
+              )}
+            </details>
+          )}
           <label className="field">
             Chọn hồ sơ khác để ghép
+            <input
+              className="input"
+              aria-label="Tìm người trên cây nhận"
+              value={targetSearch}
+              onChange={(event) => setTargetSearch(event.target.value)}
+              placeholder="Nhập tên hoặc năm sinh"
+            />
             <select
               className="select"
               value=""
@@ -285,8 +362,12 @@ export function PreviewMatching({
               {targets
                 .filter(
                   (p) =>
-                    !review.decisions.some((d) => d.sourceId !== selected && d.targetId === p.id),
+                    !usedTargetIds.has(p.id) &&
+                    `${p.fullName} ${formatGenealogyDate(p.birthDate)}`
+                      .toLocaleLowerCase('vi')
+                      .includes(targetSearch.toLocaleLowerCase('vi')),
                 )
+                .slice(0, 30)
                 .map((p) => (
                   <option value={p.id} key={p.id}>
                     {p.fullName} · {p.birthDate ? formatGenealogyDate(p.birthDate) : `#${p.id}`}
