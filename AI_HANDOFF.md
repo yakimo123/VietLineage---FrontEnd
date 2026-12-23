@@ -1,5 +1,10 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
+## 24/12/2026 — Giữ nguyên ảnh Cloudflare trả về
+
+- BE giữ byte PNG/JPEG/WebP từ Cloudflare, xác định MIME để lưu kết quả và không chuẩn hóa lặp trong worker. FE tải kết quả WebP với đúng đuôi `.webp`. Không thay đổi cách kiểm ảnh đầu vào; Gemini vẫn chuẩn hóa PNG.
+- BE Maven clean install H2 UTC nhóm `*Restoration*Test`: 281 đạt, 6 bỏ qua. FE typecheck, lint, 1.628 unit, build API/mock, check:api-build và Prettier hai tệp sửa đạt. Chromium nhóm phục hồi 8 ca đạt, ca WebP sửa fixture ghi nhận request rồi chạy lại riêng 1/1 đạt. Format toàn repo còn 1.084 tệp nền. Chưa gọi Cloudflare thật hoặc triển khai.
+
 ## 23/12/2026 — Mở mặc định Toàn cây
 
 - Trang cây mở toàn bộ dữ liệu cây đã tải. Có chi hoặc cây lớn vẫn giữ Toàn cây, không tự chuyển Theo chi hay thu gọn đời. Liên kết chi cụ thể và thao tác thu gọn thủ công vẫn hoạt động.
@@ -4026,3 +4031,10 @@ Backend main 68d00fe có BranchGenealogyController và PUT management. Chủ dò
 - BE chỉ gọi NAME_MATCH khi tên có dấu (kể cả tên khác được chia sẻ) trùng sau khi chuẩn hóa chữ hoa và khoảng trắng. Tên chỉ giống khi bỏ dấu được ghi NAME_SIMILAR, không tự đề xuất gộp dù ngày sinh và người thân khớp. Kiểm tra ứng viên trùng của kế hoạch nhập cũng giữ dấu.
 - FE chỉ đưa cặp NAME_MATCH không xung đột vào nhóm gợi ý chính. Cặp gần giống hoặc khác dữ kiện có nhóm giải thích riêng, không có nút gộp trực tiếp. Bên nhận có thể yêu cầu đối chiếu lại kế hoạch cũ; thao tác này làm mới gợi ý và cần hai chủ họ xác nhận lại.
 - Verify: BE Maven clean install H2 tập trung 207/207 PASS (bỏ JaCoCo); FE 1.627/1.627 unit, Playwright nhập 3/3, typecheck/lint, build API/mock và check:api-build đạt. Chưa đo với dữ liệu production, chưa commit/push hoặc triển khai.
+
+## 24/12/2026 — Phục hồi ảnh: thử lại 503 và hoàn lượt
+
+- BE lưu lịch thử lại HTTP 503 trên cùng yêu cầu, tối đa 3 lần sau lần gửi đầu, giữ một lượt rồi hoàn nếu tiếp tục thất bại. Worker đưa UNKNOWN503 cũ đủ điều kiện về hàng chờ; timeout/lỗi lưu ảnh vẫn được đối chiếu riêng. Không migration hoặc đổi model.
+- FE báo đang tự thử lại, giải thích hết 3 lần thì hoàn lượt, polling UNKNOWN503 cũ để tự cập nhật PENDING/FAILED và quota. Nút Tạo lại dùng API đã có.
+- Verify BE clean install H2 UTC: 277 PASS, 6 PostgreSQL migration bỏ qua, 0 lỗi; provider/storage mock, chưa Gemini thật hoặc deploy. FE typecheck/lint/test 1.628/1.628/build API/build mock/check:api-build đạt. Format toàn repo còn 1.085 tệp; 4 tệp code/test sửa đều đạt. Chromium nhóm restoration 8/8 ca cũ đạt; ca mới ban đầu sai locator nút Thử lại (UI là Tạo lại), sửa rồi chạy riêng 1/1 đạt. Browser dùng API replay, không phải production.
+- Chưa commit/push/deploy; #14 production chưa được xác minh. BE hướng dẫn tại docs/restoration-503-retry.md.

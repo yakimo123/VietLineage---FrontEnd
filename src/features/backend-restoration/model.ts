@@ -124,6 +124,8 @@ export const quotaLabels: Record<string, string> = {
 };
 /** Why a request ended without a picture, for the reasons the server records. */
 export const failureLabels: Record<string, string> = {
+  PROVIDER_503_RETRIES_EXHAUSTED:
+    'dịch vụ AI vẫn tạm không sẵn sàng sau 3 lần thử lại. Lượt đã được hoàn; bạn có thể thử lại sau.',
   PROVIDER_NO_IMAGE: 'dịch vụ AI không trả về ảnh.',
   PROVIDER_INVALID_IMAGE: 'dịch vụ AI trả về ảnh không dùng được.',
   PROVIDER_UNAVAILABLE: 'dịch vụ AI không nhận xử lý lúc này.',
@@ -142,6 +144,13 @@ export function failureLabel(errorCode?: string | null) {
 /** Statuses the server may still move on its own; the list is read again while one is shown. */
 export const movingStatuses = new Set(['PENDING', 'PROCESSING', 'SAVING']);
 
+export function shouldPollRestoration(request: Pick<RestorationRequest, 'status' | 'errorCode'>) {
+  return (
+    movingStatuses.has(request.status) ||
+    (request.status === 'UNKNOWN' && request.errorCode === 'PROVIDER_HTTP_503')
+  );
+}
+
 export function label(labels: Record<string, string>, code?: string | null) {
   if (!code) return 'Chưa rõ';
   return labels[code] ?? 'Khác';
@@ -151,6 +160,8 @@ export function label(labels: Record<string, string>, code?: string | null) {
 export function statusNote(request: RestorationRequest) {
   switch (request.status) {
     case 'PENDING':
+      if (request.errorCode === 'PROVIDER_HTTP_503')
+        return 'Dịch vụ AI tạm không sẵn sàng. Hệ thống sẽ tự thử lại và vẫn chỉ giữ 1 lượt. Bạn có thể hủy khi đang chờ để hoàn lượt.';
       return 'Hệ thống đã nhận ảnh và giữ 1 lượt. Bạn có thể hủy trước khi ảnh được gửi đi xử lý; hủy thì hoàn lượt.';
     case 'PROCESSING':
     case 'SAVING':
