@@ -1,5 +1,15 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
+## 23/12/2026 — Đường nối khi xem theo chi
+
+- Giữ người nối và cha mẹ trên đường đã tải khi chọn một người hoặc phối ngẫu nằm dưới chi thu gọn. Những nhánh khác giữ trạng thái thu gọn. Không thêm quan hệ vào dữ liệu.
+- Kiểm thử hồi quy hai cha mẹ và phối ngẫu đạt. Typecheck, lint, build API/mock, check:api-build, 1.623 unit và 8 ca Chromium nhóm chi đạt. Chưa kiểm tra dữ liệu website thực tế hoặc triển khai.
+
+## 23/12/2026 — Nút tải tiếp trên cây gia phả
+
+- Sửa trạng thái nút tải con và phối ngẫu khi mở hoặc thu gọn chi. Nhãn phối ngẫu ghi rõ thao tác tải quan hệ đã có.
+- Typecheck, lint, build API/mock, check:api-build và 1.622 unit đạt. Hai ca Chromium và 14 ca BE H2 về tải tiếp đạt. Chưa triển khai hoặc commit/push.
+
 ## 23/12/2026 — Xác nhận nhập gia phả
 
 - FE giữ trạng thái đối chiếu khi tạo lại cùng bản xem trước, tự cập nhật xác nhận hai bên và hiển thị nút Thực hiện nhập khi đủ điều kiện.

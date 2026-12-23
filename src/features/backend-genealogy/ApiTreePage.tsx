@@ -457,6 +457,8 @@ function TreeWorkspace({
     treeId,
     enabled: inBranchMode,
     focusMemberId: branchStartMemberId,
+    selectedMemberId:
+      Number.isSafeInteger(requestedFocus) && requestedFocus > 0 ? requestedFocus : null,
     rootBranchId,
     overviewDepth: branchOverviewDepth,
     expandDepth: branchExpandDepth,

@@ -1049,7 +1049,7 @@ test('10/12 continuation & root cursor: avoids full-tree snapshot, paginates cur
   expect(fullGraphCalls).toBe(0);
   expect(siblingOrderCalls).toBe(0);
 
-  // Cursor 0 renders both + Tải tiếp con and + Phối ngẫu on Ông Chưa Gắn Chi
+  // Cursor 0 renders both continuation buttons on Ông Chưa Gắn Chi.
   const loadChildrenBtn = page.getByRole('button', { name: 'Tải tiếp con của Ông Chưa Gắn Chi' });
   const loadPartnersBtn = page.getByRole('button', {
     name: 'Tải tiếp phối ngẫu của Ông Chưa Gắn Chi',
@@ -1223,7 +1223,7 @@ test('archived connector nodes: member sees “Đã lưu trữ” bridge + conti
   expect(archivedDetailReads).toBe(0);
 
   // Member expands more children directly from the archived connector node via continuation!
-  await page.locator('.api-tree-continuation-btn', { hasText: '+ Tải tiếp con' }).click();
+  await page.locator('.api-tree-continuation-btn', { hasText: 'Tải tiếp con' }).click();
   await expect(page.locator('#api-tree-member-61')).toContainText('Cháu Thứ Hai Qua Nút Nối');
   expect(errors).toEqual([]);
 

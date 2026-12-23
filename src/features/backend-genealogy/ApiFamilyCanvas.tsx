@@ -592,9 +592,10 @@ export function ApiFamilyCanvas({
                     className="api-tree-continuation-btn"
                     disabled={childrenExpanding}
                     aria-label={`Tải tiếp con của ${node.fullName}`}
+                    title="Hiển thị thêm quan hệ cha/mẹ – con đã có"
                     onClick={() => onExpandMemberContinuation?.(node.id, 'CHILDREN')}
                   >
-                    {childrenExpanding ? 'Đang tải con…' : '+ Tải tiếp con'}
+                    {childrenExpanding ? 'Đang tải con…' : 'Tải tiếp con'}
                   </button>
                 )}
                 {showPartnersContinuation && (
@@ -603,9 +604,10 @@ export function ApiFamilyCanvas({
                     className="api-tree-continuation-btn"
                     disabled={partnersExpanding}
                     aria-label={`Tải tiếp phối ngẫu của ${node.fullName}`}
+                    title="Hiển thị thêm quan hệ phối ngẫu đã có"
                     onClick={() => onExpandMemberContinuation?.(node.id, 'PARTNERS')}
                   >
-                    {partnersExpanding ? 'Đang tải…' : '+ Phối ngẫu'}
+                    {partnersExpanding ? 'Đang tải…' : 'Tải tiếp phối ngẫu'}
                   </button>
                 )}
               </div>

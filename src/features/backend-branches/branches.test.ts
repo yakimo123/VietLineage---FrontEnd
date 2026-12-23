@@ -190,6 +190,72 @@ describe('branch-graph slice state machine', () => {
     expansion: null,
   };
 
+  it('removes old child and partner load buttons when an opened branch contains both relationships', () => {
+    const state = createBranchCanvasState(7, {
+      ...overview,
+      continuations: [
+        { memberId: 120, childrenAfterRelationshipId: 0, partnersAfterRelationshipId: 0 },
+      ],
+    });
+    expect(projectBranchCanvas(state).continuationsByMember.get(120)).toMatchObject({
+      childrenAfterRelationshipId: 0,
+      partnersAfterRelationshipId: 0,
+    });
+    const spouse: BackendEdge = {
+      ...parentEdge(903, 120, 121),
+      type: 'SPOUSE',
+      kind: null,
+      role: null,
+      partnershipState: 'ACTIVE',
+    };
+    const opened = applyExpandedBranchSlice(state, 14, null, {
+      ...slice14,
+      graph: {
+        ...slice14.graph,
+        nodes: [...slice14.graph.nodes, person(121, 'Phối ngẫu')],
+        edges: [...slice14.graph.edges, spouse],
+      },
+    });
+    if (opened.kind !== 'applied') throw new Error(opened.kind);
+    expect(projectBranchCanvas(opened.state).continuationsByMember.has(120)).toBe(false);
+    const collapsed = collapseBranchSlice(opened.state, 14);
+    expect(projectBranchCanvas(collapsed.state).continuationsByMember.get(120)).toMatchObject({
+      childrenAfterRelationshipId: 0,
+      partnersAfterRelationshipId: 0,
+    });
+  });
+
+  it('keeps the shared child as a connector when a visible spouse belongs to a collapsed branch', () => {
+    const spouse: BackendEdge = {
+      ...parentEdge(904, 130, 121),
+      type: 'SPOUSE',
+      kind: null,
+      role: null,
+      partnershipState: 'ACTIVE',
+    };
+    const state = createBranchCanvasState(7, {
+      ...overview,
+      graph: {
+        ...overview.graph,
+        nodes: [...overview.graph.nodes, person(130, 'Người con'), person(121, 'Phối ngẫu')],
+        edges: [
+          ...overview.graph.edges,
+          parentEdge(902, 120, 130),
+          parentEdge(903, 200, 130),
+          spouse,
+        ],
+      },
+    });
+    const folded = projectBranchCanvas(state);
+    expect(folded.graph.nodes.map((node) => node.id)).not.toContain(130);
+    const projected = projectBranchCanvas(state, 121);
+    expect(projected.graph.nodes.map((node) => node.id)).toContain(130);
+    expect(projected.graph.edges.map((edge) => edge.id)).toEqual(
+      expect.arrayContaining([902, 903, 904]),
+    );
+    expect(projected.markersByBranch.get(14)?.isOpen).toBe(false);
+  });
+
   it('hides descendants reached through a co-parent until their named branch opens', () => {
     const graph = {
       ...overview.graph,
