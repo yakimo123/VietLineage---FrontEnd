@@ -20,4 +20,15 @@ describe('who will not see a published event', () => {
       'Sự kiện này gắn với hồ sơ đang lưu trữ và ở địa điểm chỉ chủ dòng họ xem nên thành viên khác sẽ không thấy và không nhận lời nhắc.',
     );
   });
+
+  it('keeps an imported historical reference visible without removing private restrictions', () => {
+    const retained = { ...shown, archived: true, importedToTreeId: 18 };
+    expect(publishHiddenReason(retained, undefined)).toBeNull();
+    expect(publishHiddenReason({ ...retained, visibility: 'RESTRICTED' }, undefined)).toContain(
+      'chỉ quản trị viên xem',
+    );
+    expect(publishHiddenReason(retained, { visibility: 'PRIVATE' })).toContain(
+      'địa điểm chỉ chủ dòng họ xem',
+    );
+  });
 });

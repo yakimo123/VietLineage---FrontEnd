@@ -183,6 +183,7 @@ for (const scope of ['branch', 'tree']) {
             branches: 1,
             targetPeople: 1,
             memberLimit: 100,
+            dependencies: { Event: 1 },
             projection: {
               members: [
                 { sourceId: 101, targetId: 201, profile: { fullName: target.fullName } },
@@ -375,6 +376,12 @@ for (const scope of ['branch', 'tree']) {
         receiver.getByRole('img', { name: 'Sơ đồ cây gia phả sau khi nhập' }),
       ).toBeVisible();
       await expect(receiver.locator('.import-person-reused')).toHaveCount(1);
+      await expect(
+        receiver.getByText('1 sự kiện liên quan tiếp tục ở dòng họ gửi', { exact: false }),
+      ).toBeVisible();
+      await expect(
+        receiver.getByText('Đang chờ chủ dòng họ gửi xác nhận. Trạng thái tự cập nhật.'),
+      ).toHaveCount(0);
       await expect(receiver.locator('.import-tree-person')).toHaveCount(3);
       if (scope === 'branch') {
         await receiver.setViewportSize({ width: 390, height: 844 });

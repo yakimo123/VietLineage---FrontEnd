@@ -180,6 +180,7 @@ const preview = z.object({
   branches: version,
   targetPeople: version,
   memberLimit: version,
+  dependencies: z.object({ Event: version.optional() }).passthrough().optional(),
   projection: z
     .object({
       members: z

@@ -193,7 +193,7 @@ export function ApiEventDetailPage() {
     (!event.relatedMemberId ||
       (linked.data?.id === event.relatedMemberId &&
         linked.data.visibility === 'MEMBERS_ONLY' &&
-        !linked.data.archived)) &&
+        (!linked.data.archived || !!linked.data.importedToTreeId))) &&
     (!event.locationId || (location != null && location.visibility !== 'PRIVATE'));
   const compactHeader = tab !== 'info';
   return (

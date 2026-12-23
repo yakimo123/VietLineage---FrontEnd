@@ -532,11 +532,13 @@ function ImportDetail({
         <>
           <h3>Gia phả sau khi nhập</h3>
           <p role="status">
-            {!active.sourceConfirmed && target
-              ? 'Đang chờ chủ dòng họ gửi xác nhận. Trạng thái tự cập nhật.'
-              : active.sourceConfirmed && !target
-                ? 'Bạn đã xác nhận. Chờ bên nhận hoàn tất.'
-                : 'Kiểm tra sơ đồ và các thay đổi trước khi xác nhận.'}
+            {currentPreview && !currentPreview.executable
+              ? 'Cần xử lý các mục được đánh dấu trong bản xem trước trước khi xác nhận.'
+              : !active.sourceConfirmed && target && active.targetConfirmed
+                ? 'Đang chờ chủ dòng họ gửi xác nhận. Trạng thái tự cập nhật.'
+                : active.sourceConfirmed && !target
+                  ? 'Bạn đã xác nhận. Chờ bên nhận hoàn tất.'
+                  : 'Kiểm tra sơ đồ và các thay đổi trước khi xác nhận.'}
           </p>
           {item.plan.connection.type !== 'FOREST' && (
             <p>
@@ -724,6 +726,13 @@ function PreviewSummary({ preview }: { preview: ImportPreview }) {
         Hồ sơ đang có ở cây nhận: {preview.targetPeople}/{preview.memberLimit}. Giữ tại nguồn tài
         khoản, tư liệu đính kèm, sự kiện và thu chi.
       </p>
+      {!!preview.dependencies?.Event && (
+        <p>
+          {preview.dependencies.Event} sự kiện liên quan tiếp tục ở dòng họ gửi, giữ nguyên lịch và
+          trạng thái. Sự kiện giữ liên kết với hồ sơ gốc được lưu trữ; không cần hủy sự kiện để nhập
+          gia phả.
+        </p>
+      )}
       {!preview.executable && (
         <div role="alert">
           <p>Cần xử lý trước khi xác nhận</p>
