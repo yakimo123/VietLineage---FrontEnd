@@ -349,7 +349,7 @@ function ImportDetail({
     gcTime: 0,
     mutationFn: genealogyImports.preview,
     onSuccess: async (result) => {
-      invalidatePreview();
+      if (preview?.hash !== result.hash) invalidatePreview();
       setPreview(result);
       await refresh();
     },
@@ -371,7 +371,7 @@ function ImportDetail({
       query.isFetching
     )
       return;
-    const key = JSON.stringify([item.version, item.plan, item.manifest, item.previewHash]);
+    const key = JSON.stringify([item.id, item.version, item.previewHash]);
     if (generated.current === key) return;
     generated.current = key;
     if (preview?.hash && preview.hash === item.previewHash) return;
@@ -410,7 +410,6 @@ function ImportDetail({
     !(target ? active.targetConfirmed : active.sourceConfirmed);
   const mayExecute =
     !!currentPreview?.executable &&
-    reviewed &&
     executeAccepted &&
     target &&
     active.targetConfirmed &&
@@ -425,7 +424,7 @@ function ImportDetail({
       !sourceConfirmed ||
       !mutable ||
       !currentPreview?.executable ||
-      !reviewed ||
+      (!execute && !reviewed) ||
       latest.status !== 'REVIEW' ||
       !latest.authorityCurrent ||
       latest.previewHash !== currentPreview.hash ||
@@ -534,11 +533,15 @@ function ImportDetail({
           <p role="status">
             {currentPreview && !currentPreview.executable
               ? 'Cần xử lý các mục được đánh dấu trong bản xem trước trước khi xác nhận.'
-              : !active.sourceConfirmed && target && active.targetConfirmed
-                ? 'Đang chờ chủ dòng họ gửi xác nhận. Trạng thái tự cập nhật.'
-                : active.sourceConfirmed && !target
-                  ? 'Bạn đã xác nhận. Chờ bên nhận hoàn tất.'
-                  : 'Kiểm tra sơ đồ và các thay đổi trước khi xác nhận.'}
+              : active.sourceConfirmed && active.targetConfirmed
+                ? target
+                  ? 'Hai bên đã xác nhận. Bạn có thể thực hiện nhập.'
+                  : 'Hai bên đã xác nhận. Chờ bên nhận thực hiện nhập.'
+                : !active.sourceConfirmed && target && active.targetConfirmed
+                  ? 'Đang chờ chủ dòng họ gửi xác nhận. Trạng thái tự cập nhật.'
+                  : active.sourceConfirmed && !target
+                    ? 'Bạn đã xác nhận. Chờ bên nhận hoàn tất.'
+                    : 'Kiểm tra sơ đồ và các thay đổi trước khi xác nhận.'}
           </p>
           {item.plan.connection.type !== 'FOREST' && (
             <p>

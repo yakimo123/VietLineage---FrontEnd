@@ -1,5 +1,11 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
+## 23/12/2026 — Xác nhận nhập gia phả
+
+- FE giữ trạng thái đối chiếu khi tạo lại cùng bản xem trước, tự cập nhật xác nhận hai bên và hiển thị nút Thực hiện nhập khi đủ điều kiện.
+- BE bỏ dữ kiện hoạt động tài khoản khỏi mã bản xem trước. Hai bên có thể xác nhận cùng mã theo cả hai thứ tự. Bản xem trước thay đổi vẫn cần xác nhận lại.
+- Typecheck, lint, build API và mock, check:api-build và 1.621/1.621 unit đạt. Hai lượt Chrome với HTTP/H2 đã tải lại trang và nhập thành công. Khi triển khai, cập nhật BE trước FE.
+
 ## 21/12/2026 — Giao diện cây và bố cục dùng chung
 
 - Cần backend VietLineage `7c897c9` và migration của profile đang dùng. GET/PUT `/family-trees/{treeId}/presentation` lưu giao diện chung cho cây và vị trí theo chế độ xem. Chủ họ dùng Công cụ → Giao diện cây → Lưu giao diện hoặc Sắp xếp bố cục → Xong sắp xếp. Thành viên xem lại sau khi mở cây. Gặp xung đột phiên bản, hủy chỉnh sửa và mở lại để nhận bản mới.
