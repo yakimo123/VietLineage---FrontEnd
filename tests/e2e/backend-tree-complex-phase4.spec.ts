@@ -76,7 +76,7 @@ async function open(
   page: Page,
   graph: FixtureGraph,
   extra: Record<string, unknown> = {},
-  /** A tree too large to read whole opens folded from Đời 4 (P1-9): show everyone first. */
+  /** Exercise manual folding before restoring the full tree. */
   { unfold = false } = {},
 ) {
   const rec = recording('owner');
@@ -115,7 +115,10 @@ async function open(
   });
   await signIn(page, rec);
   await go(page, '/tree');
-  if (unfold) await page.getByRole('button', { name: 'Mở tất cả', exact: true }).click();
+  if (unfold) {
+    await page.getByRole('button', { name: 'Thu gọn về 3 đời đầu', exact: true }).click();
+    await page.getByRole('button', { name: 'Mở tất cả', exact: true }).click();
+  }
   await expect(page.locator('.api-tree-person')).toHaveCount(graph.nodes.length);
   await expect(page.locator('.api-tree-canvas.is-growing')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);

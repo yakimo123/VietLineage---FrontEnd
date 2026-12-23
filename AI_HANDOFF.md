@@ -1,5 +1,10 @@
 # VietLineage — bàn giao Codex ↔ Claude
 
+## 23/12/2026 — Mở mặc định Toàn cây
+
+- Trang cây mở toàn bộ dữ liệu cây đã tải. Có chi hoặc cây lớn vẫn giữ Toàn cây, không tự chuyển Theo chi hay thu gọn đời. Liên kết chi cụ thể và thao tác thu gọn thủ công vẫn hoạt động.
+- Typecheck, lint, build API/mock, check:api-build và 1.623 unit đạt. Chromium nhóm cây có 26 ca đạt, 1 bỏ qua và 1 ca sửa thao tác kiểm thử đã chạy lại đạt. BE H2 tập trung 14/14 đạt. Chưa triển khai.
+
 ## 23/12/2026 — Đường nối khi xem theo chi
 
 - Giữ người nối và cha mẹ trên đường đã tải khi chọn một người hoặc phối ngẫu nằm dưới chi thu gọn. Những nhánh khác giữ trạng thái thu gọn. Không thêm quan hệ vào dữ liệu.
