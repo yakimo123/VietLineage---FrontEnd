@@ -16,7 +16,8 @@ const base = '/genealogy-imports';
 const path = base + '/91';
 const hash = 'a'.repeat(64);
 const source = { id: 101, fullName: 'Nguyễn Phúc An' };
-const target = { id: 201, fullName: 'Nguyễn Phúc Bình' };
+const target = { id: 201, fullName: 'Nguyễn Phúc An' };
+const existingChild = { id: 202, fullName: 'Nguyễn Phúc Bình' };
 const root = { id: 102, fullName: 'Nguyễn Phúc Cường' };
 const fields = [
   'fullName',
@@ -104,6 +105,7 @@ for (const scope of ['branch', 'tree']) {
     let previewHash: string | null = null;
     let completed = false;
     let blocked = true;
+    let stalePreview = scope === 'branch';
     const writes: string[] = [];
     const detail = (summary = false) => ({
       id: 91,
@@ -123,12 +125,14 @@ for (const scope of ['branch', 'tree']) {
           : {
               sourceDisclosure: { fields, evidenceIds: [70], excludedMemberIds: [] },
               targetDisclosure: targetTreeId
-                ? { fields, evidenceIds: [], excludedMemberIds: null, memberIds: [201] }
+                ? { fields, evidenceIds: [], excludedMemberIds: null, memberIds: [201, 202] }
                 : {},
               sourcePeople: [source, root],
               sourceEdges: [{ id: 900, fromMemberId: 101, toMemberId: 102, type: 'PARENT_CHILD' }],
-              targetEdges: [],
-              targetPeople: targetTreeId ? [target] : [],
+              targetEdges: targetTreeId
+                ? [{ id: 901, fromMemberId: 201, toMemberId: 202, type: 'PARENT_CHILD' }]
+                : [],
+              targetPeople: targetTreeId ? [target, existingChild] : [],
               boundaryRelationships: 0,
             },
       plan: summary || completed ? null : savedPlan,
@@ -148,6 +152,20 @@ for (const scope of ['branch', 'tree']) {
       [`GET ${path}`]: (route) => route.fulfill({ status: 200, json: envelope(200, detail()) }),
       [`POST ${path}/preview`]: async (route, call) => {
         expect(call.body).toEqual({ expectedVersion: version });
+        if (side === 'SOURCE' && stalePreview) {
+          stalePreview = false;
+          version++;
+          writes.push('SOURCE:preview-conflict');
+          await route.fulfill({
+            status: 409,
+            json: {
+              status: 409,
+              errorCode: 'VERSION_CONFLICT',
+              message: 'Request changed concurrently',
+            },
+          });
+          return;
+        }
         previewHash = hash;
         writes.push(side + ':preview');
         await route.fulfill({
@@ -166,8 +184,11 @@ for (const scope of ['branch', 'tree']) {
             targetPeople: 1,
             memberLimit: 100,
             projection: {
-              members: [{ targetId: -101, profile: { fullName: source.fullName } }],
-              relationships: [{ from: 201, to: -101, type: 'PARENT_CHILD' }],
+              members: [
+                { sourceId: 101, targetId: 201, profile: { fullName: target.fullName } },
+                { sourceId: 102, targetId: -102, profile: { fullName: root.fullName } },
+              ],
+              relationships: [{ from: 201, to: -102, type: 'PARENT_CHILD' }],
             },
           }),
         });
@@ -253,7 +274,13 @@ for (const scope of ['branch', 'tree']) {
       'GET /family-trees/40/branches': answer(200, paged([])),
       'GET /clans/4/family-members': answer(
         200,
-        paged([{ member: node, treeId: 40, treeName: 'Cây nhận' }]),
+        paged(
+          [node, { ...node, ...existingChild }].map((member) => ({
+            member,
+            treeId: 40,
+            treeName: 'Cây nhận',
+          })),
+        ),
       ),
       [`POST ${path}/accept`]: async (route, call) => {
         expect(call.body).toEqual({ expectedVersion: version });
@@ -267,7 +294,7 @@ for (const scope of ['branch', 'tree']) {
           expectedVersion: version,
           side: 'TARGET',
           targetTreeId: 40,
-          memberIds: [201],
+          memberIds: [201, 202],
           fields,
           evidenceIds: [],
         });
@@ -277,21 +304,37 @@ for (const scope of ['branch', 'tree']) {
         await route.fulfill({ status: 200, json: envelope(200, detail()) });
       },
       [`GET ${path}/candidates`]: answer(200, []),
-      [`PUT ${path}/plan`]: async (route, call) => {
-        expect(call.body).toMatchObject({
-          expectedVersion: version,
-          connection: {
-            type: 'PARENT_CHILD',
-            sourceId: 101,
-            targetId: 201,
-            kind: 'BIOLOGICAL',
-            role: 'FATHER',
-            evidenceIds: [70],
+      [`POST ${path}/draft`]: async (route, call) => {
+        const body = call.body as {
+          expectedVersion: number;
+          decisions?: { sourceId: number; targetId: number | null; reviewed: boolean }[];
+        };
+        expect(body.expectedVersion).toBe(version);
+        const decisions = body.decisions ?? [
+          { sourceId: 101, targetId: 201, reviewed: false },
+          { sourceId: 102, targetId: null, reviewed: true },
+        ];
+        savedPlan = {
+          connection: { type: 'FOREST', sourceId: null, targetId: null },
+          branch: { rootSourceMemberId: 101, name: 'Chi sau nhập' },
+          visibility: 'MEMBERS_ONLY',
+          review: {
+            decisions,
+            suggestions: [
+              {
+                sourceId: 101,
+                targetId: 201,
+                reasons: ['NAME_MATCH', 'BIRTH_MATCH'],
+                conflicts: [],
+                suggested: true,
+              },
+            ],
           },
-          branch: { rootSourceMemberId: scope === 'branch' ? 102 : 101, name: 'Chi sau nhập' },
-          members: [{ sourceId: 101 }, { sourceId: 102 }],
-        });
-        savedPlan = call.body as object;
+        };
+        blocked = !decisions[0].reviewed;
+        previewHash = null;
+        sourceConfirmed = false;
+        targetConfirmed = false;
         version++;
         writes.push('TARGET:plan');
         await route.fulfill({ status: 200, json: envelope(200, detail()) });
@@ -326,79 +369,48 @@ for (const scope of ['branch', 'tree']) {
       await receiver.getByRole('button', { name: /#91 · Nhận từ/ }).click();
       await receiver.getByRole('button', { name: 'Tiếp nhận đề nghị' }).click();
       await receiver.getByLabel('Cây nhận', { exact: true }).selectOption('40');
-      await receiver.getByLabel('Tìm hồ sơ trong cây nhận').fill('binh');
-      await receiver.getByRole('button', { name: 'Chọn Nguyễn Phúc Bình (#201)' }).click();
-      await receiver.getByLabel('Tôi đồng ý cho chủ dòng họ nguồn').check();
-      await receiver.getByRole('button', { name: 'Tiếp tục chọn cách ghép' }).click();
-      await receiver.getByRole('combobox', { name: /Người được chuyển/ }).fill('phuc an');
-      await receiver.getByRole('option', { name: /Hồ sơ #101$/ }).click();
-      await receiver.getByRole('combobox', { name: /Người trên cây của bạn/ }).fill('binh');
-      await receiver.getByRole('option', { name: /Hồ sơ #201$/ }).click();
-      await receiver.getByRole('radio', { name: /Cha\/mẹ – con/ }).check();
-      await receiver
-        .getByRole('button', { name: `Chọn ${root.fullName} trên gia phả được gửi` })
-        .click();
+      await receiver.getByLabel(/Tôi đồng ý chia sẻ/).check();
+      await receiver.getByRole('button', { name: 'Mở cây dự kiến', exact: true }).click();
       await expect(
-        receiver.getByRole('status', { name: 'Người gốc của chi sau nhập' }),
-      ).toContainText(root.fullName);
-      await receiver
-        .getByRole('button', { name: `Chọn ${source.fullName} trên gia phả được gửi` })
-        .click();
-      await expect(
-        receiver.getByRole('status', { name: 'Người gốc của chi sau nhập' }),
-      ).toContainText(source.fullName);
-      await expect(
-        receiver.getByRole('img', { name: 'Hai gia phả và hai người được chọn' }),
+        receiver.getByRole('img', { name: 'Sơ đồ cây gia phả sau khi nhập' }),
       ).toBeVisible();
-      await receiver.getByLabel('Tư liệu #70').check();
-      await expect(receiver.getByLabel('Loại cha mẹ – con')).toHaveValue('');
-      await receiver.getByLabel('Loại cha mẹ – con').selectOption('BIOLOGICAL');
-      await receiver.getByLabel('Người trên cây của bạn là').selectOption('FATHER');
-      const rootSummary = receiver.getByRole('status', { name: 'Người gốc của chi sau nhập' });
-      await expect(rootSummary).toContainText(source.fullName);
-      await expect(receiver.getByRole('combobox', { name: 'Chọn người gốc khác' })).toHaveCount(0);
-      const chooseSource = async (name: string, id: number) => {
-        await receiver.getByRole('combobox', { name: 'Người được chuyển' }).fill(name);
-        await receiver.getByRole('option', { name: new RegExp('Hồ sơ #' + id + '$') }).click();
-      };
-      await chooseSource('cuong', 102);
-      await expect(rootSummary).toContainText(root.fullName);
-      await chooseSource('phuc an', 101);
-      await expect(rootSummary).toContainText(source.fullName);
-      await receiver.getByRole('button', { name: 'Đổi người gốc', exact: true }).click();
-      await receiver.getByRole('combobox', { name: 'Chọn người gốc khác' }).fill('cuong');
-      await receiver.getByRole('option', { name: /Hồ sơ #102$/ }).click();
-      await chooseSource('cuong', 102);
-      await chooseSource('phuc an', 101);
-      await expect(rootSummary).toContainText(root.fullName);
-      if (scope === 'tree') {
-        await receiver.getByRole('button', { name: 'Dùng người đang chuyển', exact: true }).click();
-        await expect(rootSummary).toContainText(source.fullName);
-        await expect(receiver.getByRole('combobox', { name: 'Chọn người gốc khác' })).toHaveCount(
-          0,
-        );
+      await expect(receiver.locator('.import-person-reused')).toHaveCount(1);
+      await expect(receiver.locator('.import-tree-person')).toHaveCount(3);
+      if (scope === 'branch') {
+        await receiver.setViewportSize({ width: 390, height: 844 });
+        await expect(
+          receiver.getByRole('img', { name: 'Sơ đồ cây gia phả sau khi nhập' }),
+        ).toBeVisible();
+        expect(
+          await receiver.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(390);
+        await receiver
+          .getByRole('img', { name: 'Sơ đồ cây gia phả sau khi nhập' })
+          .scrollIntoViewIfNeeded();
+        await receiver.screenshot({ path: 'test-results/import-preview-390.png' });
+        await receiver.setViewportSize({ width: 1280, height: 720 });
       }
-      await expect(receiver.getByLabel('Tên chi mới')).toHaveValue(
-        'Chi ' + (scope === 'branch' ? root.fullName : source.fullName),
-      );
-      await receiver.getByLabel('Tên chi mới').fill('Chi sau nhập');
-      await receiver.getByRole('button', { name: 'Lưu kế hoạch và xem trước' }).click();
-      await expect(receiver.getByRole('alert')).toContainText('Cần kiểm tra hồ sơ đang chờ duyệt');
-      await expect(receiver.getByRole('button', { name: 'Xác nhận phía nhận' })).toBeDisabled();
-      expect(writes).not.toContain('TARGET:confirm');
-      blocked = false;
-      await receiver.getByRole('button', { name: 'Tạo bản xem trước' }).click();
       await expect(
-        receiver.getByRole('img', { name: 'Cây đích và cây sắp nhập với vị trí ghép' }),
-      ).toBeVisible();
-      const previewDiagram = receiver.getByRole('img', {
-        name: 'Cây đích và cây sắp nhập với vị trí ghép',
-      });
-      await expect(previewDiagram.locator('.import-diagram-connection path')).toHaveCount(1);
-      await expect(previewDiagram.locator('.import-diagram-panel')).toHaveCount(2);
-      await expect(previewDiagram.locator('.import-diagram-edge')).toHaveCount(1);
-      await previewDiagram.locator('.import-diagram-connection').scrollIntoViewIfNeeded();
-      await receiver.screenshot({ path: 'test-results/diagram-' + scope + '.png' });
+        receiver.getByRole('img', { name: 'Sơ đồ cây gia phả sau khi nhập' }).locator('path'),
+      ).toHaveCount(2);
+      await expect(receiver.getByRole('button', { name: 'Xác nhận phía nhận' })).toBeDisabled();
+      await receiver
+        .getByRole('button', { name: 'Kiểm tra ' + source.fullName, exact: true })
+        .click();
+      await receiver
+        .getByRole('button', { name: 'Đúng, cùng một người với ' + target.fullName })
+        .click();
+      await expect(receiver.getByText('0 hồ sơ cần kiểm tra.', { exact: false })).toBeVisible();
+      if (scope === 'branch') {
+        await receiver.getByRole('button', { name: 'Hoàn tác lựa chọn vừa lưu' }).click();
+        await expect(receiver.getByText('1 hồ sơ cần kiểm tra.', { exact: false })).toBeVisible();
+        await expect(receiver.getByRole('button', { name: 'Xác nhận phía nhận' })).toBeDisabled();
+        await receiver
+          .getByRole('button', { name: 'Đúng, cùng một người với ' + target.fullName })
+          .click();
+        await expect(receiver.getByText('0 hồ sơ cần kiểm tra.', { exact: false })).toBeVisible();
+      }
+      await receiver.screenshot({ path: 'test-results/preview-matching-' + scope + '.png' });
       await receiver.getByRole('button', { name: 'Cây sau khi ghép', exact: true }).click();
       await expect(
         receiver.getByRole('img', { name: 'Sơ đồ cây gia phả sau khi nhập' }),
@@ -420,9 +432,9 @@ for (const scope of ['branch', 'tree']) {
       await expect(receiver.getByText(/Bên nhận: Đã xác nhận/)).toBeVisible();
       await expect(receiver.getByRole('button', { name: 'Thực hiện nhập' })).toHaveCount(0);
 
-      await expect(
-        sender.getByRole('img', { name: 'Cây đích và cây sắp nhập với vị trí ghép' }),
-      ).toBeVisible({ timeout: 20000 });
+      await expect(sender.getByRole('img', { name: 'Sơ đồ cây gia phả sau khi nhập' })).toBeVisible(
+        { timeout: 20000 },
+      );
 
       await sender.getByLabel('Tôi đã đối chiếu bản xem trước này').check();
       const confirmSource = sender.getByRole('button', { name: 'Xác nhận phía gửi' });
@@ -452,8 +464,13 @@ for (const scope of ['branch', 'tree']) {
         'TARGET:disclosure',
         'TARGET:plan',
         'TARGET:preview',
+        'TARGET:plan',
         'TARGET:preview',
+        ...(scope === 'branch'
+          ? ['TARGET:plan', 'TARGET:preview', 'TARGET:plan', 'TARGET:preview']
+          : []),
         'TARGET:confirm',
+        ...(scope === 'branch' ? ['SOURCE:preview-conflict'] : []),
         'SOURCE:preview',
         'SOURCE:confirm',
         'TARGET:execute',

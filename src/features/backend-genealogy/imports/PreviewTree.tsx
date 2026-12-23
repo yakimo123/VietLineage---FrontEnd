@@ -16,11 +16,8 @@ import type { ImportPreview, ImportRequest } from './repository';
 export function ImportSteps({ step }: { step: number }) {
   return (
     <ol className="import-steps" aria-label="Tiến trình nhập gia phả">
-      {['Gửi đề nghị', 'Chọn cách ghép', 'Xem trước và xác nhận'].map((label, i) => (
-        <li
-          key={label}
-          aria-current={i + 1 === (step <= 2 ? 1 : step === 3 ? 2 : 3) ? 'step' : undefined}
-        >
+      {['Gửi đề nghị', 'Kiểm tra cây dự kiến'].map((label, i) => (
+        <li key={label} aria-current={i + 1 === (step <= 2 ? 1 : 2) ? 'step' : undefined}>
           {i + 1} {label}
         </li>
       ))}
@@ -28,12 +25,27 @@ export function ImportSteps({ step }: { step: number }) {
   );
 }
 
-export function PreviewTree({ preview, item }: { preview: ImportPreview; item: ImportRequest }) {
+export function PreviewTree({
+  preview,
+  item,
+  onSelect,
+}: {
+  preview: ImportPreview;
+  item: ImportRequest;
+  onSelect?: (sourceId: number) => void;
+}) {
   const [zoom, setZoom] = useState(1);
   const [before, setBefore] = useState(false);
-  const [connection, setConnection] = useState(true);
+  const [connection, setConnection] = useState(false);
   const projection = preview.projection;
   if (!projection?.members?.length) return <p role="status">Chưa có sơ đồ dự kiến để xác nhận.</p>;
+  const projectedByTarget = new Map(projection.members.map((p) => [p.targetId, p]));
+  const pendingSources = new Set(
+    item.plan?.review?.decisions.filter((d) => !d.reviewed).map((d) => d.sourceId),
+  );
+  const pendingTargets = new Set(
+    projection.members.filter((p) => pendingSources.has(p.sourceId ?? 0)).map((p) => p.targetId),
+  );
   const shared = new Map(item.manifest?.targetPeople.map((p) => [p.id, p.fullName]));
   const names = new Map(
     projection.members.map((p) => [
@@ -41,12 +53,23 @@ export function PreviewTree({ preview, item }: { preview: ImportPreview; item: I
       p.profile.fullName || shared.get(p.targetId) || 'Chưa rõ tên',
     ]),
   );
+  for (const person of item.manifest?.targetPeople ?? []) {
+    if (!person.unavailable && !names.has(person.id))
+      names.set(person.id, person.fullName || 'Chưa rõ tên');
+  }
   const edges: BackendEdge[] = [];
+  for (const edge of item.manifest?.targetEdges ?? []) {
+    if (names.has(edge.fromMemberId) && names.has(edge.toMemberId))
+      edges.push({ ...edge, version: 0 });
+  }
   for (const [i, r] of (projection.relationships ?? []).entries()) {
     for (const id of [r.from, r.to])
       if (!names.has(id)) names.set(id, shared.get(id) || 'Hồ sơ trong phạm vi đối chiếu');
     const type = relationshipTypeSchema.safeParse(r.type);
-    if (type.success)
+    if (
+      type.success &&
+      !edges.some((e) => e.fromMemberId === r.from && e.toMemberId === r.to && e.type === type.data)
+    )
       edges.push({
         id: i + 1,
         version: 0,
@@ -79,14 +102,16 @@ export function PreviewTree({ preview, item }: { preview: ImportPreview; item: I
   return (
     <figure className="import-figure">
       <div className="inline-actions" role="group" aria-label="So sánh trước và sau">
-        <button
-          type="button"
-          className="button button-secondary"
-          aria-pressed={connection}
-          onClick={() => setConnection(true)}
-        >
-          Vị trí ghép hai cây
-        </button>
+        {item.plan?.connection.type !== 'FOREST' && (
+          <button
+            type="button"
+            className="button button-secondary"
+            aria-pressed={connection}
+            onClick={() => setConnection(true)}
+          >
+            Vị trí ghép hai cây
+          </button>
+        )}
         <button
           type="button"
           className="button button-secondary"
@@ -138,7 +163,7 @@ export function PreviewTree({ preview, item }: { preview: ImportPreview; item: I
         <>
           <p className="import-legend">
             <span>● Hồ sơ mới</span>
-            <span>● Hồ sơ dùng lại</span>
+            <span>◐ Hai hồ sơ dự kiến gộp</span>
             <span>○ Hồ sơ đã có</span>
           </p>
           <figcaption>
@@ -192,15 +217,22 @@ export function PreviewTree({ preview, item }: { preview: ImportPreview; item: I
                 <g key={node.id}>
                   <rect x={x} y={y} width={NODE_WIDTH} height={NODE_HEIGHT} fill="none" />
                   <foreignObject x={x} y={y} width={NODE_WIDTH} height={NODE_HEIGHT}>
-                    <div
+                    <button
+                      type="button"
+                      disabled={!onSelect || !projectedByTarget.get(node.id)?.sourceId}
+                      onClick={() => {
+                        const sourceId = projectedByTarget.get(node.id)?.sourceId;
+                        if (sourceId) onSelect?.(sourceId);
+                      }}
                       className={
                         'tree-person import-tree-person' +
                         (node.id < 0
                           ? ' import-person-new'
-                          : projection.members?.some((p) => p.targetId === node.id && p.sourceId)
+                          : projectedByTarget.get(node.id)?.sourceId
                             ? ' import-person-reused'
                             : '') +
-                        (node.id === root ? ' tree-person--focus' : '')
+                        (node.id === root ? ' tree-person--focus' : '') +
+                        (pendingTargets.has(node.id) ? ' import-person-review' : '')
                       }
                     >
                       <Avatar name={node.fullName} />
@@ -212,13 +244,14 @@ export function PreviewTree({ preview, item }: { preview: ImportPreview; item: I
                         <small>
                           {node.id < 0
                             ? 'Hồ sơ mới'
-                            : projection.members?.some((p) => p.targetId === node.id && p.sourceId)
-                              ? 'Hồ sơ dùng lại'
+                            : projectedByTarget.get(node.id)?.sourceId
+                              ? 'Hai hồ sơ dự kiến gộp'
                               : 'Hồ sơ ở cây nhận'}
+                          {pendingTargets.has(node.id) ? ' · Cần kiểm tra' : ''}
                           {node.id === root ? ' · Gốc chi' : ''}
                         </small>
                       </span>
-                    </div>
+                    </button>
                   </foreignObject>
                 </g>
               ))}

@@ -32,6 +32,8 @@ const disclosedProfile = z.object({
 });
 const person = disclosedProfile.extend({
   id,
+  gender: z.string().nullish(),
+  deathDate: genealogyDateSchema.nullish(),
   unavailable: z.boolean().optional(),
 });
 const diagramEdge = z.object({
@@ -96,6 +98,29 @@ const plan = z.object({
 });
 export type ImportPlan = z.infer<typeof plan>;
 export type ImportSide = 'SOURCE' | 'TARGET';
+const matchDecision = z.object({ sourceId: id, targetId: id.nullish(), reviewed: z.boolean() });
+const matchSuggestion = z.object({
+  sourceId: id,
+  targetId: id,
+  reasons: z.array(z.string()),
+  conflicts: z.array(z.string()),
+  suggested: z.boolean(),
+});
+const review = z.object({
+  decisions: z.array(matchDecision),
+  suggestions: z.array(matchSuggestion),
+});
+export type MatchDecision = z.infer<typeof matchDecision>;
+export type MatchReview = z.infer<typeof review>;
+const readConnection = z.union([
+  connection,
+  z.object({
+    type: z.literal('FOREST'),
+    sourceId: id.nullish(),
+    targetId: id.nullish(),
+    note: z.string().nullish(),
+  }),
+]);
 const disclosure = z.object({
   fields: z.array(field),
   evidenceIds: ids.nullish().transform((value) => value ?? []),
@@ -129,9 +154,10 @@ const request = z.object({
   plan: z
     .union([
       z.object({
-        connection,
+        connection: readConnection,
         branch,
         visibility: z.enum(['MEMBERS_ONLY', 'RESTRICTED']),
+        review: review.nullish(),
       }),
       emptyDocument,
     ])
@@ -285,6 +311,16 @@ export const genealogyImports = {
     send(item, clanId, 'disclosure', { ...targetDisclosure.parse(draft), side: 'TARGET' }, 'PUT'),
   plan: (item: ImportRequest, clanId: number, draft: ImportPlan) =>
     send(item, clanId, 'plan', plan.parse(draft), 'PUT'),
+  draft: (
+    item: ImportRequest,
+    clanId: number,
+    draft: {
+      decisions?: MatchDecision[];
+      rootSourceMemberId?: number;
+      branchName?: string;
+      visibility?: 'MEMBERS_ONLY' | 'RESTRICTED';
+    } = {},
+  ) => send(item, clanId, 'draft', draft),
   candidates: (importId: number, signal?: AbortSignal) =>
     apiDataRequest(resource(importId) + '/candidates', z.array(pair), {
       cache: 'no-store',

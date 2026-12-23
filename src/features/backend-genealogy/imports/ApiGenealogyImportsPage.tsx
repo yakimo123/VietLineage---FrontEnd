@@ -6,7 +6,8 @@ import { PageHeading, EmptyState } from '@/shared/ui';
 import { ApiError } from '@/shared/api/client';
 import { useActiveClan, useClanDirectory } from '@/features/backend-workspace/clan-context';
 import { WorkspaceProblem, WorkspaceSkeleton } from '@/features/backend-workspace/WorkspaceStates';
-import { NewImport, PlanForm, SourceSharing, TargetSharing } from './ImportForms';
+import { NewImport, SourceSharing } from './ImportForms';
+import { PreviewDestination, PreviewMatching } from './PreviewMatching';
 import {
   genealogyImports,
   type ImportPreview,
@@ -23,11 +24,16 @@ const statusText = {
   CANCELLED: 'Đã hủy',
 };
 const connectionText = {
+  FOREST: 'Ghép theo hồ sơ đã đối chiếu',
   SAME_PERSON: 'Cùng một người',
   PARENT_CHILD: 'Cha/mẹ – con',
   UNRESOLVED: 'Chưa rõ quan hệ',
 };
 const errors: Record<string, string> = {
+  IMPORT_MATCH_REVIEW_REQUIRED:
+    'Bấm hồ sơ được đánh dấu trên cây để xác nhận cùng người hoặc giữ riêng.',
+  IMPORT_TARGET_ALREADY_MATCHED:
+    'Hồ sơ bên nhận đã được ghép với một người khác. Hãy kiểm tra lại.',
   ACTIVE_BRANCH_UNDER_ARCHIVED_PARENT: 'Cần khôi phục chi cha trước khi nhập chi con.',
   ARCHIVED_BRANCH_ROOT_IN_USE: 'Hồ sơ gốc đang thuộc một chi đã lưu trữ.',
   BRANCH_LIMIT_REACHED: 'Cây nhận đã đạt giới hạn số chi.',
@@ -303,6 +309,7 @@ function ImportDetail({
       ['INVITED', 'REVIEW'].includes(q.state.data?.status ?? '') ? 10000 : false,
   });
   const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [selectedPerson, setSelectedPerson] = useState<number | null>(null);
   const [typedTree, setTypedTree] = useState('');
   const [reviewed, setReviewed] = useState(false);
   const [executeAccepted, setExecuteAccepted] = useState(false);
@@ -364,7 +371,7 @@ function ImportDetail({
       query.isFetching
     )
       return;
-    const key = JSON.stringify([item.plan, item.manifest, item.previewHash]);
+    const key = JSON.stringify([item.version, item.plan, item.manifest, item.previewHash]);
     if (generated.current === key) return;
     generated.current = key;
     if (preview?.hash && preview.hash === item.previewHash) return;
@@ -497,8 +504,10 @@ function ImportDetail({
       {mutable && item?.status === 'REVIEW' && target && (
         <>
           <details open={!manifest?.targetPeople.length}>
-            <summary>1. Chọn cây nhận và người để đối chiếu</summary>
-            <TargetSharing
+            <summary>
+              {item.targetTreeId ? 'Đổi cây nhận hoặc phạm vi đối chiếu' : 'Chọn cây nhận'}
+            </summary>
+            <PreviewDestination
               key={JSON.stringify([item.targetTreeId, manifest?.targetDisclosure])}
               item={item}
               clanId={clanId}
@@ -507,23 +516,21 @@ function ImportDetail({
               send={send}
             />
           </details>
-          {manifest?.targetPeople.length ? (
-            <details open={!item.plan}>
-              <summary>2. Chọn cách ghép</summary>
-              <PlanForm
-                key={JSON.stringify([item.targetTreeId, manifest.targetDisclosure, item.plan])}
-                item={item}
-                clanId={clanId}
-                busy={busy}
-                send={send}
-              />
-            </details>
-          ) : null}
+          {item.targetTreeId && !item.plan?.review && (
+            <button
+              type="button"
+              className="button button-primary"
+              disabled={busy}
+              onClick={() => send(() => genealogyImports.draft(item, clanId))}
+            >
+              Mở cây dự kiến và gợi ý ghép
+            </button>
+          )}
         </>
       )}
       {mutable && item?.status === 'REVIEW' && item.plan && (
         <>
-          <h3>Xem trước và xác nhận</h3>
+          <h3>Gia phả sau khi nhập</h3>
           <p role="status">
             {!active.sourceConfirmed && target
               ? 'Đang chờ chủ dòng họ gửi xác nhận. Trạng thái tự cập nhật.'
@@ -531,26 +538,30 @@ function ImportDetail({
                 ? 'Bạn đã xác nhận. Chờ bên nhận hoàn tất.'
                 : 'Kiểm tra sơ đồ và các thay đổi trước khi xác nhận.'}
           </p>
-          <p>
-            {connectionText[item.plan.connection.type]}
-            {' · '}
-            {item.plan.connection.type === 'PARENT_CHILD'
-              ? manifest?.targetPeople.find((p) => p.id === item.plan?.connection.targetId)
-                  ?.fullName || 'Người trên cây đích'
-              : manifest?.sourcePeople.find((p) => p.id === item.plan?.connection.sourceId)
-                  ?.fullName || 'Người bên gửi'}
-            {item.plan.connection.type === 'PARENT_CHILD'
-              ? ' → '
-              : item.plan.connection.type === 'SAME_PERSON'
-                ? ' = '
-                : ' · '}
-            {item.plan.connection.type === 'PARENT_CHILD'
-              ? manifest?.sourcePeople.find((p) => p.id === item.plan?.connection.sourceId)
-                  ?.fullName || 'Người bên gửi'
-              : manifest?.targetPeople.find((p) => p.id === item.plan?.connection.targetId)
-                  ?.fullName || 'Người trên cây đích'}
-          </p>
-          {'note' in item.plan.connection && <p>Ghi chú điểm nối: {item.plan.connection.note}</p>}
+          {item.plan.connection.type !== 'FOREST' && (
+            <p>
+              {connectionText[item.plan.connection.type]}
+              {' · '}
+              {item.plan.connection.type === 'PARENT_CHILD'
+                ? manifest?.targetPeople.find((p) => p.id === item.plan?.connection.targetId)
+                    ?.fullName || 'Người trên cây đích'
+                : manifest?.sourcePeople.find((p) => p.id === item.plan?.connection.sourceId)
+                    ?.fullName || 'Người bên gửi'}
+              {item.plan.connection.type === 'PARENT_CHILD'
+                ? ' → '
+                : item.plan.connection.type === 'SAME_PERSON'
+                  ? ' = '
+                  : ' · '}
+              {item.plan.connection.type === 'PARENT_CHILD'
+                ? manifest?.sourcePeople.find((p) => p.id === item.plan?.connection.sourceId)
+                    ?.fullName || 'Người bên gửi'
+                : manifest?.targetPeople.find((p) => p.id === item.plan?.connection.targetId)
+                    ?.fullName || 'Người trên cây đích'}
+            </p>
+          )}
+          {item.plan.connection.type !== 'FOREST' && 'note' in item.plan.connection && (
+            <p>Ghi chú điểm nối: {item.plan.connection.note}</p>
+          )}
           <p>
             Bên gửi: {item.sourceConfirmed ? 'Đã xác nhận' : 'Chưa xác nhận'} · Bên nhận:{' '}
             {item.targetConfirmed ? 'Đã xác nhận' : 'Chưa xác nhận'}
@@ -567,8 +578,24 @@ function ImportDetail({
             Tạo bản xem trước
           </button>
           {currentPreview && (
+            <PreviewTree
+              preview={currentPreview}
+              item={active}
+              onSelect={target ? setSelectedPerson : undefined}
+            />
+          )}
+          {target && (
+            <PreviewMatching
+              item={active}
+              clanId={clanId}
+              selected={selectedPerson}
+              onSelect={setSelectedPerson}
+              busy={busy}
+              send={send}
+            />
+          )}
+          {currentPreview && (
             <>
-              <PreviewTree preview={currentPreview} item={active} />
               <PreviewSummary preview={currentPreview} />
               {!target && currentPreview.executable && !active.sourceConfirmed && (
                 <div className="import-warning" role="alert">
