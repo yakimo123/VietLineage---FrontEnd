@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApiClan } from '@/features/backend-workspace/clan-context';
-import { movingStatuses, type RestorationStatus } from './model';
+import { shouldPollRestoration, type RestorationStatus } from './model';
 import { restorationRepository as repository } from './repository';
 
 /** Every read is scoped to the signed-in account and the clan being viewed. */
@@ -34,9 +34,7 @@ export function useRestorationRequests(
     staleTime: 5_000,
     // While the server may still move a request on its own, read the list again now and then.
     refetchInterval: (query) =>
-      query.state.data?.content.some((request) => movingStatuses.has(request.status))
-        ? 5_000
-        : false,
+      query.state.data?.content.some(shouldPollRestoration) ? 5_000 : false,
   });
 }
 
@@ -53,7 +51,7 @@ export function useRestorationRequestDetail(
     retry: false,
     staleTime: 3_000,
     refetchInterval: (query) =>
-      query.state.data && movingStatuses.has(query.state.data.status) ? 4_000 : false,
+      query.state.data && shouldPollRestoration(query.state.data) ? 4_000 : false,
   });
 }
 

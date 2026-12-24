@@ -845,7 +845,12 @@ function Comparison({
   const requestId = request?.requestId ?? null;
   const original = useRestorationImage(clanId, requestId, 'original', request !== null);
   const result = useRestorationImage(clanId, requestId, 'result', request?.status === 'DONE');
-  const extension = result.data?.type === 'image/jpeg' ? 'jpg' : 'png';
+  const extension =
+    result.data?.type === 'image/jpeg'
+      ? 'jpg'
+      : result.data?.type === 'image/webp'
+        ? 'webp'
+        : 'png';
   const origExt = original.data?.type === 'image/jpeg' ? 'jpg' : 'png';
   const canSlide = request?.status === 'DONE' && Boolean(original.url) && Boolean(result.url);
   const effectiveView = canSlide ? viewMode : 'side';

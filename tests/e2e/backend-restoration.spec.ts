@@ -23,6 +23,9 @@ test.use({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
 // The dev server allows the loopback storage of the local stack (vite.config.ts).
 const storage = 'http://127.0.0.1:19000';
 const photo = readFileSync(new URL('../../public/assets/ceremony-01.jpg', import.meta.url));
+const webp = readFileSync(
+  new URL('../../public/assets/website-themes/rong-may/rong-tron.webp', import.meta.url),
+);
 const later = '2026-12-31T00:00:00Z';
 
 type Request = {
@@ -326,6 +329,36 @@ test('a chosen picture not sent yet is not lost silently when the owner leaves t
   expect(errors).toEqual([]);
 });
 
+test('a legacy 503 request polls through automatic retry and quota release without resubmitting', async ({
+  page,
+}) => {
+  const { state, traffic } = await open(page, 'owner', {
+    requests: [request(14, 'UNKNOWN', 'RESERVED', { errorCode: 'PROVIDER_HTTP_503' })],
+  });
+  await go(page, '/restoration');
+  const card = page.locator('.api-restoration-request').filter({ hasText: 'Yêu cầu #14' });
+  await expect(card).toContainText('Chưa rõ kết quả');
+
+  state.requests[0] = request(14, 'PENDING', 'RESERVED', {
+    version: 1,
+    errorCode: 'PROVIDER_HTTP_503',
+  });
+  await expect(card).toContainText('Hệ thống sẽ tự thử lại', { timeout: 10_000 });
+  await expect(card).toContainText('Đang giữ 1 lượt');
+
+  state.requests[0] = request(14, 'FAILED', 'RELEASED', {
+    version: 2,
+    errorCode: 'PROVIDER_503_RETRIES_EXHAUSTED',
+    completedAt: '2026-12-24T01:00:00Z',
+  });
+  state.usage.reserved = 0;
+  state.usage.remaining = 2;
+  await expect(card).toContainText('Đã hoàn lượt', { timeout: 10_000 });
+  await expect(card).toContainText('sau 3 lần thử lại');
+  await expect(card.getByRole('button', { name: 'Tạo lại', exact: true })).toBeVisible();
+  expect(restorationWrites(traffic.writes)).toEqual([]);
+});
+
 test('a finished request shows both pictures from short-lived links and a waiting one can be cancelled', async ({
   page,
 }, testInfo) => {
@@ -341,6 +374,11 @@ test('a finished request shows both pictures from short-lived links and a waitin
       }),
       request(13, 'PENDING', 'RESERVED'),
     ],
+  });
+  await page.route(`${storage}/vietlineage-evidence/restoration/result/3/12**`, (route) => {
+    const sent = route.request();
+    state.storage.push({ method: sent.method(), url: sent.url(), headers: sent.headers() });
+    return route.fulfill({ status: 200, contentType: 'image/webp', body: webp });
   });
   await go(page, '/restoration');
   const failed = page.locator('.api-restoration-request').filter({ hasText: 'Yêu cầu #11' });
@@ -360,7 +398,7 @@ test('a finished request shows both pictures from short-lived links and a waitin
   );
   await expect(page.getByRole('link', { name: 'Tải bản phục hồi' })).toHaveAttribute(
     'download',
-    'phuc-hoi-12.jpg',
+    'phuc-hoi-12.webp',
   );
   await expect(page.getByRole('link', { name: 'Tải ảnh gốc' })).toHaveAttribute(
     'download',

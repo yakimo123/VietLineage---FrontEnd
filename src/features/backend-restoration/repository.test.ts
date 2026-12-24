@@ -15,6 +15,7 @@ import {
   pixelProblem,
   statusLabels,
   statusNote,
+  shouldPollRestoration,
   type RestorationRequest,
 } from './model';
 
@@ -172,6 +173,20 @@ describe('Phục hồi ảnh AI adapter', () => {
     expect(pixelProblem(5000, 4001)).toContain('20 megapixel');
     expect(failureLabel('PROVIDER_OUTCOME_UNKNOWN')).toContain('chưa rõ');
     expect(failureLabel('PROVIDER_HTTP_502')).toContain('502');
+  });
+
+  it('explains the reserved slot during a 503 retry and the refund after exhaustion', () => {
+    expect(statusNote({ ...request, errorCode: 'PROVIDER_HTTP_503' })).toContain('tự thử lại');
+    expect(statusNote({ ...request, errorCode: 'PROVIDER_HTTP_503' })).toContain('1 lượt');
+    expect(failureLabel('PROVIDER_503_RETRIES_EXHAUSTED')).toContain('3 lần');
+    expect(shouldPollRestoration({ status: 'UNKNOWN', errorCode: 'PROVIDER_HTTP_503' })).toBe(true);
+    expect(shouldPollRestoration({ status: 'PENDING', errorCode: 'PROVIDER_HTTP_503' })).toBe(true);
+    expect(
+      shouldPollRestoration({ status: 'UNKNOWN', errorCode: 'PROVIDER_OUTCOME_UNKNOWN' }),
+    ).toBe(false);
+    expect(
+      shouldPollRestoration({ status: 'FAILED', errorCode: 'PROVIDER_503_RETRIES_EXHAUSTED' }),
+    ).toBe(false);
   });
 
   it('reads single request detail, upload status, status filter and period usage', async () => {
